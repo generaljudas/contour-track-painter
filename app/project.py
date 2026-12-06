@@ -1,0 +1,207 @@
+"""Read-only adapters for surveyed Elatia-style stages and the installed art catalog."""
+import hashlib
+import io
+import json
+import math
+import os
+import re
+import struct
+import sys
+import shutil
+from functools import lru_cache
+from pathlib import Path
+
+for command, relative in (("node","node/bin"),("git","native/git/cmd")):
+    if not shutil.which(command):
+        bundled=Path(sys.base_prefix).parent/relative
+        if (bundled/(command+".exe")).is_file():
+            os.environ["PATH"]=str(bundled)+os.pathsep+os.environ.get("PATH","")
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+APP = Path(__file__).resolve().parent
+lab_setting = os.environ.get("ACR_STAGE_LAB")
+if not lab_setting:
+    raise RuntimeError("Set ACR_STAGE_LAB to the prepared authoring checkout. See docs/development.md; standalone dependencies are not packaged yet.")
+LAB = Path(lab_setting)
+TOOLS = LAB / "tools"
+sys.path.insert(0, str(TOOLS))
+from host import discover, StageFiles, REMIX
+sys.path.insert(0, str(REMIX))
+from stagegen.extract.iostore import GameFS
+from scene import Ground, fingerprint
+
+STAGES = {
+    "elatia": ("Switzerland Trail", "Elatia Study", "SwitzerlandTrailShrubland", "CreatorSwitzerlandShrubland"),
+    "ajo": ("Ajo Mountain Drive", "Elatia Style", "AjoMountainDrive", "CreatorAjoElatia"),
+}
+from imported_track import is_imported, refresh as refresh_stages
+refresh_stages(STAGES)
+COLORS = {"Bushes":"#698947","Trees":"#2f6248","Grass":"#b6a35d","Terrain":"#bc9d77","Fences":"#9b7960",
+          "Spectators":"#d67a49","Rocks":"#919995","Structures":"#a9846c","Props":"#749096"}
+FEATURED = ["SM_Boxthorn02","SM_Boxthorn01","SM_Boxthorn03","SM_Olivetree01","SM_Blackpine01","SM_FieldGrass_01",
+            "SM_GreLouFenceModularA","SM_spectator_01_Generated","MI_ElatiaGravel1RoadsideParent",
+            "MI_ElatiaTerrainParent","SM_Stones_and_Pebbles_Pack_001","SM_Starwort_01","SM_GreElaBldShackA",
+            "SM_GrassClump_01","MI_GreElaGravelScatter","SM_SpruceSweden07"]
+LABELS = dict(zip(FEATURED, ["Green boxthorn","Upright boxthorn","Low boxthorn","Olive tree","Black pine","Field grass",
+    "Timber fence","Spectator 01","Roadside gravel","Elatia soil","Loose stones","Starwort","Rural shack",
+    "Grass clump","Gravel scatter","Norway spruce"]))
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+@lru_cache(1)
+def game():
+    # Stock resources only. Overlay resolution is handled explicitly by the cooker.
+    build,paks=discover()
+    g=StageFiles.__new__(StageFiles)
+    g.build,g.paks,g.max_read_bytes=build,paks,192*1024**2
+    g.fs=GameFS(str(paks),include_mods=False)
+    g.index=g.fs.index
+    return g
+
+def category(path):
+    s=path.lower(); name=s.rsplit("/",1)[-1]
+    if name.startswith(("mi_","m_")): return "Terrain"
+    if "spectator" in s or "/crowd/" in s: return "Spectators"
+    if any(t in name for t in ("fence","guardrail","barrier","railing")): return "Fences"
+    if any(t in s for t in ("boxthorn","bush","shrub","hedge","juniper")): return "Bushes"
+    if "/trees/" in s: return "Trees"
+    if any(t in s for t in ("groundcover","grass","flower","fern")): return "Grass"
+    if any(t in s for t in ("rock","stone","boulder","gravelmound")): return "Rocks"
+    if any(t in s for t in ("building","house","shack","church","barn")): return "Structures"
+    return "Props"
+
+def label(name):
+    s=re.sub(r"^(SM|MI|M)_","",name).replace("_"," ")
+    return re.sub(r"(?<=[a-z])(?=[A-Z0-9])"," ",s).strip()
+
+@lru_cache(1)
+def catalog():
+    evidence={e["path"]:e for e in read(LAB/".local/reference-context/elatia-catalog.json")["assets"]}
+    rows=[]
+    for f in game().index:
+        if not f.startswith("acr/Content/") or not f.endswith(".uasset"): continue
+        path="/Game/"+f[12:-7]; name=path.rsplit("/",1)[-1]; low=path.lower()
+        material=name.startswith(("MI_","M_")) and any(k in low for k in ("terrain","ground","gravel","road","rock","field","sand","dirt","asphalt","soil"))
+        if not (name.startswith("SM_") or material): continue
+        e=evidence.get(path,{})
+        rows.append(dict(path=path,name=LABELS.get(name,label(name)),group=category(path),featured=name in FEATURED and "/DestructibleTrees/" not in path,
+                         bounds=e.get("bounds_m"),source=name,rank=FEATURED.index(name) if name in FEATURED else 100))
+    return {a["path"]:a for a in sorted(rows,key=lambda x:(not x["featured"],x["rank"],x["name"],x["path"]))}
+
+class Track:
+    def __init__(self,key):
+        if is_imported(key):
+            from imported_track import load
+            load(self, key)
+            return
+        self.key=key
+        name,style,folder,self.level=STAGES[key]
+        self.folder=LAB/"out"/folder
+        self.road=read(self.folder/"road.json")
+        self.hash=fingerprint(self.road)
+        if key=="elatia":
+            scene=LAB/".local/iteration/elatia-light-remaining/authoring/scene.json"
+        else:
+            scene_setting=os.environ.get("ACR_AJO_GREEN_SCENE")
+            if not scene_setting:
+                raise RuntimeError("Set ACR_AJO_GREEN_SCENE to the matching Ajo authoring scene before opening this legacy stage.")
+            scene=Path(scene_setting)
+        self.scenery=read(scene if scene.is_file() else self.folder/"scene.json")
+        if self.scenery["road_sha256"]!=self.hash: raise ValueError("Survey and scenery revisions differ.")
+        instances=list(self.scenery["instances"])
+        if key=="ajo" and scene.is_file():
+            extra=self.folder/"edge-prototype/bushes.json"
+            if extra.exists(): instances.extend(read(extra)["instances"])
+        self.instances={p["id"]:p for p in instances}
+        if len(instances)!=len(self.instances): raise ValueError("Duplicate baseline placement IDs.")
+        self.revision=hashlib.sha256((self.hash+fingerprint(instances)).encode()).hexdigest()
+        self.ground=Ground(self.road)
+        self.points=np.asarray(self.road["centre"])
+        self.index=cKDTree(self.points[:,:2])
+        self.fit=read(self.folder/"placement.json")["placement"]
+        self.station=np.asarray(self.road["station"])
+        self.width=np.asarray(self.road["widths"])
+        self.paths={k:v["path"] for k,v in self.scenery["assets"].items()}
+        self.info=dict(key=key,name=name,style=style,revision=self.revision,length=float(self.station[-1]),
+            road=np.round(np.column_stack((self.points,self.width,self.station)),3).tolist(),
+            plants=[[p["id"],self.paths[p["mesh"]],round(p["position"][0],3),round(p["position"][1],3),
+                     round(p["scale"],3),round(math.atan2(p["axes"][0][1],p["axes"][0][0]),4)] for p in instances])
+        verts=[];faces=[];n=0
+        for surface in self.road["terrain"].values():
+            v=np.asarray(surface["vertices"],dtype="<f4")
+            f=np.asarray(surface["triangles"],dtype="<u4")+n
+            verts.append(v);faces.append(f);n+=len(v)
+        fs=np.concatenate(faces);vs=np.concatenate(verts)
+        self.geometry=struct.pack("<II",len(vs),len(fs))+vs.tobytes()+fs.tobytes()
+
+    def anchor(self,x,y):
+        q=np.array([x,y]);_,nearest=self.index.query(q,k=8)
+        i=np.unique(np.clip(np.r_[nearest,nearest-1],0,len(self.points)-2))
+        starts=self.points[i,:2];d=self.points[i+1,:2]-starts
+        t=np.clip(np.sum((q-starts)*d,axis=1)/np.sum(d*d,axis=1),0,1)
+        delta=q-(starts+t[:,None]*d);dist=np.linalg.norm(delta,axis=1);j=dist.argmin()
+        h=i[j];u=t[j];s=self.station[h]+u*(self.station[h+1]-self.station[h])
+        width=self.width[i]+t*(self.width[i+1]-self.width[i])
+        offset=float(np.sign(np.dot(delta[j],self.road["road_right"][h]))*dist[j])
+        hit=self.ground.sample(x,y)
+        return float(s),offset,float(np.min(dist-width/2)),hit
+
+@lru_cache(8)
+def track(key):
+    if key not in STAGES:refresh_stages(STAGES)
+    if key not in STAGES: raise ValueError("Unknown stage.")
+    return Track(key)
+
+def blank(key):
+    return dict(format="elatia-painter/1",stage=key,revision=track(key).revision,added=[],removed=[])
+
+def validate(doc):
+    if not isinstance(doc,dict) or doc.get("format")!="elatia-painter/1":raise ValueError("Choose an Elatia Painter project.")
+    from far_away import validate_config
+    validate_config(doc.get('far_away'))
+    from road_appearance import validate_width
+    validate_width(doc.get('road_texture_width_m'))
+    t=track(doc["stage"])
+    if is_imported(t.key) and doc.get('far_away'):
+        raise ValueError('Far away scenery is not available in the LiDAR alpha yet.')
+    if doc.get("revision")!=t.revision:raise ValueError("This project uses a different baseline scene.")
+    add,remove=doc["added"],doc["removed"]
+    if not isinstance(add,list) or not isinstance(remove,list) or len(add)>100000:raise ValueError("Project is too large or malformed.")
+    if len(set(remove))!=len(remove) or any(i not in t.instances for i in remove):raise ValueError("Unknown or duplicate baseline IDs.")
+    ids=set()
+    for p in add:
+        if is_imported(t.key) and p.get('asset') not in t.info['available_assets']:
+            raise ValueError('This asset is not supported by the LiDAR alpha palette.')
+        if p["asset"] not in catalog() or not isinstance(p["id"],str) or not 1<=len(p["id"])<=100 or p["id"] in ids or p["id"] in t.instances:
+            raise ValueError("Invalid asset or duplicate placement.")
+        ids.add(p["id"])
+        for k,lo,hi in [("x",-100000,100000),("y",-100000,100000),("angle",-10000,10000),("scale",.05,10),("radius",.1,120)]:
+            if not isinstance(p[k],(int,float)) or not lo<=p[k]<=hi: raise ValueError("Invalid placement "+k)
+        window=t.info.get('test_window')
+        if window:
+            station=t.anchor(p['x'],p['y'])[0]
+            if not window['from_m'] <= station <= window['to_m']:
+                raise ValueError('Paint inside the highlighted 20-yard test area.')
+    return t
+
+def scene_export(doc):
+    t=validate(doc); removed=set(doc["removed"]);sc=t.scenery
+    assets=dict(sc["assets"]); items=[p for i,p in t.instances.items() if i not in removed]
+    terrain=[]
+    for p in doc["added"]:
+        asset=catalog()[p["asset"]];x,y=p["x"],p["y"];s,offset,clear,hit=t.anchor(x,y)
+        if not hit or clear<0: raise ValueError(f'{asset["name"]} lies outside paintable terrain.')
+        if asset["group"]=="Terrain":
+            terrain.append(dict(p,station_m=s));continue
+        a=p["angle"];c,b=math.cos(a),math.sin(a)
+        key=asset["source"]
+        if key in assets and assets[key]["path"]!=p["asset"]: key=p["asset"]
+        assets.setdefault(key,dict(path=p["asset"]))
+        items.append(dict(id=p["id"],mesh=key,section=int(s//200),layer=asset["group"].lower(),station_m=s,
+            offset_m=offset,road_clearance_m=clear,position=[x,y,hit[0]],axes=[[c,b,0],[-b,c,0],[0,0,1]],scale=p["scale"]))
+    return dict(sc,assets=assets,instances=items,terrain_paint=terrain,far_away=doc.get('far_away'),
+                road_texture_width_m=doc.get('road_texture_width_m'))
+

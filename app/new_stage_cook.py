@@ -1,0 +1,341 @@
+"""Local, standalone LiDAR worlds with compact native painting overlays.
+
+The expensive road/physics world is cached once for each measured road and game
+build. Every subsequent painting build references the original mesh assets;
+vegetation is never expanded into repeated procedural geometry. Nothing in this
+module installs files or modifies the game, a saved draft, or an existing stage.
+"""
+import hashlib
+import json
+import math
+import os
+import re
+import shutil
+import struct
+import tempfile
+import time
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+from project import REMIX, game, scene_export, validate
+from scene import fingerprint
+
+
+WRITER_VERSION = 1
+HIGH_GRASS = '/Game/Foliage/GroundCover/Greece/HighGrass/SM_HighGrass_01'
+LOW_BOXTHORN = '/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03'
+SUPPORTED_MESHES = frozenset((LOW_BOXTHORN, HIGH_GRASS))
+PALETTE = {
+    'road': '/Game/Environments/GreeceS3Elatia/GravelMaterial/MI_ElatiaGravel1',
+    'gravel': '/Game/Environments/GreeceS3Elatia/GravelMaterial/MI_ElatiaGravel1RoadsideParent',
+    'soil': '/Game/Environments/GreeceS3Elatia/TerrainMaterial/MI_ElatiaTerrainParent',
+    'backdrop': '/Game/Environments/GreeceS3Elatia/TerrainMaterial/MI_ElatiaTerrainParent',
+}
+EXTENSIONS = ('.pak', '.utoc', '.ucas')
+
+
+def _digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _filehash(path):
+    h = hashlib.sha256()
+    with Path(path).open('rb') as reader:
+        for block in iter(lambda: reader.read(4 * 1024**2), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def _json(path, data):
+    Path(path).write_text(json.dumps(data, separators=(',', ':'), allow_nan=False), encoding='utf-8')
+
+
+def _window(doc, length, default=None):
+    """Validate a paint-only window; native gameplay keeps its measured runout."""
+    value = doc.get('test_window', default)
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError('The painting test window must contain from_m and to_m.')
+    start, end = value.get('from_m'), value.get('to_m')
+    if (type(start) not in (int, float) or type(end) not in (int, float)
+            or not math.isfinite(start) or not math.isfinite(end)
+            or not 0 <= start < end <= length):
+        raise ValueError('The painting test window must lie within the measured route.')
+    return {'from_m': float(start), 'to_m': float(end), 'length_m': float(end-start)}
+
+
+def _inputs(doc, track):
+    """Refuse unsupported alpha paths before an expensive ground build."""
+    if not re.fullmatch(r'[A-Za-z][A-Za-z0-9]{2,56}', track.level):
+        raise ValueError('The imported track has an invalid private world identifier.')
+    if track.road.get('surface') != 'fine_gravel':
+        raise ValueError('The LiDAR alpha currently supports the tested gravel surface only.')
+    length = float(track.road['station'][-1])
+    if not math.isfinite(length) or length < 80:
+        raise ValueError('The LiDAR route needs at least 80 measured metres for safe approach and finish gameplay. The painting window can be 20 yards.')
+    if doc.get('removed') or getattr(track, 'instances', {}):
+        raise ValueError('Imported LiDAR worlds must start without original scenery objects.')
+    unsupported = sorted({p['asset'] for p in doc.get('added', [])} - SUPPORTED_MESHES)
+    if unsupported:
+        raise ValueError('This LiDAR alpha supports Low boxthorn and High Grass 01 only. Unsupported assets: '+', '.join(unsupported))
+    if doc.get('far_away'):
+        raise ValueError('Far away scenery is not yet validated for imported LiDAR worlds.')
+    if doc.get('terrain_paint'):
+        raise ValueError('Terrain painting is not yet validated for imported LiDAR worlds.')
+    from road_appearance import validate_width
+    validate_width(doc.get('road_texture_width_m'))
+    return _window(doc, length, getattr(track, 'metadata', {}).get('test_window'))
+
+
+def _safe_directory(directory, fs):
+    directory = Path(directory).resolve()
+    paks = fs.paks.resolve()
+    if directory == paks or paks in directory.parents:
+        raise ValueError('Cook the track outside the game folders, then review its install plan.')
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
+
+
+def _base_world(track, fs, progress):
+    """Build/verify once, then reuse immutable local ground and gameplay files."""
+    from lidar_native import build_world
+    key = fingerprint(dict(writer=WRITER_VERSION, road=track.road, game_build=fs.build,
+                           level=track.level, palette=PALETTE, restored_sequences=True,
+                           stock_scenery_eligible=False))
+    cache_root = Path(track.folder) / 'native-cache'
+    paks = fs.paks.resolve()
+    if cache_root.resolve() == paks or paks in cache_root.resolve().parents:
+        raise ValueError('Store the LiDAR ground cache outside the game folders.')
+    cache = cache_root / key
+    manifest = cache / 'contour-ground.json'
+    if manifest.is_file():
+        saved = json.loads(manifest.read_text(encoding='utf-8'))
+        if saved.get('cache_key') != key:
+            raise ValueError('The cached ground belongs to a different survey or writer.')
+        if not saved.get('file_hashes'):
+            raise ValueError('The cached ground is incomplete. Rebuild its local cache.')
+        for name, sha in saved['file_hashes'].items():
+            if Path(name).name != name or _filehash(cache/name) != sha:
+                raise ValueError('A cached ground file changed: '+name)
+        progress('Reusing the verified LiDAR road and physics; rebuilding painting only.')
+        return cache, saved, True
+    cache_root.mkdir(parents=True, exist_ok=True)
+    progress('Building the LiDAR road, collision and start/finish gameplay for the first time.')
+    # build_world copies its palette from this module variable. Worker builds
+    # run in a separate process; still restore globals even when a build fails.
+    import lidar_native
+    before_palette = lidar_native.MATERIALS
+    try:
+        lidar_native.MATERIALS = {**before_palette, **PALETTE}
+        with tempfile.TemporaryDirectory(prefix='ground-', dir=cache_root) as tmp:
+            folder = Path(tmp)
+            archive = 'ContourLidarWorld'+track.level.removeprefix('ContourLidar')+key[:8]
+            report = build_world(fs, track.level, track.road, [], folder,
+                                 archive_name=archive, restore_sequence_cells=True,
+                                 stock_layer_eligibility=False)
+            from stagegen.extract.iostore import Container
+            files = sorted(report['files'])
+            stem, = {Path(name).stem for name in files}
+            if set(files) != {stem+ext for ext in EXTENSIONS}:
+                raise ValueError('The LiDAR world did not produce one complete container trio.')
+            container = Container(str(folder/(stem+'.utoc')))
+            progress('Recording the verified ground cache and private world dependencies.')
+            chunks = {path: _digest(container.read(path)) for path in container.files}
+            saved = dict(cache_key=key, writer_version=WRITER_VERSION, stem=stem,
+                         file_hashes={name: _filehash(folder/name) for name in files},
+                         chunks=chunks, native_world=report, palette=PALETTE)
+            _json(folder/'contour-ground.json', saved)
+            # The complete cache becomes visible only after all checks pass.
+            os.replace(folder, cache)
+            # TemporaryDirectory owns its original path; it no longer exists.
+        return cache, saved, False
+    finally:
+        lidar_native.MATERIALS = before_palette
+
+
+def _copy_base(cache, saved, destination):
+    """Copy the immutable cache into this reviewable build without hardlinks."""
+    for name in saved['file_hashes']:
+        target = destination/name
+        if target.exists():
+            raise ValueError('A cooked output file already exists: '+name)
+        shutil.copyfile(cache/name, target)
+        if _filehash(target) != saved['file_hashes'][name]:
+            raise ValueError('Ground copy verification failed: '+name)
+
+
+def _shader_maps(fs, source):
+    from stagegen.build import container_header as headers
+    from stagegen.build.iostore_write import container_header_chunk_id
+    parent, index = fs.index[source]
+    pid = struct.unpack_from('<Q', parent.chunk_ids[index])[0]
+    header = headers.parse(fs.read_entry(parent, parent.chunk_index[container_header_chunk_id(parent.container_id)]))
+    return parent.chunk_ids[index][8:], header.entries[pid].shader_maps
+
+
+def _appearance(raw, track, width):
+    if width is None:
+        return raw, []
+    from cook import component
+    from native import import_path
+    from road_appearance import apply
+    from stagegen.extract.zen import Package
+    pk = Package(raw)
+    _, _, parts, _, _, refs, _ = component(pk, True)
+    if len(parts) < 2:
+        raise ValueError('Road width requires surrounding measured terrain.')
+    soil = next((ref for ref in reversed(refs[1:]) if ref != refs[0]), None)
+    if soil is None:
+        raise ValueError('Road width requires a distinct surrounding ground material.')
+    targets = {import_path(pk, ref): ref for ref in refs[1:]}
+    targets[import_path(pk, refs[0])] = soil
+    changed, check = apply(raw, track, width, targets)
+    return changed, [check]
+
+
+def build(doc, directory, progress):
+    """Cook one frozen imported-stage draft locally; return an install audit."""
+    started = time.perf_counter()
+    track = validate(doc)
+    window = _inputs(doc, track)
+    fs = game()
+    directory = _safe_directory(directory, fs)
+    scene = scene_export(doc)
+    if scene.get('terrain_paint'):
+        raise ValueError('Terrain painting is not yet validated for imported LiDAR worlds.')
+    all_ids = {p['id'] for p in doc.get('added', [])}
+    plants = list(scene['instances'])
+    if len(all_ids) != len(plants) or {p['id'] for p in plants} != all_ids:
+        raise ValueError('The frozen painting contains missing or duplicate instance IDs.')
+    if window:
+        plants = [p for p in plants if window['from_m'] <= p['station_m'] <= window['to_m']]
+    selected_ids = {p['id'] for p in plants}
+
+    cache, saved, reused = _base_world(track, fs, progress)
+    from stagegen.build import container_header as headers
+    from stagegen.build.cityhash import name_hash
+    from stagegen.build.iostore_write import ChunkIn, container_header_chunk_id, write_container
+    from stagegen.extract.iostore import Container
+    from stagegen.extract.zen import Package
+    from forest_streaming import asset_refs
+    from host import FORWARD
+    from native_cook import compact_batches
+    from native_foliage import SOURCE, encode
+    base = Container(str(cache/(saved['stem']+'.utoc')))
+    base_header = headers.parse(base.read_entry(base.chunk_index[container_header_chunk_id(base.container_id)]))
+    main_path = 'acr/Content/Levels/'+track.level+'.umap'
+    prior = base.read(main_path)
+    origin = np.asarray(saved['native_world']['origin_ue_m'])
+    fit = dict(rotation=np.eye(3).tolist(), origin_ue_m=origin.tolist())
+    if (not np.allclose(np.asarray(track.fit['rotation']), np.eye(3), atol=1.e-12, rtol=0)
+            or not np.allclose(np.asarray(track.fit['origin_ue_m']), origin, atol=1.e-9, rtol=0)):
+        raise ValueError('The painting preview and cooked LiDAR world use different coordinates.')
+    tiles = defaultdict(list)
+    for plant in plants:
+        mesh = scene['assets'][plant['mesh']]['path']
+        if mesh not in SUPPORTED_MESHES:
+            raise ValueError('An unsupported asset entered the native painting path: '+mesh)
+        world = np.asarray(plant['position']) + origin
+        tiles[(mesh, *(math.floor(v/50) for v in world[:2]))].append(plant)
+    batches = list(compact_batches(tiles, fit))
+    chunk_suffix, shaders = _shader_maps(fs, SOURCE)
+    records, outputs, encoded_ids = [], [], []
+    for i, (mesh, batch) in enumerate(batches):
+        if i % 25 == 0:
+            progress(f'Encoding compact vegetation groups: {i+1} of {len(batches)}.')
+        raw, record = encode(batch, fit, track.level, i, mesh_path=mesh)
+        record['mesh'] = mesh
+        record['placement_ids'] = [p['id'] for p in batch]
+        records.append(record)
+        encoded_ids.extend(record['placement_ids'])
+        outputs.append((main_path[:-5]+'/_Generated_/'+record['copy_id']+'.umap', raw, shaders, chunk_suffix))
+    if set(encoded_ids) != selected_ids or len(encoded_ids) != len(selected_ids):
+        raise ValueError('A painted native instance was lost or duplicated during grouping.')
+    progress('Updating only painting visibility and the selected road texture width.')
+    if records:
+        import goldhill_full_baked_package as spatial
+        previous_level = spatial.LEVEL
+        try:
+            spatial.LEVEL = track.level
+            main = spatial.spatial_main(prior, records)
+        finally:
+            spatial.LEVEL = previous_level
+    else:
+        main = prior
+    before, after = Package(prior), Package(main)
+    for i, export in enumerate(before.exports):
+        if (not export.name.startswith('WorldPartitionRuntimeSpatialHash_')
+                and before.export_bytes(export) != after.export_bytes(after.exports[i])):
+            raise ValueError('Painting changed a protected existing world export: '+export.name)
+    for record in records:
+        stream, = [e for e in after.exports if e.name == 'WorldPartitionLevelStreaming_'+record['copy_id']]
+        path, world, _ = asset_refs(after, stream)
+        if path != '/Game/Levels/'+track.level+'/_Generated_/'+record['copy_id'] or world != track.level:
+            raise ValueError('A native foliage streaming reference does not resolve to its cell.')
+    main_pid = headers.package_id(after.name)
+    main_index = base.files[main_path]
+    outputs.append((main_path, main, base_header.entries[main_pid].shader_maps, base.chunk_ids[main_index][8:]))
+    width_checks = []
+    if doc.get('road_texture_width_m') is not None:
+        forward_path = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
+        forward, width_checks = _appearance(base.read(forward_path), track, doc['road_texture_width_m'])
+        pid = headers.package_id(Package(forward).name)
+        index = base.files[forward_path]
+        outputs.append((forward_path, forward, base_header.entries[pid].shader_maps, base.chunk_ids[index][8:]))
+
+    from build_modes import next_stem
+    stem = next_stem(track.key)
+    cid, entries, chunks, hashes = name_hash(stem), {}, [], {}
+    for path, raw, maps, suffix in outputs:
+        package = Package(raw)
+        pid = headers.package_id(package.name)
+        if pid in entries:
+            raise ValueError('The painted overlay contains a duplicate package identity.')
+        entries[pid] = headers.StoreEntry([headers.package_id(n) for n in package.imported_package_names()], maps)
+        chunks.append(ChunkIn(struct.pack('<Q', pid)+suffix, raw, path))
+        hashes[path] = _digest(raw)
+    available = {struct.unpack_from('<Q', c.chunk_ids[i])[0] for p, (c, i) in fs.index.items()
+                 if p.endswith(('.uasset', '.umap'))}
+    available.update(base_header.entries)
+    available.update(entries)
+    missing = {n for _, raw, _, _ in outputs for n in Package(raw).imported_package_names()
+               if not n.startswith('/Script/') and headers.package_id(n) not in available}
+    if missing:
+        raise ValueError('The imported world has unresolved native painting dependencies: '+', '.join(sorted(missing)))
+    chunks.append(ChunkIn(container_header_chunk_id(cid), headers.build(headers.ContainerHeader(cid, entries))))
+    progress('Packaging the painting and checking binary readback and dependencies.')
+    if any((directory/(stem+ext)).exists() for ext in EXTENSIONS):
+        raise ValueError('The painting output trio already exists.')
+    write_container(str(directory/stem), cid, chunks, (REMIX/'stagegen/build/empty_mod.pak').read_bytes())
+    archive = Container(str(directory/(stem+'.utoc')))
+    if set(archive.files) != set(hashes) or any(_digest(archive.read(path)) != sha for path, sha in hashes.items()):
+        raise ValueError('Native painting archive binary readback failed.')
+    _copy_base(cache, saved, directory)
+    files = sorted(saved['file_hashes']) + [stem+ext for ext in EXTENSIONS]
+    file_hashes = {**saved['file_hashes'], **{stem+ext: _filehash(directory/(stem+ext)) for ext in EXTENSIONS}}
+    return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision,
+                project_sha256=fingerprint(doc), game_build=fs.build,
+                representation='lidar-world-native-hism', changes=len(doc.get('added', [])),
+                terrain_faces=0, painted_instances=len(plants), saved_painted_instances=len(all_ids),
+                native_instances=len(plants), native_cells=len(records), records=records,
+                compact_cells=True, baked_additions=0, baseline_total_instances=0,
+                baseline_native_instances=0, baseline_baked_instances_remaining=0,
+                baseline_removals=0, native_meshes=sorted({record['mesh'] for record in records}),
+                shared_mesh_reference=True, protected_existing_world_exports_unchanged=True,
+                providers=[], chunks={**saved['chunks'], **hashes},
+                container_chunks={saved['stem']:saved['chunks'], stem:hashes},
+                container_roles={saved['stem']:'world', stem:'paint'}, files=files, file_hashes=file_hashes,
+                bytes=sum((directory/name).stat().st_size for name in files),
+                ground_cache_reused=reused, ground_cache_key=saved['cache_key'],
+                ground_bytes=sum((directory/name).stat().st_size for name in saved['file_hashes']),
+                painting_bytes=sum((directory/(stem+ext)).stat().st_size for ext in EXTENSIONS),
+                native_world=saved['native_world'], palette=PALETTE,
+                timing_gates_m=saved['native_world']['sector_stations_m'],
+                sector_stations_m=saved['native_world']['sector_stations_m'],
+                road_appearance=width_checks, test_window=window,
+                painting_excluded_from_test=len(all_ids)-len(plants), menu_tables_changed=0,
+                seconds=round(time.perf_counter()-started, 2),
+                verification='Binary road/physics/gameplay validation, exact native placements, cluster bounds, streaming links, dependency checks and archive readback passed. Original donor scenery is disabled. Appearance, loading, driving and FPS on this imported LiDAR road require an offline ACR test.')

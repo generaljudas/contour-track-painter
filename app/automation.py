@@ -1,0 +1,278 @@
+"""Version 1 automation API, usable as an import, CLI or JSON-RPC stdio service."""
+import argparse
+import json
+import math
+import os
+import random
+import sys
+import time
+import uuid
+from pathlib import Path
+
+if not __import__("shutil").which("node"):
+    os.environ["PATH"]=str(Path(sys.base_prefix).parent/"node/bin")+os.pathsep+os.environ.get("PATH","")
+from project import STAGES, catalog, scene_export, track, validate
+from project_store import get, save
+from painter import DATA, jobs, locks, packed, read, start_build
+
+METHODS={
+ "source.inspect":"Inspect a required local LiDAR-derived projected-metre ground GeoTIFF and return a preview. Required path.",
+ "stage.create":"Create an independent LiDAR stage. Required path, name, route_pixels, lidar_confirmed true. Optional width_m, mode (test/full). Does not build or install.",
+ "api.describe":"List available methods and input fields.",
+ "stage.list":"Return stage identifiers, names and survey lengths.",
+ "far_away.presets":"List selectable Greece mountain meshes and valid placement controls; source assets and placement remain experimental in ACR.",
+ "stage.geometry":"Return road centre, right vector, width and station samples. Required stage. Optional from_m, to_m, step.",
+ "project.summary":"Return saved edit counts and station coverage without the full document. Required stage.",
+ "performance.inspect":"Read-only inventory of baseline scenery, painted assets, and native versus baked build paths. Required stage, or project for a fixed snapshot. Counts are not measured FPS.",
+ "asset.search":"Search local assets by query, group, featured, offset and limit.",
+ "project.get":"Return the current saved project and its revision. Required stage.",
+ "project.validate":"Validate a project without saving. Required project.",
+ "project.patch":"Atomically add placements or remove IDs. Required stage and expected_revision. Optional add, remove, delete_added, road_texture_width_m (0-12 metres per side, null restores current appearance).",
+ "project.paint":"Generate a deterministic brush stroke. Required stage, asset, points, expected_revision. Optional radius, density, randomness, scale, seed, commit (default false).",
+ "scene.export":"Return the complete builder scene. Supply stage or project.",
+ "draft.create":"Save current painting and an immutable named draft. Required project, expected_revision. Optional name. Does not build or install.",
+ "draft.list":"List named saved drafts. Required stage. Optional limit.",
+ "draft.get":"Read an immutable draft. Required stage, id.",
+ "draft.restore":"Open a saved draft, preserving current painting as a recovery draft. Required stage, id, expected_revision.",
+ "workflow.start":"Build one immutable draft and prepare its installation plan. Required stage, draft_id. Does not install.",
+ "workflow.status":"Read durable build/install status and exact plan. Required id.",
+ "workflow.list":"List recent draft build/install jobs. Optional stage, limit.",
+ "workflow.reveal":"Open built files in File Explorer. Required id.",
+ "workflow.install":"Install a ready build after explicit review of its exact plan. Required id, approval (displayed plan_id). Requires ACR closed. Does not change current painting.",
+ "build.start":"Start a durable build from saved painting. Required stage. Optional expected_revision, representation (auto default, baked, native-hism-experimental, native-green-experimental). Green experiment is offline-only until separately verified in game.",
+ "build.list":"List completed builds and their output folders. Optional stage and limit.",
+ "build.status":"Return a build status. Required id.",
+ "build.wait":"Wait for a build. Required id. Optional timeout_seconds (default 60).",
+ "install.plan":"Verify a completed build and return its exact game installation plan. Required folder.",
+ "install.apply":"Apply an explicitly approved plan with ACR closed. Required file and approval.",
+ "install.restore":"Restore the underlying stage using the same approved plan. Required file and approval."
+}
+
+def emit_job(id_,record):
+    directory=DATA/"jobs";directory.mkdir(parents=True,exist_ok=True)
+    from painter import write_atomic
+    write_atomic(directory/(id_+".json"),packed(record))
+
+def start_durable(key,expected=None,representation="auto"):
+    if representation not in ("auto","baked","native-hism-experimental","native-green-experimental"):raise ValueError("Unknown build representation.")
+    from imported_track import is_imported
+    if is_imported(key) and representation!='auto':raise ValueError('Imported LiDAR stages use the validated native build path. Choose auto.')
+    snapshot=get(key)
+    if expected and expected!=snapshot["revision"]:raise ValueError("REVISION_CONFLICT: project changed before build.")
+    # Dedicated worker owns its own immutable snapshot and survives the requesting CLI.
+    import subprocess
+    id_=uuid.uuid4().hex[:12]
+    folder=DATA/"jobs";folder.mkdir(parents=True,exist_ok=True)
+    (folder/(id_+".project.json")).write_bytes(packed(snapshot["project"]))
+    emit_job(id_,dict(id=id_,status="queued",revision=snapshot["revision"],representation=representation,message="Build queued"))
+    with (folder/(id_+".log")).open("ab") as log:
+        subprocess.Popen([sys.executable,str(Path(__file__).resolve()),"--worker",id_],
+            stdin=subprocess.DEVNULL,stdout=log,stderr=log,
+            creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
+            env={**os.environ,"CONTOUR_DATA":str(DATA)})
+    return {"id":id_,"revision":snapshot["revision"]}
+
+def job_status(id_):
+    if not isinstance(id_,str) or len(id_)!=12 or any(c not in "0123456789abcdef" for c in id_):raise ValueError("Invalid job ID.")
+    return read(DATA/"jobs"/(id_+".json"))
+
+def worker(id_):
+    doc=read(DATA/"jobs"/(id_+".project.json"))
+    j=start_build(doc,job_status(id_).get("representation","auto"))
+    while True:
+        with locks:r=dict(jobs[j["id"]])
+        emit_job(id_,dict(id=id_,**r))
+        if r["status"]!="running":return
+        time.sleep(1)
+
+def paint(params):
+    snap=get(params["stage"])
+    if snap["revision"]!=params["expected_revision"]:raise ValueError("REVISION_CONFLICT: read the project again.")
+    doc=snap["project"];asset=catalog()[params["asset"]];t=track(params["stage"])
+    if t.info.get('available_assets') and params['asset'] not in t.info['available_assets']:
+        raise ValueError('Choose an asset from the supported LiDAR alpha palette.')
+    pts=params["points"];radius=float(params.get("radius",9));density=float(params.get("density",6))
+    randomness=float(params.get("randomness",.65));scale=float(params.get("scale",1))
+    if not 0<radius<=45 or not 0<=density<=100 or not 0<=randomness<=1 or not .05<=scale<=10:
+        raise ValueError("Invalid brush controls. Radius uses metres, randomness uses 0..1.")
+    if not isinstance(pts,list) or not 1<=len(pts)<=10000 or any(len(p)!=2 or any(not isinstance(v,(int,float)) or not math.isfinite(v) for v in p) for p in pts):
+        raise ValueError("points must contain finite [x,y] survey coordinates.")
+    seed=params.get("seed",731905);rng=random.Random(seed)
+    samples=[pts[0]]
+    fence=asset["group"]=="Fences";ground=asset["group"]=="Terrain"
+    spacing=10/max(.1,density) if fence else max(.5,radius*.35)
+    for a,b in zip(pts,pts[1:]):
+        length=math.dist(a,b)
+        for i in range(1,math.ceil(length/spacing)+1):
+            u=min(i*spacing/max(length,1e-8),1);samples.append([a[0]+u*(b[0]-a[0]),a[1]+u*(b[1]-a[1])])
+    additions=[];visited=set();rejected=0
+    for n,(x,y) in enumerate(samples):
+        step=max(1,radius/3) if ground else math.sqrt(100/max(.01,density))
+        candidates=[(x,y,0)] if fence else []
+        if not fence:
+            for ix in range(math.floor((x-radius)/step)-1,math.ceil((x+radius)/step)+1):
+                for iy in range(math.floor((y-radius)/step)-1,math.ceil((y+radius)/step)+1):
+                    cell=(ix,iy)
+                    if cell in visited:continue
+                    local=random.Random(f"{seed}/{ix}/{iy}")
+                    xx=(ix+.5+(local.random()-.5)*randomness)*step
+                    yy=(iy+.5+(local.random()-.5)*randomness)*step
+                    if math.hypot(xx-x,yy-y)>radius:continue
+                    visited.add(cell)
+                    if ground and local.random()*100>density:continue
+                    candidates.append((xx,yy,local.random()*math.tau*randomness))
+        for xx,yy,angle in candidates:
+            if density==0:continue
+            station,offset,clear,hit=t.anchor(xx,yy)
+            window=t.info.get('test_window')
+            if hit is None or clear<(.0 if ground else 1.0) or (window and not window['from_m']<=station<=window['to_m']):
+                rejected+=1;continue
+            if fence and len(samples)>1:
+                prev=samples[max(0,n-1)];next_=samples[min(len(samples)-1,n+1)]
+                angle=math.atan2(next_[1]-prev[1],next_[0]-prev[0])-math.pi/2
+                angle+=(rng.random()-.5)*randomness*.2
+            identity=f"api/{seed}/{len(doc['added'])}/{xx:.6f}/{yy:.6f}/{params['asset']}"
+            id_="paint-"+uuid.uuid5(uuid.NAMESPACE_URL,identity).hex
+            additions.append(dict(id=id_,asset=params["asset"],x=xx,y=yy,angle=angle,
+                scale=scale*(1+(rng.random()-.5)*randomness*.3),radius=step*.8 if ground else radius))
+    known={p["id"] for p in doc["added"]}
+    additions=[p for p in additions if p["id"] not in known]
+    doc["added"].extend(additions);validate(doc)
+    result={"added":len(additions),"rejected":rejected,"project":doc,"base_revision":snap["revision"]}
+    if params.get("commit",False):result.update(save(doc,params["expected_revision"]))
+    return result
+
+def dispatch(method,p=None):
+    p=p or {}
+    if method=='source.inspect':
+        from lidar_import import inspect_file
+        return inspect_file(p['path'])
+    if method=='stage.create':
+        from imported_track import create
+        return create(p)
+    if method=="api.describe":return {"api_version":1,"methods":METHODS,"coordinates":"Survey-local metres. Asset IDs are /Game/ paths. Writes require expected_revision.","transport":"JSON-RPC 2.0 over stdio or Python dispatch(method, params)"}
+    if method=="stage.list":
+        from project import refresh_stages
+        from imported_track import is_imported
+        refresh_stages(STAGES)
+        rows=[]
+        for k,v in STAGES.items():
+            try:length=track(k).info['length']
+            except Exception:
+                if is_imported(k):continue
+                raise
+            rows.append(dict(id=k,name=v[0],style=v[1],length_m=length))
+        return rows
+    if method=='far_away.presets':
+        from far_away import PRESETS
+        return {'presets':PRESETS,'fields':{'side':['left','right'],'distance_m':[400,2500],
+            'scale':[.1,1],'station_fraction':[0,1],'height_offset_m':[-300,300]},
+            'limitations':'One visual-only model. Placement, seams, streaming and FPS require in-game validation.'}
+    if method=="stage.geometry":
+        t=track(p["stage"]);lo=float(p.get("from_m",0));hi=float(p.get("to_m",t.station[-1]));step=max(1,int(p.get("step",1)))
+        ids=[i for i,s in enumerate(t.station) if lo<=s<=hi][::step]
+        return {"frame":t.road["frame"],"units":"metres","samples":[{"station_m":float(t.station[i]),
+            "centre":t.road["centre"][i],"right":t.road["road_right"][i],"width":float(t.width[i])} for i in ids]}
+    if method=="project.summary":
+        from collections import Counter
+        snap=get(p["stage"]);doc=snap["project"];t=track(p["stage"])
+        stations=[t.anchor(x["x"],x["y"])[0] for x in doc["added"]]
+        return {"stage":p["stage"],"revision":snap["revision"],"added":len(doc["added"]),
+            "removed":len(doc["removed"]),"assets":dict(Counter(x["asset"] for x in doc["added"])),
+            "station_range_m":[min(stations),max(stations)] if stations else None}
+    if method=="asset.search":
+        query=p.get("query","").lower();group=p.get("group");limit=min(200,max(1,int(p.get("limit",30))));offset=max(0,int(p.get("offset",0)))
+        rows=[a for a in catalog().values() if (not query or query in (a["name"]+" "+a["path"]).lower()) and (not group or a["group"]==group) and (not p.get("featured") or a["featured"])]
+        return {"total":len(rows),"items":rows[offset:offset+limit],"next_offset":offset+limit if len(rows)>offset+limit else None}
+    if method=="project.get":return get(p["stage"])
+    if method=="performance.inspect":
+        from performance_inspect import inspect
+        return inspect(p['project'] if 'project' in p else get(p['stage'])['project'])
+    if method.startswith('draft.'):
+        import drafts
+        if method=='draft.create':return drafts.create(p['project'],p['expected_revision'],p.get('name'))
+        if method=='draft.list':return drafts.listing(p['stage'],p.get('limit',50))
+        if method=='draft.get':return drafts.get(p['stage'],p['id'])
+        if method=='draft.restore':return drafts.restore(p['stage'],p['id'],p['expected_revision'])
+    if method.startswith('workflow.'):
+        import workflow
+        if method=='workflow.start':return workflow.start(p['stage'],p['draft_id'])
+        if method=='workflow.status':return workflow.status(p['id'])
+        if method=='workflow.list':return workflow.listing(p.get('stage'),p.get('limit',10))
+        if method=='workflow.install':return workflow.install(p['id'],p['approval'])
+        if method=='workflow.reveal':
+            row=workflow.status(p['id']);folder=Path(row['folder']).resolve(strict=True)
+            if folder.parent!=(DATA/'builds').resolve():raise ValueError('Unexpected output folder.')
+            os.startfile(folder);return {'opened':True}
+    if method=="project.validate":validate(p["project"]);return {"valid":True}
+    if method=="project.paint":return paint(p)
+    if method=="project.patch":
+        snap=get(p["stage"]);doc=snap["project"]
+        if snap["revision"]!=p["expected_revision"]:raise ValueError("REVISION_CONFLICT: read the project again.")
+        if 'road_texture_width_m' in p:doc['road_texture_width_m']=p['road_texture_width_m']
+        delete=set(p.get("delete_added",[]));doc["added"]=[x for x in doc["added"] if x["id"] not in delete]
+        doc["added"].extend(p.get("add",[]));doc["removed"]=list(dict.fromkeys(doc["removed"]+p.get("remove",[])))
+        return save(doc,p["expected_revision"])
+    if method=="scene.export":return scene_export(p["project"] if "project" in p else get(p["stage"])["project"])
+    if method=="build.start":return start_durable(p["stage"],p.get("expected_revision"),p.get("representation","auto"))
+    if method=="build.list":
+        rows=[]
+        for folder in sorted((DATA/"builds").glob("*"),key=lambda f:f.stat().st_mtime,reverse=True):
+            audit_file=folder/"audit.json"
+            if not audit_file.is_file():continue
+            audit=read(audit_file)
+            if p.get("stage") and p["stage"]!=audit["stage"]:continue
+            rows.append({"folder":str(folder),"stage":audit["stage"],"changes":audit["changes"],
+                         "chunks":len(audit["chunks"]),"revision":audit["revision"]})
+            if len(rows)>=max(1,min(100,int(p.get("limit",20)))):break
+        return rows
+    if method=="build.status":return job_status(p["id"])
+    if method=="install.plan":
+        from install_plan import prepare
+        return prepare(p["folder"])
+    if method=="install.apply":
+        from install_plan import apply
+        return apply(p["file"],p["approval"])
+    if method=="install.restore":
+        from install_plan import restore
+        return restore(p["file"],p["approval"])
+    if method=="build.wait":
+        deadline=time.monotonic()+max(0,min(60,float(p.get("timeout_seconds",60))))
+        while True:
+            record=job_status(p["id"])
+            if record["status"] not in ("queued","running") or time.monotonic()>=deadline:return record
+            time.sleep(.5)
+    raise ValueError("Unknown API method: "+method)
+
+def rpc(request):
+    id_=request.get("id")
+    try:
+        if request.get("jsonrpc")!="2.0":raise ValueError("Expected JSON-RPC 2.0.")
+        result=dispatch(request["method"],request.get("params"))
+        return {"jsonrpc":"2.0","id":id_,"result":result}
+    except Exception as e:
+        code=-32009 if "REVISION_CONFLICT" in str(e) else -32000
+        return {"jsonrpc":"2.0","id":id_,"error":{"code":code,"message":str(e)}}
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("method",nargs="?",default="api.describe")
+    parser.add_argument("--params",help="Path to a JSON parameters file")
+    parser.add_argument("--stdio",action="store_true")
+    parser.add_argument("--worker",help=argparse.SUPPRESS)
+    args=parser.parse_args()
+    if args.worker:return worker(args.worker)
+    if args.stdio:
+        for line in sys.stdin:
+            try:reply=rpc(json.loads(line))
+            except Exception as e:reply={"jsonrpc":"2.0","id":None,"error":{"code":-32700,"message":str(e)}}
+            print(json.dumps(reply,separators=(",",":"),allow_nan=False),flush=True)
+    else:
+        try:
+            result=dispatch(args.method,read(Path(args.params)) if args.params else {})
+            print(json.dumps(result,separators=(",",":"),allow_nan=False))
+        except Exception as e:
+            print(json.dumps({"error":str(e)}));raise SystemExit(1)
+
+if __name__=="__main__":main()
+

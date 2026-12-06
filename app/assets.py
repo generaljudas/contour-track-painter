@@ -1,0 +1,108 @@
+"""Local mesh inspection. Render small previews without copying game models into the app."""
+import io
+import struct
+from functools import lru_cache
+
+import numpy as np
+from PIL import Image, ImageDraw
+from project import game, catalog, COLORS
+from stagegen.extract.zen import Package
+from stagegen.extract.unversioned import Reader
+from stagegen.build.mesh_clip import find_lods
+from native import import_path
+from native_foliage_mesh import read_colors
+
+@lru_cache(12)
+def mesh(path):
+    asset=catalog()[path]
+    if asset["group"]=="Terrain":raise ValueError("Ground materials have no placement mesh.")
+    pk=Package(game().read("acr/Content/"+path[6:]+".uasset"))
+    exp,=[e for e in pk.exports if e.name==asset["source"] and e.public_hash]
+    data=pk.export_bytes(exp);lods=find_lods(data)
+    if not lods or not lods[0].index_bufs: raise ValueError("No readable static LOD in "+asset["name"])
+    lod=lods[0];idx,size,width=lod.index_bufs[0];n=lod.n
+    verts=np.frombuffer(data,"<f4",n*3,lod.pos_off).reshape(-1,3).astype(float)
+    faces=np.frombuffer(data,"<u"+str(width),size//width,idx).reshape(-1,3)
+    if not len(faces) or faces.max()>=n or not np.isfinite(verts).all():raise ValueError("Invalid mesh geometry.")
+    return pk,data,lod,verts,faces
+
+@lru_cache(10)
+def native_mesh(path):
+    pk,data,lod,vertices,faces=mesh(path)
+    r=Reader(data);fields,_=r.header_full()
+    if 3 not in fields:raise ValueError("No supported material slots for "+path)
+    count=r.u32();mats=[]
+    if not 1<=count<=128:raise ValueError("Unexpected material slot count.")
+    for i in range(count):
+        at=r.p
+        if r.header_full()!=([0,1,2,3],[4]): raise ValueError("Unsupported material slot layout: "+path)
+        header=data[at:r.p]
+        mats.append(import_path(pk,r.i32()))
+        r.raw(16) # slot and imported slot names
+        if i<count-1:
+            following=data.find(header,r.p,r.p+128)
+            if following<0:raise ValueError("Unsupported UV-channel info in "+path)
+            r.p=following
+    a=lod.pos_off+12*lod.n
+    if data[a:a+2]!=b'\x05\x00':raise ValueError("Unsupported vertex stream.")
+    channels,n=struct.unpack_from("<II",data,a+2)
+    if n!=lod.n or not 1<=channels<=8 or struct.unpack_from("<II",data,a+18)!=(8,n):raise ValueError("Unsupported tangent stream.")
+    packed=np.frombuffer(data,"i1",8*n,a+26).reshape(n,8)
+    u=a+26+8*n;uv_size,uv_count=struct.unpack_from("<II",data,u)
+    if uv_size not in (4,8) or uv_count!=n*channels: raise ValueError("Unsupported UV layout.")
+    uv=np.frombuffer(data,"<f"+str(uv_size//2),uv_count*2,u+8).reshape(n,channels,2).astype(float)
+    uv=uv[:,:2] if channels>1 else np.repeat(uv,2,axis=1)
+    colors,_=read_colors(data,u+8+uv_size*uv_count,n,lod.index_bufs[0][0])
+    m=data.rfind(b'\x05\x08',0,lod.pos_off-18)
+    if m<0:raise ValueError("Missing native material sections.")
+    ns=struct.unpack_from("<I",data,m+2)[0];parts=[];cursor=0
+    if not 1<=ns<=count:raise ValueError("Invalid material sections.")
+    for j in range(ns):
+        slot,first,nt,lo,hi=struct.unpack_from("<5I",data,m+6+40*j)
+        block=faces[first//3:first//3+nt]
+        if slot>=count or first!=cursor or len(block)!=nt or nt==0 or block.min()<lo or block.max()>hi:
+            raise ValueError("Invalid native material range.")
+        parts.append(dict(material=mats[slot],faces=block));cursor+=3*nt
+    if cursor!=faces.size or not np.isfinite(uv).all():raise ValueError("Incomplete native mesh.")
+    return dict(vertices=vertices,sections=parts,normals=packed[:,4:7].astype(float)/127,
+                tangents=packed[:,:3].astype(float)/127,uv=uv,colors=colors)
+
+def texture_swatch(path):
+    """Use a resident mip of one referenced base-colour texture for the material tile."""
+    mat=Package(game().read("acr/Content/"+path[6:]+".uasset"))
+    refs=[p for p in mat.imported_package_names() if p.startswith("/Game/") and
+          p.lower().endswith(("_bc","_c","_basecolor","_albedo")) and "placeholder" not in p.lower()]
+    preferred={"MI_ElatiaTerrainParent":"T_TrampledSoil_BC","MI_ElatiaGravel1RoadsideParent":"T_GroundGravel_00_BC"}
+    refs.sort(key=lambda p:p.rsplit("/",1)[-1]!=preferred.get(path.rsplit("/",1)[-1]))
+    for ref in refs[:4]:
+        pkg=Package(game().read("acr/Content/"+ref[6:]+".uasset"))
+        for e in pkg.exports:
+            if e.name!=ref.rsplit("/",1)[-1]:continue
+            data=pkg.export_bytes(e)
+            for fmt,(codec,block) in {"PF_DXT1":(1,8),"PF_DXT5":(3,16),"PF_BC7":(7,16)}.items():
+                tag=fmt.encode()+b"\0";a=data.find(tag)
+                if a<0:continue
+                at=a+len(tag);first,count=struct.unpack_from("<2I",data,at)
+                if not 0<=first<count or not 1<=count<=18:continue
+                start=pkg.imported_hashes_off-count*32
+                if struct.unpack_from("<Q",pkg.d,start-8)[0]!=count*32:continue
+                cur=at+8
+                for m in range(count):
+                    _,_,size,flag=struct.unpack_from("<QQQI",pkg.d,start+32*m)
+                    if flag not in (0x48,0x10501) or struct.unpack_from("<I",data,cur)[0]!=m:break
+                    off=cur+4;end=off+(size if flag==0x48 else 0)
+                    if end+12>len(data):break
+                    w,h,z=struct.unpack_from("<3I",data,end);cur=end+12
+                    if flag==0x48 and z==1 and 8<=min(w,h)<=max(w,h)<=256 and ((w+3)//4)*((h+3)//4)*block==size:
+                        tex=Image.frombytes("RGBA",(w,h),data[off:end],"bcn",(codec,fmt))
+                        tex=tex.resize((142,70),Image.Resampling.BILINEAR)
+                        mask=Image.new("L",tex.size);ImageDraw.Draw(mask).ellipse((0,0,141,69),fill=255)
+                        pic=Image.new("RGBA",(192,128));pic.paste(tex,(25,29),mask)
+                        out=io.BytesIO();pic.save(out,"PNG");return out.getvalue()
+    raise ValueError("No supported base-colour mip. Showing the material map symbol.")
+
+@lru_cache(180)
+def thumbnail(path,angle=0):
+    if catalog()[path]["group"]=="Terrain":return texture_swatch(path)
+    from textured_preview import render
+    return render(native_mesh(path),angle)

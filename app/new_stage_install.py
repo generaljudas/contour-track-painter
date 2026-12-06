@@ -1,0 +1,293 @@
+"""Reviewed multi-container installation for independent LiDAR alpha stages.
+
+Plans are local and read-only with respect to the game.  A plan can retain an
+identical cached terrain container and replace only painting/menu containers.
+The managed swap keeps unrelated stages and a checked rollback copy.
+"""
+import hashlib
+import re
+import shutil
+from pathlib import Path
+
+from project import game, read
+from painter import DATA, packed, write_atomic
+from scene import fingerprint
+from deployment import RECEIPT, closed, digest, validate_root
+from menu_swap import require_file, switch
+
+EXTENSIONS = ('.pak', '.utoc', '.ucas')
+
+
+def _identity(stage):
+    if not isinstance(stage, str) or not re.fullmatch(r'lidar-[0-9a-f]{12}', stage):
+        raise ValueError('Unexpected imported stage identifier.')
+    return stage[6:]
+
+
+def _stem_role(stage, stem, role):
+    identity = _identity(stage)
+    patterns = {
+        'world': r'pakchunk99-ContourLidarWorld(?:ContourLidar)?'+identity+r'[0-9a-f]{8}_9_P',
+        'paint': r'pakchunk99-ContourPaintLidar'+identity+r'_(\d+)_P',
+        'menu': r'pakchunk99-ContourMenuLidar'+identity+r'_(\d+)_P',
+    }
+    match = re.fullmatch(patterns.get(role, r'(?!)'), stem)
+    if not match or role != 'world' and not 80 <= int(match[1]) <= 2147483647:
+        raise ValueError('Unexpected imported stage container: '+stem)
+
+
+def _complete(names):
+    names = set(names)
+    for name in names:
+        if Path(name).name != name or Path(name).suffix not in EXTENSIONS:
+            raise ValueError('Unexpected container file name.')
+        if {Path(name).stem+ext for ext in EXTENSIONS} - names:
+            raise ValueError('An imported stage container trio is incomplete.')
+
+
+def _container(path):
+    from stagegen.extract.iostore import Container
+    return Container(str(path))
+
+
+def _menu_paths():
+    from new_stage_menu import TABLE_PATHS
+    return set(TABLE_PATHS)
+
+
+def _verify_provider(g, mods, provider, owner):
+    mode = provider.get('source_mode', 'managed_menu')
+    if mode == 'stock':
+        raw = g.read(provider['path'])
+    elif mode == 'managed_menu':
+        name = provider['source']
+        if Path(name).name != name or name not in owner['files']:
+            raise ValueError('Menu source is outside managed ownership.')
+        raw = _container(mods/name).read(provider['path'])
+    else:
+        raise ValueError('A staged menu input cannot be installed; build from the current active menu.')
+    if hashlib.sha256(raw).hexdigest() != provider['prior_sha256']:
+        raise ValueError('The active menu changed. Build again before installing.')
+
+
+def _audit(source, audit):
+    _identity(audit['stage'])
+    if not audit.get('new_stage'):
+        raise ValueError('Expected an independent imported stage build.')
+    roles = audit['container_roles']
+    if list(roles.values()).count('world') != 1 or list(roles.values()).count('paint') != 1 or list(roles.values()).count('menu') > 1:
+        raise ValueError('Expected terrain, painting and optional menu containers.')
+    for stem, role in roles.items():
+        _stem_role(audit['stage'], stem, role)
+    expected = {stem+ext for stem in roles for ext in EXTENSIONS}
+    if set(audit['files']) != expected:
+        raise ValueError('Built container inventory changed.')
+    _complete(expected)
+    records, chunks = {}, {}
+    for name in sorted(expected):
+        file = source/name
+        if file.is_symlink() or not file.is_file():
+            raise ValueError('Missing built stage file: '+name)
+        sha = digest(file)
+        if sha != audit['file_hashes'][name]:
+            raise ValueError('Built file changed: '+name)
+        records[name] = {'bytes':file.stat().st_size, 'sha256':sha}
+    for stem, role in roles.items():
+        archive = _container(source/(stem+'.utoc'))
+        expected_chunks = audit['container_chunks'][stem]
+        if set(archive.files) != set(expected_chunks):
+            raise ValueError('Built package inventory changed: '+stem)
+        for path in archive.files:
+            if hashlib.sha256(archive.read(path)).hexdigest() != expected_chunks[path]:
+                raise ValueError('Built package changed: '+path)
+        chunks[stem] = expected_chunks
+        if role == 'menu' and set(expected_chunks) != _menu_paths():
+            raise ValueError('The menu container must contain only the four registration tables.')
+    return records, chunks
+
+
+def _owned_stage_file(stage, name):
+    identity = _identity(stage)
+    stem = Path(name).stem
+    return bool(re.fullmatch(r'pakchunk99-ContourPaintLidar'+identity+r'_\d+_P', stem)
+                or re.fullmatch(r'pakchunk99-ContourLidarWorld(?:ContourLidar)?'+identity+r'[0-9a-f]{8}_9_P', stem)
+                or re.fullmatch(r'pakchunk99-ContourMenuLidar'+identity+r'_\d+_P', stem))
+
+
+def prepare(folder):
+    source = Path(folder).resolve(strict=True)
+    if source.parent != (DATA/'builds').resolve():
+        raise ValueError('Choose a completed Contour build folder.')
+    audit = read(source/'audit.json')
+    snapshot = read(source/'project.trackpaint.json')
+    records, chunks = _audit(source, audit)
+    g = game()
+    mods = validate_root(g.paks/'~mods')
+    if audit['game_build'] != g.build or snapshot['stage'] != audit['stage']:
+        raise ValueError('The game or imported stage changed.')
+    owner_exists = RECEIPT.exists()
+    owner = read(RECEIPT) if owner_exists else {'destination':str(mods), 'files':{}, 'created_directory':not mods.exists()}
+    if Path(owner['destination']) != mods:
+        raise ValueError('Installed ownership directory differs.')
+    for provider in audit.get('providers', []):
+        _verify_provider(g, mods, provider, owner)
+
+    owned = {}
+    for name, sha in owner['files'].items():
+        if Path(name).name != name or not (mods/name).is_file() or (mods/name).is_symlink():
+            raise ValueError('Managed ownership contains a missing or unexpected file.')
+        owned[name] = {'bytes':(mods/name).stat().st_size, 'sha256':sha}
+
+    # A repeated paint build may include a byte-identical registration.  Leave
+    # its existing provider installed instead of copying another menu trio.
+    skip_menu = set()
+    providers = {p['path']:p for p in audit.get('providers', [])}
+    menu_stems = [stem for stem, role in audit['container_roles'].items() if role == 'menu']
+    if menu_stems:
+        menu = chunks[menu_stems[0]]
+        if set(providers) == set(menu) and all(menu[path] == providers[path]['prior_sha256'] for path in menu):
+            skip_menu = {menu_stems[0]+ext for ext in EXTENSIONS}
+    records = {name:rec for name,rec in records.items() if name not in skip_menu}
+    incoming, unchanged = {}, {}
+    for name, rec in records.items():
+        if (mods/name).exists():
+            if owned.get(name) != rec:
+                raise ValueError('An installed container name is already in use; build a new revision.')
+            require_file(mods/name, rec)
+            unchanged[name] = rec
+        else:
+            incoming[name] = rec
+    if not incoming:
+        raise ValueError('This imported stage build is already installed.')
+
+    outgoing = {name:rec for name,rec in owned.items()
+                if _owned_stage_file(audit['stage'], name) and name not in unchanged}
+    # Retire only table-only providers.  Older mixed world/menu containers are
+    # retained because their non-menu packages may still supply other stages.
+    if menu_stems and not skip_menu:
+        for provider in providers.values():
+            if provider.get('source_mode') != 'managed_menu':
+                continue
+            archive = _container(mods/provider['source'])
+            if set(archive.files) <= _menu_paths():
+                stem = Path(provider['source']).stem
+                for ext in EXTENSIONS:
+                    name = stem+ext
+                    if name not in owned:
+                        raise ValueError('The active managed menu trio is incomplete.')
+                    outgoing[name] = owned[name]
+    # A skipped current menu remains even if it belongs to this stage.
+    if skip_menu:
+        for p in providers.values():
+            for ext in EXTENSIONS:
+                outgoing.pop(Path(p['source']).stem+ext, None)
+    _complete(outgoing)
+    from build_modes import version
+    new_paint = next(stem for stem,role in audit['container_roles'].items() if role == 'paint')
+    for name in outgoing:
+        if name.endswith('.utoc') and name.startswith('pakchunk99-ContourPaintLidar'+_identity(audit['stage'])+'_'):
+            if version(audit['stage'], new_paint) <= version(audit['stage'], Path(name).stem):
+                raise ValueError('Build a newer painting revision before replacing this stage.')
+    retain = {name:rec for name,rec in owned.items() if name not in outgoing}
+    targets = set().union(*(paths for stem,paths in chunks.items() if stem+'.utoc' not in skip_menu))
+    for candidate in mods.glob('*.utoc'):
+        if candidate.name not in owned and targets.intersection(_container(candidate).files):
+            raise ValueError('An unmanaged overlay conflicts with this stage: '+candidate.name)
+
+    # Recovery is prepared locally before any game write or approval request.
+    backup = source/'backup'
+    if outgoing:
+        backup.mkdir(exist_ok=True)
+        for name,rec in outgoing.items():
+            require_file(mods/name, rec)
+            if not (backup/name).exists():
+                shutil.copy2(mods/name, backup/name)
+            require_file(backup/name, rec)
+    plan = {
+        'kind':'contour-lidar-stage/1', 'build':g.build, 'stage':audit['stage'],
+        'level':audit['level'], 'destination':str(mods), 'physical_destination':str(mods.resolve()),
+        'source':str(source), 'backup':str(backup), 'actions':{'remove':outgoing,'install':incoming},
+        'retain':retain, 'project_revision':audit['revision'],
+        'painting_revision':audit.get('project_sha256',fingerprint(snapshot)),
+        'painted_placements':len(snapshot['added']),
+        'menu_tables_changed':0 if skip_menu else audit.get('menu_tables_changed',0),
+        'menu_row_audit':audit.get('menu_row_audit',[]),
+        'representation':audit.get('representation','native-hism'),
+        'packages':sorted(targets), 'providers':audit.get('providers',[]),
+        'audit_sha256':digest(source/'audit.json'), 'owner_existed':owner_exists,
+        'container_roles':audit['container_roles'],
+        'retained_verification':'Managed ownership receipt and sizes; incoming, outgoing, reused terrain and rollback use SHA-256.'
+    }
+    plan = {'plan_id':fingerprint(plan)[:16], **plan}
+    write_atomic(source/'install-plan.json', packed(plan))
+    return plan
+
+
+def _approved(file, approval):
+    file = Path(file).resolve(strict=True)
+    plan = read(file)
+    if plan.get('kind') != 'contour-lidar-stage/1' or approval != plan.get('plan_id') or fingerprint({k:v for k,v in plan.items() if k != 'plan_id'})[:16] != approval:
+        raise ValueError('Approve the exact imported stage installation plan.')
+    source = Path(plan['source']).resolve(strict=True)
+    if file.parent != source or source.parent != (DATA/'builds').resolve() or Path(plan['backup']) != source/'backup':
+        raise ValueError('Unexpected imported stage install scope.')
+    if digest(source/'audit.json') != plan['audit_sha256']:
+        raise ValueError('Build audit changed since approval.')
+    audit = read(source/'audit.json')
+    if audit['stage'] != plan['stage'] or audit['level'] != plan['level']:
+        raise ValueError('Imported stage plan does not match the build.')
+    _identity(plan['stage'])
+    _complete(plan['actions']['install'])
+    _complete(plan['actions']['remove'])
+    for name in plan['actions']['install']:
+        stem = Path(name).stem
+        _stem_role(plan['stage'], stem, plan['container_roles'].get(stem))
+    g = game()
+    mods = validate_root(g.paks/'~mods')
+    if g.build != plan['build'] or mods != Path(plan['destination']) or str(mods.resolve()) != plan['physical_destination']:
+        raise ValueError('Game installation changed since approval.')
+    return plan,source,g,mods
+
+
+def apply(file, approval):
+    plan,source,g,mods = _approved(file, approval)
+    closed()
+    owner = read(RECEIPT) if RECEIPT.exists() else {'destination':str(mods),'files':{},'created_directory':not mods.exists()}
+    outgoing, incoming = plan['actions']['remove'], plan['actions']['install']
+    expected_owner = {n:r['sha256'] for n,r in (outgoing|plan['retain']).items()}
+    if owner.get('files') != expected_owner or Path(owner['destination']) != mods:
+        raise ValueError('Managed installation changed. Prepare a new plan.')
+    for provider in plan['providers']:
+        _verify_provider(g, mods, provider, owner)
+    for name,rec in incoming.items():
+        require_file(source/name,rec)
+    for candidate in mods.glob('*.utoc'):
+        if candidate.name not in expected_owner and set(_container(candidate).files).intersection(plan['packages']):
+            raise ValueError('An unmanaged overlay now conflicts with the approved stage.')
+    created_owner = not RECEIPT.exists()
+    if created_owner:
+        RECEIPT.parent.mkdir(parents=True,exist_ok=True)
+        with RECEIPT.open('xb') as handle:
+            handle.write(packed(owner))
+    try:
+        mods.mkdir(exist_ok=True)
+        switch(mods,outgoing,incoming,Path(plan['backup']),source,RECEIPT,False,plan['retain'],fast_retained=True)
+    except BaseException:
+        if created_owner and RECEIPT.exists() and read(RECEIPT).get('files') == {}:
+            RECEIPT.unlink()
+        raise
+    for name,rec in incoming.items():
+        require_file(mods/name,rec)
+    receipt = {'plan_id':approval,'destination':str(mods),'files':incoming,
+               'stage_files':{n:r for n,r in (incoming|plan['retain']).items() if _owned_stage_file(plan['stage'],n)},
+               'source':str(source),'stage':plan['stage'],'level':plan['level'],'state':'installed'}
+    write_atomic(source/'installation.json',packed(receipt))
+    return receipt
+
+
+def restore(file, approval):
+    plan,source,g,mods = _approved(file,approval)
+    closed()
+    switch(mods,plan['actions']['install'],plan['actions']['remove'],source,Path(plan['backup']),RECEIPT,False,plan['retain'],fast_retained=True)
+    write_atomic(source/'installation.json',packed({'plan_id':approval,'stage':plan['stage'],'state':'restored'}))
+    return {'state':'restored','plan_id':approval}

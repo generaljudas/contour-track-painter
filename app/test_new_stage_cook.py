@@ -1,0 +1,63 @@
+"""Regression checks for imported-stage build safety, without game writes."""
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import project
+import new_stage_cook as cooker
+
+
+class ImportedCookTests(unittest.TestCase):
+    def track(self, folder=None):
+        return SimpleNamespace(level='ContourLidar0123456789ab', key='lidar-0123456789ab',
+                               road={'surface':'fine_gravel', 'station':[0, 98.288]},
+                               instances={}, metadata={'test_window':{'from_m':40.,'to_m':58.288}},
+                               folder=folder)
+
+    def test_alpha_rejects_unvalidated_rendering_before_building_ground(self):
+        cases = [({'added':[{'asset':'/Game/Foliage/GroundCover/Greece/FieldGrass/SM_FieldGrass_01'}]}, 'Low boxthorn'),
+                 ({'far_away':{'preset':'mountains'}}, 'Far away'),
+                 ({'removed':['stock-object']}, 'original scenery'),
+                 ({'road_texture_width_m':float('nan')}, 'texture extension')]
+        for doc, message in cases:
+            with self.subTest(doc=doc), self.assertRaisesRegex(ValueError, message):
+                cooker._inputs(doc, self.track())
+
+    def test_short_window_never_shortens_native_gameplay_corridor(self):
+        track = self.track()
+        window = cooker._inputs({'added':[{'asset':cooker.LOW_BOXTHORN}]}, track)
+        self.assertAlmostEqual(window['length_m'], 18.288)
+        self.assertEqual(track.road['station'][-1], 98.288)
+        self.assertEqual(window['from_m'], 40)
+        with self.assertRaisesRegex(ValueError, 'within the measured route'):
+            cooker._inputs({'test_window':{'from_m':40.,'to_m':110.}}, track)
+        track.road['station'][-1] = 18.288
+        with self.assertRaisesRegex(ValueError, '80 measured metres'):
+            cooker._inputs({}, track)
+
+    def test_failed_ground_build_restores_shared_writer_palette(self):
+        import lidar_native
+        original = lidar_native.MATERIALS
+        with tempfile.TemporaryDirectory(prefix='contour-cook-test-') as temp:
+            track = self.track(Path(temp)/'project')
+            fs = SimpleNamespace(build='fixture', paks=Path(temp)/'game'/'Paks')
+            with patch.object(lidar_native, 'build_world', side_effect=ValueError('fixture failure')):
+                with self.assertRaisesRegex(ValueError, 'fixture failure'):
+                    cooker._base_world(track, fs, lambda _:None)
+            self.assertIs(lidar_native.MATERIALS, original)
+            self.assertFalse(any((track.folder/'native-cache').glob('*/contour-ground.json')))
+
+    def test_cook_and_cache_cannot_target_game_content(self):
+        with tempfile.TemporaryDirectory(prefix='contour-cook-test-') as temp:
+            fs = SimpleNamespace(paks=Path(temp)/'game'/'Paks')
+            with self.assertRaisesRegex(ValueError, 'outside the game'):
+                cooker._safe_directory(fs.paks/'~mods'/'build', fs)
+            track = self.track(fs.paks/'~mods'/'project')
+            with self.assertRaisesRegex(ValueError, 'outside the game'):
+                cooker._base_world(track, SimpleNamespace(build='fixture', paks=fs.paks), lambda _:None)
+
+
+if __name__ == '__main__':
+    unittest.main()

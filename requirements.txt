@@ -1,0 +1,4 @@
+# Versions pinned in the working alpha; native toolchain dependencies remain external.
+numpy==2.3.5
+scipy==1.16.3
+pillow==13.0.0

@@ -1,0 +1,67 @@
+# Foliage packaging and performance
+
+This document is the Contour project reference for repeated scenery in offline ACR stages. It records the size regression, the shared-mesh approach, the evidence behind it, and the checks required before installation. Package size and frame rate are separate measurements. Preserve the artist's saved draft and authored placement IDs.
+
+## What happened
+
+The older procedural writer expands an object's source mesh into geometry for each placement and rewrites the affected authored scenery sections. It serializes vertices, triangles and material sections repeatedly, often including existing scenery in each replaced chunk. A small edit distributed along a whole route can therefore cause large section rewrites even when the new assets themselves are small. Combining those sections with native bushes does not remove this cost: the fallback still carries the rewritten baked sections.
+
+The alternative uses hierarchical instanced static mesh (HISM) components that refer to an existing stock mesh and store placement transforms rather than duplicating mesh geometry per placement. Spatially grouped instances have bounds and cluster data for streaming and culling. This can reduce overlay storage and improve runtime batching and detail selection; the actual gain depends on ACR, the source mesh, materials, shadows and visible content. It is not a guarantee of higher frame rate.
+
+| Case | Changes | Overlay size | Evidence |
+| --- | --- | ---: | --- |
+| Switzerland 80_P | 4,101 Low boxthorns, expanded geometry | 8,166,753,839 bytes | Driver reported 10 FPS or less. |
+| Switzerland 81_P | 8,748 Low boxthorns, native instances | 75,058,614 bytes | Driver reported roughly 2–3× better FPS; this was not an instrumented, content-matched comparison. |
+| Ajo hybrid candidate 86_P | 56,864 native bushes; 20,511 grass and 5,776 pebbles baked | 9,148,606,060 bytes | Same draft as the next row; binary checks passed, not installed as this comparison. |
+| Ajo compact candidate 87_P | Same 83,151 additions, all native instances | 352,284,516 bytes | Binary checks passed; High Grass 01 and pebble variants require in-game validation. |
+
+The Ajo candidates use the same saved painting revision `404c6bac29539b7dfef9a9dc52ed25621bd8944733ce9de94493e7d2183b5121`. The reduction from 86_P to 87_P is about 96.1% for this **overlay**, not necessarily for the entire installed stage. Original Ajo scenery remains baked in underlying stage packages. Builds, staging files, installed files, and rollback copies can coexist and consume additional disk space.
+
+## Required build workflow
+
+1. Freeze a named draft and record its revision. Inspect every added asset and its count with `performance.inspect` or `project.summary`. Identify terrain edits, removals, and assets that will use the baked path before building.
+2. Inspect the policy shared by `build_modes.py` and `performance_inspect.py`. Ajo's default path now includes all authored baseline objects, compact grouping and supported painted foliage, including High Grass 01. Unsupported painted foliage stops the build. Switzerland retains the earlier Low boxthorn and hybrid policy. New baseline mesh variants still need visual validation; native representation alone does not establish compatibility or FPS.
+3. Before a route-wide cook, inspect the predicted affected sections, source asset layouts and free SSD space. A few repeated objects can still cause route-wide section replacement. Set a project-specific size budget with the artist; if the expected or actual size is unexpectedly large, stop and investigate instead of treating a successful cook as acceptance. No automatic size guard is currently implemented.
+4. Run a small, representative local probe for any new asset or component layout. Verify the stock mesh reference, material slots and dependencies, transforms, world units, culling bounds, streaming links, and protected road/gameplay data. If the native reader or material is unsupported, report the limitation; do not silently switch thousands of objects to an expensive baked route.
+5. Freeze and build the full draft only after the representation is chosen. Compare its saved revision, object counts, native and baked counts, and file sizes with the intended inputs. Read back the package and verify chunk hashes and dependencies. Keep the prior installed build and an immutable recovery draft.
+6. Prepare a concrete installation plan showing all incoming and outgoing files, destination, physical destination, menu-table impact and rollback. Obtain explicit approval for that exact plan and verify ACR is closed. Treat stock files as read-only and preserve unrelated mods. The desktop install button approves its displayed plan. These steps are governed by the project instructions in the Stage Lab.
+7. Drive the candidate offline. Check the same stage, car, weather, camera and graphics settings where practical; inspect near and distant objects, streaming boundaries, shadows, track edges and start/finish. Compare frame times and stutter where available. Record file checks, visual observations and measured performance separately.
+
+## Correctness caveats
+
+- Passing binary readback proves that packaged data round-trips and selected invariants hold; it does not prove the mesh, materials, colour, deformation, shadows, culling, collision, or FPS are correct in the game.
+- The driver reported that Field grass rendered black in Ajo 84_P using an experimental native mesh variant. The cause is not established. High Grass 01 and pebble mesh substitution in 87_P is also experimental; no result from an ACR drive has been established in this document. Do not promote an asset to the default native path based only on a small file.
+- The driver reported grass stretching when driven over. `InteractiveGrass - Enabled` in the material is a plausible lead, not a confirmed cause. Cooked material switches may depend on compiled shader permutations; do not blindly toggle them and claim a fix.
+- The driver subsequently reported that the stretching stopped in the installed Ajo 87_P compact build and that driving performance was good. That build renders High Grass 01 as native shared-mesh instances, while the prior larger path used baked scenery. This is a positive driver observation, not proof of the mechanism or a controlled comparison: the grass count also changed, and no frame-time measurements were reported. The material switch was not shown to have been changed. Retest deformation, appearance, streaming, and frame times when reusing the approach on other assets or stages.
+- Ajo 87_P's procedurally spaced pebble line was rejected by the driver as unnatural. Avoid evenly repeating individual rocks along a road; retain the artist's choice of pebble placement and use irregular clustered distributions only when requested.
+- A lighting/hue shift roughly one-third through Ajo remains unresolved. Record a reproducible location and inspect active world, environment, and streaming settings before altering lighting or sky.
+- Native clusters must not underbound instances. The current writer uses 50 m spatial tiles, up to 56 slots per component, stock mesh bounds and explicit hierarchy checks. Reference swaps preserve all original placements but must also be checked for material overrides, shaders, gameplay/collision behavior and cross-cell visibility.
+- A compact overlay can still perform badly because of dense visible geometry, transparent foliage overdraw, shadows, too many cells, baseline baked scenery or other bottlenecks. Avoid thinning or swapping the artist's chosen objects as a hidden optimization.
+
+## Ajo grouping comparison awaiting a drive
+
+Installed 88_P contains 74,298 painted instances in 2,054 components with 40,726 unused template slots (306,195,217 bytes). Compact test 89_P has 1,842 components (278,047,541 bytes). Survey-boundary test 90_P has 1,841 components, 28,798 unused slots and 277,914,820 bytes. Every placement ID, mesh assignment and all 128 transform bytes were compared against the packaged 88_P painting. Chunk hashes, dependencies, component bounds and streaming membership passed. Runtime appearance and FPS remain untested.
+
+The boundary selector samples exposed survey-verge triangle edges at intervals no larger than 0.25 m. It selects placements within 2 m of those samples and conservatively at least 20 m beyond the road edge. The 4,092 eligible placements mostly share components with inward vegetation. Only wholly eligible partial groups are repacked, with a 100 m horizontal span limit and the existing 56-instance capacity. Full, mixed and roadside groups retain the compact grouping. The boundary pass therefore removes only one more component than 89_P. Do not attribute the full component reduction from 88_P to boundary grouping or equate it with an FPS gain.
+
+The grouping options remain opt-in in native_cook.build. This comparison changes no collision, shadow, mesh-detail or material settings. Plan 9f5ed08e401ee2a9 prepares 90_P to replace 88_P through the C: junction with rollback retained. The driver intends to skip 89_P. Installation requires approval of the exact displayed plan and ACR closed.
+
+## Full Ajo baseline conversion and recurrence prevention
+
+The earlier default selector looked only for Low boxthorn in the added painting. The native cooker then selected only added placement IDs. Baseline objects remained in separate installed stage packages, and manually built compact variants did not change the normal app policy. This split allowed painting overlays to pass their own checks while the original scene remained baked.
+
+Build 91_P now uses the normal Ajo workflow and shared build policy. It preserves painting revision efd7e692238bff830fe106088a1dbec685655e2189d2211b962eaeabd378cfc7ad0d051aef775ab2288 and contains 74,298 painted plus 15,804 original objects as 90,102 unique native instances. The original set is 8,879 Boxthorn02, 4,462 Boxthorn01, 1,556 Boxthorn03, 895 Starwort and 12 fence pieces. Their baked geometry was matched and stripped across all 58 scenery cells plus the Forward cell. Every surviving original ID appears exactly once in the native records; user-deleted original IDs must remain absent.
+
+The 508,175,552-byte candidate contains 2,894 native components. All 74,298 painted mesh assignments and transform payloads match 90_P byte-for-byte. The audit checks every original section for remaining baseline material geometry, preserves protected driving and gameplay exports, verifies archive chunks and dependencies, and inventories every registered spatial-grid cell. It records 96 inherited host native/gameplay cells and one inherited world registration explicitly. All 66 earlier host exclusions remain absent. Four small procedural host components are explicit bounded exceptions: two cables and two sequence triggers. Road, terrain and horizon geometry remains procedural where intended.
+
+The default Ajo builder rejects unknown original meshes and unsupported painted foliage rather than silently baking it. install.plan independently verifies complete original-ID coverage and the section/streaming audit. Regression tests cover default conversion without a painted boxthorn, unsupported foliage, missing/duplicated/restored original IDs, and leftover baked sections. The API inspector describes the same default policy. This prevents the identified omission; it does not eliminate rendering cost or prove an FPS gain.
+
+Plan 412da81fe2edc2ed replaced the 90_P trio with 91_P through the existing C: junction after the driver clicked Install in Contour. The installation receipt and installed filenames were verified. Rollback is retained and zero menu tables changed. New original mesh variants, fence behavior, appearance, streaming, shadows and frame times require a drive. Legacy underlying packages remain on disk; their replaced scenery payloads are superseded, not physically removed by this plan.
+
+The package increased from 277,914,820 to 508,175,552 bytes because it now carries the original scenery conversion. Native-cell payloads increased from 242,487,090 to 381,245,690 bytes. The 59 rewritten original cells contribute another 90,384,382 bytes, including protected road/terrain/horizon data in Forward; their previous effective source payloads totaled 8,720,539,925 bytes. The remainder is the main world and container metadata. This is an overlay-content comparison, not a disk-space reclamation or FPS measurement.
+
+## Current implementation boundaries
+
+The native writer groups supported objects by mesh and spatial tile, inserts components into the stage streaming grid, checks instance IDs and transforms, reads generated chunks back, and verifies hard package dependencies. Its audit includes representation, native cells, per-cell records, native meshes, baked additions, byte count and verification notes. Ajo includes original scenery by default. Terrain edits, horizon changes and unsupported non-foliage props can still use baked sections and require cost review. Switzerland retains the older mixed-path selection. `performance.inspect` describes the next default build and does not imply approval or in-game validation.
+
+For further evidence see `PERFORMANCE.md` and `AUTOMATION.md`. The Ajo compact candidate's build audit and exact install plan are local build artifacts; keep game assets and package files local and out of source control.

@@ -1,0 +1,106 @@
+"""Durable draft-to-build-to-reviewed-install jobs for the standalone app."""
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+from painter import DATA, packed, read, write_atomic
+from project_store import locked
+from drafts import get as draft_get
+
+ACTIVE={'queued','building','installing'}
+
+def job_path(identity):
+    if not isinstance(identity,str) or not re.fullmatch('[0-9a-f]{32}',identity):raise ValueError('Invalid workflow ID.')
+    return DATA/'workflows'/(identity+'.json')
+
+def status(identity):return read(job_path(identity))
+
+def emit(identity,**changes):
+    file=job_path(identity);old=read(file) if file.exists() else {}
+    record=dict(old,**changes,updated_at=time.time());write_atomic(file,packed(record));return record
+
+def listing(stage=None,limit=10):
+    rows=[read(f) for f in (DATA/'workflows').glob('*.json')]
+    return sorted([r for r in rows if not stage or r['stage']==stage],key=lambda r:r['created_at'],reverse=True)[:max(1,min(50,int(limit)))]
+
+def _idle():
+    if any(r['status'] in ACTIVE for r in listing(limit=50)):
+        raise ValueError('Another build or installation is running. Your draft is saved; wait for that job to finish.')
+
+def spawn(identity,phase):
+    folder=DATA/'workflows';folder.mkdir(parents=True,exist_ok=True)
+    with (folder/(identity+'.log')).open('ab') as log:
+        child=subprocess.Popen([sys.executable,'-u',str(Path(__file__).resolve()),'--worker',identity,phase],
+            stdin=subprocess.DEVNULL,stdout=log,stderr=log,close_fds=True,
+            creationflags=subprocess.CREATE_NO_WINDOW|subprocess.CREATE_NEW_PROCESS_GROUP,
+            env={**os.environ,'CONTOUR_DATA':str(DATA)})
+    return child.pid
+
+def start(stage,draft_id):
+    draft=draft_get(stage,draft_id)
+    from imported_track import is_imported
+    if not is_imported(stage) and not draft['project']['added'] and not draft['project']['removed'] and not draft['project'].get('far_away') and draft['project'].get('road_texture_width_m') is None:raise ValueError('Paint an edit or change road appearance before building.')
+    with locked('elatia'):
+        _idle();identity=uuid.uuid4().hex
+        emit(identity,id=identity,stage=stage,draft_id=draft_id,draft_name=draft['name'],
+             revision=draft['revision'],painted=draft['painted'],removed=draft['removed'],
+             created_at=time.time(),status='queued',message='Saved draft queued for building.')
+        try:spawn(identity,'build')
+        except Exception as exc:emit(identity,status='error',message=str(exc));raise
+    return status(identity)
+
+def install(identity,approval):
+    old=status(identity)
+    with locked('elatia'):
+        old=status(identity);_idle()
+        if old['status']!='ready':raise ValueError('Build is not ready to install.')
+        if not approval or approval!=old['plan']['plan_id']:raise ValueError('Approve the exact displayed installation plan.')
+        emit(identity,status='installing',approval=approval,message='Verifying and installing the approved build.',install_error=None)
+        try:spawn(identity,'install')
+        except Exception as exc:emit(identity,status='ready',install_error=str(exc),message='Installation did not start. Your draft and build are safe.');raise
+    return status(identity)
+
+def worker(identity,phase):
+    record=status(identity)
+    if phase=='build':
+        parent=DATA/'builds';parent.mkdir(parents=True,exist_ok=True)
+        tmp=parent/('.working-'+identity);dest=parent/(record['stage']+'-'+identity)
+        try:
+            draft=draft_get(record['stage'],record['draft_id']);tmp.mkdir()
+            emit(identity,status='building',message='Building the saved draft. You can keep painting.')
+            from build_modes import build
+            audit=build(draft['project'],tmp,lambda message:emit(identity,message=message))
+            (tmp/'audit.json').write_bytes(packed(audit));(tmp/'project.trackpaint.json').write_bytes(packed(draft['project']))
+            tmp.rename(dest)
+            emit(identity,folder=str(dest),message='Verifying the installation plan.')
+            from install_plan import prepare
+            plan=prepare(dest)
+            emit(identity,status='ready',plan=plan,bytes=sum(r['bytes'] for r in plan['actions']['install'].values()),
+                 representation=audit.get('representation','baked'),
+                 baseline_native=audit.get('baseline_native_instances',0),
+                 baseline_baked_remaining=audit.get('baseline_baked_instances_remaining'),
+                 scenery_audited=bool(audit.get('scenery_coverage')),
+                 message='Build verified. Review the files below, close ACR, then install.')
+        except Exception as exc:
+            import traceback;traceback.print_exc()
+            emit(identity,status='error',message=str(exc) or type(exc).__name__)
+        finally:
+            if tmp.is_dir() and tmp.resolve().parent==parent.resolve() and tmp.name=='.working-'+identity:shutil.rmtree(tmp)
+    else:
+        try:
+            from install_plan import apply
+            receipt=apply(Path(record['folder'])/'install-plan.json',record['approval'])
+            emit(identity,status='installed',receipt=receipt,message='Installed successfully. Your current painting is unchanged.')
+        except Exception as exc:
+            import traceback;traceback.print_exc()
+            emit(identity,status='ready',install_error=str(exc) or type(exc).__name__,
+                 message='Installation did not complete. Your draft and built files are safe. Resolve the issue, then retry.')
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser();parser.add_argument('--worker',required=True);parser.add_argument('phase',choices=['build','install'])
+    args=parser.parse_args();worker(args.worker,args.phase)

@@ -1,0 +1,163 @@
+"""Native Boxthorn03 instance cells using the installed Elatia component layout."""
+import hashlib
+import struct
+from functools import lru_cache
+
+import numpy as np
+from project import game
+from assets import native_mesh
+from host import LEVEL
+from stagegen.extract.zen import Package
+from stagegen.extract.unversioned import Reader
+from stagegen.build.foliage import find_instances, _cluster_tree, _instance_box, _box_offsets, _bsb_ok, _fbox_ok
+from stagegen.build.writers import _hdr_for
+from stagegen.build.zen_write import rewrite_package
+from stagegen.build.wp_dup import copy_cell_package, new_cell_id
+from stagegen.build.rename import rename_package, level_renamer
+from zen_dependency_edit import groups, replace
+
+SOURCE="acr/Content/Levels/GreeceS3Elatia/_Generated_/02ZV87V3YTGPG2CKTMTPGWV1T.umap"
+MESH="/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03"
+ROOT=np.array([38400.,-320000.,12800.])
+CAPACITY=56
+BASELINE_MESHES = {
+    '/Game/Foliage/Trees/Boxthorn/SM_Boxthorn01',
+    '/Game/Foliage/Trees/Boxthorn/SM_Boxthorn02',
+    MESH,
+    '/Game/Foliage/GroundCover/Greece/Starwort/SM_Starwort_01',
+    '/Game/Props/GreeceProps/GreLouGateB/SM_GreLouFenceModularA',
+}
+EXTRA_MESHES = {
+    '/Game/Foliage/GroundCover/Greece/HighGrass/SM_HighGrass_01',
+    '/Game/Props/Rocks/SM_Stones_and_Pebbles_Pack_001',
+}
+
+@lru_cache(1)
+def template():
+    pk=Package(game().read(SOURCE))
+    if pk.exports[1].name!="HISM_SM_Boxthorn03_0" or pk.exports[1].outer!=37:
+        raise ValueError("Native HISM template changed.")
+    root=Reader(pk.export_bytes(pk.exports[42]))
+    if root.header_full()!=([5],[]):raise ValueError("Native root component layout changed.")
+    np.testing.assert_array_equal(struct.unpack("<3d",root.raw(24)),ROOT)
+    stock=Package(game().read(LEVEL))
+    actor=next(e for e in stock.exports if e.name=="Actor_UAID_18C04D89471D407902_1154779545")
+    r=Reader(stock.export_bytes(actor))
+    if r.header_full()!=([57,77],[]):raise ValueError("Native plain actor changed.")
+    r.i32();r.raw(4*r.u32());tail=r.d[r.p:]
+    return pk,actor,tail
+
+@lru_cache(8)
+def variant_template(mesh_path):
+    source,actor,tail=template()
+    if mesh_path==MESH:return source,actor,tail,-37
+    from native import add_materials,import_path
+    if import_path(source,-37)!=MESH:raise ValueError('Stock component mesh import changed.')
+    pk,refs=add_materials(source,game(),[mesh_path]);mesh_ref=refs[mesh_path]
+    component=bytearray(pk.export_bytes(pk.exports[1]));needle=struct.pack('<i',-37)
+    if component.count(needle)!=1:raise ValueError('Native static mesh reference is ambiguous.')
+    struct.pack_into('<i',component,component.index(needle),mesh_ref)
+    pk=Package(rewrite_package(pk,{1:bytes(component)}))
+    dependencies=groups(pk.d,pk.dep_hdr_off,pk.dep_entries_off,1)
+    if dependencies[2].count(-37)!=1:raise ValueError('Stock mesh dependency changed.')
+    dependencies[2]=[mesh_ref if x==-37 else x for x in dependencies[2]]
+    pk=replace(pk,{1:dependencies})
+    return pk,actor,tail,mesh_ref
+
+def encode(plants,fit,level,index,mesh_path=MESH):
+    if not 1<=len(plants)<=CAPACITY:raise ValueError("Native batch supports 1..56 plants.")
+    source,actor,tail,mesh_ref=variant_template(mesh_path)
+    body=source.export_bytes(source.exports[1]);off,count=find_instances(body)
+    if count!=CAPACITY:raise ValueError("Instance count changed.")
+    matrices=np.zeros((count,4,4),dtype="<f8");matrices[:,3,3]=1
+    rotation=np.asarray(fit["rotation"]);origin=np.asarray(fit["origin_ue_m"])
+    for i,p in enumerate(plants):
+        matrices[i,:3,:3]=np.asarray(p["axes"])@rotation*p["scale"]
+        matrices[i,3,:3]=(np.asarray(p["position"])@rotation+origin)*100-ROOT
+    matrices[len(plants):,3,:3]=matrices[0,3,:3]
+    mesh=native_mesh(mesh_path);lo=mesh["vertices"].min(axis=0);hi=mesh["vertices"].max(axis=0)
+    corners=np.array([[x,y,z] for x in (lo[0],hi[0]) for y in (lo[1],hi[1]) for z in (lo[2],hi[2])])
+    transformed=np.array([corners@m[:3,:3]+m[3,:3] for m in matrices])
+    bounds=np.stack([transformed.min(axis=1),transformed.max(axis=1)],axis=1)
+    old=np.frombuffer(body,"<f8",count*16,off).reshape(count,4,4)
+    cached=_instance_box(body,off-8,old[:,3,:3])
+    tree=_cluster_tree(body,off+128*count,count)
+    if cached is None or tree is None:raise ValueError("Missing native culling metadata.")
+    node_lo=np.array(struct.unpack_from("<3f",body,tree[0]))
+    node_hi=np.array(struct.unpack_from("<3f",body,tree[0]+16))
+    offset=(cached[0]+cached[1]-node_lo-node_hi)/2
+    if np.linalg.norm(offset)<50:offset[:]=0
+    output=bytearray(body);output[off:off+128*count]=matrices.tobytes()
+    low=bounds[:,0].min(axis=0);high=bounds[:,1].max(axis=0)
+    for i in range(tree[1]):
+        at=tree[0]+64*i;first,last=struct.unpack_from("<ii",body,at+32)
+        if not 0<=first<=last<count:raise ValueError("Invalid native cluster range.")
+        bmin=bounds[first:last+1,0].min(axis=0)-offset
+        bmax=bounds[first:last+1,1].max(axis=0)-offset
+        scales=np.linalg.norm(matrices[first:last+1,:3,:3],axis=2)
+        struct.pack_into("<3f",output,at,*bmin)
+        struct.pack_into("<3f",output,at+16,*bmax)
+        struct.pack_into("<6f",output,at+40,*scales.min(axis=0),*scales.max(axis=0))
+    patched=0
+    for at in _box_offsets(body,off-8,cached[0],cached[1],1.):
+        if _fbox_ok(body,at):
+            struct.pack_into("<6d",output,at,*low,*high);patched+=1
+    old_c=(cached[0]+cached[1])/2;old_e=(cached[1]-cached[0])/2
+    centre=(low+high)/2;extent=(high-low)/2
+    for shift in (np.zeros(3),ROOT):
+        for at in _box_offsets(body,off-8,old_c+shift,old_e,2.):
+            if _bsb_ok(body,at):
+                struct.pack_into("<7d",output,at,*(centre+shift),*extent,float(np.linalg.norm(extent)));patched+=1
+    if not patched:raise ValueError("No native component bounds rewritten.")
+    ident=new_cell_id("ContourElatiaNative" if mesh_path==MESH else "ContourNative/"+mesh_path,index)
+    actor_tail=tail.replace(bytes.fromhex("fc9eb3d24fb5c24ebd8d41fde3e7eaf0"),
+                            hashlib.md5(("contour-native/"+ident).encode()).digest())
+    actor_body=_hdr_for([57,77])+struct.pack("<4i",43,2,2,43)+actor_tail
+    level_body=bytearray(source.export_bytes(source.exports[9]))
+    marker=struct.pack("<8i",7,48,0,41,9,38,40,39);at=level_body.find(marker)
+    if at<0 or level_body.count(marker)!=1:raise ValueError("Native actor array changed.")
+    struct.pack_into("<7i",level_body,at+4,48,0,0,0,38,0,0)
+    rewritten=Package(rewrite_package(source,{1:bytes(output),37:actor_body,9:bytes(level_body)}))
+    raw=bytearray(rewritten.d)
+    struct.pack_into("<Q",raw,rewritten.export_map_off+72*37+32,actor.class_index)
+    struct.pack_into("<Q",raw,rewritten.export_map_off+72*37+48,actor.template_index)
+    # HISM belongs to a plain Actor. Root and owned-component lists are explicit.
+    # Remaining source PCG components are detached from that live actor.
+    for component in (12,13):
+        struct.pack_into("<Q",raw,rewritten.export_map_off+72*component+24,8)
+    pk=Package(bytes(raw))
+    dep=groups(pk.d,pk.dep_hdr_off,pk.dep_entries_off,9)
+    dep[2]=[11,48,38]
+    changes={37:[[10],[],[2,43],[]],9:dep,42:[[38],[],[],[]],
+             12:[[9],[],[],[]],13:[[9],[],[],[]]}
+    pk=replace(pk,changes)
+    result=copy_cell_package(pk.d,"/Game/Levels/GreeceS3Elatia",SOURCE.rsplit("/",1)[-1][:-5],ident)
+    result=rename_package(result,level_renamer("GreeceS3Elatia",level))
+    saved=Package(result)
+    if [e.name for e in saved.exports]!=[e.name for e in source.exports]:
+        # Package and streaming names can be renamed; export identities cannot.
+        expected=Package(rename_package(source.d,level_renamer("GreeceS3Elatia",level)))
+        if [e.name for e in saved.exports]!=[e.name for e in expected.exports]:
+            raise ValueError("An export identity changed during native conversion.")
+    if any(saved.exports[i].outer!=8 for i in (12,13)):
+        raise ValueError("Source PCG component owner was not detached.")
+    if saved.exports[1].outer!=37 or saved.exports[42].outer!=37:
+        raise ValueError("Native foliage lost its live owner.")
+    reread=saved.export_bytes(saved.exports[1]);where,n=find_instances(reread)
+    actual=np.frombuffer(reread,"<f8",n*16,where).reshape(n,4,4)
+    np.testing.assert_array_equal(actual,matrices)
+    if saved.exports[37].class_index!=actor.class_index:raise ValueError("Plain actor class lost.")
+    from native import import_path
+    if import_path(saved,mesh_ref)!=mesh_path:raise ValueError('Native mesh import lost.')
+    for i in range(tree[1]):
+        at=tree[0]+64*i;first,last=struct.unpack_from("<ii",reread,at+32)
+        blo=np.array(struct.unpack_from("<3f",reread,at))+offset
+        bhi=np.array(struct.unpack_from("<3f",reread,at+16))+offset
+        if np.any(blo>bounds[first:last+1,0].min(axis=0)+.1) or np.any(bhi<bounds[first:last+1,1].max(axis=0)-.1):
+            raise ValueError("A native culling node underbounds its instances.")
+    world_bounds=[(low+ROOT).tolist(),(high+ROOT).tolist()]
+    return result,{"copy_id":ident,"bounds_cm":world_bounds,"instances":len(plants),
+                   "hidden_slots":count-len(plants),"bytes":len(result),"cluster_nodes":tree[1],
+                   "position_error_cm":0,"actor_class":"Actor","component":"HierarchicalInstancedStaticMeshComponent",
+                   "runtime":"Unverified. Source PCG exports remain detached and require runtime lifecycle validation."}
+

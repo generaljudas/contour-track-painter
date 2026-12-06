@@ -1,0 +1,57 @@
+"""Named, immutable painting checkpoints shared by the desktop and API."""
+import re
+import uuid
+from datetime import datetime, timezone
+from painter import DATA, packed, read, validate, write_atomic
+from project_store import locked, current
+from scene import fingerprint
+
+def folder(stage):
+    from project import STAGES
+    if stage not in STAGES:raise ValueError('Unknown stage.')
+    return DATA/'drafts'/stage
+
+def path(stage,identity):
+    if not isinstance(identity,str) or not re.fullmatch('[0-9a-f]{32}',identity):raise ValueError('Invalid draft ID.')
+    return folder(stage)/(identity+'.json')
+
+def _checkpoint(doc,name):
+    identity=uuid.uuid4().hex;created=datetime.now(timezone.utc).isoformat()
+    name=str(name or '').strip()[:120] or 'Track painting draft'
+    meta=dict(id=identity,stage=doc['stage'],name=name,created_at=created,
+              revision=fingerprint(doc),painted=len(doc['added']),removed=len(doc['removed']))
+    write_atomic(path(doc['stage'],identity),packed(dict(meta,project=doc)))
+    return meta
+
+def create(doc,expected,name=None):
+    validate(doc)
+    with locked(doc['stage']) as file:
+        old=current(doc['stage'])
+        if fingerprint(old)!=expected:raise ValueError('REVISION_CONFLICT: saved painting changed. Save or reload before making a draft.')
+        # Commit the immutable checkpoint before acknowledging its creation.
+        meta=_checkpoint(doc,name)
+        if file.exists():write_atomic(file.with_suffix('.previous.json'),file.read_bytes())
+        write_atomic(file,packed(doc))
+    return dict(revision=meta['revision'],draft=meta)
+
+def listing(stage,limit=50):
+    rows=[]
+    for file in folder(stage).glob('*.json'):
+        entry=read(file);rows.append({k:v for k,v in entry.items() if k!='project'})
+    return sorted(rows,key=lambda r:r['created_at'],reverse=True)[:max(1,min(200,int(limit)))]
+
+def get(stage,identity):
+    entry=read(path(stage,identity));validate(entry['project'])
+    if entry['stage']!=stage or entry['id']!=identity or fingerprint(entry['project'])!=entry['revision']:
+        raise ValueError('Draft integrity check failed.')
+    return entry
+
+def restore(stage,identity,expected):
+    entry=get(stage,identity)
+    with locked(stage) as file:
+        old=current(stage)
+        if fingerprint(old)!=expected:raise ValueError('REVISION_CONFLICT: painting changed before opening the draft.')
+        recovery=_checkpoint(old,'Recovery before opening '+entry['name'])
+        if file.exists():write_atomic(file.with_suffix('.previous.json'),file.read_bytes())
+        write_atomic(file,packed(entry['project']))
+    return dict(project=entry['project'],revision=entry['revision'],draft={k:v for k,v in entry.items() if k!='project'},recovery=recovery)

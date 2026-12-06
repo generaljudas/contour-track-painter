@@ -1,0 +1,41 @@
+name: Bug report
+description: Report a reproducible problem in Contour.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: "Review logs before attaching them. Do not upload saves, credentials, extracted game assets or cooked track packages."
+  - type: dropdown
+    id: product
+    attributes:
+      label: Area
+      options:
+        - LiDAR import
+        - Painting and saving
+        - Building or installation
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: App version and ACR game build
+      description: Include the track/project revision if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps, expected result and actual result
+      description: Include the last successful phase and the visible error.
+    validations:
+      required: true
+  - type: textarea
+    id: recovery
+    attributes:
+      label: Project and installation state
+      description: Is your painting saved? Which draft is installed? Did retry or restore work? Say unknown if unsure.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized evidence and environment
+      description: Screenshots/log excerpts; for performance include hardware, settings, location and measurements.

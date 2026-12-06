@@ -1,0 +1,28 @@
+name: Improvement or roadmap task
+description: Propose a scoped product, documentation or community workflow improvement.
+title: "[Improvement] "
+body:
+  - type: input
+    id: roadmap
+    attributes:
+      label: Related roadmap task
+      placeholder: "Link a roadmap task or describe new work"
+  - type: textarea
+    id: problem
+    attributes:
+      label: User problem
+      description: Who is affected and what are they trying to accomplish?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Proposed behavior and acceptance criteria
+      description: Describe how a tester would know the work is complete.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and compatibility
+      description: Mention project sharing, game builds, data migration, runtime setup or online services if relevant.

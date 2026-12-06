@@ -1,0 +1,76 @@
+"""Desktop request handler. The browser window and Python communicate over stdio."""
+import os
+import shutil
+from pathlib import Path
+import base64
+import json
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlsplit,parse_qs
+
+from painter import DATA,blank,catalog,jobs,locks,packed,project_path,read,scene_export,start_build,thumb_slots,thumbnail,track,validate,write_atomic
+if not shutil.which("node"):
+    node=Path(sys.base_prefix).parent/"node"/"bin"
+    os.environ["PATH"]=str(node)+os.pathsep+os.environ.get("PATH","")
+wire=sys.stdout
+sys.stdout=sys.stderr
+output_lock=threading.Lock()
+stage_load_lock=threading.Lock()
+
+def reply(method,url,body):
+    u=urlsplit(url);q=parse_qs(u.query);key=q.get("key",["elatia"])[0]
+    if method=="POST" and u.path=="/api/v1/rpc":
+        from automation import rpc
+        return rpc(body)
+    if method=="GET" and u.path=="/api/project-state":
+        from project_store import get
+        return get(key)
+    if method=="POST" and u.path=="/api/save-versioned":
+        from project_store import save
+        return save(body["project"],body["expected_revision"])
+    if method=="GET":
+        if u.path=="/api/catalog":return list(catalog().values())
+        if u.path in ("/api/stage","/api/terrain","/api/project"):
+            with stage_load_lock:t=track(key)
+            if u.path=="/api/stage":return t.info
+            if u.path=="/api/terrain":return "application/octet-stream",t.geometry
+            f=project_path(key)
+            with locks:d=read(f) if f.is_file() else blank(key)
+            validate(d);return d
+        if u.path=="/api/thumb":
+            angle=int(q.get("angle",["0"])[0])%360
+            with thumb_slots:return "image/png",thumbnail(q["asset"][0],angle*3.141592653589793/180)
+        if u.path=="/api/job":
+            with locks:return dict(jobs[q["id"][0]])
+    if method=="POST":
+        if u.path=="/api/validate":validate(body);return {"valid":True}
+        if u.path=="/api/save":
+            raise ValueError("Reopen the editor to enable revision-protected saves.")
+        if u.path=="/api/scene":return scene_export(body)
+        if u.path=="/api/build":return start_build(body)
+        if u.path=="/api/reveal":
+            from os import startfile
+            job=jobs[body["id"]]
+            if job["status"]!="done":raise ValueError("Build is not ready.")
+            startfile(job["folder"]);return {"opened":True}
+    raise ValueError("Unknown editor action.")
+
+def handle(msg):
+    try:
+        result=reply(msg["method"],msg["url"],msg.get("body"))
+        kind,data=result if isinstance(result,tuple) else ("application/json",packed(result))
+        status=200
+    except Exception as exc:
+        kind,data,status="application/json",packed({"error":str(exc) or type(exc).__name__}),400
+    line=packed(dict(id=msg["id"],status=status,kind=kind,data=base64.b64encode(data).decode("ascii")))
+    with output_lock:
+        wire.buffer.write(line+b"\n");wire.flush()
+
+if __name__=="__main__":
+    with ThreadPoolExecutor(max_workers=6) as pool, ThreadPoolExecutor(max_workers=2) as previews:
+        for line in sys.stdin.buffer:
+            message=json.loads(line)
+            executor=previews if urlsplit(message['url']).path=='/api/thumb' else pool
+            executor.submit(handle,message)
+

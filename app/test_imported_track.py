@@ -1,0 +1,144 @@
+"""Independent stage integration checks in isolated processes and temp data only."""
+import os
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, TiffImagePlugin
+
+
+def write_survey(path):
+    yy, xx = np.mgrid[:140, :420]
+    tags = TiffImagePlugin.ImageFileDirectory_v2()
+    tags[33550] = (1., 1., 0.)
+    tags[33922] = (0., 0., 0., 500000., 4000000., 0.)
+    tags[34735] = (1, 1, 0, 4, 1024, 0, 1, 1, 1025, 0, 1, 1,
+                   3072, 0, 1, 32612, 3076, 0, 1, 9001)
+    Image.fromarray((100+.25*xx+.015*yy).astype('f4')).save(path, tiffinfo=tags)
+
+
+class ImportedTrackTests(unittest.TestCase):
+    def isolated(self, code):
+        with tempfile.TemporaryDirectory(prefix='contour-registry-test-') as temp:
+            folder = Path(temp)
+            write_survey(folder/'survey.tif')
+            env = dict(os.environ, CONTOUR_DATA=str(folder/'data'), SURVEY=str(folder/'survey.tif'))
+            result = subprocess.run([sys.executable, '-c', textwrap.dedent(code)],
+                                    cwd=Path(__file__).parent, env=env, capture_output=True,
+                                    text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stdout+'\n'+result.stderr)
+
+    def test_new_stages_are_independent_persistent_and_do_not_need_original_file(self):
+        self.isolated('''
+            import os, re
+            from pathlib import Path
+            import imported_track
+            import project
+            import painter
+            params = dict(path=os.environ['SURVEY'], name='Survey alpha',
+                          route_pixels=[[30,70],[380,70]], lidar_confirmed=True, mode='test')
+            first, second = imported_track.create(params), imported_track.create(params)
+            a, b = first['stage'], second['stage']
+            assert a != b and imported_track.is_imported(a)
+            ta, tb = project.track(a), project.track(b)
+            assert ta.level != tb.level
+            assert re.fullmatch('ContourLidar[0-9a-f]{12}', ta.level)
+            assert ta.folder.parent == Path(os.environ['CONTOUR_DATA'])/'tracks'
+            assert painter.DATA == Path(os.environ['CONTOUR_DATA'])
+            assert set(p.name for p in ta.folder.iterdir()) == {'road.json','sample.json','stage.json'}
+            assert len(ta.instances) == 0
+            assert ta.info['new_stage'] and len(ta.info['available_assets']) == 2
+            assert ta.info['source']['sha256']
+            registry = imported_track.refresh({})
+            assert set(registry) == {a,b}
+            old_hash, old_revision, old_geometry = ta.hash, ta.revision, ta.geometry
+            Path(os.environ['SURVEY']).unlink()
+            project.track.cache_clear()
+            restored = project.track(a)
+            assert (restored.hash, restored.revision, restored.geometry) == (old_hash,old_revision,old_geometry)
+            assert project.blank(a)['revision'] == old_revision
+            assert set(project.STAGES) >= {'ajo','elatia',a,b}
+        ''')
+
+    def test_slope_window_and_scene_positions_share_survey_local_coordinates(self):
+        self.isolated('''
+            import os, math
+            from unittest.mock import patch
+            import imported_track, project
+            result = imported_track.create(dict(path=os.environ['SURVEY'], name='Slope window',
+                         route_pixels=[[30,70],[380,70]], lidar_confirmed=True))
+            key, info = result['stage'], result['info']
+            t = project.track(key)
+            w = info['test_window']
+            assert abs(w['length_m']-18.288) < 1e-9
+            assert w['from_m'] > w['horizontal_from_m']
+            assert 0 < w['from_m'] < w['to_m'] < info['length']
+            horizontal = (w['horizontal_from_m']+w['horizontal_to_m'])/2
+            asset = info['available_assets'][0]
+            doc = project.blank(key)
+            doc['added'] = [dict(id='brush-test',asset=asset,x=horizontal,y=6.,
+                                 angle=0.,scale=1.,radius=2.)]
+            entry = dict(source='SM_Boxthorn03',name='Low boxthorn',group='Bushes')
+            with patch.object(project, 'catalog', return_value={asset:entry}):
+                scene = project.scene_export(doc)
+                p, = scene['instances']
+                assert p['id'] == 'brush-test'
+                assert abs(p['position'][0]-horizontal) < 1e-8
+                assert abs(p['position'][1]-6) < 1e-8
+                assert abs(p['position'][2]-(horizontal*.25-6*.015)) < 1e-4
+                assert w['from_m'] < p['station_m'] < w['to_m']
+                doc['added'][0]['x'] = 20.
+                try:
+                    project.validate(doc)
+                except ValueError as exc:
+                    assert '20-yard' in str(exc)
+                else:
+                    raise AssertionError('Painting outside the measured test core was accepted')
+        ''')
+
+    def test_invalid_input_does_not_leave_partial_stage_records(self):
+        self.isolated('''
+            import os
+            from pathlib import Path
+            import imported_track
+            base = dict(path=os.environ['SURVEY'],name='Survey',route_pixels=[[30,70],[380,70]],lidar_confirmed=True)
+            cases = [dict(base,name=''),dict(base,mode='unsupported'),dict(base,lidar_confirmed=False),
+                     dict(base,route_pixels=[[30,70],[100,70]]),
+                     dict(base,mode='full',route_pixels=[[30,70],[102,70]])]
+            for params in cases:
+                try:
+                    imported_track.create(params)
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError('Invalid input was accepted')
+            assert not list(imported_track.root().glob('*/stage.json'))
+        ''')
+
+    def test_registry_skips_damaged_and_foreign_entries_and_removes_stale_keys(self):
+        self.isolated('''
+            import json, os
+            import imported_track
+            params = dict(path=os.environ['SURVEY'],name='Valid survey',
+                          route_pixels=[[30,70],[380,70]],lidar_confirmed=True)
+            valid = imported_track.create(params)['stage']
+            records = ['{', '[]', 'null', json.dumps(dict(format='contour-lidar-stage/1',
+                         key='lidar-000000000003',name='Foreign world',level='Wales',
+                         mode='test',source={}))]
+            for i, record in enumerate(records):
+                folder = imported_track.root()/('lidar-'+format(i,'012x'))
+                folder.mkdir()
+                (folder/'stage.json').write_text(record)
+                (folder/'road.json').write_text('{}')
+            stages = {'elatia':('existing',),'lidar-ffffffffffff':('stale',)}
+            imported_track.refresh(stages)
+            assert set(stages) == {'elatia',valid}, stages
+        ''')
+
+
+if __name__ == '__main__':
+    unittest.main()

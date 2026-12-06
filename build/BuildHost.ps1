@@ -1,0 +1,28 @@
+param(
+    [Parameter(Mandatory=$true)][string]$WebView2Sdk,
+    [Parameter(Mandatory=$true)][string]$OutputDirectory
+)
+$ErrorActionPreference = 'Stop'
+$appSource = Join-Path (Split-Path -Parent $PSScriptRoot) 'app'
+$sdk = [IO.Path]::GetFullPath($WebView2Sdk)
+$output = [IO.Path]::GetFullPath($OutputDirectory)
+if ([IO.Directory]::Exists($output)) { throw 'Choose a new output directory; existing files are never replaced.' }
+$references = @(
+    (Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.Core.dll'),
+    (Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.WinForms.dll'),
+    (Join-Path $sdk 'runtimes\win-x64\native\WebView2Loader.dll')
+)
+foreach ($path in $references) {
+    if (![IO.File]::Exists($path)) { throw "Missing prepared WebView2 SDK file: $path" }
+}
+$compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+if (![IO.File]::Exists($compiler)) { throw 'The Windows .NET Framework C# compiler is missing.' }
+[void][IO.Directory]::CreateDirectory($output)
+foreach ($path in $references) { Copy-Item -LiteralPath $path -Destination $output }
+& $compiler /nologo /target:winexe /platform:x64 "/out:$output\Contour.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll "/r:$($references[0])" "/r:$($references[1])" (Join-Path $appSource 'NativeHost.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Native host compilation failed.' }
+Get-ChildItem -LiteralPath $appSource -File | Where-Object { $_.Extension -in '.py','.md','.cmd','.txt' } | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination $output
+}
+Copy-Item -LiteralPath (Join-Path $appSource 'ui') -Destination $output -Recurse
+Write-Output "Compiled host and copied source to $output. External worker/Stage Lab dependencies are still required."
