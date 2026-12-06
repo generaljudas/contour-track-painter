@@ -365,4 +365,9 @@ $('createTrack').onclick=async()=>{
 
 new CollaborationUI({rpc,current:()=>({doc,revision:savedRevision}),save:async()=>{if(pendingChanges)await checkpoint('Before combining shared work');},
  refresh:async key=>{pendingChanges=false;await load(key);},
- open:async(bundle,key)=>{if(pendingChanges&&!confirm('Discard unsaved painting and open the shared track?'))throw Error('Opening cancelled.');await rpc('collaboration.open',{bundle});pendingChanges=false;await refreshStageList();await load(key);},note});
+ open:async(bundle,key,method='collaboration.open')=>{
+  if(method==='collaboration.target'&&pendingChanges)await checkpoint('Recovery before blending drafts');
+  else if(pendingChanges&&!confirm('Discard unsaved painting and open the selected track?'))throw Error('Opening cancelled.');
+  await rpc(method,{bundle,expected_revision:doc?.stage===key?savedRevision:undefined});
+  pendingChanges=false;await refreshStageList();await load(key);
+ },note});

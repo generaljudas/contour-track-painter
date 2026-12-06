@@ -88,6 +88,7 @@ class PortableTests(unittest.TestCase):
             switch('a')
             key=imported_track.create(dict(path=str(source),name='Team track',route_pixels=[[30,70],[380,70]],lidar_confirmed=True,mode='full'))['stage']
             initial=get(key);shared=c.export(initial['project'],'Owner')
+            assert shared['base']==initial['project']
             # Emulate the JSON.parse/JSON.stringify boundary used by the UI.
             def browser(value):
                 if isinstance(value,float) and value.is_integer():return int(value)
@@ -99,11 +100,19 @@ class PortableTests(unittest.TestCase):
             c.apply(shared,initial['revision'])
             mine=copy.deepcopy(initial['project']);mine['added']=[dict(id='owner-tree',asset=low,x=0,y=10,angle=0,scale=1,radius=2)]
             save(mine,initial['revision'])
+            target=c.export(mine,'Shrub artist')
             switch('b');c.open_shared(shared)
             assert c.baseline(key)[0]==shared['baseline']
             snap=get(key);their=copy.deepcopy(snap['project']);their['added']=[dict(id='other-grass',asset=grass,x=1,y=10,angle=0,scale=1,radius=2)]
             save(their,snap['revision']);work=c.export(their,'Grass artist')
+            assert c.fingerprint(target['base'])==c.fingerprint(work['base'])
+            saved_grass=get(key)
+            c.open_target(target,saved_grass['revision'])
+            assert get(key)['project']==target['project']
+            assert any(entry['project']==saved_grass['project'] for entry in
+                       (drafts.get(key,row['id']) for row in drafts.listing(key)))
             switch('a');snap=get(key)
+            assert c.open_target(target)['existing']
             assert c.preview(work,snap['project'])['conflicts']==[]
             other_base=copy.deepcopy(work);other_base['base']['road_texture_width_m']=2;other_base['id']=c._pack_id(other_base)
             try:c.inspect(other_base)

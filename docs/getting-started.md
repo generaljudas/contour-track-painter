@@ -1,6 +1,6 @@
 # Setup and first track
 
-Use the complete **Contour 0.2.0-preview.1 Windows ZIP** supplied for testing. A GitHub source ZIP is not the application package.
+Use the complete **Contour 0.2.0-preview.3 Windows ZIP** supplied for testing. A GitHub source ZIP is not the application package.
 
 ## First run
 
@@ -33,4 +33,4 @@ The quick test offers about **18.288 m** to paint, with roughly 40 m of measured
 - **Physical versus visual width:** physical width is chosen at route creation. **Road texture width** extends appearance by up to 12 m per side; it does not widen driving geometry.
 - **Themes and assets:** Wales supplies the gameplay template and Elatia the gravel/ground appearance. Other themes and arbitrary scenery are future work.
 
-The package has been tested using isolated profiles and installation fixtures on the development PC. The imported world still needs a drive and an independent second-PC test. [Validation evidence](preview-0.2.md) · [Input limits](../app/LIDAR-ALPHA.md)
+The package has been tested using isolated profiles and installation fixtures on the development PC. The imported world still needs a drive and an independent fresh-machine test. [Validation evidence](preview-0.2.md) · [Input limits](../app/LIDAR-ALPHA.md)

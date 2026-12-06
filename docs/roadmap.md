@@ -4,7 +4,7 @@ The immediate milestone is a supported LiDAR scan-to-drive workflow that a rally
 
 ## First community preview
 
-- [ ] Drive the installed imported quick test: loading, contact, timing/finish/reset, grass interaction, lighting, streaming and FPS.
+- [ ] Resolve the imported quick test's Loading-screen stall, reach the service park, then test contact, timing/finish/reset, grass interaction, lighting, streaming and FPS.
 - [x] Vendor and pin the native reader/writer; read catalogs from the owner's game without development caches or a private reflection map.
 - [x] Assemble a portable worker/runtime ZIP and guided setup, tested with isolated profiles and a relocated package.
 - [x] Keep user workspaces separate from the app; add folder selection and minimum free-space checks.
@@ -14,7 +14,7 @@ The immediate milestone is a supported LiDAR scan-to-drive workflow that a rally
 - [ ] Resolve the reported Ajo lighting/hue transition and verify visual road texture width in ACR.
 - [ ] Measure editor/build/storage costs and repeatable in-game frame times; define release budgets from observations.
 - [ ] Complete license/provenance review, contributor bootstrap, CI and release checksums/compatibility notes.
-- [ ] Watch a second-PC tester import a scan, mark a route, paint, save, build, install, drive, restore and update using app controls alone.
+- [ ] Watch a fresh-machine tester import a scan, mark a route, paint, save, build, install, drive, restore and update using app controls alone.
 
 ## Small-group authoring
 
@@ -23,7 +23,8 @@ The immediate milestone is a supported LiDAR scan-to-drive workflow that a rally
 - [x] Combine independent work; require conflict choices and reject mismatches, stale revisions and duplicate imports.
 - [x] Save pre-combine recovery drafts, recover interrupted transactions and record accepted contributors.
 - [ ] Add visual conflict previews, section/layer assignments, richer contributor history and baseline migrations.
-- [ ] Pilot with two or more creators before considering live hosted editing. [Collaboration design](collaboration.md)
+- [x] Test target/source blending of two distinct draft files in the packaged app with recovery checkpoints.
+- [ ] Pilot repeated blends and conflicts with community creators before considering live hosted editing. [Collaboration design](collaboration.md)
 
 ## Broader creation and community events
 

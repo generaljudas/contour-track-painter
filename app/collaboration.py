@@ -176,7 +176,7 @@ def inspect(bundle):
 
 
 def export(project, author=''):
-    from project import validate, read
+    from project import validate, read, blank
     from painter import packed, write_atomic
     from project_store import locked
     validate(project)
@@ -189,13 +189,34 @@ def export(project, author=''):
                 raise ValueError('The sharing baseline changed. Start a new compatible project.')
             base = anchor['project']
         else:
-            base = copy.deepcopy(project)
+            # An imported track begins with an empty painting. Using that stable
+            # base lets separately exported drafts from this track blend directly.
+            base = blank(project['stage'])
             write_atomic(file, packed(dict(baseline=descriptor, project=base)))
     bundle = dict(format=FORMAT, baseline=descriptor, track=data, base=base,
                   project=copy.deepcopy(project), author=str(author).strip()[:80])
     bundle['id'] = _pack_id(bundle)
     inspect(bundle)
     return bundle
+
+
+def open_target(bundle, expected_revision=None):
+    """Open the selected target, retaining any prior painting as a recovery draft."""
+    from project_store import locked, current
+    from painter import packed, write_atomic, project_path
+    from drafts import _checkpoint
+    from scene import fingerprint as saved_revision
+    info = inspect(bundle)
+    if info['existing']:
+        with locked(info['stage']) as file:
+            old = current(info['stage'])
+            if fingerprint(old) != fingerprint(bundle['project']):
+                if expected_revision is None or saved_revision(old) != expected_revision:
+                    raise ValueError('The saved painting changed. Open the target track first, then review the blend again.')
+                _checkpoint(old, 'Recovery before opening target draft')
+                if file.exists():write_atomic(file.with_suffix('.previous.json'),file.read_bytes())
+                write_atomic(project_path(info['stage']),packed(bundle['project']))
+    return open_shared(bundle)
 
 
 def open_shared(bundle):

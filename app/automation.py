@@ -19,6 +19,7 @@ METHODS={
  "collaboration.export":"Export shared authoring data and a common merge base. Required project; optional author. Never builds or installs.",
  "collaboration.inspect":"Validate a shared project and exact track compatibility. Required bundle.",
  "collaboration.open":"Open a portable shared track without replacing existing work. Required bundle.",
+ "collaboration.target":"Open a selected target draft with a recovery checkpoint. Required bundle; expected_revision for replacing the current saved painting.",
  "collaboration.preview":"Review a three-way merge with explicit conflicts. Required bundle, project; optional choices.",
  "collaboration.apply":"Apply reviewed work with recovery and stale-save protection. Required bundle, expected_revision; optional choices (mine/incoming).",
  "source.inspect":"Inspect a required local LiDAR-derived projected-metre ground GeoTIFF and return a preview. Required path.",
@@ -155,6 +156,7 @@ def dispatch(method,p=None):
         if action=='export':return collaboration.export(p['project'],p.get('author',''))
         if action=='inspect':return collaboration.inspect(p['bundle'])
         if action=='open':return collaboration.open_shared(p['bundle'])
+        if action=='target':return collaboration.open_target(p['bundle'],p.get('expected_revision'))
         if action=='preview':return collaboration.preview(p['bundle'],p['project'],p.get('choices'))
         if action=='apply':return collaboration.apply(p['bundle'],p['expected_revision'],p.get('choices'))
         raise ValueError('Unknown collaboration action.')

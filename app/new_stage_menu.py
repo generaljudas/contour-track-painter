@@ -81,7 +81,7 @@ def _priority(container):
 
 
 def _menu_sources(game, explicit, level):
-    """Resolve managed table providers independently, refusing unmanaged overrides."""
+    """Resolve active table providers, preserving older Contour menu inputs."""
     if explicit is not None:
         active_sources, active_payloads, providers = _menu_sources(game,None,level)
         explicit = Container(str(explicit)) if isinstance(explicit,(str,Path)) else explicit
@@ -129,7 +129,13 @@ def _menu_sources(game, explicit, level):
             if not set(TABLE_PATHS).intersection(archive.files):
                 continue
             if file.name not in owned:
-                raise ValueError('An unmanaged menu override must be resolved before adding a track: '+file.name)
+                # Earlier Contour builds may have been installed by another
+                # workspace. Read their table-only menu as an external input;
+                # the install plan must keep its trio untouched and hash it.
+                if not re.fullmatch(r'pakchunk99-ContourMenuLidar[0-9a-f]{12}_\d+_P\.utoc',file.name) or set(archive.files)-set(TABLE_PATHS):
+                    raise ValueError('An unmanaged menu override must be resolved before adding a track: '+file.name)
+                if any(not (mods/(file.stem+ext)).is_file() for ext in ('.pak','.utoc','.ucas')):
+                    raise ValueError('An external Contour menu trio is incomplete: '+file.name)
             archives.append(archive)
     supplied = {}
     for path in TABLE_PATHS:
@@ -145,7 +151,7 @@ def _menu_sources(game, explicit, level):
             raw = container.read(path)
             index = container.files[path]
             source = Path(container.utoc).name
-            mode = 'managed_menu' if source in owned else 'local_menu_input'
+            mode = 'managed_menu' if source in owned else 'external_contour_menu'
         else:
             container, index = game.index[path]
             raw = game.read(path)

@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.2.0-preview.1'
+VERSION = '0.2.0-preview.3'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -117,9 +117,13 @@ def main():
             cwd=output,env=isolated,check=True)
     node_version = subprocess.check_output([str(node/'node.exe'), '--version'], text=True).strip()
     (output/'Open setup.cmd').write_bytes(b'@echo off\r\nstart "" "%~dp0Contour.exe" --setup\r\n')
-    (output/'README.txt').write_text('Contour '+VERSION+' - tester preview\n\nExtract the complete folder and open Contour.exe. First-run setup finds your Steam ACR installation and asks where to keep projects/builds. No Python, Git or Node installation is needed.\n\nMicrosoft Edge WebView2 Runtime is required; Contour opens the official Microsoft download page if it is missing.\n\nCreate a track from your LiDAR ground GeoTIFF, or open Share & Combine to load a teammate\'s shared project. Saving is manual (Save Draft / Ctrl+S). Build a saved draft, close ACR, review and approve the install plan.\n\nUse Open setup.cmd to change setup. Projects are kept in the selected workspace when the app is updated.\n\nThe new imported-world path still requires driving validation and a second-PC test. Imported projects currently support Low boxthorn and High Grass only.\n')
+    (output/'README.txt').write_text('Contour '+VERSION+' - tester preview\n\nExtract the complete folder and open Contour.exe. First-run setup finds your Steam ACR installation and asks where to keep projects/builds. No Python, Git or Node installation is needed.\n\nMicrosoft Edge WebView2 Runtime is required; Contour opens the official Microsoft download page if it is missing.\n\nCreate a track from your LiDAR ground GeoTIFF. Share & Combine exports draft files and blends a selected source into a selected target from the same track. Saving is manual (Save Draft / Ctrl+S). Build a saved draft, close ACR, review and approve the install plan.\n\nUse Open setup.cmd to change setup. Projects are kept in the selected workspace when the app is updated.\n\nThe new imported-world path still requires driving validation and a fresh-machine test. Imported projects currently support Low boxthorn and High Grass only.\n')
     # Remove developer-only tests copied by the host build; source remains in Git.
     for file in output.glob('test_*.py'):
+        file.unlink()
+    # The bundled startup check creates bytecode caches. They are generated
+    # locally and do not belong in the portable payload.
+    for file in output.rglob('*.pyc'):
         file.unlink()
     manifest = dict(version=VERSION, upstream=REMIX_PIN, python='3.12', numpy='2.3.5', scipy='1.16.3', pillow='13.0.0',
                     node=node_version, wasm_sha256=WASM_HASH,

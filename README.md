@@ -2,7 +2,7 @@
 
 **Bring a LiDAR ground scan, mark a road, and paint a rally track around it.** Contour helps ACR owners shape a track's surroundings and test their changes in Assetto Corsa Rally.
 
-**Status: Windows tester preview (0.2.0-preview.1).** The portable package includes the authoring engine, Python, Node and image/scientific dependencies. First-run setup finds your Steam ACR installation and keeps projects in a separate workspace. No ChatGPT, Python installation, Git or development checkout is needed to use the package. A second-PC test and driving validation of the imported world are still pending; this is not yet a public stable release.
+**Status: Windows tester preview (0.2.0-preview.3).** The portable package includes the authoring engine, Python, Node and image/scientific dependencies. First-run setup finds your Steam ACR installation and keeps projects in a separate workspace. No ChatGPT, Python installation, Git or development checkout is needed to use the package. An independent clean-PC test and driving validation of the imported world are still pending; this is not yet a public stable release.
 
 **To start:** extract the complete preview ZIP, open **Contour.exe**, confirm the game and workspace folders, then choose **New Track** or **Share & Combine**. Microsoft Edge WebView2 Runtime is required; Contour offers Microsoft's official download if it is missing. [Setup and first track](docs/getting-started.md)
 
@@ -18,7 +18,7 @@
 
 ## Paint together
 
-One creator shares a track through **Share & Combine**. Teammates open that same file, paint their own local copies, then export their contributions. The coordinator reviews and combines the files. Contour checks track/baseline hashes, combines independent placements, requires a choice for conflicting edits and saves a recovery checkpoint. [Team workflow](docs/collaboration.md)
+Contributors start from one shared LiDAR track and export separate `.contour.json` drafts. In **Share & Combine**, choose a target file and a source file, review the changes, then blend. The combined painting is saved locally; export it to share or blend another file. Contour checks the track and starting painting, asks you to resolve conflicting edits, and keeps recovery drafts. [Team workflow](docs/collaboration.md)
 
 This is file-based collaboration. Live editing, multiplayer and online leaderboards are future work.
 
@@ -27,8 +27,8 @@ This is file-based collaboration. Live editing, multiplayer and online leaderboa
 - **Windows x64**, .NET Framework 4.8, WebView2 Runtime and **Steam ACR build 26756580**. Downloads are unsigned tester builds.
 - **North-up, single-band, projected-metre LiDAR ground GeoTIFFs.** LAS/LAZ need conversion first; you mark the road.
 - Imported tracks support **Low boxthorn and High Grass 01**, with Elatia gravel/ground materials and a Wales gameplay template. Trees, fences, spectators and broader environments need further support and validation.
-- The imported quick-test world has passed package and isolated installation checks but **still needs an actual drive**. Ajo's previously accepted driving result validates its own configuration.
-- Cross-PC collaboration and clean Windows setup need an independent tester pilot.
+- The imported quick-test world has passed package and installation checks, but the first live launch **stayed on the Loading screen** until the tester closed ACR. Service-park arrival and driving remain release blockers. Ajo's previously accepted driving result validates its own configuration.
+- Multi-file collaboration passed an isolated packaged-app test; an independent community pilot and clean Windows setup test remain.
 
 ## How it works
 

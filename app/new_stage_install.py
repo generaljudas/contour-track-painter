@@ -64,10 +64,34 @@ def _verify_provider(g, mods, provider, owner):
         if Path(name).name != name or name not in owner['files']:
             raise ValueError('Menu source is outside managed ownership.')
         raw = _container(mods/name).read(provider['path'])
+    elif mode == 'external_contour_menu':
+        name = provider['source']
+        if not re.fullmatch(r'pakchunk99-ContourMenuLidar[0-9a-f]{12}_\d+_P\.utoc',name) or name in owner['files']:
+            raise ValueError('External menu source changed ownership.')
+        archive = _container(mods/name)
+        if set(archive.files) != _menu_paths():
+            raise ValueError('External Contour menu no longer contains only registration tables.')
+        raw = archive.read(provider['path'])
     else:
         raise ValueError('A staged menu input cannot be installed; build from the current active menu.')
     if hashlib.sha256(raw).hexdigest() != provider['prior_sha256']:
         raise ValueError('The active menu changed. Build again before installing.')
+
+
+def _external_menu_files(mods, providers):
+    records = {}
+    for provider in providers:
+        if provider.get('source_mode') != 'external_contour_menu':
+            continue
+        stem = Path(provider['source']).stem
+        for ext in EXTENSIONS:
+            name = stem+ext
+            file = mods/name
+            if file.is_symlink() or not file.is_file():
+                raise ValueError('External Contour menu trio changed: '+name)
+            records[name] = {'bytes':file.stat().st_size,'sha256':digest(file)}
+    _complete(records)
+    return records
 
 
 def _audit(source, audit):
@@ -131,6 +155,7 @@ def prepare(folder):
         raise ValueError('Installed ownership directory differs.')
     for provider in audit.get('providers', []):
         _verify_provider(g, mods, provider, owner)
+    external_menu = _external_menu_files(mods, audit.get('providers', []))
 
     owned = {}
     for name, sha in owner['files'].items():
@@ -191,7 +216,7 @@ def prepare(folder):
     retain = {name:rec for name,rec in owned.items() if name not in outgoing}
     targets = set().union(*(paths for stem,paths in chunks.items() if stem+'.utoc' not in skip_menu))
     for candidate in mods.glob('*.utoc'):
-        if candidate.name not in owned and targets.intersection(_container(candidate).files):
+        if candidate.name not in owned and candidate.name not in external_menu and targets.intersection(_container(candidate).files):
             raise ValueError('An unmanaged overlay conflicts with this stage: '+candidate.name)
 
     # Recovery is prepared locally before any game write or approval request.
@@ -215,7 +240,7 @@ def prepare(folder):
         'representation':audit.get('representation','native-hism'),
         'packages':sorted(targets), 'providers':audit.get('providers',[]),
         'audit_sha256':digest(source/'audit.json'), 'owner_existed':owner_exists,
-        'container_roles':audit['container_roles'],
+        'container_roles':audit['container_roles'], 'external_menu_files':external_menu,
         'retained_verification':'Managed ownership receipt and sizes; incoming, outgoing, reused terrain and rollback use SHA-256.'
     }
     plan = {'plan_id':fingerprint(plan)[:16], **plan}
@@ -259,10 +284,12 @@ def apply(file, approval):
         raise ValueError('Managed installation changed. Prepare a new plan.')
     for provider in plan['providers']:
         _verify_provider(g, mods, provider, owner)
+    if _external_menu_files(mods, plan['providers']) != plan.get('external_menu_files',{}):
+        raise ValueError('An external menu changed since approval. Prepare a new plan.')
     for name,rec in incoming.items():
         require_file(source/name,rec)
     for candidate in mods.glob('*.utoc'):
-        if candidate.name not in expected_owner and set(_container(candidate).files).intersection(plan['packages']):
+        if candidate.name not in expected_owner and candidate.name not in plan.get('external_menu_files',{}) and set(_container(candidate).files).intersection(plan['packages']):
             raise ValueError('An unmanaged overlay now conflicts with the approved stage.')
     created_owner = not RECEIPT.exists()
     if created_owner:

@@ -75,7 +75,7 @@ class ContourWindow : Form {
     }
 
     public ContourWindow() {
-        Text = "Contour Track Painter"+(String.IsNullOrEmpty(Environment.GetEnvironmentVariable("CONTOUR_QA_INSTANCE"))?"":" - Isolated preview test");
+        Text = "Contour Track Painter";
         Width = 1440; Height = 960; MinimumSize = new System.Drawing.Size(850,600);
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view); view.Dock = DockStyle.Fill;
@@ -165,7 +165,7 @@ class ContourWindow : Form {
                 if(type=="close-error") OfferCloseWithoutSaving(Convert.ToString(message["message"]));
                 if(type=="stage-title") {
                     string name=Convert.ToString(message["name"]);
-                    if(!String.IsNullOrWhiteSpace(name) && name.Length<=120)Text="Contour Track Painter - "+name+(String.IsNullOrEmpty(Environment.GetEnvironmentVariable("CONTOUR_QA_INSTANCE"))?"":" - Isolated preview test");
+                    if(!String.IsNullOrWhiteSpace(name) && name.Length<=120)Text="Contour Track Painter - "+name;
                 }
             }catch(Exception) {savingBeforeClose=false;}
         };
@@ -237,7 +237,7 @@ class ContourWindow : Form {
     [STAThread] static void Main(string[] args) {
         forceSetup=args.Length==1 && args[0]=="--setup";
         bool first;
-        string mutex=ApplicationMutex+(Environment.GetEnvironmentVariable("CONTOUR_QA_INSTANCE")??"");
+        string mutex=ApplicationMutex;
         using(var gate=new Mutex(true,mutex,out first)) {
             if(!first) {
                 if(args.Length==1 && args[0]=="--singleton-check")return;
@@ -246,7 +246,7 @@ class ContourWindow : Form {
                 return;
             }
             // Detect older running versions that predate the mutex.
-            if(String.IsNullOrEmpty(Environment.GetEnvironmentVariable("CONTOUR_QA_INSTANCE")) && ActivateExisting())return;
+            if(ActivateExisting())return;
             if(args.Length==1 && args[0]=="--singleton-check") {Thread.Sleep(3000);return;}
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
