@@ -23,6 +23,7 @@ METHODS={
  "collaboration.preview":"Review a three-way merge with explicit conflicts. Required bundle, project; optional choices.",
  "collaboration.apply":"Apply reviewed work with recovery and stale-save protection. Required bundle, expected_revision; optional choices (mine/incoming).",
  "source.inspect":"Inspect a required local LiDAR-derived projected-metre ground GeoTIFF and return a preview. Required path.",
+ "stage.create_sample":"Create an independent project using the bundled Gold Hill Road survey sample.",
  "stage.create":"Create an independent LiDAR stage. Required path, name, route_pixels, lidar_confirmed true. Optional width_m, mode (test/full). Does not build or install.",
  "api.describe":"List available methods and input fields.",
  "stage.list":"Return stage identifiers, names and survey lengths.",
@@ -163,6 +164,9 @@ def dispatch(method,p=None):
     if method=='source.inspect':
         from lidar_import import inspect_file
         return inspect_file(p['path'])
+    if method=='stage.create_sample':
+        from imported_track import create_sample
+        return create_sample()
     if method=='stage.create':
         from imported_track import create
         return create(p)

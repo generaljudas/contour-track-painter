@@ -7,6 +7,7 @@ Evidence recorded on 6 December 2026. This is a private Windows tester build, no
 - Portable Python 3.12, NumPy 2.3.5, SciPy 1.16.3, Pillow 13.0.0, Node 24.22.3, pinned native reader/writer and checksum-verified WASM decoder.
 - Native first-run Steam/game-build and workspace validation; preferences and projects outside replaceable app files.
 - Manual saving and target/source draft blending.
+- An included Gold Hill Road survey excerpt, ready to open as an independent painting project without importing a file. [Source credits](../sample-data/README.md)
 - Shared project/terrain identity checks, three-way conflict review, idempotent acceptance, stale-save rejection and recovery checkpoints/transaction journal.
 - No runtime Git, external source checkout, developer catalog cache or private USMAP requirement.
 
@@ -19,6 +20,8 @@ The portable smoke workflow uses the real IGN ground-raster example as user inpu
 Desktop testing on the development PC covered first-run setup, a short LiDAR route, separate boxthorn and grass draft files, target/source selection and a saved 139-placement blend (94 + 45). A recovery checkpoint preserved the prior target, and the original active painting was untouched. The packaged worker then built the 20-yard patch and prepared a 9-file, 307 MB installation plan while preserving an older Contour menu trio as a hashed external input. That build/preparation step changed no game files. Package assembly runs bundled dependency/version and API-startup checks. Each ZIP includes payload hashes and a SHA-256 sidecar.
 
 Two initially installed LiDAR worlds stalled on Loading. A controlled version retaining the original donor collision reached the service park; a subsequent version cleared the one overlapping donor mesh and also loaded. The tester reported the car was on the road and grass appeared, but the severe camber prevented driving down it. The road data reaches about 49 degrees of cross slope between wheel positions. Shrub visibility, a complete drive and other runtime behavior remain unconfirmed. A fresh isolated source cook reproduced the successful collision payload byte for byte; it has not itself been driven. The short painting window still brings a roughly 273 MB donor world.
+
+The included Gold Hill Road sample was built from the packaged worker with two test plants and installed after review. Quick Drive confirmed the correct service park. The tester reported that the sample looked good and loaded quickly on this PC; no instrumented load-time measurement or independent PC test was performed. The included sample opens blank for new projects.
 
 ## Release gates still open
 

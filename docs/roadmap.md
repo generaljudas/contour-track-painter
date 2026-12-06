@@ -4,6 +4,7 @@ The immediate milestone is a supported LiDAR scan-to-drive workflow that a rally
 
 ## First community preview
 
+- [ ] Time the included Gold Hill Road sample on a fresh installation and reduce its donor-world cost. A local tester reported it looked good and loaded quickly; no timing was recorded.
 - [ ] Validate the collision fix on another imported track and drive a suitable route; check both blended asset types, timing/finish/reset, lighting, streaming and FPS. The first test loaded but its marked ground was too steep to drive along.
 - [ ] Reduce the fixed donor-world cost so a 20-yard painting test can be built and loaded as a genuinely small stage.
 - [x] Vendor and pin the native reader/writer; read catalogs from the owner's game without development caches or a private reflection map.

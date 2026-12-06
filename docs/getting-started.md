@@ -1,6 +1,6 @@
 # Setup and first track
 
-Use the complete **Contour 0.2.0-preview.3 Windows ZIP** supplied for testing. A GitHub source ZIP is not the application package.
+Use the complete **Contour 0.2.0-preview.5 Windows ZIP** supplied for testing. A GitHub source ZIP is not the application package.
 
 ## First run
 
@@ -15,15 +15,15 @@ Open **Open setup.cmd** beside Contour.exe to change folders. To update, extract
 
 ## Create and test a track
 
-1. Choose **New Track**, or open a teammate's file through [Share & Combine](collaboration.md).
-2. Select a north-up, single-band LiDAR-derived ground GeoTIFF in projected metre coordinates and elevation units. Preserve its source terms and credits. LAS/LAZ need conversion first.
-3. Mark the road on the elevation preview and choose physical width. Select **Quick test patch** or **Full marked route**. The app samples the ground; you identify the road.
+1. Choose **New Track → Try the included sample** to begin with Gold Hill Road, or open a teammate's file through [Share & Combine](collaboration.md).
+2. To make your own track instead, select a north-up, single-band LiDAR-derived ground GeoTIFF in projected metre coordinates and elevation units. Preserve its source terms and credits. LAS/LAZ need conversion first.
+3. For your own track, mark the road on the elevation preview and choose physical width. Select **Quick test patch** or **Full marked route**. The app samples the ground; you identify the road.
 4. Paint **Low boxthorn** or **High Grass 01**. Adjust radius, density, randomness and scale. Navigate with WASD and its speed control. Undo/redo requires no build.
 5. Choose **Save Draft / Ctrl+S**. Saving is manual. Closing or switching with unsaved changes warns before discard. A build freezes a checkpoint so painting can continue separately.
 6. Open **Build & Install**. Review the saved draft, destination and proposed file changes. Close ACR and approve the exact plan through **Install this draft**. Approval does not carry over to a changed plan.
 7. Test under offline Free Practice. Inspect contact, timing/finish/reset, materials, vegetation interaction, lighting, streaming and FPS. Restore through the managed installer when needed.
 
-The quick test offers about **18.288 m** to paint, with roughly 40 m of measured approach and runoff on each side. It retains a fixed base-world build cost.
+The included sample uses a short measured section of Gold Hill Road, Colorado, with **18.288 m** to paint and additional approach and runoff. [Data sources and attribution](../sample-data/README.md). The first build still uses a roughly 273 MB donor world. One local tester reported it looked good and loaded quickly; an independent PC test and measured load time remain open.
 
 ## Limits and troubleshooting
 

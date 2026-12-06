@@ -320,6 +320,18 @@ function drawLidarRoute(){
  }
 }
 $('newTrack').onclick=()=>{stopNavigation();if(gesture)finish(null,false);$('newTrackDialog').showModal();updateRoute();};
+$('createSample').onclick=async()=>{
+ if(creatingTrack||inspectingLidar)return;
+ if(pendingChanges&&!confirm('Discard the unsaved changes in your current painting and create the sample?'))return;
+ creatingTrack=true;updateRoute();$('createSample').disabled=true;$('chooseLidar').disabled=true;$('newTrackDialog').querySelector('.close').disabled=true;
+ $('newTrackNotice').textContent='Preparing the included Gold Hill Road sample...';
+ try{
+  const result=await rpc('stage.create_sample',{});
+  await refreshStageList();pendingChanges=false;await load(result.stage);$('newTrackDialog').close();
+  note('Gold Hill Road sample is ready. Paint between the dashed markers, then Save Draft and Build & Install.');
+ }catch(e){$('newTrackNotice').textContent=e.message;}
+ finally{creatingTrack=false;$('createSample').disabled=false;$('chooseLidar').disabled=false;$('newTrackDialog').querySelector('.close').disabled=false;updateRoute();}
+};
 $('chooseLidar').onclick=()=>{
  if(!window.chrome?.webview){$('newTrackNotice').textContent='Open Contour as the local desktop app to choose your LiDAR file.';return;}
  window.chrome.webview.postMessage({type:'pick-lidar'});

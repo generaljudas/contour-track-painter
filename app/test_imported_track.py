@@ -64,6 +64,20 @@ class ImportedTrackTests(unittest.TestCase):
             assert set(project.STAGES) >= {'ajo','elatia',a,b}
         ''')
 
+    def test_included_sample_is_independent_and_has_drivable_survey_slopes(self):
+        self.isolated('''
+            import imported_track, project
+            a, b = imported_track.create_sample(), imported_track.create_sample()
+            assert a['stage'] != b['stage']
+            t = project.track(a['stage'])
+            assert 100 < t.info['length'] < 120
+            assert t.info['max_wheel_camber_degrees'] < 4
+            assert t.info['test_window']['length_m'] == 18.288
+            assert 'OpenStreetMap' in t.info['source']['road_credit']
+            assert len(t.info['source']['sha256']) == 64
+            assert t.info['available_assets']
+        ''')
+
     def test_reports_cross_slope_for_a_route_across_hillside(self):
         self.isolated('''
             import math, os

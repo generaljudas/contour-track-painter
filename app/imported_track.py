@@ -62,6 +62,33 @@ def create(params):
                      padding_m=40, lidar_confirmed=params.get('lidar_confirmed') is True)
     if result['road']['station'][-1] < 80:
         raise ValueError('This alpha needs at least 80 metres of surveyed road for the start and finish setup.')
+    return _store(key, name, mode, result)
+
+
+def create_sample():
+    """Create an independent paintable project from the bundled survey excerpt."""
+    import project  # Configure the bundled engine before importing its scene tools.
+    from lidar_scene import build_scene
+    sample_path = Path(__file__).resolve().parent/'sample-data'/'gold-hill-road.json'
+    raw = sample_path.read_bytes()
+    sample = json.loads(raw)
+    key = 'lidar-'+uuid.uuid4().hex[:12]
+    sample['id'] = key
+    road, _ = build_scene(sample, decorate=False)
+    if road['station'][-1] < 98.288:
+        raise ValueError('The bundled sample does not contain the expected approach and runoff.')
+    window = dict(from_m=40., to_m=58.288, length_m=18.288,
+                  approach_m=40., runout_m=float(road['station'][-1]-58.288))
+    source = {**sample['source'], 'sha256':hashlib.sha256(raw).hexdigest(),
+              'source_type':'bundled LiDAR-derived road sample', 'test_window':window}
+    sample['source'] = source
+    return _store(key, sample['name'], 'test',
+                  dict(sample=sample, road=road, source_metadata=source, test_window=window))
+
+
+def _store(key, name, mode, result):
+    from painter import packed, write_atomic
+    from project import STAGES, track
     directory = root()/key
     directory.mkdir(parents=True, exist_ok=False)
     try:

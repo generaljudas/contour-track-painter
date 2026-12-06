@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.2.0-preview.3'
+VERSION = '0.2.0-preview.5'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -54,6 +54,7 @@ def main():
                     str(ROOT/'build/BuildHost.ps1'), '-WebView2Sdk', str(args.webview_sdk),
                     '-OutputDirectory', str(output)], check=True)
     guides = output/'docs'
+    tree(ROOT/'app/sample-data', output/'sample-data')
     guides.mkdir()
     for name in ('getting-started.md','collaboration.md','preview-0.2.md','licensing.md'):
         copy(ROOT/'docs'/name,guides/name)

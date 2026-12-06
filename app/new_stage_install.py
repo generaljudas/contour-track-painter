@@ -78,12 +78,16 @@ def _verify_provider(g, mods, provider, owner):
         raise ValueError('The active menu changed. Build again before installing.')
 
 
-def _external_menu_files(mods, providers):
+def _external_menu_files(mods, providers, owner):
     records = {}
-    for provider in providers:
-        if provider.get('source_mode') != 'external_contour_menu':
+    for candidate in mods.glob('pakchunk99-ContourMenuLidar*_P.utoc'):
+        if candidate.name in owner['files']:
             continue
-        stem = Path(provider['source']).stem
+        if not re.fullmatch(r'pakchunk99-ContourMenuLidar[0-9a-f]{12}_\d+_P\.utoc',candidate.name):
+            continue
+        if set(_container(candidate).files) != _menu_paths():
+            raise ValueError('External Contour menu contains unexpected packages: '+candidate.name)
+        stem = candidate.stem
         for ext in EXTENSIONS:
             name = stem+ext
             file = mods/name
@@ -155,7 +159,7 @@ def prepare(folder):
         raise ValueError('Installed ownership directory differs.')
     for provider in audit.get('providers', []):
         _verify_provider(g, mods, provider, owner)
-    external_menu = _external_menu_files(mods, audit.get('providers', []))
+    external_menu = _external_menu_files(mods, audit.get('providers', []), owner)
 
     owned = {}
     for name, sha in owner['files'].items():
@@ -284,7 +288,7 @@ def apply(file, approval):
         raise ValueError('Managed installation changed. Prepare a new plan.')
     for provider in plan['providers']:
         _verify_provider(g, mods, provider, owner)
-    if _external_menu_files(mods, plan['providers']) != plan.get('external_menu_files',{}):
+    if _external_menu_files(mods, plan['providers'], owner) != plan.get('external_menu_files',{}):
         raise ValueError('An external menu changed since approval. Prepare a new plan.')
     for name,rec in incoming.items():
         require_file(source/name,rec)

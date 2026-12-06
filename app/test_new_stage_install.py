@@ -110,5 +110,21 @@ class InstallTests(unittest.TestCase):
             with self.assertRaises(ValueError):install._complete([name])
         with self.assertRaises(ValueError):install._stem_role(self.key,'pakchunk99-ContourPaintAjo_82_P','paint')
 
+    def test_multiple_external_contour_menus_are_checked_and_preserved(self):
+        stems=['pakchunk99-ContourMenuLidar111111111111_93_P',
+               'pakchunk99-ContourMenuLidar222222222222_94_P']
+        for stem in stems:
+            self.container_data[stem]={path:b'table' for path in self.tables}
+            for ext in install.EXTENSIONS:
+                (self.mods/(stem+ext)).write_bytes((stem+ext).encode())
+        owner={'files':{}}
+        records=install._external_menu_files(self.mods, [], owner)
+        self.assertEqual(set(records),{stem+ext for stem in stems for ext in install.EXTENSIONS})
+        (self.mods/(stems[0]+'.ucas')).write_bytes(b'changed')
+        self.assertNotEqual(records,install._external_menu_files(self.mods, [], owner))
+        self.container_data[stems[0]]['/other']=b'unrelated'
+        with self.assertRaisesRegex(ValueError,'unexpected packages'):
+            install._external_menu_files(self.mods, [], owner)
+
 
 if __name__=='__main__':unittest.main()
