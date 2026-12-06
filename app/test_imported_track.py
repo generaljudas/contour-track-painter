@@ -72,7 +72,7 @@ class ImportedTrackTests(unittest.TestCase):
             t = project.track(a['stage'])
             assert 100 < t.info['length'] < 120
             assert t.info['max_wheel_camber_degrees'] < 4
-            assert t.info['test_window']['length_m'] == 18.288
+            assert t.info['test_window'] is None
             assert 'OpenStreetMap' in t.info['source']['road_credit']
             assert len(t.info['source']['sha256']) == 64
             assert t.info['available_assets']

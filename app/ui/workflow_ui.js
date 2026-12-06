@@ -4,9 +4,10 @@ const active=j=>j&&['queued','building','installing'].includes(j.status);
 export class WorkflowUI {
  constructor({rpc,checkpoint,restore,current,note}){
   Object.assign(this,{rpc,checkpoint,restore,current,note,pollToken:0,job:null});
-  $('saveDraft').onclick=()=>this.saveDraft().catch(e=>this.fail(e));
-  $('drafts').onclick=()=>{$('draftDialog').showModal();this.draftList().catch(e=>this.fail(e));};
+  $('saveDraft').onclick=()=>this.openDrafts();
+  $('drafts').onclick=()=>this.openDrafts();
   $('saveNamedDraft').onclick=()=>this.saveDraft($('draftName').value).then(()=>{$('draftName').value='';}).catch(e=>this.fail(e));
+  $('draftName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();$('saveNamedDraft').click();}});
   $('build').onclick=()=>this.openBuild().catch(e=>this.fail(e));
   $('keepPainting').onclick=()=>$('buildDialog').close();
   $('workflowStatus').onclick=()=>this.openBuild().catch(e=>this.fail(e));
@@ -15,6 +16,11 @@ export class WorkflowUI {
   $('reveal').onclick=()=>this.rpc('workflow.reveal',{id:this.job.id}).catch(e=>this.fail(e));
  }
  fail(e){this.note(e.message);$('draftNotice').textContent=e.message;$('buildLog').textContent=e.message;}
+ openDrafts(){
+  if(!$('draftDialog').open)$('draftDialog').showModal();
+  $('draftName').focus();
+  this.draftList().catch(e=>this.fail(e));
+ }
  async openBuild(){
   const stage=this.current().doc?.stage;
   if(stage)await this.stageLoaded(stage);
@@ -37,7 +43,7 @@ export class WorkflowUI {
   const rows=await this.rpc('draft.list',{stage:key});if(key!==this.current().doc?.stage)return;
   const frag=document.createDocumentFragment();
   for(const row of rows){
-   const item=document.createElement('article'),copy=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small'),open=document.createElement('button');
+   const item=document.createElement('article'),copy=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small'),open=document.createElement('button'),rename=document.createElement('button');
    item.className='draft-card';name.textContent=row.name;
    meta.textContent=new Date(row.created_at).toLocaleString()+' · '+row.painted.toLocaleString()+' painted · '+row.removed+' removed';
    copy.append(name,meta);open.textContent='Open draft';
@@ -45,12 +51,17 @@ export class WorkflowUI {
     const result=await this.restore(row.id);this.lastDraft=result.draft;
     $('draftDialog').close();this.note('Opened '+row.name+'. Your previous painting is saved as a recovery draft.');
    }catch(e){this.fail(e);}finally{open.disabled=false;}};
-   item.append(copy,open);frag.append(item);
+   rename.textContent='Rename';
+   rename.onclick=async()=>{const value=prompt('Draft name',row.name);if(value===null)return;rename.disabled=true;try{
+    await this.rpc('draft.rename',{stage:key,id:row.id,name:value});await this.draftList();this.note('Draft renamed.');
+   }catch(e){this.fail(e);}finally{rename.disabled=false;}};
+   item.append(copy,rename,open);frag.append(item);
   }
   if(!rows.length){const p=document.createElement('p');p.textContent='No named drafts yet. Click Save Draft to keep your first version.';frag.append(p);}
   $('draftList').replaceChildren(frag);
  }
  async stageLoaded(key){
+  if(this.key!==key)$('buildDraftName').value='';
   this.key=key;const token=++this.pollToken;
   const jobs=await this.rpc('workflow.list',{stage:key,limit:1});if(this.key!==key||token!==this.pollToken)return;
   this.job=jobs[0]||null;this.render();if(active(this.job))this.poll(this.job.id);
@@ -58,7 +69,7 @@ export class WorkflowUI {
  async startBuild(){
   $('runBuild').disabled=true;
   try{
-   const draft=await this.saveDraft();
+   const draft=await this.saveDraft($('buildDraftName').value);
    this.job=await this.rpc('workflow.start',{stage:draft.stage,draft_id:draft.id});
    this.render();this.poll(this.job.id);
   }finally{this.render();}

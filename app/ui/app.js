@@ -210,10 +210,10 @@ $("stage").onchange=e=>load(e.target.value).catch(()=>{});$("planMode").onclick=
 for(let [id,key] of [["showPlants","base"],["showEdits","edits"],["showContour","contour"]])$(id).onchange=e=>{ctx[key]=e.target.checked;redraw()};
 for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>tool(b.dataset.tool);
 for(let id of ["search","group","collection"])$(id).oninput=()=>{limit=36;$("assetList").scrollTop=0;library()};
-document.onkeydown=e=>{const k=e.key.toLowerCase();if($('newTrackDialog').open)return;if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();workUI.saveDraft($('draftDialog').open?$('draftName').value:undefined).catch(e=>note(e.message));return;}if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(k===' '){space=true;e.preventDefault();}if(k==='b')tool('paint');if(k==='e')tool('erase');if(k==='h')tool('pan');if(k==='escape'&&gesture)finish(null,true);};
+document.onkeydown=e=>{const k=e.key.toLowerCase();if($('newTrackDialog').open)return;if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();if($('draftDialog').open)workUI.saveDraft($('draftName').value).catch(e=>note(e.message));else if(!$('buildDialog').open)workUI.openDrafts();return;}if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(k===' '){space=true;e.preventDefault();}if(k==='b')tool('paint');if(k==='e')tool('erase');if(k==='h')tool('pan');if(k==='escape'&&gesture)finish(null,true);};
 document.onkeyup=e=>{if(e.code==="Space")space=false};window.onblur=()=>{stopNavigation();space=false;if(gesture)finish(null,true)};window.onbeforeunload=e=>{if(pendingChanges){e.preventDefault();e.returnValue=""}};
 $("projectMenu").onclick=e=>{e.stopPropagation();$("menu").hidden=!$("menu").hidden;$("projectMenu").setAttribute("aria-expanded",String(!$("menu").hidden))};document.addEventListener("click",()=>{$("menu").hidden=true;$("projectMenu").setAttribute("aria-expanded","false")});
-$("save").onclick=()=>workUI.saveDraft().catch(e=>note(e.message));$("download").onclick=()=>download(doc.stage+".trackpaint.json",JSON.stringify(doc));$("open").onclick=()=>$("file").click();$("file").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());await json("/api/validate",d);await load(d.stage,d);note("Opened "+f.name)}catch(e){note(e.message)}finally{$("file").value=""}};
+$("save").onclick=()=>workUI.openDrafts();$("download").onclick=()=>download(doc.stage+".trackpaint.json",JSON.stringify(doc));$("open").onclick=()=>$("file").click();$("file").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());await json("/api/validate",d);await load(d.stage,d);note("Opened "+f.name)}catch(e){note(e.message)}finally{$("file").value=""}};
 $("exportScene").onclick=async()=>{try{let r=await api("/api/scene",doc);download(doc.stage+".scene.json",await r.text());note("Builder scene exported")}catch(e){note(e.message)}};
 new ResizeObserver(()=>{view.resize();redraw()}).observe($("viewport"));
 async function refreshStageList(){
@@ -328,7 +328,7 @@ $('createSample').onclick=async()=>{
  try{
   const result=await rpc('stage.create_sample',{});
   await refreshStageList();pendingChanges=false;await load(result.stage);$('newTrackDialog').close();
-  note('Gold Hill Road sample is ready. Paint between the dashed markers, then Save Draft and Build & Install.');
+  note('Gold Hill Road sample is ready. Paint along the whole section, then Save Draft and Build & Install.');
  }catch(e){$('newTrackNotice').textContent=e.message;}
  finally{creatingTrack=false;$('createSample').disabled=false;$('chooseLidar').disabled=false;$('newTrackDialog').querySelector('.close').disabled=false;updateRoute();}
 };

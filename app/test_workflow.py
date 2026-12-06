@@ -37,6 +37,12 @@ class DraftTests(unittest.TestCase):
     def test_immutable_checkpoint_conflicts_and_recovery(self):
         a=blank('elatia');a['added']=[dict(id='test-1',asset='/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03',x=0,y=0,angle=0,scale=1,radius=9)]
         first=create(a,get('elatia')['revision'],'Foreground — é draft')
+        renamed=drafts.rename('elatia',first['draft']['id'],'Trees by the bend')
+        self.assertEqual(renamed['name'],'Trees by the bend')
+        self.assertEqual(get_draft('elatia',first['draft']['id'])['project'],a)
+        self.assertEqual(renamed['revision'],first['draft']['revision'])
+        with self.assertRaisesRegex(ValueError,'draft name'):
+            drafts.rename('elatia',first['draft']['id'],'  ')
         b=copy.deepcopy(a);b['added'].append(dict(a['added'][0],id='test-2',x=1))
         second=save(b,first['revision'])
         self.assertEqual(get_draft('elatia',first['draft']['id'])['project'],a)

@@ -46,6 +46,16 @@ def get(stage,identity):
         raise ValueError('Draft integrity check failed.')
     return entry
 
+def rename(stage, identity, name):
+    name = str(name or '').strip()
+    if not name or len(name) > 120 or any(ord(c) < 32 for c in name):
+        raise ValueError('Choose a draft name of 1 to 120 characters.')
+    with locked(stage):
+        entry = get(stage, identity)
+        entry['name'] = name
+        write_atomic(path(stage, identity), packed(entry))
+    return {k:v for k,v in entry.items() if k!='project'}
+
 def restore(stage,identity,expected):
     entry=get(stage,identity)
     with locked(stage) as file:

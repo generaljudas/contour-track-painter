@@ -14,7 +14,6 @@ https://www.openstreetmap.org/way/944673384 and
 https://www.openstreetmap.org/copyright .
 
 The excerpt uses the first 45 surveyed cross-sections, approximately 110 m.
-The marked painting area is 18.288 m, with additional approach and runoff for
-gameplay. A longer reconstruction was previously driven in ACR. A local tester
+The entire section is available for painting. A longer reconstruction was previously driven in ACR. A local tester
 reported the short sample looked good and loaded quickly; independent testing
 and measured performance remain open.

@@ -77,13 +77,11 @@ def create_sample():
     road, _ = build_scene(sample, decorate=False)
     if road['station'][-1] < 98.288:
         raise ValueError('The bundled sample does not contain the expected approach and runoff.')
-    window = dict(from_m=40., to_m=58.288, length_m=18.288,
-                  approach_m=40., runout_m=float(road['station'][-1]-58.288))
     source = {**sample['source'], 'sha256':hashlib.sha256(raw).hexdigest(),
-              'source_type':'bundled LiDAR-derived road sample', 'test_window':window}
+              'source_type':'bundled LiDAR-derived road sample'}
     sample['source'] = source
-    return _store(key, sample['name'], 'test',
-                  dict(sample=sample, road=road, source_metadata=source, test_window=window))
+    return _store(key, sample['name'], 'full',
+                  dict(sample=sample, road=road, source_metadata=source, test_window=None))
 
 
 def _store(key, name, mode, result):

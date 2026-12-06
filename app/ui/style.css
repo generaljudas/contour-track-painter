@@ -80,3 +80,5 @@
 @media(max-width:850px){#newTrackDialog{padding:22px}.wizard-source{align-items:flex-start}.wizard-source span{font-size:10px}.test-mode{flex-direction:column}.route-heading{flex-wrap:wrap}.wizard-steps li{padding:10px 7px}.brand{font-size:18px}.head-actions{gap:4px}.head-actions button{font-size:11px;padding:7px}#lidarRouteCanvas{max-height:300px}}
 
 #collabDialog{max-width:720px;width:85vw}#collabNotice{padding:14px;background:#e6eddf;border-radius:8px}.merge-conflict{display:flex;gap:16px;align-items:center;padding:10px;border-bottom:1px solid #cad1c4}.merge-conflict span{flex:1;overflow-wrap:anywhere}#contributorName{margin:8px;width:70%}#mergeConflicts{max-height:35vh;overflow:auto}
+
+.build-draft-name{display:flex;align-items:center;gap:12px;margin-top:18px;font-size:13px}.build-draft-name input{flex:1;min-width:0;border:1px solid var(--line);border-radius:5px;padding:8px;background:#fffdf6}

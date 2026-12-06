@@ -40,6 +40,7 @@ METHODS={
  "draft.create":"Save current painting and an immutable named draft. Required project, expected_revision. Optional name. Does not build or install.",
  "draft.list":"List named saved drafts. Required stage. Optional limit.",
  "draft.get":"Read an immutable draft. Required stage, id.",
+ "draft.rename":"Rename a draft without changing its painting. Required stage, id, name.",
  "draft.restore":"Open a saved draft, preserving current painting as a recovery draft. Required stage, id, expected_revision.",
  "workflow.start":"Build one immutable draft and prepare its installation plan. Required stage, draft_id. Does not install.",
  "workflow.status":"Read durable build/install status and exact plan. Required id.",
@@ -213,6 +214,7 @@ def dispatch(method,p=None):
         if method=='draft.create':return drafts.create(p['project'],p['expected_revision'],p.get('name'))
         if method=='draft.list':return drafts.listing(p['stage'],p.get('limit',50))
         if method=='draft.get':return drafts.get(p['stage'],p['id'])
+        if method=='draft.rename':return drafts.rename(p['stage'],p['id'],p['name'])
         if method=='draft.restore':return drafts.restore(p['stage'],p['id'],p['expected_revision'])
     if method.startswith('workflow.'):
         import workflow

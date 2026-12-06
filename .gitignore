@@ -1,4 +1,5 @@
 .local/
+Workspace/
 .work/
 .venv/
 dist/

@@ -13,7 +13,7 @@ Evidence recorded on 6 December 2026. This is a private Windows tester build, no
 
 ## Validation scope
 
-The 40 regression tests pass on the development PC. Tests cover setup, bundled startup, import/build/install guards, steep cross-slope reporting, draft conflicts, numeric JSON roundtrips, independent contributions, baseline rejection, repeated imports and interrupted combine recovery.
+The 42 regression tests pass on the development PC. Tests cover setup, bundled startup, import/build/install guards, steep cross-slope reporting, draft conflicts and renaming, numeric JSON roundtrips, independent contributions, baseline rejection, repeated imports and interrupted combine recovery.
 
 The portable smoke workflow uses the real IGN ground-raster example as user input, with development environment variables removed and only bundled Python/Node on the tool path. It imports a route, exchanges painting between two isolated workspaces and combines shrubs plus grass. The native cook produces nine files totaling about 307 MB and verifies managed installation/restore **in a generated Steam fixture**. Installed stock resources are read only. This does not authorize or perform a new installation in the real game.
 
