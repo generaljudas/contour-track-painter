@@ -1,0 +1,365 @@
+{
+  "source": "creator-controlled-rally-stages",
+  "license": "GPL-3.0-or-later; retain upstream notices",
+  "files": {
+    "blocks.mjs": {
+      "original_sha256": "e71e353face1073925b04c30f51b39ee551d3fb86fdfe56c3eea0818dbea97d3",
+      "sha256": "e71e353face1073925b04c30f51b39ee551d3fb86fdfe56c3eea0818dbea97d3"
+    },
+    "cooked_seam.py": {
+      "original_sha256": "1ba2a9bbc84da899494c259587ed10413531ed11d4207251b684b6a19892b081",
+      "sha256": "1ba2a9bbc84da899494c259587ed10413531ed11d4207251b684b6a19892b081"
+    },
+    "deployment.py": {
+      "original_sha256": "57a9a07f1276db76ae37c8b8a7e03f509094ce5fd30fcf7131937593c276f741",
+      "sha256": "57a9a07f1276db76ae37c8b8a7e03f509094ce5fd30fcf7131937593c276f741"
+    },
+    "elatia_blonde_grass_package.py": {
+      "original_sha256": "4098f585fb48781a1c47f7a2a2f600688e147460528248550cc0fd8530e04c4b",
+      "sha256": "4098f585fb48781a1c47f7a2a2f600688e147460528248550cc0fd8530e04c4b"
+    },
+    "elatia_blonde_package.py": {
+      "original_sha256": "6180903081de8985a8f94b2b443c34b3165820da3767d9f2bf2602e72e0d3f72",
+      "sha256": "6180903081de8985a8f94b2b443c34b3165820da3767d9f2bf2602e72e0d3f72"
+    },
+    "elatia_golden_package.py": {
+      "original_sha256": "452149473aba15cf26bf0c7924abbb3c44e5a53344c98bc4a0722bb624b49849",
+      "sha256": "452149473aba15cf26bf0c7924abbb3c44e5a53344c98bc4a0722bb624b49849"
+    },
+    "elatia_road_shoulder.py": {
+      "original_sha256": "7f4e0f886fae12f5d9b4aa97f991a04620864f6d8e86898da93508520c877a8d",
+      "sha256": "7f4e0f886fae12f5d9b4aa97f991a04620864f6d8e86898da93508520c877a8d"
+    },
+    "elatia_soil_package.py": {
+      "original_sha256": "ab04d997ead6bc3073d1f858cb0df9e0e84312af5e6ad203a38d5a21bb91b3e2",
+      "sha256": "ab04d997ead6bc3073d1f858cb0df9e0e84312af5e6ad203a38d5a21bb91b3e2"
+    },
+    "elatia_witness_package.py": {
+      "original_sha256": "cb7a577b2e2f76fb33a38c05b2dd9aa58a7d294ff7a2dc8b66e1029679a01363",
+      "sha256": "cb7a577b2e2f76fb33a38c05b2dd9aa58a7d294ff7a2dc8b66e1029679a01363"
+    },
+    "experiments.py": {
+      "original_sha256": "e844f82d304fd36703cb5265d9ec0ba90e360dd8a2023588ecf87d6e3bfa6627",
+      "sha256": "e844f82d304fd36703cb5265d9ec0ba90e360dd8a2023588ecf87d6e3bfa6627"
+    },
+    "forest_menu.py": {
+      "original_sha256": "3be5a1f26b466b1f7d992c18bed16f7c92cc4545c81f9d6626ae954253903d0b",
+      "sha256": "3be5a1f26b466b1f7d992c18bed16f7c92cc4545c81f9d6626ae954253903d0b"
+    },
+    "forest_streaming.py": {
+      "original_sha256": "d96b9cba5b151506f801983a2b7303734f7afe5927ad4eeac9f3125d6a36e4cd",
+      "sha256": "d96b9cba5b151506f801983a2b7303734f7afe5927ad4eeac9f3125d6a36e4cd"
+    },
+    "goldhill_bend.py": {
+      "original_sha256": "747a8a2c11440fc95a2af4350e7c4462548978328f5c964fa807d47b322195d4",
+      "sha256": "747a8a2c11440fc95a2af4350e7c4462548978328f5c964fa807d47b322195d4"
+    },
+    "goldhill_bend_native.py": {
+      "original_sha256": "402cb5f2f6222b58346c9814a5b2f3bf87dbfaedb6120ebdd8d30bde5adcfd56",
+      "sha256": "402cb5f2f6222b58346c9814a5b2f3bf87dbfaedb6120ebdd8d30bde5adcfd56"
+    },
+    "goldhill_bend_scene.py": {
+      "original_sha256": "d4e684282ca4f67ede35c3b39ec1e35b21e7cab6877211a17ee5c6aee4c756ca",
+      "sha256": "d4e684282ca4f67ede35c3b39ec1e35b21e7cab6877211a17ee5c6aee4c756ca"
+    },
+    "goldhill_cleanup.py": {
+      "original_sha256": "313e06e86a8ba4fd65f6909aafa4f926b562c72a2c79b7f83c73b9074e51bdee",
+      "sha256": "313e06e86a8ba4fd65f6909aafa4f926b562c72a2c79b7f83c73b9074e51bdee"
+    },
+    "goldhill_dense_forest.py": {
+      "original_sha256": "c09a965fd8d59f5081f38933eda7d27408cb34d1257d522358a0b20027a6c506",
+      "sha256": "c09a965fd8d59f5081f38933eda7d27408cb34d1257d522358a0b20027a6c506"
+    },
+    "goldhill_forest_finish.py": {
+      "original_sha256": "8361f8954a1ee81a9ae3e00f23299dd8c78b8902bb5385927c4b859e15e52454",
+      "sha256": "8361f8954a1ee81a9ae3e00f23299dd8c78b8902bb5385927c4b859e15e52454"
+    },
+    "goldhill_forest_review.py": {
+      "original_sha256": "ef3105d07fea139ab4aff36abb9316ca9a84e181c5b14d4a6afca4533a6ee879",
+      "sha256": "ef3105d07fea139ab4aff36abb9316ca9a84e181c5b14d4a6afca4533a6ee879"
+    },
+    "goldhill_forest_test.py": {
+      "original_sha256": "e6e6f9bcc2e72ebb13bea0656ee1fec3536fcd66b031464c7f25a61ef6c5c3ed",
+      "sha256": "e6e6f9bcc2e72ebb13bea0656ee1fec3536fcd66b031464c7f25a61ef6c5c3ed"
+    },
+    "goldhill_full_baked_cell.py": {
+      "original_sha256": "98ce9b4f86ff81d2d5c958f1f257c31b15b05129745d1ba01775be0f0ce7829a",
+      "sha256": "98ce9b4f86ff81d2d5c958f1f257c31b15b05129745d1ba01775be0f0ce7829a"
+    },
+    "goldhill_full_baked_package.py": {
+      "original_sha256": "3c31999875bfdc89ce9894112b6f348cd133c1e9c034cbe966c7da023c4a8e24",
+      "sha256": "3c31999875bfdc89ce9894112b6f348cd133c1e9c034cbe966c7da023c4a8e24"
+    },
+    "goldhill_full_forest_probe.py": {
+      "original_sha256": "a8f6871cdee53e27207ce3cba25a4551df6c76f6f30306011cf00221eac48534",
+      "sha256": "a8f6871cdee53e27207ce3cba25a4551df6c76f6f30306011cf00221eac48534"
+    },
+    "goldhill_ground.py": {
+      "original_sha256": "78818bb676a1306e90b718a3989ce451f8ada3712029a0f82a98747412dd3169",
+      "sha256": "78818bb676a1306e90b718a3989ce451f8ada3712029a0f82a98747412dd3169"
+    },
+    "goldhill_ground_native.py": {
+      "original_sha256": "55f9fda1b4d8634cfd1724162cb998af1f640c63ed509c859286828c3b64da17",
+      "sha256": "55f9fda1b4d8634cfd1724162cb998af1f640c63ed509c859286828c3b64da17"
+    },
+    "goldhill_montane.py": {
+      "original_sha256": "db012198381266d18ed5b2751bd1abd0c194405f580e8e22f916ca99e4e75c33",
+      "sha256": "db012198381266d18ed5b2751bd1abd0c194405f580e8e22f916ca99e4e75c33"
+    },
+    "goldhill_montane_ground.py": {
+      "original_sha256": "9e937606f5d8ede3d00f33f02dfe4840bf570c432cefeeacc5eb0ab46134c206",
+      "sha256": "9e937606f5d8ede3d00f33f02dfe4840bf570c432cefeeacc5eb0ab46134c206"
+    },
+    "goldhill_montane_review.py": {
+      "original_sha256": "a4ce14b948781a64d1e72f13ad2dc25114efceb37053a65c4fd5915b8dd69313",
+      "sha256": "a4ce14b948781a64d1e72f13ad2dc25114efceb37053a65c4fd5915b8dd69313"
+    },
+    "goldhill_native_forest.py": {
+      "original_sha256": "44c5fad5d203eacab00ad32e4639cb36e2363912748e828925b46bd0bc738892",
+      "sha256": "44c5fad5d203eacab00ad32e4639cb36e2363912748e828925b46bd0bc738892"
+    },
+    "goldhill_scenery_cell_probe.py": {
+      "original_sha256": "7532d873618439fa0a347081a3c1d9136dbd040dc6cd83dfed77d26bc3483c9f",
+      "sha256": "7532d873618439fa0a347081a3c1d9136dbd040dc6cd83dfed77d26bc3483c9f"
+    },
+    "goldhill_small_cell_transplant.py": {
+      "original_sha256": "a7d884a24696ad69a3e9387bdf68417af2775c37237418f6e55483659b870df1",
+      "sha256": "a7d884a24696ad69a3e9387bdf68417af2775c37237418f6e55483659b870df1"
+    },
+    "goldhill_spatial_cell_probe.py": {
+      "original_sha256": "173de0a680a8233ab1b0f262171ba34d5299ff24137dbd119bf68136d5fdb104",
+      "sha256": "173de0a680a8233ab1b0f262171ba34d5299ff24137dbd119bf68136d5fdb104"
+    },
+    "goldhill_visible_geometry.py": {
+      "original_sha256": "a5de4462c488f8c33bfcf3658e29863253a5d53b9b0aa3c936c6edb4cfae79fd",
+      "sha256": "a5de4462c488f8c33bfcf3658e29863253a5d53b9b0aa3c936c6edb4cfae79fd"
+    },
+    "goldhill_woodland.py": {
+      "original_sha256": "b07cca06707ef180ee03a199b0203182bd43c4734151b0ea0df0d45e46f1bee2",
+      "sha256": "b07cca06707ef180ee03a199b0203182bd43c4734151b0ea0df0d45e46f1bee2"
+    },
+    "goldhill_woodland_scene.py": {
+      "original_sha256": "19e4c7204f955abbffcb9fc550b3ed0bd61bb0a86acb205a29bfe9d3f593ff55",
+      "sha256": "19e4c7204f955abbffcb9fc550b3ed0bd61bb0a86acb205a29bfe9d3f593ff55"
+    },
+    "host.py": {
+      "original_sha256": "93bb2ea7dbab70356bf42b42943c55eeb6a6800ce8dd7c5fc171192828c2c4ed",
+      "sha256": "e4e90d62c8acc96128c24cb7509d85775fca346f42f2bb2d3b73a87506396868"
+    },
+    "lidar_audit.py": {
+      "original_sha256": "d66f68309dc011f5373b86d8bd0b3f0cfd355a40184c57a3d2208a4d1fc7efa6",
+      "sha256": "d66f68309dc011f5373b86d8bd0b3f0cfd355a40184c57a3d2208a4d1fc7efa6"
+    },
+    "lidar_backdrop.py": {
+      "original_sha256": "49cd64a83fb30619d6f1d5ec35dff6e76ef92e8a44b3ffc9194bceacdad9925a",
+      "sha256": "49cd64a83fb30619d6f1d5ec35dff6e76ef92e8a44b3ffc9194bceacdad9925a"
+    },
+    "lidar_bounds.py": {
+      "original_sha256": "a7263813dd3dbc7d5d06ede6da6d0f11294082f5d52eb8545e28f2af0b35cd1d",
+      "sha256": "a7263813dd3dbc7d5d06ede6da6d0f11294082f5d52eb8545e28f2af0b35cd1d"
+    },
+    "lidar_collision_control.py": {
+      "original_sha256": "7d9077750538e8b1c63825517259853af4728471f677b7e398253c91db5d5a49",
+      "sha256": "7d9077750538e8b1c63825517259853af4728471f677b7e398253c91db5d5a49"
+    },
+    "lidar_full_gravel.py": {
+      "original_sha256": "71346bac08505d20d33c649dc237ce70d504751beafd2755af8cbec4b5d74afb",
+      "sha256": "71346bac08505d20d33c649dc237ce70d504751beafd2755af8cbec4b5d74afb"
+    },
+    "lidar_full_usgs_dtm.py": {
+      "original_sha256": "f897cf5b299ed234ca89277e1044c1892297654d6b6819ab4e2d4c0b5e937f39",
+      "sha256": "f897cf5b299ed234ca89277e1044c1892297654d6b6819ab4e2d4c0b5e937f39"
+    },
+    "lidar_goldhill_full.py": {
+      "original_sha256": "2ab1dbecae05f99344db5ee36abe7e22bf5c5404753ed3179df993649010dfa8",
+      "sha256": "2ab1dbecae05f99344db5ee36abe7e22bf5c5404753ed3179df993649010dfa8"
+    },
+    "lidar_goldhill_full_plan.py": {
+      "original_sha256": "2cbc73aea84f0db20a8ef1f87cab87c9a0092f6a5e7a992c553994e7f07b336c",
+      "sha256": "2cbc73aea84f0db20a8ef1f87cab87c9a0092f6a5e7a992c553994e7f07b336c"
+    },
+    "lidar_goldhill_gameplay.py": {
+      "original_sha256": "4bad282da82f2bf1e5c4c67cd95c4b57b9f15e3d809f0f6f5c3a77eeefedb500",
+      "sha256": "4bad282da82f2bf1e5c4c67cd95c4b57b9f15e3d809f0f6f5c3a77eeefedb500"
+    },
+    "lidar_goldhill_physics.py": {
+      "original_sha256": "33774d024efe5bcc5530a854e2309e69abe00abd4990cb4a4ff47f94e5b7a0db",
+      "sha256": "33774d024efe5bcc5530a854e2309e69abe00abd4990cb4a4ff47f94e5b7a0db"
+    },
+    "lidar_gravel.py": {
+      "original_sha256": "26917bf876859d116e6d4813c1a8bb079636164b532002d999fc33f083e2c733",
+      "sha256": "26917bf876859d116e6d4813c1a8bb079636164b532002d999fc33f083e2c733"
+    },
+    "lidar_host.py": {
+      "original_sha256": "bff2e30e595c9b167fd190d36185d15a97008ba98a8bd17d6e6c5708b4d81860",
+      "sha256": "27ca9fa9cb5dd7a38a3a84befd145d73d83c6ee7c9cc88cfbddada27cb4cff41"
+    },
+    "lidar_host_control.py": {
+      "original_sha256": "cf90d1e04b9ab41b03557695e7bbbe09146dc7d90b797c021c6a80b199317b69",
+      "sha256": "cf90d1e04b9ab41b03557695e7bbbe09146dc7d90b797c021c6a80b199317b69"
+    },
+    "lidar_join_clearance.py": {
+      "original_sha256": "ef0f54960725e6c3e2bb166a02f3dcd6f43333663ec90544d322348805f5466a",
+      "sha256": "ef0f54960725e6c3e2bb166a02f3dcd6f43333663ec90544d322348805f5466a"
+    },
+    "lidar_native.py": {
+      "original_sha256": "11687b05b9ad4577d3b64469c90c5482e0228842240edc447f83ef77a2d43e57",
+      "sha256": "11687b05b9ad4577d3b64469c90c5482e0228842240edc447f83ef77a2d43e57"
+    },
+    "lidar_notes.py": {
+      "original_sha256": "553fb184c0e10cbfcb9da84567a825aca7b3ea9b65308cdd983c0a3c1ba719d0",
+      "sha256": "553fb184c0e10cbfcb9da84567a825aca7b3ea9b65308cdd983c0a3c1ba719d0"
+    },
+    "lidar_old_fall_long.py": {
+      "original_sha256": "26376bb55aa54a94305b0fb82a087bbfe54a7f27d17c85a23a9cabcef604eb56",
+      "sha256": "26376bb55aa54a94305b0fb82a087bbfe54a7f27d17c85a23a9cabcef604eb56"
+    },
+    "lidar_old_fall_long_source.py": {
+      "original_sha256": "9ef335f395da7f1bebff4428613a06d7810d87daf5946b01b6ea23b229878684",
+      "sha256": "9ef335f395da7f1bebff4428613a06d7810d87daf5946b01b6ea23b229878684"
+    },
+    "lidar_old_fall_replan.py": {
+      "original_sha256": "2e42727e537f4f6eebce61c7cfe28a84340897f93e1b3877236d7cf75ef8603a",
+      "sha256": "2e42727e537f4f6eebce61c7cfe28a84340897f93e1b3877236d7cf75ef8603a"
+    },
+    "lidar_paired_menu.py": {
+      "original_sha256": "e6b1e66312432ae0d57e028582e3ad53d681f7c85d9f1420bd221d139b5698cb",
+      "sha256": "e6b1e66312432ae0d57e028582e3ad53d681f7c85d9f1420bd221d139b5698cb"
+    },
+    "lidar_placement_audit.py": {
+      "original_sha256": "61a584c46b5d8bc972772f36050b2c73c7b130ed6d63355fd5a536e0a7b582de",
+      "sha256": "61a584c46b5d8bc972772f36050b2c73c7b130ed6d63355fd5a536e0a7b582de"
+    },
+    "lidar_reachable.py": {
+      "original_sha256": "0452aca08bac0182a5d9d691d2c35e93f00fe78181b1b2da5bb719d3d803a21b",
+      "sha256": "0452aca08bac0182a5d9d691d2c35e93f00fe78181b1b2da5bb719d3d803a21b"
+    },
+    "lidar_review.py": {
+      "original_sha256": "28b54e559e63363e225be36d53bc6adcd8485b3fb27818b111e9eef8122a36d5",
+      "sha256": "28b54e559e63363e225be36d53bc6adcd8485b3fb27818b111e9eef8122a36d5"
+    },
+    "lidar_scene.py": {
+      "original_sha256": "c9b74ba674c9eca561a66716e5feefd0eabc55596f9314f84f4d5cb58ffaaa7d",
+      "sha256": "c9b74ba674c9eca561a66716e5feefd0eabc55596f9314f84f4d5cb58ffaaa7d"
+    },
+    "lidar_stages.py": {
+      "original_sha256": "8e3be0a70551ebaa9a237fc2281ceed1da12d976ca27c5eec42c890012ef2411",
+      "sha256": "8e3be0a70551ebaa9a237fc2281ceed1da12d976ca27c5eec42c890012ef2411"
+    },
+    "lidar_startup.py": {
+      "original_sha256": "27c8cf8f3ae3fc57d3fe33aa7f2acdab037088963a6bfe0416b89c89d120ac6b",
+      "sha256": "27c8cf8f3ae3fc57d3fe33aa7f2acdab037088963a6bfe0416b89c89d120ac6b"
+    },
+    "lidar_terrain.py": {
+      "original_sha256": "7befb7c2c099c238142a23c9fe28c8ab6f6bb51c9d9e4d98bcabf9f3a2e2f25e",
+      "sha256": "7befb7c2c099c238142a23c9fe28c8ab6f6bb51c9d9e4d98bcabf9f3a2e2f25e"
+    },
+    "lidar_walls.py": {
+      "original_sha256": "eda11a7ab255c8c8eddc04c33befa2704fa63ab1e1a7206c12d24c77ab42ca56",
+      "sha256": "eda11a7ab255c8c8eddc04c33befa2704fa63ab1e1a7206c12d24c77ab42ca56"
+    },
+    "menu_swap.py": {
+      "original_sha256": "c67586a64fb90c6e1b95f8534e45041b186801ab5ecf66f17bab27f66ea116af",
+      "sha256": "212ba64ac7b04df9b36223456a621edbc5a217258630441ab93b7d99a665af97"
+    },
+    "native.py": {
+      "original_sha256": "8496f1dc604e293dd97d956c374ed498d7b1fa9979f9dbfbb6e81d85612944d4",
+      "sha256": "8496f1dc604e293dd97d956c374ed498d7b1fa9979f9dbfbb6e81d85612944d4"
+    },
+    "native_foliage_mesh.py": {
+      "original_sha256": "940558989080877556550221e711c3c4e6cabb4dfb0e75bd6035166a7b951537",
+      "sha256": "940558989080877556550221e711c3c4e6cabb4dfb0e75bd6035166a7b951537"
+    },
+    "native_mesh_cache.py": {
+      "original_sha256": "ba514f62069cb73150f0cfc453e6fb09dda952b293da81eb275c670209ec9505",
+      "sha256": "ba514f62069cb73150f0cfc453e6fb09dda952b293da81eb275c670209ec9505"
+    },
+    "procmesh.py": {
+      "original_sha256": "49b6f13de4fb22efcbf0bbef62202534e495121253b09fe9d8f522f8233ec824",
+      "sha256": "49b6f13de4fb22efcbf0bbef62202534e495121253b09fe9d8f522f8233ec824"
+    },
+    "remixer_baseline.py": {
+      "original_sha256": "e1ec94c32deaf53a5885bdcb2cd254d57f7665208d70ebf137cdab80941ca186",
+      "sha256": "e1ec94c32deaf53a5885bdcb2cd254d57f7665208d70ebf137cdab80941ca186"
+    },
+    "remixer_full.py": {
+      "original_sha256": "fc9653c4912b0c9e8014c9c1f289a698c56faa7087994e0324ec0c88f6eb4704",
+      "sha256": "fc9653c4912b0c9e8014c9c1f289a698c56faa7087994e0324ec0c88f6eb4704"
+    },
+    "remixer_nine.py": {
+      "original_sha256": "66a3c73942b3fbc871df48f1ae3258cf29f8bf30653cb4fb6de05d13034cb816",
+      "sha256": "66a3c73942b3fbc871df48f1ae3258cf29f8bf30653cb4fb6de05d13034cb816"
+    },
+    "remixer_nine_search.py": {
+      "original_sha256": "c1d99c5f6822384da65c4b3f71c5eeb345701936cbabc428cbf5bcc8399df342",
+      "sha256": "c1d99c5f6822384da65c4b3f71c5eeb345701936cbabc428cbf5bcc8399df342"
+    },
+    "remixer_seam.py": {
+      "original_sha256": "b9eaa4fccb3da47485274ac1e4d6c58296b36f447586908d68c919e5d094dbc7",
+      "sha256": "b9eaa4fccb3da47485274ac1e4d6c58296b36f447586908d68c919e5d094dbc7"
+    },
+    "review.py": {
+      "original_sha256": "a84cca7c9e7bd5e100091f2376e4eb87b13a3d394b8379862a762d866cb6ce70",
+      "sha256": "a84cca7c9e7bd5e100091f2376e4eb87b13a3d394b8379862a762d866cb6ce70"
+    },
+    "scene.py": {
+      "original_sha256": "43db8fbfa7ac2942d05cf5058ba7c54c48c74a458f1f89bb77df1107126f5b84",
+      "sha256": "43db8fbfa7ac2942d05cf5058ba7c54c48c74a458f1f89bb77df1107126f5b84"
+    },
+    "small_tiles.py": {
+      "original_sha256": "fe4a76aa4d8593538c5375489e8749b48a2c6c895a291cd2d04d3414c8a41dcf",
+      "sha256": "fe4a76aa4d8593538c5375489e8749b48a2c6c895a291cd2d04d3414c8a41dcf"
+    },
+    "stage.py": {
+      "original_sha256": "195029bb4a50c3af7008d870e519e8021bcf245f061b0d50b9d145be7ee78c23",
+      "sha256": "7a959f452e1000cfa33794826447f1cb4b57848aece762a03e309412a2025575"
+    },
+    "stream_chunks.py": {
+      "original_sha256": "88005b55ee211f173997b71ca0606a236ec506afbf1f6693da93537c94a57db9",
+      "sha256": "88005b55ee211f173997b71ca0606a236ec506afbf1f6693da93537c94a57db9"
+    },
+    "switzerland_shrubland_cell.py": {
+      "original_sha256": "4fb58d1605e8419637fce18f11ae8fd5350317b6eb9bebf9c3ebc1304eff167f",
+      "sha256": "4fb58d1605e8419637fce18f11ae8fd5350317b6eb9bebf9c3ebc1304eff167f"
+    },
+    "switzerland_shrubland_package.py": {
+      "original_sha256": "8b1526316b501beef2a01f2e55f90bfd81e740c07d9bcf5277a19ada6a078901",
+      "sha256": "8b1526316b501beef2a01f2e55f90bfd81e740c07d9bcf5277a19ada6a078901"
+    },
+    "switzerland_shrubland_world.py": {
+      "original_sha256": "8804a08e82333b988990074bddf6f65bf8f542f9f75f6091bd39c58e7655d955",
+      "sha256": "8804a08e82333b988990074bddf6f65bf8f542f9f75f6091bd39c58e7655d955"
+    },
+    "track_register.py": {
+      "original_sha256": "7cbf77ce69652b281375264d1f5a96df5ecca320d3ce0ee19d13367924813e37",
+      "sha256": "7cbf77ce69652b281375264d1f5a96df5ecca320d3ce0ee19d13367924813e37"
+    },
+    "triangle_index.py": {
+      "original_sha256": "210e2914a90dc49513269a9924cf7ad61ca0afa3df60dfcc70af8163487f489d",
+      "sha256": "210e2914a90dc49513269a9924cf7ad61ca0afa3df60dfcc70af8163487f489d"
+    },
+    "zen_dependency_edit.py": {
+      "original_sha256": "ad2e329862d634bae718653cd170ed69657d6b245bb8473dd5e29be7e390977b",
+      "sha256": "ad2e329862d634bae718653cd170ed69657d6b245bb8473dd5e29be7e390977b"
+    }
+  },
+  "adapted": [
+    "host.py",
+    "lidar_host.py",
+    "menu_swap.py",
+    "stage.py"
+  ],
+  "upstream": {
+    "repository": "https://github.com/vale981/acr-remixer",
+    "commit": "36bb09ed3487b1b52a5954679dfe27072a34e3c9",
+    "path": "remixer",
+    "license": "retain REUSE SPDX identifiers and LICENSES"
+  },
+  "decoder": {
+    "package": "ooz-wasm",
+    "version": "2.0.0",
+    "wasm_sha256": "be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd",
+    "source": "https://www.npmjs.com/package/ooz-wasm/v/2.0.0",
+    "binary_in_git": false
+  }
+}

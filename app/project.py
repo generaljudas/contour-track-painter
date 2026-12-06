@@ -8,6 +8,8 @@ import re
 import struct
 import sys
 import shutil
+from application import configure, install_decoder
+configure()
 from functools import lru_cache
 from pathlib import Path
 
@@ -30,6 +32,7 @@ sys.path.insert(0, str(TOOLS))
 from host import discover, StageFiles, REMIX
 sys.path.insert(0, str(REMIX))
 from stagegen.extract.iostore import GameFS
+install_decoder()
 from scene import Ground, fingerprint
 
 STAGES = {
@@ -37,6 +40,8 @@ STAGES = {
     "ajo": ("Ajo Mountain Drive", "Elatia Style", "AjoMountainDrive", "CreatorAjoElatia"),
 }
 from imported_track import is_imported, refresh as refresh_stages
+if os.environ.get('CONTOUR_BUNDLED_ENGINE') == '1':
+    STAGES = {}
 refresh_stages(STAGES)
 COLORS = {"Bushes":"#698947","Trees":"#2f6248","Grass":"#b6a35d","Terrain":"#bc9d77","Fences":"#9b7960",
           "Spectators":"#d67a49","Rocks":"#919995","Structures":"#a9846c","Props":"#749096"}
@@ -79,7 +84,8 @@ def label(name):
 
 @lru_cache(1)
 def catalog():
-    evidence={e["path"]:e for e in read(LAB/".local/reference-context/elatia-catalog.json")["assets"]}
+    evidence_file=LAB/".local/reference-context/elatia-catalog.json"
+    evidence={e["path"]:e for e in read(evidence_file)["assets"]} if evidence_file.is_file() else {}
     rows=[]
     for f in game().index:
         if not f.startswith("acr/Content/") or not f.endswith(".uasset"): continue

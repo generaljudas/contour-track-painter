@@ -1,43 +1,51 @@
-# Developing Contour
+# Developing and packaging Contour
 
-`app/` contains the C# host, web UI, Python worker, import/build/install APIs and six regression modules. The project was extracted from the source checkpoint in `SOURCE-PROVENANCE.json`; see [source provenance](source-provenance.md) before reconciling another development copy.
+`app/` contains the C# host, web UI and Python worker. `app/engine/` vendors the required Stage Lab source closure and pinned ACR Remixer source. [Source provenance](source-provenance.md) records the original checkpoint and subsequent dependency extraction.
 
-## Current prerequisites
+## Source and runtime dependencies
 
-Use Windows, 64-bit Python 3.12 and the pinned NumPy/SciPy/Pillow versions in `requirements.txt`. The existing Stage Lab code, pinned ACR Remixer reader/writer and Node decoder are still external dependencies. `app/DEPENDENCY-INVENTORY.json` is a conservative static import inventory; indirect function imports include old experiments, so it is not a minimal shipping list.
+Use Windows x64, Python 3.12 and `requirements.txt` (NumPy 2.3.5, SciPy 1.16.3, Pillow 13.0.0). The bundled engine is the default. No sibling Stage Lab checkout, prebuilt asset catalog, private reflection map or runtime Git command is required for the portable new-track path. Catalogs are read from the owner's supported ACR installation.
 
-The full suite also reads configured development catalogs/stage inputs. A fresh Git checkout does not reconstruct those yet. Removing those dependencies is the next packaging milestone. Do not download/run unreviewed tools or substitute an unpinned native writer.
+For legacy prepared-stage development only, `ACR_STAGE_LAB` can select an explicit prepared checkout. `CONTOUR_DATA` selects an isolated workspace; `CONTOUR_GAME_ROOT` selects the supported game. `CONTOUR_PYTHON` overrides the native host's worker. Do not set those overrides when testing standalone behavior.
 
-Set explicit development locations in the process that starts the worker:
+The host resolves its packaged worker at `runtime/python/python.exe`. User setup lives outside the application under Local AppData. Projects, logs, WebView2 profile, exports and builds use the selected workspace. Preserve manual Save Draft/Ctrl+S and existing development paintings.
 
-```powershell
-$env:ACR_STAGE_LAB = (Resolve-Path '<prepared Stage Lab checkout>').Path
-$env:CONTOUR_PYTHON = (Resolve-Path '<Python environment>/Scripts/python.exe').Path
-$env:CONTOUR_DATA = '<isolated development data folder>'
-# For the legacy prepared Ajo stage, select its existing authoring scene:
-$env:ACR_AJO_GREEN_SCENE = (Resolve-Path '<Ajo authoring scene.json>').Path
-```
+## Assemble the portable ZIP
 
-The source no longer defaults to the original workstation's drives. The desktop host uses `CONTOUR_PYTHON`, or a future packaged `runtime/python/python.exe` beside the host. The latter is not included yet. The embedded WebView2 profile/logs also use a local folder beside the built host; keep experimental builds in a writable output directory.
+Prepare these build inputs separately:
 
-## Build the desktop host
+- x64 Python 3.12 and the locked site-packages, including native library dependencies and notices.
+- Node 24.22.3 with its complete official license.
+- Microsoft WebView2 SDK **1.0.2903.40**.
+- Clean ACR Remixer checkout at **36bb09ed3487b1b52a5954679dfe27072a34e3c9**.
+- The pinned `ooz-wasm-2.0.0.tgz` archive; SHA-512 and embedded-WASM SHA-256 are checked by the packager.
 
-Prepare Microsoft.Web.WebView2 SDK **1.0.2903.40** separately and retain its notices. With the Windows .NET Framework C# compiler available:
+From the repository root:
 
 ```powershell
-.\build\BuildHost.ps1 -WebView2Sdk '<unpacked SDK folder>' -OutputDirectory '<new writable output folder>'
+python -B .\build\Package.py --python-base '<Python root>' --site-packages '<locked site-packages>' --node '<node.exe>' --node-license '<official Node LICENSE>' --webview-sdk '<SDK root>' --upstream '<pinned ACR Remixer checkout>' --decoder-archive '<ooz-wasm-2.0.0.tgz>'
 ```
 
-The recipe compiles the host, copies app source/UI and SDK assemblies to a new output directory, and does not launch, install or download anything. Existing output is never overwritten. This is a development host build, not a standalone release package.
+The recipe compiles the C# host with the Windows .NET Framework compiler, assembles the engine and isolated Python runtime, checks dependency versions and bundled API startup, and writes a new folder/ZIP under ignored `dist/`. It refuses to overwrite existing previews. `PACKAGE-MANIFEST.json` hashes every payload file; the ZIP has a `.sha256` sidecar. The upstream empty-Pak code stub is copied from the pin; no stock game resources or user projects are packaged.
 
-## Run regression checks
+The standalone package needs WebView2 Runtime on the user's PC. The host offers Microsoft's official page if absent. No SDK/compiler is required at runtime. Public distribution is still gated by the [license review](licensing.md), independent Windows test and imported-world driving validation.
 
-From `app/`, with the configured environment:
+For a host-only development output, use `build/BuildHost.ps1` with `-WebView2Sdk` and a new `-OutputDirectory`. This alone does not assemble the runtime.
+
+## Regression and portable checks
+
+From `app/`, with an isolated `CONTOUR_DATA` and a prepared legacy checkout if exercising legacy stage tests:
 
 ```powershell
-& $env:CONTOUR_PYTHON -B -m unittest test_lidar_import test_imported_track test_new_stage_cook test_new_stage_install test_scenery_policy test_workflow
+python -B -m unittest test_lidar_import test_imported_track test_new_stage_cook test_new_stage_install test_scenery_policy test_workflow test_bootstrap test_collaboration test_application
 ```
 
-The 21 existing tests cover import constraints, project independence, build guards, original scenery coverage, draft conflicts and isolated installer replacement/restore. The importer tests can also run alone using only NumPy/Pillow. Passing these checks does not validate actual driving, runtime appearance or clean-PC setup.
+Tests cover input constraints, native build/install guards, manual-draft conflicts, setup safety, isolated bundled startup and three-way sharing/recovery. Some inherited tests still need prepared Ajo/Elatia inputs. The bundled-startup test explicitly removes development configuration.
 
-Use `app/ContourAPI.cmd api.describe` for CLI discovery after setting the worker environment, or JSON-RPC stdio as documented in [AUTOMATION.md](../app/AUTOMATION.md). Prefer API calls to UI automation. Never apply an old install approval to changed files.
+`build/PortableSmoke.py` launches the packaged interpreter with development environment variables removed. It creates two isolated creators from a supplied survey example, shares and combines their painting, and can cook a native stage with `--cook`. The cook reads the owner's installed stock assets but redirects **all install/restore writes to a generated fixture**, asserting the destination. It does not approve a real-game installation.
+
+```powershell
+python -B .\build\PortableSmoke.py --package '<extracted package>' --raster '<ground GeoTIFF>' --sample '<matching route sample.json>' --work '<new isolated test folder>' --cook
+```
+
+Passing package/fixture tests does not validate driving, clean-PC prerequisites or in-game performance. [Current evidence](preview-0.2.md) · [Automation API](../app/AUTOMATION.md)

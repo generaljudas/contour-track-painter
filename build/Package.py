@@ -1,0 +1,139 @@
+"""Assemble a portable Windows tester preview from pinned, prepared inputs.
+
+Build-time Python/Git/SDK inputs are never required on a player's machine.
+No downloads, installers, game writes, user profiles or cooked tracks are used.
+"""
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = '0.2.0-preview.1'
+REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
+WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
+
+
+def digest(path):
+    with path.open('rb') as file:
+        return hashlib.file_digest(file, 'sha256').hexdigest()
+
+
+def copy(source, destination):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, destination)
+
+
+def tree(source, target):
+    shutil.copytree(source, target, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', 'tests', 'test', '.git'))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('python-base', 'site-packages', 'node', 'webview-sdk', 'upstream', 'decoder-archive'):
+        parser.add_argument('--'+name, required=True, type=Path)
+    parser.add_argument('--node-license', type=Path)
+    parser.add_argument('--output', type=Path, default=ROOT/'dist'/('Contour-'+VERSION+'-windows'))
+    args = parser.parse_args()
+    output = args.output.resolve()
+    if output.exists():
+        raise ValueError('Choose a new output folder; existing previews are never replaced.')
+    if not output.is_relative_to((ROOT/'dist').resolve()):
+        raise ValueError('Keep package output inside this repository’s ignored dist directory.')
+    revision = subprocess.check_output(['git', '-C', str(args.upstream), 'rev-parse', 'HEAD'], text=True).strip()
+    dirty = subprocess.check_output(['git', '-C', str(args.upstream), 'status', '--porcelain', '--', 'stagegen'], text=True).strip()
+    if revision != REMIX_PIN or dirty:
+        raise ValueError('Use the pinned, unmodified ACR Remixer source.')
+    # Build the desktop host without starting it.
+    subprocess.run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File',
+                    str(ROOT/'build/BuildHost.ps1'), '-WebView2Sdk', str(args.webview_sdk),
+                    '-OutputDirectory', str(output)], check=True)
+    guides = output/'docs'
+    guides.mkdir()
+    for name in ('getting-started.md','collaboration.md','preview-0.2.md','licensing.md'):
+        copy(ROOT/'docs'/name,guides/name)
+    engine = output/'engine'
+    tree(ROOT/'app/engine', engine)
+    copy(args.upstream/'stagegen/build/empty_mod.pak', engine/'remixer/stagegen/build/empty_mod.pak')
+    # The upstream empty Pak stub is a code dependency, not a cooked game stage.
+    import base64
+    import re
+    import tarfile
+    archive_hash = hashlib.sha512(args.decoder_archive.read_bytes()).hexdigest()
+    if archive_hash != '13093e5606b69bd9e2146579a93fb810a7c19c51104907e74dd3964a59d07290c1d8e01d93b4e94477caab12d22e10ca4632a3c3d47eb0694eade596f00051d0':
+        raise ValueError('The decoder archive does not match its pinned SHA-512.')
+    with tarfile.open(args.decoder_archive) as archive:
+        loader = archive.extractfile('package/build/ooz.js').read()
+        wasm = base64.b64decode(re.search(rb'AGFzbQ[A-Za-z0-9+/=]+', loader)[0])
+    if hashlib.sha256(wasm).hexdigest() != WASM_HASH:
+        raise ValueError('Unexpected decoder bytes.')
+    wasm_file = engine/'.local/research/ooz.wasm'
+    wasm_file.parent.mkdir(parents=True);wasm_file.write_bytes(wasm)
+    runtime = output/'runtime/python'
+    runtime.mkdir(parents=True)
+    for file in args.python_base.iterdir():
+        if file.name in {'python.exe', 'pythonw.exe', 'python3.dll', 'python312.dll', 'LICENSE.txt'} or file.name.startswith('vcruntime') and file.suffix == '.dll':
+            copy(file, runtime/file.name)
+    tree(args.python_base/'DLLs', runtime/'DLLs')
+    # Standard library only, excluding the build machine's unrelated packages.
+    with zipfile.ZipFile(runtime/'python312.zip', 'w', zipfile.ZIP_STORED) as library:
+        for file in (args.python_base/'Lib').rglob('*'):
+            relative = file.relative_to(args.python_base/'Lib')
+            if file.is_file() and file.suffix == '.py' and not set(relative.parts) & {'site-packages', '__pycache__', 'test', 'tests', 'idlelib', 'tkinter', 'ensurepip', 'turtledemo'}:
+                library.write(file, relative.as_posix())
+    site = runtime/'Lib/site-packages';site.mkdir(parents=True)
+    for parent in (args.site_packages,args.python_base/'Lib/site-packages'):
+        for prefix in ('numpy', 'scipy', 'pillow', 'PIL'):
+            for path in parent.glob(prefix+'*'):
+                if path.is_dir() and not (site/path.name).exists():
+                    tree(path, site/path.name)
+    # _pth isolates Python from installed environments and PYTHONPATH.
+    (runtime/'python312._pth').write_text('python312.zip\n.\nDLLs\nLib/site-packages\n../../.\nimport site\n')
+    node = output/'runtime/node';node.mkdir()
+    copy(args.node, node/'node.exe')
+    for candidate in (args.node_license,args.node.parent/'LICENSE', args.node.parent.parent/'LICENSE', args.node.parent/'LICENSE.txt'):
+        if candidate is None:continue
+        if candidate.is_file():
+            copy(candidate, node/'LICENSE.txt');break
+    else:
+        raise ValueError('Supply the Node runtime with its original license notice.')
+    env = dict(os.environ)
+    for name in ('ACR_STAGE_LAB', 'CONTOUR_PYTHON', 'CONTOUR_DATA', 'PYTHONPATH', 'PYTHONHOME'):
+        env.pop(name, None)
+    version_output = subprocess.check_output([str(runtime/'python.exe'), '-I', '-c',
+        'import sys,numpy,scipy,PIL;print(sys.version_info[:2]);print(numpy.__version__,scipy.__version__,PIL.__version__)'], env=env, text=True)
+    if '(3, 12)' not in version_output or '2.3.5 1.16.3 13.0.0' not in version_output:
+        raise ValueError('The bundled Python dependencies do not match the tested lock.')
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix='contour-package-check-') as profile:
+        isolated=dict(env,LOCALAPPDATA=profile)
+        subprocess.run([str(runtime/'python.exe'),'-I','-B','-c',
+            'from automation import dispatch; import project; from lidar_native import fit_world; import new_stage_cook,new_stage_menu,new_stage_install; assert not dispatch("stage.list"); assert "collaboration.apply" in dispatch("api.describe")["methods"]; assert project.LAB.name=="engine"'],
+            cwd=output,env=isolated,check=True)
+    node_version = subprocess.check_output([str(node/'node.exe'), '--version'], text=True).strip()
+    (output/'Open setup.cmd').write_bytes(b'@echo off\r\nstart "" "%~dp0Contour.exe" --setup\r\n')
+    (output/'README.txt').write_text('Contour '+VERSION+' - tester preview\n\nExtract the complete folder and open Contour.exe. First-run setup finds your Steam ACR installation and asks where to keep projects/builds. No Python, Git or Node installation is needed.\n\nMicrosoft Edge WebView2 Runtime is required; Contour opens the official Microsoft download page if it is missing.\n\nCreate a track from your LiDAR ground GeoTIFF, or open Share & Combine to load a teammate\'s shared project. Saving is manual (Save Draft / Ctrl+S). Build a saved draft, close ACR, review and approve the install plan.\n\nUse Open setup.cmd to change setup. Projects are kept in the selected workspace when the app is updated.\n\nThe new imported-world path still requires driving validation and a second-PC test. Imported projects currently support Low boxthorn and High Grass only.\n')
+    # Remove developer-only tests copied by the host build; source remains in Git.
+    for file in output.glob('test_*.py'):
+        file.unlink()
+    manifest = dict(version=VERSION, upstream=REMIX_PIN, python='3.12', numpy='2.3.5', scipy='1.16.3', pillow='13.0.0',
+                    node=node_version, wasm_sha256=WASM_HASH,
+                    files={p.relative_to(output).as_posix():digest(p) for p in output.rglob('*') if p.is_file()})
+    (output/'PACKAGE-MANIFEST.json').write_text(json.dumps(manifest, indent=2)+'\n')
+    zip_path = Path(str(output)+'.zip')
+    with zipfile.ZipFile(zip_path, 'x', zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+        for file in sorted(output.rglob('*')):
+            if file.is_file():
+                archive.write(file, output.name+'/'+file.relative_to(output).as_posix())
+    sha = digest(zip_path)
+    zip_path.with_suffix('.zip.sha256').write_text(sha+'  '+zip_path.name+'\n')
+    print(json.dumps(dict(artifact=str(zip_path), bytes=zip_path.stat().st_size, sha256=sha, files=len(manifest['files'])), indent=2))
+
+
+if __name__ == '__main__':
+    main()

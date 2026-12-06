@@ -78,3 +78,5 @@
 #createTrack{width:100%;padding:12px;font-size:14px;font-weight:650;margin:18px 0 0}
 .alpha-palette{font-size:11px;line-height:1.4;padding:9px 12px;margin:10px 14px 0;color:#476346;border:1px solid #cfdbc5;background:#e9efdf;border-radius:5px}
 @media(max-width:850px){#newTrackDialog{padding:22px}.wizard-source{align-items:flex-start}.wizard-source span{font-size:10px}.test-mode{flex-direction:column}.route-heading{flex-wrap:wrap}.wizard-steps li{padding:10px 7px}.brand{font-size:18px}.head-actions{gap:4px}.head-actions button{font-size:11px;padding:7px}#lidarRouteCanvas{max-height:300px}}
+
+#collabDialog{max-width:720px;width:85vw}#collabNotice{padding:14px;background:#e6eddf;border-radius:8px}.merge-conflict{display:flex;gap:16px;align-items:center;padding:10px;border-bottom:1px solid #cad1c4}.merge-conflict span{flex:1;overflow-wrap:anywhere}#contributorName{margin:8px;width:70%}#mergeConflicts{max-height:35vh;overflow:auto}

@@ -1,5 +1,6 @@
 import {navigationDelta} from "./navigation.js";
 import {Survey,View,ink,tint} from "./map.js";
+import {CollaborationUI} from "./collaboration_ui.js";
 import {WorkflowUI} from "./workflow_ui.js";
 let workUI;
 const $=id=>document.getElementById(id), view=new View($("map")),ctx={assets:new Map(),tool:"paint",radius:9,base:true,edits:true,contour:true,removed:new Set(),cursor:null};
@@ -221,7 +222,7 @@ async function refreshStageList(){
  if(rows.some(row=>row.id===previous))$('stage').value=previous;
  return rows;
 }
-async function init(){const all=await json("/api/catalog");ctx.assets=new Map(all.map(a=>[a.path,a]));for(const g of ["",...groups])$("group").add(new Option(g||"All types",g));pick(all[0]);tool("paint");const rows=await refreshStageList();const requested=new URLSearchParams(location.search).get('stage');await load(rows.some(row=>row.id===requested)?requested:rows[0].id)}
+async function init(){const all=await json("/api/catalog");ctx.assets=new Map(all.map(a=>[a.path,a]));for(const g of ["",...groups])$("group").add(new Option(g||"All types",g));pick(all[0]);tool("paint");const rows=await refreshStageList();const requested=new URLSearchParams(location.search).get('stage');if(rows.length){await load(rows.some(row=>row.id===requested)?requested:rows[0].id)}else{$('loading').hidden=false;$('loading').textContent='Welcome to Contour. Choose New Track to import your LiDAR, or Share & Combine to open a shared project.';$('saveStatus').textContent='No track open';note('Your projects and manual drafts are stored in your chosen workspace.')}}
 workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,current:()=>({doc,name:stage?.name||'Track painting'}),note});
 init().catch(e=>{$("loading").hidden=false;$("loading").textContent=e.message;note(e.message)});
 
@@ -361,3 +362,7 @@ $('createTrack').onclick=async()=>{
  }catch(e){$('newTrackNotice').textContent=e.message;}
  finally{creatingTrack=false;$('chooseLidar').disabled=false;$('newTrackDialog').querySelector('.close').disabled=false;updateRoute();}
 };
+
+new CollaborationUI({rpc,current:()=>({doc,revision:savedRevision}),save:async()=>{if(pendingChanges)await checkpoint('Before combining shared work');},
+ refresh:async key=>{pendingChanges=false;await load(key);},
+ open:async(bundle,key)=>{if(pendingChanges&&!confirm('Discard unsaved painting and open the shared track?'))throw Error('Opening cancelled.');await rpc('collaboration.open',{bundle});pendingChanges=false;await refreshStageList();await load(key);},note});

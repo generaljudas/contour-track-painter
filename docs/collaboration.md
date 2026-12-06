@@ -1,62 +1,44 @@
-# Safe collaborative track authoring
+# Paint together with Share & Combine
 
-Small groups should be able to paint different parts of a surveyed route and combine their work deliberately. Start with local projects and reviewable change bundles. Shared editing must preserve both people's progress whenever their changes cannot be combined safely.
+Exchange work as **`.contour.json` files**. Each person works in a separate local workspace. No account, server or Git knowledge is required. This is a tester-preview feature; a real two-PC pilot is still required.
 
-This is the design for the small-group authoring milestone in the roadmap. The current editor has local revision checks and file locks; it has no demonstrated cross-PC merge workflow. Placing a working project in OneDrive, Dropbox or a network folder is not the collaboration protocol.
+## Group workflow
 
-## Project identity
+1. One person creates the track and chooses **Share & Combine → Export project / my work**. Add a contributor name if desired. Share this original file with everyone before splitting the painting work.
+2. Teammates choose **Choose shared file → Open shared track**. This opens the same surveyed terrain and road with the original project identity. Do not import the scan again or draw another route.
+3. Agree on responsibilities, such as grass versus shrubs, or route sections. Each creator paints their own copy and uses **Save Draft / Ctrl+S** manually. Assignments are a group agreement, not enforced layer permissions.
+4. Each person exports their work and sends the file to the coordinator.
+5. The coordinator opens the file in **Share & Combine**, reviews counts and conflicts, chooses which version to keep for each conflicting edit, then selects **Save & Combine**.
+6. The combined painting is saved. **Drafts** contains its pre-combine recovery checkpoint. Build the accepted painting and review installation separately.
 
-A portable project needs a format version, project ID, baseline revision and immutable source references. Record survey source/terms, coordinate system, vertical datum, metre units, local origin, route identity, supported game build, required asset IDs and deterministic seeds. Give layers, sections and placements stable IDs that survive save, export and import.
+Keep the original sharing checkpoint throughout this round of work. Newly exported files retain that common base; you can send a combined file back to the group. Unrelated sharing checkpoints for the same local track are rejected. Automatic rebasing, layer assignment controls and project-format migrations are future work.
 
-Keep local install paths, app preferences, caches, locks and session-specific state out of the shareable project. Separate the authoring revision from the generated native package hash. A different cook or game build can require fresh verification even when the painting is unchanged.
+## Checks and merge rules
 
-Specify migrations between project versions. Never silently rewrite the only copy of an older project. A baseline road, survey, catalog or coordinate change needs an explicit migration/rebase step; it cannot be treated as an ordinary scenery merge.
-
-## First group workflow
-
-1. A project owner creates a baseline snapshot and shares the permitted authoring inputs and references.
-2. Creators work in their own local copies. Assign route sections or layers as coordination aids; assignments do not replace conflict detection.
-3. Each creator exports a change bundle against the shared base revision. Include a unique bundle ID, author, base revision, affected IDs and typed add/update/delete operations with prior-value preconditions.
-4. The receiver compares the common base, their current version and the incoming edits. They review a summary and map preview before accepting changes.
-5. Save a recovery checkpoint, commit the accepted merge atomically, and record its parent revisions and accepted bundle IDs. Keep unresolved edits available for later review.
-6. Build an immutable accepted snapshot. Installation and launch remain per-player local operations with their own review and verification.
-
-Git can support contributor source changes and project history, but creators should be able to exchange project changes through the app without learning Git. Do not share an active application data directory or rely on binary ZIP replacement as a merge.
-
-## Merge rules
-
-| Situation | Expected result |
+| Situation | Behavior |
 | --- | --- |
-| Two creators add different stable IDs in separate sections | Combine, retaining author and seed information. Preview any spatial overlap. |
-| Same bundle imported twice | Recognize its identity and make no duplicate changes. |
-| One creator edits an object unchanged by the receiver | Apply if its base/precondition still matches. |
-| Both change the same object or material assignment | Preserve both proposals and ask the user to choose or edit the result. |
-| One deletes an object the other edits | Present an explicit delete-versus-edit conflict. |
-| Two independent additions occupy the same space | Show an overlap warning even when IDs do not collide. |
-| Brush/erase stroke arrives | Merge its frozen operations against the declared base, rather than replaying it over unrelated newer placements. |
-| Two route sections meet | Review shared borders, fences, material seams and driving geometry before accepting the combined result. |
-| Baseline, source hash, coordinate system or format is incompatible | Stop the merge before modifying the working project. Retain the incoming bundle and offer a compatible baseline or migration path. |
-| Import is interrupted or malformed | Keep the original working project and recoverable pending bundle; no partial committed merge. |
+| Different people add different placements | Both additions retain position, rotation, scale and stable ID. |
+| One edits a placement the other leaves unchanged | That edit is accepted. |
+| Both edit the same placement, or one deletes while another edits | Choose **Keep my version** or **Use shared version**. |
+| Both change a track-wide painting setting | The setting is shown as a conflict. |
+| An accepted contribution arrives again | Its bundle ID prevents duplicate application, including after local edits. |
+| Same-asset placements nearly coincide | Review shows a coarse overlap count; inspect positions after combining. |
+| Different scan, route, terrain, source metadata, test window or original revision | Combining is refused before the local painting changes. |
+| The saved painting changes after review | Combining stops with a revision conflict; review again. |
+| Application stops during save | A pending transaction completes consistently on reopening; a recovery draft is retained. |
 
-Never resolve a revision conflict by retrying a full-document save against a newer revision without a merge. Retain a local recovery copy when a save is rejected, and explain how to reload or export the unsaved work.
+Matching a filename or title is insufficient. Bundles use a versioned format, original track ID and hashes of the baseline road, derived terrain, metadata and revision. The sharing checkpoint must also match.
 
-## Sharing and review boundaries
+## Contents and limits
 
-Share recipes, permitted survey inputs and placement edits. Resolve installed game meshes/materials locally. Export must inspect the bundle manifest and exclude stock game data, cooked containers, user credentials, save files and runtime binaries.
+A shared file includes the common-base painting, proposed painting, contributor name and derived survey road/terrain needed to open an imported track. It excludes the original GeoTIFF path, installation settings, game meshes, cooked packages, saves and executable tools. Opening a file never runs scripts, downloads dependencies or installs a track. Schema, identifiers, finite coordinates and a 64 MiB limit are checked.
 
-Opening a shared project must not execute scripts, download arbitrary dependencies or install game content. Validate schema, paths, identifiers and resource limits. Show missing inputs and any proposed retrieval separately. A project submission and a verified playable track are different review stages.
+Derived terrain can reveal the surveyed location. Obtain permission to share it and retain source terms and credits. Recipients need their own supported ACR installation to resolve stock assets and build.
 
-The owner of a release approves the merged snapshot and records contributor credit. A creator can propose a change without gaining permission to overwrite the release or another player's installation.
+Prepared legacy Ajo/Elatia projects can combine only when the matching prepared track already exists locally. Portable new tracks need no development scene. The imported-track palette remains **Low boxthorn and High Grass 01**. Trees, fences and spectators need further asset support and validation before teams can split those categories.
 
-## Acceptance scenarios
+Saving remains manual. Export includes the current editor painting and does not automatically save it. **Save & Combine** explicitly saves before applying. Canceling review leaves the painting unchanged. Keep workspaces local; syncing a live workspace through OneDrive or replacing someone else's project folder is not the collaboration protocol.
 
-- [ ] Two PCs combine independent sections and reproduce placement IDs, counts, transforms and seeds.
-- [ ] Two PCs edit the same placement; both versions survive conflict review and cancel leaves the working project untouched.
-- [ ] Delete/edit, overlapping strokes, material conflicts and section-border seams are visible in the review.
-- [ ] Repeated import is idempotent; incompatible baseline/CRS/format and corrupted input are rejected safely.
-- [ ] A rejected stale save preserves the unsaved painting for export/recovery.
-- [ ] A crash during import returns to the previous committed project with the pending bundle recoverable.
-- [ ] Updating the app or project format preserves old checkpoints and produces an inspectable migration.
-- [ ] A small group completes a track and credits accepted edits without manual replacement of each other's project files.
+## Validation and next steps
 
-Only after this pilot should live presence and hosted editing be considered. A live service needs an authoritative revision/operation log, authorization, offline reconnection rules, backups, export, hosting ownership and a sustainable cost model. CRDTs or operational transforms are implementation choices to evaluate against the actual project operations; they do not remove the need for conflict review on driving data and baseline changes.
+Automated checks cover independent work, conflicting edits, deletion conflicts, incompatible baselines, stale revisions, repeat imports and interrupted transaction recovery. A portable-package test exchanged and combined two creators' work in separate workspaces without development checkouts. A real cross-PC pilot, visual conflict preview, enforceable layers/sections, richer contributor history and baseline migration remain on the [roadmap](roadmap.md).

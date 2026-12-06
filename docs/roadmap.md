@@ -5,9 +5,10 @@ The immediate milestone is a supported LiDAR scan-to-drive workflow that a rally
 ## First community preview
 
 - [ ] Drive the installed imported quick test: loading, contact, timing/finish/reset, grass interaction, lighting, streaming and FPS.
-- [ ] Extract and pin the required Stage Lab/native writer dependencies; reconstruct required catalogs and starter inputs.
-- [ ] Package the worker, permitted runtimes and guided first-run checks for a clean Windows PC.
-- [ ] Keep projects separate from replaceable app files; support work-drive selection, disk-space estimates, recovery and safe updates.
+- [x] Vendor and pin the native reader/writer; read catalogs from the owner's game without development caches or a private reflection map.
+- [x] Assemble a portable worker/runtime ZIP and guided setup, tested with isolated profiles and a relocated package.
+- [x] Keep user workspaces separate from the app; add folder selection and minimum free-space checks.
+- [ ] Validate prerequisites on an independent Windows PC; expand build-space estimates and update/recovery testing.
 - [ ] Add visible progress and an unmistakable verified-install completion message naming the installed draft.
 - [ ] Retain the simpler install screen, with technical file details expandable and exact-plan approval intact.
 - [ ] Resolve the reported Ajo lighting/hue transition and verify visual road texture width in ACR.
@@ -17,10 +18,11 @@ The immediate milestone is a supported LiDAR scan-to-drive workflow that a rally
 
 ## Small-group authoring
 
-- [ ] Define a portable versioned project with stable IDs, source/CRS/units and baseline hashes.
-- [ ] Export snapshots and reviewable change bundles without game assets.
-- [ ] Merge disjoint work and preserve both proposals on overlapping edits, deletion conflicts or baseline mismatches.
-- [ ] Provide section/layer assignments, recovery checkpoints and contributor attribution.
+- [x] Add a versioned shared-project file with stable IDs and track/terrain/road/baseline hashes.
+- [x] Export the common base and proposed painting without game assets or local paths.
+- [x] Combine independent work; require conflict choices and reject mismatches, stale revisions and duplicate imports.
+- [x] Save pre-combine recovery drafts, recover interrupted transactions and record accepted contributors.
+- [ ] Add visual conflict previews, section/layer assignments, richer contributor history and baseline migrations.
 - [ ] Pilot with two or more creators before considering live hosted editing. [Collaboration design](collaboration.md)
 
 ## Broader creation and community events

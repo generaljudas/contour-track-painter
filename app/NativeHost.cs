@@ -23,15 +23,73 @@ class ContourWindow : Form {
     int sequence;
     bool allowClose, savingBeforeClose;
     readonly string root = AppDomain.CurrentDomain.BaseDirectory;
+    string dataRoot, gameRoot;
+    static bool forceSetup;
+
+    Dictionary<string,object> SetupCommand(string python,string arguments) {
+        var info=new ProcessStartInfo(python,"-B \""+Path.Combine(root,"bootstrap.py")+"\" "+arguments) {
+            WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,
+            RedirectStandardOutput=true,RedirectStandardError=true,
+            StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8
+        };
+        using(var child=Process.Start(info)) {
+            string output=child.StandardOutput.ReadToEnd(),error=child.StandardError.ReadToEnd();child.WaitForExit();
+            if(String.IsNullOrWhiteSpace(output))throw new IOException("Setup could not start. Extract the complete Contour download. "+error);
+            var result=json.Deserialize<Dictionary<string,object>>(output);
+            if(child.ExitCode!=0 && result.ContainsKey("error"))throw new IOException(Convert.ToString(result["error"]));
+            return result;
+        }
+    }
+
+    void FirstRun(string python) {
+        if(!Directory.Exists(Path.Combine(root,"engine"))) {
+            dataRoot=Environment.GetEnvironmentVariable("CONTOUR_DATA")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ContourTrackPainter","Workspace");return;
+        }
+        var state=SetupCommand(python,"status");
+        if(!forceSetup && state.ContainsKey("ready") && Convert.ToBoolean(state["ready"])) {
+            dataRoot=Convert.ToString(state["workspace"]);gameRoot=Convert.ToString(state["game"]);return;
+        }
+        using(var setup=new Form()) {
+            setup.Text="Welcome to Contour - first-run setup";setup.Width=700;setup.Height=390;
+            setup.StartPosition=FormStartPosition.CenterParent;setup.FormBorderStyle=FormBorderStyle.FixedDialog;setup.MaximizeBox=false;setup.MinimizeBox=false;
+            var intro=new Label{Left=22,Top=18,Width=640,Height=48,Text="Contour includes its painting and build tools. Select your own ACR installation and a separate workspace for projects, drafts and builds. Setup does not change game files."};
+            var game=new TextBox{Left=22,Top=98,Width=530,Text=state.ContainsKey("game")?Convert.ToString(state["game"]):""};
+            if(game.Text.Length==0 && state.ContainsKey("candidates"))foreach(object value in (System.Collections.IEnumerable)state["candidates"]){game.Text=Convert.ToString(value);break;}
+            var work=new TextBox{Left=22,Top=173,Width=530,Text=Convert.ToString(state["workspace"])};
+            var chooseGame=new Button{Left=563,Top=96,Width=96,Text="Browse…"};
+            var chooseWork=new Button{Left=563,Top=171,Width=96,Text="Browse…"};
+            chooseGame.Click+=(sender,e)=>{using(var picker=new FolderBrowserDialog{Description="Choose the Assetto Corsa Rally Steam game folder",SelectedPath=game.Text}){if(picker.ShowDialog(setup)==DialogResult.OK)game.Text=picker.SelectedPath;}};
+            chooseWork.Click+=(sender,e)=>{using(var picker=new FolderBrowserDialog{Description="Choose a separate Contour workspace",SelectedPath=work.Text}){if(picker.ShowDialog(setup)==DialogResult.OK)work.Text=picker.SelectedPath;}};
+            var status=new Label{Left=22,Top=215,Width=640,Height=58,Text=state.ContainsKey("error")?Convert.ToString(state["error"]):"Supported Steam build: 26756580. Workspaces need at least 2 GiB and 10% free; full track builds need more space."};
+            var next=new Button{Left=470,Top=285,Width=190,Height=34,Text="Check setup & open Contour"};
+            bool accepted=false;
+            next.Click+=(sender,e)=>{next.Enabled=false;try{
+                if(game.Text.Contains("\"")||work.Text.Contains("\""))throw new IOException("Select valid folder paths.");
+                var result=SetupCommand(python,"configure --game \""+game.Text.TrimEnd('\\')+"\" --workspace \""+work.Text.TrimEnd('\\')+"\"");
+                dataRoot=Convert.ToString(result["workspace"]);gameRoot=Convert.ToString(result["game"]);accepted=true;setup.Close();
+            }catch(Exception ex){status.Text=ex.Message;}finally{next.Enabled=true;}};
+            setup.Controls.AddRange(new Control[]{intro,new Label{Left=22,Top=76,Width=500,Text="Assetto Corsa Rally game folder"},game,chooseGame,new Label{Left=22,Top=150,Width=500,Text="Workspace (kept when the app is updated)"},work,chooseWork,status,next});
+            setup.ShowDialog(this);
+            if(!accepted)throw new OperationCanceledException("Setup cancelled. Your existing projects and game files are unchanged.");
+        }
+    }
 
     public ContourWindow() {
-        Text = "Contour Track Painter";
+        Text = "Contour Track Painter"+(String.IsNullOrEmpty(Environment.GetEnvironmentVariable("CONTOUR_QA_INSTANCE"))?"":" - Isolated preview test");
         Width = 1440; Height = 960; MinimumSize = new System.Drawing.Size(850,600);
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view); view.Dock = DockStyle.Fill;
         Load += async (s,e) => {
             try { await Initialize(); }
-            catch(Exception ex) { MessageBox.Show(ex.ToString(),"Contour startup"); Close(); }
+            catch(OperationCanceledException) {allowClose=true;Close();}
+            catch(Exception ex) {
+                if(ex is WebView2RuntimeNotFoundException) {
+                    string message="Contour needs Microsoft Edge WebView2 Runtime. Install it from Microsoft's official page, then reopen Contour. Your projects are safe.";
+                    if(MessageBox.Show(message+"\n\nOpen the official download page?","WebView2 required",MessageBoxButtons.YesNo,MessageBoxIcon.Information)==DialogResult.Yes)
+                        Process.Start(new ProcessStartInfo("https://developer.microsoft.com/microsoft-edge/webview2/"){UseShellExecute=true});
+                } else MessageBox.Show(ex.Message,"Contour startup");
+                allowClose=true;Close();
+            }
         };
         FormClosed += (s,e) => { if(worker!=null && !worker.HasExited) worker.StandardInput.Close(); };
         FormClosing += async (s,e) => {
@@ -45,12 +103,20 @@ class ContourWindow : Form {
     }
     async Task Initialize() {
         string python = Environment.GetEnvironmentVariable("CONTOUR_PYTHON") ?? Path.Combine(root,"runtime","python","python.exe");
-        if(!File.Exists(python))throw new FileNotFoundException("Configure CONTOUR_PYTHON for the development worker. Standalone runtime packaging is not available yet. See docs/development.md.",python);
+        if(!File.Exists(python))throw new FileNotFoundException("Contour's bundled worker is missing. Extract the complete download before opening Contour.",python);
+        FirstRun(python);
+        // A setup dialog may have been the first visible window (hidden launchers,
+        // for example). Always reveal the editor after accepting setup.
+        Show();
+        Directory.CreateDirectory(dataRoot);
         var start = new ProcessStartInfo(python, "-u \"" + Path.Combine(root,"bridge.py") + "\"") {
             WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
         };
+        start.EnvironmentVariables["CONTOUR_DATA"]=dataRoot;
+        if(!String.IsNullOrEmpty(gameRoot))start.EnvironmentVariables["CONTOUR_GAME_ROOT"]=gameRoot;
+        if(Directory.Exists(Path.Combine(root,"engine")))start.EnvironmentVariables.Remove("ACR_STAGE_LAB");
         worker = Process.Start(start);
         worker.EnableRaisingEvents=true;
         worker.Exited += (s,e) => {
@@ -60,7 +126,7 @@ class ContourWindow : Form {
                 pending.Clear();
             }));}catch(InvalidOperationException) {}
         };
-        worker.ErrorDataReceived += (s,e) => { if(e.Data!=null) File.AppendAllText(Path.Combine(root,"local","native-errors.log"),e.Data+Environment.NewLine); };
+        worker.ErrorDataReceived += (s,e) => { if(e.Data!=null) File.AppendAllText(Path.Combine(dataRoot,"native-errors.log"),e.Data+Environment.NewLine); };
         worker.OutputDataReceived += (s,e) => {
             if(e.Data==null)return;
             try {
@@ -71,9 +137,9 @@ class ContourWindow : Form {
                 }));
             } catch(Exception) {}
         };
-        Directory.CreateDirectory(Path.Combine(root,"local"));
+        Directory.CreateDirectory(dataRoot);
         worker.BeginOutputReadLine();worker.BeginErrorReadLine();
-        var environment = await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,"local","native-profile"));
+        var environment = await CoreWebView2Environment.CreateAsync(null,Path.Combine(dataRoot,"native-profile"));
         await view.EnsureCoreWebView2Async(environment);
         var core=view.CoreWebView2;
         core.Settings.AreDefaultContextMenusEnabled=false;
@@ -99,7 +165,7 @@ class ContourWindow : Form {
                 if(type=="close-error") OfferCloseWithoutSaving(Convert.ToString(message["message"]));
                 if(type=="stage-title") {
                     string name=Convert.ToString(message["name"]);
-                    if(!String.IsNullOrWhiteSpace(name) && name.Length<=120)Text="Contour Track Painter - "+name;
+                    if(!String.IsNullOrWhiteSpace(name) && name.Length<=120)Text="Contour Track Painter - "+name+(String.IsNullOrEmpty(Environment.GetEnvironmentVariable("CONTOUR_QA_INSTANCE"))?"":" - Isolated preview test");
                 }
             }catch(Exception) {savingBeforeClose=false;}
         };
@@ -116,7 +182,7 @@ class ContourWindow : Form {
                         e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(),404,"Missing","");return;
                     }
                     string type=name.EndsWith(".js")?"text/javascript":name.EndsWith(".css")?"text/css":"text/html; charset=utf-8";
-                    e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(File.ReadAllBytes(Path.Combine(root,"ui",name))),200,"OK","Content-Type: "+type+"\r\nCache-Control: no-store");
+                    e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(File.ReadAllBytes(Path.Combine(root,"ui",name))),200,"OK","Content-Type: "+type+"; charset=utf-8\r\nCache-Control: no-store");
                 } else {
                     object body=null;
                     if(e.Request.Content!=null)using(var reader=new StreamReader(e.Request.Content)) { string raw=reader.ReadToEnd();if(raw.Length>0)body=json.DeserializeObject(raw); }
@@ -134,7 +200,7 @@ class ContourWindow : Form {
             finally {defer.Complete();}
         };
         core.DownloadStarting += (s,e)=> {
-            string folder=Path.Combine(root,"local","exports");Directory.CreateDirectory(folder);
+            string folder=Path.Combine(dataRoot,"exports");Directory.CreateDirectory(folder);
             e.ResultFilePath=Path.Combine(folder,DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Path.GetFileName(e.ResultFilePath));
         };
         core.Navigate("https://contour.local/");
@@ -169,8 +235,10 @@ class ContourWindow : Form {
         return true;
     }
     [STAThread] static void Main(string[] args) {
+        forceSetup=args.Length==1 && args[0]=="--setup";
         bool first;
-        using(var gate=new Mutex(true,ApplicationMutex,out first)) {
+        string mutex=ApplicationMutex+(Environment.GetEnvironmentVariable("CONTOUR_QA_INSTANCE")??"");
+        using(var gate=new Mutex(true,mutex,out first)) {
             if(!first) {
                 if(args.Length==1 && args[0]=="--singleton-check")return;
                 // Another copy may still be creating its first window.
@@ -178,7 +246,7 @@ class ContourWindow : Form {
                 return;
             }
             // Detect older running versions that predate the mutex.
-            if(ActivateExisting())return;
+            if(String.IsNullOrEmpty(Environment.GetEnvironmentVariable("CONTOUR_QA_INSTANCE")) && ActivateExisting())return;
             if(args.Length==1 && args[0]=="--singleton-check") {Thread.Sleep(3000);return;}
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);

@@ -94,7 +94,10 @@ def load(instance, key):
     instance.hash = fingerprint(instance.road)
     instance.instances = {}
     instance.paths = {}
-    instance.revision = hashlib.sha256((instance.hash+fingerprint(metadata)).encode()).hexdigest()
+    original_revision = hashlib.sha256((instance.hash+fingerprint(metadata)).encode()).hexdigest()
+    instance.revision = metadata.get('collaboration_revision', original_revision)
+    if not isinstance(instance.revision, str) or not re.fullmatch('[0-9a-f]{64}', instance.revision):
+        raise ValueError('The portable project baseline revision is invalid.')
     instance.scenery = dict(format='creator-scene/1', stage=key, road_sha256=instance.hash,
                             assets={}, instances=[])
     instance.ground = Ground(instance.road)

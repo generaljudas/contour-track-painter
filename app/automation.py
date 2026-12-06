@@ -16,6 +16,11 @@ from project_store import get, save
 from painter import DATA, jobs, locks, packed, read, start_build
 
 METHODS={
+ "collaboration.export":"Export shared authoring data and a common merge base. Required project; optional author. Never builds or installs.",
+ "collaboration.inspect":"Validate a shared project and exact track compatibility. Required bundle.",
+ "collaboration.open":"Open a portable shared track without replacing existing work. Required bundle.",
+ "collaboration.preview":"Review a three-way merge with explicit conflicts. Required bundle, project; optional choices.",
+ "collaboration.apply":"Apply reviewed work with recovery and stale-save protection. Required bundle, expected_revision; optional choices (mine/incoming).",
  "source.inspect":"Inspect a required local LiDAR-derived projected-metre ground GeoTIFF and return a preview. Required path.",
  "stage.create":"Create an independent LiDAR stage. Required path, name, route_pixels, lidar_confirmed true. Optional width_m, mode (test/full). Does not build or install.",
  "api.describe":"List available methods and input fields.",
@@ -144,6 +149,15 @@ def paint(params):
 
 def dispatch(method,p=None):
     p=p or {}
+    if method.startswith('collaboration.'):
+        import collaboration
+        action=method.split('.',1)[1]
+        if action=='export':return collaboration.export(p['project'],p.get('author',''))
+        if action=='inspect':return collaboration.inspect(p['bundle'])
+        if action=='open':return collaboration.open_shared(p['bundle'])
+        if action=='preview':return collaboration.preview(p['bundle'],p['project'],p.get('choices'))
+        if action=='apply':return collaboration.apply(p['bundle'],p['expected_revision'],p.get('choices'))
+        raise ValueError('Unknown collaboration action.')
     if method=='source.inspect':
         from lidar_import import inspect_file
         return inspect_file(p['path'])

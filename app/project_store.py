@@ -7,8 +7,12 @@ from painter import blank, packed, project_path, read, validate, write_atomic
 from scene import fingerprint
 
 @contextlib.contextmanager
-def locked(key):
-    file=project_path(key)
+def locked(key, allow_new=False):
+    from painter import DATA
+    from imported_track import is_imported
+    if key=='__workflows__':file=DATA/'workflows'/'.workflow-lock'
+    elif allow_new and is_imported(key):file=DATA/'projects'/(key+'.trackpaint.json')
+    else:file=project_path(key)
     file.parent.mkdir(parents=True,exist_ok=True)
     with file.with_suffix(".lock").open("a+b") as handle:
         handle.seek(0)
@@ -26,6 +30,8 @@ def locked(key):
             handle.seek(0);msvcrt.locking(handle.fileno(),msvcrt.LK_UNLCK,1)
 
 def current(key):
+    from collaboration import recover_pending
+    recover_pending(key)
     f=project_path(key)
     doc=read(f) if f.exists() else blank(key)
     validate(doc)

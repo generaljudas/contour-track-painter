@@ -1,23 +1,36 @@
-# Alpha setup and first track
+# Setup and first track
 
-Contour currently runs in a configured development environment. A repository ZIP alone is not an installable app. The community package is a roadmap task; until it exists, use [developer setup](development.md) with the existing authoring dependencies.
+Use the complete **Contour 0.2.0-preview.1 Windows ZIP** supplied for testing. A GitHub source ZIP is not the application package.
+
+## First run
+
+1. Extract the entire ZIP to a normal local folder. Open **Contour.exe** inside it.
+2. Confirm the Steam Assetto Corsa Rally folder. This preview supports build **26756580**; another build is refused because its native asset layout is unverified.
+3. Choose a separate, writable workspace for projects, drafts and builds. Keep it outside the app and game folders. Setup requires at least 2 GiB and 10% of the drive free; full-route builds need more.
+4. Choose **Check setup & open Contour**. Setup checks paths and stores preferences under `%LOCALAPPDATA%\ContourTrackPainter`; it does not modify game files.
+
+Python, NumPy, SciPy, Pillow, Node, the reader/writer and decoder are bundled. ChatGPT, Git, an SDK and the development drives are unnecessary. Windows x64 with .NET Framework 4.8 and **Microsoft Edge WebView2 Runtime** is required. If WebView2 is absent, Contour offers Microsoft's official download page; install it and reopen the app. This prerequisite still needs verification on an independent clean Windows machine.
+
+Open **Open setup.cmd** beside Contour.exe to change folders. To update, extract the new app into a different folder and select the same workspace. Keep that workspace; never replace newer projects with an old package's data. Existing development paintings are not automatically migrated.
 
 ## Create and test a track
 
-1. Open the configured desktop build and choose **New Track**.
-2. Select a north-up, single-band LiDAR-derived ground GeoTIFF in metre coordinates and elevation units. Confirm the source. Preserve its original file and credits.
-3. Mark the road on the elevation preview and choose the physical width. Select **Quick test patch** or **Full marked route**. The app samples actual ground elevations; it does not discover the road for you.
-4. Paint with Low boxthorn or High Grass 01. Adjust radius, density, randomness and scale. Use WASD and its speed control to navigate; undo/redo works without building.
-5. Choose **Save Draft** or **Ctrl+S**. Closing or switching with unsaved changes should warn before discard. Build saves its own frozen checkpoint, allowing painting to continue separately.
-6. Open **Build & Install**. When the build is ready, inspect its draft, destination and replacement details. Close ACR and approve the exact plan through **Install this draft**.
-7. Drive the track under offline Free Practice. Inspect contact, start/finish/reset, materials, vegetation interaction, lighting, streaming and performance. Restore/recover through the managed installer when needed.
+1. Choose **New Track**, or open a teammate's file through [Share & Combine](collaboration.md).
+2. Select a north-up, single-band LiDAR-derived ground GeoTIFF in projected metre coordinates and elevation units. Preserve its source terms and credits. LAS/LAZ need conversion first.
+3. Mark the road on the elevation preview and choose physical width. Select **Quick test patch** or **Full marked route**. The app samples the ground; you identify the road.
+4. Paint **Low boxthorn** or **High Grass 01**. Adjust radius, density, randomness and scale. Navigate with WASD and its speed control. Undo/redo requires no build.
+5. Choose **Save Draft / Ctrl+S**. Saving is manual. Closing or switching with unsaved changes warns before discard. A build freezes a checkpoint so painting can continue separately.
+6. Open **Build & Install**. Review the saved draft, destination and proposed file changes. Close ACR and approve the exact plan through **Install this draft**. Approval does not carry over to a changed plan.
+7. Test under offline Free Practice. Inspect contact, timing/finish/reset, materials, vegetation interaction, lighting, streaming and FPS. Restore through the managed installer when needed.
 
-The test mode's paint area is about 18.288 m, with roughly 40 m of measured approach and runoff on each side. It provides a quick iteration area while retaining the surrounding gameplay setup and a fixed base-world build cost.
+The quick test offers about **18.288 m** to paint, with roughly 40 m of measured approach and runoff on each side. It retains a fixed base-world build cost.
 
-## Important distinctions
+## Limits and troubleshooting
 
-Physical road width is chosen when creating a route. The inspector's **Road texture width** is a visual extension, up to 12 m extra per side. It does not widen the physical driving surface or edit route alignment.
+- **Different game build:** wait for a compatible release; do not bypass the check.
+- **Worker missing / cannot open:** extract the complete folder, including `runtime`, `engine`, `ui` and DLLs. Do not run the executable inside the ZIP or copy it alone.
+- **Build/install errors:** retain the workspace's `native-errors.log`, build report and reviewed plan. Do not delete unknown mods to force installation. Directory-linked game mods require explicit ownership/safety setup; they are not silently adopted.
+- **Physical versus visual width:** physical width is chosen at route creation. **Road texture width** extends appearance by up to 12 m per side; it does not widen driving geometry.
+- **Themes and assets:** Wales supplies the gameplay template and Elatia the gravel/ground appearance. Other themes and arbitrary scenery are future work.
 
-The alpha uses Wales/Hafren for the tested gameplay/menu template and Elatia gravel/ground for appearance. A different scenery theme also needs compatible materials, physical surfaces and validation. Unsupported presets are not hidden working features.
-
-The latest imported example was installed and verified locally; a drive result is still pending. Ajo's accepted performance is evidence for its driven configuration, not a guarantee for every new stage or machine. [Exact input limits and evidence](../app/LIDAR-ALPHA.md)
+The package has been tested using isolated profiles and installation fixtures on the development PC. The imported world still needs a drive and an independent second-PC test. [Validation evidence](preview-0.2.md) · [Input limits](../app/LIDAR-ALPHA.md)

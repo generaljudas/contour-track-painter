@@ -45,7 +45,7 @@ def start(stage,draft_id):
     draft=draft_get(stage,draft_id)
     from imported_track import is_imported
     if not is_imported(stage) and not draft['project']['added'] and not draft['project']['removed'] and not draft['project'].get('far_away') and draft['project'].get('road_texture_width_m') is None:raise ValueError('Paint an edit or change road appearance before building.')
-    with locked('elatia'):
+    with locked('__workflows__'):
         _idle();identity=uuid.uuid4().hex
         emit(identity,id=identity,stage=stage,draft_id=draft_id,draft_name=draft['name'],
              revision=draft['revision'],painted=draft['painted'],removed=draft['removed'],
@@ -56,7 +56,7 @@ def start(stage,draft_id):
 
 def install(identity,approval):
     old=status(identity)
-    with locked('elatia'):
+    with locked('__workflows__'):
         old=status(identity);_idle()
         if old['status']!='ready':raise ValueError('Build is not ready to install.')
         if not approval or approval!=old['plan']['plan_id']:raise ValueError('Approve the exact displayed installation plan.')
