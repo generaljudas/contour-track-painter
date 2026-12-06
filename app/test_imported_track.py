@@ -64,6 +64,15 @@ class ImportedTrackTests(unittest.TestCase):
             assert set(project.STAGES) >= {'ajo','elatia',a,b}
         ''')
 
+    def test_reports_cross_slope_for_a_route_across_hillside(self):
+        self.isolated('''
+            import math, os
+            import imported_track
+            result = imported_track.create(dict(path=os.environ['SURVEY'], name='Cross slope',
+                route_pixels=[[200,20],[200,119]], lidar_confirmed=True, mode='full'))
+            assert abs(result['info']['max_wheel_camber_degrees'] - math.degrees(math.atan(.25))) < .01
+        ''')
+
     def test_slope_window_and_scene_positions_share_survey_local_coordinates(self):
         self.isolated('''
             import os, math

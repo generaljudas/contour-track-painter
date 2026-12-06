@@ -23,7 +23,7 @@ from project import REMIX, game, scene_export, validate
 from scene import fingerprint
 
 
-WRITER_VERSION = 1
+WRITER_VERSION = 2
 HIGH_GRASS = '/Game/Foliage/GroundCover/Greece/HighGrass/SM_HighGrass_01'
 LOW_BOXTHORN = '/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03'
 SUPPORTED_MESHES = frozenset((LOW_BOXTHORN, HIGH_GRASS))

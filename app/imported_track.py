@@ -107,6 +107,14 @@ def load(instance, key):
     instance.fit = dict(origin_ue_m=np.asarray(origin).tolist(), rotation=np.eye(3).tolist())
     instance.station = np.asarray(instance.road['station'])
     instance.width = np.asarray(instance.road['widths'])
+    mesh = np.asarray(instance.road['driving_mesh']['vertices'], dtype=float)
+    columns = instance.road['driving_columns']
+    rows = mesh.reshape(-1, columns, 3)
+    left, right = rows[:, 2], rows[:, 4]
+    separation = np.linalg.norm(right[:, :2] - left[:, :2], axis=1)
+    if np.any(separation <= 0):
+        raise ValueError('The imported road has invalid wheel-track spacing.')
+    peak_camber = float(np.degrees(np.arctan(np.max(np.abs(right[:, 2]-left[:, 2])/separation))))
     allowed = ['/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03',
                '/Game/Foliage/GroundCover/Greece/HighGrass/SM_HighGrass_01']
     instance.info = dict(key=key, name=metadata['name'], style='LiDAR gravel alpha',
@@ -114,7 +122,7 @@ def load(instance, key):
                          road=np.round(np.column_stack((instance.points, instance.width, instance.station)), 3).tolist(),
                          plants=[], new_stage=True, available_assets=allowed,
                          test_window=metadata.get('test_window'), source=metadata['source'],
-                         environment='elatia-gravel-alpha')
+                         environment='elatia-gravel-alpha', max_wheel_camber_degrees=peak_camber)
     verts, faces, n = [], [], 0
     for surface in instance.road['terrain'].values():
         v = np.asarray(surface['vertices'], dtype='<f4')

@@ -70,33 +70,6 @@ def fit_world(road,placements):
     return result,instances,origin
 
 
-def park_shapes(bf):
-    """Relocate old simple shapes into the reserved area, preserving groups, owners and flags."""
-    d=bytearray(bf.mid)
-    r=Reader(d)
-    count=0
-    for _ in range(r.u32()):
-        for f in r.header():
-            if f==3: r.i32()
-            elif f==4:
-                r.raw(16)
-                r.fstring()
-            elif f in W.SHAPE_SCHEMAS:
-                for _ in range(r.u32()):
-                    attrs=r.header()
-                    if 0 not in attrs: raise ValueError('Unexpected simple shape with default centre')
-                    for a in attrs:
-                        if a==0: struct.pack_into('<3d',d,r.p,*(PARK*100))
-                        if a in {0:(2,3,4),1:(1,),2:(2,3)}[f]:
-                            struct.pack_into('<f',d,r.p,1.)  # exactly one cm, far outside the stage
-                        r.raw(W.SHAPE_SCHEMAS[f][a])
-                    count+=1
-            else: raise ValueError(f'Unknown simple collider property {f}')
-    if r.u32()!=0 or r.p!=len(d): raise ValueError('Simple collision parse did not consume the asset')
-    bf.mid=bytes(d)
-    return count
-
-
 def ground_meshes(road):
     yield 'road',road['driving_mesh'],PHYS+PHYS_ROAD[road['surface']]
     for name,m in road['terrain'].items():
@@ -132,26 +105,13 @@ def baked_world(game,road):
     sources=len(bf.meshes)
     template=bf.meshes[10]  # same always-active terrain owner and flags used by Extra Stages StageBuild
     if pk.names[template.group]!='None': raise ValueError('Donor template is not always active')
-    # Keep every donor owner and index range addressable. Compress the old collision geometry
-    # into a small bay that is outside the authored footprint in both plan and elevation.
-    park=PARK[[0,2,1]]
-    removed=0
-    for i,m in enumerate(bf.meshes):
-        # Small props retain their original scale. Give large meshes a compact
-        # private footprint, then remove any triangles collapsed by float32.
-        offset=np.array([(i%16-7.5)*2,0,(i//16-17)*2])
-        lo,hi=m.vertices.min(axis=0),m.vertices.max(axis=0)
-        scale=min(1.,12./max(np.max(hi-lo),.001))
-        m.vertices=(park+offset+(m.vertices-(lo+hi)/2)*scale).astype('<f4')
-        xyz=m.vertices[m.indices.reshape(-1,3)].astype(np.float64)
-        valid=np.any(np.cross(xyz[:,1]-xyz[:,0],xyz[:,2]-xyz[:,0]),axis=1)
-        if not np.all(valid):
-            removed+=len(valid)-int(np.sum(valid))
-            m.indices=m.indices.reshape(-1,3)[valid].ravel()
-        if not len(m.indices) or np.max(np.abs(m.vertices-park))>45:
-            raise ValueError('Donor collision failed parking geometry validation')
-    shapes=park_shapes(bf)
-    box=np.asarray(road.get('native_bounds_m',[MIN,MAX]))
+    from lidar_bounds import physics_brush
+    _,_,centre,half=physics_brush(Package(game.read(LEVEL)))
+    box=np.asarray(road.get('native_bounds_m',[(centre-half)/100,(centre+half)/100]))
+    # Preserve the host collision and move only geometry under the new footprint.
+    # A driven host and a Contour service-park comparison both use this approach.
+    from lidar_collision_clear import SurveyFootprint, lower_selected, shape_records
+    bands=[]
     for name,m,p in collision_meshes(road):
         xyz=np.asarray(m['vertices'])+ORIGIN
         if np.any(xyz.min(axis=0)<box[0]) or np.any(xyz.max(axis=0)>box[1]): raise ValueError('Out-of-bounds '+name)
@@ -159,9 +119,31 @@ def baked_world(game,road):
         if np.any(np.cross(xyz[tris[:,1]]-xyz[tris[:,0]],xyz[tris[:,2]]-xyz[tris[:,0]])[:,2]<=0):
             raise ValueError(f'Folded or inverted ground in {name}')
         if len(xyz)>60000: raise ValueError(f'{name} exceeds the native collision mesh vertex budget')
-        bf.meshes.append(dataclasses.replace(template,vertices=xyz[:,[0,2,1]].astype('<f4'),
-                         indices=np.ascontiguousarray(tris[:,[0,2,1]],dtype='<u4').ravel(),material_ref=materials[p]))
-    return rewrite_package(pk,{0:W.baked_payload_full(bf,bf.meshes)}),sources,shapes,removed
+        bands.append((name,xyz[:,[0,2,1]].astype('<f4'),
+                      np.ascontiguousarray(tris[:,[0,2,1]],dtype='<u4').ravel(),p))
+    footprint=SurveyFootprint(bands)
+    lowered,changes=lower_selected(pk,bf,footprint,{'stock_physics_bounds_ue_m':box.tolist()})
+    pk=Package(lowered)
+    bf=W.read_baked_full(pk)
+    ceiling=float(footprint.minimum[2])-4.
+    original=W.read_baked_full(Package(game.read(BAKED)))
+    for m,old in zip(bf.meshes,original.meshes,strict=True):
+        if footprint.mesh_requires_lowering(m.vertices,m.indices,ceiling):
+            raise ValueError('A donor collision mesh overlaps the authored ground')
+        if not np.array_equal(m.vertices,old.vertices):
+            tri=m.indices.reshape(-1,3)
+            def valid(vertices):
+                q=vertices[tri]
+                return np.any(np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0]),axis=1)
+            if np.any(valid(old.vertices)&~valid(m.vertices)):
+                raise ValueError('Clearing donor collision produced degenerate triangles')
+    for centre,radius,*_ in shape_records(bf.mid):
+        if centre[2]+radius>ceiling and footprint.intersects(centre[:2]-radius,centre[:2]+radius):
+            raise ValueError('A donor collision shape overlaps the authored ground')
+    template=bf.meshes[10]
+    for _,vertices,indices,p in bands:
+        bf.meshes.append(dataclasses.replace(template,vertices=vertices,indices=indices,material_ref=materials[p]))
+    return rewrite_package(pk,{0:W.baked_payload_full(bf,bf.meshes)}),sources,changes
 
 
 def pack_world(game,level_name,updates,base):
@@ -333,7 +315,7 @@ def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_
     main,visibility=main_world(game,road,stock_layer_eligibility=stock_layer_eligibility)
     cell,visual_index,timings=gameplay(game,road,sections,material_palette=palette,road_columns=road['driving_columns'])
     cell,walls=reset_walls(cell,road)
-    baked,old_count,old_shapes,removed=baked_world(game,road)
+    baked,old_count,collision_changes=baked_world(game,road)
     tpk=Package(game.read(NOTES))
     line=np.asarray(road['centre'])
     note_report=None
@@ -365,8 +347,7 @@ def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_
         report=dict(build=game.build,level=level_name,level_path=path_name(paths[LEVEL]),files=files,
                     sector_stations_m=timings,origin_ue_m=origin.tolist(),packages=len(paths),visible_sections=len(sections),
                     surveyed_finish_runout_m=float(road['station'][-1]-timings[-1]),
-                    placements=len(instances),pacenotes=len(notes),parked_host_meshes=old_count,parked_host_shapes=old_shapes,
-                    degenerate_donor_triangles_removed=removed,
+                    placements=len(instances),pacenotes=len(notes),host_collision=collision_changes,
                     reset_walls=walls,visibility=visibility,game_test='pending',**checks)
         if note_report is not None:report['pace_note_review']=note_report
         if sequence: report['restored_sequence_cells']=sequence

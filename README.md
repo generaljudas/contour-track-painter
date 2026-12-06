@@ -2,7 +2,7 @@
 
 **Bring a LiDAR ground scan, mark a road, and paint a rally track around it.** Contour helps ACR owners shape a track's surroundings and test their changes in Assetto Corsa Rally.
 
-**Status: Windows tester preview (0.2.0-preview.3).** The portable package includes the authoring engine, Python, Node and image/scientific dependencies. First-run setup finds your Steam ACR installation and keeps projects in a separate workspace. No ChatGPT, Python installation, Git or development checkout is needed to use the package. An independent clean-PC test and driving validation of the imported world are still pending; this is not yet a public stable release.
+**Status: Windows tester preview (0.2.0-preview.4).** The portable package includes the authoring engine, Python, Node and image/scientific dependencies. First-run setup finds your Steam ACR installation and keeps projects in a separate workspace. No ChatGPT, Python installation, Git or development checkout is needed to use the package. An independent clean-PC test and driving validation of the imported world are still pending; this is not yet a public stable release.
 
 **To start:** extract the complete preview ZIP, open **Contour.exe**, confirm the game and workspace folders, then choose **New Track** or **Share & Combine**. Microsoft Edge WebView2 Runtime is required; Contour offers Microsoft's official download if it is missing. [Setup and first track](docs/getting-started.md)
 
@@ -27,7 +27,7 @@ This is file-based collaboration. Live editing, multiplayer and online leaderboa
 - **Windows x64**, .NET Framework 4.8, WebView2 Runtime and **Steam ACR build 26756580**. Downloads are unsigned tester builds.
 - **North-up, single-band, projected-metre LiDAR ground GeoTIFFs.** LAS/LAZ need conversion first; you mark the road.
 - Imported tracks support **Low boxthorn and High Grass 01**, with Elatia gravel/ground materials and a Wales gameplay template. Trees, fences, spectators and broader environments need further support and validation.
-- The imported quick-test world has passed package and installation checks, but **two short LiDAR worlds stayed on the Loading screen** until the tester closed ACR. Service-park arrival and driving remain release blockers. Ajo's previously accepted driving result validates its own configuration.
+- A diagnostic collision fix reached the service park with the blended test track; grass appeared, but the chosen ground was too steep to drive along. A fresh source cook matched the tested collision payload. A suitable route and the packaged build still need a complete driving test.
 - Multi-file collaboration passed an isolated packaged-app test; an independent community pilot and clean Windows setup test remain.
 
 ## How it works

@@ -12,19 +12,19 @@ Evidence recorded on 6 December 2026. This is a private Windows tester build, no
 
 ## Validation scope
 
-The 39 regression tests pass on the development PC. Tests cover setup, bundled startup, import/build/install guards, draft conflicts, numeric JSON roundtrips, independent contributions, baseline rejection, repeated imports and interrupted combine recovery.
+The 40 regression tests pass on the development PC. Tests cover setup, bundled startup, import/build/install guards, steep cross-slope reporting, draft conflicts, numeric JSON roundtrips, independent contributions, baseline rejection, repeated imports and interrupted combine recovery.
 
 The portable smoke workflow uses the real IGN ground-raster example as user input, with development environment variables removed and only bundled Python/Node on the tool path. It imports a route, exchanges painting between two isolated workspaces and combines shrubs plus grass. The native cook produces nine files totaling about 307 MB and verifies managed installation/restore **in a generated Steam fixture**. Installed stock resources are read only. This does not authorize or perform a new installation in the real game.
 
 Desktop testing on the development PC covered first-run setup, a short LiDAR route, separate boxthorn and grass draft files, target/source selection and a saved 139-placement blend (94 + 45). A recovery checkpoint preserved the prior target, and the original active painting was untouched. The packaged worker then built the 20-yard patch and prepared a 9-file, 307 MB installation plan while preserving an older Contour menu trio as a hashed external input. That build/preparation step changed no game files. Package assembly runs bundled dependency/version and API-startup checks. Each ZIP includes payload hashes and a SHA-256 sidecar.
 
-With explicit approval, the nine files were installed and their hashes checked. Quick Drive recognized the track, accepted the Xsara/Hot Lap selection and requested native Free Practice. ACR stayed on **Loading**; the tester closed it, and Quick Drive expired without service-park confirmation. A comparison launch of the previously installed LiDAR quick test also stayed on Loading for more than 60 seconds until the tester closed it. This points to the shared imported-world path rather than the new draft blend. The installed worlds remain available for diagnosis. The short painting window still brings a roughly 273 MB donor world, so a true small-world test path is also unfinished. The imported path is not yet drive-ready.
+Two initially installed LiDAR worlds stalled on Loading. A controlled version retaining the original donor collision reached the service park; a subsequent version cleared the one overlapping donor mesh and also loaded. The tester reported the car was on the road and grass appeared, but the severe camber prevented driving down it. The road data reaches about 49 degrees of cross slope between wheel positions. Shrub visibility, a complete drive and other runtime behavior remain unconfirmed. A fresh isolated source cook reproduced the successful collision payload byte for byte; it has not itself been driven. The short painting window still brings a roughly 273 MB donor world.
 
 ## Release gates still open
 
 - An independent clean Windows PC: .NET/WebView2 prerequisite handling, spaces/non-ASCII paths, import, sharing, build, install, update and restore through normal app controls.
 - A real multi-file team pilot, including conflicts and recovery.
-- Actual driving of the imported native world: contact, timing/reset/finish, grass interaction, lighting, streaming and FPS.
+- Drive a suitable marked route and check contact, both blended asset types, timing/reset/finish, lighting, streaming and FPS.
 - Complete public-release licensing/corresponding-source review and signing/distribution decisions.
 - Broader scenery assets, enforced assignments and visual conflict previews.
 

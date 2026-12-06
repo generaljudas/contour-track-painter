@@ -141,13 +141,8 @@ def main_world(fs,road,*,stock_layer_eligibility=False):
         payload[i]=bool_slot(pk.export_bytes(e),class_fields(schema,cls),'bVisible',False)
         counts['treeline_components']+=1
     if counts['treeline_components']!=6: raise ValueError('Unexpected persistent treeline component layout')
-    comp=unique((c for c in decode_components(pk) if c.root and pk.exports[c.owner].name.startswith('BC_PlayerStartsManager_C_')),'player starts')
-    host_line=read_spline_points(Package(fs.read(CELL)),'CenterSpline')[1]
-    nearest=np.argmin(np.linalg.norm(host_line-comp.loc,axis=1))
-    delta=host_line[min(len(host_line)-1,nearest+1)]-host_line[max(0,nearest-1)]
-    loc,rot=pose(road,6,0.8)
-    rot[1]+=comp.rot[1]-np.degrees(np.arctan2(delta[1],delta[0]))
-    payload[comp.export]=patched_payload(pk,comp,loc,rot)
+    # Keep the host player-start manager in its original position. The route's
+    # driving start is placed separately in the Forward gameplay cell.
     apply_bounds(pk,road,payload)
     return rewrite_package(pk,payload),dict(counts)
 

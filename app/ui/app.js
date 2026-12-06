@@ -358,7 +358,9 @@ $('createTrack').onclick=async()=>{
   const result=await rpc('stage.create',{path:lidarPath,name:$('newTrackName').value.trim(),route_pixels:routePixels,mode:newTrackMode(),width_m:Number($('newRoadWidth').value),lidar_confirmed:$('lidarConfirmed').checked});
   await refreshStageList();pendingChanges=false;
   await load(result.stage);$('newTrackDialog').close();
-  note(newTrackMode()==='test'?'Your 20-yard test area is ready. Paint between the dashed markers, then Save Draft and Build & Install.':'Your LiDAR track is ready. Paint, Save Draft, then Build & Install.');
+  const camber=result.info?.max_wheel_camber_degrees;
+  const warning=Number.isFinite(camber)&&camber>=12?' The ground across this route reaches '+Math.round(camber)+'°; check that the marked line follows the road before building.':'';
+  note((newTrackMode()==='test'?'Your 20-yard test area is ready. Paint between the dashed markers, then Save Draft and Build & Install.':'Your LiDAR track is ready. Paint, Save Draft, then Build & Install.')+warning);
  }catch(e){$('newTrackNotice').textContent=e.message;}
  finally{creatingTrack=false;$('chooseLidar').disabled=false;$('newTrackDialog').querySelector('.close').disabled=false;updateRoute();}
 };
