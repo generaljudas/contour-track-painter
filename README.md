@@ -27,7 +27,7 @@ This is file-based collaboration. Live editing, multiplayer and online leaderboa
 - **Windows x64**, .NET Framework 4.8, WebView2 Runtime and **Steam ACR build 26756580**. Downloads are unsigned tester builds.
 - **North-up, single-band, projected-metre LiDAR ground GeoTIFFs.** LAS/LAZ need conversion first; you mark the road.
 - Imported tracks support **Low boxthorn and High Grass 01**, with Elatia gravel/ground materials and a Wales gameplay template. Trees, fences, spectators and broader environments need further support and validation.
-- The imported quick-test world has passed package and installation checks, but the first live launch **stayed on the Loading screen** until the tester closed ACR. Service-park arrival and driving remain release blockers. Ajo's previously accepted driving result validates its own configuration.
+- The imported quick-test world has passed package and installation checks, but **two short LiDAR worlds stayed on the Loading screen** until the tester closed ACR. Service-park arrival and driving remain release blockers. Ajo's previously accepted driving result validates its own configuration.
 - Multi-file collaboration passed an isolated packaged-app test; an independent community pilot and clean Windows setup test remain.
 
 ## How it works

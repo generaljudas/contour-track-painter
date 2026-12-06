@@ -5,6 +5,7 @@ The immediate milestone is a supported LiDAR scan-to-drive workflow that a rally
 ## First community preview
 
 - [ ] Resolve the imported quick test's Loading-screen stall, reach the service park, then test contact, timing/finish/reset, grass interaction, lighting, streaming and FPS.
+- [ ] Reduce the fixed donor-world cost so a 20-yard painting test can be built and loaded as a genuinely small stage.
 - [x] Vendor and pin the native reader/writer; read catalogs from the owner's game without development caches or a private reflection map.
 - [x] Assemble a portable worker/runtime ZIP and guided setup, tested with isolated profiles and a relocated package.
 - [x] Keep user workspaces separate from the app; add folder selection and minimum free-space checks.
