@@ -82,6 +82,8 @@ def _inputs(doc, track):
         raise ValueError('Far away scenery is not yet validated for imported LiDAR worlds.')
     from road_appearance import validate_width
     validate_width(doc.get('road_texture_width_m'))
+    if doc.get('ground_style') not in (None, 'wales-fresh-exp1'):
+        raise ValueError('Unknown experimental ground style.')
     return _window(doc, length, getattr(track, 'metadata', {}).get('test_window'))
 
 
@@ -275,11 +277,15 @@ def build(doc, directory, progress):
     outputs.append((main_path, main, base_header.entries[main_pid].shader_maps, base.chunk_ids[main_index][8:]))
     width_checks = []
     terrain_faces = 0
-    if doc.get('road_texture_width_m') is not None or terrain_marks:
+    ground_art, ground_report = {}, None
+    if doc.get('road_texture_width_m') is not None or terrain_marks or doc.get('ground_style'):
         forward_path = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
         forward = base.read(forward_path)
         if doc.get('road_texture_width_m') is not None:
             forward, width_checks = _appearance(forward, track, doc['road_texture_width_m'])
+        if doc.get('ground_style'):
+            from wales_ground import apply as apply_ground
+            forward, ground_art, ground_report = apply_ground(forward, fs, track, progress)
         if terrain_marks:
             from cook import component, rewrite_cell
             ground_sections = len(component(Package(forward), True)[2])
@@ -301,11 +307,30 @@ def build(doc, directory, progress):
         entries[pid] = headers.StoreEntry([headers.package_id(n) for n in package.imported_package_names()], maps)
         chunks.append(ChunkIn(struct.pack('<Q', pid)+suffix, raw, path))
         hashes[path] = _digest(raw)
+    for path, (template, raw) in ground_art.items():
+        source, index = fs.index[template]
+        name = '/Game/'+path.removeprefix('acr/Content/').rsplit('.', 1)[0]
+        pid = headers.package_id(name)
+        if path.endswith('.uasset'):
+            package = Package(raw)
+            if package.name != name or pid in entries:
+                raise ValueError('Experimental ground asset path changed.')
+            source_header = headers.parse(fs.read_entry(
+                source, source.chunk_index[container_header_chunk_id(source.container_id)]))
+            old_name = '/Game/'+template.removeprefix('acr/Content/').rsplit('.', 1)[0]
+            old_id = headers.package_id(old_name)
+            entries[pid] = headers.StoreEntry(
+                [headers.package_id(n) for n in package.imported_package_names()],
+                source_header.entries[old_id].shader_maps)
+        chunks.append(ChunkIn(struct.pack('<Q', pid)+source.chunk_ids[index][8:], raw, path))
+        hashes[path] = _digest(raw)
     available = {struct.unpack_from('<Q', c.chunk_ids[i])[0] for p, (c, i) in fs.index.items()
                  if p.endswith(('.uasset', '.umap'))}
     available.update(base_header.entries)
     available.update(entries)
-    missing = {n for _, raw, _, _ in outputs for n in Package(raw).imported_package_names()
+    package_bytes = [item[1] for item in outputs]
+    package_bytes.extend(raw for path, (_, raw) in ground_art.items() if path.endswith('.uasset'))
+    missing = {n for raw in package_bytes for n in Package(raw).imported_package_names()
                if not n.startswith('/Script/') and headers.package_id(n) not in available}
     if missing:
         raise ValueError('The imported world has unresolved native painting dependencies: '+', '.join(sorted(missing)))
@@ -336,7 +361,7 @@ def build(doc, directory, progress):
                 ground_cache_reused=reused, ground_cache_key=saved['cache_key'],
                 ground_bytes=sum((directory/name).stat().st_size for name in saved['file_hashes']),
                 painting_bytes=sum((directory/(stem+ext)).stat().st_size for ext in EXTENSIONS),
-                native_world=saved['native_world'], palette=PALETTE,
+                native_world=saved['native_world'], palette=PALETTE, ground_style=ground_report,
                 timing_gates_m=saved['native_world']['sector_stations_m'],
                 sector_stations_m=saved['native_world']['sector_stations_m'],
                 road_appearance=width_checks, test_window=window,
