@@ -234,7 +234,7 @@ def prepare(folder):
             require_file(backup/name, rec)
     plan = {
         'kind':'contour-lidar-stage/1', 'build':g.build, 'stage':audit['stage'],
-        'level':audit['level'], 'destination':str(mods), 'physical_destination':str(mods.resolve()),
+        'level':audit['level'], 'title':audit.get('title'), 'destination':str(mods), 'physical_destination':str(mods.resolve()),
         'source':str(source), 'backup':str(backup), 'actions':{'remove':outgoing,'install':incoming},
         'retain':retain, 'project_revision':audit['revision'],
         'painting_revision':audit.get('project_sha256',fingerprint(snapshot)),
@@ -313,7 +313,32 @@ def apply(file, approval):
                'stage_files':{n:r for n,r in (incoming|plan['retain']).items() if _owned_stage_file(plan['stage'],n)},
                'source':str(source),'stage':plan['stage'],'level':plan['level'],'state':'installed'}
     write_atomic(source/'installation.json',packed(receipt))
+    if plan.get('title'):
+        _quick_drive_descriptor(plan, mods, source)
     return receipt
+
+
+def _quick_drive_descriptor(plan, mods, source):
+    """Publish the installed, hash-bound stage title for Quick Drive."""
+    import os
+    from pathlib import Path
+    local = os.environ.get('LOCALAPPDATA')
+    if not local:
+        return
+    menu = [n for n in (plan['actions']['install'] | plan['retain'])
+            if n.endswith('.utoc') and plan['container_roles'].get(Path(n).stem) == 'menu']
+    if len(menu) != 1:
+        return
+    provider = menu[0]
+    record = (plan['actions']['install'] | plan['retain'])[provider]
+    require_file(mods/provider, record)
+    descriptor = dict(schema=1, build=plan['build'], provider=provider, sha256=record['sha256'],
+                      stages=[dict(id=plan['level']+'FullForward', world=plan['level'],
+                                   name=plan['title']+' (Forward)', region='Local stages')])
+    destination = Path(local)/'CreatorRallyQuickDrive'/'catalogs'/('contour-'+plan['stage']+'.json')
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(destination, packed(descriptor))
+    write_atomic(source/'quick-drive-catalog.json', packed(descriptor))
 
 
 def restore(file, approval):

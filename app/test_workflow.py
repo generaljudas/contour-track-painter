@@ -34,6 +34,17 @@ def tearDownModule():
     fixture.cleanup()
 
 class DraftTests(unittest.TestCase):
+    def test_z_delete_and_restore_preserves_current_painting(self):
+        doc=blank('elatia');saved=create(doc,get('elatia')['revision'],'Recoverable draft')
+        identity=saved['draft']['id'];before=get('elatia')
+        drafts.trash('elatia',identity)
+        self.assertFalse(any(d['id']==identity for d in listing('elatia')))
+        self.assertTrue(any(d['id']==identity for d in drafts.trashed('elatia')))
+        self.assertEqual(get('elatia'),before)
+        drafts.untrash('elatia',identity)
+        self.assertEqual(get_draft('elatia',identity)['project'],doc)
+        self.assertFalse(any(d['id']==identity for d in drafts.trashed('elatia')))
+
     def test_immutable_checkpoint_conflicts_and_recovery(self):
         a=blank('elatia');a['added']=[dict(id='test-1',asset='/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03',x=0,y=0,angle=0,scale=1,radius=9)]
         first=create(a,get('elatia')['revision'],'Foreground — é draft')

@@ -51,7 +51,7 @@ class ImportedTrackTests(unittest.TestCase):
             assert painter.DATA == Path(os.environ['CONTOUR_DATA'])
             assert set(p.name for p in ta.folder.iterdir()) == {'road.json','sample.json','stage.json'}
             assert len(ta.instances) == 0
-            assert ta.info['new_stage'] and len(ta.info['available_assets']) == 2
+            assert ta.info['new_stage']
             assert ta.info['source']['sha256']
             registry = imported_track.refresh({})
             assert set(registry) == {a,b}
@@ -75,7 +75,7 @@ class ImportedTrackTests(unittest.TestCase):
             assert t.info['test_window'] is None
             assert 'OpenStreetMap' in t.info['source']['road_credit']
             assert len(t.info['source']['sha256']) == 64
-            assert t.info['available_assets']
+            assert t.info['new_stage']
         ''')
 
     def test_reports_cross_slope_for_a_route_across_hillside(self):
@@ -101,7 +101,7 @@ class ImportedTrackTests(unittest.TestCase):
             assert w['from_m'] > w['horizontal_from_m']
             assert 0 < w['from_m'] < w['to_m'] < info['length']
             horizontal = (w['horizontal_from_m']+w['horizontal_to_m'])/2
-            asset = info['available_assets'][0]
+            asset = '/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03'
             doc = project.blank(key)
             doc['added'] = [dict(id='brush-test',asset=asset,x=horizontal,y=6.,
                                  angle=0.,scale=1.,radius=2.)]

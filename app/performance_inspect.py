@@ -10,14 +10,14 @@ def inspect(doc):
     full_baseline = native_settings(t.key).get('include_baseline',False)
     supported = BASELINE_MESHES | EXTRA_MESHES if full_baseline else {MESH}
     imported=bool(t.info.get('new_stage'))
-    if imported:supported=set(t.info['available_assets'])
+    if imported:supported={p for p in counts if assets[p]['group']!='Terrain'}
     for path,count in sorted(counts.items(),key=lambda x:-x[1]):
         category=assets[path]['group'];triangles=None;error=None
         if category!='Terrain':
             try:triangles=sum(len(section['faces']) for section in native_mesh(path)['sections'])
             except Exception as exc:error=str(exc)
         rows.append(dict(asset=path,name=assets[path]['name'],category=category,count=count,
-            build_representation='native shared mesh' if path in supported else ('terrain paint' if category=='Terrain' else
+            build_representation=('unreadable mesh; build stops' if error else 'native shared mesh') if path in supported else ('terrain paint' if category=='Terrain' else
                 'unsupported foliage; build stops' if full_baseline and category in ('Trees','Grass','Bushes') else 'baked geometry'),
             source_triangles_per_instance=triangles,source_triangles_total=triangles*count if triangles is not None else None,
             inspection_error=error))

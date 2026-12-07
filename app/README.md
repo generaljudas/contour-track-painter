@@ -1,6 +1,6 @@
 # Contour: prepared-stage development notes
 
-For the portable 0.2 tester preview, begin with the repository README and `docs/getting-started.md`. The notes below describe the older prepared Ajo/Elatia environment. Those scenes and its full catalog are not shipped starter content. New imported tracks currently support Low boxthorn and High Grass 01. Use **Share & Combine** to exchange work from a common shared track; see `docs/collaboration.md`.
+For the portable 0.2 tester preview, begin with the repository README and `docs/getting-started.md`. The notes below describe the older prepared Ajo/Elatia environment. Those scenes are not shipped starter content. Imported tracks can use the installed mesh and ground-material catalog; additional assets require in-game checks. Use **Share & Combine** to exchange work from a common shared track; see `docs/collaboration.md`.
 
 **New Track** now starts an independent LiDAR project, including a short painting test mode. See [LiDAR alpha workflow and limits](LIDAR-ALPHA.md).
 

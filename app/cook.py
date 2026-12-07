@@ -93,14 +93,14 @@ def removal_specs(t,items,rot,origin):
             by_mat[part["material"]].append((p["id"],points))
     return by_mat
 
-def rewrite_cell(raw,t,adds,removes,paint,forward):
+def rewrite_cell(raw,t,adds,removes,paint,forward,ground_sections=None):
     pk=Package(raw);idx,head,parts,border,box,refs,tail=component(pk,forward)
     rot=np.asarray(t.fit["rotation"]);origin=np.asarray(t.fit["origin_ue_m"])
     old_names=[import_path(pk,i) for i in refs];known=dict(zip(old_names,refs))
     lo=box[:3]-box[3:6];hi=box[:3]+box[3:6];oldlo=lo.copy();oldhi=hi.copy()
     deletions=removal_specs(t,removes,rot,origin)
     need=sum(map(len,deletions.values()));found=0;hit_faces=0
-    new=[];matnames=[];ng=read(t.folder/"bare-forward.json")["ground_sections"] if forward else 0
+    new=[];matnames=[];ng=(ground_sections if ground_sections is not None else read(t.folder/"bare-forward.json")["ground_sections"]) if forward else 0
     for i,(sec,mat) in enumerate(zip(parts,old_names)):
         if paint and 0<i<ng:
             v,f,layout=arrays(sec);local=(v[f].mean(axis=1)/100-origin)@rot.T

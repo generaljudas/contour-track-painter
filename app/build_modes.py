@@ -30,7 +30,7 @@ def native_settings(stage):
                     experimental_green=True,experimental_extra_meshes=sorted(EXTRA_MESHES))
     return {}
 
-def build(doc,directory,progress):
+def build(doc,directory,progress,*,draft_name=None):
     from imported_track import is_imported
     if is_imported(doc['stage']):
         from new_stage_cook import build as new_build
@@ -46,7 +46,9 @@ def build(doc,directory,progress):
             if match:versions.append(int(match[1]))
         # A unique higher priority prevents another custom menu hiding this one.
         stem='pakchunk99-ContourMenuLidar'+doc['stage'][6:]+'_'+str(max(versions)+1)+'_P'
-        menu=build_menu(game(),None,directory,stem,t.level,t.info['name'],audit['timing_gates_m'])
+        title=draft_name or t.info['name']
+        menu=build_menu(game(),None,directory,stem,t.level,title,audit['timing_gates_m'])
+        audit['title']=title
         audit['menu']=menu
         audit['menu_tables_changed']=menu['menu_tables_changed']
         audit['menu_row_audit']=menu['row_audit']

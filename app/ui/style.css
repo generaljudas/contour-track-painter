@@ -34,6 +34,7 @@
 .navigation-speed{display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:14px;font-size:11px;white-space:nowrap}
 .navigation-speed input{width:90px;accent-color:#244f40}
 .navigation-speed output{width:30px;font-variant-numeric:tabular-nums}
+.stage-identity strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;line-height:20px}.stage-identity label{font-size:11px;color:var(--muted)}.stagebar .stage-identity select{font-size:11px;font-weight:400;color:var(--muted);max-width:80%;vertical-align:baseline}
 @media(max-width:1100px){.navigation-speed{gap:4px;margin-right:6px}.navigation-speed input{width:55px}}
 
 /* Required LiDAR import and route marking. */

@@ -17,7 +17,7 @@ The first importer accepts north-up, single-band, projected-metre ground-elevati
 
 Full marked routes require at least 80 measured metres. Quick tests require 98.288 horizontal metres: 40 m approach, 18.288 m paint area and 40 m runoff. Station limits are mapped to actual 3D road distance on slopes. The current terrain corridor extends approximately 16 m to either side of the centreline. It does not import an entire regional terrain tile as a surrounding world.
 
-The initial palette deliberately contains **Low boxthorn** and **High Grass 01**. These use the native rendering paths tested during the Ajo work. Density, randomness, scale and manual saving remain available. Other vegetation, props, terrain brush strokes and far-away scenery are excluded from new imported projects until their rendering paths are validated. Road texture extension remains supported.
+The asset library includes the installed mesh and ground-material catalog. **This ecosystem** filters it to assets referenced by the Wales world and cells plus the two previously tested plants. Additional assets and terrain strokes can be built, but require in-game validation; static instances do not automatically provide collision or animation. Far-away scenery remains unavailable for imported tracks. Road texture extension remains supported.
 
 ## Why Wales, and why one ground style?
 
@@ -46,7 +46,7 @@ This is integrated into the existing local authoring setup. It is not yet a self
 - `source.inspect {path}` returns projection/resolution/hash metadata and an elevation-preview data URL.
 - `stage.create {path,name,route_pixels,width_m,mode,lidar_confirmed:true}` creates the registry and derived road, returning `{stage,info}`. Route points are full-raster pixel centres. `mode` is `test` or `full`.
 - `stage.list`, `stage.geometry`, `project.get`, `project.paint`, `draft.create`, `workflow.start`, `workflow.status` and `workflow.install` operate on the new `lidar-…` identifier through the same API as existing stages.
-- `stage.info.available_assets` constrains the alpha palette; `test_window` constrains painting in test mode. Source input is read-only, and creation/building never installs.
+- `asset.ecosystem` lists catalog assets referenced by Wales and the tested imported plants; `test_window` constrains painting only for explicitly cropped imported tracks. Source input is read-only, and creation/building never installs.
 - `workflow.install` still requires the exact returned plan ID and ACR closed. New registration explicitly reports changed menu tables; repeated unchanged registration skips menu installation.
 
 Implementation: `lidar_import.py`, `imported_track.py`, `new_stage_cook.py`, `new_stage_menu.py`, `new_stage_install.py`; integration through project/build/workflow APIs and the native file picker. Existing Ajo and Switzerland build paths are retained.

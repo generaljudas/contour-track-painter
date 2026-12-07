@@ -32,6 +32,7 @@ METHODS={
  "project.summary":"Return saved edit counts and station coverage without the full document. Required stage.",
  "performance.inspect":"Read-only inventory of baseline scenery, painted assets, and native versus baked build paths. Required stage, or project for a fixed snapshot. Counts are not measured FPS.",
  "asset.search":"Search local assets by query, group, featured, offset and limit.",
+ "asset.ecosystem":"List asset paths referenced by the installed Wales stage and the tested imported palette.",
  "project.get":"Return the current saved project and its revision. Required stage.",
  "project.validate":"Validate a project without saving. Required project.",
  "project.patch":"Atomically add placements or remove IDs. Required stage and expected_revision. Optional add, remove, delete_added, road_texture_width_m (0-12 metres per side, null restores current appearance).",
@@ -41,6 +42,9 @@ METHODS={
  "draft.list":"List named saved drafts. Required stage. Optional limit.",
  "draft.get":"Read an immutable draft. Required stage, id.",
  "draft.rename":"Rename a draft without changing its painting. Required stage, id, name.",
+ "draft.trash":"Move a draft to recoverable deleted drafts. Required stage, id.",
+ "draft.trashed":"List recoverable deleted drafts. Required stage.",
+ "draft.untrash":"Restore a deleted draft. Required stage, id.",
  "draft.restore":"Open a saved draft, preserving current painting as a recovery draft. Required stage, id, expected_revision.",
  "workflow.start":"Build one immutable draft and prepare its installation plan. Required stage, draft_id. Does not install.",
  "workflow.status":"Read durable build/install status and exact plan. Required id.",
@@ -97,8 +101,6 @@ def paint(params):
     snap=get(params["stage"])
     if snap["revision"]!=params["expected_revision"]:raise ValueError("REVISION_CONFLICT: read the project again.")
     doc=snap["project"];asset=catalog()[params["asset"]];t=track(params["stage"])
-    if t.info.get('available_assets') and params['asset'] not in t.info['available_assets']:
-        raise ValueError('Choose an asset from the supported LiDAR alpha palette.')
     pts=params["points"];radius=float(params.get("radius",9));density=float(params.get("density",6))
     randomness=float(params.get("randomness",.65));scale=float(params.get("scale",1))
     if not 0<radius<=45 or not 0<=density<=100 or not 0<=randomness<=1 or not .05<=scale<=10:
@@ -201,6 +203,9 @@ def dispatch(method,p=None):
         return {"stage":p["stage"],"revision":snap["revision"],"added":len(doc["added"]),
             "removed":len(doc["removed"]),"assets":dict(Counter(x["asset"] for x in doc["added"])),
             "station_range_m":[min(stations),max(stations)] if stations else None}
+    if method=="asset.ecosystem":
+        from ecosystem import wales_assets
+        return {'assets':list(wales_assets()),'basis':'Wales stage references and the tested imported palette'}
     if method=="asset.search":
         query=p.get("query","").lower();group=p.get("group");limit=min(200,max(1,int(p.get("limit",30))));offset=max(0,int(p.get("offset",0)))
         rows=[a for a in catalog().values() if (not query or query in (a["name"]+" "+a["path"]).lower()) and (not group or a["group"]==group) and (not p.get("featured") or a["featured"])]
@@ -215,6 +220,9 @@ def dispatch(method,p=None):
         if method=='draft.list':return drafts.listing(p['stage'],p.get('limit',50))
         if method=='draft.get':return drafts.get(p['stage'],p['id'])
         if method=='draft.rename':return drafts.rename(p['stage'],p['id'],p['name'])
+        if method=='draft.trash':return drafts.trash(p['stage'],p['id'])
+        if method=='draft.trashed':return drafts.trashed(p['stage'])
+        if method=='draft.untrash':return drafts.untrash(p['stage'],p['id'])
         if method=='draft.restore':return drafts.restore(p['stage'],p['id'],p['expected_revision'])
     if method.startswith('workflow.'):
         import workflow

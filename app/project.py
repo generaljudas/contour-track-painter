@@ -179,8 +179,6 @@ def validate(doc):
     if len(set(remove))!=len(remove) or any(i not in t.instances for i in remove):raise ValueError("Unknown or duplicate baseline IDs.")
     ids=set()
     for p in add:
-        if is_imported(t.key) and p.get('asset') not in t.info['available_assets']:
-            raise ValueError('This asset is not supported by the LiDAR alpha palette.')
         if p["asset"] not in catalog() or not isinstance(p["id"],str) or not 1<=len(p["id"])<=100 or p["id"] in ids or p["id"] in t.instances:
             raise ValueError("Invalid asset or duplicate placement.")
         ids.add(p["id"])

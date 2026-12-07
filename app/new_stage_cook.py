@@ -78,13 +78,8 @@ def _inputs(doc, track):
         raise ValueError('The LiDAR route needs at least 80 measured metres for safe approach and finish gameplay. The painting window can be 20 yards.')
     if doc.get('removed') or getattr(track, 'instances', {}):
         raise ValueError('Imported LiDAR worlds must start without original scenery objects.')
-    unsupported = sorted({p['asset'] for p in doc.get('added', [])} - SUPPORTED_MESHES)
-    if unsupported:
-        raise ValueError('This LiDAR alpha supports Low boxthorn and High Grass 01 only. Unsupported assets: '+', '.join(unsupported))
     if doc.get('far_away'):
         raise ValueError('Far away scenery is not yet validated for imported LiDAR worlds.')
-    if doc.get('terrain_paint'):
-        raise ValueError('Terrain painting is not yet validated for imported LiDAR worlds.')
     from road_appearance import validate_width
     validate_width(doc.get('road_texture_width_m'))
     return _window(doc, length, getattr(track, 'metadata', {}).get('test_window'))
@@ -204,9 +199,8 @@ def build(doc, directory, progress):
     fs = game()
     directory = _safe_directory(directory, fs)
     scene = scene_export(doc)
-    if scene.get('terrain_paint'):
-        raise ValueError('Terrain painting is not yet validated for imported LiDAR worlds.')
-    all_ids = {p['id'] for p in doc.get('added', [])}
+    terrain_marks = scene.get('terrain_paint', [])
+    all_ids = {p['id'] for p in doc.get('added', [])} - {p['id'] for p in terrain_marks}
     plants = list(scene['instances'])
     if len(all_ids) != len(plants) or {p['id'] for p in plants} != all_ids:
         raise ValueError('The frozen painting contains missing or duplicate instance IDs.')
@@ -236,8 +230,6 @@ def build(doc, directory, progress):
     tiles = defaultdict(list)
     for plant in plants:
         mesh = scene['assets'][plant['mesh']]['path']
-        if mesh not in SUPPORTED_MESHES:
-            raise ValueError('An unsupported asset entered the native painting path: '+mesh)
         world = np.asarray(plant['position']) + origin
         tiles[(mesh, *(math.floor(v/50) for v in world[:2]))].append(plant)
     batches = list(compact_batches(tiles, fit))
@@ -246,7 +238,10 @@ def build(doc, directory, progress):
     for i, (mesh, batch) in enumerate(batches):
         if i % 25 == 0:
             progress(f'Encoding compact vegetation groups: {i+1} of {len(batches)}.')
-        raw, record = encode(batch, fit, track.level, i, mesh_path=mesh)
+        try:
+            raw, record = encode(batch, fit, track.level, i, mesh_path=mesh)
+        except (ValueError, KeyError, NotImplementedError) as exc:
+            raise ValueError('Cannot build this asset: '+mesh+'. Your saved draft is safe. '+str(exc)) from exc
         record['mesh'] = mesh
         record['placement_ids'] = [p['id'] for p in batch]
         records.append(record)
@@ -279,9 +274,18 @@ def build(doc, directory, progress):
     main_index = base.files[main_path]
     outputs.append((main_path, main, base_header.entries[main_pid].shader_maps, base.chunk_ids[main_index][8:]))
     width_checks = []
-    if doc.get('road_texture_width_m') is not None:
+    terrain_faces = 0
+    if doc.get('road_texture_width_m') is not None or terrain_marks:
         forward_path = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
-        forward, width_checks = _appearance(base.read(forward_path), track, doc['road_texture_width_m'])
+        forward = base.read(forward_path)
+        if doc.get('road_texture_width_m') is not None:
+            forward, width_checks = _appearance(forward, track, doc['road_texture_width_m'])
+        if terrain_marks:
+            from cook import component, rewrite_cell
+            ground_sections = len(component(Package(forward), True)[2])
+            forward, _, terrain_faces = rewrite_cell(forward, track, {}, [], terrain_marks, True,
+                                                ground_sections=ground_sections)
+            width_checks.append({'painted_terrain_faces':terrain_faces})
         pid = headers.package_id(Package(forward).name)
         index = base.files[forward_path]
         outputs.append((forward_path, forward, base_header.entries[pid].shader_maps, base.chunk_ids[index][8:]))
@@ -319,7 +323,7 @@ def build(doc, directory, progress):
     return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision,
                 project_sha256=fingerprint(doc), game_build=fs.build,
                 representation='lidar-world-native-hism', changes=len(doc.get('added', [])),
-                terrain_faces=0, painted_instances=len(plants), saved_painted_instances=len(all_ids),
+                terrain_faces=terrain_faces, painted_instances=len(plants), saved_painted_instances=len(all_ids),
                 native_instances=len(plants), native_cells=len(records), records=records,
                 compact_cells=True, baked_additions=0, baseline_total_instances=0,
                 baseline_native_instances=0, baseline_baked_instances_remaining=0,

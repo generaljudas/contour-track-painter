@@ -74,7 +74,7 @@ def worker(identity,phase):
             draft=draft_get(record['stage'],record['draft_id']);tmp.mkdir()
             emit(identity,status='building',message='Building the saved draft. You can keep painting.')
             from build_modes import build
-            audit=build(draft['project'],tmp,lambda message:emit(identity,message=message))
+            audit=build(draft['project'],tmp,lambda message:emit(identity,message=message),draft_name=record['draft_name'])
             (tmp/'audit.json').write_bytes(packed(audit));(tmp/'project.trackpaint.json').write_bytes(packed(draft['project']))
             tmp.rename(dest)
             emit(identity,folder=str(dest),message='Verifying the installation plan.')

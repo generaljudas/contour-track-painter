@@ -2,7 +2,7 @@
 
 **Bring a LiDAR ground scan, mark a road, and paint a rally track around it.** Contour helps ACR owners shape a track's surroundings and test their changes in Assetto Corsa Rally.
 
-**Status: Windows tester preview (0.2.0-preview.6).** The portable package includes the authoring engine, Python, Node and image/scientific dependencies. First-run setup finds your Steam ACR installation and keeps projects in a separate workspace. No ChatGPT, Python installation, Git or development checkout is needed to use the package. An independent clean-PC test remains pending; this is not yet a public stable release.
+**Status: Windows tester preview (0.2.0-preview.11).** The portable package includes the authoring engine, Python, Node and image/scientific dependencies. First-run setup finds your Steam ACR installation and keeps projects in a separate workspace. No ChatGPT, Python installation, Git or development checkout is needed to use the package. An independent clean-PC test remains pending; this is not yet a public stable release.
 
 **To start:** extract the complete preview ZIP, open **Contour.exe**, confirm the game and workspace folders, then choose **New Track → Try the included sample**. You can also import your own ground scan or choose **Share & Combine**. Microsoft Edge WebView2 Runtime is required; Contour offers Microsoft's official download if it is missing. [Setup and first track](docs/getting-started.md)
 
@@ -27,7 +27,7 @@ This is file-based collaboration. Live editing, multiplayer and online leaderboa
 - **Windows x64**, .NET Framework 4.8, WebView2 Runtime and **Steam ACR build 26756580**. Downloads are unsigned tester builds.
 - **North-up, single-band, projected-metre LiDAR ground GeoTIFFs.** LAS/LAZ need conversion first; you mark the road.
 - The included Gold Hill Road sample uses approximately 110 m of real road; the whole section is available for painting. A tester said it looked good and loaded quickly; it still builds a roughly 273 MB donor world and load time has not been measured. [Sample data and credits](app/sample-data/README.md)
-- Imported tracks support **Low boxthorn and High Grass 01**, with Elatia gravel/ground materials and a Wales gameplay template. Trees, fences, spectators and broader environments need further support and validation.
+- Imported tracks use Wales gameplay with Elatia gravel/ground. The asset library offers **This ecosystem**, drawn from assets referenced by the Wales stage plus the two tested plants, and **All installed** for the wider catalog. Newly enabled meshes and materials require in-game verification; meshes are visual instances and do not automatically add collision or animated behavior. Snow and other environmental systems remain unfinished.
 - A diagnostic collision fix reached the service park with the blended test track; grass appeared, but the chosen ground was too steep to drive along. A fresh source cook matched the tested collision payload. A suitable route and the packaged build still need a complete driving test.
 - Multi-file collaboration passed an isolated packaged-app test; an independent community pilot and clean Windows setup test remain.
 

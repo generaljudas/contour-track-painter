@@ -17,8 +17,7 @@ class ImportedCookTests(unittest.TestCase):
                                folder=folder)
 
     def test_alpha_rejects_unvalidated_rendering_before_building_ground(self):
-        cases = [({'added':[{'asset':'/Game/Foliage/GroundCover/Greece/FieldGrass/SM_FieldGrass_01'}]}, 'Low boxthorn'),
-                 ({'far_away':{'preset':'mountains'}}, 'Far away'),
+        cases = [({'far_away':{'preset':'mountains'}}, 'Far away'),
                  ({'removed':['stock-object']}, 'original scenery'),
                  ({'road_texture_width_m':float('nan')}, 'texture extension')]
         for doc, message in cases:

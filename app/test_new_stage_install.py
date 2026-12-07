@@ -15,6 +15,21 @@ def sha(data):
 
 
 class InstallTests(unittest.TestCase):
+    def test_quick_drive_descriptor_uses_installed_menu_and_draft_title(self):
+        import os
+        menu='pakchunk99-ContourMenuLidar0123456789ab_97_P.utoc'
+        raw=b'menu';(self.mods/menu).write_bytes(raw)
+        plan={'stage':self.key,'title':'taking the reigns','build':'test-build',
+              'level':'ContourLidar0123456789ab','container_roles':{Path(menu).stem:'menu'},
+              'actions':{'install':{menu:{'bytes':len(raw),'sha256':sha(raw)}}},'retain':{}}
+        with patch.dict(os.environ,{'LOCALAPPDATA':str(self.root/'appdata')}):
+            install._quick_drive_descriptor(plan,self.mods,self.data)
+        descriptor=json.loads((self.root/'appdata'/'CreatorRallyQuickDrive'/'catalogs'/
+                               ('contour-'+self.key+'.json')).read_text())
+        self.assertEqual(descriptor['stages'][0]['name'],'taking the reigns (Forward)')
+        self.assertEqual(descriptor['stages'][0]['id'],'ContourLidar0123456789abFullForward')
+        self.assertEqual(descriptor['sha256'],sha(raw))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)

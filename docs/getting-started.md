@@ -1,6 +1,6 @@
 # Setup and first track
 
-Use the complete **Contour 0.2.0-preview.6 Windows ZIP** supplied for testing. A GitHub source ZIP is not the application package.
+Use the complete **Contour 0.2.0-preview.11 Windows ZIP** supplied for testing. A GitHub source ZIP is not the application package.
 
 ## First run
 
@@ -18,9 +18,9 @@ Open **Open setup.cmd** beside Contour.exe to change folders. To update, extract
 1. Choose **New Track → Try the included sample** to begin with Gold Hill Road, or open a teammate's file through [Share & Combine](collaboration.md).
 2. To make your own track instead, select a north-up, single-band LiDAR-derived ground GeoTIFF in projected metre coordinates and elevation units. Preserve its source terms and credits. LAS/LAZ need conversion first.
 3. For your own track, mark the road on the elevation preview and choose physical width. Select **Quick test patch** or **Full marked route**. The app samples the ground; you identify the road.
-4. Paint **Low boxthorn** or **High Grass 01**. Adjust radius, density, randomness and scale. Navigate with WASD and its speed control. Undo/redo requires no build.
+4. Use **This ecosystem** for assets referenced by the Wales stage, or **All installed** to browse the larger catalog. Paint with your chosen asset; adjust radius, density, randomness and scale. Navigate with WASD. Additional meshes and materials require in-game checks; painted meshes do not automatically gain collision or animation.
 5. Choose **Save Draft / Ctrl+S**, enter a name, and select **Save named draft**. In **Drafts** you can also rename an existing draft without changing its painting. Saving is manual. Closing or switching with unsaved changes warns before discard. A build freezes a checkpoint and lets you name it.
-6. Open **Build & Install**. Review the saved draft, destination and proposed file changes. Close ACR and approve the exact plan through **Install this draft**. Approval does not carry over to a changed plan.
+6. Open **Build & Install**. The current draft and any earlier built or installed draft are identified separately. Choose **Build current draft** to build the saved version you are viewing, or save and build if you have unsaved changes. Review the resulting draft, destination and proposed files. Close ACR and approve the exact plan through **Install this draft**. Approval does not carry over to a changed plan.
 7. Test under offline Free Practice. Inspect contact, timing/finish/reset, materials, vegetation interaction, lighting, streaming and FPS. Restore through the managed installer when needed.
 
 The included sample uses a short measured section of Gold Hill Road, Colorado. Its entire length is available for painting. [Data sources and attribution](../sample-data/README.md). The first build still uses a roughly 273 MB donor world. One local tester reported it looked good and loaded quickly; an independent PC test and measured load time remain open.
@@ -31,6 +31,8 @@ The included sample uses a short measured section of Gold Hill Road, Colorado. I
 - **Worker missing / cannot open:** extract the complete folder, including `runtime`, `engine`, `ui` and DLLs. Do not run the executable inside the ZIP or copy it alone.
 - **Build/install errors:** retain the workspace's `native-errors.log`, build report and reviewed plan. Do not delete unknown mods to force installation. Directory-linked game mods require explicit ownership/safety setup; they are not silently adopted.
 - **Physical versus visual width:** physical width is chosen at route creation. **Road texture width** extends appearance by up to 12 m per side; it does not widen driving geometry.
-- **Themes and assets:** Wales supplies the gameplay template and Elatia the gravel/ground appearance. Other themes and arbitrary scenery are future work.
+- **Themes and assets:** Wales supplies the gameplay template and Elatia the gravel/ground appearance. The ecosystem filter identifies direct references, not a guarantee that every asset behaves correctly when painted. Snow and other environmental systems remain unfinished.
 
 The package has been tested using isolated profiles and installation fixtures on the development PC. The imported world still needs a drive and an independent fresh-machine test. [Validation evidence](preview-0.2.md) · [Input limits](../app/LIDAR-ALPHA.md)
+
+Drafts can be renamed or moved to **Deleted drafts** from the Drafts window. Restore a deleted draft there at any time; deleting it does not change the painting on screen or an installed track.

@@ -1,5 +1,6 @@
 """Named, immutable painting checkpoints shared by the desktop and API."""
 import re
+import os
 import uuid
 from datetime import datetime, timezone
 from painter import DATA, packed, read, validate, write_atomic
@@ -54,6 +55,32 @@ def rename(stage, identity, name):
         entry = get(stage, identity)
         entry['name'] = name
         write_atomic(path(stage, identity), packed(entry))
+    return {k:v for k,v in entry.items() if k!='project'}
+
+def trash(stage, identity):
+    with locked(stage):
+        entry=get(stage, identity)
+        target=folder(stage)/'.trash'/path(stage, identity).name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():raise ValueError('A deleted draft with this ID already exists.')
+        os.rename(path(stage, identity), target)
+    return {k:v for k,v in entry.items() if k!='project'}
+
+def trashed(stage):
+    rows=[]
+    for file in (folder(stage)/'.trash').glob('*.json'):
+        entry=read(file);rows.append({k:v for k,v in entry.items() if k!='project'})
+    return sorted(rows,key=lambda r:r['created_at'],reverse=True)
+
+def untrash(stage, identity):
+    target=path(stage, identity)
+    source=folder(stage)/'.trash'/target.name
+    with locked(stage):
+        entry=read(source);validate(entry['project'])
+        if entry['stage']!=stage or entry['id']!=identity or fingerprint(entry['project'])!=entry['revision']:
+            raise ValueError('Draft integrity check failed.')
+        if target.exists():raise ValueError('This draft already exists.')
+        os.rename(source,target)
     return {k:v for k,v in entry.items() if k!='project'}
 
 def restore(stage,identity,expected):
