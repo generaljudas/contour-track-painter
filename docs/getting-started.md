@@ -15,6 +15,8 @@ Open **Open setup.cmd** beside Contour.exe to change folders. To update, extract
 
 ## Create and test a track
 
+**What the track selector shows:** the selector above the painting canvas lists paintable Contour projects in your chosen workspace. It does not scan ACR or Quick Drive for installed stages. An installed stage can only be edited when its matching Contour source project is also present. A portable `.contour.json` file carries the surveyed ground, road and painting baseline needed to open a shared project; use **Share & Combine → Export or open one draft → Open a draft file** to add one to your workspace. Opening a project does not install or change the game stage.
+
 1. Choose **New Track → Try the included sample** to begin with Gold Hill Road, or open a teammate's file through [Share & Combine](collaboration.md).
 2. To make your own track instead, select a north-up, single-band LiDAR-derived ground GeoTIFF in projected metre coordinates and elevation units. Preserve its source terms and credits. LAS/LAZ need conversion first.
 3. For your own track, mark the road on the elevation preview and choose physical width. Select **Quick test patch** or **Full marked route**. The app samples the ground; you identify the road.
@@ -24,6 +26,8 @@ Open **Open setup.cmd** beside Contour.exe to change folders. To update, extract
 7. Test under offline Free Practice. Inspect contact, timing/finish/reset, materials, vegetation interaction, lighting, streaming and FPS. Restore through the managed installer when needed.
 
 The included sample uses a short measured section of Gold Hill Road, Colorado. Its entire length is available for painting. [Data sources and attribution](../sample-data/README.md). The first build still uses a roughly 273 MB donor world. One local tester reported it looked good and loaded quickly; an independent PC test and measured load time remain open.
+
+Finding a good route and preparing its LiDAR ground is a separate, unfinished part of the product. The current process and the proposed starter-road library are described in [Starting from a rally road](starter-road-workflow.md).
 
 ## Limits and troubleshooting
 
