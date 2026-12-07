@@ -2,7 +2,8 @@ import {navigationDelta} from "./navigation.js";
 import {Survey,View,ink,tint} from "./map.js";
 import {CollaborationUI} from "./collaboration_ui.js";
 import {WorkflowUI} from "./workflow_ui.js";
-let workUI;
+import {singlePlacement} from "./placement.js";
+let workUI,lastEditTool="paint";
 const $=id=>document.getElementById(id), view=new View($("map")),ctx={assets:new Map(),tool:"paint",radius:9,base:true,edits:true,contour:true,removed:new Set(),cursor:null};
 const settings={radius:9,density:6,randomness:65,size:100},groups=Object.keys(ink);
 let savedRevision,chosen,doc,stage,gesture,space=false,history=[],future=[],serial=0,saveChain=Promise.resolve(),loadToken=0,loading=false,limit=36,raf=0,brushCount=0,pendingChanges=false,buildJob;
@@ -10,9 +11,9 @@ const note=t=>{$("status").textContent=t};
 async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok){let t=await r.text();try{t=JSON.parse(t).error}catch{}throw Error(t)}return r}
 const json=async(u,d)=>(await api(u,d)).json();
 async function rpc(method,params){const result=await json('/api/v1/rpc',{jsonrpc:'2.0',id:crypto.randomUUID(),method,params});if(result.error)throw Error(result.error.message);return result.result;}
-async function checkpoint(name){
+async function checkpoint(name,replaceDraft){
  if(gesture)finish(null,false);const copy=clone(doc),version=serial;
- const task=saveChain.catch(()=>{}).then(()=>rpc('draft.create',{project:copy,expected_revision:savedRevision,name})).then(result=>{savedRevision=result.revision;return result;});
+ const task=saveChain.catch(()=>{}).then(()=>rpc(replaceDraft?'draft.replace':'draft.create',replaceDraft?{project:copy,expected_revision:savedRevision,id:replaceDraft.id,expected_draft_revision:replaceDraft.revision}:{project:copy,expected_revision:savedRevision,name})).then(result=>{savedRevision=result.revision;return result;});
  saveChain=task;
  try{const result=await task;if(serial===version&&doc.stage===copy.stage){pendingChanges=false;$('saveStatus').textContent='Draft saved';}return result;}
  catch(e){$('saveStatus').textContent='Draft save failed';throw e;}
@@ -149,17 +150,16 @@ function library(){
  if(!list.length){let b=document.createElement("button");b.className="more";b.textContent=collection==='ecosystem'&&!ecosystemAssets?'Finding Wales assets…':kit?"Search all installed assets":"No matching assets";b.onclick=()=>{$("collection").value="local";library()};frag.append(b)}
  $("assetList").replaceChildren(frag)
 }
-const presets=new Map();
-function pick(a){if(chosen)presets.set(chosen.path,{...settings});chosen=a;Object.assign(settings,presets.get(a.path)||{radius:a.group==="Terrain"?9:a.group==="Fences"?2:9,density:a.group==="Terrain"?100:a.group==="Fences"?5:6,randomness:a.group==="Fences"?0:65,size:100});
+function pick(a){chosen=a;
  $("bigIcon").replaceChildren(...assetArt(a).children);$("bigIcon").title="Open textured asset preview";$("bigIcon").onclick=()=>openPreview(a);$("assetName").textContent=a.name;$("assetGroup").textContent=a.group.toUpperCase();$("assetPath").textContent=a.source;$("assetPath").title=a.path;controls();library();redraw(false)}
 function controls(){
- let fence=chosen.group==="Fences",ground=chosen.group==="Terrain";$("brushType").textContent=ctx.tool==="erase"?"Eraser":fence?"Fence line":ground?"Material":"Scatter";
- let fields=[["radius","Radius",1,45,1," m"],["density",fence?"Fence density":ground?"Coverage":"Density",0,fence?12:ground?100:45,1,fence?" / 10 m":ground?"%":" / 100 m²"],["randomness","Randomness",0,100,1,"%"],["size","Object scale",20,250,5,"%"]];
+ let fence=chosen.group==="Fences",ground=chosen.group==="Terrain";$("brushType").textContent=ctx.tool==="erase"?"Eraser":singlePlacement(settings,ctx.tool)?"Single placement":fence?"Fence line":ground?"Material":"Scatter";
+ let fields=[["radius","Radius",1,45,1," m"],["density",fence?"Fence density":ground?"Coverage":"Density",0,100,1,fence?" / 10 m":ground?"%":" / 100 m²"],["randomness","Randomness",0,100,1,"%"],["size","Object scale",20,250,5,"%"]];
  if(ground)fields.pop();if(ctx.tool==="erase")fields=fields.slice(0,1);
- $("controls").replaceChildren();for(let [key,label,min,max,step,unit] of fields){let l=document.createElement("label");l.className="control";let row=document.createElement("div"),name=document.createElement("span"),out=document.createElement("output"),inp=document.createElement("input");name.textContent=label;inp.type="range";Object.assign(inp,{min,max,step,value:settings[key]});inp.id="ctl-"+key;inp.setAttribute("aria-label",label);out.textContent=inp.value+unit;inp.oninput=()=>{settings[key]=+inp.value;out.textContent=inp.value+unit;ctx.radius=settings.radius;redraw(false)};row.append(name,out);l.append(row,inp);$("controls").append(l)}ctx.radius=settings.radius;$("eraseLabel").hidden=ctx.tool!=="erase"
+ $("controls").replaceChildren();for(let [key,label,min,max,step,unit] of fields){let l=document.createElement("label");l.className="control";let row=document.createElement("div"),name=document.createElement("span"),out=document.createElement("output"),inp=document.createElement("input");name.textContent=label;inp.type="range";Object.assign(inp,{min,max,step,value:settings[key]});inp.id="ctl-"+key;inp.setAttribute("aria-label",label);out.textContent=inp.value+unit;inp.oninput=()=>{settings[key]=+inp.value;out.textContent=inp.value+unit;ctx.radius=settings.radius;$("brushType").textContent=ctx.tool==="erase"?"Eraser":singlePlacement(settings,ctx.tool)?"Single placement":fence?"Fence line":ground?"Material":"Scatter";redraw(false)};row.append(name,out);l.append(row,inp);$("controls").append(l)}ctx.radius=settings.radius;$("eraseLabel").hidden=ctx.tool!=="erase"
 }
-function tool(t){ctx.tool=t;for(const b of document.querySelectorAll("[data-tool]"))b.classList.toggle("on",b.dataset.tool===t);$("map").style.cursor=t==="pan"?"grab":"crosshair";controls();redraw(false)}
-function mode(m){stopNavigation();view.mode=m;ctx.cursor=null;$("planMode").classList.toggle("on",m==="plan");$("driverMode").classList.toggle("on",m==="driver");$("mapHint").textContent=m==="driver"?"Scrub route position for a driver-height schematic":"Drag to paint · Shift-click to stamp · Space-drag to pan";redraw()}
+function tool(t){if(t==="paint"||t==="erase")lastEditTool=t;ctx.tool=t;for(const b of document.querySelectorAll("[data-tool]"))b.classList.toggle("on",b.dataset.tool===t);$("map").style.cursor=t==="pan"?"grab":t==="dropper"?"copy":"crosshair";controls();redraw(false)}
+function mode(m){stopNavigation();view.mode=m;ctx.cursor=null;$("planMode").classList.toggle("on",m==="plan");$("driverMode").classList.toggle("on",m==="driver");$("mapHint").textContent=m==="driver"?"Scrub route position for a driver-height schematic":"Drag to paint · Radius 1 + density 1: click to place one · Space-drag to pan";redraw()}
 function jump(v){view.jump(+v);$("station").value=v;$("stationValue").textContent=(v/1000).toFixed(2)+" km";redraw()}
 async function load(key,imported=null){
  if(loading)return;stopNavigation();loading=true;const token=++loadToken;
@@ -203,12 +203,27 @@ function strokeMove(x,y){
  gesture.next=dist-len;gesture.last=[x,y];redraw()
 }
 const canvas=$("map");
+function sampleAsset(xy){
+ if(view.mode!=="plan"){note("Switch to Plan view to sample scenery.");return}
+ let best=null,score=Infinity;
+ const consider=(path,x,y,scale=1,painted=false)=>{const asset=ctx.assets.get(path);if(!asset)return;
+  const [px,py]=view.pixel(x,y),distance=Math.hypot(px-xy[0],py-xy[1]);
+  const reach=Math.max(10,Math.min(30,radiusFor(asset)*scale*view.z));
+  if(distance>reach)return;
+  const candidate=distance/reach-(painted?.05:0);
+  if(candidate<score){score=candidate;best=asset}
+ };
+ if(ctx.edits)for(const item of doc.added)consider(item.asset,item.x,item.y,item.scale,true);
+ if(ctx.base)for(const item of stage.plants)if(!ctx.removed.has(item[0]))consider(item[1],item[2],item[3]);
+ if(!best){note("No visible asset under the dropper. Click nearer its center.");return}
+ pick(best);tool(lastEditTool);note("Selected "+best.name+" for "+(lastEditTool==="erase"?"erasing.":"painting."));
+}
 function coords(e){let r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 canvas.onpointerdown=e=>{
  if(!doc||loading||gesture)return;if(e.button!==0&&e.button!==1&&e.button!==2)return;canvas.focus();canvas.setPointerCapture(e.pointerId);
- let xy=coords(e),pan=ctx.tool==="pan"||space||e.button!==0;if(view.mode==="driver"){gesture={pan:true,driver:true,last:xy};return}
+ let xy=coords(e),pan=ctx.tool==="pan"||space||e.button!==0;if(ctx.tool==="dropper"&&!pan){sampleAsset(xy);canvas.releasePointerCapture(e.pointerId);return}if(view.mode==="driver"){gesture={pan:true,driver:true,last:xy};return}
  if(pan){gesture={pan:true,last:xy};return}
- const before=snapshot();gesture={id:"paint-"+crypto.randomUUID(),seq:0,seed:((Number($("seed").value)||0)^Math.imul(doc.added.length,7919)),occupied:new Set(doc.added.filter(p=>p.asset===chosen.path).map(p=>[Math.round(p.x*50),Math.round(p.y*50),Math.round(p.angle*100)].join(","))),cells:new Set(),count:0,before,fences:0};if(e.shiftKey&&ctx.tool==="paint"){let [x,y]=view.world(...xy);add(x,y,0,settings.size/100,settings.radius);gesture.single=true;redraw()}else if(!gesture.single)strokeMove(...view.world(...xy))
+ const before=snapshot();gesture={id:"paint-"+crypto.randomUUID(),seq:0,seed:((Number($("seed").value)||0)^Math.imul(doc.added.length,7919)),occupied:new Set(doc.added.filter(p=>p.asset===chosen.path).map(p=>[Math.round(p.x*50),Math.round(p.y*50),Math.round(p.angle*100)].join(","))),cells:new Set(),count:0,before,fences:0};if(ctx.tool==="paint"&&(e.shiftKey||singlePlacement(settings,ctx.tool))){let [x,y]=view.world(...xy);add(x,y,0,settings.size/100,settings.radius);gesture.single=true;redraw()}else if(!gesture.single)strokeMove(...view.world(...xy))
 };
 canvas.onpointermove=e=>{let xy=coords(e);ctx.cursor=xy;if(!gesture){redraw(false);return}if(gesture.pan){let [a,b]=gesture.last;if(gesture.driver)jump(Math.min(stage.length,Math.max(0,view.station+(xy[0]-a)*.65)));else{view.x-=(xy[0]-a)/view.z;view.y+=(xy[1]-b)/view.z}gesture.last=xy;redraw()}else if(!gesture.single)strokeMove(...view.world(...xy))};
 function finish(e,cancel=false){if(!gesture)return;let g=gesture;if(!g.pan){if(cancel){Object.assign(doc,g.before);refresh()}else{if(!g.single&&chosen.group==="Fences"&&ctx.tool==="paint"&&!g.fences&&settings.density&&g.last)fencePoint(...g.last,0);
@@ -221,7 +236,7 @@ $("stage").onchange=e=>load(e.target.value).catch(()=>{});$("planMode").onclick=
 for(let [id,key] of [["showPlants","base"],["showEdits","edits"],["showContour","contour"]])$(id).onchange=e=>{ctx[key]=e.target.checked;redraw()};
 for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>tool(b.dataset.tool);
 for(let id of ["search","group","collection"])$(id).oninput=()=>{limit=36;$("assetList").scrollTop=0;library()};
-document.onkeydown=e=>{const k=e.key.toLowerCase();if($('newTrackDialog').open)return;if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();if($('draftDialog').open)workUI.saveDraft($('draftName').value).catch(e=>note(e.message));else if(!$('buildDialog').open)workUI.openDrafts();return;}if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(k===' '){space=true;e.preventDefault();}if(k==='b')tool('paint');if(k==='e')tool('erase');if(k==='h')tool('pan');if(k==='escape'&&gesture)finish(null,true);};
+document.onkeydown=e=>{const k=e.key.toLowerCase();if($('newTrackDialog').open)return;if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();if($('draftDialog').open)workUI.saveDraft($('draftName').value).catch(e=>note(e.message));else if(!$('buildDialog').open)workUI.openDrafts();return;}if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(k===' '){space=true;e.preventDefault();}if(k==='b')tool('paint');if(k==='e')tool('erase');if(k==='h')tool('pan');if(k==='i')tool('dropper');if(k==='escape'&&gesture)finish(null,true);};
 document.onkeyup=e=>{if(e.code==="Space")space=false};window.onblur=()=>{stopNavigation();space=false;if(gesture)finish(null,true)};window.onbeforeunload=e=>{if(pendingChanges){e.preventDefault();e.returnValue=""}};
 $("projectMenu").onclick=e=>{e.stopPropagation();$("menu").hidden=!$("menu").hidden;$("projectMenu").setAttribute("aria-expanded",String(!$("menu").hidden))};document.addEventListener("click",()=>{$("menu").hidden=true;$("projectMenu").setAttribute("aria-expanded","false")});
 $("save").onclick=()=>workUI.openDrafts();$("download").onclick=()=>download(doc.stage+".trackpaint.json",JSON.stringify(doc));$("open").onclick=()=>$("file").click();$("file").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());await json("/api/validate",d);await load(d.stage,d);note("Opened "+f.name)}catch(e){note(e.message)}finally{$("file").value=""}};

@@ -34,6 +34,34 @@ def tearDownModule():
     fixture.cleanup()
 
 class DraftTests(unittest.TestCase):
+    def test_update_named_draft_keeps_previous_version_recoverable(self):
+        a=blank('elatia');a['added']=[dict(id='update-1',asset='/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03',x=0,y=0,angle=0,scale=1,radius=1)]
+        first=create(a,get('elatia')['revision'],'Trees')
+        b=copy.deepcopy(a);b['added'].append(dict(a['added'][0],id='update-2',x=2))
+        with patch('workflow.listing',return_value=[{'draft_id':first['draft']['id'],'status':'building'}]):
+            with self.assertRaisesRegex(ValueError,'build in progress'):
+                drafts.replace(b,first['revision'],first['draft']['id'],first['draft']['revision'])
+        self.assertEqual(get_draft('elatia',first['draft']['id'])['project'],a)
+        updated=drafts.replace(b,first['revision'],first['draft']['id'],first['draft']['revision'])
+        self.assertEqual(updated['draft']['name'],'Trees')
+        self.assertEqual(get_draft('elatia',first['draft']['id'])['project'],b)
+        self.assertEqual(get('elatia')['project'],b)
+        archived=next(d for d in drafts.trashed('elatia') if d['id']==updated['recovery_id'])
+        self.assertEqual(archived['revision'],first['revision'])
+        self.assertEqual(len([d for d in listing('elatia') if d['name']=='Trees']),1)
+        with self.assertRaisesRegex(ValueError,'REVISION_CONFLICT'):
+            drafts.replace(a,first['revision'],first['draft']['id'],first['revision'])
+
+    def test_overwrite_other_named_draft_uses_current_painting(self):
+        a=blank('elatia');first=create(a,get('elatia')['revision'],'Older version')
+        b=copy.deepcopy(a);b['added']=[dict(id='other-1',asset='/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03',x=1,y=1,angle=0,scale=1,radius=1)]
+        later=create(b,first['revision'],'Current version')
+        result=drafts.replace(b,later['revision'],first['draft']['id'],first['draft']['revision'])
+        self.assertEqual(result['draft']['name'],'Older version')
+        self.assertEqual(get_draft('elatia',first['draft']['id'])['project'],b)
+        self.assertEqual(get('elatia')['project'],b)
+
+
     def test_z_delete_and_restore_preserves_current_painting(self):
         doc=blank('elatia');saved=create(doc,get('elatia')['revision'],'Recoverable draft')
         identity=saved['draft']['id'];before=get('elatia')
@@ -46,6 +74,7 @@ class DraftTests(unittest.TestCase):
         self.assertFalse(any(d['id']==identity for d in drafts.trashed('elatia')))
 
     def test_immutable_checkpoint_conflicts_and_recovery(self):
+        starting_drafts=len(listing('elatia'))
         a=blank('elatia');a['added']=[dict(id='test-1',asset='/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03',x=0,y=0,angle=0,scale=1,radius=9)]
         first=create(a,get('elatia')['revision'],'Foreground — é draft')
         renamed=drafts.rename('elatia',first['draft']['id'],'Trees by the bend')
@@ -62,7 +91,7 @@ class DraftTests(unittest.TestCase):
         opened=restore('elatia',first['draft']['id'],second['revision'])
         self.assertEqual(get('elatia')['project'],a)
         self.assertEqual(get_draft('elatia',opened['recovery']['id'])['project'],b)
-        self.assertEqual(len(listing('elatia')),2)
+        self.assertEqual(len(listing('elatia')),starting_drafts+2)
 
 class InstallTests(unittest.TestCase):
     def test_replacement_rollback_and_wrong_approval(self):

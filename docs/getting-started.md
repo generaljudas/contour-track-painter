@@ -1,6 +1,6 @@
 # Setup and first track
 
-Use the complete **Contour 0.2.0-preview.11 Windows ZIP** supplied for testing. A GitHub source ZIP is not the application package.
+Use the complete **Contour 0.2.0-preview.14 Windows ZIP** supplied for testing. A GitHub source ZIP is not the application package.
 
 ## First run
 
@@ -36,3 +36,9 @@ The included sample uses a short measured section of Gold Hill Road, Colorado. I
 The package has been tested using isolated profiles and installation fixtures on the development PC. The imported world still needs a drive and an independent fresh-machine test. [Validation evidence](preview-0.2.md) · [Input limits](../app/LIDAR-ALPHA.md)
 
 Drafts can be renamed or moved to **Deleted drafts** from the Drafts window. Restore a deleted draft there at any time; deleting it does not change the painting on screen or an installed track.
+
+For precise placement, set **Radius** to 1 m and **Density** (or the selected asset’s density/coverage) to 1, then click once on surveyed ground to place one asset at the cursor. Each click makes one placement; Shift-click also stamps one item at other brush settings.
+
+The placement sliders are shared across assets. Switching assets keeps the radius, density, randomness and scale you selected.
+
+Use the **Dropper** tool (I) in Plan view and click an existing or painted object to select its asset. Contour returns to your previous Paint or Erase tool. In **Drafts**, choose **Update current draft** or **Overwrite** on another saved draft; its earlier contents remain recoverable under Deleted drafts.

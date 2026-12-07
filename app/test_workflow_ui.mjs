@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const ids=['saveDraft','drafts','saveNamedDraft','draftName','build','keepPainting','workflowStatus','runBuild',
- 'installBuild','reveal','draftNotice','buildLog','draftDialog','buildDialog','buildDraftName','draftList',
+ 'installBuild','reveal','draftNotice','buildLog','draftDialog','buildDialog','buildDraftName','draftList','updateDraft',
  'buildInfo','buildHeadline','installReview','currentDraftName','deletedDraftList'];
 const elements=new Map(ids.map(id=>[id,{value:'',open:false,disabled:false,textContent:'',hidden:false,
  addEventListener(){},focus(){},showModal(){this.open=true},close(){this.open=false},replaceChildren(){}}]));
@@ -13,7 +13,7 @@ let state={doc:{stage:'lidar-test',added:[],removed:[]},name:'Sample',revision:'
 let calls=[];
 const named={id:'draft',stage:'lidar-test',name:'taking the reigns',revision:'new',painted:5};
 const ui=new WorkflowUI({current:()=>state,note(){},restore:async()=>{},
- checkpoint:async name=>{calls.push(['checkpoint',name]);return {draft:named}},
+ checkpoint:async (name,replace)=>{calls.push(['checkpoint',name,replace]);return {draft:named}},
  rpc:async (method,params)=>{calls.push([method,params]);if(method==='workflow.list')return [{id:'old',status:'installed',revision:'old',draft_name:'Earlier'}];if(method==='draft.list')return [named];if(method==='workflow.start')return {id:'newjob',status:'queued'};return {}}});
 ui.poll=()=>{};
 await ui.stageLoaded('lidar-test');
@@ -37,4 +37,8 @@ assert.equal(elements.get('currentDraftName').textContent,'No draft selected');
 storage.set('contour.currentDraft.lidar-test',JSON.stringify({id:named.id,revision:named.revision}));
 await ui.stageLoaded('lidar-test');
 assert.equal(elements.get('currentDraftName').textContent,'taking the reigns');
+ui.draftList=async()=>{};
+await ui.updateDraft();
+assert.equal(calls.at(-1)[0],'checkpoint');
+assert.equal(calls.at(-1)[2].id,named.id);
 console.log('Current draft, earlier installs and saved-draft builds are distinguished.');

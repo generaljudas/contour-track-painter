@@ -46,7 +46,7 @@ def start(stage,draft_id):
     from imported_track import is_imported
     if not is_imported(stage) and not draft['project']['added'] and not draft['project']['removed'] and not draft['project'].get('far_away') and draft['project'].get('road_texture_width_m') is None:raise ValueError('Paint an edit or change road appearance before building.')
     with locked('__workflows__'):
-        _idle();identity=uuid.uuid4().hex
+        _idle();draft=draft_get(stage,draft_id);identity=uuid.uuid4().hex
         emit(identity,id=identity,stage=stage,draft_id=draft_id,draft_name=draft['name'],
              revision=draft['revision'],painted=draft['painted'],removed=draft['removed'],
              created_at=time.time(),status='queued',message='Saved draft queued for building.')
@@ -72,6 +72,7 @@ def worker(identity,phase):
         tmp=parent/('.working-'+identity);dest=parent/(record['stage']+'-'+identity)
         try:
             draft=draft_get(record['stage'],record['draft_id']);tmp.mkdir()
+            if draft['revision']!=record['revision']:raise ValueError('The queued draft changed before the build. Start a new build from its current version.')
             emit(identity,status='building',message='Building the saved draft. You can keep painting.')
             from build_modes import build
             audit=build(draft['project'],tmp,lambda message:emit(identity,message=message),draft_name=record['draft_name'])

@@ -39,6 +39,7 @@ METHODS={
  "project.paint":"Generate a deterministic brush stroke. Required stage, asset, points, expected_revision. Optional radius, density, randomness, scale, seed, commit (default false).",
  "scene.export":"Return the complete builder scene. Supply stage or project.",
  "draft.create":"Save current painting and an immutable named draft. Required project, expected_revision. Optional name. Does not build or install.",
+ "draft.replace":"Update an existing named draft and archive its previous version for recovery. Required project, expected_revision, id, expected_draft_revision.",
  "draft.list":"List named saved drafts. Required stage. Optional limit.",
  "draft.get":"Read an immutable draft. Required stage, id.",
  "draft.rename":"Rename a draft without changing its painting. Required stage, id, name.",
@@ -217,6 +218,7 @@ def dispatch(method,p=None):
     if method.startswith('draft.'):
         import drafts
         if method=='draft.create':return drafts.create(p['project'],p['expected_revision'],p.get('name'))
+        if method=='draft.replace':return drafts.replace(p['project'],p['expected_revision'],p['id'],p['expected_draft_revision'])
         if method=='draft.list':return drafts.listing(p['stage'],p.get('limit',50))
         if method=='draft.get':return drafts.get(p['stage'],p['id'])
         if method=='draft.rename':return drafts.rename(p['stage'],p['id'],p['name'])

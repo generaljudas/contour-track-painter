@@ -35,6 +35,30 @@ def create(doc,expected,name=None):
         write_atomic(file,packed(doc))
     return dict(revision=meta['revision'],draft=meta)
 
+def replace(doc,expected,identity,expected_draft_revision):
+    """Update a named draft, keeping its previous contents recoverable."""
+    validate(doc)
+    from workflow import ACTIVE, listing as jobs
+    with locked('__workflows__'):
+        if any(j['draft_id']==identity and j['status'] in ACTIVE for j in jobs(stage=doc['stage'],limit=50)):
+            raise ValueError('This draft has a build in progress. Wait for it to finish.')
+        with locked(doc['stage']) as file:
+            old=current(doc['stage'])
+            if fingerprint(old)!=expected:raise ValueError('REVISION_CONFLICT: saved painting changed before updating the draft.')
+            entry=get(doc['stage'],identity)
+            if entry['revision']!=expected_draft_revision:
+                raise ValueError('REVISION_CONFLICT: the selected draft changed before it could be overwritten.')
+            prior=dict(entry,id=uuid.uuid4().hex,name='Previous version of '+entry['name'],
+                       created_at=datetime.now(timezone.utc).isoformat())
+            archive=folder(doc['stage'])/'.trash'/(prior['id']+'.json')
+            write_atomic(archive,packed(prior))
+            meta=dict(entry,id=identity,created_at=datetime.now(timezone.utc).isoformat(),
+                      revision=fingerprint(doc),painted=len(doc['added']),removed=len(doc['removed']),project=doc)
+            write_atomic(path(doc['stage'],identity),packed(meta))
+            if file.exists():write_atomic(file.with_suffix('.previous.json'),file.read_bytes())
+            write_atomic(file,packed(doc))
+    return dict(revision=meta['revision'],draft={k:v for k,v in meta.items() if k!='project'},recovery_id=prior['id'])
+
 def listing(stage,limit=50):
     rows=[]
     for file in folder(stage).glob('*.json'):

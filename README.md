@@ -2,7 +2,7 @@
 
 **Bring a LiDAR ground scan, mark a road, and paint a rally track around it.** Contour helps ACR owners shape a track's surroundings and test their changes in Assetto Corsa Rally.
 
-**Status: Windows tester preview (0.2.0-preview.11).** The portable package includes the authoring engine, Python, Node and image/scientific dependencies. First-run setup finds your Steam ACR installation and keeps projects in a separate workspace. No ChatGPT, Python installation, Git or development checkout is needed to use the package. An independent clean-PC test remains pending; this is not yet a public stable release.
+**Status: Windows tester preview (0.2.0-preview.14).** The portable package includes the authoring engine, Python, Node and image/scientific dependencies. First-run setup finds your Steam ACR installation and keeps projects in a separate workspace. No ChatGPT, Python installation, Git or development checkout is needed to use the package. An independent clean-PC test remains pending; this is not yet a public stable release.
 
 **To start:** extract the complete preview ZIP, open **Contour.exe**, confirm the game and workspace folders, then choose **New Track → Try the included sample**. You can also import your own ground scan or choose **Share & Combine**. Microsoft Edge WebView2 Runtime is required; Contour offers Microsoft's official download if it is missing. [Setup and first track](docs/getting-started.md)
 
