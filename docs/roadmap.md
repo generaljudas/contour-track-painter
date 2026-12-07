@@ -4,6 +4,7 @@ The immediate milestone is a supported LiDAR scan-to-drive workflow that a rally
 
 ## First community preview
 
+- [ ] Give new LiDAR stages a Wales-style bare-ground default. Compare a short unpainted sample in ACR against original Wales ground, then use compatible stock ground textures with masks or blending generated for the new terrain. Do not reuse masks tied to stock Wales terrain tiles. Keep the chosen ground recipe with the stage and shared drafts, and verify appearance, material dependencies, collision and load time before making it the default.
 - [ ] Time the included Gold Hill Road sample on a fresh installation and reduce its donor-world cost. A local tester reported it looked good and loaded quickly; no timing was recorded.
 - [ ] Validate the collision fix on another imported track and drive a suitable route; check both blended asset types, timing/finish/reset, lighting, streaming and FPS. The first test loaded but its marked ground was too steep to drive along.
 - [ ] Reduce the fixed donor-world cost so a 20-yard painting test can be built and loaded as a genuinely small stage.
