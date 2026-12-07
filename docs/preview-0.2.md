@@ -23,6 +23,8 @@ Two initially installed LiDAR worlds stalled on Loading. A controlled version re
 
 The included Gold Hill Road sample was built from the packaged worker with two test plants and installed after review. Quick Drive confirmed the correct service park. The tester reported that the sample looked good and loaded quickly on this PC; no instrumented load-time measurement or independent PC test was performed. The included sample opens blank for new projects.
 
+An experimental fresh-ground build for the same short road removed all painted objects and baked a visual-only atlas from four textures in the owner's installed WalesShared assets: gravel on soil, low grass, mossy ground and coarse rocks. The native cook verified identical road geometry and retained collision and timing; nine focused cook/install tests passed. After approval of exact plan `eaac363bac235023`, Quick Drive confirmed the new stage and Xsara at the service park. The tester described it as **“Better starting ground.”** This is one visual pilot, not an app-wide default, a complete drive or a performance result. The prior game-file version has a verified rollback copy, and the saved painting drafts were not edited.
+
 ## Release gates still open
 
 - An independent clean Windows PC: .NET/WebView2 prerequisite handling, spaces/non-ASCII paths, import, sharing, build, install, update and restore through normal app controls.
