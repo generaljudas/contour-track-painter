@@ -15,6 +15,12 @@ The three longer Dyfi/Gartheiniog experiments were prepared from native 1 m Wels
 
 The experiment produced three unpainted source projects: **Dyfi West – Forest Traverse** (4.79 km), **Gartheiniog – Ridge Stage** (4.31 km), and **Dyfi – Long Descent** (6.82 km). The local test artifacts include source bundles, attribution and geometry audits. These are test candidates, not an approved public starter pack. The user has driven the installed routes; detailed quality and performance acceptance has not yet been recorded.
 
+## Bare ground before painting
+
+The three longer routes drive well according to the tester, but their unpainted off-road ground still looks poor. Their installed preview 14 builds used the original Elatia terrain material for soil and backdrop. A separate short-route pilot blended four WalesShared textures into a visual ground atlas and the tester preferred its starting appearance. That pilot was opt-in, limited to a terrain span under 500 m, and was not included in preview 14; it cannot simply be toggled on for a 4–7 km route.
+
+The intended fix is a dependable Wales-style **default generated during the base ground build** for this ecosystem. Generate masks or blending from each new route's road and terrain, keep the recipe with its project and shared source file, and verify the whole route in ACR. Painters should start with reasonable bare ground before placing scenery. Once multiple proven ground styles exist, an optional choice could be added; choosing a material is not a prerequisite for the first painting workflow.
+
 ## Intended creator workflow
 
 1. Choose a ready-to-paint road from a **Starter roads** library, or import a compatible ground GeoTIFF and mark your own route.
