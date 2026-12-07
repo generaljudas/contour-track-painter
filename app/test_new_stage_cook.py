@@ -17,12 +17,18 @@ class ImportedCookTests(unittest.TestCase):
                                folder=folder)
 
     def test_alpha_rejects_unvalidated_rendering_before_building_ground(self):
-        cases = [({'far_away':{'preset':'mountains'}}, 'Far away'),
+        cases = [({'far_away':{'preset':'mountains'}}, 'far-away'),
                  ({'removed':['stock-object']}, 'original scenery'),
                  ({'road_texture_width_m':float('nan')}, 'texture extension')]
         for doc, message in cases:
             with self.subTest(doc=doc), self.assertRaisesRegex(ValueError, message):
                 cooker._inputs(doc, self.track())
+
+    def test_360_background_is_an_explicit_supported_lidar_choice(self):
+        self.assertIsNotNone(cooker._inputs({'far_away':{'preset':'wales_360'}}, self.track()))
+        with self.assertRaisesRegex(ValueError, '360'):
+            cooker._inputs({'far_away':{'preset':'elatia_a', 'side':'right',
+                'distance_m':600, 'scale':.25, 'station_fraction':.5, 'height_offset_m':0}}, self.track())
 
     def test_short_window_never_shortens_native_gameplay_corridor(self):
         track = self.track()

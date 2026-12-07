@@ -1,6 +1,7 @@
 """Exercise reviewed terrain reuse, painting replacement and rollback locally."""
 import hashlib
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -59,12 +60,14 @@ class InstallTests(unittest.TestCase):
     def build(self,version,paint=b'paint',installed_menu=None):
         source = self.data/'builds'/('draft-'+str(version))
         source.mkdir()
-        world = 'pakchunk99-ContourLidarWorld0123456789ab11223344_9_P'
-        painting = 'pakchunk99-ContourPaintLidar0123456789ab_'+str(version)+'_P'
-        menu = 'pakchunk99-ContourMenuLidar0123456789ab_'+str(version)+'_P'
+        identity = self.key[6:]
+        world = 'pakchunk99-ContourLidarWorld'+identity+'11223344_9_P'
+        painting = 'pakchunk99-ContourPaintLidar'+identity+'_'+str(version)+'_P'
+        menu = 'pakchunk99-ContourMenuLidar'+identity+'_'+str(version)+'_P'
         roles = {world:'world',painting:'paint',menu:'menu'}
-        payloads = {world:{'/world':b'base'},painting:{'/world':paint,'/foliage':paint},
-                    menu:{path:b'custom'+path.encode() for path in self.tables}}
+        level = 'ContourLidar'+identity
+        payloads = {world:{'/'+level:b'base'},painting:{'/'+level:paint,'/'+level+'/foliage':paint},
+                    menu:{path:identity.encode()+path.encode() for path in self.tables}}
         self.container_data.update(payloads)
         files, hashes = [],{}
         for stem,role in roles.items():
@@ -76,10 +79,11 @@ class InstallTests(unittest.TestCase):
                 files.append(name);hashes[name]=sha(raw)
         providers = []
         for path in self.tables:
+            previous = self.container_data[installed_menu][path] if installed_menu else b'stock'+path.encode()
             providers.append({'path':path,'source':installed_menu+'.utoc' if installed_menu else 'stock.utoc',
                               'source_mode':'managed_menu' if installed_menu else 'stock',
-                              'prior_sha256':sha((b'custom' if installed_menu else b'stock')+path.encode())})
-        audit = {'new_stage':True,'stage':self.key,'level':'ContourLidar0123456789ab','game_build':'test-build',
+                              'prior_sha256':sha(previous)})
+        audit = {'new_stage':True,'stage':self.key,'level':level,'game_build':'test-build',
                  'revision':'revision','container_roles':roles,'files':files,'file_hashes':hashes,
                  'container_chunks':{s:{p:sha(r) for p,r in rows.items()} for s,rows in payloads.items()},
                  'providers':providers,'menu_tables_changed':4}
@@ -107,6 +111,45 @@ class InstallTests(unittest.TestCase):
         install.restore(second/'install-plan.json',plan2['plan_id'])
         self.assertTrue((self.mods/(painting+'.ucas')).is_file())
         self.assertFalse((self.mods/(painting2+'.ucas')).exists())
+
+    def test_paint_update_keeps_superseded_menu_for_launcher_catalog(self):
+        first, _, old_paint, menu = self.build(82)
+        plan = install.prepare(first)
+        install.apply(first/'install-plan.json', plan['plan_id'])
+        superseded = menu.replace('_82_P', '_80_P')
+        owner = json.loads(self.receipt.read_bytes())
+        for ext in install.EXTENSIONS:
+            raw = (self.mods/(menu+ext)).read_bytes()
+            (self.mods/(superseded+ext)).write_bytes(raw)
+            owner['files'][superseded+ext] = sha(raw)
+        self.receipt.write_text(json.dumps(owner))
+        self.container_data[superseded] = self.container_data[menu]
+        second, _, _, _ = self.build(83, b'new-paint', menu)
+        update = install.prepare(second)
+        self.assertEqual(set(update['actions']['remove']), {old_paint+e for e in install.EXTENSIONS})
+        self.assertTrue(all(superseded+e in update['retain'] for e in install.EXTENSIONS))
+
+    def test_second_stage_keeps_first_launcher_menu_provider(self):
+        first, _, _, menu = self.build(82)
+        audit = json.loads((first/'audit.json').read_bytes())
+        audit['title'] = 'First starter'
+        (first/'audit.json').write_text(json.dumps(audit))
+        with patch.dict(os.environ, {'LOCALAPPDATA': str(self.root/'appdata')}):
+            plan = install.prepare(first)
+            install.apply(first/'install-plan.json', plan['plan_id'])
+            catalog = self.root/'appdata/CreatorRallyQuickDrive/catalogs'/('contour-'+self.key+'.json')
+            descriptor = json.loads(catalog.read_bytes())
+            self.key = 'lidar-fedcba987654'
+            second, _, _, second_menu = self.build(83, installed_menu=menu)
+            audit = json.loads((second/'audit.json').read_bytes())
+            audit['title'] = 'Second starter'
+            (second/'audit.json').write_text(json.dumps(audit))
+            plan2 = install.prepare(second)
+            self.assertFalse(plan2['actions']['remove'])
+            install.apply(second/'install-plan.json', plan2['plan_id'])
+            self.assertEqual(json.loads(catalog.read_bytes()), descriptor)
+            self.assertEqual(sha((self.mods/descriptor['provider']).read_bytes()), descriptor['sha256'])
+            self.assertTrue((self.mods/(second_menu+'.utoc')).is_file())
 
     def test_modified_active_menu_blocks_approved_install(self):
         first,world,painting,menu = self.build(82)

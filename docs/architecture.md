@@ -1,0 +1,48 @@
+# Contour architecture
+
+Contour is a Windows desktop authoring app for LiDAR rally stages. The app keeps survey geometry, painting, build output and installed game state separate. [Developer setup](development.md) · [Automation API](../app/AUTOMATION.md)
+
+## Read the code by task
+
+| Area | Start here | Responsibilities |
+| --- | --- | --- |
+| Desktop and setup | [NativeHost.cs](../app/NativeHost.cs), [bootstrap.py](../app/bootstrap.py), [application.py](../app/application.py) | WinForms and WebView2 host, Steam build checks, workspace selection and portable worker configuration |
+| Editor | [ui/app.js](../app/ui/app.js), [ui/index.html](../app/ui/index.html), [ui/workflow_ui.js](../app/ui/workflow_ui.js) | Route selector, New Track, painting controls, manual saves, named drafts and build/install review |
+| Bridge and scripting | [bridge.py](../app/bridge.py), [automation.py](../app/automation.py) | Private stdio request bridge, versioned JSON-RPC and direct Python calls |
+| Survey and road | [lidar_import.py](../app/lidar_import.py), [imported_track.py](../app/imported_track.py), [sample data](../app/sample-data/README.md) | Validate ground GeoTIFFs, sample marked roads, open the Gold Hill sample or five prepared starter roads, assign distinct stage IDs |
+| Assets and appearance | [project.py](../app/project.py), [assets.py](../app/assets.py), [ecosystem.py](../app/ecosystem.py), [road_appearance.py](../app/road_appearance.py) | Read stock assets and material previews, group the reference ecosystem, anchor placements to survey ground and extend visual gravel width |
+| Draft and sharing | [project_store.py](../app/project_store.py), [drafts.py](../app/drafts.py), [collaboration.py](../app/collaboration.py) | Revision-protected saves, named versions, recoverable deletes and three-way file-based review |
+| Cook | [workflow.py](../app/workflow.py), [build_modes.py](../app/build_modes.py), [new_stage_cook.py](../app/new_stage_cook.py), [wales_ground.py](../app/wales_ground.py), [horizon.py](../app/horizon.py) | Freeze a saved draft, cook native road, terrain, gameplay and visual edits, audit binary output and prepare a plan |
+| Install and remove | [new_stage_menu.py](../app/new_stage_menu.py), [new_stage_install.py](../app/new_stage_install.py), [stage_management.py](../app/stage_management.py), [stage_management_menu.py](../app/stage_management_menu.py) | Register and update a stage, verify ownership and package providers, support removal and recovery through Quick Drive |
+| Packaging | [Package.py](../build/Package.py), [PackageStageManager.py](../build/PackageStageManager.py) | Build the portable editor and the separately versioned stage-management service |
+
+The WebView loads UI through the host's private `https://contour.local/` resource handler. The host forwards API requests to Python over stdio. Asset previews have a separate executor. Use the automation CLI or Python API for scripted work. [Automation API](../app/AUTOMATION.md)
+
+## Workspace and identities
+
+| Location | Contents |
+| --- | --- |
+| `%LOCALAPPDATA%/ContourTrackPainter/setup.json` | Supported game path and selected workspace |
+| `tracks/<stage-id>/` | `stage.json`, `road.json` and `sample.json` with route metadata, geometry and source ground samples |
+| `projects/<stage-id>.trackpaint.json` | Current saved painting and optional road appearance and background settings |
+| `drafts/<stage-id>/` | Named drafts. `.trash/` holds deleted drafts and earlier versions of overwritten drafts |
+| `collaboration/<stage-id>/` | Shared baseline, import journal and contribution state |
+| `workflows/`, `builds/` | Job status and logs, frozen snapshots, audits, install plans, cooked files and rollback copies |
+| `engine-state/` | Engine caches, ownership receipt and optional approved linked mod-directory mapping |
+| `exports/`, `native-profile/`, `native-errors.log` | File exports, local WebView settings and worker log |
+
+Except for `setup.json`, these paths are relative to the workspace. The app install folder is replaceable. The worker's `CONTOUR_DATA` setting allows isolation. [Developer setup](development.md)
+
+- Contour uses a distinct `lidar-<12 hex>` key for each sample, starter opening or manual import. The installed level and menu variant derive from that key. Opening a shared draft preserves its stage identity so collaborators can combine edits. Route and draft names are labels.
+- The project document carries the surveyed route's revision. The API's top-level revision is a content hash of the saved painting and guards writes. The draft ID stays stable on **Save**. **Save As** creates a separate ID. The browser remembers the selected draft for each route.
+- The UI keeps brush strokes in memory until an explicit Save, Save As or build action. File locks and revision checks reject stale writes. The build worker checks the queued draft revision and matching surveyed road before cooking.
+- Starter catalog entries refer to compressed, hashed prepared road and survey payloads. Each opening verifies the payload and creates local authoring data. Manual imports sample a marked route and store derived data for future editing without the original tile. [Starter data and credits](../app/sample-data/starter-roads/README.md) · [LiDAR input contract](../app/LIDAR-ALPHA.md)
+
+## From saved draft to ACR
+
+1. **Build & Install** saves the selected draft where needed and starts a background workflow using its ID and revision. A completed build stores the exact project snapshot, audit and installation plan. If an installed stage belongs to another known workspace, its build output can live there while draft and workflow records stay in the authoring workspace.
+2. The LiDAR build uses a Wales gameplay template and a gravel road. It reuses compatible road and physics output, applies the Wales ground recipe and adds scenery and any chosen surround. Road texture width changes the visual shoulder. Automatic surrounds are collision-disabled visual sections outside the survey edge. Art dependencies come from the owner's game. [Geometry and build contracts](../app/LIDAR-ALPHA.md)
+3. Each managed container uses a `.pak`, `.utoc` and `.ucas` trio. Registration manages Levels, Tracks, Track Variants and Track Locations. Menu builds preserve other rows and track managed and external providers. A painting update may retain compatible terrain and menu files. Preserve superseded Contour table-only trios because Quick Drive catalogs can still pin their hashes. ACR uses the highest-priority menu. The installer rechecks the exact plan against the build, destination, files and ownership, with ACR closed. A stale review needs a new plan.
+4. Successful installation writes the ownership receipt, a registry entry when applicable, and a Quick Drive descriptor tied to the installed menu provider. Quick Drive reads the catalog separately. The stage-management service uses recovery copies and journals for reviewed removal and restoration. [Stage-management contract](development.md#installed-stage-management-service)
+
+`app/engine/` holds the vendored tools and reader/writer for the portable LiDAR path. The older Ajo and Switzerland workflows use explicitly selected prepared stages. Their reports describe those specific builds. [Source provenance](source-provenance.md) · [Foliage packaging](../app/FOLIAGE-PACKAGING.md) · [Performance notes](../app/PERFORMANCE.md)

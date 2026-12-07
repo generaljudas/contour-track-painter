@@ -1,5 +1,7 @@
 """Persistent LiDAR project registry and adapter for independent Contour stages."""
 import hashlib
+import gzip
+import io
 import json
 import os
 import re
@@ -84,6 +86,46 @@ def create_sample():
                   dict(sample=sample, road=road, source_metadata=source, test_window=None))
 
 
+def starter_catalog():
+    """List prepared survey roads without creating or changing a project."""
+    folder = Path(__file__).resolve().parent/'sample-data'/'starter-roads'
+    catalog = json.loads((folder/'manifest.json').read_bytes())
+    if catalog.get('format') != 'contour-starter-catalog/1' or not isinstance(catalog.get('tracks'), list):
+        raise ValueError('The starter-track catalog is invalid.')
+    return catalog['tracks']
+
+
+def create_starter(identity):
+    """Create a fresh editable project from a bundled, hash-checked survey road."""
+    if not isinstance(identity, str) or not re.fullmatch(r'[a-z0-9-]{1,60}', identity):
+        raise ValueError('Choose an included starter track.')
+    matches = [entry for entry in starter_catalog() if entry.get('id') == identity]
+    if len(matches) != 1:
+        raise ValueError('Choose an included starter track.')
+    entry = matches[0]
+    if entry.get('file') != identity+'.json.gz' or not re.fullmatch(r'[0-9a-f]{64}', entry.get('sha256', '')):
+        raise ValueError('The starter-track catalog entry is invalid.')
+    file = Path(__file__).resolve().parent/'sample-data'/'starter-roads'/entry['file']
+    raw = file.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != entry['sha256']:
+        raise ValueError('The starter-track file changed. Restore the complete Contour package.')
+    with gzip.GzipFile(fileobj=io.BytesIO(raw)) as stream:
+        data = stream.read(64*1024*1024+1)
+    if len(data) != entry.get('uncompressed_bytes') or len(data) > 64*1024*1024:
+        raise ValueError('The starter-track file has an unexpected size.')
+    bundle = json.loads(data)
+    metadata, sample, road = bundle['metadata'], bundle['sample'], bundle['road']
+    if (bundle.get('format') != 'contour-starter-road/1' or metadata.get('name') != entry.get('name')
+            or metadata.get('mode') != 'full' or metadata.get('test_window') is not None
+            or abs(road['station'][-1]-entry['length_m']) > .01):
+        raise ValueError('The starter-track road data is invalid.')
+    key = 'lidar-'+uuid.uuid4().hex[:12]
+    sample['id'] = key
+    result = _store(key, entry['name'], 'full', dict(sample=sample, road=road,
+                    source_metadata=metadata['source'], test_window=None))
+    return result
+
+
 def _store(key, name, mode, result):
     from painter import packed, write_atomic
     from project import STAGES, track
@@ -93,7 +135,7 @@ def _store(key, name, mode, result):
         metadata = dict(format='contour-lidar-stage/1', key=key, name=name,
                         level='ContourLidar'+key[6:], mode=mode,
                         test_window=result.get('test_window'),
-                        source=result['source_metadata'], environment='elatia-gravel-alpha')
+                        ground_style='wales-fresh-v2', source=result['source_metadata'], environment='elatia-gravel-alpha')
         for filename, data in [('road.json', result['road']), ('sample.json', result['sample']),
                                ('stage.json', metadata)]:
             write_atomic(directory/filename, packed(data))

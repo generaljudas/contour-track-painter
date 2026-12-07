@@ -4,9 +4,11 @@ The immediate milestone is a supported LiDAR scan-to-drive workflow that a rally
 
 ## First community preview
 
-- [ ] Give new LiDAR stages a Wales-style bare-ground default. Compare a short unpainted sample in ACR against original Wales ground, then use compatible stock ground textures with masks or blending generated for the new terrain. Do not reuse masks tied to stock Wales terrain tiles. Keep the chosen ground recipe with the stage and shared drafts, and verify appearance, material dependencies, collision and load time before making it the default.
+- [x] Include five prepared 5–15 km LiDAR roads in **New Track**, with two over 10 km. Opening a starter creates an independent, ready-to-paint project. [Starter tracks](starter-road-workflow.md)
+- [x] Apply the Wales off-road ground treatment automatically when cooking new and existing LiDAR projects. The cook fits the surface treatment to the surveyed terrain and keeps the Elatia gravel driving surface.
+- [ ] Drive all five starter routes end to end. Check contact, pace notes, timing, finish, reset, streaming and scenery. Pay particular attention to the short steep section in North Wales Forest Run. Use driving feedback to decide which routes graduate from candidates.
 - [ ] Time the included Gold Hill Road sample on a fresh installation and reduce its donor-world cost. A local tester reported it looked good and loaded quickly; no timing was recorded.
-- [ ] Validate the collision fix on another imported track and drive a suitable route; check both blended asset types, timing/finish/reset, lighting, streaming and FPS. The first test loaded but its marked ground was too steep to drive along.
+- [ ] Complete imported-track driving validation: both blended asset types, timing/finish/reset, lighting, streaming and FPS. An unpainted Dyfi West route built through preview 14 now has positive driver feedback for quality and fun; the earlier blended example loaded but its marked ground was too steep to drive along. Detailed behavior and measured performance remain open.
 - [ ] Reduce the fixed donor-world cost so a 20-yard painting test can be built and loaded as a genuinely small stage.
 - [x] Vendor and pin the native reader/writer; read catalogs from the owner's game without development caches or a private reflection map.
 - [x] Assemble a portable worker/runtime ZIP and guided setup, tested with isolated profiles and a relocated package.
@@ -31,6 +33,25 @@ The immediate milestone is a supported LiDAR scan-to-drive workflow that a rally
 
 ## Broader creation and community events
 
-Expand input formats, environment presets, supported assets and performance controls through measured tests. General-purpose 3D modelling is outside the first alpha. Integrate verified track descriptors with [Quick Drive](https://github.com/generaljudas/acr-quick-drive) rather than importing its source checkout.
+Expand environment presets, supported assets and performance controls through measured tests. Integrate verified track descriptors with [Quick Drive](https://github.com/generaljudas/acr-quick-drive) through the versioned catalog and stage management contracts.
 
 Supported multiplayer/event integration, reproducible event manifests and result validation are later work. The alpha uses offline Free Practice and creates no eligible ranked runs.
+
+## Future goal: full LiDAR file support
+
+Today Contour takes a prepared, north-up ground GeoTIFF in projected metres. **New Track** lets the author mark a road on that terrain. Prepared starter tracks can open directly in the editor. [Current import requirements](../app/LIDAR-ALPHA.md)
+
+- [ ] Import raw LAS and LAZ point clouds in Contour. Read the survey's coordinate reference and units, use existing ground classification where available, and give a clear review step when the data needs classification or reprojection.
+- [ ] Prepare paintable terrain from larger surveys and multiple tiles. Crop around the chosen route, preserve source credits and scale, report gaps or inadequate resolution, and keep the operation within memory and disk limits.
+- [ ] Accept a mapped or supplied road guide, let the author select the start, finish and direction, and fit the guide to the surveyed road surface. Flag missing data, folds, excessive grade or camber, and ambiguous crossings for correction before building.
+- [ ] Explore discovering candidate roads directly from suitable survey data. Validate suggestions against known routes and allow authors to review or adjust the result before opening it for painting.
+
+The intended workflow is **bring a scan → choose and review a road → paint → save → build and install**. Validate each supported input and route workflow with users on an independent installation before describing it as supported.
+
+## 360-degree background preview
+
+- [x] Add a single preset selector for LiDAR tracks, with automatic Wales hills on new projects, Elatia and Loutraki alternatives, manual saving and an opt-out.
+- [x] Reuse installed ACR relief/UVs/materials locally; close the surround and join its inner rim to the survey without changing existing road, terrain, collision or gameplay.
+- [x] Check three stock materials, 360-degree boundary topology, native archive readback, sharing conflicts and geometry on the short sample plus three longer saved routes.
+- [x] Obtain in-game visual acceptance for Wales hills on the short Gold Hill sample: the tester reported that the 360-degree background looked good and was a success.
+- [ ] Assess Elatia/Loutraki in ACR, longer-route transitions, streaming and measured frame times before generalizing the Gold Hill visual result.

@@ -65,8 +65,12 @@ def listing(stage,limit=50):
         entry=read(file);rows.append({k:v for k,v in entry.items() if k!='project'})
     return sorted(rows,key=lambda r:r['created_at'],reverse=True)[:max(1,min(200,int(limit)))]
 
-def get(stage,identity):
-    entry=read(path(stage,identity));validate(entry['project'])
+def get(stage,identity,*,workspace=None):
+    file = path(stage,identity)
+    if workspace is not None:
+        file = workspace / file.relative_to(DATA)
+    entry = read(file)
+    validate(entry['project'])
     if entry['stage']!=stage or entry['id']!=identity or fingerprint(entry['project'])!=entry['revision']:
         raise ValueError('Draft integrity check failed.')
     return entry

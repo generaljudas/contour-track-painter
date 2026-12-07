@@ -78,8 +78,11 @@ def _inputs(doc, track):
         raise ValueError('The LiDAR route needs at least 80 measured metres for safe approach and finish gameplay. The painting window can be 20 yards.')
     if doc.get('removed') or getattr(track, 'instances', {}):
         raise ValueError('Imported LiDAR worlds must start without original scenery objects.')
-    if doc.get('far_away'):
-        raise ValueError('Far away scenery is not yet validated for imported LiDAR worlds.')
+    from far_away import validate_config
+    from horizon import PRESETS as SURROUNDS
+    validate_config(doc.get('far_away'))
+    if doc.get('far_away') and doc['far_away']['preset'] not in SURROUNDS:
+        raise ValueError('Far away scenery requires a 360° background preset for LiDAR worlds.')
     from road_appearance import validate_width
     validate_width(doc.get('road_texture_width_m'))
     if doc.get('ground_style') not in (None, 'wales-fresh-exp1'):
@@ -277,24 +280,22 @@ def build(doc, directory, progress):
     outputs.append((main_path, main, base_header.entries[main_pid].shader_maps, base.chunk_ids[main_index][8:]))
     width_checks = []
     terrain_faces = 0
-    ground_art, ground_report = {}, None
-    if doc.get('road_texture_width_m') is not None or terrain_marks or doc.get('ground_style'):
-        forward_path = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
-        forward = base.read(forward_path)
-        if doc.get('road_texture_width_m') is not None:
-            forward, width_checks = _appearance(forward, track, doc['road_texture_width_m'])
-        if doc.get('ground_style'):
-            from wales_ground import apply as apply_ground
-            forward, ground_art, ground_report = apply_ground(forward, fs, track, progress)
-        if terrain_marks:
-            from cook import component, rewrite_cell
-            ground_sections = len(component(Package(forward), True)[2])
-            forward, _, terrain_faces = rewrite_cell(forward, track, {}, [], terrain_marks, True,
-                                                ground_sections=ground_sections)
-            width_checks.append({'painted_terrain_faces':terrain_faces})
-        pid = headers.package_id(Package(forward).name)
-        index = base.files[forward_path]
-        outputs.append((forward_path, forward, base_header.entries[pid].shader_maps, base.chunk_ids[index][8:]))
+    from wales_ground import apply as apply_ground
+    forward_path = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
+    forward, ground_art, ground_report = apply_ground(base.read(forward_path), fs, track, progress)
+    if doc.get('road_texture_width_m') is not None:
+        forward, width_checks = _appearance(forward, track, doc['road_texture_width_m'])
+    if terrain_marks:
+        from cook import component, rewrite_cell
+        ground_sections = len(component(Package(forward), True)[2])
+        forward, _, terrain_faces = rewrite_cell(forward, track, {}, [], terrain_marks, True,
+                                                  ground_sections=ground_sections)
+        width_checks.append({'painted_terrain_faces':terrain_faces})
+    from horizon import apply as apply_horizon
+    forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress)
+    pid = headers.package_id(Package(forward).name)
+    index = base.files[forward_path]
+    outputs.append((forward_path, forward, base_header.entries[pid].shader_maps, base.chunk_ids[index][8:]))
 
     from build_modes import next_stem
     stem = next_stem(track.key)
@@ -364,7 +365,7 @@ def build(doc, directory, progress):
                 native_world=saved['native_world'], palette=PALETTE, ground_style=ground_report,
                 timing_gates_m=saved['native_world']['sector_stations_m'],
                 sector_stations_m=saved['native_world']['sector_stations_m'],
-                road_appearance=width_checks, test_window=window,
+                road_appearance=width_checks, test_window=window, horizon=horizon_report,
                 painting_excluded_from_test=len(all_ids)-len(plants), menu_tables_changed=0,
                 seconds=round(time.perf_counter()-started, 2),
                 verification='Binary road/physics/gameplay validation, exact native placements, cluster bounds, streaming links, dependency checks and archive readback passed. Original donor scenery is disabled. Appearance, loading, driving and FPS on this imported LiDAR road require an offline ACR test.')

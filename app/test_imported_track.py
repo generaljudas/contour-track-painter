@@ -27,7 +27,8 @@ class ImportedTrackTests(unittest.TestCase):
             folder = Path(temp)
             write_survey(folder/'survey.tif')
             env = dict(os.environ, CONTOUR_DATA=str(folder/'data'), SURVEY=str(folder/'survey.tif'))
-            result = subprocess.run([sys.executable, '-c', textwrap.dedent(code)],
+            code = 'import sys; sys.path.insert(0, ' + repr(str(Path(__file__).parent)) + ')\n' + textwrap.dedent(code)
+            result = subprocess.run([sys.executable, '-c', code],
                                     cwd=Path(__file__).parent, env=env, capture_output=True,
                                     text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stdout+'\n'+result.stderr)
@@ -61,7 +62,10 @@ class ImportedTrackTests(unittest.TestCase):
             restored = project.track(a)
             assert (restored.hash, restored.revision, restored.geometry) == (old_hash,old_revision,old_geometry)
             assert project.blank(a)['revision'] == old_revision
-            assert set(project.STAGES) >= {'ajo','elatia',a,b}
+            if os.environ.get('CONTOUR_BUNDLED_ENGINE') == '1':
+                assert set(project.STAGES) == {a,b}
+            else:
+                assert set(project.STAGES) >= {'ajo','elatia',a,b}
         ''')
 
     def test_included_sample_is_independent_and_has_drivable_survey_slopes(self):
@@ -76,6 +80,27 @@ class ImportedTrackTests(unittest.TestCase):
             assert 'OpenStreetMap' in t.info['source']['road_credit']
             assert len(t.info['source']['sha256']) == 64
             assert t.info['new_stage']
+        ''')
+
+    def test_five_starters_open_as_independent_full_routes(self):
+        self.isolated('''
+            import imported_track, project, automation
+            rows=automation.dispatch('stage.starters')
+            assert len(rows)==5 and len({r['id'] for r in rows})==5
+            assert sum(r['length_m']>10000 for r in rows)>=2
+            for row in rows:
+                result=automation.dispatch('stage.create_starter',{'id':row['id']})
+                t=project.track(result['stage'])
+                assert 5000 <= t.info['length'] <= 15000
+                assert abs(t.info['length']-row['length_m']) < .01
+                assert t.info['test_window'] is None and t.info['new_stage']
+                assert 'OpenStreetMap' in t.info['source']['road_credit']
+            again=automation.dispatch('stage.create_starter',{'id':rows[0]['id']})
+            assert again['stage'] != result['stage']
+            assert len({r['id'] for r in automation.dispatch('stage.list') if r['id'].startswith('lidar-')})==6
+            try: automation.dispatch('stage.create_starter',{'id':'../outside'})
+            except ValueError: pass
+            else: raise AssertionError('Invalid starter ID accepted')
         ''')
 
     def test_reports_cross_slope_for_a_route_across_hillside(self):

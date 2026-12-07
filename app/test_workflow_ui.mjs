@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const ids=['saveDraft','drafts','saveNamedDraft','draftName','build','keepPainting','workflowStatus','runBuild',
- 'installBuild','reveal','draftNotice','buildLog','draftDialog','buildDialog','buildDraftName','draftList','updateDraft',
- 'buildInfo','buildHeadline','installReview','currentDraftName','deletedDraftList'];
-const elements=new Map(ids.map(id=>[id,{value:'',open:false,disabled:false,textContent:'',hidden:false,
- addEventListener(){},focus(){},showModal(){this.open=true},close(){this.open=false},replaceChildren(){}}]));
+const ids=['saveDraft','saveAs','saveAsDraft','drafts','saveNamedDraft','draftName','build','keepPainting','workflowStatus','runBuild',
+ 'installBuild','reveal','draftNotice','saveAsNotice','buildLog','draftDialog','saveAsDialog','buildDialog','draftList','updateDraft',
+ 'buildInfo','buildHeadline','installReview','currentDraftName','currentDraftState','draftDialogCurrent','deletedDraftList'];
+const elements=new Map(ids.map(id=>[id,{value:'',open:false,disabled:false,textContent:'',hidden:false,dataset:{},
+ addEventListener(){},focus(){},select(){},showModal(){this.open=true},close(){this.open=false},replaceChildren(){}}]));
 globalThis.document={getElementById:id=>elements.get(id),createDocumentFragment:()=>({append(){}}),createElement:()=>({})};
 const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
 const code=await readFile(new URL('./ui/workflow_ui.js',import.meta.url),'utf8');
@@ -24,16 +24,17 @@ assert.match(elements.get('buildLog').textContent,/differs from your current pai
 await ui.startBuild();
 assert.equal(calls.filter(x=>x[0]==='checkpoint').length,0);
 assert.equal(calls.find(x=>x[0]==='workflow.start')[1].draft_id,'draft');
-state={...state,pending:true};ui.job={status:'installed',revision:'new'};ui.render();
+state={...state,pending:true};ui.job={status:'installed',revision:'new',ground_style:'wales-fresh-v2'};ui.render();
 assert.equal(elements.get('buildHeadline').textContent,'Earlier draft installed');
-assert.match(elements.get('buildInfo').textContent,/unsaved changes/);
-assert.equal(elements.get('currentDraftName').textContent,'taking the reigns · Unsaved changes');
+assert.match(elements.get('buildInfo').textContent,/unsaved changes/i);
+assert.equal(elements.get('currentDraftName').textContent,'taking the reigns');
+assert.equal(elements.get('currentDraftState').textContent,'Unsaved changes');
 state={...state,pending:false};ui.render();
 assert.equal(elements.get('buildHeadline').textContent,'Current painting is installed');
 const duplicate={...named,id:'other',name:'Another name'};
 ui.lastDraft=null;ui.rpc=async method=>method==='draft.list'?[duplicate,named]:[];
 await ui.stageLoaded('lidar-test');
-assert.equal(elements.get('currentDraftName').textContent,'No draft selected');
+assert.equal(elements.get('currentDraftName').textContent,'Unnamed draft');
 storage.set('contour.currentDraft.lidar-test',JSON.stringify({id:named.id,revision:named.revision}));
 await ui.stageLoaded('lidar-test');
 assert.equal(elements.get('currentDraftName').textContent,'taking the reigns');
@@ -41,4 +42,86 @@ ui.draftList=async()=>{};
 await ui.updateDraft();
 assert.equal(calls.at(-1)[0],'checkpoint');
 assert.equal(calls.at(-1)[2].id,named.id);
-console.log('Current draft, earlier installs and saved-draft builds are distinguished.');
+// Save and Ctrl+S update the active identity; Save As is the creation path.
+let savedCount=0,createdCount=0,buildCount=0,sequence=0,failSave=false;
+const stored=new Map([[named.id,named]]);
+ui.checkpoint=async (name,replace)=>{
+ if(failSave)throw Error('REVISION_CONFLICT');
+ if(replace)savedCount++;else createdCount++;
+ const draft={...(replace||{}),id:replace?.id||'copy-'+(++sequence),stage:state.doc.stage,
+  name:replace?.name||name,revision:'revision-'+(++sequence),painted:state.doc.added.length};
+ stored.set(draft.id,draft);state={...state,revision:draft.revision,pending:false};return {draft};
+};
+ui.rpc=async(method,params)=>{
+ if(method==='workflow.list')return [];
+ if(method==='draft.list')return [...stored.values()].filter(d=>d.stage===params.stage);
+ if(method==='workflow.start'){buildCount++;return {id:'job',status:'queued'}}
+ return {};
+};
+state={...state,pending:true};await elements.get('saveDraft').onclick();
+assert.equal(savedCount,1);assert.equal(createdCount,0);assert.equal(ui.lastDraft.id,named.id);
+assert.equal(elements.get('currentDraftState').textContent,'Saved');
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const shortcut=shiftKey=>({ctrlKey:true,key:'s',shiftKey,preventDefault(){this.prevented=true}});
+await ui.saveCurrent();assert.equal(savedCount,1);
+state={...state,pending:true};
+const key=shortcut(false);ui.handleSaveShortcut(key);await tick();
+assert.equal(key.prevented,true);assert.equal(savedCount,2);assert.equal(createdCount,0);
+const beforeCopy=structuredClone(stored.get(named.id));
+elements.get('saveAs').onclick();assert.equal(elements.get('saveAsDialog').open,true);
+assert.equal(elements.get('draftName').value,named.name+' copy');
+elements.get('draftName').value='Wild roadside';await elements.get('saveNamedDraft').onclick();
+assert.equal(createdCount,1);assert.equal(ui.lastDraft.name,'Wild roadside');
+assert.notEqual(ui.lastDraft.id,named.id);assert.deepEqual(stored.get(named.id),beforeCopy);
+assert.equal(elements.get('saveAsDialog').open,false);
+ui.handleSaveShortcut(shortcut(true));await tick();
+assert.equal(elements.get('saveAsDialog').open,true);elements.get('saveAsDialog').close();
+assert.equal(createdCount,1);
+await assert.rejects(ui.saveDraft('  '),/Give this draft a name/);
+assert.equal(createdCount,1);
+
+// Save failure keeps unsaved work and the selected draft; builds save that same draft.
+failSave=true;state={...state,pending:true};const selected=ui.lastDraft.id;
+await assert.rejects(ui.saveCurrent(),/REVISION_CONFLICT/);
+assert.equal(ui.lastDraft.id,selected);assert.equal(state.pending,true);
+assert.equal(elements.get('currentDraftState').textContent,'Unsaved changes');
+assert.equal(elements.get('saveDraft').disabled,false);failSave=false;
+await ui.startBuild();assert.equal(buildCount,1);assert.equal(createdCount,1);
+assert.equal(ui.lastDraft.id,selected);
+
+// A new route cannot overwrite the previous route's draft. Naming precedes its first build.
+state={...state,doc:{...state.doc,stage:'lidar-other'},name:'Another route',revision:'unnamed',pending:true};
+await ui.stageLoaded('lidar-other');assert.equal(ui.lastDraft,null);
+assert.equal(elements.get('currentDraftName').textContent,'Unnamed draft');
+await ui.saveCurrent();assert.equal(elements.get('saveAsDialog').open,true);
+elements.get('saveAsDialog').close();assert.equal(createdCount,1);
+await ui.startBuild();assert.equal(buildCount,1);assert.equal(createdCount,1);
+elements.get('saveAsDialog').close();
+// Cancelling a name-and-build request must not affect a later ordinary Save As.
+ui.openSaveAs();elements.get('draftName').value='New painting';await ui.submitSaveAs();
+assert.equal(buildCount,1);assert.equal(createdCount,2);
+state={...state,revision:'unmatched'};ui.lastDraft=null;
+await ui.startBuild();elements.get('draftName').value='First built painting';await ui.submitSaveAs();
+assert.equal(buildCount,2);assert.equal(createdCount,3);
+
+// Duplicate content remains ambiguous without an explicitly remembered draft identity.
+stored.set('duplicate',{...ui.lastDraft,id:'duplicate',name:'Other name'});
+ui.lastDraft=null;storage.clear();await ui.stageLoaded('lidar-other');assert.equal(ui.lastDraft,null);
+const choice=stored.get('duplicate');
+storage.set('contour.currentDraft.lidar-other',JSON.stringify({id:choice.id,revision:choice.revision}));
+await ui.stageLoaded('lidar-other');assert.equal(ui.lastDraft.id,choice.id);
+
+// Repeated Save while one request is pending cannot issue another write.
+const checkpoint=ui.checkpoint;let release;
+ui.checkpoint=async(...args)=>{await new Promise(resolve=>{release=resolve});return checkpoint(...args)};
+state={...state,pending:true};
+const pendingSave=ui.saveCurrent();await ui.saveCurrent();assert.equal(elements.get('saveDraft').disabled,true);
+const beforePending=savedCount;release();await pendingSave;assert.equal(savedCount,beforePending+1);
+
+const html=await readFile(new URL('./ui/index.html',import.meta.url),'utf8');
+assert.match(html,/<label for="stage">LiDAR route:<\/label>/);
+assert.match(html,/<select id="stage" aria-label="LiDAR route"/);
+assert.match(html,/<button id="saveDraft"[^>]*>Save<\/button>/);
+assert.match(html,/<button id="saveAs"[^>]*>Save As…<\/button>/);
+assert.doesNotMatch(html,/id="buildDraftName"/);
+console.log('Save, Save As, shortcuts, draft identity, build flow, conflicts and route switching passed.');

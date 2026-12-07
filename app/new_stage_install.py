@@ -189,27 +189,11 @@ def prepare(folder):
     if not incoming:
         raise ValueError('This imported stage build is already installed.')
 
+    # Quick Drive descriptors can still reference older table-only menu trios.
+    # Keep those providers installed while the newest menu takes precedence in ACR.
     outgoing = {name:rec for name,rec in owned.items()
-                if _owned_stage_file(audit['stage'], name) and name not in unchanged}
-    # Retire only table-only providers.  Older mixed world/menu containers are
-    # retained because their non-menu packages may still supply other stages.
-    if menu_stems and not skip_menu:
-        for provider in providers.values():
-            if provider.get('source_mode') != 'managed_menu':
-                continue
-            archive = _container(mods/provider['source'])
-            if set(archive.files) <= _menu_paths():
-                stem = Path(provider['source']).stem
-                for ext in EXTENSIONS:
-                    name = stem+ext
-                    if name not in owned:
-                        raise ValueError('The active managed menu trio is incomplete.')
-                    outgoing[name] = owned[name]
-    # A skipped current menu remains even if it belongs to this stage.
-    if skip_menu:
-        for p in providers.values():
-            for ext in EXTENSIONS:
-                outgoing.pop(Path(p['source']).stem+ext, None)
+                if _owned_stage_file(audit['stage'], name) and name not in unchanged
+                and not name.startswith('pakchunk99-ContourMenuLidar')}
     _complete(outgoing)
     from build_modes import version
     new_paint = next(stem for stem,role in audit['container_roles'].items() if role == 'paint')
@@ -315,6 +299,15 @@ def apply(file, approval):
     write_atomic(source/'installation.json',packed(receipt))
     if plan.get('title'):
         _quick_drive_descriptor(plan, mods, source)
+    if plan.get('build') == '26756580':
+        try:
+            from stage_management import register_installation
+            register_installation(plan, source)
+        except (OSError, ValueError, KeyError) as error:
+            # The native install already succeeded; retain an explicit, retryable
+            # metadata error rather than reporting the track itself as failed.
+            receipt['stage_management_error'] = str(error)
+            write_atomic(source/'installation.json', packed(receipt))
     return receipt
 
 

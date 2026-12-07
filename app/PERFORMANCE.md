@@ -1,4 +1,6 @@
-# Switzerland Elatia performance experiment
+# Legacy Ajo and Switzerland performance experiments
+
+This is a record of driving observations and native packaging experiments on the prepared legacy routes. For current starter-track and imported LiDAR evidence, see the tester preview notes under `docs/preview-0.2.md` in the repository or package.
 
 ## Accepted Ajo baseline, driver feedback on 91_P
 
@@ -8,7 +10,7 @@ Obsolete local Ajo build and rollback directories have been removed at the drive
 
 ## Ajo 90_P feedback and active baseline investigation
 
-The subsequent full baseline conversion was installed as 91_P, plan 412da81fe2edc2ed, after the driver clicked Install in Contour. The receipt and installed filenames were verified. It contains 90,102 unique native instances (74,298 painted and all 15,804 originals), with zero matched baseline geometry remaining across 59 checked sections. The default app build policy now performs this conversion and rejects unsupported foliage fallback. The full spatial registry and retained host exceptions are recorded in scenery_coverage. Package checks and five regression tests passed; 91_P is awaiting a drive. See FOLIAGE-PACKAGING.md for the cause, fix and acceptance limits.
+The subsequent full baseline conversion was installed as 91_P, plan 412da81fe2edc2ed, after the driver clicked Install in Contour. The receipt and installed filenames were verified. It contains 90,102 unique native instances (74,298 painted and all 15,804 originals), with zero matched baseline geometry remaining across 59 checked sections. The default legacy Ajo build policy performs this conversion and rejects unsupported foliage fallback. The full spatial registry and retained host exceptions are recorded in `scenery_coverage`. The driver later reported the performance improvement recorded above. [Foliage packaging](FOLIAGE-PACKAGING.md)
 
 After installing survey-boundary grouping plan 9f5ed08e401ee2a9, the driver still reports performance below stock ACR stages. No matched frame-time capture is available, so the grouping test has no demonstrated runtime gain.
 

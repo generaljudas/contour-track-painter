@@ -106,9 +106,15 @@ $('roadWidthEnabled').onchange=changeRoadWidth;
 $('roadWidth').oninput=()=>{$('roadWidthOut').textContent=$('roadWidth').value+' m per side';};
 $('roadWidth').onchange=changeRoadWidth;
 const farPaths={elatia_a:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountA',elatia_b:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountB'};
+const surroundOptions=[['','No added background'],['wales_360','Wales · rolling hills'],['elatia_360','Elatia · dry mountains'],['loutraki_360','Loutraki · rugged mountains']];
 function syncFar(){
- const f=doc?.far_away;$('farPreset').value=f?.preset||'';$('farControls').hidden=!f;
- if(!f)return;
+ const imported=doc?.stage?.startsWith('lidar-'),f=doc?.far_away;
+ const options=imported?surroundOptions:[['','Current background'],['elatia_a','Greece - Elatia mountains A'],['elatia_b','Greece - Elatia mountains B']];
+ $('farPreset').replaceChildren(...options.map(([value,label])=>new Option(label,value)));
+ $('farPreset').value=f?.preset||'';$('farControls').hidden=imported||!f;
+ $('farSurroundNote').hidden=!imported;
+ $('farDescription').textContent=imported?'Surround your track with distant scenery from ACR.':'Place one distant Greece mountain model beyond the survey.';
+ if(!f||imported)return;
  $('farSide').value=f.side;$('farDistance').value=f.distance_m;$('farSize').value=Math.round(f.scale*100);
  $('farStation').value=Math.round(f.station_fraction*100);$('farHeight').value=f.height_offset_m;
  $('farDistanceOut').textContent=f.distance_m+' m';$('farSizeOut').textContent=Math.round(f.scale*100)+'%';
@@ -117,6 +123,7 @@ function syncFar(){
 }
 function changeFar(){
  if(!doc||loading)return;const before=snapshot(),preset=$('farPreset').value;
+ if(doc.stage.startsWith('lidar-')){doc.far_away=preset?{preset}:null;syncFar();record(before);return;}
  doc.far_away=preset?{preset,side:$('farSide').value||'right',distance_m:Number($('farDistance').value)||600,
   scale:(Number($('farSize').value)||25)/100,station_fraction:Number($('farStation').value)/100,height_offset_m:Number($('farHeight').value)||0}:null;
  syncFar();syncRoadWidth();record(before);
@@ -236,10 +243,10 @@ $("stage").onchange=e=>load(e.target.value).catch(()=>{});$("planMode").onclick=
 for(let [id,key] of [["showPlants","base"],["showEdits","edits"],["showContour","contour"]])$(id).onchange=e=>{ctx[key]=e.target.checked;redraw()};
 for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>tool(b.dataset.tool);
 for(let id of ["search","group","collection"])$(id).oninput=()=>{limit=36;$("assetList").scrollTop=0;library()};
-document.onkeydown=e=>{const k=e.key.toLowerCase();if($('newTrackDialog').open)return;if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();if($('draftDialog').open)workUI.saveDraft($('draftName').value).catch(e=>note(e.message));else if(!$('buildDialog').open)workUI.openDrafts();return;}if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(k===' '){space=true;e.preventDefault();}if(k==='b')tool('paint');if(k==='e')tool('erase');if(k==='h')tool('pan');if(k==='i')tool('dropper');if(k==='escape'&&gesture)finish(null,true);};
+document.onkeydown=e=>{const k=e.key.toLowerCase();if($('newTrackDialog').open||$('collabDialog').open||$('previewDialog').open)return;if(workUI?.handleSaveShortcut(e))return;if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open||$('saveAsDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(k===' '){space=true;e.preventDefault();}if(k==='b')tool('paint');if(k==='e')tool('erase');if(k==='h')tool('pan');if(k==='i')tool('dropper');if(k==='escape'&&gesture)finish(null,true);};
 document.onkeyup=e=>{if(e.code==="Space")space=false};window.onblur=()=>{stopNavigation();space=false;if(gesture)finish(null,true)};window.onbeforeunload=e=>{if(pendingChanges){e.preventDefault();e.returnValue=""}};
 $("projectMenu").onclick=e=>{e.stopPropagation();$("menu").hidden=!$("menu").hidden;$("projectMenu").setAttribute("aria-expanded",String(!$("menu").hidden))};document.addEventListener("click",()=>{$("menu").hidden=true;$("projectMenu").setAttribute("aria-expanded","false")});
-$("save").onclick=()=>workUI.openDrafts();$("download").onclick=()=>download(doc.stage+".trackpaint.json",JSON.stringify(doc));$("open").onclick=()=>$("file").click();$("file").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());await json("/api/validate",d);await load(d.stage,d);note("Opened "+f.name)}catch(e){note(e.message)}finally{$("file").value=""}};
+$("save").onclick=()=>workUI.saveCurrent().catch(e=>note(e.message));$('saveAsMenu').onclick=()=>workUI.openSaveAs();$("download").onclick=()=>download(doc.stage+".trackpaint.json",JSON.stringify(doc));$("open").onclick=()=>$("file").click();$("file").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());await json("/api/validate",d);await load(d.stage,d);note("Opened "+f.name)}catch(e){note(e.message)}finally{$("file").value=""}};
 $("exportScene").onclick=async()=>{try{let r=await api("/api/scene",doc);download(doc.stage+".scene.json",await r.text());note("Builder scene exported")}catch(e){note(e.message)}};
 new ResizeObserver(()=>{view.resize();redraw()}).observe($("viewport"));
 async function refreshStageList(){
@@ -272,7 +279,7 @@ function syncPalette(){
    if(first)pick(first);
   }
  }
- document.querySelector('.far-panel').hidden=imported;
+ document.querySelector('.far-panel').hidden=false;
  library();
 }
 function nearestStation(x,y){
@@ -344,7 +351,26 @@ function drawLidarRoute(){
   c.font='bold 11px Segoe UI';c.fillStyle='#fff';c.strokeStyle='#183c2a';c.lineWidth=3;c.strokeText(String(i+1),x+7,y-6);c.fillText(String(i+1),x+7,y-6);
  }
 }
-$('newTrack').onclick=()=>{stopNavigation();if(gesture)finish(null,false);$('newTrackDialog').showModal();updateRoute();};
+$('newTrack').onclick=async()=>{
+ stopNavigation();if(gesture)finish(null,false);$('newTrackDialog').showModal();updateRoute();
+ try{
+  const rows=await rpc('stage.starters',{}),select=$('starterChoice');
+  select.replaceChildren(...rows.map(row=>{const o=document.createElement('option');o.value=row.id;o.textContent=row.name+' — '+(row.length_m/1000).toFixed(2)+' km';return o;}));
+  $('createStarter').disabled=!rows.length;
+ }catch(e){$('createStarter').disabled=true;$('newTrackNotice').textContent='Starter tracks unavailable: '+e.message;}
+};
+$('createStarter').onclick=async()=>{
+ if(creatingTrack||inspectingLidar||!$('starterChoice').value)return;
+ if(pendingChanges&&!confirm('Discard the unsaved changes in your current painting and open a starter track?'))return;
+ creatingTrack=true;updateRoute();$('createStarter').disabled=true;$('createSample').disabled=true;$('chooseLidar').disabled=true;$('newTrackDialog').querySelector('.close').disabled=true;
+ $('newTrackNotice').textContent='Preparing your starter track...';
+ try{
+  const result=await rpc('stage.create_starter',{id:$('starterChoice').value});
+  await refreshStageList();pendingChanges=false;await load(result.stage);$('newTrackDialog').close();
+  note(result.info.name+' is ready to paint. Save, then Build & Install.');
+ }catch(e){$('newTrackNotice').textContent=e.message;}
+ finally{creatingTrack=false;$('createStarter').disabled=false;$('createSample').disabled=false;$('chooseLidar').disabled=false;$('newTrackDialog').querySelector('.close').disabled=false;updateRoute();}
+};
 $('createSample').onclick=async()=>{
  if(creatingTrack||inspectingLidar)return;
  if(pendingChanges&&!confirm('Discard the unsaved changes in your current painting and create the sample?'))return;
@@ -353,7 +379,7 @@ $('createSample').onclick=async()=>{
  try{
   const result=await rpc('stage.create_sample',{});
   await refreshStageList();pendingChanges=false;await load(result.stage);$('newTrackDialog').close();
-  note('Gold Hill Road sample is ready. Paint along the whole section, then Save Draft and Build & Install.');
+  note('Gold Hill Road sample is ready. Paint along the whole section, then Save and Build & Install.');
  }catch(e){$('newTrackNotice').textContent=e.message;}
  finally{creatingTrack=false;$('createSample').disabled=false;$('chooseLidar').disabled=false;$('newTrackDialog').querySelector('.close').disabled=false;updateRoute();}
 };
@@ -397,7 +423,7 @@ $('createTrack').onclick=async()=>{
   await load(result.stage);$('newTrackDialog').close();
   const camber=result.info?.max_wheel_camber_degrees;
   const warning=Number.isFinite(camber)&&camber>=12?' The ground across this route reaches '+Math.round(camber)+'°; check that the marked line follows the road before building.':'';
-  note((newTrackMode()==='test'?'Your 20-yard test area is ready. Paint between the dashed markers, then Save Draft and Build & Install.':'Your LiDAR track is ready. Paint, Save Draft, then Build & Install.')+warning);
+  note((newTrackMode()==='test'?'Your 20-yard test area is ready. Paint between the dashed markers, then Save and Build & Install.':'Your LiDAR track is ready. Paint, Save, then Build & Install.')+warning);
  }catch(e){$('newTrackNotice').textContent=e.message;}
  finally{creatingTrack=false;$('chooseLidar').disabled=false;$('newTrackDialog').querySelector('.close').disabled=false;updateRoute();}
 };

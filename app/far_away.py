@@ -1,6 +1,7 @@
 """Experimental distant scenery placement using stock Greece mountain meshes."""
 import math
 import numpy as np
+from horizon import PRESETS as SURROUNDS
 
 PRESETS={
  'elatia_a':{'label':'Greece - Elatia mountains A','asset':'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountA'},
@@ -9,6 +10,9 @@ PRESETS={
 
 def validate_config(value):
     if value is None:return
+    if isinstance(value,dict) and value.get('preset') in SURROUNDS:
+        if set(value) != {'preset'}:raise ValueError('A 360° background only needs its preset.')
+        return
     if not isinstance(value,dict) or value.get('preset') not in PRESETS:raise ValueError('Unknown far-away scenery preset.')
     if value.get('side') not in ('left','right'):raise ValueError('Far-away scenery side must be left or right.')
     for field,lo,hi in [('distance_m',400,2500),('scale',.1,1),('station_fraction',0,1),('height_offset_m',-300,300)]:
@@ -17,6 +21,8 @@ def validate_config(value):
 
 def placement(t,value):
     validate_config(value)
+    if value['preset'] in SURROUNDS:
+        raise ValueError('360° backgrounds currently require an imported LiDAR track.')
     from assets import native_mesh
     p=PRESETS[value['preset']]['asset'];mesh=native_mesh(p);verts=mesh['vertices']/100
     low=verts.min(axis=0);high=verts.max(axis=0);centre=(low+high)/2

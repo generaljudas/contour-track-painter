@@ -1,19 +1,29 @@
 # Contour 0.2 tester preview
 
-Evidence recorded on 6 December 2026. This is a private Windows tester build, not a stable public release.
+Evidence through 6 December 2026 for the private Windows tester builds. The current package is **0.2.0-preview.19**.
+
+## Preview 19
+
+- The packaged starter selector showed all five prepared roads on the development PC. An isolated packaged check opened and saved all five as independent projects, saved a 32-placement test painting and cooked Hafren Ridge Forest to a reviewed installation plan with the Wales off-road ground. The test stopped at the plan. The package ZIP and its 1,678 payload hashes were verified.
+- Five separately cooked starter candidates were installed from preview 16 builds, and their files and Quick Drive selections were verified. The app now creates new editable projects from those same road and survey data. Preview 19 applies the current background setting on rebuild. The five roads still need full driver assessment. [Starter tracks](starter-road-workflow.md)
+- **LiDAR route** and **Current draft** identify the road and painting separately. **Save** updates the current named draft and **Save As** creates another. The packaged preview 18 workflow was checked for naming, recovery and preserving existing drafts, and carries forward into preview 19.
+- Preview 16 added the automatic Wales treatment outside the driving road across the full imported route. Preview 17 added the three selectable 360° backgrounds, with Wales hills on new LiDAR projects. The tester accepted the Wales hills visually on the short Gold Hill sample. Other presets, long-route visual transitions and measured frame times still need in-game checks.
+- Quick Drive's managed stage uninstall, restore and recovery were checked using isolated fixture files and copies of native packages. Treat that separately from Contour's build validation and from live in-game behavior. [Service development notes](development.md#installed-stage-management-service)
 
 ## Implemented
 
 - Portable Python 3.12, NumPy 2.3.5, SciPy 1.16.3, Pillow 13.0.0, Node 24.22.3, pinned native reader/writer and checksum-verified WASM decoder.
 - Native first-run Steam/game-build and workspace validation; preferences and projects outside replaceable app files.
 - Manual saving and target/source draft blending.
-- An included Gold Hill Road survey excerpt, ready to open as an independent painting project without importing a file. [Source credits](../sample-data/README.md)
+- An included Gold Hill Road survey excerpt, ready to open as an independent painting project without importing a file. [Source credits](../app/sample-data/README.md)
 - Shared project/terrain identity checks, three-way conflict review, idempotent acceptance, stale-save rejection and recovery checkpoints/transaction journal.
 - No runtime Git, external source checkout, developer catalog cache or private USMAP requirement.
 
 ## Validation scope
 
-The 42 regression tests pass on the development PC. Tests cover setup, bundled startup, import/build/install guards, steep cross-slope reporting, draft conflicts and renaming, numeric JSON roundtrips, independent contributions, baseline rejection, repeated imports and interrupted combine recovery.
+The source documentation sweep verified the bundled and legacy paths with 70 Python tests and both Node editor test scripts. The installer now retains older table-only menus so a new starter installation keeps existing Quick Drive descriptors valid. Two consecutive installations were checked in an isolated fixture. The previously packaged preview 19 predates this installer fix.
+
+Earlier preview regressions covered setup, bundled startup, import/build/install guards, steep cross-slope reporting, draft conflicts and renaming, numeric JSON roundtrips, independent contributions, baseline rejection, repeated imports and interrupted combine recovery.
 
 The portable smoke workflow uses the real IGN ground-raster example as user input, with development environment variables removed and only bundled Python/Node on the tool path. It imports a route, exchanges painting between two isolated workspaces and combines shrubs plus grass. The native cook produces nine files totaling about 307 MB and verifies managed installation/restore **in a generated Steam fixture**. Installed stock resources are read only. This does not authorize or perform a new installation in the real game.
 
@@ -23,7 +33,7 @@ Two initially installed LiDAR worlds stalled on Loading. A controlled version re
 
 The included Gold Hill Road sample was built from the packaged worker with two test plants and installed after review. Quick Drive confirmed the correct service park. The tester reported that the sample looked good and loaded quickly on this PC; no instrumented load-time measurement or independent PC test was performed. The included sample opens blank for new projects.
 
-An experimental fresh-ground build for the same short road removed all painted objects and baked a visual-only atlas from four textures in the owner's installed WalesShared assets: gravel on soil, low grass, mossy ground and coarse rocks. The native cook verified identical road geometry and retained collision and timing; nine focused cook/install tests passed. After approval of exact plan `eaac363bac235023`, Quick Drive confirmed the new stage and Xsara at the service park. The tester described it as **“Better starting ground.”** This is one visual pilot, not an app-wide default, a complete drive or a performance result. The prior game-file version has a verified rollback copy, and the saved painting drafts were not edited.
+The earlier short-route fresh-ground pilot used a visual atlas from four installed WalesShared textures. Binary checks verified unchanged road geometry, collision and timing. The tester described the result as **“Better starting ground.”** This feedback led to the current full-route Wales ground treatment. Timing a complete drive and measuring performance remain separate checks.
 
 ## Release gates still open
 

@@ -162,7 +162,9 @@ def track(key):
     return Track(key)
 
 def blank(key):
-    return dict(format="elatia-painter/1",stage=key,revision=track(key).revision,added=[],removed=[])
+    doc = dict(format="elatia-painter/1",stage=key,revision=track(key).revision,added=[],removed=[])
+    if is_imported(key):doc['far_away'] = {'preset':'wales_360'}
+    return doc
 
 def validate(doc):
     if not isinstance(doc,dict) or doc.get("format")!="elatia-painter/1":raise ValueError("Choose an Elatia Painter project.")
@@ -171,8 +173,11 @@ def validate(doc):
     from road_appearance import validate_width
     validate_width(doc.get('road_texture_width_m'))
     t=track(doc["stage"])
-    if is_imported(t.key) and doc.get('far_away'):
+    from horizon import PRESETS as SURROUNDS
+    if is_imported(t.key) and doc.get('far_away') and doc['far_away']['preset'] not in SURROUNDS:
         raise ValueError('Far away scenery is not available in the LiDAR alpha yet.')
+    if not is_imported(t.key) and (doc.get('far_away') or {}).get('preset') in SURROUNDS:
+        raise ValueError('360° backgrounds currently require an imported LiDAR track.')
     if doc.get("revision")!=t.revision:raise ValueError("This project uses a different baseline scene.")
     add,remove=doc["added"],doc["removed"]
     if not isinstance(add,list) or not isinstance(remove,list) or len(add)>100000:raise ValueError("Project is too large or malformed.")

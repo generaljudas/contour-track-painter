@@ -1,89 +1,82 @@
 # Contour automation API v1
 
-Independent LiDAR track creation is available through `source.inspect` and `stage.create`. See [LiDAR alpha contracts and validation](LIDAR-ALPHA.md). Required LiDAR input, route marking, painting, saved drafts, native cooking and reviewed installation share the desktop workflow; no button finding is needed for automation.
+These methods use the same route geometry, asset catalog, workspace and native cooker as the desktop app. For setup and isolated testing, see [developer setup](../docs/development.md). [Workspace and identities](../docs/architecture.md#workspace-and-identities) explains how route IDs, saved-painting revisions and draft IDs relate.
 
-Before starting a route-wide scenery build, follow [Foliage packaging and performance](FOLIAGE-PACKAGING.md). Ajo's default build includes its entire authored baseline and supported painted foliage in native instancing. Unsupported painted foliage stops the build. Terrain, horizon and other props may still use procedural sections. Switzerland retains its earlier hybrid policy.
+## Connect
 
-performance.inspect describes the planned default path, including original counts and unaccounted asset types. A completed Ajo audit includes baseline_native_instances, baseline_baked_instances_remaining, per-section baseline_checks and scenery_coverage for every registered streaming cell. install.plan verifies original placement coverage before preparing a full-conversion plan. Count or representation differences are content evidence, not measured FPS.
+In an extracted preview, call the bundled interpreter from the package root. The default configuration uses the workspace selected in first-run setup. For development writes, set `CONTOUR_DATA` and use an isolated profile before starting the process.
 
-The UI and automation share project files, survey geometry, asset catalog, validation and native cooker.
+```powershell
+& .\runtime\python\python.exe -B .\automation.py api.describe
+& .\runtime\python\python.exe -B .\automation.py stage.starters
+& .\runtime\python\python.exe -B .\automation.py stage.create_starter --params .\starter-params.json
+```
 
-## Entry points
+For the third command, create a JSON file with `{"id":"hafren-ridge"}`. From source, use the prepared developer interpreter and `app/automation.py`. `ContourAPI.cmd` is a command shortcut when `CONTOUR_PYTHON` is set. Python callers can import `automation.dispatch(method, params)`.
 
-Run the existing project Python environment followed by automation.py and an API method. Optional --params accepts a JSON parameters file. Use --stdio for a JSON-RPC 2.0 service over stdin/stdout. A Python caller can import automation.dispatch(method, params). The desktop transport exposes POST /api/v1/rpc through its private request pipe.
+For machine clients, use `--stdio` and send one JSON-RPC 2.0 request per line. The desktop host exposes `POST /api/v1/rpc` through its private request bridge. Query `api.describe` for the current method and parameter inventory. CLI failures return a nonzero exit code. RPC revision conflicts return `-32009`; reload the saved version before applying further edits.
 
-Call api.describe to list operations and inputs. Errors contain a code and message. Revision conflicts use -32009. CLI failures have a nonzero exit code.
+```json
+{"jsonrpc":"2.0","id":1,"method":"asset.search","params":{"query":"Boxthorn","limit":20}}
+```
 
-Example stdio request
+## Open a route and find its assets
 
-    {"jsonrpc":"2.0","id":1,"method":"asset.search","params":{"query":"Boxthorn","limit":20}}
+| Method | What it does |
+| --- | --- |
+| `stage.starters` → `stage.create_starter` | List the five prepared roads, then pass a catalog `id` to create a fresh full-route project. Its new stage key is distinct from the catalog ID |
+| `stage.create_sample` | Create the independent short Gold Hill project |
+| `source.inspect` → `stage.create` | Inspect a ground GeoTIFF, then supply `path`, `name`, `route_pixels` and `lidar_confirmed: true`. Choose `mode: "full"` or `"test"` and optionally `width_m`. Route pixels use full-resolution image coordinates |
+| `stage.list`, `stage.geometry` | Discover local projects and read centreline, right vector, station and width. Geometry uses metres in the survey-local frame. Optional `from_m`, `to_m` and `step` limit returned samples |
+| `asset.search`, `asset.ecosystem` | Search the owner's installed asset catalog, or find references from the Wales ecosystem and tested palette. Asset IDs are exact `/Game/` paths. Search paginates with `offset`, `limit` and `next_offset` |
 
-## Authoring sequence
+`stage.create_starter`, `stage.create_sample` and `stage.create` create authoring projects. An install runs separately after cooking. [Supported input and limits](LIDAR-ALPHA.md)
 
-1. Call stage.list to resolve the stage ID. elatia is Switzerland Trail · Elatia Study. ajo is Ajo Mountain Drive · Elatia Style.
-2. Call project.get with {"stage":"elatia"}. Keep the returned revision.
-3. Use asset.search to find an asset. Its exact /Game/ path is its ID. Paginate with offset, limit and next_offset.
-4. Call project.paint with commit false to inspect the proposed project and counts.
-5. Repeat with commit true and the same expected_revision to save. A changed revision rejects the write.
-6. Call build.start with stage and expected_revision. Store the job ID.
-7. Poll build.status or call build.wait for up to 60 seconds at a time.
+## Paint and save
 
-Example brush parameters
+1. Call `project.get` with the stage ID and keep its top-level `revision` as `expected_revision`. It identifies the saved painting. The revision inside the project identifies its underlying route.
+2. Call `project.paint` with the stage, asset, points and expected revision. `commit: false` produces a preview project. Optionally set `commit: true` to write to the working painting without creating a named draft. This brush is deterministic for the same saved revision, inputs and seed. Its distribution can differ from the desktop brush.
+3. Use `draft.create` with `project`, `expected_revision` and `name` for **Save As** or a first named save. Use `draft.replace` with the existing `id` and `expected_draft_revision` to implement **Save** for the active draft. The previous version is recoverable and can be found via `draft.trashed`. A save conflicts if either saved state has changed.
+4. Use `draft.list` and `draft.get` to inspect saved drafts, `draft.rename` to change a label, `draft.trash` and `draft.untrash` for recoverable deletion, and `draft.restore` with the current `expected_revision` to reopen a draft. Opening archives the prior saved painting in a recovery draft.
 
-    {
-      "stage":"elatia",
-      "expected_revision":"COPY_FROM_PROJECT_GET",
-      "asset":"/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03",
-      "points":[[120,30],[150,35],[180,28]],
-      "radius":9,
-      "density":6,
-      "randomness":0.65,
-      "scale":1,
-      "seed":731905,
-      "commit":false
-    }
+Example brush inputs. Substitute the stage and revision from `project.get`, and use a point on the paintable survey verge.
 
-Coordinates are metres in the saved local X/Y survey frame. Randomness uses 0 to 1. Density is objects per 100 square metres, fence segments per 10 metres, or percentage coverage for terrain.
+```json
+{
+  "stage": "lidar-0123456789ab",
+  "expected_revision": "COPY_FROM_PROJECT_GET",
+  "asset": "/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03",
+  "points": [[120, 30], [150, 35], [180, 28]],
+  "radius": 9,
+  "density": 6,
+  "randomness": 0.65,
+  "scale": 1,
+  "seed": 731905,
+  "commit": false
+}
+```
 
-The API samples the surveyed terrain and rejects points in the road corridor. The seeded generator is deterministic for the same inputs and saved revision. It uses its own sampling, so a stroke may differ from the desktop brush distribution.
+Positions and radius use metres. Randomness ranges from 0 to 1. Density is objects per 100 m², fence segments per 10 m, or percentage coverage for terrain. The brush samples ground and excludes placements within protected road clearance and outside the paintable area.
 
-project.patch accepts add with complete placement records, remove with baseline placement IDs, and delete_added with previously painted IDs. Each added placement uses id, asset, x, y, angle in radians, scale, and radius. The complete result is validated before saving.
+`project.patch` requires `stage` and `expected_revision`. It can add complete placement records, remove baseline placement IDs, and delete previously added IDs. Each placement has `id`, `asset`, `x`, `y`, `angle` in radians, `scale` and `radius`. Use `road_texture_width_m` for 0–12 m of extra visual gravel per side, or `null` to use the route's default appearance. `project.validate` validates without saving. `project.summary` reports edit counts and station coverage. `scene.export` returns a build scene.
 
-scene.export returns a complete builder scene from a saved stage or an explicit project.
+Use `far_away.presets` for background IDs. Set `far_away: {"preset":"wales_360"}`, `elatia_360` or `loutraki_360` on a project and save the draft. Set `far_away: null` for no added surround. A surround object takes only `preset`. New LiDAR projects start with Wales hills. The same API lists the historical single-mountain controls for prepared stages.
 
-## Concurrent editing and jobs
+## Share and combine
 
-Project reads and writes acquire the same Windows file lock. A save checks the expected content revision while holding the lock and atomically replaces the file. The prior document is retained. If automation changes a saved project, an open desktop session encounters a save conflict and keeps its unsaved edits in memory for export or review.
+Use `collaboration.export` with a project to create a portable authoring bundle. `collaboration.inspect` validates it and `collaboration.open` opens its shared track. To work from an existing draft, `collaboration.target` opens the selected target with a recovery checkpoint and an expected revision when replacing a saved painting. Review changes using `collaboration.preview` with the incoming bundle and target project. `collaboration.apply` takes the bundle, expected saved revision, and any required conflict choices (`mine` or `incoming`). Contributors should branch from the same shared starting file, since independently opening the same starter creates distinct stage IDs. [User sharing guide](../docs/collaboration.md)
 
-Builds take an immutable project snapshot. A dedicated worker records persistent job status so the caller can exit and reconnect. Logs and input snapshots live under local/jobs. Job IDs are opaque 12-character hexadecimal strings.
+## Build and install a named draft
 
-Building produces local package files. Game installation requires an exact plan and explicit approval. The audit records source providers and changed chunk hashes. File readback, appearance and driving are separate verification steps.
+1. Call `workflow.start` with `stage` and `draft_id`. This queues a build from the selected draft revision.
+2. Poll `workflow.status` with the returned 32-character workflow ID. `workflow.list` shows recent jobs. A ready build includes its folder and exact plan. `workflow.reveal` can open the built files in Explorer.
+3. Review the plan's game build, destinations and file actions. Close ACR normally. For an authorized install or update, call `workflow.install` with the workflow `id` and `approval` equal to that job's exact `plan_id`. The desktop confirmation supplies the same value. Review a new plan if the files or providers change.
+4. Poll for `installed` or a `ready` result with `install_error`. In the latter case the build and draft remain available. Use the job's error and audit to diagnose the issue. Editing and manual saves can continue while a workflow runs. The installed version follows the frozen build snapshot.
 
+`install.plan`, `install.apply` and `install.restore` provide the lower-level reviewed build-folder and plan-file path. Use an isolated destination for install and rollback tests. Managed stage removal and recovery use a separate process/JSON contract consumed by Quick Drive. [Installation safeguards](../AGENTS.md) · [Stage-management service](../docs/development.md#installed-stage-management-service)
 
-ContourAPI.cmd is a shortcut to the same CLI. stage.geometry provides station, centre, right vector and width samples for constructing road-relative edits. project.summary provides a compact saved-edit report.
+## Diagnostics and legacy tools
 
-install.plan takes a completed build folder, verifies output and installed source chunks, and returns the exact plan ID, destination, filenames and sizes. install.apply requires that plan file and explicit approval matching its ID. install.restore uses the same approved plan to remove its overlay with ACR closed. Both use the existing managed installer and ownership receipt.
+`performance.inspect` reports placement and baseline counts, available source triangle counts and the intended native or baked build path. Audit and package readback verify content. Record driving behavior and measured frame times separately.
 
-Use build.list to discover completed builds and folders, including builds started from the desktop app.
-
-## Drafts and the desktop workflow
-
-The desktop buttons use the same API below. Draft creation saves progress without cooking. A workflow freezes one immutable draft and never writes back into a newer working painting.
-
-1. Read project.get. Call draft.create with project, expected_revision and optional name. It returns revision and draft metadata including id. A version conflict rejects the save.
-2. Call draft.list with stage to list versions, or draft.get with stage and id to retrieve one. draft.restore requires stage, id and expected_revision; it preserves the current painting as a recovery draft and returns the restored project and revision.
-3. Call workflow.start with stage and draft_id. Poll workflow.status with its opaque 32-character id. workflow.list discovers recent jobs. Build workers survive closing the editor and write status, logs and exact source snapshots locally.
-4. A ready job includes its exact plan, physical and logical destinations, replacement/install files, sizes and hashes. Show the review to the user. Only after their explicit approval call workflow.install with id and approval equal to the displayed plan_id. The desktop Install this draft button supplies that approval from the displayed review. Close ACR normally before installing. No external installer is required for this desktop workflow.
-5. Poll until installed, or until a ready status contains install_error. A failed install keeps the draft and built files for retry. Painting and draft saving remain available. workflow.reveal opens the built files. Installation uses the existing managed swap and recoverable prior build; it never kills ACR.
-
-Legacy build.start remains available and now defaults to representation auto. It preserves supported Low boxthorn as stock-mesh HISM instances, and bakes only other asset types, baseline removals and material edits before merging them. representation baked explicitly requests the old path; native-hism-experimental remains accepted for compatibility. A native-only 8,748-bush scene passed a driver-reported visibility/performance check; mixed-asset binary validation passed but further appearance and frame-time checks remain necessary.
-
-Container versions advance on each build, allowing the managed installer to replace the previous Contour trio for the same stage while retaining unrelated mods. The approved plan specifies the rollback build folder. Incoming, outgoing and rollback files use SHA-256; retained files use the managed receipt and file sizes. Provider chunks are checked again at apply time. Stale ownership or conflicting unmanaged overlays reject installation.
-
-The native host sends UTF-8 protocol bytes and propagates worker exits to pending requests. Saving and draft APIs use a separate request executor from asset preview rendering. Normal app closing waits for the working painting to save.
-
-performance.inspect accepts stage, or project for a fixed snapshot. It reports the number of painted items by asset, the build representation and available source triangle counts, plus baseline counts. These are workload estimates before culling, not frame times or a promise of performance. It is read-only and never changes a draft.
-
-An explicit build.start representation native-green-experimental tests Green boxthorn by substituting its stock mesh into a HISM component. It preserves the exact placement and uses the stock mesh's true bounds. This path is not automatically selected and is not validated in ACR; material overrides, visibility, shadows, streaming and FPS may differ. Other unsupported assets remain on the baked writer. It is suitable for a reviewed offline comparison only. A previous 1,729-item Ajo snapshot produced a 45,750,975-byte overlay in 14.94 seconds with complete package readback; the artist may have continued painting since that snapshot. Do not install an old snapshot as the current painting.
-
-far_away.presets lists the two experimental stock Elatia mountain meshes and allowed placement ranges. A project may include far_away with preset, side, distance_m, scale, station_fraction, and height_offset_m; null or omission retains the current background. Changes participate in the normal revision-protected draft and workflow build. The builder anchors the mesh's actual bottom-centre relative to the survey road, appends a non-colliding section, and expands the forward-cell streaming bounds only if the existing loading radius permits it. This is one coarse visual backdrop, not surveyed terrain or a reconstruction of the entire Greece landscape. In-game position, appearance, streaming and FPS are unverified.
+`build.start`, `build.status`, `build.wait` and `build.list` support older scripted workflows. These builds use separate 12-character job IDs under `jobs/`. `build.wait` waits up to 60 seconds at a time. Use `representation: "auto"` for imported LiDAR stages. Prepared Ajo and Switzerland experiments have their own source and native-instancing rules. [Foliage packaging](FOLIAGE-PACKAGING.md)

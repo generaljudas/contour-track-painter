@@ -1,4 +1,4 @@
-"""Experimental Wales-style bare ground for an independent LiDAR stage.
+"""Wales-style bare ground for an independent LiDAR stage.
 
 All source textures are read from the owner's ACR installation. Generated art
 stays in a local build; no game content is part of the Contour source package.
@@ -13,6 +13,7 @@ from scipy.spatial import cKDTree
 from project import game as configured_game  # initializes the bundled native tools
 from goldhill_ground import sample_texture, smooth
 from goldhill_ground_native import materials, rebuild_sections, slice_section, subset
+from elatia_road_shoulder import attrs
 from goldhill_bend_native import with_dependencies
 from native import add_materials, import_path
 from procmesh import read_component
@@ -22,7 +23,8 @@ from stagegen.extract.zen import Package
 from textured_preview import texture
 
 
-STYLE = 'wales-fresh-exp1'
+STYLE = 'wales-fresh-v2'
+REPEAT_M = 96.0
 MATERIAL = 'MI_ContourWalesFreshGround'
 SIZE = 4096
 TEXTURES = (
@@ -82,6 +84,57 @@ def _atlas(bounds, road, origin, progress):
             (('BaseColor', base), ('Normal', normal), ('Packed', packed))}
 
 
+def _ribbon_atlas():
+    """A seamless 96 m length of verge, with metres of clearance across the image."""
+    source = [texture(path)[:, :, :3] for path, _ in TEXTURES]
+    base = np.empty((SIZE, SIZE, 3), np.uint8)
+    metres = (np.arange(SIZE) + .5) * REPEAT_M / SIZE
+    for first in range(0, SIZE, 32):
+        along, across = np.meshgrid(metres, metres[first:first + 32] - REPEAT_M / 2)
+        along, across = along.ravel(), across.ravel()
+        phase = 2 * np.pi * along / REPEAT_M
+        wave = np.sin(3 * phase + .14 * across) + .4 * np.cos(5 * phase - .28 * across)
+        distance = np.abs(across)
+        gravel = 1 - smooth((distance - .2 - .25 * wave) / 2.3)
+        moss = .28 + .14 * np.sin(2 * phase - .12 * across) + .06 * wave
+        rock = smooth((distance - 6) / 10) * (.10 + .08 * np.sin(phase + .18 * across))
+        other = 1 - gravel
+        weights = (gravel, other * (1 - moss - rock), other * moss, other * rock)
+        color = np.zeros((along.size, 3), np.float32)
+        for i, ((_, period), pixels, weight) in enumerate(zip(TEXTURES, source, weights)):
+            u = along / REPEAT_M * round(REPEAT_M / period) + .04 * np.sin(across * .23)
+            v = across / period + .05 * np.cos(3 * phase)
+            color += sample_texture(pixels, u + i * .17, v) ** 2.2 * weight[:, None]
+        color *= (1 + .035 * np.sin(phase + .05 * across))[:, None]
+        base[first:first + 32] = (255 * np.clip(color, 0, 1) ** (1 / 2.2) + .5).reshape(-1, SIZE, 3)
+    return {'BaseColor': Image.fromarray(base), 'Normal': Image.new('RGB', (SIZE, SIZE), (128, 128, 255)),
+            'Packed': Image.new('RGB', (SIZE, SIZE), (230, 218, 0))}
+
+
+def _ribbon_coordinates(track, vertices):
+    # The cooker batches the bands, so recover each survey row from its actual
+    # vertex position. Looking up the nearest road centre can cross a hairpin.
+    road = track.road
+    centre = np.asarray(road['centre'])
+    station = np.asarray(road['station'])
+    half = np.asarray(road['widths']) / 2
+    xyz, uv = [], []
+    for name, mesh in road['terrain'].items():
+        if name not in ('left-shoulder', 'right-shoulder', 'left-verge', 'right-verge'):
+            continue
+        rows = np.asarray(mesh['vertices']).reshape(len(centre), -1, 3)
+        clearance = np.linalg.norm(rows[:, :, :2] - centre[:, None, :2], axis=2) - half[:, None]
+        side = -1 if name.startswith('left') else 1
+        xyz.append(rows.reshape(-1, 3))
+        u = np.broadcast_to(station[:, None] / REPEAT_M, clearance.shape)
+        v = .5 + side * clearance / REPEAT_M
+        uv.append(np.column_stack((u.ravel(), v.ravel())))
+    local = vertices / 100 - np.asarray(track.fit['origin_ue_m'])
+    error, index = cKDTree(np.vstack(xyz)).query(local)
+    coords = np.vstack(uv)[index]
+    return coords, error
+
+
 def apply(raw, game, track, progress):
     """Rebind only visual off-road sections, preserving all road and physics data."""
     pk = Package(raw)
@@ -105,20 +158,42 @@ def apply(raw, game, track, progress):
     vertices = np.vstack([m[0][:, :2] for m in meshes[1:]])/100
     bounds = (np.floor(vertices.min(axis=0))-.5, np.ceil(vertices.max(axis=0))+.5)
     origin = np.asarray(track.fit['origin_ue_m'], dtype=float)
-    images = _atlas(bounds, track.road, origin, progress)
+    long_route = np.max(bounds[1] - bounds[0]) > 500
+    progress('Preparing Wales ground along the full route.')
+    images = _ribbon_atlas() if long_route else _atlas(bounds, track.road, origin, progress)
     art = lambda name:'/Game/Stagegen/'+track.level+'/WalesFresh/'+name
     created = materials(game, images, art, MATERIAL)
     resolver = SimpleNamespace(read=lambda path:created[path][1])
     pk, imports = add_materials(pk, resolver, [art(MATERIAL)])
     ref = imports[art(MATERIAL)]
     pk = with_dependencies(pk, {index:[ref]})
+    original_road = sections[0]
+    if long_route:
+        coordinates, errors = _ribbon_coordinates(track, np.vstack([m[0] for m in meshes[1:]]))
+        offset = 0
     for i in range(1, len(meshes)):
-        sections[i] = subset(sections[i], *meshes[i], layouts[i], bounds)
+        if long_route:
+            editable = bytearray(sections[i])
+            records = attrs(editable)
+            count = len(records)
+            uv = coordinates[offset:offset + count].copy()
+            # Exterior survey vertices beyond the driving corridor get a planar
+            # projection into the grassy portion of the texture.
+            exterior = errors[offset:offset + count] > .0001
+            if np.any(exterior):
+                xy = records['position'][exterior, :2] / 100
+                uv[exterior, 0] = xy[:, 0] / REPEAT_M
+                uv[exterior, 1] = .75 + .15 * np.sin(xy[:, 1] / 16)
+            records['uv'][:] = np.tile(uv, (1, 2))
+            sections[i] = bytes(editable)
+            offset += count
+        else:
+            sections[i] = subset(sections[i], *meshes[i], layouts[i], bounds)
     changed = rebuild_sections(body, start, end, sections, refs, [refs[0]]+[ref]*(len(refs)-1))
     result = rewrite_package(pk, {index:changed})
     checked = Package(result)
     again, checked_refs = read_component(checked.export_bytes(checked.exports[index]))
-    if checked_refs != [refs[0]]+[ref]*(len(refs)-1) or sections[0] != body[start:start+len(sections[0])]:
+    if checked_refs != [refs[0]]+[ref]*(len(refs)-1) or checked.export_bytes(checked.exports[index])[start:start + len(original_road)] != original_road:
         raise ValueError('Experimental ground changed the road section.')
     for before, after in zip(meshes, again, strict=True):
         np.testing.assert_array_equal(before[0][before[1]], after[0][after[1]])
@@ -128,4 +203,5 @@ def apply(raw, game, track, progress):
                                  source_textures=[p for p,_ in TEXTURES],
                                  bounds_world_m=[p.tolist() for p in bounds],
                                  road_section_sha256=hashlib.sha256(sections[0]).hexdigest(),
-                                 terrain_sections=len(meshes)-1)
+                                 terrain_sections=len(meshes)-1, mapping='road-ribbon' if long_route else 'local-atlas',
+                                 route_length_m=float(track.road['station'][-1]), repeat_m=REPEAT_M if long_route else None)

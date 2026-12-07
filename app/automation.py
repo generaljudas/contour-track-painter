@@ -24,10 +24,12 @@ METHODS={
  "collaboration.apply":"Apply reviewed work with recovery and stale-save protection. Required bundle, expected_revision; optional choices (mine/incoming).",
  "source.inspect":"Inspect a required local LiDAR-derived projected-metre ground GeoTIFF and return a preview. Required path.",
  "stage.create_sample":"Create an independent project using the bundled Gold Hill Road survey sample.",
+ "stage.starters":"List the bundled, ready-to-paint starter tracks.",
+ "stage.create_starter":"Create an independent project from a bundled starter track. Required id.",
  "stage.create":"Create an independent LiDAR stage. Required path, name, route_pixels, lidar_confirmed true. Optional width_m, mode (test/full). Does not build or install.",
  "api.describe":"List available methods and input fields.",
  "stage.list":"Return stage identifiers, names and survey lengths.",
- "far_away.presets":"List selectable Greece mountain meshes and valid placement controls; source assets and placement remain experimental in ACR.",
+ "far_away.presets":"List automatic 360-degree LiDAR backgrounds and legacy single-mountain placement controls.",
  "stage.geometry":"Return road centre, right vector, width and station samples. Required stage. Optional from_m, to_m, step.",
  "project.summary":"Return saved edit counts and station coverage without the full document. Required stage.",
  "performance.inspect":"Read-only inventory of baseline scenery, painted assets, and native versus baked build paths. Required stage, or project for a fixed snapshot. Counts are not measured FPS.",
@@ -171,6 +173,12 @@ def dispatch(method,p=None):
     if method=='stage.create_sample':
         from imported_track import create_sample
         return create_sample()
+    if method=='stage.starters':
+        from imported_track import starter_catalog
+        return starter_catalog()
+    if method=='stage.create_starter':
+        from imported_track import create_starter
+        return create_starter(p.get('id'))
     if method=='stage.create':
         from imported_track import create
         return create(p)
@@ -189,9 +197,11 @@ def dispatch(method,p=None):
         return rows
     if method=='far_away.presets':
         from far_away import PRESETS
-        return {'presets':PRESETS,'fields':{'side':['left','right'],'distance_m':[400,2500],
+        from horizon import PRESETS as SURROUNDS
+        return {'surrounds':SURROUNDS, 'surround_config':{'preset':'<surround ID>'},
+            'presets':PRESETS,'fields':{'side':['left','right'],'distance_m':[400,2500],
             'scale':[.1,1],'station_fraction':[0,1],'height_offset_m':[-300,300]},
-            'limitations':'One visual-only model. Placement, seams, streaming and FPS require in-game validation.'}
+            'limitations':'360-degree presets fit imported LiDAR tracks automatically. Legacy controls place one model on prepared stages. Visual-only; appearance, streaming and FPS need an ACR test.'}
     if method=="stage.geometry":
         t=track(p["stage"]);lo=float(p.get("from_m",0));hi=float(p.get("to_m",t.station[-1]));step=max(1,int(p.get("step",1)))
         ids=[i for i,s in enumerate(t.station) if lo<=s<=hi][::step]
