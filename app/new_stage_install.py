@@ -5,6 +5,7 @@ identical cached terrain container and replace only painting/menu containers.
 The managed swap keeps unrelated stages and a checked rollback copy.
 """
 import hashlib
+import math
 import re
 import shutil
 from pathlib import Path
@@ -231,6 +232,11 @@ def prepare(folder):
         'container_roles':audit['container_roles'], 'external_menu_files':external_menu,
         'retained_verification':'Managed ownership receipt and sizes; incoming, outgoing, reused terrain and rollback use SHA-256.'
     }
+    gates = audit.get('timing_gates_m')
+    if (isinstance(gates, list) and len(gates) == 4
+            and all(type(gate) in (int, float) and math.isfinite(gate) for gate in gates)
+            and all(start < end for start, end in zip(gates, gates[1:]))):
+        plan['length_km'] = (gates[-1] - gates[0]) / 1000
     plan = {'plan_id':fingerprint(plan)[:16], **plan}
     write_atomic(source/'install-plan.json', packed(plan))
     return plan
@@ -325,9 +331,12 @@ def _quick_drive_descriptor(plan, mods, source):
     provider = menu[0]
     record = (plan['actions']['install'] | plan['retain'])[provider]
     require_file(mods/provider, record)
+    stage = dict(id=plan['level']+'FullForward', world=plan['level'],
+                 name=plan['title']+' (Forward)', region='Local stages')
+    if 'length_km' in plan:
+        stage['length_km'] = plan['length_km']
     descriptor = dict(schema=1, build=plan['build'], provider=provider, sha256=record['sha256'],
-                      stages=[dict(id=plan['level']+'FullForward', world=plan['level'],
-                                   name=plan['title']+' (Forward)', region='Local stages')])
+                      stages=[stage])
     destination = Path(local)/'CreatorRallyQuickDrive'/'catalogs'/('contour-'+plan['stage']+'.json')
     destination.parent.mkdir(parents=True, exist_ok=True)
     write_atomic(destination, packed(descriptor))

@@ -20,7 +20,7 @@ class InstallTests(unittest.TestCase):
         import os
         menu='pakchunk99-ContourMenuLidar0123456789ab_97_P.utoc'
         raw=b'menu';(self.mods/menu).write_bytes(raw)
-        plan={'stage':self.key,'title':'taking the reigns','build':'test-build',
+        plan={'stage':self.key,'title':'taking the reigns','build':'test-build','length_km':0.069,
               'level':'ContourLidar0123456789ab','container_roles':{Path(menu).stem:'menu'},
               'actions':{'install':{menu:{'bytes':len(raw),'sha256':sha(raw)}}},'retain':{}}
         with patch.dict(os.environ,{'LOCALAPPDATA':str(self.root/'appdata')}):
@@ -29,6 +29,7 @@ class InstallTests(unittest.TestCase):
                                ('contour-'+self.key+'.json')).read_text())
         self.assertEqual(descriptor['stages'][0]['name'],'taking the reigns (Forward)')
         self.assertEqual(descriptor['stages'][0]['id'],'ContourLidar0123456789abFullForward')
+        self.assertEqual(descriptor['stages'][0]['length_km'],0.069)
         self.assertEqual(descriptor['sha256'],sha(raw))
 
     def setUp(self):
@@ -133,12 +134,14 @@ class InstallTests(unittest.TestCase):
         first, _, _, menu = self.build(82)
         audit = json.loads((first/'audit.json').read_bytes())
         audit['title'] = 'First starter'
+        audit['timing_gates_m'] = [50, 75, 100, 119]
         (first/'audit.json').write_text(json.dumps(audit))
         with patch.dict(os.environ, {'LOCALAPPDATA': str(self.root/'appdata')}):
             plan = install.prepare(first)
             install.apply(first/'install-plan.json', plan['plan_id'])
             catalog = self.root/'appdata/CreatorRallyQuickDrive/catalogs'/('contour-'+self.key+'.json')
             descriptor = json.loads(catalog.read_bytes())
+            self.assertEqual(descriptor['stages'][0]['length_km'],0.069)
             self.key = 'lidar-fedcba987654'
             second, _, _, second_menu = self.build(83, installed_menu=menu)
             audit = json.loads((second/'audit.json').read_bytes())

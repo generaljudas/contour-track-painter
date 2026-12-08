@@ -3,7 +3,10 @@ import {Survey,View,ink,tint} from "./map.js";
 import {CollaborationUI} from "./collaboration_ui.js";
 import {WorkflowUI} from "./workflow_ui.js";
 import {singlePlacement} from "./placement.js";
+import {FirstTrackGuide, installToolTips} from "./guide.js";
 let workUI,lastEditTool="paint";
+const guide=new FirstTrackGuide({isDismissed:()=>rpc('guide.status',{}),dismissForever:()=>rpc('guide.dismiss',{}),onError:message=>note(message)});
+installToolTips();
 const $=id=>document.getElementById(id), view=new View($("map")),ctx={assets:new Map(),tool:"paint",radius:9,base:true,edits:true,contour:true,removed:new Set(),cursor:null};
 const settings={radius:9,density:6,randomness:65,size:100},groups=Object.keys(ink);
 let savedRevision,chosen,doc,stage,gesture,space=false,history=[],future=[],serial=0,saveChain=Promise.resolve(),loadToken=0,loading=false,limit=36,raf=0,brushCount=0,pendingChanges=false,buildJob;
@@ -133,9 +136,11 @@ Object.assign($('farDistance'),{value:600});Object.assign($('farSize'),{value:25
 function hist(undo){const a=undo?history:future,b=undo?future:history;if(!a.length||gesture)return;b.push(snapshot());Object.assign(doc,a.pop());syncFar();syncRoadWidth();changed()}
 function download(name,data){let url=URL.createObjectURL(new Blob([data],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)}
 function assetArt(a){let shell=document.createElement("div");shell.className="art";
- const img=document.createElement("img");img.loading="lazy";img.alt=a.name+" textured asset";img.src="/api/thumb?asset="+encodeURIComponent(a.path);
- img.onerror=()=>{img.remove();let msg=document.createElement("span");msg.className="preview-error";msg.textContent="Preview unavailable";shell.append(msg)};
- shell.append(img);return shell}
+ const spinner=document.createElement("span");spinner.className="asset-loading";spinner.setAttribute("aria-hidden","true");
+ const img=document.createElement("img");img.loading="lazy";img.alt=a.name+" textured asset";
+ img.onload=()=>spinner.remove();
+ img.onerror=()=>{spinner.remove();let msg=document.createElement("span");msg.className="preview-error";msg.textContent="Preview unavailable";img.replaceWith(msg)};
+ shell.append(img,spinner);img.src="/api/thumb?asset="+encodeURIComponent(a.path);return shell}
 let ecosystemAssets=null, ecosystemPending=null;
 async function loadEcosystem(){
  if(ecosystemAssets||ecosystemPending)return ecosystemPending;
@@ -152,7 +157,7 @@ function library(){
  if(collection==='ecosystem'&&!ecosystemAssets)loadEcosystem();
  const list=[...ctx.assets.values()].filter(a=>(collection!=='ecosystem'||(ecosystemAssets&&ecosystemAssets.has(a.path)))&&(!kit||a.featured)&&(!group||a.group===group)&&(!text||(a.name+" "+a.path).toLowerCase().includes(text)));
  $("catalogLabel").textContent=kit?"FIELD KIT":collection==='ecosystem'?"THIS ECOSYSTEM":"INSTALLED ASSETS";$("assetCount").textContent=list.length.toLocaleString();
- let frag=document.createDocumentFragment();for(const a of list.slice(0,limit)){let b=document.createElement("button");b.className="card"+(chosen?.path===a.path?" selected":"");b.setAttribute("aria-pressed",String(chosen?.path===a.path));b.title=a.path;b.append(assetArt(a));let title=document.createElement("strong");title.textContent=a.name;b.append(title);b.onclick=()=>pick(a);frag.append(b)}
+ let frag=document.createDocumentFragment();for(const a of list.slice(0,limit)){let b=document.createElement("button");b.className="card"+(chosen?.path===a.path?" selected":"");b.setAttribute("aria-pressed",String(chosen?.path===a.path));b.append(assetArt(a));let title=document.createElement("strong");title.textContent=a.name;b.append(title);b.onclick=()=>pick(a);frag.append(b)}
  if(list.length>limit){let b=document.createElement("button");b.className="more";b.textContent="Show more assets";b.onclick=()=>{limit+=48;library()};frag.append(b)}
  if(!list.length){let b=document.createElement("button");b.className="more";b.textContent=collection==='ecosystem'&&!ecosystemAssets?'Finding Wales assets…':kit?"Search all installed assets":"No matching assets";b.onclick=()=>{$("collection").value="local";library()};frag.append(b)}
  $("assetList").replaceChildren(frag)
@@ -256,8 +261,8 @@ async function refreshStageList(){
  return rows;
 }
 async function init(){const all=await json("/api/catalog");ctx.assets=new Map(all.map(a=>[a.path,a]));for(const g of ["",...groups])$("group").add(new Option(g||"All types",g));pick(all[0]);tool("paint");const rows=await refreshStageList();const requested=new URLSearchParams(location.search).get('stage');if(rows.length){await load(rows.some(row=>row.id===requested)?requested:rows[0].id)}else{$('loading').hidden=false;$('loading').textContent='Welcome to Contour. Choose New Track to import your LiDAR, or Share & Combine to open a shared project.';$('saveStatus').textContent='No track open';note('Your projects and manual drafts are stored in your chosen workspace.')}}
-workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,current:()=>({doc,name:stage?.name||'Track painting',revision:savedRevision,pending:pendingChanges}),note});
-init().catch(e=>{$("loading").hidden=false;$("loading").textContent=e.message;note(e.message)});
+workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,current:()=>({doc,name:stage?.name||'Track painting',revision:savedRevision,pending:pendingChanges}),note,guide});
+init().then(()=>guide.start()).catch(e=>{$("loading").hidden=false;$("loading").textContent=e.message;note(e.message)});
 
 
 let previewAsset,previewTimer;
@@ -352,7 +357,7 @@ function drawLidarRoute(){
  }
 }
 $('newTrack').onclick=async()=>{
- stopNavigation();if(gesture)finish(null,false);$('newTrackDialog').showModal();updateRoute();
+ stopNavigation();if(gesture)finish(null,false);$('newTrackDialog').showModal();guide.event('new-track');updateRoute();
  try{
   const rows=await rpc('stage.starters',{}),select=$('starterChoice');
   select.replaceChildren(...rows.map(row=>{const o=document.createElement('option');o.value=row.id;o.textContent=row.name+' — '+(row.length_m/1000).toFixed(2)+' km';return o;}));
@@ -380,6 +385,7 @@ $('createSample').onclick=async()=>{
   const result=await rpc('stage.create_sample',{});
   await refreshStageList();pendingChanges=false;await load(result.stage);$('newTrackDialog').close();
   note('Gold Hill Road sample is ready. Paint along the whole section, then Save and Build & Install.');
+  guide.event('sample-ready');
  }catch(e){$('newTrackNotice').textContent=e.message;}
  finally{creatingTrack=false;$('createSample').disabled=false;$('chooseLidar').disabled=false;$('newTrackDialog').querySelector('.close').disabled=false;updateRoute();}
 };

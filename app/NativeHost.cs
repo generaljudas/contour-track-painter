@@ -50,6 +50,7 @@ class ContourWindow : Form {
             dataRoot=Convert.ToString(state["workspace"]);gameRoot=Convert.ToString(state["game"]);return;
         }
         using(var setup=new Form()) {
+            setup.Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             setup.Text="Welcome to Contour - first-run setup";setup.Width=700;setup.Height=390;
             setup.StartPosition=FormStartPosition.CenterParent;setup.FormBorderStyle=FormBorderStyle.FixedDialog;setup.MaximizeBox=false;setup.MinimizeBox=false;
             var intro=new Label{Left=22,Top=18,Width=640,Height=48,Text="Contour includes its painting and build tools. Select your own ACR installation and a separate workspace for projects, drafts and builds. Setup does not change game files."};
@@ -75,6 +76,7 @@ class ContourWindow : Form {
     }
 
     public ContourWindow() {
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Text = "Contour Track Painter";
         Width = 1440; Height = 960; MinimumSize = new System.Drawing.Size(850,600);
         StartPosition = FormStartPosition.CenterScreen;

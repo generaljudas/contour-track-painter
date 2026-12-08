@@ -13,6 +13,13 @@
 #buildDialog .build-subtitle{margin:4px 0 22px;font-size:14px}
 #buildDialog .build-status{display:flex;gap:12px;align-items:flex-start;background:#e6eee3;border:1px solid #d0dfcf;border-radius:8px;padding:16px}
 #buildDialog .status-dot{width:10px;height:10px;margin-top:5px;border-radius:50%;background:#4c8a60;flex:none}
+#buildDialog[data-busy="true"] .status-dot,#workflowStatus[data-busy="true"]::before{box-sizing:border-box;width:12px;height:12px;border:2px solid #a9c8a9;border-top-color:#245c3b;border-radius:50%;background:transparent;animation:contour-activity-spin .8s linear infinite}
+#workflowStatus[data-busy="true"]::before{content:"";display:inline-block;margin-right:6px;vertical-align:-2px}
+@keyframes contour-activity-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#buildDialog[data-busy="true"] .status-dot,#workflowStatus[data-busy="true"]::before{animation-duration:2.4s}}
+.card .art,#bigIcon{position:relative}
+.asset-loading{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid #a9c8a9;border-top-color:#245c3b;border-radius:50%;animation:contour-activity-spin .8s linear infinite;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.asset-loading{animation-duration:2.4s}}
 #buildDialog .build-status strong{font-size:16px}
 #buildDialog #buildLog{background:none;padding:0;margin:4px 0 0;color:#536358;font-size:13px}
 #buildDialog #installReview{margin:18px 0 0;padding:0;border:0}
@@ -84,3 +91,17 @@
 #collabDialog{max-width:720px;width:85vw}#collabNotice{padding:14px;background:#e6eddf;border-radius:8px}.merge-conflict{display:flex;gap:16px;align-items:center;padding:10px;border-bottom:1px solid #cad1c4}.merge-conflict span{flex:1;overflow-wrap:anywhere}#contributorName{margin:8px;width:70%}#mergeConflicts{max-height:35vh;overflow:auto}
 
 .build-draft-name{display:flex;align-items:center;gap:12px;margin-top:18px;font-size:13px}.build-draft-name input{flex:1;min-width:0;border:1px solid var(--line);border-radius:5px;padding:8px;background:#fffdf6}
+
+/* Optional first-track guide and delayed tool descriptions. */
+.first-track-guide{position:fixed;z-index:20;right:20px;bottom:42px;width:340px;max-width:calc(100vw - 24px);max-height:min(56vh,450px);overflow:auto;padding:16px 18px;background:#fffef8;border:1px solid #a9bda6;border-radius:9px;box-shadow:0 8px 35px #10271e45;color:var(--ink)}
+.first-track-guide .guide-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.first-track-guide .guide-top small{letter-spacing:.8px}
+.first-track-guide #guideDismiss{background:none;border:0;padding:4px;color:#617365;text-decoration:underline;font-size:11px}
+.first-track-guide h2{font-size:19px;letter-spacing:-.4px;margin:9px 0 0}
+.first-track-guide p{font-size:13px;line-height:1.45;margin:8px 0;color:#405649;overflow-wrap:anywhere}
+.first-track-guide .guide-extra{padding:9px;background:#eef2e7;border-radius:5px;font-size:12px}
+.guide-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.guide-actions button{font-size:12px;min-width:70px}
+.guide-target{outline:3px solid #d68146!important;outline-offset:3px}
+#toolTip{position:fixed;z-index:100;max-width:235px;padding:7px 9px;border-radius:5px;background:#203b32;color:#fff;font-size:12px;line-height:1.35;box-shadow:0 3px 10px #0003;pointer-events:none}
+@media(max-height:600px){.first-track-guide{bottom:12px;max-height:45vh}}

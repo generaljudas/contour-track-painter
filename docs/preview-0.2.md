@@ -1,6 +1,6 @@
 # Contour 0.2 tester preview
 
-Evidence through 6 December 2026 for the private Windows tester builds. The current package is **0.2.0-preview.19**.
+Evidence through 7 December 2026 for the private Windows tester builds. The current package is **0.2.0-preview.20**.
 
 ## Preview 19
 

@@ -2,8 +2,8 @@ const $=id=>document.getElementById(id);
 const sizes=n=>n<1e6?(n/1000).toFixed(1)+' KB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
 const active=j=>j&&['queued','building','installing'].includes(j.status);
 export class WorkflowUI {
- constructor({rpc,checkpoint,restore,current,note}){
-  Object.assign(this,{rpc,checkpoint,restore,current,note,pollToken:0,job:null});
+ constructor({rpc,checkpoint,restore,current,note,guide}){
+  Object.assign(this,{rpc,checkpoint,restore,current,note,guide,pollToken:0,job:null});
   $('saveDraft').onclick=()=>this.saveCurrent().catch(e=>this.fail(e));
   $('saveAs').onclick=()=>this.openSaveAs();
   $('drafts').onclick=()=>this.openDrafts();
@@ -61,7 +61,7 @@ export class WorkflowUI {
  async openBuild(){
   const stage=this.current().doc?.stage;
   if(stage)await this.stageLoaded(stage);
-  $('buildDialog').showModal();
+  $('buildDialog').showModal();this.guide?.event('build-open');
  }
  async saveDraft(name){
   name=name?.trim();if(!name)throw Error('Give this draft a name.');
@@ -73,6 +73,7 @@ export class WorkflowUI {
    this.lastDraft=result.draft;this.rememberDraft();
    this.render();
    this.note('Draft saved: '+result.draft.name+' · '+result.draft.painted.toLocaleString()+' painted items.');
+   this.guide?.event('saved');
    $('draftNotice').textContent='Saved. Your installed track has not changed.';
    if($('draftDialog').open)await this.draftList();
    return result.draft;
@@ -84,7 +85,7 @@ export class WorkflowUI {
   if(this.saving)return;
   this.saving=true;this.render();
   try{const result=await this.checkpoint(null,draft);this.lastDraft=result.draft;this.rememberDraft();this.render();
-   this.note('Saved '+result.draft.name+'. The previous version is in Deleted drafts.');
+   this.note('Saved '+result.draft.name+'. The previous version is in Deleted drafts.');this.guide?.event('saved');
    $('draftNotice').textContent='Current draft updated. Its previous version can be restored from Deleted drafts.';
    await this.draftList();return result.draft;
   }finally{this.saving=false;this.render();}
@@ -157,7 +158,7 @@ export class WorkflowUI {
   const token=++this.pollToken;
   try{for(;;){
    const job=await this.rpc('workflow.status',{id});if(token!==this.pollToken)return;
-   this.job=job;this.render();
+   this.job=job;this.render();if(job.status==='ready')this.guide?.event('build-ready');if(job.status==='installed')this.guide?.event('installed');
    if(!active(job)){
     this.note(job.status==='ready'?'Your saved draft is built. Click Build & Install to review and install it.':job.message);
     break;
@@ -167,6 +168,8 @@ export class WorkflowUI {
  }
  render(){
   const {doc,name,revision,pending}=this.current(),job=this.job,busy=active(job);
+  $('buildDialog').dataset.busy=String(!!busy);
+  $('workflowStatus').dataset.busy=String(!!busy);
   const currentDraft=!pending&&this.lastDraft?.stage===doc?.stage&&this.lastDraft?.revision===revision?this.lastDraft:null;
   const editingDraft=this.editingDraft();
   $('currentDraftName').textContent=editingDraft?editingDraft.name:'Unnamed draft';

@@ -1,6 +1,6 @@
 # Setup and first track
 
-Use the complete Contour Windows tester ZIP. Preview 19 includes five prepared starter tracks. A GitHub source ZIP contains the code for building the app.
+Use the complete Contour Windows tester ZIP. Preview 20 includes five prepared starter tracks and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
 
 ## First run and updates
 
@@ -12,6 +12,10 @@ Use the complete Contour Windows tester ZIP. Preview 19 includes five prepared s
 Contour needs Windows x64, .NET Framework 4.8 and **Microsoft Edge WebView2 Runtime**. If WebView2 is missing, Contour offers Microsoft's download page. Install the runtime and reopen Contour. The tester ZIP supplies the Python and Node runtimes and the build tools. Its first run on an independent clean PC still needs testing.
 
 Use **Open setup.cmd** beside **Contour.exe** to change folders. To update, save your current draft and close Contour, then extract the new app into a different folder. Open it with the same workspace. Your projects and drafts live in that workspace, so keep it when replacing the app files.
+
+The optional **First track guide** appears when the editor first opens. It walks through the short Gold Hill sample, painting, saving, building and reviewing an install. Use **Back** and **Next** at your own pace; **Turn off guide** dismisses it permanently across your workspaces. Your place is remembered if you close Contour. The guide recommends the separate Quick Drive launcher for getting into an installed track.
+
+Hover over an asset choice, Paint, Erase or Dropper for a moment to see a short description. The descriptions remain available after the guide is turned off.
 
 ## Choose a road
 

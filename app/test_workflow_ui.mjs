@@ -22,6 +22,16 @@ assert.equal(elements.get('currentDraftName').textContent,'taking the reigns');
 assert.equal(elements.get('buildHeadline').textContent,'Earlier draft installed');
 assert.match(elements.get('buildLog').textContent,/differs from your current painting/);
 await ui.startBuild();
+for(const status of ['queued','building','installing']){
+ ui.job={status};ui.render();
+ assert.equal(elements.get('buildDialog').dataset.busy,'true');
+ assert.equal(elements.get('workflowStatus').dataset.busy,'true');
+}
+for(const status of ['ready','installed','error']){
+ ui.job={status};ui.render();
+ assert.equal(elements.get('buildDialog').dataset.busy,'false');
+ assert.equal(elements.get('workflowStatus').dataset.busy,'false');
+}
 assert.equal(calls.filter(x=>x[0]==='checkpoint').length,0);
 assert.equal(calls.find(x=>x[0]==='workflow.start')[1].draft_id,'draft');
 state={...state,pending:true};ui.job={status:'installed',revision:'new',ground_style:'wales-fresh-v2'};ui.render();

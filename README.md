@@ -2,7 +2,7 @@
 
 **Paint a rally track around a real surveyed road.** Choose one of five prepared LiDAR routes, try the short Gold Hill sample, or bring your own LiDAR ground scan. Contour builds your saved painting into a stage for Assetto Corsa Rally (ACR).
 
-**Windows tester preview 0.2.0-preview.19.** The portable package includes the authoring engine and its runtimes. First-run setup finds your Steam ACR installation and keeps projects in a separate workspace. An independent clean PC test remains pending.
+**Windows tester preview 0.2.0-preview.20.** The portable package includes the authoring engine and its runtimes. First-run setup finds your Steam ACR installation and keeps projects in a separate workspace. An independent clean PC test remains pending.
 
 Extract the complete preview ZIP, open **Contour.exe**, then confirm the game and workspace folders. Contour offers Microsoft's official download if the required WebView2 Runtime is missing. [Setup and first track](docs/getting-started.md)
 
