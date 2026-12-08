@@ -96,7 +96,7 @@ function syncRoadWidth(){
  const width=doc?.road_texture_width_m;
  $('roadWidthEnabled').checked=width!=null;
  $('roadWidth').disabled=width==null;
- $('roadWidth').value=width??2;
+ $('roadWidth').value=width??$('roadWidth').defaultValue;
  $('roadWidthOut').textContent=width==null?'Current appearance':width+' m per side';
 }
 function changeRoadWidth(){

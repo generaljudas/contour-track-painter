@@ -1,34 +1,69 @@
 const $=id=>document.getElementById(id);
 export class CollaborationUI {
  constructor({rpc,current,save,refresh,open,note}){
-  Object.assign(this,{rpc,current,save,refresh,open,note,bundle:null,choices:{},target:null,source:null});
-  $('collaborate').onclick=()=>{$('collabNotice').textContent='Choose a target draft and a source draft from the same track.';$('collabDialog').showModal();};
+  Object.assign(this,{rpc,current,save,refresh,open,note});
+  $('collaborate').onclick=()=>{
+   if(this.busy)return;
+   this.resetFiles();
+   $('collabNotice').textContent='Choose a target draft and a source draft from the same track.';
+   $('collabDialog').showModal();
+  };
   $('chooseTarget').onclick=()=>$('targetFile').click();
   $('chooseSource').onclick=()=>$('sourceFile').click();
-  $('targetFile').onchange=e=>this.selectDraft('target',e.target.files[0]).catch(error=>this.fail(error));
-  $('sourceFile').onchange=e=>this.selectDraft('source',e.target.files[0]).catch(error=>this.fail(error));
-  $('shareProject').onclick=()=>this.export().catch(e=>this.fail(e));
+  $('targetFile').onchange=e=>this.run(()=>this.selectDraft('target',e.target.files[0]));
+  $('sourceFile').onchange=e=>this.run(()=>this.selectDraft('source',e.target.files[0]));
+  $('shareProject').onclick=()=>this.run(()=>this.export());
   $('chooseShared').onclick=()=>$('sharedFile').click();
-  $('sharedFile').onchange=e=>this.read(e.target.files[0]).catch(e=>this.fail(e));
-  $('openShared').onclick=()=>this.openTrack().catch(e=>this.fail(e));
-  $('combineShared').onclick=()=>this.apply().catch(e=>this.fail(e));
+  $('sharedFile').onchange=e=>this.run(()=>this.read(e.target.files[0]));
+  $('openShared').onclick=()=>this.run(()=>this.openTrack());
+  $('combineShared').onclick=()=>this.run(()=>this.apply());
  }
- fail(e){$('collabNotice').textContent=e.message;this.note(e.message);}
+ async run(action){
+  if(this.busy)return;
+  this.busy=true;
+  const controls=['chooseTarget','chooseSource','chooseShared','openShared','shareProject'];
+  for(const id of controls)$(id).disabled=true;
+  try{await action();}
+  catch(error){
+   $('combineShared').disabled=true;
+   $('collabNotice').textContent=error.message;
+   this.note(error.message);
+  }finally{
+   this.busy=false;
+   for(const id of controls)$(id).disabled=false;
+  }
+ }
+ resetFiles(){
+  this.target=null;
+  this.source=null;
+  this.bundle=null;
+  $('combineShared').disabled=true;
+  $('openShared').hidden=true;
+  for(const which of ['target','source']){
+   $(which+'File').value='';
+   $(which+'Name').textContent='No '+which+' selected';
+  }
+  $('sharedFile').value='';
+ }
  async selectDraft(which,file){
   if(!file)return;
+  this[which]=null;
+  this.bundle=null;
+  $(which+'Name').textContent=file.name;
+  $('combineShared').disabled=true;
+  $('openShared').hidden=true;
   if(file.size>64*1024*1024)throw Error('Choose a draft smaller than 64 MiB.');
   const bundle=JSON.parse(await file.text());
   if(bundle.format!=='contour-collaboration/1')throw Error('Choose a Contour .contour.json draft file. Export one from Share & Combine.');
   await this.rpc('collaboration.inspect',{bundle});
-  this[which]=bundle;$(which+'Name').textContent=file.name;
-  $('combineShared').disabled=true;$('mergeConflicts').replaceChildren();
+  this[which]=bundle;
   if(!this.target||!this.source){$('collabNotice').textContent='Choose the other draft file to review the blend.';return;}
   if(this.target.baseline.stage!==this.source.baseline.stage||this.target.baseline.revision!==this.source.baseline.revision)
    throw Error('These drafts are from different tracks. Choose files exported from the same original track.');
   if(JSON.stringify(this.target.base)!==JSON.stringify(this.source.base))
    throw Error('These drafts have different starting paintings. Choose drafts based on the same track.');
   await this.open(this.target,this.target.baseline.stage,'collaboration.target');
-  this.bundle=this.source;this.choices={};this.info=await this.rpc('collaboration.inspect',{bundle:this.source});
+  this.bundle=this.source;this.info=await this.rpc('collaboration.inspect',{bundle:this.source});
   await this.review();
  }
  async export(){
@@ -39,10 +74,11 @@ export class CollaborationUI {
   $('collabNotice').textContent='Draft file exported with its road and terrain. Your painting is not automatically saved.';
  }
  async read(file){
-  if(!file)return;if(file.size>64*1024*1024)throw Error('Select a shared project smaller than 64 MiB.');
-  this.bundle=null;$('combineShared').disabled=true;$('openShared').hidden=true;$('mergeConflicts').replaceChildren();
+  if(!file)return;
+  this.resetFiles();
+  if(file.size>64*1024*1024)throw Error('Select a shared project smaller than 64 MiB.');
   const bundle=JSON.parse(await file.text()),info=await this.rpc('collaboration.inspect',{bundle});
-  this.bundle=bundle;this.choices={};this.info=info;
+  this.bundle=bundle;this.info=info;
   $('collabNotice').textContent=info.name+' · '+info.painted.toLocaleString()+' painted items'+(info.author?' · '+info.author:'');
   if(!info.existing||info.needs_join){$('openShared').hidden=false;return;}
   if(this.current().doc?.stage!==info.stage){$('openShared').hidden=false;return;}
@@ -56,29 +92,35 @@ export class CollaborationUI {
  async review(){
   const {doc}=this.current();
   if(!doc||doc.stage!==this.info.stage)throw Error('Open the matching shared track first.');
-  const result=await this.rpc('collaboration.preview',{bundle:this.bundle,project:structuredClone(doc),choices:this.choices});
-  const text=result.already_imported?'This source was already blended.':
-   'Target: '+doc.added.length.toLocaleString()+' · Source: '+this.bundle.project.added.length.toLocaleString()+' · After blend: '+result.project.added.length.toLocaleString()+'.';
-  $('collabNotice').textContent=text+(result.overlaps?' '+result.overlaps+' same-asset placements nearly overlap; review their positions after combining.':'');
-  const fragment=document.createDocumentFragment();
-  for(const conflict of result.conflicts){
-   const row=document.createElement('label');row.className='merge-conflict';
-   const label=document.createElement('span');
-   const describe=value=>value===null?'deleted / default':typeof value==='object'?(value.asset?.split('/').at(-1)||'scenery')+' at '+Number(value.x||0).toFixed(1)+', '+Number(value.y||0).toFixed(1)+' m':String(value);
-   label.textContent=(conflict.id.startsWith('setting:')?'Track setting · ':'Scenery edit · ')+'Target: '+describe(conflict.mine)+' · Source: '+describe(conflict.incoming);
-   const select=document.createElement('select');
-   for(const [value,text] of [['','Choose a version'],['mine','Keep target'],['incoming','Use source']])select.add(new Option(text,value));
-   select.onchange=async()=>{if(select.value)this.choices[conflict.id]=select.value;await this.review().catch(e=>this.fail(e));};row.append(label,select);fragment.append(row);
+  const result=await this.rpc('collaboration.preview',{bundle:this.bundle,project:structuredClone(doc)});
+  if(result.already_imported){
+   $('collabNotice').textContent='This source was already blended into this workspace.';
+   $('combineShared').disabled=true;
+   return;
   }
-  $('mergeConflicts').replaceChildren(fragment);
-  $('combineShared').disabled=result.already_imported||result.conflicts.length>0;
+  const s=result.summary;
+  const details=[
+   s.added.toLocaleString()+' to add',
+   s.matching.toLocaleString()+' already matching',
+   s.different.toLocaleString()+' with the target version retained',
+   s.combined.toLocaleString()+' in the blended draft'
+  ];
+  let text=details.join(' · ')+'.';
+  if(s.kept_settings.length){
+   const names=s.kept_settings.map(key=>key==='far_away'?'360° background':'road texture width');
+   text+=' The blend keeps the target’s '+names.join(' and ')+'.';
+  }
+  if(s.ignored_removals)text+=' Source-only removals skipped ('+s.ignored_removals.toLocaleString()+').';
+  if(result.overlaps)text+=' Nearby placements using the same asset ('+result.overlaps.toLocaleString()+').';
+  $('collabNotice').textContent=text;
+  $('combineShared').disabled=s.added===0;
  }
  async apply(){
-  if(!this.bundle)return;
+  if(!this.bundle||$('combineShared').disabled)return;
   $('combineShared').disabled=true;
   await this.save();
   const {revision}=this.current();
-  const result=await this.rpc('collaboration.apply',{bundle:this.bundle,expected_revision:revision,choices:this.choices});
+  const result=await this.rpc('collaboration.apply',{bundle:this.bundle,expected_revision:revision});
   await this.refresh(this.info.stage);
   $('collabNotice').textContent=result.already_imported?'This source was already blended.':'Drafts blended and saved. The previous target is in Drafts as a recovery checkpoint. Export this result or blend another source when ready.';
   this.note($('collabNotice').textContent);

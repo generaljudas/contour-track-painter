@@ -1,6 +1,6 @@
 # Starting from a rally road
 
-In preview 19, open **New Track**, choose a road under **Ready-to-paint rally tracks**, and click **Open starter track**. Contour opens the entire surveyed route as a fresh project. You can start painting immediately, then **Save** and use **Build & Install**. Open the same starter again to make a separate project. To continue an existing project, select its **LiDAR route** and open its saved draft instead. [First track walkthrough](getting-started.md)
+Open **New Track**, choose a road under **Ready-to-paint rally tracks**, and click **Open starter track**. Contour opens the entire surveyed route as a fresh project. You can start painting immediately, then **Save** and use **Build & Install**. Open the same starter again to make a separate project. To continue an existing project, select its **LiDAR route** and open its saved draft instead. [First track walkthrough](getting-started.md)
 
 | Included starter | Full road | Timed section |
 | --- | ---: | ---: |
@@ -20,7 +20,7 @@ To work together, one person opens a starter and shares a `.contour.json` export
 
 ## Prepare a road from your own scan
 
-**Choose LiDAR terrain** accepts a supported bare-earth GeoTIFF. Mark the route and choose its physical width. A GeoTIFF gives the app elevations while your route determines which road and direction to build. Try **Quick test patch** for a small painting area or **Full marked route** for the whole road. Keep your source scan and its credits for future re-imports. [Input requirements and limits](../app/LIDAR-ALPHA.md)
+Custom LiDAR import is coming to the desktop editor. For scripted creation today, the automation API accepts a supported bare-earth GeoTIFF, route points and a physical road width. Choose `test` for a small painting area or `full` for the whole marked route. Both build with a gravel driving surface. Keep your source scan and its credits for future re-imports. [Input requirements and limits](../app/LIDAR-ALPHA.md)
 
 The starter roads were prepared from native 1 m Welsh Government LiDAR ground cells and OpenStreetMap road guides. The guides were aligned to the actual road bench visible in the survey. Missing ground, folded road geometry, steep slopes and high camber led to route adjustments or rejection. Building the final routes checked the generated road, collision, spawn and timing. A drive assesses how those sections feel in ACR.
 

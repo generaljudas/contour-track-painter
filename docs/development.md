@@ -60,7 +60,7 @@ python -B .\build\Package.py --python-base '<Python root>' --site-packages '<loc
 
 The recipe compiles the C# host with the Windows .NET Framework compiler, assembles the engine, isolated Python runtime and user guides, checks dependency versions and bundled API startup, and writes a new folder and ZIP under ignored `dist/`. `PACKAGE-MANIFEST.json` hashes every payload file. The ZIP has a `.sha256` sidecar. The existing preview 19 was assembled with [PackageStarterPreview.py](../build/PackageStarterPreview.py), an incremental recipe which verifies the complete preview 18 input before overlaying the starter feature. Use the full recipe when building current source, including the later install and packaging fixes.
 
-The standalone package needs WebView2 Runtime on the user's PC. The host offers Microsoft's official page if absent. No SDK/compiler is required at runtime. Public distribution is still gated by the [license review](licensing.md), independent Windows test and imported-world driving validation.
+The standalone package needs WebView2 Runtime on the user's PC. The host offers Microsoft's official page if absent. No SDK/compiler is required at runtime. The public preview documents [component licensing](licensing.md). Independent Windows setup and full-route driving checks remain open.
 
 For a host-only development output, use `build/BuildHost.ps1` with `-WebView2Sdk` and a new `-OutputDirectory`. This alone does not assemble the runtime.
 
@@ -72,12 +72,15 @@ Use a disposable PowerShell session and the regular source interpreter. From `ap
 $env:LOCALAPPDATA = Join-Path ([IO.Path]::GetTempPath()) ('contour-test-' + [Guid]::NewGuid())
 $env:CONTOUR_DATA = Join-Path $env:LOCALAPPDATA 'workspace'
 $python = (Resolve-Path ../.venv/Scripts/python.exe).Path
-foreach ($suite in @('test_lidar_import', 'test_imported_track', 'test_new_stage_cook', 'test_new_stage_install', 'test_scenery_policy', 'test_bootstrap', 'test_collaboration', 'test_application', 'test_horizon', 'test_stage_management')) {
+foreach ($suite in @('test_lidar_import', 'test_imported_track', 'test_new_stage_cook', 'test_new_stage_install', 'test_scenery_policy', 'test_bootstrap', 'test_collaboration', 'test_application', 'test_guide_preference', 'test_horizon', 'test_stage_management')) {
     & $python -B -m unittest $suite
     if ($LASTEXITCODE -ne 0) { throw "$suite failed" }
 }
 node test_placement.mjs
 node test_workflow_ui.mjs
+node test_collaboration_ui.mjs
+node test_guide_ui.mjs
+node test_asset_loading.mjs
 ```
 
 Tests cover input constraints, all five starter routes, native build and install guards, setup, sharing and recovery. `test_workflow` also exercises prepared legacy stage data. Run it separately with `ACR_STAGE_LAB` pointing at a matching prepared engine and `CONTOUR_BUNDLED_ENGINE` unset. The bundled-startup fixture explicitly removes development configuration.

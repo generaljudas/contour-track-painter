@@ -44,14 +44,14 @@ class HorizonTests(unittest.TestCase):
         inner = np.array([[[3,3],[7,3]],[[7,3],[7,7]],[[7,7],[3,7]],[[3,7],[3,3]]])
         np.testing.assert_array_equal(_inside(np.array([[1,1],[5,5],[20,20]]), np.vstack([outer,inner])), [True,False,False])
 
-    def test_background_choice_roundtrips_and_conflicts_explicitly(self):
+    def test_blend_retains_target_background_and_reports_the_difference(self):
         base = dict(format='elatia-painter/1', stage='lidar-0123456789ab', revision='fixture', added=[], removed=[])
         mine = dict(base, far_away={'preset':'wales_360'})
         incoming = dict(base, far_away={'preset':'elatia_360'})
         result = merge(base, mine, incoming)
-        self.assertEqual(result['conflicts'][0]['id'], 'setting:far_away')
-        resolved = merge(base, mine, incoming, {'setting:far_away':'incoming'})
-        self.assertEqual(resolved['project']['far_away'], incoming['far_away'])
+        self.assertEqual(result['conflicts'], [])
+        self.assertEqual(result['summary']['kept_settings'], ['far_away'])
+        self.assertEqual(result['project']['far_away'], mine['far_away'])
         for preset in PRESETS: validate_config({'preset':preset})
         for value in ({'preset':'untrusted'}, {'preset':'wales_360','distance_m':600}):
             with self.assertRaises(ValueError): validate_config(value)

@@ -10,7 +10,7 @@ const steps=[
  {title:'Build your track',text:'Open Build & Install. Choose Build current draft (or Save & build current draft if you changed it). Contour builds from a saved snapshot; you can keep painting while it runs.',target:'build'},
  {title:'Start the build',text:'Choose Build current draft (or Save & build current draft). The build may take a little while. Its status appears here and in the footer if you close this window. When it is ready, check the built draft before installing.',target:'runBuild'},
  {title:'Review and install',text:'Close ACR, review the built draft and Installation details, then choose Install this draft. The button approves the displayed file plan. Wait for the installed status before driving.',target:'installBuild'},
- {title:'Drive your first track',text:'Once installation finishes, look under Wales in ACR local Free Practice. Or use the separate ACR Quick Drive launcher to select the stage, a car and Hot Lap or Free Roam. Reopen Quick Drive if it was already running.',extra:'Quick Drive: github.com/generaljudas/acr-quick-drive. When you’re ready, try a longer starter road or import your own compatible ground GeoTIFF.'}
+ {title:'Drive your first track',text:'Once installation finishes, look under Wales in ACR local Free Practice. Or use the separate ACR Quick Drive launcher to select the stage, a car and Hot Lap or Free Roam. Reopen Quick Drive if it was already running.',extra:'Quick Drive: github.com/generaljudas/acr-quick-drive. For a longer gravel stage, open New Track and choose one of the five Welsh starter roads.'}
 ];
 export class FirstTrackGuide{
  constructor({isDismissed=async()=>({dismissed:false}),dismissForever=async()=>{},onError=()=>{}}={}){

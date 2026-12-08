@@ -135,6 +135,7 @@ def _store(key, name, mode, result):
         metadata = dict(format='contour-lidar-stage/1', key=key, name=name,
                         level='ContourLidar'+key[6:], mode=mode,
                         test_window=result.get('test_window'),
+                        default_road_texture_width_m=5.5,
                         ground_style='wales-fresh-v2', source=result['source_metadata'], environment='elatia-gravel-alpha')
         for filename, data in [('road.json', result['road']), ('sample.json', result['sample']),
                                ('stage.json', metadata)]:

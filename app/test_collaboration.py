@@ -1,4 +1,4 @@
-"""Conflicts, portable track identity, idempotence and interrupted merge recovery."""
+"""Additive blends, portable track identity, idempotence and interrupted recovery."""
 import copy
 import json
 import os
@@ -27,22 +27,31 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(result['conflicts'],[])
         self.assertEqual(c.merge(base,result['project'],b)['project'],result['project'])
 
-    def test_deletion_is_not_undone_by_an_unchanged_fork(self):
-        self.assertEqual(c.merge(doc(('a',0)),doc(),doc(('a',0)))['project']['added'],[])
+    def test_placement_present_on_one_side_survives_even_with_a_painted_checkpoint(self):
+        for base in (doc(), doc(('a',0))):
+            for painted in (doc(('a',0)), doc(('a',2))):
+                for target, source in ((doc(),painted), (painted,doc())):
+                    self.assertEqual(c.merge(base,target,source)['project'], painted)
 
-    def test_delete_versus_edit_preserves_choice(self):
-        result=c.merge(doc(('a',0)),doc(),doc(('a',2)))
-        self.assertTrue(result['conflicts'][0]['deletion'])
-        self.assertEqual(c.merge(doc(('a',0)),doc(),doc(('a',2)),{'placement:a':'incoming'})['project']['added'][0]['x'],2)
+    def test_thousands_of_differences_produce_one_summary_and_preserve_target_order(self):
+        target = doc(*[(str(i),i) for i in reversed(range(5000))], ('match',0))
+        source = doc(*[(str(i),i+1) for i in range(5000)], ('match',0), ('new',0))
+        result = c.merge(doc(),target,source)
+        self.assertEqual(result['conflicts'], [])
+        self.assertEqual(result['project']['added'], target['added'] + [source['added'][-1]])
+        self.assertEqual(result['summary'], dict(mine=5001,incoming=5002,combined=5002,
+                         added=1,matching=1,different=5000,removed=0,kept_settings=[],ignored_removals=0))
+        self.assertEqual(c.merge(doc(),source,target)['project'], source)
 
-    def test_two_edits_require_explicit_choice(self):
-        self.assertEqual(len(c.merge(doc(('a',0)),doc(('a',1)),doc(('a',2)))['conflicts']),1)
-        self.assertEqual(c.merge(doc(('a',0)),doc(('a',1)),doc(('a',2)),{'placement:a':'mine'})['project']['added'][0]['x'],1)
-
-    def test_settings_do_not_silently_replace_each_other(self):
+    def test_target_keeps_settings_and_original_scenery_removals(self):
         base=doc();a=dict(base,road_texture_width_m=2);b=dict(base,road_texture_width_m=4)
+        a['removed']=['original-a']
+        b['removed']=['original-b']
         result=c.merge(base,a,b)
-        self.assertEqual(result['conflicts'][0]['id'],'setting:road_texture_width_m')
+        self.assertEqual(result['project'],a)
+        self.assertEqual(result['summary']['kept_settings'],['road_texture_width_m'])
+        self.assertEqual(result['summary']['ignored_removals'],1)
+        self.assertEqual(c.merge(base,base,b)['project'], base)
 
     def test_different_track_or_revision_rejected(self):
         for change in ({'stage':'lidar-abcdef012345'},{'revision':'b'*64}):
@@ -103,7 +112,9 @@ class PortableTests(unittest.TestCase):
             target=c.export(mine,'Shrub artist')
             switch('b');c.open_shared(shared)
             assert c.baseline(key)[0]==shared['baseline']
-            snap=get(key);their=copy.deepcopy(snap['project']);their['added']=[dict(id='other-grass',asset=grass,x=1,y=10,angle=0,scale=1,radius=2)]
+            snap=get(key);their=copy.deepcopy(snap['project'])
+            their['added']=[dict(mine['added'][0],scale=1.5),dict(id='other-grass',asset=grass,x=1,y=10,angle=0,scale=1,radius=2)]
+            their['road_texture_width_m']=2
             save(their,snap['revision']);work=c.export(their,'Grass artist')
             assert c.fingerprint(target['base'])==c.fingerprint(work['base'])
             saved_grass=get(key)
@@ -113,7 +124,13 @@ class PortableTests(unittest.TestCase):
                        (drafts.get(key,row['id']) for row in drafts.listing(key)))
             switch('a');snap=get(key)
             assert c.open_target(target)['existing']
-            assert c.preview(work,snap['project'])['conflicts']==[]
+            preview=c.preview(work,snap['project'])
+            assert preview['conflicts']==[] and preview['summary']['different']==1 and preview['summary']['added']==1
+            assert preview['project']['added']==mine['added']+[their['added'][1]]
+            assert preview['summary']['kept_settings']==['road_texture_width_m']
+            try:c.apply(work,snap['revision'],{'placement:owner-tree':'incoming'})
+            except ValueError as exc:assert 'Omit per-item choices' in str(exc)
+            else:raise AssertionError('Legacy choice overrode the target')
             other_base=copy.deepcopy(work);other_base['base']['road_texture_width_m']=2;other_base['id']=c._pack_id(other_base)
             try:c.inspect(other_base)
             except ValueError:pass
@@ -136,7 +153,7 @@ class PortableTests(unittest.TestCase):
                 except OSError:pass
                 else:raise AssertionError('interruption not exercised')
             recovered=get(key)
-            assert len(recovered['project']['added'])==2
+            assert recovered['project']==preview['project']
             assert c.preview(work,recovered['project'])['already_imported']
             assert len(drafts.listing(key))==2
             edited=copy.deepcopy(recovered['project']);edited['added']=[edited['added'][0]]

@@ -1,12 +1,20 @@
 # Contour 0.2 tester preview
 
-Evidence through 7 December 2026 for the private Windows tester builds. The current package is **0.2.0-preview.20**.
+**[Download the public Windows preview 0.2.0-preview.23](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.23).** This release packages the gravel defaults and additive blending tested in previews 21 and 22. The editor offers five Welsh starter roads and Gold Hill. Independent Windows setup and full-route driving checks remain open. The low-level build rollback can leave an outdated installed-stage listing. [Setup and recovery](getting-started.md)
+
+## Preview 22
+
+Share & Combine now adds missing placements and keeps the target version of every shared ID automatically. One review shows additions, matches, differences and the final placement count. The target keeps its road texture width, background and original-scenery removals. [Team workflow](collaboration.md)
+
+## Preview 21
+
+New LiDAR routes start with **Road texture width** enabled at **5.5 m of extra gravel per side**. The slider controls the visible verge. Existing paintings retain their saved appearance. This candidate builds gravel stages only. Full desktop support for bringing your own LiDAR track is a future release commitment.
 
 ## Preview 20
 
 - New Track offers five ready-to-paint routes and the short Gold Hill Practice Area. The desktop UI no longer exposes experimental LiDAR import or click-to-mark road creation. Previously imported routes still open in the editor.
 - This preview adds an optional first-track guide, activity indicators for build and asset previews, and a Windows app icon. New Quick Drive descriptors include timed distance when the build provides valid timing gates.
-- This is a private Windows prerelease for testers with repository access. Independent PC and full-route driving checks are still open.
+- Preview 20 was originally distributed to private testers. Independent PC and full-route driving checks are still open.
 
 ## Preview 19
 
@@ -22,7 +30,7 @@ Evidence through 7 December 2026 for the private Windows tester builds. The curr
 - Native first-run Steam/game-build and workspace validation; preferences and projects outside replaceable app files.
 - Manual saving and target/source draft blending.
 - An included Gold Hill Road survey excerpt, ready to open as an independent painting project without importing a file. [Source credits](../app/sample-data/README.md)
-- Shared project/terrain identity checks, three-way conflict review, idempotent acceptance, stale-save rejection and recovery checkpoints/transaction journal.
+- Shared project/terrain identity checks, aggregate blend review, idempotent acceptance, stale-save rejection and recovery checkpoints/transaction journal.
 - No runtime Git, external source checkout, developer catalog cache or private USMAP requirement.
 
 ## Validation scope
@@ -44,9 +52,9 @@ The earlier short-route fresh-ground pilot used a visual atlas from four install
 ## Release gates still open
 
 - An independent clean Windows PC: .NET/WebView2 prerequisite handling, spaces/non-ASCII paths, import, sharing, build, install, update and restore through normal app controls.
-- A real multi-file team pilot, including conflicts and recovery.
+- A real multi-file team pilot, including overlapping contributions and recovery.
 - Drive a suitable marked route and check contact, both blended asset types, timing/reset/finish, lighting, streaming and FPS.
-- Complete public-release licensing/corresponding-source review and signing/distribution decisions.
-- Broader scenery assets, enforced assignments and visual conflict previews.
+- Review redistribution terms for the combined package and geographic data. First-party code and documentation carry the MIT License. Windows builds are unsigned.
+- Broader scenery assets and authoring assignments.
 
 Ajo 91_P's earlier accepted driving result remains separate evidence. It does not replace the imported-world drive or establish a frame-time budget.

@@ -62,6 +62,7 @@ class ImportedTrackTests(unittest.TestCase):
             restored = project.track(a)
             assert (restored.hash, restored.revision, restored.geometry) == (old_hash,old_revision,old_geometry)
             assert project.blank(a)['revision'] == old_revision
+            assert project.blank(a)['road_texture_width_m'] == 5.5
             if os.environ.get('CONTOUR_BUNDLED_ENGINE') == '1':
                 assert set(project.STAGES) == {a,b}
             else:
@@ -82,6 +83,31 @@ class ImportedTrackTests(unittest.TestCase):
             assert t.info['new_stage']
         ''')
 
+    def test_gravel_width_survives_reopen_and_preserves_legacy_projects(self):
+        self.isolated('''
+            import json
+            from imported_track import create_sample
+            from project import track
+            from project_store import get, save
+            key = create_sample()['stage']
+            state = get(key)
+            assert state['project']['road_texture_width_m'] == 5.5
+            for width in (3.5, 0, None):
+                state['project']['road_texture_width_m'] = width
+                save(state['project'], state['revision'])
+                track.cache_clear()
+                state = get(key)
+                assert state['project']['road_texture_width_m'] == width
+
+            old_key = create_sample()['stage']
+            metadata_file = track(old_key).folder / 'stage.json'
+            metadata = json.loads(metadata_file.read_bytes())
+            del metadata['default_road_texture_width_m']
+            metadata_file.write_text(json.dumps(metadata), encoding='utf-8')
+            track.cache_clear()
+            assert 'road_texture_width_m' not in get(old_key)['project']
+        ''')
+
     def test_five_starters_open_as_independent_full_routes(self):
         self.isolated('''
             import imported_track, project, automation
@@ -91,6 +117,7 @@ class ImportedTrackTests(unittest.TestCase):
             for row in rows:
                 result=automation.dispatch('stage.create_starter',{'id':row['id']})
                 t=project.track(result['stage'])
+                assert automation.dispatch('project.get',{'stage':t.key})['project']['road_texture_width_m']==5.5
                 assert 5000 <= t.info['length'] <= 15000
                 assert abs(t.info['length']-row['length_m']) < .01
                 assert t.info['test_window'] is None and t.info['new_stage']

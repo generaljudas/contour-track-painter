@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.2.0-preview.20'
+VERSION = '0.2.0-preview.23'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -53,6 +53,7 @@ def main():
     subprocess.run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File',
                     str(ROOT/'build/BuildHost.ps1'), '-WebView2Sdk', str(args.webview_sdk),
                     '-OutputDirectory', str(output)], check=True)
+    copy(ROOT/'LICENSE', output/'LICENSE')
     guides = output/'docs'
     tree(ROOT/'app/sample-data', output/'sample-data')
     guides.mkdir()
@@ -135,7 +136,7 @@ def main():
         'Extract the complete folder and open Contour.exe. First-run setup finds your Steam ACR installation '
         'and asks where to keep projects and builds. Microsoft Edge WebView2 Runtime is required. '
         'Contour offers the official Microsoft download if it is missing.\n\n'
-        'Open New Track and choose one of five prepared roads or the short Practice Area. '
+        'Open New Track and choose one of five prepared gravel roads or the short Practice Area. '
         'Paint, save, build and review the install plan '
         'with ACR closed. See docs/getting-started.md for the full walkthrough, controls and troubleshooting.\n\n'
         'Use Open setup.cmd to change setup. Keep your workspace when updating Contour. Use Share & Combine '

@@ -1,6 +1,6 @@
 # Setup and first track
 
-Use the complete Contour Windows tester ZIP. Preview 20 includes five prepared starter tracks and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
+Download the complete [Contour Windows preview ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.23/Contour-0.2.0-preview.23-windows.zip). The preview includes five prepared gravel stages and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
 
 ## First run and updates
 
@@ -51,7 +51,9 @@ Painting needs measured ground beside the road. The editor keeps placements clea
 
 ### Ground, road width and distant scenery
 
-Contour builds LiDAR routes on the Wales gameplay template with Elatia gravel on the road and blended Wales ground outside it. In the inspector, **Road texture width → Custom width** extends the visible gravel by up to 12 m per side. Physical road width comes from the road you opened or marked.
+Contour currently builds gravel stages only, including when the surveyed road is paved in real life. It uses Elatia gravel on the road and blended Wales ground beside it.
+
+On new routes, **Road texture width → Custom width** starts at **5.5 m of extra visible gravel beyond each road edge**. Move the slider between 0 and 12 m per side, or clear **Custom width** to use the route’s original appearance. Save and rebuild to see the change in ACR. The survey geometry sets the physical driving width.
 
 Choose **360° background** in the inspector. The preset fits a distant surround to the surveyed terrain, using materials and terrain relief from your ACR installation. New LiDAR projects start with **Wales · rolling hills**. You can choose **Elatia · dry mountains**, **Loutraki · rugged mountains**, or **No added background**. Saved drafts keep their selection. Save and build to see the surround in ACR. It is visual scenery without collision and appears only in the cooked stage. Its appearance on longer routes and its performance still need driving tests.
 
@@ -61,7 +63,7 @@ Choose **360° background** in the inspector. The preset fits a distant surround
 - **Save As…** or Ctrl+Shift+S creates a named copy of the painting on screen and makes it current. Use it before trying a new variation you want to keep separately.
 - **Drafts** lists paintings for the current route. **Open draft** restores a saved painting, **Rename** changes its label, and **Overwrite** replaces a chosen draft with the painting on screen. Opening a draft keeps the prior saved painting as a recovery draft. Earlier versions of overwritten or updated drafts and drafts moved with **Delete** are under **Deleted drafts**. Click **Restore** there to make a draft available again, then open it from the list.
 
-Use **Share & Combine** when someone else needs your route and painting together. The **Project** menu's **Export painting file** and **Import painting file** work with painting data for a route already available on the machine. **Export builder scene** saves a scene description for the build tools. [Team files and blending](collaboration.md)
+Use **Share & Combine** to share your route and painting. Blending is additive. Choose a target to keep its existing placements and track settings, then add missing placements from the source in one action. The review counts different versions and keeps the target’s version automatically. Make final removals after blending and save the result. The **Project** menu's **Export painting file** and **Import painting file** work with painting data for a route already available on the machine. **Export builder scene** saves a scene description for the build tools. [Team files and blending](collaboration.md)
 
 ## Build, install and drive
 
@@ -70,7 +72,7 @@ Use **Share & Combine** when someone else needs your route and painting together
 3. Close ACR and click **Install this draft**. To replace your previous installed painting for the same route, build the desired draft and choose **Update installed stage** when shown. The install applies the reviewed plan and keeps the previous build's recovery files. If a plan becomes stale because installed content changed, rebuild and review the new plan.
 4. Test in ACR's local Free Practice under the **Wales** menu. Use the installed draft's stage name and check the full road, start and finish, reset, collision, scenery, lighting and performance. Or use **ACR Quick Drive** to select the installed stage, car and **Hot Lap** or **Free Roam**. If Quick Drive was already open when you installed, reopen it to refresh its catalog. [Quick Drive setup and driving](https://github.com/generaljudas/acr-quick-drive/blob/main/docs/getting-started.md)
 
-For managed Contour LiDAR stages, **Installed stages...** in Quick Drive can uninstall the track while keeping your Contour drafts. **Recovery copies...** can restore an eligible uninstalled stage or recover an interrupted Quick Drive change. Leave ACR closed for these operations. A Contour build update uses its own reviewed plan and rollback files. For a previous painting, you can also reopen the earlier draft in Contour, build it and review the update. See [Quick Drive removal and recovery](https://github.com/generaljudas/acr-quick-drive/blob/main/docs/getting-started.md#uninstalling-tracks) and the [Contour automation reference](https://github.com/generaljudas/contour-track-painter/blob/main/app/AUTOMATION.md) for the managed restore API.
+With a separately registered Contour stage-management service, **Installed stages...** in Quick Drive can uninstall the track while keeping your Contour drafts. **Recovery copies...** can restore an eligible uninstalled stage or recover an interrupted Quick Drive change. Leave ACR closed for these operations. The low-level Contour build rollback API can restore the package files while leaving the launcher catalog and installed-stage registry pointing to the newer install. To return to a previous painting, reopen that draft in Contour, rebuild it and review the update. See [Quick Drive removal and recovery](https://github.com/generaljudas/acr-quick-drive/blob/main/docs/getting-started.md#uninstalling-tracks) and the [Contour automation reference](https://github.com/generaljudas/contour-track-painter/blob/main/app/AUTOMATION.md) for the managed restore API.
 
 ## Troubleshooting
 

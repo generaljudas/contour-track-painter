@@ -1,10 +1,12 @@
 # Contour Track Painter
 
-**Paint a rally track around a real surveyed road.** Choose one of five prepared LiDAR routes, or try the short Gold Hill Practice Area. Contour builds your saved painting into a stage for Assetto Corsa Rally (ACR).
+**Paint a gravel rally stage on a real surveyed road.** Start with one of five prepared Welsh LiDAR routes or the short Gold Hill Practice Area, then drive your stage in Assetto Corsa Rally (ACR). This preview builds gravel stages only. Paved surfaces are currently unsupported.
 
-**Windows tester preview 0.2.0-preview.20.** The portable package includes the authoring engine and its runtimes. First-run setup finds your Steam ACR installation and keeps projects in a separate workspace. An independent clean PC test remains pending.
+**In a future release, you’ll be able to paint ANY LiDAR track.** Bring your own survey, choose a road and paint it in the desktop editor. [LiDAR roadmap](docs/roadmap.md#future-goal-full-lidar-file-support)
 
-Extract the complete preview ZIP, open **Contour.exe**, then confirm the game and workspace folders. Contour offers Microsoft's official download if the required WebView2 Runtime is missing. [Setup and first track](docs/getting-started.md)
+**Public Windows preview 0.2.0-preview.23.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.23/Contour-0.2.0-preview.23-windows.zip) · [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.23)
+
+First-run setup finds your Steam installation and asks where to keep projects and builds. Contour offers Microsoft’s download if the required WebView2 Runtime is missing. [Setup and first track](docs/getting-started.md)
 
 ## Your first track
 
@@ -14,11 +16,11 @@ Extract the complete preview ZIP, open **Contour.exe**, then confirm the game an
 4. Open **Build & Install**, build your saved draft, review the files and install with ACR closed. Install again after building another revision to update that route's stage.
 5. Drive in local Free Practice through ACR's Wales menu, or select the installed stage and a car in the separate Quick Drive app. [ACR Quick Drive](https://github.com/generaljudas/acr-quick-drive)
 
-Quick Drive's **Installed stages...** manager can uninstall supported Contour LiDAR stages while keeping your projects and drafts. **Recovery copies...** can restore eligible tracks. [Setup, controls and troubleshooting](docs/getting-started.md)
+Quick Drive is optional. Its **Installed stages...** manager can uninstall and restore eligible LiDAR stages when a compatible Contour stage-management service is registered. [Setup, controls and troubleshooting](docs/getting-started.md)
 
 ## Paint together
 
-Contributors start from one shared LiDAR track and export separate `.contour.json` drafts. In **Share & Combine**, choose a target file and a source file, review the changes, then blend. Contour checks the track and starting painting, asks you to resolve conflicting edits, and keeps recovery drafts. Export the combined painting to share it or use it in another blend. [Team workflow](docs/collaboration.md)
+Contributors start from one shared LiDAR track and export separate `.contour.json` drafts. In **Share & Combine**, choose the draft whose scenery and track settings you want to keep as the **target**. The **source** adds placements missing from the target. If both contain the same shrub with different edits, the target’s shrub wins automatically. Review the counts once and click **Blend into target & save**. [Team workflow](docs/collaboration.md)
 
 This is file-based collaboration. Live editing, multiplayer and online leaderboards are future work.
 
@@ -32,10 +34,11 @@ Use **Save**, then **Build & Install** to view it in ACR. The background uses sh
 
 - **Windows x64**, .NET Framework 4.8, WebView2 Runtime and **Steam ACR build 26756580**. Downloads are unsigned tester builds.
 - Custom LiDAR import is unavailable in the tester UI while road marking is being improved. Existing LiDAR projects can still be opened and painted. [Roadmap](docs/roadmap.md)
+- New routes start with **Road texture width** set to **5.5 m of extra visible gravel per side**. You can change or turn off the extension in the inspector. The survey sets the physical driving width.
 - The five Welsh starter roads range from 5.36 km to 12.77 km and include their prepared routes. Full driving assessment remains open. [Starter survey and road credits](app/sample-data/starter-roads/README.md)
 - The included Gold Hill Road sample uses approximately 110 m of paintable road. A tester said it looked good and loaded quickly. The short sample still builds a roughly 273 MB donor world. [Sample data and credits](app/sample-data/README.md)
 - Imported tracks use Wales gameplay, an Elatia gravel road and automatically blended Wales ground outside the road. The asset library offers **This ecosystem** for assets referenced by the Wales stage plus two previously tested plants, and **All installed** for the wider catalog. Additional meshes and materials require in-game checks. Snow and other environment presets remain future work.
-- Package checks, in-game results and pending tests are recorded separately. [Preview validation](docs/preview-0.2.md)
+- The low-level build rollback API can leave an outdated installed-stage listing. To return to an earlier painting, open that saved draft and rebuild it. Independent Windows setup and full-route driving checks are still open. [Preview validation](docs/preview-0.2.md)
 
 ## How it works
 
@@ -50,5 +53,7 @@ Contour reads assets from the owner's game installation. Shared files carry deri
 - [Architecture and code map](docs/architecture.md) · [Developer build and tests](docs/development.md) · [Automation API](app/AUTOMATION.md)
 - [Performance design](app/FOLIAGE-PACKAGING.md) · [Roadmap](docs/roadmap.md)
 - [Contributing](CONTRIBUTING.md) · [Coding agent guide](AGENTS.md) · [Licensing](docs/licensing.md) · [Source provenance](docs/source-provenance.md)
+
+Contour’s original code and documentation are open source under the MIT License. The native engine, decoder, survey data and bundled dependencies retain their own terms. [MIT License](LICENSE) · [Component licenses and credits](docs/licensing.md)
 
 Contour is an independent, unofficial project. Each creator needs their own copy of Assetto Corsa Rally to build and drive stages.

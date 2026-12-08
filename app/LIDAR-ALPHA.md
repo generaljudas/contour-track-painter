@@ -2,8 +2,8 @@
 
 ## User workflow
 
-1. Open one of the [prepared starter tracks](../docs/starter-road-workflow.md), or choose **New Track → Choose LiDAR terrain** and select a LiDAR-derived bare-earth ground GeoTIFF. For your own scan, confirm its source and metre elevation units.
-2. For an imported GeoTIFF, mark the road with points on the elevation preview. Choose its width and either **Quick test patch** or **Full marked route**. Contour samples the actual elevations and creates an independent project. The marked line sets the route and direction.
+1. In the desktop editor, open one of the [prepared starter tracks](../docs/starter-road-workflow.md) or choose **New Track → Testing Area** for Gold Hill. You can also reopen an existing route or open a teammate’s shared draft.
+2. For scripted GeoTIFF import, use `source.inspect` and `stage.create` in the [automation API](AUTOMATION.md). Supply the route points, source declaration and physical width, and choose `test` or `full`. Contour currently builds gravel stages only, even when the real road is paved.
 3. Paint with the supported assets. **Save** updates the current named draft and **Save As** creates another. **Build & Install** freezes a saved snapshot, cooks the world and groups vegetation into native instances. You can keep painting during the build.
 4. With ACR closed, review the install and click **Install this draft**. This approves its exact plan. First installation adds a Forward track to the Wales menu while preserving existing entries. Subsequent iterations reuse unchanged terrain and menu files. Test in offline Free Practice.
 

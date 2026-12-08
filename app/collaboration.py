@@ -1,4 +1,4 @@
-"""Portable authoring snapshots and explicit three-way painting merges.
+"""Portable authoring snapshots and additive painting blends.
 
 Files contain authoring data only. They never build, execute code or install.
 """
@@ -11,7 +11,6 @@ from pathlib import Path
 
 FORMAT = 'contour-collaboration/1'
 MAX_BYTES = 64 * 1024**2
-MISSING = object()
 
 
 def fingerprint(value):
@@ -43,50 +42,31 @@ def _project(doc):
     return doc
 
 
-def merge(base, mine, theirs, choices=None):
-    """Pure three-way merge. Unresolved conflicts keep both proposals in review."""
-    for doc in (base, mine, theirs):
+def merge(base, target, source):
+    """Keep the target painting and append source placements with new IDs."""
+    for doc in (base, target, source):
         _project(doc)
     for key in ('format', 'stage', 'revision'):
-        if len({doc.get(key) for doc in (base, mine, theirs)}) != 1:
+        if len({doc.get(key) for doc in (base, target, source)}) != 1:
             raise ValueError('The paintings use different tracks or baseline revisions.')
-    choices = choices or {}
-    conflicts = []
-
-    def choose(key, before, local, incoming):
-        if local == incoming or incoming == before:
-            return local
-        if local == before:
-            return incoming
-        selected = choices.get(key)
-        if selected not in (None, 'mine', 'incoming'):
-            raise ValueError('Unknown conflict choice.')
-        if selected:
-            return local if selected == 'mine' else incoming
-        conflicts.append(dict(id=key, mine=None if local is MISSING else local,
-                              incoming=None if incoming is MISSING else incoming,
-                              deletion=local is MISSING or incoming is MISSING))
-        return local
-
-    result = {k: mine[k] for k in ('format', 'stage', 'revision')}
-    maps = [{p['id']: p for p in doc['added']} for doc in (base, mine, theirs)]
-    items = []
-    for identity in sorted(set().union(*[set(m) for m in maps])):
-        item = choose('placement:'+identity, *[m.get(identity, MISSING) for m in maps])
-        if item is not MISSING:
-            items.append(copy.deepcopy(item))
-    result['added'] = items
-    # Removal is a boolean operation on immutable baseline objects.
-    removed = [set(doc['removed']) for doc in (base, mine, theirs)]
-    result['removed'] = sorted(i for i in set().union(*removed)
-                               if choose('remove:'+i, *[i in values for values in removed]))
-    for key in ('far_away', 'road_texture_width_m'):
-        value = choose('setting:'+key, *[doc.get(key, None) for doc in (base, mine, theirs)])
-        if value is not None:
-            result[key] = copy.deepcopy(value)
-    return dict(project=result, conflicts=conflicts, summary=dict(
-        mine=len(mine['added']), incoming=len(theirs['added']), combined=len(items),
-        added=len(set(maps[2])-set(maps[1])), removed=len(set(maps[1])-set(p['id'] for p in items))))
+    result = copy.deepcopy(target)
+    existing = {item['id']: item for item in target['added']}
+    matching = different = 0
+    for item in source['added']:
+        original = existing.get(item['id'])
+        if original is None:
+            result['added'].append(copy.deepcopy(item))
+        elif original == item:
+            matching += 1
+        else:
+            different += 1
+    total = len(result['added'])
+    settings = [key for key in ('road_texture_width_m', 'far_away')
+                if target.get(key) != source.get(key)]
+    return dict(project=result, conflicts=[], summary=dict(
+        mine=len(existing), incoming=len(source['added']), combined=total,
+        added=total-len(existing), matching=matching, different=different, removed=0,
+        kept_settings=settings, ignored_removals=len(set(source['removed'])-set(target['removed']))))
 
 
 def baseline(stage):
@@ -261,6 +241,8 @@ def open_shared(bundle):
 
 
 def preview(bundle, project, choices=None):
+    if choices:
+        raise ValueError('Blending now keeps the target version automatically. Omit per-item choices.')
     info = inspect(bundle)
     if not info['existing'] or project['stage'] != info['stage']:
         raise ValueError('Open this same shared track before combining work.')
@@ -272,7 +254,7 @@ def preview(bundle, project, choices=None):
     applied = _folder(info['stage'])/'accepted'/ (bundle['id']+'.json')
     if applied.is_file():
         return dict(project=project, conflicts=[], summary=dict(combined=len(project['added'])), already_imported=True)
-    result = merge(bundle['base'], project, bundle['project'], choices)
+    result = merge(bundle['base'], project, bundle['project'])
     validate(result['project'])
     positions={}
     overlaps=0
@@ -310,8 +292,6 @@ def apply(bundle, expected_revision, choices=None):
         if saved_revision(old) != expected_revision:
             raise ValueError('REVISION_CONFLICT: the painting changed since review. Review the combine again.')
         result = preview(bundle, old, choices)
-        if result['conflicts']:
-            raise ValueError('Resolve every overlapping edit before combining.')
         if result['already_imported']:
             return dict(result, revision=saved_revision(old), recovery=None)
         recovery = _checkpoint(old, 'Recovery before combining '+(bundle['author'] or 'shared work'))

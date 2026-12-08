@@ -25,11 +25,11 @@ The immediate milestone is a supported LiDAR scan-to-drive workflow that a rally
 
 - [x] Add a versioned shared-project file with stable IDs and track/terrain/road/baseline hashes.
 - [x] Export the common base and proposed painting without game assets or local paths.
-- [x] Combine independent work; require conflict choices and reject mismatches, stale revisions and duplicate imports.
+- [x] Add source placements missing from the target and summarize matching or differing versions. Preserve target settings and keep the mismatch, stale-revision and duplicate-import checks.
 - [x] Save pre-combine recovery drafts, recover interrupted transactions and record accepted contributors.
-- [ ] Add visual conflict previews, section/layer assignments, richer contributor history and baseline migrations.
+- [ ] Add section/layer assignments, richer contributor history and baseline migrations.
 - [x] Test target/source blending of two distinct draft files in the packaged app with recovery checkpoints.
-- [ ] Pilot repeated blends and conflicts with community creators before considering live hosted editing. [Collaboration design](collaboration.md)
+- [ ] Pilot repeated blends and the bulk review with community creators before considering live hosted editing. [Collaboration design](collaboration.md)
 
 ## Broader creation and community events
 
@@ -39,7 +39,7 @@ Supported multiplayer/event integration, reproducible event manifests and result
 
 ## Future goal: full LiDAR file support
 
-Today Contour takes a prepared, north-up ground GeoTIFF in projected metres. **New Track** lets the author mark a road on that terrain. Prepared starter tracks can open directly in the editor. [Current import requirements](../app/LIDAR-ALPHA.md)
+**ANY LiDAR track** is a commitment for a future desktop release. Creators will be able to bring their own survey, choose a road and turn it into a rally stage. Today the desktop editor opens five prepared Welsh roads, the Gold Hill Practice Area and existing or shared projects. All stages currently build with a gravel driving surface. Developers can already supply a marked route on a supported ground GeoTIFF through the automation API. [Current import requirements](../app/LIDAR-ALPHA.md)
 
 - [ ] Import raw LAS and LAZ point clouds in Contour. Read the survey's coordinate reference and units, use existing ground classification where available, and give a clear review step when the data needs classification or reprojection.
 - [ ] Prepare paintable terrain from larger surveys and multiple tiles. Crop around the chosen route, preserve source credits and scale, report gaps or inadequate resolution, and keep the operation within memory and disk limits.

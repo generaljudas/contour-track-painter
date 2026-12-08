@@ -162,8 +162,12 @@ def track(key):
     return Track(key)
 
 def blank(key):
-    doc = dict(format="elatia-painter/1",stage=key,revision=track(key).revision,added=[],removed=[])
-    if is_imported(key):doc['far_away'] = {'preset':'wales_360'}
+    route = track(key)
+    doc = dict(format="elatia-painter/1",stage=key,revision=route.revision,added=[],removed=[])
+    if is_imported(key):
+        doc['far_away'] = {'preset':'wales_360'}
+        if 'default_road_texture_width_m' in route.metadata:
+            doc['road_texture_width_m'] = route.metadata['default_road_texture_width_m']
     return doc
 
 def validate(doc):

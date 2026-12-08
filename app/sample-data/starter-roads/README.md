@@ -4,7 +4,7 @@ These five candidate roads contain derived ground samples and fitted road geomet
 
 Road guides contain information from OpenStreetMap, © OpenStreetMap contributors, available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Way IDs and survey credits are preserved in each track's metadata. Changes include cropping, route selection, fitting the mapped guide to the surveyed road bench and trimming endpoints. The compressed files contain derived survey and road authoring data. [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)
 
-These tracks are candidates pending the user's full driving assessment. North Wales Forest Run includes a short steep section reaching approximately 31% grade. Redistribution and first-party licensing still require review before a public release.
+These tracks are candidates pending the user's full driving assessment. North Wales Forest Run includes a short steep section reaching approximately 31% grade. Keep the survey and map attribution with shared copies of these data.
 
 ## Update the catalog
 
