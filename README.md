@@ -1,3 +1,5 @@
+<img src="app/Contour.png" alt="Contour Track Painter icon" width="96" height="96">
+
 # Contour Track Painter
 
 **Paint a gravel rally stage on a real surveyed road.** Start with one of five prepared Welsh LiDAR routes or the short Gold Hill Practice Area, then drive your stage in Assetto Corsa Rally (ACR). This preview builds gravel stages only. Paved surfaces are currently unsupported.
