@@ -310,129 +310,52 @@ function drawTestWindow(){
  c.setLineDash([]);c.fillStyle='#fff8e9';c.fillRect(14,61,153,24);c.fillStyle='#8d4c28';c.font='12px Segoe UI';c.fillText('20-yard painting test area',22,77);c.restore();
 }
 
-let lidarSource=null,lidarPath=null,lidarImage=null,routePixels=[],creatingTrack=false,inspectingLidar=false;
-function newTrackMode(){return document.querySelector('input[name="newTrackMode"]:checked').value;}
-function routeLength(points=routePixels){
- if(!lidarSource)return 0;
- const [sx,sy]=lidarSource.resolution_m;
- return points.slice(1).reduce((length,p,i)=>length+Math.hypot((p[0]-points[i][0])*sx,(p[1]-points[i][1])*sy),0);
+let creatingTrack=false;
+function showNewTrackNotice(message){
+ const notice=$('newTrackNotice');
+ notice.textContent=message;
+ notice.hidden=!message;
 }
-function updateRoute(){
- const length=routeLength(),minimum=newTrackMode()==='test'?98.288:80;
- $('routeLength').textContent=routePixels.length?length.toFixed(1)+' metres - '+routePixels.length+' route points':'No road points yet';
- $('routeRequirement').textContent=length>=minimum?'Route is long enough.':('Select at least '+minimum.toFixed(1)+' metres.');
- $('routeRequirement').classList.toggle('route-ready',length>=minimum);
- $('undoRoute').disabled=!routePixels.length||creatingTrack;
- $('clearRoute').disabled=!routePixels.length||creatingTrack;
- $('createTrack').disabled=creatingTrack||inspectingLidar||!lidarSource||routePixels.length<2||length<minimum||!$('lidarConfirmed').checked||!$('newTrackName').value.trim();
- $('sourceStep').classList.toggle('active',!lidarSource);
- $('routeStep').classList.toggle('active',!!lidarSource&&length<minimum);
- $('paintStep').classList.toggle('active',!!lidarSource&&length>=minimum);
- drawLidarRoute();
-}
-function drawLidarRoute(){
- if(!lidarSource||!lidarImage)return;
- const canvas=$('lidarRouteCanvas'),c=canvas.getContext('2d');
- canvas.width=lidarSource.preview_width;canvas.height=lidarSource.preview_height;
- const point=p=>[p[0]/(lidarSource.width-1)*(canvas.width-1),p[1]/(lidarSource.height-1)*(canvas.height-1)];
- c.fillStyle='#d4d9cd';c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(lidarImage,0,0,canvas.width,canvas.height);
- c.lineJoin='round';c.lineCap='round';
- function path(points,color,width){if(points.length<2)return;c.strokeStyle=color;c.lineWidth=width;c.beginPath();points.forEach((p,i)=>i?c.lineTo(...point(p)):c.moveTo(...point(p)));c.stroke();}
- path(routePixels,'#fff8e6',6);path(routePixels,'#285d43',3);
- if(newTrackMode()==='test'&&routePixels.length>=2){
-  const selected=[];let accumulated=0;const [sx,sy]=lidarSource.resolution_m;
-  for(let i=1;i<routePixels.length;i++){
-   const a=routePixels[i-1],b=routePixels[i],length=Math.hypot((b[0]-a[0])*sx,(b[1]-a[1])*sy);
-   if(accumulated<=58.288&&accumulated+length>=40){
-    const lo=Math.max(0,(40-accumulated)/length),hi=Math.min(1,(58.288-accumulated)/length);
-    selected.push([a[0]+(b[0]-a[0])*lo,a[1]+(b[1]-a[1])*lo],[a[0]+(b[0]-a[0])*hi,a[1]+(b[1]-a[1])*hi]);
-   }
-   accumulated+=length;
-  }
-  path(selected,'#f4a35e',6);
- }
- for(const [i,p] of routePixels.entries()){
-  const [x,y]=point(p);c.fillStyle=i?'#285d43':'#f4a35e';c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fill();c.strokeStyle='#fff8e6';c.lineWidth=2;c.stroke();
-  c.font='bold 11px Segoe UI';c.fillStyle='#fff';c.strokeStyle='#183c2a';c.lineWidth=3;c.strokeText(String(i+1),x+7,y-6);c.fillText(String(i+1),x+7,y-6);
- }
+function setCreatingTrack(busy){
+ creatingTrack=busy;
+ $('createStarter').disabled=busy||!$('starterChoice').value;
+ $('createSample').disabled=busy;
+ $('newTrackDialog').querySelector('.close').disabled=busy;
 }
 $('newTrack').onclick=async()=>{
- stopNavigation();if(gesture)finish(null,false);$('newTrackDialog').showModal();guide.event('new-track');updateRoute();
+ stopNavigation();if(gesture)finish(null,false);$('newTrackDialog').showModal();guide.event('new-track');showNewTrackNotice('');
  try{
   const rows=await rpc('stage.starters',{}),select=$('starterChoice');
   select.replaceChildren(...rows.map(row=>{const o=document.createElement('option');o.value=row.id;o.textContent=row.name+' — '+(row.length_m/1000).toFixed(2)+' km';return o;}));
-  $('createStarter').disabled=!rows.length;
- }catch(e){$('createStarter').disabled=true;$('newTrackNotice').textContent='Starter tracks unavailable: '+e.message;}
+  $('createStarter').disabled=creatingTrack||!rows.length;
+ }catch(e){$('createStarter').disabled=true;showNewTrackNotice('Starter tracks unavailable: '+e.message);}
 };
 $('createStarter').onclick=async()=>{
- if(creatingTrack||inspectingLidar||!$('starterChoice').value)return;
+ if(creatingTrack||!$('starterChoice').value)return;
  if(pendingChanges&&!confirm('Discard the unsaved changes in your current painting and open a starter track?'))return;
- creatingTrack=true;updateRoute();$('createStarter').disabled=true;$('createSample').disabled=true;$('chooseLidar').disabled=true;$('newTrackDialog').querySelector('.close').disabled=true;
- $('newTrackNotice').textContent='Preparing your starter track...';
+ setCreatingTrack(true);
+ showNewTrackNotice('Preparing your starter track...');
  try{
   const result=await rpc('stage.create_starter',{id:$('starterChoice').value});
   await refreshStageList();pendingChanges=false;await load(result.stage);$('newTrackDialog').close();
   note(result.info.name+' is ready to paint. Save, then Build & Install.');
- }catch(e){$('newTrackNotice').textContent=e.message;}
- finally{creatingTrack=false;$('createStarter').disabled=false;$('createSample').disabled=false;$('chooseLidar').disabled=false;$('newTrackDialog').querySelector('.close').disabled=false;updateRoute();}
+ }catch(e){showNewTrackNotice(e.message);}
+ finally{setCreatingTrack(false);}
 };
 $('createSample').onclick=async()=>{
- if(creatingTrack||inspectingLidar)return;
- if(pendingChanges&&!confirm('Discard the unsaved changes in your current painting and create the sample?'))return;
- creatingTrack=true;updateRoute();$('createSample').disabled=true;$('chooseLidar').disabled=true;$('newTrackDialog').querySelector('.close').disabled=true;
- $('newTrackNotice').textContent='Preparing the included Gold Hill Road sample...';
+ if(creatingTrack)return;
+ if(pendingChanges&&!confirm('Discard the unsaved changes in your current painting and open the Practice Area?'))return;
+ setCreatingTrack(true);
+ showNewTrackNotice('Preparing the Practice Area…');
  try{
   const result=await rpc('stage.create_sample',{});
   await refreshStageList();pendingChanges=false;await load(result.stage);$('newTrackDialog').close();
-  note('Gold Hill Road sample is ready. Paint along the whole section, then Save and Build & Install.');
+  note('The Practice Area is ready. Paint along the whole section, then Save and Build & Install.');
   guide.event('sample-ready');
- }catch(e){$('newTrackNotice').textContent=e.message;}
- finally{creatingTrack=false;$('createSample').disabled=false;$('chooseLidar').disabled=false;$('newTrackDialog').querySelector('.close').disabled=false;updateRoute();}
+ }catch(e){showNewTrackNotice(e.message);}
+ finally{setCreatingTrack(false);}
 };
-$('chooseLidar').onclick=()=>{
- if(!window.chrome?.webview){$('newTrackNotice').textContent='Open Contour as the local desktop app to choose your LiDAR file.';return;}
- window.chrome.webview.postMessage({type:'pick-lidar'});
-};
-window.contourLidarPicked=async path=>{
- if(!path||creatingTrack||inspectingLidar)return;
- inspectingLidar=true;$('chooseLidar').disabled=true;$('newTrackNotice').textContent='Reading and checking your terrain...';
- try{
-  const source=await rpc('source.inspect',{path});
-  const image=new Image();image.src=source.preview_png;await image.decode();
-  lidarSource=source;lidarPath=path;lidarImage=image;routePixels=[];
-  $('lidarFilename').textContent=source.filename;$('newTrackOptions').hidden=false;
-  $('newTrackName').value=source.filename.replace(/\.tiff?$/i,'').replace(/[_-]+/g,' ');
-  $('lidarConfirmed').checked=false;
-  $('newTrackNotice').textContent=source.width.toLocaleString()+' x '+source.height.toLocaleString()+' elevation samples - '+source.resolution_m.join(' x ')+' metre resolution. Darker areas are lower ground.';
- }catch(e){$('newTrackNotice').textContent=e.message;}
- finally{inspectingLidar=false;$('chooseLidar').disabled=false;updateRoute();}
-};
-$('lidarRouteCanvas').onclick=e=>{
- if(!lidarSource||creatingTrack)return;
- const box=e.target.getBoundingClientRect();
- const p=[Math.max(0,Math.min(lidarSource.width-1,(e.clientX-box.left)/box.width*(lidarSource.width-1))),Math.max(0,Math.min(lidarSource.height-1,(e.clientY-box.top)/box.height*(lidarSource.height-1)))];
- if(routePixels.length&&routeLength([routePixels.at(-1),p])<.1)return;
- routePixels.push(p);updateRoute();
-};
-$('undoRoute').onclick=()=>{routePixels.pop();updateRoute();};
-$('clearRoute').onclick=()=>{routePixels=[];updateRoute();};
-for(const input of document.querySelectorAll('input[name="newTrackMode"],#lidarConfirmed,#newTrackName'))input.addEventListener('input',updateRoute);
 $('newTrackDialog').addEventListener('cancel',e=>{if(creatingTrack)e.preventDefault();});
-$('createTrack').onclick=async()=>{
- if($('createTrack').disabled)return;
- if(pendingChanges&&!confirm('Discard the unsaved changes in your current painting and create this track?'))return;
- creatingTrack=true;updateRoute();$('chooseLidar').disabled=true;$('newTrackDialog').querySelector('.close').disabled=true;
- $('newTrackNotice').textContent='Creating your surveyed ground and road...';
- try{
-  const result=await rpc('stage.create',{path:lidarPath,name:$('newTrackName').value.trim(),route_pixels:routePixels,mode:newTrackMode(),width_m:Number($('newRoadWidth').value),lidar_confirmed:$('lidarConfirmed').checked});
-  await refreshStageList();pendingChanges=false;
-  await load(result.stage);$('newTrackDialog').close();
-  const camber=result.info?.max_wheel_camber_degrees;
-  const warning=Number.isFinite(camber)&&camber>=12?' The ground across this route reaches '+Math.round(camber)+'°; check that the marked line follows the road before building.':'';
-  note((newTrackMode()==='test'?'Your 20-yard test area is ready. Paint between the dashed markers, then Save and Build & Install.':'Your LiDAR track is ready. Paint, Save, then Build & Install.')+warning);
- }catch(e){$('newTrackNotice').textContent=e.message;}
- finally{creatingTrack=false;$('chooseLidar').disabled=false;$('newTrackDialog').querySelector('.close').disabled=false;updateRoute();}
-};
 
 new CollaborationUI({rpc,current:()=>({doc,revision:savedRevision}),save:async()=>{if(pendingChanges)await checkpoint('Before combining shared work');},
  refresh:async key=>{pendingChanges=false;await load(key);},

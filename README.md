@@ -1,6 +1,6 @@
 # Contour Track Painter
 
-**Paint a rally track around a real surveyed road.** Choose one of five prepared LiDAR routes, try the short Gold Hill sample, or bring your own LiDAR ground scan. Contour builds your saved painting into a stage for Assetto Corsa Rally (ACR).
+**Paint a rally track around a real surveyed road.** Choose one of five prepared LiDAR routes, or try the short Gold Hill Practice Area. Contour builds your saved painting into a stage for Assetto Corsa Rally (ACR).
 
 **Windows tester preview 0.2.0-preview.20.** The portable package includes the authoring engine and its runtimes. First-run setup finds your Steam ACR installation and keeps projects in a separate workspace. An independent clean PC test remains pending.
 
@@ -8,7 +8,7 @@ Extract the complete preview ZIP, open **Contour.exe**, then confirm the game an
 
 ## Your first track
 
-1. Open **New Track** and choose a starter under **Ready-to-paint rally tracks**. The road is already marked. For your own compatible GeoTIFF, mark the road and choose a **Full marked route** or a **Quick test patch** with 20 yards of painting area and surveyed approach and runoff.
+1. Open **New Track** and choose a starter under **Ready-to-paint rally tracks**. The road is already marked. Choose **Testing Area** to open the short Practice Area.
 2. Pick an asset in the library and paint scenery or terrain materials in **Plan**. Use WASD, pan and zoom to move along the road. **Driver view** gives a road-level schematic.
 3. **Save** or Ctrl+S updates the named **Current draft**. **Save As…** or Ctrl+Shift+S creates another. The **LiDAR route** selector takes you back to the surveyed road, and **Drafts** opens or manages its individual paintings.
 4. Open **Build & Install**, build your saved draft, review the files and install with ACR closed. Install again after building another revision to update that route's stage.
@@ -31,7 +31,7 @@ Use **Save**, then **Build & Install** to view it in ACR. The background uses sh
 ## Current limits
 
 - **Windows x64**, .NET Framework 4.8, WebView2 Runtime and **Steam ACR build 26756580**. Downloads are unsigned tester builds.
-- Custom imports currently use **north-up, single-band, projected-metre LiDAR ground GeoTIFFs**. A bare-earth scan gives Contour elevations and you mark the road. Convert LAS/LAZ to a compatible ground GeoTIFF first. Broader LiDAR file support and assisted road marking are future goals. [Roadmap](docs/roadmap.md)
+- Custom LiDAR import is unavailable in the tester UI while road marking is being improved. Existing LiDAR projects can still be opened and painted. [Roadmap](docs/roadmap.md)
 - The five Welsh starter roads range from 5.36 km to 12.77 km and include their prepared routes. Full driving assessment remains open. [Starter survey and road credits](app/sample-data/starter-roads/README.md)
 - The included Gold Hill Road sample uses approximately 110 m of paintable road. A tester said it looked good and loaded quickly. The short sample still builds a roughly 273 MB donor world. [Sample data and credits](app/sample-data/README.md)
 - Imported tracks use Wales gameplay, an Elatia gravel road and automatically blended Wales ground outside the road. The asset library offers **This ecosystem** for assets referenced by the Wales stage plus two previously tested plants, and **All installed** for the wider catalog. Additional meshes and materials require in-game checks. Snow and other environment presets remain future work.

@@ -3,7 +3,7 @@ const KEY='contour.firstTrackGuide.v1';
 const steps=[
  {title:'Welcome to Contour',text:'Let’s make your first rally track together. This optional guide follows you from a short sample to your first install. Use Next and Back at your own pace, or turn off the guide at any time.',extra:'For a simpler, faster way into your installed tracks, try the separate ACR Quick Drive launcher: github.com/generaljudas/acr-quick-drive'},
  {title:'Start a new track',text:'Choose New Track at the top of the editor. We’ll use a prepared road so you can start without finding or importing LiDAR.',target:'newTrack'},
- {title:'Try Gold Hill',text:'In New Track, choose Try the included sample under Gold Hill Road sample. This short surveyed section is a useful first test and is quicker to build than a full route.',target:'createSample'},
+ {title:'Try Gold Hill',text:'In New Track, choose Testing Area to open the Practice Area. This short surveyed section is a useful first test and is quicker to build than a full route.',target:'createSample'},
  {title:'Choose your scenery',text:'Pick an asset in the library on the left. The selected asset appears in Brush settings on the right. You can search or change the collection to explore.',target:'assetList'},
  {title:'Paint beside the road',text:'In Plan view, select the Paint brush and drag on the measured ground beside the road. Adjust radius and density in Brush settings. Scroll to zoom, or hold Space and drag to pan. Undo if you want to try again.',target:'viewport'},
  {title:'Save your painting',text:'Choose Save at the top, give your draft a name, and confirm Save As. Saving is manual; use Save again after further changes.',target:'saveDraft'},

@@ -22,21 +22,14 @@ Hover over an asset choice, Paint, Erase or Dropper for a moment to see a short 
 | Starting point | What to do |
 | --- | --- |
 | Full starter track | Open **New Track**, choose one of the five **Ready-to-paint rally tracks**, and click **Open starter track**. The surveyed road is already marked and the whole route is paintable. |
-| Short painting practice | Choose **New Track → Try the included sample** for about 110 m of Gold Hill Road, Colorado. The entire sample is paintable. |
-| Your own LiDAR survey | Choose **New Track → Choose LiDAR terrain**, identify the road on the preview, and create either a **Quick test patch** or a **Full marked route**. |
+| Short painting practice | Choose **New Track → Testing Area** for about 110 m of Gold Hill Road, Colorado. The entire sample is paintable. |
 | A teammate's shared draft | Choose **Share & Combine → Export or open one draft → Open a draft file…**, pick its `.contour.json` file, and click **Open this shared track** when offered. [Team workflow](collaboration.md) |
 
 Opening a bundled starter or the short sample creates a separate project each time. To continue a painting, choose its **LiDAR route** in the editor, then use **Drafts** to open the named painting. **Current draft** shows which painting you are editing and whether it has unsaved changes. Installed stages are the game output, which you can select in ACR or Quick Drive after installation.
 
 The five full starters are survey-based previews. **North Wales Forest Run** includes a short, steep section. The starter data and credits are under `sample-data/starter-roads` in the extracted package and `app/sample-data/starter-roads` in the source checkout. Look in the parent `sample-data` folder for the Gold Hill credits. See [preview test results](preview-0.2.md) for driving and validation status.
 
-### Import your own scan
-
-1. Select a LiDAR-derived **bare-earth ground GeoTIFF** with one elevation band, a north-up grid, projected metre coordinates and elevations in metres. Confirm the ground data and keep its source and credits. Raw LAS/LAZ point clouds must first be converted to a compatible ground GeoTIFF.
-2. Give the track a name and pick its physical road width. Click the start point and mark points along the road in driving order. The scan provides the elevations. Your marked line tells Contour which road and direction to use. Use **Undo point** or **Clear** to correct the line and keep the road and verges inside the surveyed area.
-3. **Quick test patch** uses the first 98.3 m of your route, including a 20-yard painting area between dashed markers and space for approach and runoff. **Full marked route** uses your whole marked road and needs at least 80 m for start and finish setup. Click **Create track & start painting** when ready.
-
-If Contour flags missing ground, a fold or steep cross-slope, check that the line follows the road on the terrain and stays within the scan. The importer needs enough measured ground on both sides to build the verge. Read the [LiDAR input guide](https://github.com/generaljudas/contour-track-painter/blob/main/app/LIDAR-ALPHA.md) for format limits and the [starter-road workflow](https://github.com/generaljudas/contour-track-painter/blob/main/docs/starter-road-workflow.md) for how the prepared routes were made.
+Custom LiDAR import is unavailable in this preview. Existing LiDAR projects still open from the **LiDAR route** menu.
 
 ## Move around and paint
 
@@ -54,7 +47,7 @@ Search or filter the asset library by category. **Field kit** is a short list fo
 | **Undo** and **Redo** | Use the toolbar or Ctrl+Z and Ctrl+Y. |
 | **Map layers** | Toggle existing scenery, painted edits or elevation contours to see the terrain and your changes more clearly. |
 
-Painting needs measured ground beside the road. The editor keeps placements clear of the driving surface and constrains **Quick test patch** painting to its marked test area. Imported routes start with an empty painting. Painted meshes are visual instances. An asset's collision and animation need separate in-game checks.
+Painting needs measured ground beside the road. The editor keeps placements clear of the driving surface and constrains painting on existing **Quick test patch** projects to the marked test area. Painted meshes are visual instances. An asset's collision and animation need separate in-game checks.
 
 ### Ground, road width and distant scenery
 

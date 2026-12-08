@@ -135,8 +135,8 @@ def main():
         'Extract the complete folder and open Contour.exe. First-run setup finds your Steam ACR installation '
         'and asks where to keep projects and builds. Microsoft Edge WebView2 Runtime is required. '
         'Contour offers the official Microsoft download if it is missing.\n\n'
-        'Open New Track and choose one of five prepared roads, try the short Gold Hill sample, '
-        'or mark a road on your own LiDAR ground GeoTIFF. Paint, save, build and review the install plan '
+        'Open New Track and choose one of five prepared roads or the short Practice Area. '
+        'Paint, save, build and review the install plan '
         'with ACR closed. See docs/getting-started.md for the full walkthrough, controls and troubleshooting.\n\n'
         'Use Open setup.cmd to change setup. Keep your workspace when updating Contour. Use Share & Combine '
         'to exchange portable drafts with collaborators. See docs/collaboration.md for the team workflow.\n',

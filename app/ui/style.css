@@ -45,48 +45,19 @@
 .stage-identity #currentDraftState{display:block;font-size:11px;color:var(--muted);margin:2px 0 5px}.stage-identity #currentDraftState[data-unsaved="true"]{color:#96551f;font-weight:600}.route-choice{display:flex;align-items:center;gap:5px}.route-choice label{white-space:nowrap}.stagebar .route-choice select{min-width:0;max-width:100%;flex:1}#saveAsDialog{width:560px}#draftDialogCurrent{font-weight:600;overflow-wrap:anywhere}
 @media(max-width:1100px){.navigation-speed{gap:4px;margin-right:6px}.navigation-speed input{width:55px}}
 
-/* Required LiDAR import and route marking. */
+/* New Track picker. */
 #newTrackDialog{width:850px;max-width:94vw;max-height:92vh;overflow:auto;padding:25px 30px}
 #newTrackDialog h2{font-size:27px;margin-top:5px}
 #newTrackDialog p{color:#526356}
 #newTrackDialog .wizard-intro{max-width:650px;margin:8px 0 18px}
-.wizard-steps{list-style:none;display:flex;padding:0;margin:0 0 19px;border:1px solid #d1d9cb;border-radius:6px;overflow:hidden}
-.wizard-steps li{flex:1;padding:11px 14px;font-size:12px;background:#e9ede2;color:#667563}
-.wizard-steps li.active{background:#294e3b;color:#fff;font-weight:650}
 .wizard-source{display:flex;align-items:center;gap:16px;padding:15px;border:1px dashed #b2c0a9;border-radius:7px}
+.wizard-source + .wizard-source{margin-top:8px}
 .wizard-source button{font-weight:600;white-space:nowrap}
 .wizard-source strong{display:block;font-size:13px;overflow-wrap:anywhere}
 .wizard-source span{display:block;font-size:11px;line-height:1.4;color:#697767;margin-top:5px}
 #newTrackNotice{font-size:12px;min-height:18px;margin:10px 0 17px;overflow-wrap:anywhere}
-.lidar-confirm{display:flex;align-items:flex-start;gap:8px;font-size:12px;padding:12px 14px;background:#e8ede0;border-radius:5px}
-.lidar-confirm input{margin-top:2px;flex:none}
-.wizard-fields{display:flex;gap:18px;margin:18px 0}
-.wizard-fields label{font-size:12px;display:flex;flex-direction:column;gap:6px}
-.wizard-fields label:first-child{flex:1}
-.wizard-fields input,.wizard-fields select{padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:#fffdf7;min-width:0;font-size:13px}
-.test-mode{border:0;padding:0;display:flex;gap:12px;margin:0 0 19px}
-.test-mode legend{font-size:12px;font-weight:600;margin-bottom:8px}
-.test-mode label{flex:1;display:flex;gap:9px;align-items:flex-start;padding:12px;border:1px solid #cad3c2;border-radius:6px;cursor:pointer}
-.test-mode label:has(input:checked){border-color:#4d7855;background:#e8efdf}
-.test-mode input{margin:3px 0 0;flex:none}
-.test-mode strong{display:block;font-size:13px}
-.test-mode small{display:block;font:11px 'Segoe UI',sans-serif;letter-spacing:0;line-height:1.4;margin-top:4px;color:#65725f}
-.route-heading{display:flex;align-items:center;gap:8px;margin:8px 0}
-.route-heading>div{flex:1}
-.route-heading h3{font-size:15px;letter-spacing:0}
-.route-heading p{font-size:12px!important;margin:4px 0}
-.route-heading button{font-size:11px;white-space:nowrap;padding:6px 10px}
-.lidar-preview{background:#d4d9cd;border:1px solid #c4cebb;border-radius:6px;overflow:hidden;display:flex;justify-content:center}
-#lidarRouteCanvas{display:block;max-width:100%;max-height:380px;width:auto;height:auto;cursor:crosshair;object-fit:contain;touch-action:none}
-.route-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 15px;font-size:12px}
-.route-summary span{color:#a0663e}
-.route-summary .route-ready{color:#3b7146}
-.alpha-environment{padding:12px 14px;border:1px solid #d4dace;border-radius:5px;background:#efefe6;margin-top:15px}
-.alpha-environment strong{font-size:12px}
-.alpha-environment p{font-size:12px!important;margin:5px 0 0}
-#createTrack{width:100%;padding:12px;font-size:14px;font-weight:650;margin:18px 0 0}
 .alpha-palette{font-size:11px;line-height:1.4;padding:9px 12px;margin:10px 14px 0;color:#476346;border:1px solid #cfdbc5;background:#e9efdf;border-radius:5px}
-@media(max-width:850px){#newTrackDialog{padding:22px}.wizard-source{align-items:flex-start}.wizard-source span{font-size:10px}.test-mode{flex-direction:column}.route-heading{flex-wrap:wrap}.wizard-steps li{padding:10px 7px}.brand{font-size:18px}.head-actions{gap:4px}.head-actions button{font-size:11px;padding:7px}#lidarRouteCanvas{max-height:300px}}
+@media(max-width:850px){#newTrackDialog{padding:22px}.wizard-source{align-items:flex-start}.wizard-source span{font-size:10px}.brand{font-size:18px}.head-actions{gap:4px}.head-actions button{font-size:11px;padding:7px}}
 
 #collabDialog{max-width:720px;width:85vw}#collabNotice{padding:14px;background:#e6eddf;border-radius:8px}.merge-conflict{display:flex;gap:16px;align-items:center;padding:10px;border-bottom:1px solid #cad1c4}.merge-conflict span{flex:1;overflow-wrap:anywhere}#contributorName{margin:8px;width:70%}#mergeConflicts{max-height:35vh;overflow:auto}
 

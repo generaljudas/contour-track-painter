@@ -2,6 +2,12 @@
 
 Evidence through 7 December 2026 for the private Windows tester builds. The current package is **0.2.0-preview.20**.
 
+## Preview 20
+
+- New Track offers five ready-to-paint routes and the short Gold Hill Practice Area. The desktop UI no longer exposes experimental LiDAR import or click-to-mark road creation. Previously imported routes still open in the editor.
+- This preview adds an optional first-track guide, activity indicators for build and asset previews, and a Windows app icon. New Quick Drive descriptors include timed distance when the build provides valid timing gates.
+- This is a private Windows prerelease for testers with repository access. Independent PC and full-route driving checks are still open.
+
 ## Preview 19
 
 - The packaged starter selector showed all five prepared roads on the development PC. An isolated packaged check opened and saved all five as independent projects, saved a 32-placement test painting and cooked Hafren Ridge Forest to a reviewed installation plan with the Wales off-road ground. The test stopped at the plan. The package ZIP and its 1,678 payload hashes were verified.
