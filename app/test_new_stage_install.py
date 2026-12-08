@@ -39,7 +39,8 @@ class InstallTests(unittest.TestCase):
         self.mods.mkdir(parents=True)
         self.data = self.root/'local'
         (self.data/'builds').mkdir(parents=True)
-        self.receipt = self.root/'owner.json'
+        self.receipt = self.data/'engine-state/installed.json'
+        self.receipt.parent.mkdir()
         self.receipt.write_text(json.dumps({'destination':str(self.mods),'files':{},'created_directory':False}))
         self.key = 'lidar-0123456789ab'
         self.tables = {'/table/'+str(n) for n in range(4)}
@@ -48,7 +49,9 @@ class InstallTests(unittest.TestCase):
         def container(file):
             rows = self.container_data[Path(file).stem]
             return SimpleNamespace(files=rows,read=lambda path:rows[path])
-        self.patches = [patch.object(install,'DATA',self.data),patch.object(install,'RECEIPT',self.receipt),
+        self.game = game
+        self.patches = [patch.dict(os.environ, {'LOCALAPPDATA': str(self.root/'appdata')}),
+                        patch.object(install,'DATA',self.data),patch.object(install,'RECEIPT',self.receipt),
                         patch.object(install,'game',lambda:game),patch.object(install,'validate_root',lambda p:p),
                         patch.object(install,'closed',lambda:None),patch.object(install,'_container',container),
                         patch.object(install,'_menu_paths',lambda:self.tables)]
@@ -84,7 +87,7 @@ class InstallTests(unittest.TestCase):
             providers.append({'path':path,'source':installed_menu+'.utoc' if installed_menu else 'stock.utoc',
                               'source_mode':'managed_menu' if installed_menu else 'stock',
                               'prior_sha256':sha(previous)})
-        audit = {'new_stage':True,'stage':self.key,'level':level,'game_build':'test-build',
+        audit = {'new_stage':True,'stage':self.key,'level':level,'game_build':self.game.build,
                  'revision':'revision','container_roles':roles,'files':files,'file_hashes':hashes,
                  'container_chunks':{s:{p:sha(r) for p,r in rows.items()} for s,rows in payloads.items()},
                  'providers':providers,'menu_tables_changed':4}
@@ -112,6 +115,84 @@ class InstallTests(unittest.TestCase):
         install.restore(second/'install-plan.json',plan2['plan_id'])
         self.assertTrue((self.mods/(painting+'.ucas')).is_file())
         self.assertFalse((self.mods/(painting2+'.ucas')).exists())
+
+    def registered_build(self, version, previous_menu=None, legacy=False):
+        self.game.build = '26756580'
+        folder, _, _, menu = self.build(version, str(version).encode(), previous_menu)
+        audit = install.read(folder/'audit.json')
+        audit['title'] = 'Draft '+str(version)
+        # Give each revision a distinct menu and a distinct catalog entry.
+        for path in self.tables:
+            raw = (path+str(version)).encode()
+            self.container_data[menu][path] = raw
+            audit['container_chunks'][menu][path] = sha(raw)
+        (folder/'audit.json').write_text(json.dumps(audit))
+        plan = install.prepare(folder)
+        if legacy:
+            plan.pop('previous_metadata')
+            plan.pop('plan_id')
+            plan['plan_id'] = install.fingerprint(plan)[:16]
+            (folder/'install-plan.json').write_text(json.dumps(plan))
+        result = install.apply(folder/'install-plan.json', plan['plan_id'])
+        self.assertNotIn('stage_management_error', result)
+        return folder/'install-plan.json', plan['plan_id'], menu
+
+    def test_rollback_restores_prior_catalog_registry_and_stage_files(self):
+        import stage_management as manager
+        from automation import dispatch
+        first, first_id, first_menu = self.registered_build(82)
+        catalog = install._catalog_path(self.key)
+        first_catalog = catalog.read_bytes()
+        first_row = manager.registry()['stages'][self.key]
+        first_owner = install.read(self.receipt)['files']
+        second, second_id, _ = self.registered_build(83, first_menu)
+        self.assertNotEqual(catalog.read_bytes(), first_catalog)
+        self.assertEqual(manager.registry()['stages'][self.key]['title'], 'Draft 83')
+        unrelated = dict(first_row, stage='lidar-ffffffffffff', title='Other stage')
+        data = manager.registry()
+        data['stages'][unrelated['stage']] = unrelated
+        manager.atomic(manager.registry_path(), manager.packed(data))
+
+        with patch.object(manager, 'atomic', side_effect=OSError('interrupted registry write')):
+            with self.assertRaisesRegex(OSError, 'interrupted'):
+                dispatch('install.restore', dict(file=str(second), approval=second_id))
+        self.assertEqual(install.read(self.receipt)['files'], first_owner)
+        dispatch('install.restore', dict(file=str(second), approval=second_id))
+        self.assertEqual(catalog.read_bytes(), first_catalog)
+        self.assertEqual(manager.registry()['stages'][self.key], first_row)
+        self.assertEqual(install.read(second.parent/'installation.json')['state'], 'restored')
+        dispatch('install.restore', dict(file=str(first), approval=first_id))
+        self.assertEqual(manager.registry()['stages'], {unrelated['stage']:unrelated})
+        self.assertFalse(catalog.exists())
+        self.assertEqual(list(self.mods.iterdir()), [])
+
+    def test_preview_23_rollback_repairs_already_reverted_files(self):
+        import stage_management as manager
+        first, first_id, old_menu = self.registered_build(82, legacy=True)
+        old_catalog = install.read(install._catalog_path(self.key))
+        second, second_id, _ = self.registered_build(83, old_menu, legacy=True)
+        # Simulate the old API completing both its package swap and receipt.
+        plan = install.read(second)
+        install.switch(self.mods, plan['actions']['install'], plan['actions']['remove'],
+                       second.parent, second.parent/'backup', self.receipt, False, plan['retain'])
+        (second.parent/'installation.json').write_text(json.dumps(
+            dict(plan_id=second_id, stage=self.key, state='restored')))
+        install.restore(second, second_id)
+        self.assertEqual(manager.registry()['stages'][self.key]['source'], str(first.parent))
+        self.assertEqual(install.read(install._catalog_path(self.key)), old_catalog)
+        install.restore(first, first_id)
+        self.assertNotIn(self.key, manager.registry()['stages'])
+        self.assertFalse(install._catalog_path(self.key).exists())
+
+    def test_changed_catalog_blocks_rollback_before_file_swap(self):
+        first, approval, _ = self.registered_build(82)
+        catalog = install._catalog_path(self.key)
+        catalog.write_text(json.dumps({'edited':'independently'}))
+        installed = install.read(self.receipt)
+        with self.assertRaisesRegex(ValueError, 'catalog changed'):
+            install.restore(first, approval)
+        self.assertEqual(install.read(self.receipt), installed)
+        self.assertEqual(install.read(catalog), {'edited':'independently'})
 
     def test_paint_update_keeps_superseded_menu_for_launcher_catalog(self):
         first, _, old_paint, menu = self.build(82)

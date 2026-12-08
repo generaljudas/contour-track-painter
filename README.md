@@ -4,7 +4,7 @@
 
 **In a future release, you’ll be able to paint ANY LiDAR track.** Bring your own survey, choose a road and paint it in the desktop editor. [LiDAR roadmap](docs/roadmap.md#future-goal-full-lidar-file-support)
 
-**Public Windows preview 0.2.0-preview.23.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.23/Contour-0.2.0-preview.23-windows.zip) · [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.23)
+**Public Windows preview 0.2.0-preview.24.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.24/Contour-0.2.0-preview.24-windows.zip) · [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.24)
 
 First-run setup finds your Steam installation and asks where to keep projects and builds. Contour offers Microsoft’s download if the required WebView2 Runtime is missing. [Setup and first track](docs/getting-started.md)
 
@@ -38,7 +38,7 @@ Use **Save**, then **Build & Install** to view it in ACR. The background uses sh
 - The five Welsh starter roads range from 5.36 km to 12.77 km and include their prepared routes. Full driving assessment remains open. [Starter survey and road credits](app/sample-data/starter-roads/README.md)
 - The included Gold Hill Road sample uses approximately 110 m of paintable road. A tester said it looked good and loaded quickly. The short sample still builds a roughly 273 MB donor world. [Sample data and credits](app/sample-data/README.md)
 - Imported tracks use Wales gameplay, an Elatia gravel road and automatically blended Wales ground outside the road. The asset library offers **This ecosystem** for assets referenced by the Wales stage plus two previously tested plants, and **All installed** for the wider catalog. Additional meshes and materials require in-game checks. Snow and other environment presets remain future work.
-- The low-level build rollback API can leave an outdated installed-stage listing. To return to an earlier painting, open that saved draft and rebuild it. Independent Windows setup and full-route driving checks are still open. [Preview validation](docs/preview-0.2.md)
+- Independent Windows setup and full-route driving checks are still open. [Preview validation](docs/preview-0.2.md)
 
 ## How it works
 

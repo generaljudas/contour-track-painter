@@ -124,37 +124,47 @@ def complete(files):
         raise ValueError('An installed track container trio is incomplete.')
 
 
-def register_installation(plan, source):
-    """Record a successful install; no game or authoring files are modified."""
+def installation_record(plan, source, updated_at):
+    """Describe the stage represented by the private files in an install plan."""
+    workspace = source.parent.parent
+    mods = Path(plan['destination'])
+    stage = plan['stage']
+    candidates = plan['actions']['install'] | plan.get('retain', {})
+    files = {name: record for name, record in candidates.items() if private_file(stage, name)}
+    complete(files)
+    return dict(stage=stage, level=plan['level'], title=plan.get('title') or stage,
+                build=plan['build'], destination=str(mods), physical_destination=str(mods.resolve()),
+                workspace=str(workspace), owner=str(workspace / 'engine-state/installed.json'),
+                source=str(source), files=files, state='installed', updated_at=updated_at)
+
+
+def register_installation_locked(plan, source):
     stage = plan.get('stage', '')
     if not KEY.fullmatch(stage):
         return None
     source = Path(source).resolve(strict=True)
-    workspace = source.parent.parent
     if source.parent.name != 'builds':
         raise ValueError('The installation record is outside its workspace builds.')
+    row = installation_record(plan, source, time.time())
     mods = Path(plan['destination'])
-    owner_path = workspace / 'engine-state/installed.json'
-    owner = read(owner_path)
+    owner = read(row['owner'])
     if Path(owner['destination']).resolve() != mods.resolve():
         raise ValueError('The installation receipt belongs to a different game.')
-    candidates = plan['actions']['install'] | plan.get('retain', {})
-    files = {name: record for name, record in candidates.items() if private_file(stage, name)}
-    complete(files)
-    for name, record in files.items():
+    for name, record in row['files'].items():
         require(mods / name, record)
         if owner['files'].get(name) != record['sha256']:
             raise ValueError('The stage is not owned by its installation receipt.')
-    row = dict(stage=stage, level=plan['level'], title=plan.get('title') or stage,
-               build=plan['build'], destination=str(mods), physical_destination=str(mods.resolve()),
-               workspace=str(workspace), owner=str(owner_path), source=str(source),
-               files=files, state='installed', updated_at=time.time())
-    with management_lock():
-        data = registry()
-        data['stages'][stage] = row
-        data['workspaces'] = sorted(set(data.get('workspaces', [])) | {str(workspace)})
-        atomic(registry_path(), packed(data))
+    data = registry()
+    data['stages'][stage] = row
+    data['workspaces'] = sorted(set(data.get('workspaces', [])) | {row['workspace']})
+    atomic(registry_path(), packed(data))
     return row
+
+
+def register_installation(plan, source):
+    """Record a successful install under the same lock used for rollback."""
+    with management_lock():
+        return register_installation_locked(plan, source)
 
 
 def register_workspace(workspace):

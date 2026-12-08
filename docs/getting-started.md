@@ -1,6 +1,6 @@
 # Setup and first track
 
-Download the complete [Contour Windows preview ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.23/Contour-0.2.0-preview.23-windows.zip). The preview includes five prepared gravel stages and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
+Download the complete [Contour Windows preview ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.24/Contour-0.2.0-preview.24-windows.zip). The preview includes five prepared gravel stages and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
 
 ## First run and updates
 
@@ -72,7 +72,7 @@ Use **Share & Combine** to share your route and painting. Blending is additive. 
 3. Close ACR and click **Install this draft**. To replace your previous installed painting for the same route, build the desired draft and choose **Update installed stage** when shown. The install applies the reviewed plan and keeps the previous build's recovery files. If a plan becomes stale because installed content changed, rebuild and review the new plan.
 4. Test in ACR's local Free Practice under the **Wales** menu. Use the installed draft's stage name and check the full road, start and finish, reset, collision, scenery, lighting and performance. Or use **ACR Quick Drive** to select the installed stage, car and **Hot Lap** or **Free Roam**. If Quick Drive was already open when you installed, reopen it to refresh its catalog. [Quick Drive setup and driving](https://github.com/generaljudas/acr-quick-drive/blob/main/docs/getting-started.md)
 
-With a separately registered Contour stage-management service, **Installed stages...** in Quick Drive can uninstall the track while keeping your Contour drafts. **Recovery copies...** can restore an eligible uninstalled stage or recover an interrupted Quick Drive change. Leave ACR closed for these operations. The low-level Contour build rollback API can restore the package files while leaving the launcher catalog and installed-stage registry pointing to the newer install. To return to a previous painting, reopen that draft in Contour, rebuild it and review the update. See [Quick Drive removal and recovery](https://github.com/generaljudas/acr-quick-drive/blob/main/docs/getting-started.md#uninstalling-tracks) and the [Contour automation reference](https://github.com/generaljudas/contour-track-painter/blob/main/app/AUTOMATION.md) for the managed restore API.
+With a separately registered Contour stage-management service, **Installed stages...** in Quick Drive can uninstall the track while keeping your Contour drafts. **Recovery copies...** can restore an eligible uninstalled stage or recover an interrupted Quick Drive change. Leave ACR closed for these operations. The Contour build rollback API restores the installed files and their stage and launcher listings together. To return to a previous painting, reopen that draft in Contour, rebuild it and review the update. See [Quick Drive removal and recovery](https://github.com/generaljudas/acr-quick-drive/blob/main/docs/getting-started.md#uninstalling-tracks) and the [Contour automation reference](https://github.com/generaljudas/contour-track-painter/blob/main/app/AUTOMATION.md) for the managed restore API.
 
 ## Troubleshooting
 

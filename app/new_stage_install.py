@@ -6,6 +6,8 @@ The managed swap keeps unrelated stages and a checked rollback copy.
 """
 import hashlib
 import math
+import os
+import stage_management as management
 import re
 import shutil
 from pathlib import Path
@@ -237,6 +239,8 @@ def prepare(folder):
             and all(type(gate) in (int, float) and math.isfinite(gate) for gate in gates)
             and all(start < end for start, end in zip(gates, gates[1:]))):
         plan['length_km'] = (gates[-1] - gates[0]) / 1000
+    with management.management_lock():
+        plan['previous_metadata'] = _metadata(plan)
     plan = {'plan_id':fingerprint(plan)[:16], **plan}
     write_atomic(source/'install-plan.json', packed(plan))
     return plan
@@ -270,7 +274,14 @@ def _approved(file, approval):
 
 def apply(file, approval):
     plan,source,g,mods = _approved(file, approval)
-    closed()
+    with management.management_lock():
+        closed()
+        if 'previous_metadata' in plan and _metadata(plan) != plan['previous_metadata']:
+            raise ValueError('The stage listing changed. Prepare a new installation plan.')
+        return _apply_locked(plan, source, g, mods, approval)
+
+
+def _apply_locked(plan, source, g, mods, approval):
     owner = read(RECEIPT) if RECEIPT.exists() else {'destination':str(mods),'files':{},'created_directory':not mods.exists()}
     outgoing, incoming = plan['actions']['remove'], plan['actions']['install']
     expected_owner = {n:r['sha256'] for n,r in (outgoing|plan['retain']).items()}
@@ -307,8 +318,7 @@ def apply(file, approval):
         _quick_drive_descriptor(plan, mods, source)
     if plan.get('build') == '26756580':
         try:
-            from stage_management import register_installation
-            register_installation(plan, source)
+            management.register_installation_locked(plan, source)
         except (OSError, ValueError, KeyError) as error:
             # The native install already succeeded; retain an explicit, retryable
             # metadata error rather than reporting the track itself as failed.
@@ -317,35 +327,142 @@ def apply(file, approval):
     return receipt
 
 
-def _quick_drive_descriptor(plan, mods, source):
-    """Publish the installed, hash-bound stage title for Quick Drive."""
-    import os
-    from pathlib import Path
+def _catalog_path(stage):
     local = os.environ.get('LOCALAPPDATA')
-    if not local:
-        return
-    menu = [n for n in (plan['actions']['install'] | plan['retain'])
-            if n.endswith('.utoc') and plan['container_roles'].get(Path(n).stem) == 'menu']
+    if local:
+        return Path(local)/'CreatorRallyQuickDrive'/'catalogs'/('contour-'+stage+'.json')
+
+
+def _metadata(plan):
+    path = _catalog_path(plan['stage'])
+    return dict(registration=management.registry()['stages'].get(plan['stage']),
+                catalog=read(path) if path and path.is_file() else None)
+
+
+def _descriptor(plan):
+    if not plan.get('title'):
+        return None
+    records = plan['actions']['install'] | plan['retain']
+    menu = [name for name in records if name.endswith('.utoc')
+            and plan['container_roles'].get(Path(name).stem) == 'menu']
     if len(menu) != 1:
-        return
+        return None
     provider = menu[0]
-    record = (plan['actions']['install'] | plan['retain'])[provider]
-    require_file(mods/provider, record)
     stage = dict(id=plan['level']+'FullForward', world=plan['level'],
                  name=plan['title']+' (Forward)', region='Local stages')
     if 'length_km' in plan:
         stage['length_km'] = plan['length_km']
-    descriptor = dict(schema=1, build=plan['build'], provider=provider, sha256=record['sha256'],
-                      stages=[stage])
-    destination = Path(local)/'CreatorRallyQuickDrive'/'catalogs'/('contour-'+plan['stage']+'.json')
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    write_atomic(destination, packed(descriptor))
-    write_atomic(source/'quick-drive-catalog.json', packed(descriptor))
+    return dict(schema=1, build=plan['build'], provider=provider,
+                sha256=records[provider]['sha256'], stages=[stage])
+
+
+def _quick_drive_descriptor(plan, mods, source):
+    descriptor = _descriptor(plan)
+    destination = _catalog_path(plan['stage'])
+    if descriptor and destination:
+        name = descriptor['provider']
+        require_file(mods/name, (plan['actions']['install'] | plan['retain'])[name])
+        write_atomic(destination, packed(descriptor))
+        write_atomic(source/'quick-drive-catalog.json', packed(descriptor))
+
+
+def _legacy_metadata(plan, source):
+    """Match pre-preview-24 receipts to the exact packages being restored."""
+    stage = plan['stage']
+    prior = plan['actions']['remove'] | plan['retain']
+    private = {n:r for n,r in prior.items() if management.private_file(stage, n)}
+    registration = catalog = None
+    if private:
+        receipts = sorted(source.parent.glob('*/installation.json'),
+                          key=lambda file: file.stat().st_mtime_ns, reverse=True)
+        for file in receipts:
+            receipt = read(file)
+            if (file.parent == source or receipt.get('stage') != stage
+                    or receipt.get('state') != 'installed' or receipt.get('destination') != plan['destination']):
+                continue
+            previous_file = file.parent/'install-plan.json'
+            if not previous_file.is_file():
+                continue
+            previous = read(previous_file)
+            if (previous['stage'] != stage or previous['destination'] != plan['destination']
+                    or Path(previous['source']) != file.parent
+                    or previous['plan_id'] != receipt.get('plan_id')
+                    or fingerprint({k:v for k,v in previous.items() if k != 'plan_id'})[:16] != previous['plan_id']):
+                continue
+            row = management.installation_record(previous, file.parent, file.stat().st_mtime)
+            if registration is None and row['files'] == private:
+                registration = row
+            descriptor = _descriptor(previous)
+            if descriptor and catalog is None:
+                provider = prior.get(descriptor['provider'])
+                if provider and provider['sha256'] == descriptor['sha256']:
+                    catalog = descriptor
+        if not registration and plan['build'] == '26756580':
+            raise ValueError('The earlier installation receipt is missing. Rebuild the earlier saved draft.')
+    return dict(registration=registration, catalog=catalog)
+
+
+def _restore_files(plan, source, mods, approval):
+    outgoing = plan['actions']['install']
+    incoming = plan['actions']['remove']
+    expected = {n:r['sha256'] for n,r in (incoming | plan['retain']).items()}
+    owner = read(RECEIPT)
+    if Path(owner['destination']) != mods:
+        raise ValueError('The ownership receipt belongs to another installation.')
+    if owner['files'] == expected:
+        # A previous restore may have reached the ownership swap before its
+        # registry, catalog or final receipt write. Verify before finishing.
+        receipt = read(source/'installation.json')
+        if receipt.get('plan_id') != approval or receipt.get('state') not in ('installed','restored'):
+            raise ValueError('There is no matching installation to restore.')
+        for name, record in (incoming | plan['retain']).items():
+            require_file(mods/name, record)
+        if any(os.path.lexists(mods/name) for name in outgoing):
+            raise ValueError('The reverted packages still exist in the game folder.')
+    else:
+        switch(mods, outgoing, incoming, source, Path(plan['backup']), RECEIPT,
+               False, plan['retain'], fast_retained=True)
+
+
+def _same_registration(left, right):
+    # Older plans reconstruct the registration time from their receipt.
+    return (left == right or (left is not None and right is not None
+            and dict(left, updated_at=None) == dict(right, updated_at=None)))
 
 
 def restore(file, approval):
-    plan,source,g,mods = _approved(file,approval)
-    closed()
-    switch(mods,plan['actions']['install'],plan['actions']['remove'],source,Path(plan['backup']),RECEIPT,False,plan['retain'],fast_retained=True)
-    write_atomic(source/'installation.json',packed({'plan_id':approval,'stage':plan['stage'],'state':'restored'}))
-    return {'state':'restored','plan_id':approval}
+    plan, source, g, mods = _approved(file, approval)
+    with management.management_lock():
+        closed()
+        before = plan.get('previous_metadata')
+        if before is None:
+            before = _legacy_metadata(plan, source)
+        stage = plan['stage']
+        current = _metadata(plan)
+        row = current['registration']
+        prior_row = before['registration']
+        if (row and not _same_registration(row, prior_row)
+                and (row.get('source') != str(source) or row.get('state') != 'installed')):
+            raise ValueError('Another installation owns the stage listing. Review the current build.')
+        descriptor = _descriptor(plan)
+        if descriptor and current['catalog'] not in (descriptor, before['catalog'], None):
+            raise ValueError('The Quick Drive catalog changed after installation. Review the current build.')
+
+        _restore_files(plan, source, mods, approval)
+
+        if current['catalog'] != before['catalog'] and descriptor and _catalog_path(stage):
+            path = _catalog_path(stage)
+            if before['catalog'] is None:
+                path.unlink(missing_ok=True)
+            else:
+                write_atomic(path, packed(before['catalog']))
+        if not _same_registration(row, prior_row) and plan['build'] == '26756580':
+            data = management.registry()
+            if prior_row is None:
+                data['stages'].pop(stage, None)
+            else:
+                data['stages'][stage] = prior_row
+            management.atomic(management.registry_path(), management.packed(data))
+        result = dict(plan_id=approval, stage=stage, state='restored')
+        write_atomic(source/'installation.json', packed(result))
+        return result

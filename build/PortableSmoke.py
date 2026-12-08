@@ -96,7 +96,14 @@ with patch.object(project,'game',return_value=g):
         with patch.object(new_stage_install,'closed'):
             receipt=new_stage_install.apply(folder/'install-plan.json',plan['plan_id'])
             assert receipt['state']=='installed'
-            restored=new_stage_install.restore(folder/'install-plan.json',plan['plan_id'])
+            import stage_management
+            stage = plan['stage']
+            assert stage in stage_management.registry()['stages']
+            catalog = new_stage_install._catalog_path(stage)
+            assert catalog.is_file()
+            restored=api('install.restore',dict(file=str(folder/'install-plan.json'),approval=plan['plan_id']))
+            assert stage not in stage_management.registry()['stages']
+            assert not catalog.exists()
             assert restored['state']=='restored'
         assert not list(mods.glob('*.utoc'))
         result=dict(files=len(audit['files']),bytes=audit['bytes'],fixture_install_and_restore=True,game_writes=False)
