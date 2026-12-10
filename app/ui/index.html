@@ -16,7 +16,7 @@
 <div class="paint-layers-summary"><p id="paintLayersCount"></p><button type="button" id="copyPaintLayers">Copy asset list</button></div>
 <p id="paintLayersEmpty" class="paint-layers-empty">Assets you paint will appear here.</p>
 <ul id="paintLayersList" aria-label="Painted assets"></ul>
-<div class="paint-layers-actions"><button type="button" id="removePaintLayer" disabled>Remove all placements</button><p>Select an asset to paint or erase its placements.</p></div>
+<div class="paint-layers-actions"><button type="button" id="removePaintLayer" disabled>Remove all placements</button><p>Select an asset to highlight it in Plan view and edit its placements.</p></div>
 </div></aside>
 <section id="mapPanel"><div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">Opening…</strong><span id="currentDraftState" role="status"></span><div class="route-choice"><label for="stage">LiDAR route:</label> <select id="stage" aria-label="LiDAR route" title="Surveyed ground and marked road. New Track adds a route; drafts hold your painting."><option value="elatia">Switzerland Trail · Elatia Study</option><option value="ajo">Ajo Mountain Drive · Elatia Style</option></select></div></div><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on">Plan</button><button id="driverMode">Driver view</button></div></div>
 <div class="viewport" id="viewport"><canvas id="map" tabindex="0" aria-label="Track painting canvas"></canvas><div class="floating tools">

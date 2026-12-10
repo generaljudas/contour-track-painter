@@ -66,7 +66,7 @@ Choose **360° background** in the inspector. The preset fits a distant surround
 
 ## Track painted assets with Layers
 
-Open **Layers** beside **Asset Library** to see each asset used in the current painting and its placement count. Select a row to load that asset into the brush. While Layers is open, **Erase** affects only painted placements of the selected asset. **Remove all placements** clears that asset from the painting in one step. Use **Undo** or Ctrl+Z to restore it.
+Open **Layers** beside **Asset Library** to see each asset used in the current painting and its placement count. Select a row to load that asset into the brush and highlight its painted placements in blue in **Plan** view. Switch back to **Asset Library** to clear the highlight. While Layers is open, **Erase** affects only painted placements of the selected asset. **Remove all placements** clears that asset from the painting in one step. Use **Undo** or Ctrl+Z to restore it.
 
 Before building a texture test, use **Copy asset list** to capture the current painting's asset names, placement counts and exact asset paths. Paste the list into your test notes or a spreadsheet.
 

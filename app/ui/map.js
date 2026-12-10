@@ -19,10 +19,13 @@ export class Survey{
  clearance(x,y){let near=Infinity;for(const i of this.segments.query(x,y,x,y)){let a=this.road[i],b=this.road[i+1],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy)));near=Math.min(near,Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)-(a[3]+t*(b[3]-a[3]))/2)}return near}
  at(s){let lo=0,hi=this.road.length-1;while(lo+1<hi){let m=(lo+hi)>>1;if(this.road[m][4]<=s)lo=m;else hi=m}const a=this.road[lo],b=this.road[hi],t=Math.min(1,Math.max(0,(s-a[4])/(b[4]-a[4])));return a.map((v,i)=>v+t*(b[i]-v))}
 }
-function glyph(c,g,x,y,r,angle,color,edited){
- c.save();c.translate(x,y);c.rotate(-angle);c.fillStyle=color;c.strokeStyle=edited?"#f2e6b0":"#415542";c.lineWidth=edited?1.25:.5;
+function glyph(c,g,x,y,r,angle,color,edited,highlighted=false){
+ c.save();c.translate(x,y);c.rotate(-angle);
+ c.fillStyle=highlighted?"#006d9c":color;
+ c.strokeStyle=highlighted?"#ecfaff":edited?"#f2e6b0":"#415542";
+ c.lineWidth=edited?1.25:.5;
  if(g==="Terrain"){c.globalAlpha=.76;c.beginPath();c.arc(0,0,r,0,7);c.fill()}
- else if(g==="Fences"){c.fillStyle="#77583b";c.fillRect(-Math.max(.7,r*.15),-r,Math.max(1.3,r*.3),2*r);c.fillRect(-r*.3,-r,r*.6,Math.max(1,r*.22))}
+ else if(g==="Fences"){if(!highlighted)c.fillStyle="#77583b";c.fillRect(-Math.max(.7,r*.15),-r,Math.max(1.3,r*.3),2*r);c.fillRect(-r*.3,-r,r*.6,Math.max(1,r*.22))}
  else if(g==="Spectators"){c.beginPath();c.arc(0,0,r,0,7);c.fill();c.fillStyle="#4e4941";c.beginPath();c.arc(0,-r*.28,r*.42,0,7);c.fill()}
  else if(g==="Structures"||g==="Props"){c.fillRect(-r,-r*.65,2*r,1.3*r);c.strokeRect(-r,-r*.65,2*r,1.3*r)}
  else{c.beginPath();for(let i=0;i<=12;i++){const ang=i*Math.PI/6,rr=r*(i%2?.8:1);if(i)c.lineTo(rr*Math.cos(ang),rr*Math.sin(ang));else c.moveTo(rr,0)}c.closePath();c.fill();if(r>=2.8)c.stroke();if(r>4){c.fillStyle="#ffffff27";c.beginPath();c.ellipse(-r*.18,-r*.28,r*.48,r*.33,0,0,7);c.fill()}}
@@ -50,12 +53,22 @@ export class View{
    c.strokeStyle="#65765079";c.lineWidth=.7;c.beginPath();for(let [a,b] of segments){c.moveTo(...a);c.lineTo(...b)}c.stroke()
   }
   const vis=o=>o.x>=x0-100&&o.x<=x1+100&&o.y>=y0-100&&o.y<=y1+100;
-  if(s.edits)for(let o of s.doc.added){let a=s.assets.get(o.asset);if(a.group==="Terrain"&&vis(o))glyph(c,a.group,...P(o.x,o.y),o.radius*z,0,tint(a),true)}
+  if(s.edits)for(let o of s.doc.added){let a=s.assets.get(o.asset);if(a.group==="Terrain"&&vis(o))glyph(c,a.group,...P(o.x,o.y),o.radius*z,0,tint(a),true,o.asset===s.highlightedAsset)}
   const road=su.road;let ri=low?Array.from({length:road.length-1},(_,i)=>i):su.segments.query(x0,y0,x1,y1);
   c.lineCap="round";for(const [color,extra] of [["#a19478",1.8],["#ede2c7",0]]){c.strokeStyle=color;for(let i of ri){let a=road[i],b=road[i+1];c.lineWidth=Math.max(low?1.7:1,((a[3]+2*(s.doc?.road_texture_width_m??0))*z)+extra);c.beginPath();c.moveTo(...P(a[0],a[1]));c.lineTo(...P(b[0],b[1]));c.stroke()}}
-  const item=(asset,x,y,sz,ang,ed)=>{let a=s.assets.get(asset);if(!a)return;let r=s.radiusFor(a)*sz*z;glyph(c,a.group,...P(x,y),Math.max(1.2,r),ang,tint(a),ed)};
+  const item=(asset,x,y,sz,ang,ed,highlighted=false)=>{let a=s.assets.get(asset);if(!a)return;let r=s.radiusFor(a)*sz*z;glyph(c,a.group,...P(x,y),Math.max(highlighted?2.4:1.2,r),ang,tint(a),ed,highlighted)};
   if(s.base&&!low)for(let i of su.plants.query(x0-12,y0-12,x1+12,y1+12)){let p=su.stage.plants[i];if(!s.removed.has(p[0]))item(p[1],p[2],p[3],p[4],p[5],false)}
-  if(s.edits)for(let o of s.doc.added){let a=s.assets.get(o.asset);if(a.group!=="Terrain"&&vis(o))item(o.asset,o.x,o.y,o.scale,o.angle,true)}
+  if(s.edits){
+   // Draw the selected objects last so nearby painted objects cannot hide them.
+   const highlighted=s.highlightedAsset?[]:null;
+   for(const o of s.doc.added){
+    const asset=s.assets.get(o.asset);
+    if(asset.group==="Terrain"||!vis(o))continue;
+    if(o.asset===s.highlightedAsset)highlighted.push(o);
+    else item(o.asset,o.x,o.y,o.scale,o.angle,true);
+   }
+   if(highlighted)for(const o of highlighted)item(o.asset,o.x,o.y,o.scale,o.angle,true,true);
+  }
   let p=su.at(this.station),[px,py]=P(...p);c.beginPath();c.arc(px,py,5,0,7);c.fillStyle="#cb733f";c.fill();c.strokeStyle="#fff6e5";c.lineWidth=2;c.stroke();
   if(z>.5){c.font="10px Consolas, monospace";c.fillStyle="#334836";let lbl=(this.station/1000).toFixed(2)+" km";c.fillStyle="#f7f6e6e8";c.fillRect(px+8,py-9,c.measureText(lbl).width+8,16);c.fillStyle="#42553d";c.fillText(lbl,px+12,py+3)}
  }

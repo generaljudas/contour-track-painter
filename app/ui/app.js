@@ -14,7 +14,7 @@ let savedRevision,chosen,doc,stage,gesture,space=false,history=[],future=[],seri
 const note=t=>{$("status").textContent=t};
 const layersUI=new LayersUI({
  current:()=>({placements:doc?.added,assets:ctx.assets,chosen:chosen?.path}),
- onTabChange:syncEraseScope,
+ onTabChange:()=>{syncEraseScope();syncLayerHighlight();},
  select:asset=>{if(loading)return;if(gesture)finish(null,false);pick(asset);tool(lastEditTool);},
  remove:removeLayerPlacements,
  note,
@@ -181,7 +181,13 @@ function library(){
  $("assetList").replaceChildren(frag)
 }
 function pick(a){chosen=a;
- $("bigIcon").replaceChildren(...assetArt(a).children);$("bigIcon").title="Open textured asset preview";$("bigIcon").onclick=()=>openPreview(a);$("assetName").textContent=a.name;$("assetGroup").textContent=a.group.toUpperCase();$("assetPath").textContent=a.source;$("assetPath").title=a.path;controls();library();layersUI.syncSelection();redraw(false)}
+ $("bigIcon").replaceChildren(...assetArt(a).children);$("bigIcon").title="Open textured asset preview";$("bigIcon").onclick=()=>openPreview(a);$("assetName").textContent=a.name;$("assetGroup").textContent=a.group.toUpperCase();$("assetPath").textContent=a.source;$("assetPath").title=a.path;controls();library();layersUI.syncSelection();syncLayerHighlight();redraw(false)}
+function syncLayerHighlight(){
+ const asset=layersUI.active?chosen?.path:null;
+ if(ctx.highlightedAsset===asset)return;
+ ctx.highlightedAsset=asset;
+ if(view.mode==="plan")redraw();
+}
 function syncEraseScope(){
  const erasing=ctx.tool==='erase';
  $('eraseLabel').hidden=!erasing||layersUI.active;
