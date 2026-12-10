@@ -24,7 +24,7 @@
 <div class="floating zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit" title="Fit whole stage" aria-label="Fit whole stage">⛶</button></div>
 <div class="scale" id="scale"></div><div id="mapHint">Drag to paint · Scroll to zoom · Space-drag to pan</div>
 <div id="loading">Reading the survey…</div></div>
-<div class="station"><div class="station-label"><small>ROUTE POSITION</small><output id="stationValue">0.00 km</output></div><input id="station" type="range" min="0" max="100" step="1" aria-label="Route position"><span id="total"></span></div></section>
+<div class="station"><div class="station-label"><small>ROUTE POSITION</small><output id="stationValue">0.00 km</output></div><button id="routeStart" type="button" title="Go to the beginning of the surveyed route">Start side</button><input id="station" type="range" min="0" max="100" step="1" aria-label="Route position, increasing from start side to finish side"><button id="routeFinish" type="button" title="Go to the end of the surveyed route">Finish side</button><span id="total"></span></div></section>
 <aside class="inspector"><div class="panel-head"><small>INSPECTOR</small><h2>Brush settings</h2></div>
 <div class="selection"><div id="bigIcon"></div><div id="assetGroup"></div><h3 id="assetName">Select an asset</h3><div id="assetPath"></div></div>
 <div class="settings"><div class="setting-title"><h4>Placement</h4><span id="brushType">Scatter</span></div>

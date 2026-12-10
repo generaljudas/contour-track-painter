@@ -1,6 +1,10 @@
 # Contour 0.2 tester preview
 
-**[Download the public Windows preview 0.2.0-preview.24](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.24).** Rolling back a first installation now clears its installed-stage and Quick Drive entries. Rolling back an update restores the previous build’s entries and files. Preview 24 can also finish a compatible preview 23 rollback using the original plan and build receipts. The editor offers five Welsh starter roads and Gold Hill. Independent Windows setup and full-route driving checks remain open. [Setup and recovery](getting-started.md)
+**[Download the public Windows preview 0.2.0-preview.28](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.28).** Plan and Driver views correct the mirrored road sides from earlier previews, and Plan shows forward arrows and route ends. Existing placements are not moved; review older drafts before rebuilding. Automated coordinate and editor checks passed; in-game confirmation of this display correction is still open. Independent Windows setup and full-route driving checks remain open. [Setup and recovery](getting-started.md)
+
+## Preview 24
+
+Rolling back a first installation clears its installed-stage and Quick Drive entries. Rolling back an update restores the previous build’s entries and files. Preview 24 can also finish a compatible preview 23 rollback using the original plan and build receipts.
 
 ## Preview 22
 

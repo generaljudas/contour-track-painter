@@ -40,7 +40,9 @@ Custom LiDAR import is unavailable in this preview. Existing LiDAR projects stil
 
 ## Move around and paint
 
-Use **Plan** to paint. Scroll to zoom, hold Space and drag to pan, or pan with WASD. Adjust the **WASD speed** slider to change keyboard movement. Use the **Route position** slider to jump along the road and **Fit whole stage** to see the whole route. **Driver view** is a schematic from road level. Scrub it with the route slider, scroll, or move forward and back with W and S. Use ACR to evaluate the cooked scene and driving.
+Use **Plan** to paint. Scroll to zoom, hold Space and drag to pan, or pan with WASD. Adjust the **WASD speed** slider to change keyboard movement. Arrows on the road point in the forward driving direction. **Start side** and **Finish side** mark the ends of the surveyed route and the buttons jump to them; the actual ACR timing gates sit inside those ends. The **Route position** slider increases toward the finish, and **Fit whole stage** shows the whole route. **Driver view** is a schematic looking forward from road level. Scrub it with the route slider, scroll, or move forward and back with W and S. Use ACR to evaluate the cooked scene and driving.
+
+The plan and driver views use the same left and right as the car in ACR. Earlier Contour previews displayed these sides mirrored. Opening an existing draft keeps its saved placement coordinates; the corrected map shows those placements on their actual sides.
 
 Search or filter the asset library by category. **Field kit** is a short list for getting started, **This ecosystem** shows assets referenced by the Wales stage plus the two previously tested plants, and **All installed** opens the wider ACR catalog. Click the image in the inspector to open a textured asset preview and rotate it. The editor uses simplified lighting. Check additional assets in game, especially materials and meshes whose collision or animation matters.
 

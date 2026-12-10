@@ -91,6 +91,7 @@
 #paintLayersList{flex:1;min-height:0;margin:0;padding:2px 12px 10px;overflow:auto;list-style:none}
 #paintLayersList li+li{margin-top:5px}
 .paint-layer-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 7px;align-items:start;width:100%;padding:7px;text-align:left;background:#faf9f3}
+.station button{white-space:nowrap;font-size:11px;padding:4px 6px}.station #routeStart{color:#205d43}.station #routeFinish{color:#8a4d24}
 .paint-layer-row[aria-pressed="true"]{background:#e3eadc;border-color:#337455}
 .paint-layer-row strong{font-size:12px;overflow-wrap:anywhere}
 .paint-layer-row span{font:11px var(--mono);color:#35593e;text-align:right}

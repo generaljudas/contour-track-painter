@@ -81,6 +81,7 @@ node test_workflow_ui.mjs
 node test_collaboration_ui.mjs
 node test_guide_ui.mjs
 node test_asset_loading.mjs
+node test_route_direction.mjs
 ```
 
 Tests cover input constraints, all five starter routes, native build and install guards, setup, sharing and recovery. `test_workflow` also exercises prepared legacy stage data. Run it separately with `ACR_STAGE_LAB` pointing at a matching prepared engine and `CONTOUR_BUNDLED_ENGINE` unset. The bundled-startup fixture explicitly removes development configuration.

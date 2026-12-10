@@ -1,5 +1,12 @@
 export const ink={Bushes:"#608448",Trees:"#365c40",Grass:"#a99e64",Terrain:"#c4a67d",Fences:"#98673e",Spectators:"#c46d46",Rocks:"#8b9288",Structures:"#926e5b",Props:"#68848a"};
 export function tint(asset){if(asset.group!=="Terrain")return ink[asset.group];let h=0;for(const c of asset.path)h=(h*31+c.charCodeAt(0))>>>0;return ["#c5a47e","#aa976f","#b3a58b","#a7aa78","#bba594","#c5b379"][h%6]}
+// Direction follows increasing survey station, the same order used by Driver view and the forward cook.
+export function routeDirection(survey, station){
+ const length=survey.stage.length, a=survey.at(Math.max(0,station-2)), b=survey.at(Math.min(length,station+2));
+ const dx=b[0]-a[0],dy=b[1]-a[1],size=Math.hypot(dx,dy);
+ return size>1e-9?[dx/size,dy/size]:null;
+}
+export function driverRight(dx,dy,x,y){return y*dx-x*dy}
 class Grid{
  constructor(size){this.size=size;this.bins=new Map()}
  insert(i,x0,y0,x1=x0,y1=y0){for(let x=Math.floor(x0/this.size);x<=Math.floor(x1/this.size);x++)for(let y=Math.floor(y0/this.size);y<=Math.floor(y1/this.size);y++){const k=x+","+y;let a=this.bins.get(k);if(!a)this.bins.set(k,a=[]);a.push(i)}}
@@ -20,7 +27,7 @@ export class Survey{
  at(s){let lo=0,hi=this.road.length-1;while(lo+1<hi){let m=(lo+hi)>>1;if(this.road[m][4]<=s)lo=m;else hi=m}const a=this.road[lo],b=this.road[hi],t=Math.min(1,Math.max(0,(s-a[4])/(b[4]-a[4])));return a.map((v,i)=>v+t*(b[i]-v))}
 }
 function glyph(c,g,x,y,r,angle,color,edited,highlighted=false){
- c.save();c.translate(x,y);c.rotate(-angle);
+ c.save();c.translate(x,y);c.rotate(angle);
  c.fillStyle=highlighted?"#006d9c":color;
  c.strokeStyle=highlighted?"#ecfaff":edited?"#f2e6b0":"#415542";
  c.lineWidth=edited?1.25:.5;
@@ -33,8 +40,8 @@ function glyph(c,g,x,y,r,angle,color,edited,highlighted=false){
 }
 export class View{
  constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext("2d");this.z=4;this.x=0;this.y=0;this.mode="plan";this.station=740;this.buffer=document.createElement("canvas");this.dirty=true}
- world(x,y){return [this.x+(x-this.w/2)/this.z,this.y-(y-this.h/2)/this.z]}
- pixel(x,y){return [(x-this.x)*this.z+this.w/2,(this.y-y)*this.z+this.h/2]}
+ world(x,y){return [this.x+(x-this.w/2)/this.z,this.y+(y-this.h/2)/this.z]}
+ pixel(x,y){return [(x-this.x)*this.z+this.w/2,(y-this.y)*this.z+this.h/2]}
  jump(s){this.station=s;let p=this.survey.at(s);this.x=p[0];this.y=p[1];this.dirty=true}
  fit(){let r=this.survey.road,x=r.map(p=>p[0]),y=r.map(p=>p[1]);let a=Math.min(...x),b=Math.max(...x),c=Math.min(...y),d=Math.max(...y);this.x=(a+b)/2;this.y=(c+d)/2;this.z=Math.min(this.w/(b-a+70),this.h/(d-c+70));this.dirty=true}
  resize(){let b=this.canvas.getBoundingClientRect();this.w=b.width;this.h=b.height;this.dpr=Math.min(devicePixelRatio||1,2);for(const n of [this.canvas,this.buffer]){n.width=Math.round(this.w*this.dpr);n.height=Math.round(this.h*this.dpr)}this.dirty=true}
@@ -45,7 +52,7 @@ export class View{
   if(this.mode==="plan"&&s.cursor&&s.tool!=="pan"&&s.tool!=="dropper"){const [x,y]=s.cursor,r=s.radius*this.z;c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=s.tool==="erase"?"#ce704329":"#355f422b";c.fill();c.lineWidth=1.5;c.setLineDash([5,3]);c.strokeStyle=s.tool==="erase"?"#a54925":"#203d2c";c.stroke();c.setLineDash([]);c.fillRect(x-2,y-2,4,4)}
  }
  plan(c,s){
-  const W=this.w,H=this.h,z=this.z,su=this.survey,[x0,y1]=this.world(0,0),[x1,y0]=this.world(W,H),P=(x,y)=>this.pixel(x,y);
+  const W=this.w,H=this.h,z=this.z,su=this.survey,[x0,y0]=this.world(0,0),[x1,y1]=this.world(W,H),P=(x,y)=>this.pixel(x,y);
   c.fillStyle="#e2e5d5";c.fillRect(0,0,W,H);let grid=10;while(grid*z<35)grid*=2;c.strokeStyle="#bfc8b480";c.lineWidth=.6;c.beginPath();for(let x=Math.ceil(x0/grid)*grid;x<x1;x+=grid){let px=P(x,0)[0];c.moveTo(px,0);c.lineTo(px,H)}for(let y=Math.ceil(y0/grid)*grid;y<y1;y+=grid){let py=P(0,y)[1];c.moveTo(0,py);c.lineTo(W,py)}c.stroke();
   const v=su.v,f=su.f,low=z<.38;
   if(!low){const ids=su.tris.query(x0,y0,x1,y1),segments=[];for(let i of ids){let a=3*f[i],b=3*f[i+1],d=3*f[i+2];let pp=[P(v[a],v[a+1]),P(v[b],v[b+1]),P(v[d],v[d+1])];c.fillStyle=su.shades[i/3];c.strokeStyle=c.fillStyle;c.lineWidth=.65;c.beginPath();c.moveTo(...pp[0]);c.lineTo(...pp[1]);c.lineTo(...pp[2]);c.closePath();c.fill();c.stroke();
@@ -69,13 +76,34 @@ export class View{
    }
    if(highlighted)for(const o of highlighted)item(o.asset,o.x,o.y,o.scale,o.angle,true,true);
   }
+  // Use screen-spaced arrows so direction remains legible at any map zoom.
+  c.save();c.lineJoin="round";c.lineCap="round";
+  const spacing=Math.max(5,110/z), step=Math.max(1,Math.ceil(road.length/100000));
+  for(let i=0;i<road.length-1;i+=step){
+   const a=road[i],b=road[Math.min(i+step,road.length-1)];
+   let station=Math.ceil(a[4]/spacing)*spacing;
+   for(;station<b[4];station+=spacing){
+    const p=su.at(station),[x,y]=P(p[0],p[1]);if(x<12||x>W-12||y<12||y>H-12)continue;
+    const d=routeDirection(su,station);if(!d)continue;const [dx,dy]=d;
+    c.beginPath();c.moveTo(x+dx*8,y+dy*8);c.lineTo(x-dx*6-dy*5,y-dy*6+dx*5);c.lineTo(x-dx*3,y-dy*3);c.lineTo(x-dx*6+dy*5,y-dy*6-dx*5);c.closePath();
+    c.fillStyle="#205d43";c.strokeStyle="#fffbed";c.lineWidth=2;c.stroke();c.fill();
+   }
+  }
+  for(const [station,label,color] of [[0,"START SIDE","#205d43"],[su.stage.length,"FINISH SIDE","#8a4d24"]]){
+   const p=su.at(station),[x,y]=P(p[0],p[1]);if(x<0||x>W||y<0||y>H)continue;
+   c.font="bold 11px Segoe UI, sans-serif";const width=c.measureText(label).width+16;
+   const lx=Math.max(4,Math.min(W-width-4,x+9)),ly=Math.max(18,Math.min(H-5,y-9));
+   c.fillStyle="#fffbed";c.fillRect(lx,ly-15,width,20);c.fillStyle=color;c.fillText(label,lx+8,ly);
+   c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fillStyle=color;c.fill();c.strokeStyle="#fffbed";c.lineWidth=2;c.stroke();
+  }
+  c.restore();
   let p=su.at(this.station),[px,py]=P(...p);c.beginPath();c.arc(px,py,5,0,7);c.fillStyle="#cb733f";c.fill();c.strokeStyle="#fff6e5";c.lineWidth=2;c.stroke();
   if(z>.5){c.font="10px Consolas, monospace";c.fillStyle="#334836";let lbl=(this.station/1000).toFixed(2)+" km";c.fillStyle="#f7f6e6e8";c.fillRect(px+8,py-9,c.measureText(lbl).width+8,16);c.fillStyle="#42553d";c.fillText(lbl,px+12,py+3)}
  }
  driver(c,s){
   const W=this.w,H=this.h,su=this.survey,me=su.at(this.station),next=su.at(Math.min(su.stage.length,this.station+8)),prev=su.at(Math.max(0,this.station-8));let dx=next[0]-prev[0],dy=next[1]-prev[1],l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;
   const sky=c.createLinearGradient(0,0,0,H*.58);sky.addColorStop(0,"#a8c5ca");sky.addColorStop(1,"#e6e9cf");c.fillStyle=sky;c.fillRect(0,0,W,H);c.fillStyle="#c6c4a6";c.fillRect(0,H*.48,W,H);
-  const proj=(x,y,z)=>{let a=x-me[0],b=y-me[1],d=a*dx+b*dy;if(d<.8||d>340)return null;let f=W*.87/d;return [W/2+(a*dy-b*dx)*f,H*.48-(z-me[2]-1.55)*f,d,f]};
+  const proj=(x,y,z)=>{let a=x-me[0],b=y-me[1],d=a*dx+b*dy;if(d<.8||d>340)return null;let f=W*.87/d;return [W/2+driverRight(dx,dy,a,b)*f,H*.48-(z-me[2]-1.55)*f,d,f]};
   let draws=[];const v=su.v,f=su.f;
   for(let i of su.tris.query(me[0]-260,me[1]-260,me[0]+260,me[1]+260)){let pts=[0,1,2].map(k=>{const j=3*f[i+k];return proj(v[j],v[j+1],v[j+2])});if(pts.every(Boolean))draws.push([pts.reduce((n,p)=>n+p[2],0)/3,pts,su.shades[i/3]])}
   for(const i of su.segments.query(me[0]-275,me[1]-275,me[0]+275,me[1]+275)){let a=su.road[i],b=su.road[i+1],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),nx=dy/len,ny=-dx/len;let pts=[[a,1],[a,-1],[b,-1],[b,1]].map(([p,k])=>proj(p[0]+k*nx*p[3]/2,p[1]+k*ny*p[3]/2,p[2]+.02));if(pts.every(Boolean))draws.push([pts.reduce((n,p)=>n+p[2],0)/4,pts,"#e7d6b7"])}
