@@ -62,7 +62,7 @@ print(json.dumps(dict(combined=2,reimport_idempotent=True,development_modules=[]
 '''
 
 COOK = r'''
-import json,sys
+import json,os,subprocess,sys
 from pathlib import Path
 from unittest.mock import patch
 from automation import dispatch as api
@@ -81,6 +81,18 @@ class FixtureGame:
     describe=real.describe
 g=FixtureGame();g.paks.mkdir(parents=True)
 mods=g.paks/'~mods'
+if c['linked_mods']:
+    from bootstrap import configure
+    fixture_game = g.paks.parents[2]
+    manifest = fixture_game.parent.parent/'appmanifest_3917090.acf'
+    manifest.write_text(f'"appid" "3917090"\n"installdir" "{fixture_game.name}"\n"buildid" "{g.build}"')
+    target = work/'SSD Mods'
+    target.mkdir()
+    subprocess.run(['cmd.exe', '/d', '/c', 'mklink', '/J', str(mods), str(target)], check=True)
+    selection = configure(fixture_game, work/'creator-a')
+    assert Path(selection['link_confirmation']) == target
+    configure(fixture_game, work/'creator-a', approved_target=selection['link_confirmation'])
+    os.environ['CONTOUR_GAME_ROOT'] = str(fixture_game)
 assert work.resolve() in mods.resolve().parents
 with patch.object(project,'game',return_value=g):
     import painter,build_modes,new_stage_cook,new_stage_menu,new_stage_install
@@ -93,6 +105,8 @@ with patch.object(project,'game',return_value=g):
         (folder/'audit.json').write_bytes(painter.packed(audit));(folder/'project.trackpaint.json').write_bytes(painter.packed(snapshot))
         plan=new_stage_install.prepare(folder)
         assert Path(plan['destination']).resolve()==mods.resolve()
+        assert Path(plan['physical_destination'])==mods.resolve()
+        assert not mods.exists() or c['linked_mods']
         with patch.object(new_stage_install,'closed'):
             receipt=new_stage_install.apply(folder/'install-plan.json',plan['plan_id'])
             assert receipt['state']=='installed'
@@ -106,7 +120,8 @@ with patch.object(project,'game',return_value=g):
             assert not catalog.exists()
             assert restored['state']=='restored'
         assert not list(mods.glob('*.utoc'))
-        result=dict(files=len(audit['files']),bytes=audit['bytes'],fixture_install_and_restore=True,game_writes=False)
+        result=dict(files=len(audit['files']),bytes=audit['bytes'],fixture_install_and_restore=True,
+                    linked_mods=c['linked_mods'],game_writes=False)
         (work/'cook-result.json').write_text(json.dumps(result,indent=2));print(json.dumps(result),flush=True)
 '''
 
@@ -118,6 +133,7 @@ def main():
     parser.add_argument('--sample',required=True,type=Path)
     parser.add_argument('--work',required=True,type=Path)
     parser.add_argument('--cook',action='store_true')
+    parser.add_argument('--linked-mods', action='store_true', help='Cook and test installation through a fixture junction.')
     args=parser.parse_args();package=args.package.resolve();work=args.work.resolve()
     if package==work or package in work.parents or work in package.parents:
         raise ValueError('Keep test state separate from the package.')
@@ -131,10 +147,16 @@ def main():
                        env=dict(env,CONTOUR_DATA=str(workspace)),check=True)
     status=json.loads(subprocess.check_output([str(python),'-B','bootstrap.py','status'],cwd=package,env=env,text=True))
     game=status['candidates'][0]
-    subprocess.run([str(python),'-B','bootstrap.py','configure','--game',game,'--workspace',str(work/'creator-a')],cwd=package,env=env,check=True)
-    config=work/'inputs.json';config.write_text(json.dumps(dict(work=str(work),raster=str(args.raster.resolve()),sample=str(args.sample.resolve()))))
+    setup = [str(python), '-B', 'bootstrap.py', 'configure', '--game', game, '--workspace', str(work/'creator-a')]
+    selection = json.loads(subprocess.check_output(setup, cwd=package, env=env, text=True))
+    if 'link_confirmation' in selection:
+        selection = json.loads(subprocess.check_output(
+            setup + ['--approve-mod-target', selection['link_confirmation']], cwd=package, env=env, text=True))
+    assert Path(selection['workspace']) == work/'creator-a'
+    config=work/'inputs.json';config.write_text(json.dumps(dict(work=str(work),raster=str(args.raster.resolve()),
+                                                              sample=str(args.sample.resolve()),linked_mods=args.linked_mods)))
     run(CREATE,work/'creator-a');run(CONTRIBUTE,work/'creator-b');run(COMBINE,work/'creator-a')
-    if args.cook:run(COOK,work/'creator-a')
+    if args.cook or args.linked_mods:run(COOK,work/'creator-a')
     print('Portable smoke completed without developer environments or real game writes.',flush=True)
 
 

@@ -1,17 +1,24 @@
 # Setup and first track
 
-Download the complete [Contour Windows preview ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.24/Contour-0.2.0-preview.24-windows.zip). The preview includes five prepared gravel stages and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
+Download the complete Windows ZIP from [Contour releases](https://github.com/generaljudas/contour-track-painter/releases). The preview includes five prepared gravel stages and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
 
 ## First run and updates
 
 1. Extract the entire ZIP to a local folder. Open **Contour.exe** inside it.
 2. Confirm the Steam Assetto Corsa Rally folder. Contour supports ACR build **26756580**. Setup rejects other builds until their game files can be verified.
 3. Choose a separate, writable workspace for projects, drafts and builds. Keep it outside the app and game folders. Setup requires at least 2 GiB and 10% of the drive free. Full routes can need more space to build and install.
-4. Choose **Check setup & open Contour**. Setup checks your selections and saves them under `%LOCALAPPDATA%\ContourTrackPainter`. Game file changes require a separate, reviewed installation from **Build & Install**.
+4. Choose **Check setup & open Contour**. If ACR already redirects its mods folder, check the destination Contour shows and confirm it. Contour remembers that destination for this game across workspace changes. With a standard Steam layout, Contour creates the mods folder when you approve your first stage install. Setup saves your choices under `%LOCALAPPDATA%\ContourTrackPainter`.
 
 Contour needs Windows x64, .NET Framework 4.8 and **Microsoft Edge WebView2 Runtime**. If WebView2 is missing, Contour offers Microsoft's download page. Install the runtime and reopen Contour. The tester ZIP supplies the Python and Node runtimes and the build tools. Its first run on an independent clean PC still needs testing.
 
-Use **Open setup.cmd** beside **Contour.exe** to change folders. To update, save your current draft and close Contour, then extract the new app into a different folder. Open it with the same workspace. Your projects and drafts live in that workspace, so keep it when replacing the app files.
+Use **Open setup.cmd** beside **Contour.exe** to change folders or review a redirected mods destination that has changed. If the destination is unavailable, reconnect its drive and check setup again.
+
+### Update from a previous preview
+
+1. Save your current draft and close Contour. If you want a backup, copy your entire workspace to a separate location while Contour is closed. This also keeps recovery drafts, builds and installation records.
+2. Extract the entire new ZIP into a new app folder. Open the new **Contour.exe**. Contour reuses your saved workspace settings. If setup opens, select your existing workspace.
+3. Open your route and check **Drafts**. **Layers** reads the placements in the current painting, including previous drafts. There is no conversion step. Keep the workspace in its original location for normal use so installed stages and recovery records can still find it.
+4. Point any desktop shortcut at the new executable once you’ve checked your drafts. Keep the previous app folder until you’ve verified the update.
 
 The optional **First track guide** appears when the editor first opens. It walks through the short Gold Hill sample, painting, saving, building and reviewing an install. Use **Back** and **Next** at your own pace; **Turn off guide** dismisses it permanently across your workspaces. Your place is remembered if you close Contour. The guide recommends the separate Quick Drive launcher for getting into an installed track.
 
@@ -56,6 +63,12 @@ Contour currently builds gravel stages only, including when the surveyed road is
 On new routes, **Road texture width → Custom width** starts at **5.5 m of extra visible gravel beyond each road edge**. Move the slider between 0 and 12 m per side, or clear **Custom width** to use the route’s original appearance. Save and rebuild to see the change in ACR. The survey geometry sets the physical driving width.
 
 Choose **360° background** in the inspector. The preset fits a distant surround to the surveyed terrain, using materials and terrain relief from your ACR installation. New LiDAR projects start with **Wales · rolling hills**. You can choose **Elatia · dry mountains**, **Loutraki · rugged mountains**, or **No added background**. Saved drafts keep their selection. Save and build to see the surround in ACR. It is visual scenery without collision and appears only in the cooked stage. Its appearance on longer routes and its performance still need driving tests.
+
+## Track painted assets with Layers
+
+Open **Layers** beside **Asset Library** to see each asset used in the current painting and its placement count. Select a row to load that asset into the brush. While Layers is open, **Erase** affects only painted placements of the selected asset. **Remove all placements** clears that asset from the painting in one step. Use **Undo** or Ctrl+Z to restore it.
+
+Before building a texture test, use **Copy asset list** to capture the current painting's asset names, placement counts and exact asset paths. Paste the list into your test notes or a spreadsheet.
 
 ## Save and manage drafts
 

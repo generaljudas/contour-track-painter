@@ -3,6 +3,7 @@ import {Survey,View,ink,tint} from "./map.js";
 import {CollaborationUI} from "./collaboration_ui.js";
 import {WorkflowUI} from "./workflow_ui.js";
 import {singlePlacement} from "./placement.js";
+import {LayersUI} from "./layers_ui.js";
 import {FirstTrackGuide, installToolTips} from "./guide.js";
 let workUI,lastEditTool="paint";
 const guide=new FirstTrackGuide({isDismissed:()=>rpc('guide.status',{}),dismissForever:()=>rpc('guide.dismiss',{}),onError:message=>note(message)});
@@ -11,6 +12,13 @@ const $=id=>document.getElementById(id), view=new View($("map")),ctx={assets:new
 const settings={radius:9,density:6,randomness:65,size:100},groups=Object.keys(ink);
 let savedRevision,chosen,doc,stage,gesture,space=false,history=[],future=[],serial=0,saveChain=Promise.resolve(),loadToken=0,loading=false,limit=36,raf=0,brushCount=0,pendingChanges=false,buildJob;
 const note=t=>{$("status").textContent=t};
+const layersUI=new LayersUI({
+ current:()=>({placements:doc?.added,assets:ctx.assets,chosen:chosen?.path}),
+ onTabChange:syncEraseScope,
+ select:asset=>{if(loading)return;if(gesture)finish(null,false);pick(asset);tool(lastEditTool);},
+ remove:removeLayerPlacements,
+ note,
+});
 async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok){let t=await r.text();try{t=JSON.parse(t).error}catch{}throw Error(t)}return r}
 const json=async(u,d)=>(await api(u,d)).json();
 async function rpc(method,params){const result=await json('/api/v1/rpc',{jsonrpc:'2.0',id:crypto.randomUUID(),method,params});if(result.error)throw Error(result.error.message);return result.result;}
@@ -85,13 +93,23 @@ document.addEventListener('keyup',e=>{
 document.addEventListener('focusin',()=>{if(navigationBlocked())stopNavigation();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopNavigation();});
 function redraw(dirty=true){if(dirty)view.dirty=true;if(!raf)raf=requestAnimationFrame(()=>{raf=0;view.draw(ctx);drawTestWindow();let m=10;while(m*view.z<30)m*=2;while(m*view.z>115)m/=2;$("scale").textContent=m+" m";$("scale").style.width=m*view.z+"px";$("scale").hidden=view.mode==="driver"})}
-function refresh(){ctx.doc=doc;ctx.removed=new Set(doc.removed);$("changes").textContent=doc.added.length+" painted  ·  "+doc.removed.length+" removed";$("undo").disabled=!history.length;$("redo").disabled=!future.length;redraw()}
+function refresh(){ctx.doc=doc;ctx.removed=new Set(doc.removed);$("changes").textContent=doc.added.length+" painted  ·  "+doc.removed.length+" removed";$("undo").disabled=!history.length;$("redo").disabled=!future.length;layersUI.refresh();redraw()}
 function clone(x){return JSON.parse(JSON.stringify(x))}
 function snapshot(){return {added:[...doc.added],removed:[...doc.removed],far_away:doc.far_away?{...doc.far_away}:null,road_texture_width_m:doc.road_texture_width_m??null}}
 function changed(){
  serial++;pendingChanges=true;$('saveStatus').textContent='Unsaved changes';refresh();workUI?.render();
 }
 function record(before){history.push(before);if(history.length>45)history.shift();future=[];changed()}
+function removeLayerPlacements(path){
+ if(!doc||loading||gesture)return;
+ const remaining=doc.added.filter(placement=>placement.asset!==path);
+ const count=doc.added.length-remaining.length;
+ if(!count)return;
+ const before=snapshot();
+ doc.added=remaining;
+ record(before);
+ note('Removed '+count.toLocaleString()+' · '+chosen.name+'. Use Undo to restore.');
+}
 function syncRoadWidth(){
  const width=doc?.road_texture_width_m;
  $('roadWidthEnabled').checked=width!=null;
@@ -163,12 +181,17 @@ function library(){
  $("assetList").replaceChildren(frag)
 }
 function pick(a){chosen=a;
- $("bigIcon").replaceChildren(...assetArt(a).children);$("bigIcon").title="Open textured asset preview";$("bigIcon").onclick=()=>openPreview(a);$("assetName").textContent=a.name;$("assetGroup").textContent=a.group.toUpperCase();$("assetPath").textContent=a.source;$("assetPath").title=a.path;controls();library();redraw(false)}
+ $("bigIcon").replaceChildren(...assetArt(a).children);$("bigIcon").title="Open textured asset preview";$("bigIcon").onclick=()=>openPreview(a);$("assetName").textContent=a.name;$("assetGroup").textContent=a.group.toUpperCase();$("assetPath").textContent=a.source;$("assetPath").title=a.path;controls();library();layersUI.syncSelection();redraw(false)}
+function syncEraseScope(){
+ const erasing=ctx.tool==='erase';
+ $('eraseLabel').hidden=!erasing||layersUI.active;
+ $('paintLayerEraseHint').hidden=!erasing||!layersUI.active;
+}
 function controls(){
  let fence=chosen.group==="Fences",ground=chosen.group==="Terrain";$("brushType").textContent=ctx.tool==="erase"?"Eraser":singlePlacement(settings,ctx.tool)?"Single placement":fence?"Fence line":ground?"Material":"Scatter";
  let fields=[["radius","Radius",1,45,1," m"],["density",fence?"Fence density":ground?"Coverage":"Density",0,100,1,fence?" / 10 m":ground?"%":" / 100 m²"],["randomness","Randomness",0,100,1,"%"],["size","Object scale",20,250,5,"%"]];
  if(ground)fields.pop();if(ctx.tool==="erase")fields=fields.slice(0,1);
- $("controls").replaceChildren();for(let [key,label,min,max,step,unit] of fields){let l=document.createElement("label");l.className="control";let row=document.createElement("div"),name=document.createElement("span"),out=document.createElement("output"),inp=document.createElement("input");name.textContent=label;inp.type="range";Object.assign(inp,{min,max,step,value:settings[key]});inp.id="ctl-"+key;inp.setAttribute("aria-label",label);out.textContent=inp.value+unit;inp.oninput=()=>{settings[key]=+inp.value;out.textContent=inp.value+unit;ctx.radius=settings.radius;$("brushType").textContent=ctx.tool==="erase"?"Eraser":singlePlacement(settings,ctx.tool)?"Single placement":fence?"Fence line":ground?"Material":"Scatter";redraw(false)};row.append(name,out);l.append(row,inp);$("controls").append(l)}ctx.radius=settings.radius;$("eraseLabel").hidden=ctx.tool!=="erase"
+ $("controls").replaceChildren();for(let [key,label,min,max,step,unit] of fields){let l=document.createElement("label");l.className="control";let row=document.createElement("div"),name=document.createElement("span"),out=document.createElement("output"),inp=document.createElement("input");name.textContent=label;inp.type="range";Object.assign(inp,{min,max,step,value:settings[key]});inp.id="ctl-"+key;inp.setAttribute("aria-label",label);out.textContent=inp.value+unit;inp.oninput=()=>{settings[key]=+inp.value;out.textContent=inp.value+unit;ctx.radius=settings.radius;$("brushType").textContent=ctx.tool==="erase"?"Eraser":singlePlacement(settings,ctx.tool)?"Single placement":fence?"Fence line":ground?"Material":"Scatter";redraw(false)};row.append(name,out);l.append(row,inp);$("controls").append(l)}ctx.radius=settings.radius;syncEraseScope();
 }
 function tool(t){if(t==="paint"||t==="erase")lastEditTool=t;ctx.tool=t;for(const b of document.querySelectorAll("[data-tool]"))b.classList.toggle("on",b.dataset.tool===t);$("map").style.cursor=t==="pan"?"grab":t==="dropper"?"copy":"crosshair";controls();redraw(false)}
 function mode(m){stopNavigation();view.mode=m;ctx.cursor=null;$("planMode").classList.toggle("on",m==="plan");$("driverMode").classList.toggle("on",m==="driver");$("mapHint").textContent=m==="driver"?"Scrub route position for a driver-height schematic":"Drag to paint · Radius 1 + density 1: click to place one · Space-drag to pan";redraw()}
@@ -190,8 +213,10 @@ function add(x,y,angle,scale,radius){
 function dab(x,y){
  const r=settings.radius;
  if(ctx.tool==="erase"){
-  const scope=$("eraseScope").value,old=doc.added.length;doc.added=doc.added.filter(p=>(scope==="asset"&&p.asset!==chosen.path)||Math.hypot(x-p.x,y-p.y)>r);gesture.count+=old-doc.added.length;
-  if(scope!=="added"&&ctx.base)for(let i of view.survey.plants.query(x-r,y-r,x+r,y+r)){let p=stage.plants[i];if((scope==="all"||p[1]===chosen.path)&&!ctx.removed.has(p[0])&&Math.hypot(p[2]-x,p[3]-y)<=r){doc.removed.push(p[0]);ctx.removed.add(p[0]);gesture.count++}}return
+  const scope=$("eraseScope").value,old=doc.added.length;
+  const selectedOnly=layersUI.active||scope==="asset";
+  doc.added=doc.added.filter(p=>(selectedOnly&&p.asset!==chosen.path)||Math.hypot(x-p.x,y-p.y)>r);gesture.count+=old-doc.added.length;
+  if(!layersUI.active&&scope!=="added"&&ctx.base)for(let i of view.survey.plants.query(x-r,y-r,x+r,y+r)){let p=stage.plants[i];if((scope==="all"||p[1]===chosen.path)&&!ctx.removed.has(p[0])&&Math.hypot(p[2]-x,p[3]-y)<=r){doc.removed.push(p[0]);ctx.removed.add(p[0]);gesture.count++}}return
  }
  let d=settings.density;if(!d)return;const rnd=settings.randomness/100,seed=gesture.seed,ground=chosen.group==="Terrain";
  if(ground&&d===100&&rnd===0){add(x,y,0,1,r);return}

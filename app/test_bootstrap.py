@@ -1,9 +1,12 @@
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 import bootstrap
+import application
 
 
 class SetupTests(unittest.TestCase):
@@ -48,6 +51,59 @@ class SetupTests(unittest.TestCase):
             with patch('bootstrap.shutil.disk_usage',return_value=type('Usage',(),dict(total=100*1024**3,free=1024**3))):
                 with self.assertRaisesRegex(ValueError,'10%'):bootstrap.configure(game,work,persist=False)
             self.assertEqual((work/'keep.txt').read_text(),'keep')
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows junction')
+    def test_link_confirmation_survives_workspace_changes_and_checks_new_target(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            game = self.fixture(root)
+            first_work, second_work = root/'Old Work', root/'New Work'
+            first_work.mkdir()
+            (first_work/'saved-draft.json').write_text('keep')
+            profile = root/'profile'
+            profile.mkdir()
+            config = profile/'setup.json'
+            old_settings = dict(bootstrap.game_info(game), workspace=str(first_work), format='contour-setup/1')
+            config.write_text(json.dumps(old_settings))
+            mods = game/'acr/Content/Paks/~mods'
+            first_target, next_target = root/'SSD Mods', root/'Moved Mods'
+            first_target.mkdir()
+            next_target.mkdir()
+
+            def junction(target):
+                subprocess.run(['cmd.exe', '/d', '/c', 'mklink', '/J', str(mods), str(target)],
+                               capture_output=True, check=True)
+
+            with (patch.object(bootstrap, 'PROFILE', profile), patch.object(bootstrap, 'SETTINGS', config),
+                  patch.object(application, 'SETTINGS', config), patch.object(bootstrap, 'discover', return_value=[])):
+                junction(first_target)
+                self.assertFalse(bootstrap.status()['ready'])
+                self.assertEqual(bootstrap.configure(game, first_work)['link_confirmation'], str(first_target))
+                self.assertEqual(json.loads(config.read_bytes()), old_settings)
+                bootstrap.configure(game, first_work, approved_target=str(first_target))
+                self.assertTrue(bootstrap.status()['ready'])
+                approved = json.loads(config.read_bytes())['mod_directory']
+                config.write_text(json.dumps(old_settings))
+                previous_mapping = first_work/'engine-state/ssd-mods.json'
+                previous_mapping.parent.mkdir()
+                previous_mapping.write_text(json.dumps(approved))
+                self.assertTrue(bootstrap.status()['ready'])
+                result = bootstrap.configure(game, second_work)
+                self.assertEqual(result['mod_directory']['physical_path'], str(first_target))
+                mods.rmdir()
+                with self.assertRaisesRegex(ValueError, 'destination changed'):
+                    bootstrap.configure(game, second_work, approved_target=str(first_target))
+                junction(next_target)
+                try:
+                    self.assertFalse(bootstrap.status()['ready'])
+                    with self.assertRaisesRegex(ValueError, 'destination changed'):
+                        bootstrap.configure(game, second_work, approved_target=str(first_target))
+                    next_target.rmdir()
+                    self.assertIn('unavailable', bootstrap.status()['error'])
+                    self.assertEqual(json.loads(config.read_bytes()), result)
+                finally:
+                    mods.rmdir()
+            self.assertEqual((first_work/'saved-draft.json').read_text(), 'keep')
 
 
 if __name__=='__main__':unittest.main()

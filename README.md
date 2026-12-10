@@ -6,9 +6,11 @@
 
 **In a future release, you’ll be able to paint ANY LiDAR track.** Bring your own survey, choose a road and paint it in the desktop editor. [LiDAR roadmap](docs/roadmap.md#future-goal-full-lidar-file-support)
 
-**Public Windows preview 0.2.0-preview.24.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.24/Contour-0.2.0-preview.24-windows.zip) · [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.24)
+**Public Windows preview 0.2.0-preview.26.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.26/Contour-0.2.0-preview.26-windows.zip) · [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.26)
 
 First-run setup finds your Steam installation and asks where to keep projects and builds. Contour offers Microsoft’s download if the required WebView2 Runtime is missing. [Setup and first track](docs/getting-started.md)
+
+Already using Contour? Save and close it, extract the new ZIP into a separate folder, and open it with your existing workspace to keep your projects and drafts. [Update instructions](docs/getting-started.md#update-from-a-previous-preview)
 
 ## Your first track
 

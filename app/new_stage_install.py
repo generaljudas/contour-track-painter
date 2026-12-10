@@ -273,9 +273,9 @@ def _approved(file, approval):
 
 
 def apply(file, approval):
-    plan,source,g,mods = _approved(file, approval)
     with management.management_lock():
         closed()
+        plan,source,g,mods = _approved(file, approval)
         if 'previous_metadata' in plan and _metadata(plan) != plan['previous_metadata']:
             raise ValueError('The stage listing changed. Prepare a new installation plan.')
         return _apply_locked(plan, source, g, mods, approval)

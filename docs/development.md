@@ -93,6 +93,12 @@ python -B .\build\PortableSmoke.py --package '<extracted package>' --raster '<gr
 
 Passing package/fixture tests does not validate driving, clean-PC prerequisites or in-game performance. [Current evidence](preview-0.2.md) · [Automation API](../app/AUTOMATION.md)
 
+## Check an update before publishing
+
+Test the extracted release ZIP with an empty profile and with a copy of a workspace from the previous public preview. For the upgrade, keep the copied workspace at the same path between versions. Compare saved projects, named drafts and their recovery versions before and after opening the new app. Check that the previous executable can still open them. Layers reads existing placements and does not add a format migration.
+
+Run the packaged cook and install smoke both with a standard Steam layout that has no mods folder and with `--linked-mods` for an existing junction. Verify that setup requires review of an unfamiliar redirect, remembers it across workspace changes, and asks again if its destination changes. Check the ZIP and published checksum, then include the [update instructions](getting-started.md#update-from-a-previous-preview) in the release notes. A run on a separate Windows PC is still needed to validate the download, prerequisites and in-game walkthrough.
+
 ## LiDAR 360-degree backgrounds
 
 `app/horizon.py` reads installed Wales/Elatia/Loutraki terrain relief and native UVs, builds a coarse closed surround, and recovers every measured boundary edge before triangulating outside the survey. It appends one non-colliding visual section to the Forward top-level cell. Existing road/terrain sections and other gameplay exports are checked byte-for-byte; the road/physics cache is independent of background choice. Source materials remain installed dependencies. Shared `far_away` settings contain only the preset ID; legacy single-mountain placements remain supported on prepared stages. New LiDAR projects default to Wales; existing saved documents are not rewritten.

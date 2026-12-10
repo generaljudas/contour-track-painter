@@ -70,22 +70,18 @@ def closed():
 
 
 def validate_root(mods):
-    if mods.exists() and not mods.is_dir():
-        raise ValueError('Non-directory at destination')
-    if mods.resolve()!=mods.absolute():
-        mapping_file=LOCAL/'ssd-mods.json'
-        if not mapping_file.is_file():
-            raise ValueError('Unregistered mod-directory link')
-        mapping=json.loads(mapping_file.read_text())
-        if (mapping.get('state')!='active' or
-                Path(mapping['logical_path']).absolute()!=mods.absolute() or
-                Path(mapping['physical_path']).resolve()!=mods.resolve() or
-                mapping.get('build')!=discover()[0]):
-            raise ValueError('Mod-directory link differs from approved SSD mapping')
-        return mods.parent.resolve(strict=True)/mods.name
+    from application import settings
+    from bootstrap import approved_mod_directory, legacy_mod_directory, mod_destination
+    destination, physical = mod_destination(mods)
+    if physical != mods.absolute():
+        build = discover()[0]
+        mappings = (settings().get('mod_directory'), legacy_mod_directory(LOCAL/'ssd-mods.json'))
+        if not any(approved_mod_directory(mapping, mods, physical, build) for mapping in mappings):
+            raise ValueError('ACR’s mods folder redirects to '+str(physical)+
+                             '. Open setup.cmd beside Contour.exe and confirm the destination.')
     # Steam's registry entries can spell the same library with different casing.
     # Use the on-disk spelling for the plan ID even before ~mods exists.
-    return mods.parent.resolve(strict=True)/mods.name
+    return destination
 
 
 def plan(out,roadsha,scene):

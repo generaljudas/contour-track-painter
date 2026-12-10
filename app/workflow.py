@@ -94,6 +94,8 @@ def worker(identity,phase):
             draft = draft_get(record['stage'], record['draft_id'], workspace=AUTHOR_WORKSPACE) if AUTHOR_WORKSPACE else draft_get(record['stage'], record['draft_id'])
             if record.get('road_hash'):
                 from project import track
+                from deployment import discover, validate_root
+                validate_root(discover()[1]/'~mods')
                 if track(record['stage']).hash != record['road_hash']:
                     raise ValueError('The installed stage and this painting use different surveyed roads.')
             tmp.mkdir()

@@ -51,7 +51,7 @@ class ContourWindow : Form {
         }
         using(var setup=new Form()) {
             setup.Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-            setup.Text="Welcome to Contour - first-run setup";setup.Width=700;setup.Height=390;
+            setup.Text="Contour setup";setup.Width=700;setup.Height=390;
             setup.StartPosition=FormStartPosition.CenterParent;setup.FormBorderStyle=FormBorderStyle.FixedDialog;setup.MaximizeBox=false;setup.MinimizeBox=false;
             var intro=new Label{Left=22,Top=18,Width=640,Height=48,Text="Contour includes its painting and build tools. Select your own ACR installation and a separate workspace for projects, drafts and builds. Setup does not change game files."};
             var game=new TextBox{Left=22,Top=98,Width=530,Text=state.ContainsKey("game")?Convert.ToString(state["game"]):""};
@@ -66,7 +66,17 @@ class ContourWindow : Form {
             bool accepted=false;
             next.Click+=(sender,e)=>{next.Enabled=false;try{
                 if(game.Text.Contains("\"")||work.Text.Contains("\""))throw new IOException("Select valid folder paths.");
-                var result=SetupCommand(python,"configure --game \""+game.Text.TrimEnd('\\')+"\" --workspace \""+work.Text.TrimEnd('\\')+"\"");
+                var command="configure --game \""+game.Text.TrimEnd('\\')+"\" --workspace \""+work.Text.TrimEnd('\\')+"\"";
+                var result=SetupCommand(python,command);
+                if(result.ContainsKey("link_confirmation")) {
+                    string target=Convert.ToString(result["link_confirmation"]);
+                    var choice=MessageBox.Show(setup,"ACR’s mods folder redirects to:\n\n"+target+
+                        "\n\nUse this folder for Contour stages? Each installation still requires your review.",
+                        "Use redirected ACR mods folder?",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2);
+                    if(choice!=DialogResult.Yes)return;
+                    result=SetupCommand(python,command+" --approve-mod-target \""+target.TrimEnd('\\')+"\"");
+                    if(result.ContainsKey("link_confirmation"))throw new IOException("Check setup again to review the current mods folder.");
+                }
                 dataRoot=Convert.ToString(result["workspace"]);gameRoot=Convert.ToString(result["game"]);accepted=true;setup.Close();
             }catch(Exception ex){status.Text=ex.Message;}finally{next.Enabled=true;}};
             setup.Controls.AddRange(new Control[]{intro,new Label{Left=22,Top=76,Width=500,Text="Assetto Corsa Rally game folder"},game,chooseGame,new Label{Left=22,Top=150,Width=500,Text="Workspace (kept when the app is updated)"},work,chooseWork,status,next});

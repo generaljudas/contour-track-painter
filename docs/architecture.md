@@ -22,13 +22,13 @@ The WebView loads UI through the host's private `https://contour.local/` resourc
 
 | Location | Contents |
 | --- | --- |
-| `%LOCALAPPDATA%/ContourTrackPainter/setup.json` | Supported game path and selected workspace |
+| `%LOCALAPPDATA%/ContourTrackPainter/setup.json` | Supported game path, selected workspace and any approved redirected mods location |
 | `tracks/<stage-id>/` | `stage.json`, `road.json` and `sample.json` with route metadata, geometry and source ground samples |
 | `projects/<stage-id>.trackpaint.json` | Current saved painting and optional road appearance and background settings |
 | `drafts/<stage-id>/` | Named drafts. `.trash/` holds deleted drafts and earlier versions of overwritten drafts |
 | `collaboration/<stage-id>/` | Shared baseline, import journal and contribution state |
 | `workflows/`, `builds/` | Job status and logs, frozen snapshots, audits, install plans, cooked files and rollback copies |
-| `engine-state/` | Engine caches, ownership receipt and optional approved linked mod-directory mapping |
+| `engine-state/` | Engine caches, ownership receipt and optional legacy approved mod-directory mapping |
 | `exports/`, `native-profile/`, `native-errors.log` | File exports, local WebView settings and worker log |
 
 Except for `setup.json`, these paths are relative to the workspace. The app install folder is replaceable. The worker's `CONTOUR_DATA` setting allows isolation. [Developer setup](development.md)

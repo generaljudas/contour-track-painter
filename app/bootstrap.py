@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
 from pathlib import Path
 from application import APP, PROFILE, SETTINGS, settings
@@ -51,7 +52,60 @@ def discover():
     return candidates
 
 
-def configure(game, workspace, persist=True):
+def mod_destination(mods):
+    """Inspect the Steam path without creating the mod folder or following a broken link."""
+    parent = mods.parent.resolve(strict=True)
+    try:
+        mods.lstat()
+    except FileNotFoundError:
+        physical = parent / mods.name
+    else:
+        try:
+            physical = mods.resolve(strict=True)
+        except (OSError, RuntimeError) as exc:
+            raise ValueError('ACR’s mods folder points to an unavailable location. Reconnect its drive or repair the folder link, then reopen Contour.') from exc
+        if not stat.S_ISDIR(physical.stat().st_mode):
+            raise ValueError('ACR’s mods location is occupied by a file. Move the file out of the way and reopen Contour.')
+    if physical == physical.parent or physical == parent or physical in parent.parents:
+        raise ValueError('ACR’s mods folder points to a parent of the game files. Use a separate mods folder.')
+    return parent / mods.name, physical
+
+
+def approved_mod_directory(mapping, mods, physical, build):
+    return (isinstance(mapping, dict) and mapping.get('state') == 'active'
+            and mapping.get('build') == build
+            and isinstance(mapping.get('logical_path'), str) and Path(mapping['logical_path']) == mods.absolute()
+            and isinstance(mapping.get('physical_path'), str) and Path(mapping['physical_path']) == physical)
+
+
+def legacy_mod_directory(file):
+    try:
+        return json.loads(file.read_bytes())
+    except (OSError, ValueError):
+        return None
+
+
+def setup_mod_directory(info, work, saved, approved_target=None):
+    mods = Path(info['game']) / 'acr/Content/Paks/~mods'
+    _, physical = mod_destination(mods)
+    if approved_target is not None and Path(approved_target) != physical:
+        raise ValueError('The ACR mods destination changed. Check setup again to review the current folder.')
+    if physical == mods:
+        return {}
+    if any(physical == folder or physical in folder.parents or folder in physical.parents
+           for folder in (work, APP, PROFILE.resolve())):
+        raise ValueError('ACR’s redirected mods folder must be separate from the Contour app and workspace.')
+    previous_work = Path(saved.get('workspace') or work)
+    known = [saved.get('mod_directory')]
+    for folder in dict.fromkeys((work, previous_work)):
+        known.append(legacy_mod_directory(folder/'engine-state/ssd-mods.json'))
+    if approved_target is None and not any(approved_mod_directory(mapping, mods, physical, info['build']) for mapping in known):
+        return {'link_confirmation': str(physical), 'mod_path': str(mods)}
+    return {'mod_directory': dict(logical_path=str(mods), physical_path=str(physical),
+                                  build=info['build'], state='active')}
+
+
+def configure(game, workspace, persist=True, approved_target=None):
     info = game_info(game)
     requested = Path(workspace).absolute()
     for parent in (requested, *requested.parents):
@@ -63,6 +117,9 @@ def configure(game, workspace, persist=True):
         raise ValueError('Keep Contour projects and builds in a separate folder outside ACR.')
     if work == APP or APP in work.parents or work in APP.parents:
         raise ValueError('Keep your workspace separate from the replaceable Contour app folder.')
+    link = setup_mod_directory(info, work, settings(), approved_target)
+    if 'link_confirmation' in link:
+        return link
     work.mkdir(parents=True, exist_ok=True)
     probe = work/('.contour-write-check-'+str(os.getpid()))
     created=False
@@ -76,7 +133,7 @@ def configure(game, workspace, persist=True):
     usage = shutil.disk_usage(work)
     if usage.free < max(2*1024**3, usage.total//10):
         raise ValueError('Choose a workspace with at least 2 GiB and 10% of its drive free. Track builds may require more.')
-    result = dict(info, workspace=str(work), format='contour-setup/1')
+    result = dict(info, workspace=str(work), format='contour-setup/1', **link)
     if persist:
         PROFILE.mkdir(parents=True, exist_ok=True)
         temp = SETTINGS.with_suffix('.tmp')
@@ -90,8 +147,13 @@ def status():
     result = dict(saved, candidates=discover(), workspace=saved.get('workspace', str(PROFILE/'Workspace')), ready=False)
     if saved.get('game'):
         try:
-            game_info(saved['game'])
-            result['ready'] = True
+            info = game_info(saved['game'])
+            if not saved.get('workspace') or not Path(saved['workspace']).is_dir():
+                raise ValueError('Contour could not find your saved workspace. Reconnect its drive or choose the folder that holds your projects.')
+            link = setup_mod_directory(info, Path(result['workspace']), saved)
+            result['ready'] = 'link_confirmation' not in link
+            if not result['ready']:
+                result['error'] = 'ACR uses a redirected mods folder. Check setup to review where Contour will install stages.'
         except (ValueError, OSError) as exc:
             result['error'] = str(exc)
     return result
@@ -102,9 +164,11 @@ if __name__ == '__main__':
     parser.add_argument('action', choices=['status', 'configure'])
     parser.add_argument('--game')
     parser.add_argument('--workspace')
+    parser.add_argument('--approve-mod-target')
     args = parser.parse_args()
     try:
-        print(json.dumps(status() if args.action == 'status' else configure(args.game, args.workspace)))
+        print(json.dumps(status() if args.action == 'status' else configure(
+            args.game, args.workspace, approved_target=args.approve_mod_target)))
     except Exception as exc:
         print(json.dumps({'error': str(exc)}))
         raise SystemExit(1)
