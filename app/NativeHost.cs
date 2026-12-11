@@ -16,7 +16,7 @@ class ContourWindow : Form {
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr window, int command);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
     readonly WebView2 view = new WebView2();
-    readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 100000000 };
+    readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = Int32.MaxValue };
     readonly Dictionary<int, TaskCompletionSource<Dictionary<string,object>>> pending = new Dictionary<int, TaskCompletionSource<Dictionary<string,object>>>();
     Process worker;
     readonly SemaphoreSlim requestWrites = new SemaphoreSlim(1,1);

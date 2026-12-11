@@ -6,13 +6,15 @@
 
 **In a future release, you’ll be able to paint ANY LiDAR track.** Bring your own survey, choose a road and paint it in the desktop editor. [LiDAR roadmap](docs/roadmap.md#future-goal-full-lidar-file-support)
 
-**Public Windows preview 0.2.0-preview.29.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.29/Contour-0.2.0-preview.29-windows.zip) · [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.29)
+**Public Windows preview 0.2.0-preview.30.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.30/Contour-0.2.0-preview.30-windows.zip) · [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.30)
 
 First-run setup finds your Steam installation and asks where to keep projects and builds. Contour offers Microsoft’s download if the required WebView2 Runtime is missing. [Setup and first track](docs/getting-started.md)
 
 Already using Contour? Save and close it, extract the new ZIP into a separate folder, and open it with your existing workspace to keep your projects and drafts. [Update instructions](docs/getting-started.md#update-from-a-previous-preview)
 
 Preview 29 fixes dark rendering for seven tested grass assets, aligns three wide grass variants with the local ground slope, and adds tested/untested and fine-detail asset filters. Existing drafts are preserved; rebuild and install a stage to apply these changes. [Preview validation and limits](docs/preview-0.2.md)
+
+Preview 30 removes the previous fixed 100,000-placement and 64 MiB sharing limits and introduces an experimental faster path for deleting placements from eligible installed LiDAR stages. Large projects can still require substantial memory and time; no universal capacity is guaranteed. The experimental Greece research painting uses special ground and background cooking that an ordinary rebuild does not reproduce. [Greece fill research](docs/research-greece-fill.md)
 
 ## Your first track
 

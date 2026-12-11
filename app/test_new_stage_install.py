@@ -116,6 +116,128 @@ class InstallTests(unittest.TestCase):
         self.assertTrue((self.mods/(painting+'.ucas')).is_file())
         self.assertFalse((self.mods/(painting2+'.ucas')).exists())
 
+    def test_paint_clone_updates_one_cell_retains_world_menu_and_recovers(self):
+        """A full cloned paint archive can change a cell without remounting world/menu."""
+        import stage_management as manager
+        self.game.build = '26756580'
+        first, world, old_paint, menu = self.build(82)
+        level='ContourLidar'+self.key[6:]
+        main='acr/Content/Levels/'+level+'.umap'
+        prefix='acr/Content/Levels/'+level+'/_Generated_/'
+        target=prefix+'target.umap'
+        other=prefix+'other.umap'
+        before_chunks={main:b'main-streaming',target:b'visible-slots',other:b'unchanged-slots'}
+        self.container_data[old_paint]=before_chunks
+        old_audit=install.read(first/'audit.json')
+        old_audit['title']='Stable stage title'
+        old_audit['records']=[{'copy_id':'target','mesh':'mesh-a','instances':2,'hidden_slots':0,'placement_ids':['a','b']},
+                              {'copy_id':'other','mesh':'mesh-b','instances':1,'hidden_slots':0,'placement_ids':['c']}]
+        old_audit['container_chunks'][old_paint]={p:sha(v) for p,v in before_chunks.items()}
+        (first/'audit.json').write_text(json.dumps(old_audit))
+        old_plan=install.prepare(first)
+        result=install.apply(first/'install-plan.json',old_plan['plan_id'])
+        self.assertNotIn('stage_management_error',result)
+        original_owner=install.read(self.receipt)['files']
+        original_registry=manager.registry()['stages'][self.key]
+        catalog=install._catalog_path(self.key)
+        original_catalog=catalog.read_bytes()
+        world_before={world+e:(self.mods/(world+e)).read_bytes() for e in install.EXTENSIONS}
+        menu_before={menu+e:(self.mods/(menu+e)).read_bytes() for e in install.EXTENSIONS}
+
+        second, _, new_paint, new_menu = self.build(83,b'cloned-paint',menu)
+        after_chunks={**before_chunks,target:b'zero-scale-slots'}
+        self.container_data[new_paint]=after_chunks
+        new_audit=install.read(second/'audit.json')
+        new_audit['title']='Stable stage title'
+        new_audit['records']=[{'copy_id':'target','mesh':'mesh-a','instances':1,'hidden_slots':1,'placement_ids':['a']},
+                              {'copy_id':'other','mesh':'mesh-b','instances':1,'hidden_slots':0,'placement_ids':['c']}]
+        new_audit['container_roles'].pop(new_menu)
+        new_audit['container_chunks'].pop(new_menu)
+        new_audit['container_chunks'][new_paint]={p:sha(v) for p,v in after_chunks.items()}
+        new_audit['files']=[n for n in new_audit['files'] if not n.startswith(new_menu)]
+        new_audit['file_hashes']={n:h for n,h in new_audit['file_hashes'].items() if not n.startswith(new_menu)}
+        new_audit['menu_tables_changed']=0
+        new_audit.update(incremental_parent_source=str(first.resolve()),
+                         incremental_parent_plan_id=old_plan['plan_id'],
+                         incremental_parent_revision=old_plan['painting_revision'])
+        bad={**new_audit,'incremental_parent_revision':'stale-parent'}
+        (second/'audit.json').write_text(json.dumps(bad))
+        with self.assertRaisesRegex(ValueError,'parent installation changed'):
+            install.prepare(second)
+        bad={**new_audit};bad.pop('incremental_parent_revision')
+        (second/'audit.json').write_text(json.dumps(bad))
+        with self.assertRaisesRegex(ValueError,'parent is incomplete'):
+            install.prepare(second)
+        bad={**new_audit,'road_appearance':[{'changed':True}]}
+        (second/'audit.json').write_text(json.dumps(bad))
+        with self.assertRaisesRegex(ValueError,'road or ground settings'):
+            install.prepare(second)
+        bad={**new_audit,'container_chunks':{**new_audit['container_chunks'],new_paint:{**new_audit['container_chunks'][new_paint],other:sha(b'unexpected-change')}}}
+        (second/'audit.json').write_text(json.dumps(bad))
+        # The archive audit also catches the tampered package inventory.
+        with self.assertRaisesRegex(ValueError,'Built package changed'):
+            install.prepare(second)
+        (second/'audit.json').write_text(json.dumps(new_audit))
+        plan=install.prepare(second)
+        self.assertEqual(set(plan['actions']['install']),{new_paint+e for e in install.EXTENSIONS})
+        self.assertEqual(set(plan['actions']['remove']),{old_paint+e for e in install.EXTENSIONS})
+        self.assertTrue(all(n in plan['retain'] for n in [*world_before,*menu_before]))
+        self.assertEqual(before_chunks[main],after_chunks[main])
+        self.assertEqual(before_chunks[other],after_chunks[other])
+        self.assertNotEqual(before_chunks[target],after_chunks[target])
+
+        # A same-stage change after review is detected before any swap.
+        victim=self.mods/(old_paint+'.ucas'); original=victim.read_bytes();victim.write_bytes(b'edited after review')
+        with self.assertRaises(ValueError):install.apply(second/'install-plan.json',plan['plan_id'])
+        self.assertFalse((self.mods/(new_paint+'.ucas')).exists())
+        victim.write_bytes(original)
+        with patch.object(install,'closed',side_effect=ValueError('Close ACR')):
+            with self.assertRaisesRegex(ValueError,'Close ACR'):install.apply(second/'install-plan.json',plan['plan_id'])
+        self.assertFalse((self.mods/(new_paint+'.ucas')).exists())
+
+        result=install.apply(second/'install-plan.json',plan['plan_id'])
+        self.assertNotIn('stage_management_error',result)
+        self.assertFalse((self.mods/(old_paint+'.ucas')).exists())
+        self.assertTrue((self.mods/(new_paint+'.ucas')).exists())
+        self.assertEqual(world_before,{n:(self.mods/n).read_bytes() for n in world_before})
+        self.assertEqual(menu_before,{n:(self.mods/n).read_bytes() for n in menu_before})
+        self.assertEqual(catalog.read_bytes(),original_catalog)
+        row=manager.registry()['stages'][self.key]
+        self.assertTrue(all(new_paint+e in row['files'] for e in install.EXTENSIONS))
+        self.assertFalse(any(old_paint+e in row['files'] for e in install.EXTENSIONS))
+        # The stage-management path must own the replacement and remove/recover
+        # it without leaving the old paint or damaging the retained source draft.
+        current_owner=install.read(self.receipt)['files']
+        current_registry=manager.registry()['stages'][self.key]
+        def menu_snapshot(mods):
+            return {p.name:{'bytes':p.stat().st_size,'sha256':sha(p.read_bytes())}
+                    for p in mods.iterdir() if p.is_file() and '-ContourMenu' in p.name}
+        def remove_stage(game, level_name, directory, stem):
+            directory.mkdir(parents=True)
+            for ext in install.EXTENSIONS:(directory/(stem+ext)).write_bytes(b'other-stage-menu'+ext.encode())
+            return {'files':[stem+ext for ext in install.EXTENSIONS],
+                    'row_audit':[{'removed_rows':[level_name],'retained_rows':1}]}
+        with patch.object(manager,'game_context',lambda:(self.game,self.mods)), \
+             patch.object(manager,'game_closed',lambda:None), \
+             patch.object(manager,'operations_root',lambda:self.data/'stage-management'), \
+             patch.object(manager,'_menu_snapshot',menu_snapshot), \
+             patch.object(manager,'_verify_private_packages',lambda *args:None), \
+             patch.object(manager.shutil,'disk_usage',return_value=SimpleNamespace(total=100*1024**3,free=90*1024**3,used=10*1024**3)), \
+             patch('stage_management_menu.remove_stage',remove_stage):
+            removal=manager.prepare(self.key)
+            self.assertEqual(set(removal['remove']),{world+e for e in install.EXTENSIONS}|{new_paint+e for e in install.EXTENSIONS})
+            manager.apply(removal['id'],removal['id'])
+            self.assertFalse((self.mods/(new_paint+'.ucas')).exists())
+            self.assertTrue((second/'project.trackpaint.json').exists())
+            manager.restore(removal['id'],removal['id'])
+            self.assertEqual(install.read(self.receipt)['files'],current_owner)
+            self.assertEqual(manager.registry()['stages'][self.key],current_registry)
+            self.assertTrue((self.mods/(new_paint+'.ucas')).exists())
+        install.restore(second/'install-plan.json',plan['plan_id'])
+        self.assertEqual(install.read(self.receipt)['files'],original_owner)
+        self.assertEqual(manager.registry()['stages'][self.key],original_registry)
+        self.assertEqual(catalog.read_bytes(),original_catalog)
+
     def registered_build(self, version, previous_menu=None, legacy=False):
         self.game.build = '26756580'
         folder, _, _, menu = self.build(version, str(version).encode(), previous_menu)

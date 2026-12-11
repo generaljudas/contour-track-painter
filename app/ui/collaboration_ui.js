@@ -52,7 +52,6 @@ export class CollaborationUI {
   $(which+'Name').textContent=file.name;
   $('combineShared').disabled=true;
   $('openShared').hidden=true;
-  if(file.size>64*1024*1024)throw Error('Choose a draft smaller than 64 MiB.');
   const bundle=JSON.parse(await file.text());
   if(bundle.format!=='contour-collaboration/1')throw Error('Choose a Contour .contour.json draft file. Export one from Share & Combine.');
   await this.rpc('collaboration.inspect',{bundle});
@@ -76,7 +75,6 @@ export class CollaborationUI {
  async read(file){
   if(!file)return;
   this.resetFiles();
-  if(file.size>64*1024*1024)throw Error('Select a shared project smaller than 64 MiB.');
   const bundle=JSON.parse(await file.text()),info=await this.rpc('collaboration.inspect',{bundle});
   this.bundle=bundle;this.info=info;
   $('collabNotice').textContent=info.name+' · '+info.painted.toLocaleString()+' painted items'+(info.author?' · '+info.author:'');

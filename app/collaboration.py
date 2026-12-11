@@ -10,7 +10,6 @@ import re
 from pathlib import Path
 
 FORMAT = 'contour-collaboration/1'
-MAX_BYTES = 64 * 1024**2
 
 
 def fingerprint(value):
@@ -31,8 +30,8 @@ def _project(doc):
         raise ValueError('This is not a Contour painting snapshot.')
     if set(doc) - {'format', 'stage', 'revision', 'added', 'removed', 'far_away', 'road_texture_width_m'}:
         raise ValueError('The shared painting has unsupported fields. Use compatible Contour versions.')
-    if not isinstance(doc.get('added'), list) or not isinstance(doc.get('removed'), list) or len(doc['added']) > 100000:
-        raise ValueError('Shared painting is malformed or too large.')
+    if not isinstance(doc.get('added'), list) or not isinstance(doc.get('removed'), list):
+        raise ValueError('Shared painting is malformed.')
     ids = [p.get('id') for p in doc['added'] if isinstance(p, dict)]
     if len(ids) != len(doc['added']) or any(not isinstance(i, str) or not 1 <= len(i) <= 100 for i in ids) or len(set(ids)) != len(ids):
         raise ValueError('Shared painting has invalid or duplicate placement IDs.')
@@ -105,8 +104,6 @@ def _pack_id(bundle):
 def inspect(bundle):
     if not isinstance(bundle, dict) or bundle.get('format') != FORMAT:
         raise ValueError('Choose a Contour shared-project file.')
-    if len(json.dumps(bundle, allow_nan=False).encode()) > MAX_BYTES:
-        raise ValueError('Shared project exceeds the 64 MiB limit.')
     if set(bundle) != {'format', 'id', 'baseline', 'track', 'base', 'project', 'author'}:
         raise ValueError('Shared project has unsupported fields.')
     if bundle['id'] != _pack_id(bundle):

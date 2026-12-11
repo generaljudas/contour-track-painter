@@ -184,7 +184,7 @@ def validate(doc):
         raise ValueError('360° backgrounds currently require an imported LiDAR track.')
     if doc.get("revision")!=t.revision:raise ValueError("This project uses a different baseline scene.")
     add,remove=doc["added"],doc["removed"]
-    if not isinstance(add,list) or not isinstance(remove,list) or len(add)>100000:raise ValueError("Project is too large or malformed.")
+    if not isinstance(add,list) or not isinstance(remove,list):raise ValueError("Project is malformed.")
     if len(set(remove))!=len(remove) or any(i not in t.instances for i in remove):raise ValueError("Unknown or duplicate baseline IDs.")
     ids=set()
     for p in add:

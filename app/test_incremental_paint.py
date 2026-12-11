@@ -1,0 +1,101 @@
+import unittest
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import numpy as np
+
+from incremental_paint import _hide_slots, _write_uncompressed_chunk, deletion_plan, try_build
+
+
+class IncrementalPaintTests(unittest.TestCase):
+    def setUp(self):
+        self.old = {'stage': 'lidar-123456789abc', 'added': [
+            {'id': 'a', 'asset': '/Game/SM_Grass', 'x': 1},
+            {'id': 'b', 'asset': '/Game/SM_Grass', 'x': 2},
+            {'id': 'c', 'asset': '/Game/SM_Tree', 'x': 3}], 'removed': [], 'far_away': None}
+        self.records = [{'copy_id': 'one', 'mesh': '/Game/SM_Grass', 'placement_ids': ['a', 'b']},
+                        {'copy_id': 'two', 'mesh': '/Game/SM_Tree', 'placement_ids': ['c']}]
+
+    def test_deletion_only_and_unchanged_coverage(self):
+        new = {**self.old, 'added': [self.old['added'][0], self.old['added'][2]]}
+        self.assertEqual(deletion_plan(self.old, new, self.records), {'one': ['b']})
+        for invalid in (
+            {**new, 'far_away': {'preset': 'elatia_360'}},
+            {**new, 'added': [{**self.old['added'][0], 'x': 9}, self.old['added'][2]]},
+            {**new, 'added': [self.old['added'][2], self.old['added'][0]]},
+            {**new, 'added': [self.old['added'][0], self.old['added'][0]]},
+            {**new, 'added': [self.old['added'][0], {'id': 'z', 'asset': '/Game/SM_Grass'}]},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                deletion_plan(self.old, invalid, self.records)
+        with self.assertRaises(ValueError):
+            deletion_plan(self.old, new, self.records[:1])
+
+    def test_repeated_partial_removals_keep_active_slot_id_order(self):
+        matrix = np.zeros((4, 4, 4), dtype='<f8')
+        matrix[:, 3, 3] = 1
+        matrix[:3, :3, :3] = np.eye(3)
+        matrix[:, 3, 0] = [11, 22, 33, 44]
+        once, ids = _hide_slots(matrix, ['a', 'b', 'c'], ['b'], 1)
+        self.assertEqual(ids, ['a', 'c'])
+        self.assertTrue(np.all(once[1, :3, :3] == 0))
+        self.assertTrue(np.array_equal(once[:, 3, :], matrix[:, 3, :]))
+        twice, ids = _hide_slots(once, ids, ['c'], 2)
+        self.assertEqual(ids, ['a'])
+        self.assertTrue(np.all(twice[2, :3, :3] == 0))
+        self.assertTrue(np.array_equal(twice[0], matrix[0]))
+        with self.assertRaises(ValueError):
+            _hide_slots(once, ['a', 'c'], ['c'], 1)
+
+    def test_chunk_patcher_rejects_spill_and_negative_offsets(self):
+        import io
+        block = SimpleNamespace(method=0, csize=8, usize=8, offset=0)
+        archive = SimpleNamespace(offlen=[(0, 8)], block_size=8, blocks=[block])
+        for relative, data in [(-1, b'x'), (7, b'xx'), (9, b'')]:
+            with self.subTest(relative=relative, data=data), self.assertRaises(ValueError):
+                _write_uncompressed_chunk(archive, io.BytesIO(b'12345678'), 0, relative, data)
+        output = io.BytesIO(b'12345678')
+        _write_uncompressed_chunk(archive, output, 0, 2, b'xy')
+        self.assertEqual(output.getvalue(), b'12xy5678')
+
+    def test_current_registered_parent_checked_before_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp)
+            prior = workspace / 'builds' / 'prior'
+            prior.mkdir(parents=True)
+            mods = workspace / 'game' / '~mods'
+            mods.mkdir(parents=True)
+            owner_path = workspace / 'engine-state' / 'installed.json'
+            old = {**self.old, 'revision': 'same'}
+            new = {**old, 'added': [old['added'][0], old['added'][2]]}
+            stems = {'world': 'world', 'paint': 'paint'}
+            files = {stem + ext: {'sha256':'hash', 'bytes':1} for stem in stems for ext in ('.pak','.utoc','.ucas')}
+            row = {'source':str(prior), 'workspace':str(workspace), 'owner':str(owner_path),
+                   'destination':str(mods), 'build':'1', 'stage':old['stage'], 'state':'installed', 'files':files}
+            audit = {'stage':old['stage'], 'revision':'same', 'records':self.records, 'container_roles':stems}
+            owner = {'destination':str(mods), 'files':{k:'hash' for k in files}}
+            receipt = {'state':'installed', 'stage':old['stage'], 'plan_id':'plan'}
+            values = {'audit.json':audit, 'project.trackpaint.json':old, 'installed.json':owner,
+                      'installation.json':receipt, 'install-plan.json':{'plan_id':'plan'}}
+            def fake_read(path):
+                return values[Path(path).name]
+            with patch('stage_management.registry', return_value={'stages':{old['stage']:row}}), \
+                 patch('stage_management.read', side_effect=fake_read), \
+                 patch('stage_management.require') as require, \
+                 patch('deployment.validate_root', return_value=mods), \
+                 patch('project.game', return_value=SimpleNamespace(paks=mods.parent, build='1')), \
+                 patch('project.track', return_value=SimpleNamespace(revision='same')), \
+                 patch('build_modes.next_stem', return_value='new'), \
+                 patch('incremental_paint.build_deletion_revision', return_value={'ok':True}) as build:
+                self.assertEqual(try_build(new, workspace/'out'), {'ok':True})
+                self.assertEqual(require.call_count, len(files))
+                build.assert_called_once()
+                receipt['state'] = 'restored'
+                with self.assertRaises(ValueError):
+                    try_build(new, workspace/'out')
+
+
+if __name__ == '__main__':
+    unittest.main()

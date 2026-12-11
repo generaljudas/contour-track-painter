@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.2.0-preview.29'
+VERSION = '0.2.0-preview.30'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -58,7 +58,7 @@ def main():
     tree(ROOT/'app/sample-data', output/'sample-data')
     guides.mkdir()
     repo_docs = 'https://github.com/generaljudas/contour-track-painter/blob/main/docs/'
-    for name in ('getting-started.md', 'collaboration.md', 'preview-0.2.md',
+    for name in ('getting-started.md', 'collaboration.md', 'preview-0.2.md', 'research-greece-fill.md',
                  'licensing.md', 'starter-road-workflow.md', 'roadmap.md'):
         guide = (ROOT/'docs'/name).read_text(encoding='utf-8')
         guide = guide.replace('../app/', '../')

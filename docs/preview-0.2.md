@@ -1,6 +1,10 @@
 # Contour 0.2 tester preview
 
-**[Download the public Windows preview 0.2.0-preview.29](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.29).** Seven grass assets use material alternatives that passed a driver's in-game color test. Three geometrically identical wide grass variants align to the local slope on rebuild; Wild Grass 01 Wide was driven successfully on both sides of a test road. The asset library can filter tested appearance and measured fine details. These results do not establish appearance or grounding in every environment, and a few unnamed bushes still did not sit well on uneven ground. Independent Windows setup and full-route driving checks remain open. [Setup and recovery](getting-started.md)
+**[Download the public Windows preview 0.2.0-preview.30](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.30).** The earlier fixed placement and sharing-file caps are removed; resource limits still apply. Eligible deletion-only updates can reuse an installed LiDAR painting, an experimental path not yet independently driven. The Greece research painting's special ground and distant scenery are not reproduced by ordinary Contour builds. [Greece fill research](research-greece-fill.md) · [Setup and recovery](getting-started.md)
+
+## Preview 29
+
+Seven grass assets use material alternatives that passed a driver's in-game color test. Three geometrically identical wide grass variants align to the local slope on rebuild; Wild Grass 01 Wide was driven successfully on both sides of a test road. The asset library can filter tested appearance and measured fine details. These results do not establish appearance or grounding in every environment, and a few unnamed bushes still did not sit well on uneven ground. Independent Windows setup and full-route driving checks remain open.
 
 ## Preview 28
 

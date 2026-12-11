@@ -37,7 +37,10 @@ def build(doc,directory,progress,*,draft_name=None):
         from new_stage_menu import build_menu
         from project import track
         import hashlib
-        audit=new_build(doc,directory,progress)
+        from incremental_paint import try_build
+        audit=try_build(doc,directory,progress)
+        if audit is None:
+            audit=new_build(doc,directory,progress)
         progress('Registering the track while preserving existing menu entries.')
         t=track(doc['stage'])
         versions=[80]

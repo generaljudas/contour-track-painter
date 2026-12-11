@@ -11,6 +11,9 @@ el('collabDialog').showModal = ()=>{};
 const doc = {stage:'lidar-sample',added:[],removed:[]};
 const bundle = {format:'contour-collaboration/1',baseline:{stage:doc.stage,revision:'road'},base:doc};
 const file = name => ({name,size:100,text:async()=>JSON.stringify(bundle)});
+// File.size is independent of contents in this fixture; exercise both selectors
+// without allocating a 64 MiB JSON string just to check the old client cap.
+const largeFile = name => ({...file(name),size:65*1024*1024});
 const calls = [];
 let summary = {added:2,matching:1,different:5000,combined:5003,kept_settings:['far_away'],ignored_removals:0};
 new CollaborationUI({
@@ -25,7 +28,7 @@ new CollaborationUI({
 });
 const pick = (id,selected) => el(id).onchange({target:{files:[selected]}});
 el('collaborate').onclick();
-await pick('targetFile',file('target.contour.json'));
+await pick('targetFile',largeFile('target.contour.json'));
 await pick('sourceFile',file('source.contour.json'));
 assert.match(el('collabNotice').textContent,/2 to add/);
 assert.ok(el('collabNotice').textContent.includes((5000).toLocaleString()));
@@ -45,7 +48,7 @@ await pick('sourceFile',file('source.contour.json'));
 await pick('sourceFile',{...file('broken.json'),text:async()=>'invalid'});
 assert.equal(el('combineShared').disabled,true);
 summary = {...summary,added:0,combined:5001};
-await pick('sharedFile',file('existing.contour.json'));
+await pick('sharedFile',largeFile('existing.contour.json'));
 assert.match(el('collabNotice').textContent,/0 to add/);
 assert.equal(el('combineShared').disabled,true);
 console.log('Bulk blend review, one-click apply, stale file selection and zero additions passed.');

@@ -72,14 +72,45 @@ def start(stage,draft_id):
         except Exception as exc:emit(identity,status='error',message=str(exc));raise
     return status(identity)
 
+def _incremental_ground_ready(record, approval):
+    """Permit a hash-bound deletion clone that preserves its parent's ground."""
+    try:
+        import hashlib
+        from new_stage_install import _incremental_parent, _metadata
+        from scene import fingerprint
+        workspace=Path(record.get('build_workspace',DATA)).resolve(strict=True)
+        folder=Path(record['folder']).resolve(strict=True)
+        if folder.parent != (workspace/'builds').resolve():return False
+        plan=read(folder/'install-plan.json')
+        if (plan != record.get('plan') or plan.get('plan_id') != approval
+                or fingerprint({k:v for k,v in plan.items() if k != 'plan_id'})[:16] != approval
+                or Path(plan.get('source','')).resolve() != folder
+                or plan.get('stage') != record.get('stage')):return False
+        audit_file=folder/'audit.json'
+        with audit_file.open('rb') as handle:
+            if hashlib.file_digest(handle,'sha256').hexdigest()!=plan.get('audit_sha256'):return False
+        audit=read(audit_file)
+        if (not audit.get('incremental_deletion')
+                or any(not isinstance(audit.get(k),str) or not audit[k] for k in
+                       ('incremental_parent_source','incremental_parent_plan_id','incremental_parent_revision'))
+                or audit.get('stage') != record.get('stage')
+                or (audit.get('ground_style') or {}).get('style') != record.get('ground_style')):return False
+        owner=read(workspace/'engine-state/installed.json')
+        _incremental_parent(audit,owner,Path(plan['destination']),_metadata(plan),workspace=workspace)
+        return True
+    except (OSError,ValueError,KeyError,TypeError):
+        return False
+
+
 def install(identity,approval):
     old=status(identity)
     with locked('__workflows__'):
         old=status(identity);_idle()
         if old['status']!='ready':raise ValueError('Build is not ready to install.')
-        if old['stage'].startswith('lidar-') and old.get('ground_style') != 'wales-fresh-v2':
-            raise ValueError('Build this draft again to include the Wales ground update.')
         if not approval or approval!=old['plan']['plan_id']:raise ValueError('Approve the exact displayed installation plan.')
+        if (old['stage'].startswith('lidar-') and old.get('ground_style') != 'wales-fresh-v2'
+                and not _incremental_ground_ready(old,approval)):
+            raise ValueError('Build this draft again to include the Wales ground update.')
         emit(identity,status='installing',approval=approval,message='Verifying and installing the approved build.',install_error=None)
         try:spawn(identity,'install')
         except Exception as exc:emit(identity,status='ready',install_error=str(exc),message='Installation did not start. Your draft and build are safe.');raise
