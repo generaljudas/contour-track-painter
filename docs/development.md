@@ -72,7 +72,7 @@ Use a disposable PowerShell session and the regular source interpreter. From `ap
 $env:LOCALAPPDATA = Join-Path ([IO.Path]::GetTempPath()) ('contour-test-' + [Guid]::NewGuid())
 $env:CONTOUR_DATA = Join-Path $env:LOCALAPPDATA 'workspace'
 $python = (Resolve-Path ../.venv/Scripts/python.exe).Path
-foreach ($suite in @('test_lidar_import', 'test_imported_track', 'test_new_stage_cook', 'test_new_stage_install', 'test_scenery_policy', 'test_bootstrap', 'test_collaboration', 'test_application', 'test_guide_preference', 'test_horizon', 'test_stage_management')) {
+foreach ($suite in @('test_lidar_import', 'test_imported_track', 'test_new_stage_cook', 'test_new_stage_install', 'test_native_grass_material', 'test_grass_alignment', 'test_scenery_policy', 'test_bootstrap', 'test_collaboration', 'test_application', 'test_guide_preference', 'test_horizon', 'test_stage_management')) {
     & $python -B -m unittest $suite
     if ($LASTEXITCODE -ne 0) { throw "$suite failed" }
 }
@@ -81,6 +81,9 @@ node test_workflow_ui.mjs
 node test_collaboration_ui.mjs
 node test_guide_ui.mjs
 node test_asset_loading.mjs
+node test_asset_advisory.mjs
+node test_asset_testing.mjs
+node test_asset_size.mjs
 node test_route_direction.mjs
 ```
 

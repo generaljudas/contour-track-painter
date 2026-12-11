@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {fineDetailSize,matchesSizeFilter} from './ui/asset_size.js';
+const detail='/Game/Props/Rocks/SM_Stones_and_Pebbles_Pack_001';
+const unknown='/Game/Unknown/SM_FutureAsset';
+assert.ok(fineDetailSize(detail)>0&&fineDetailSize(detail)<=50);
+assert.equal(matchesSizeFilter(detail,'standard'),false);
+assert.equal(matchesSizeFilter(detail,'details'),true);
+assert.equal(matchesSizeFilter(detail,'all'),true);
+assert.equal(fineDetailSize(unknown),null);
+assert.equal(matchesSizeFilter(unknown,'standard'),true);
+assert.equal(matchesSizeFilter(unknown,'details'),false);
+assert.equal(matchesSizeFilter(unknown,'all'),true);
+console.log('Fine details are hidden by default, discoverable, and unknown assets stay available.');

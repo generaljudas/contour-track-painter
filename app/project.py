@@ -201,6 +201,7 @@ def validate(doc):
     return t
 
 def scene_export(doc):
+    from grass_alignment import SLOPE_ALIGNED_MESHES, axes as grass_axes
     t=validate(doc); removed=set(doc["removed"]);sc=t.scenery
     assets=dict(sc["assets"]); items=[p for i,p in t.instances.items() if i not in removed]
     terrain=[]
@@ -213,8 +214,9 @@ def scene_export(doc):
         key=asset["source"]
         if key in assets and assets[key]["path"]!=p["asset"]: key=p["asset"]
         assets.setdefault(key,dict(path=p["asset"]))
+        axes=grass_axes(t.ground,x,y,hit[0],a) if p["asset"] in SLOPE_ALIGNED_MESHES else [[c,b,0],[-b,c,0],[0,0,1]]
         items.append(dict(id=p["id"],mesh=key,section=int(s//200),layer=asset["group"].lower(),station_m=s,
-            offset_m=offset,road_clearance_m=clear,position=[x,y,hit[0]],axes=[[c,b,0],[-b,c,0],[0,0,1]],scale=p["scale"]))
+            offset_m=offset,road_clearance_m=clear,position=[x,y,hit[0]],axes=axes,scale=p["scale"]))
     return dict(sc,assets=assets,instances=items,terrain_paint=terrain,far_away=doc.get('far_away'),
                 road_texture_width_m=doc.get('road_texture_width_m'))
 

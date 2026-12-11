@@ -37,6 +37,12 @@ Expand environment presets, supported assets and performance controls through me
 
 Supported multiplayer/event integration, reproducible event manifests and result validation are later work. The alpha uses offline Free Practice and creates no eligible ranked runs.
 
+## Nature painting chapter
+
+1. **Address grass on slopes.** A local test of Wild Grass 01 Wide followed the ground on both sides of the road; three identical-geometry wide variants now use the same alignment on rebuild. Check the other variants, rougher terrain, transitions and performance in ACR, and investigate other patch shapes individually. A rigid tilt cannot independently conform every part of a wide mesh, so assess whether a more detailed approach is necessary.
+2. **Continue testing nature assets in game.** Resume small, identifiable batches with the existing marker layout after the slope issue is addressed. Record which assets look correct or need material work, and preserve untested assets rather than hiding categories. Seven grass material alternatives have positive feedback on the test stage; validate remaining assets and other environments separately.
+3. **Explore mixed-asset brushes.** Once the asset and slope checks are established, design a brush that paints a deliberate mix of larger grass and tiny detail assets. Consider clear detail-asset labels, editable mix and density, reproducible placements, manual saves, collaboration and native-instance performance. Treat these as design goals, not implemented features.
+
 ## Future goal: full LiDAR file support
 
 **ANY LiDAR track** is a commitment for a future desktop release. Creators will be able to bring their own survey, choose a road and turn it into a rally stage. Today the desktop editor opens five prepared Welsh roads, the Gold Hill Practice Area and existing or shared projects. All stages currently build with a gravel driving surface. Developers can already supply a marked route on a supported ground GeoTIFF through the automation API. [Current import requirements](../app/LIDAR-ALPHA.md)

@@ -10,6 +10,10 @@
 <div class="asset-panel" id="assetLibraryPanel">
 <label class="search"><span>⌕</span><input id="search" type="search" placeholder="Find an asset…" aria-label="Find an asset"></label>
 <div class="filters"><select id="group" aria-label="Asset category"></select><select id="collection" aria-label="Asset collection"><option value="featured">Field kit</option><option value="ecosystem">This ecosystem</option><option value="local">All installed</option></select></div>
+<label class="testing-filter" for="testingFilter"><span>In-game check</span><select id="testingFilter"><option value="all">All assets</option><option value="tested">Tested assets</option><option value="untested">Untested assets</option></select></label>
+<p id="testingHint" class="testing-hint" aria-live="polite">Tested and untested assets will be available for usage.</p>
+<label class="testing-filter" for="sizeFilter"><span>Asset size</span><select id="sizeFilter"><option value="standard">Hide fine details</option><option value="details">Fine details only</option><option value="all">All sizes</option></select></label>
+<p class="testing-hint">Fine details are small at their original scale; some assets have unknown sizes.</p>
 <p id="alphaPalette" class="alpha-palette" hidden>Assets used by the Wales stage, plus the two tested plants. Other assets may need testing.</p><div class="list-head"><span id="catalogLabel">FIELD KIT</span><span id="assetCount"></span></div>
 <div id="assetList"></div><div class="library-foot"><i class="dot"></i> Local ACR catalog</div></div>
 <div class="asset-panel" id="paintLayersPanel" hidden>
@@ -26,7 +30,7 @@
 <div id="loading">Reading the survey…</div></div>
 <div class="station"><div class="station-label"><small>ROUTE POSITION</small><output id="stationValue">0.00 km</output></div><button id="routeStart" type="button" title="Go to the beginning of the surveyed route">Start side</button><input id="station" type="range" min="0" max="100" step="1" aria-label="Route position, increasing from start side to finish side"><button id="routeFinish" type="button" title="Go to the end of the surveyed route">Finish side</button><span id="total"></span></div></section>
 <aside class="inspector"><div class="panel-head"><small>INSPECTOR</small><h2>Brush settings</h2></div>
-<div class="selection"><div id="bigIcon"></div><div id="assetGroup"></div><h3 id="assetName">Select an asset</h3><div id="assetPath"></div></div>
+<div class="selection"><div id="bigIcon"></div><div id="assetGroup"></div><h3 id="assetName">Select an asset</h3><div id="assetPath"></div><p id="assetSizeNotice" class="asset-size-notice" hidden></p><p id="assetAdvisory" class="asset-advisory" role="status" hidden></p></div>
 <div class="settings"><div class="setting-title"><h4>Placement</h4><span id="brushType">Scatter</span></div>
 <div id="controls"></div><label class="seed">Seed<input id="seed" type="number" min="0" max="99999999" value="731905"></label>
 <label id="eraseLabel" hidden>Erase scope<select id="eraseScope"><option value="asset">Selected asset</option><option value="added">All painted items</option><option value="all">All scenery</option></select></label><p id="paintLayerEraseHint" hidden>Erase scope: selected asset’s painted placements</p></div>

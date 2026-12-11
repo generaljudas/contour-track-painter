@@ -1,4 +1,7 @@
 import {navigationDelta} from "./navigation.js";
+import {assetAdvisory} from "./asset_advisory.js";
+import {matchesTestingFilter,testingDescription} from "./asset_testing.js";
+import {fineDetailSize,matchesSizeFilter} from "./asset_size.js";
 import {Survey,View,ink,tint} from "./map.js";
 import {CollaborationUI} from "./collaboration_ui.js";
 import {WorkflowUI} from "./workflow_ui.js";
@@ -173,15 +176,15 @@ async function loadEcosystem(){
 function library(){
  const text=$("search").value.toLowerCase(),group=$("group").value,collection=$("collection").value,kit=collection==="featured";
  if(collection==='ecosystem'&&!ecosystemAssets)loadEcosystem();
- const list=[...ctx.assets.values()].filter(a=>(collection!=='ecosystem'||(ecosystemAssets&&ecosystemAssets.has(a.path)))&&(!kit||a.featured)&&(!group||a.group===group)&&(!text||(a.name+" "+a.path).toLowerCase().includes(text)));
+ const list=[...ctx.assets.values()].filter(a=>matchesSizeFilter(a.path,$('sizeFilter').value)&&matchesTestingFilter(a.path,$('testingFilter').value)&&(collection!=='ecosystem'||(ecosystemAssets&&ecosystemAssets.has(a.path)))&&(!kit||a.featured)&&(!group||a.group===group)&&(!text||(a.name+" "+a.path).toLowerCase().includes(text)));
  $("catalogLabel").textContent=kit?"FIELD KIT":collection==='ecosystem'?"THIS ECOSYSTEM":"INSTALLED ASSETS";$("assetCount").textContent=list.length.toLocaleString();
- let frag=document.createDocumentFragment();for(const a of list.slice(0,limit)){let b=document.createElement("button");b.className="card"+(chosen?.path===a.path?" selected":"");b.setAttribute("aria-pressed",String(chosen?.path===a.path));b.append(assetArt(a));let title=document.createElement("strong");title.textContent=a.name;b.append(title);b.onclick=()=>pick(a);frag.append(b)}
+ let frag=document.createDocumentFragment();for(const a of list.slice(0,limit)){let b=document.createElement("button");b.className="card"+(chosen?.path===a.path?" selected":"");b.setAttribute("aria-pressed",String(chosen?.path===a.path));b.append(assetArt(a));let title=document.createElement("strong");title.textContent=a.name;b.append(title);if(fineDetailSize(a.path)!==null){let tag=document.createElement('span');tag.className='detail-badge';tag.textContent='Fine detail';b.append(tag)}b.onclick=()=>pick(a);frag.append(b)}
  if(list.length>limit){let b=document.createElement("button");b.className="more";b.textContent="Show more assets";b.onclick=()=>{limit+=48;library()};frag.append(b)}
- if(!list.length){let b=document.createElement("button");b.className="more";b.textContent=collection==='ecosystem'&&!ecosystemAssets?'Finding Wales assets…':kit?"Search all installed assets":"No matching assets";b.onclick=()=>{$("collection").value="local";library()};frag.append(b)}
+ if(!list.length){let b=document.createElement(kit?"button":"p");b.className="more";b.textContent=collection==='ecosystem'&&!ecosystemAssets?'Finding Wales assets…':kit?"Search all installed assets":$('sizeFilter').value==='standard'?"No matching assets. Choose All sizes to include fine details.":"No matching assets";if(kit)b.onclick=()=>{$("collection").value="local";library()};frag.append(b)}
  $("assetList").replaceChildren(frag)
 }
 function pick(a){chosen=a;
- $("bigIcon").replaceChildren(...assetArt(a).children);$("bigIcon").title="Open textured asset preview";$("bigIcon").onclick=()=>openPreview(a);$("assetName").textContent=a.name;$("assetGroup").textContent=a.group.toUpperCase();$("assetPath").textContent=a.source;$("assetPath").title=a.path;controls();library();layersUI.syncSelection();syncLayerHighlight();redraw(false)}
+ $("bigIcon").replaceChildren(...assetArt(a).children);$("bigIcon").title="Open textured asset preview";$("bigIcon").onclick=()=>openPreview(a);$("assetName").textContent=a.name;$("assetGroup").textContent=a.group.toUpperCase();$("assetPath").textContent=a.source;$("assetPath").title=a.path;const size=fineDetailSize(a.path);$('assetSizeNotice').hidden=size===null;$('assetSizeNotice').textContent=size===null?'':`Fine detail · about ${size} cm at original scale`;const advisory=assetAdvisory(a.path);$("assetAdvisory").textContent=advisory;$("assetAdvisory").hidden=!advisory;controls();library();layersUI.syncSelection();syncLayerHighlight();redraw(false)}
 function syncLayerHighlight(){
  const asset=layersUI.active?chosen?.path:null;
  if(ctx.highlightedAsset===asset)return;
@@ -280,6 +283,8 @@ $("stage").onchange=e=>load(e.target.value).catch(()=>{});$("planMode").onclick=
 for(let [id,key] of [["showPlants","base"],["showEdits","edits"],["showContour","contour"]])$(id).onchange=e=>{ctx[key]=e.target.checked;redraw()};
 for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>tool(b.dataset.tool);
 for(let id of ["search","group","collection"])$(id).oninput=()=>{limit=36;$("assetList").scrollTop=0;library()};
+$('testingFilter').onchange=()=>{const filter=$('testingFilter').value;$('testingHint').textContent=testingDescription(filter);if(filter!=='all')$('collection').value='local';limit=36;$('assetList').scrollTop=0;library()};
+$('sizeFilter').onchange=()=>{if($('sizeFilter').value==='details')$('collection').value='local';limit=36;$('assetList').scrollTop=0;library()};
 document.onkeydown=e=>{const k=e.key.toLowerCase();if($('newTrackDialog').open||$('collabDialog').open||$('previewDialog').open)return;if(workUI?.handleSaveShortcut(e))return;if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open||$('saveAsDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(k===' '){space=true;e.preventDefault();}if(k==='b')tool('paint');if(k==='e')tool('erase');if(k==='h')tool('pan');if(k==='i')tool('dropper');if(k==='escape'&&gesture)finish(null,true);};
 document.onkeyup=e=>{if(e.code==="Space")space=false};window.onblur=()=>{stopNavigation();space=false;if(gesture)finish(null,true)};window.onbeforeunload=e=>{if(pendingChanges){e.preventDefault();e.returnValue=""}};
 $("projectMenu").onclick=e=>{e.stopPropagation();$("menu").hidden=!$("menu").hidden;$("projectMenu").setAttribute("aria-expanded",String(!$("menu").hidden))};document.addEventListener("click",()=>{$("menu").hidden=true;$("projectMenu").setAttribute("aria-expanded","false")});
@@ -292,7 +297,7 @@ async function refreshStageList(){
  if(rows.some(row=>row.id===previous))$('stage').value=previous;
  return rows;
 }
-async function init(){const all=await json("/api/catalog");ctx.assets=new Map(all.map(a=>[a.path,a]));for(const g of ["",...groups])$("group").add(new Option(g||"All types",g));pick(all[0]);tool("paint");const rows=await refreshStageList();const requested=new URLSearchParams(location.search).get('stage');if(rows.length){await load(rows.some(row=>row.id===requested)?requested:rows[0].id)}else{$('loading').hidden=false;$('loading').textContent='Welcome to Contour. Choose New Track to import your LiDAR, or Share & Combine to open a shared project.';$('saveStatus').textContent='No track open';note('Your projects and manual drafts are stored in your chosen workspace.')}}
+async function init(){const all=await json("/api/catalog");ctx.assets=new Map(all.map(a=>[a.path,a]));for(const g of ["",...groups])$("group").add(new Option(g||"All types",g));pick(all.find(a=>matchesSizeFilter(a.path,$('sizeFilter').value))||all[0]);tool("paint");const rows=await refreshStageList();const requested=new URLSearchParams(location.search).get('stage');if(rows.length){await load(rows.some(row=>row.id===requested)?requested:rows[0].id)}else{$('loading').hidden=false;$('loading').textContent='Welcome to Contour. Choose New Track to import your LiDAR, or Share & Combine to open a shared project.';$('saveStatus').textContent='No track open';note('Your projects and manual drafts are stored in your chosen workspace.')}}
 workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,current:()=>({doc,name:stage?.name||'Track painting',revision:savedRevision,pending:pendingChanges}),note,guide});
 init().then(()=>guide.start()).catch(e=>{$("loading").hidden=false;$("loading").textContent=e.message;note(e.message)});
 

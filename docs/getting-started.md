@@ -46,6 +46,10 @@ The plan and driver views use the same left and right as the car in ACR. Earlier
 
 Search or filter the asset library by category. **Field kit** is a short list for getting started, **This ecosystem** shows assets referenced by the Wales stage plus the two previously tested plants, and **All installed** opens the wider ACR catalog. Click the image in the inspector to open a textured asset preview and rotate it. The editor uses simplified lighting. Check additional assets in game, especially materials and meshes whose collision or animation matters.
 
+The **In-game check** filter offers **All assets**, **Tested assets**, and **Untested assets**. Tested assets have had their appearance checked on a test stage; conditions such as lighting, slopes, collision and performance may still differ. Untested means the appearance has not yet been confirmed, not that the asset is broken. Selecting Tested or Untested switches the collection to All installed so the full matching catalog is available; category and search filters still apply. Asset-specific notices appear in the inspector when relevant.
+
+The **Asset size** filter hides measured **Fine details** by default. These meshes have a longest dimension of 50 cm or less at their original scale. Choose **Fine details only** to browse them, or **All sizes** to include them alongside other assets. Detail cards and the inspector show the classification; the inspector also shows approximate original size. Assets whose geometry could not be measured remain available in the normal view. Your brush scale can make any placement larger or smaller.
+
 | Control | How to use it |
 | --- | --- |
 | **Paint** (B) | Select an asset and drag over measured ground beside the road. Radius, density or coverage, randomness, scale and seed adjust placement. Scale is for objects. Fences follow a drawn line and terrain materials use strokes. Brush settings carry over when you switch assets. |

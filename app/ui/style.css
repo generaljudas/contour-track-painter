@@ -92,6 +92,12 @@
 #paintLayersList li+li{margin-top:5px}
 .paint-layer-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 7px;align-items:start;width:100%;padding:7px;text-align:left;background:#faf9f3}
 .station button{white-space:nowrap;font-size:11px;padding:4px 6px}.station #routeStart{color:#205d43}.station #routeFinish{color:#8a4d24}
+.asset-advisory{margin:8px 0 0;padding:7px 8px;border-left:3px solid #b96a29;background:#f8ebd9;color:#70441f;font-size:11px;line-height:1.35}
+.testing-filter{margin:8px 14px 0;display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:11px;color:var(--muted)}
+.testing-filter select{min-width:0;max-width:63%}
+.testing-hint{margin:5px 14px 0;color:var(--muted);font-size:10px;line-height:1.3}
+.detail-badge{display:block;padding:0 6px 5px;color:#5b735e;font-size:10px;font-weight:600}
+.asset-size-notice{margin:7px 0 0;color:#476645;font-size:11px;font-weight:600}
 .paint-layer-row[aria-pressed="true"]{background:#e3eadc;border-color:#337455}
 .paint-layer-row strong{font-size:12px;overflow-wrap:anywhere}
 .paint-layer-row span{font:11px var(--mono);color:#35593e;text-align:right}

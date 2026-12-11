@@ -5,7 +5,7 @@ from functools import lru_cache
 
 import numpy as np
 from project import game
-from assets import native_mesh
+from assets import mesh as source_mesh, native_mesh
 from host import LEVEL
 from stagegen.extract.zen import Package
 from stagegen.extract.unversioned import Reader
@@ -31,6 +31,59 @@ EXTRA_MESHES = {
     '/Game/Foliage/GroundCover/Greece/HighGrass/SM_HighGrass_01',
     '/Game/Props/Rocks/SM_Stones_and_Pebbles_Pack_001',
 }
+
+# The owner compared these materials against the original dark grass on the
+# same stage. Keep the mapping specific: other meshes can use the same shader
+# successfully, and the alternate instances can change the asset's coloration.
+GRASS_MATERIALS = {
+    '/Game/Foliage/GroundCover/WildGrass/SM_WildGrass01':
+        ('/Game/Foliage/GroundCover/WildGrass/MI_WildGrass01', '/Game/Foliage/GroundCover/WildGrass/MI_WildGrass02'),
+    '/Game/Foliage/GroundCover/WildGrass/SM_WildGrass01Wide':
+        ('/Game/Foliage/GroundCover/WildGrass/MI_WildGrass01', '/Game/Foliage/GroundCover/WildGrass/MI_WildGrass02'),
+    '/Game/Foliage/GroundCover/WildGrass/SM_WildGrassElatia01Wide':
+        ('/Game/Foliage/GroundCover/WildGrass/MI_WildGrassElatia01', '/Game/Foliage/GroundCover/WildGrass/MI_WildGrass02'),
+    '/Game/Foliage/GroundCover/WildGrass/SM_WildGrassMonteCarlo01Wide':
+        ('/Game/Foliage/GroundCover/WildGrass/MI_WildGrassMonteCarlo01', '/Game/Foliage/GroundCover/WildGrass/MI_WildGrass02'),
+    '/Game/Foliage/GroundCover/Greece/GrassClump/SM_GrassClump_01':
+        ('/Game/Foliage/GroundCover/Greece/GrassClump/MI_GrassClump01', '/Game/Foliage/GroundCover/Greece/GrassClump/MI_GrassClump02'),
+    '/Game/Foliage/GroundCover/Greece/FieldGrass/SM_FieldGrass_01':
+        ('/Game/Foliage/GroundCover/Greece/FieldGrass/MI_FieldGrass01', '/Game/Foliage/GroundCover/Greece/FieldGrass/MI_FieldGrass02'),
+    '/Game/Foliage/GroundCover/Ribwort/SM_Ribwort_01':
+        ('/Game/Foliage/GroundCover/Ribwort/MI_Ribwort', '/Game/Foliage/GroundCover/Ribwort/MI_Ribwort_Var01'),
+}
+
+
+def _material_component_payload(body, mesh_ref, material_ref):
+    """Add one OverrideMaterials entry to the checked stock HISM layout."""
+    reader=Reader(body);present,zeros=reader.header_full();header_end=reader.p
+    expected=[2,3,4,9,10,15,26,29,30,31,36,161,174,191,220,231]
+    if present!=expected or zeros!=[216]:
+        raise ValueError('Unsupported native foliage component material layout.')
+    if mesh_ref>=0 or material_ref>=0:
+        raise ValueError('Foliage mesh and material must be imported assets.')
+    needle=struct.pack('<i',mesh_ref);offset=body.find(needle,header_end)
+    if offset<0 or body.count(needle)!=1:
+        raise ValueError('Native foliage mesh reference is ambiguous.')
+    # Field 36 is StaticMesh; field 74 is OverrideMaterials. The checked
+    # layout has no serialized fields between them. Preserve the native tail.
+    return (_hdr_for(present+[74],zeros)+body[header_end:offset+4]
+            +struct.pack('<ii',1,material_ref)+body[offset+4:])
+
+
+def _grass_material(pk,mesh_path,mesh_ref):
+    expected,material=GRASS_MATERIALS[mesh_path]
+    sections=native_mesh(mesh_path)['sections']
+    if len(sections)!=1 or sections[0]['material']!=expected:
+        raise ValueError('The tested grass material layout changed: '+mesh_path)
+    from native import add_materials, dependencies, import_path
+    pk,refs=add_materials(pk,game(),[material]);ref=refs[material]
+    before=pk.export_bytes(pk.exports[1])
+    payload=_material_component_payload(before,mesh_ref,ref)
+    pk=Package(rewrite_package(pk,{1:payload}))
+    pk=dependencies(pk,1,add=[ref])
+    if import_path(pk,ref)!=material or pk.export_bytes(pk.exports[1])!=payload:
+        raise ValueError('Grass material override readback failed.')
+    return pk
 
 @lru_cache(1)
 def template():
@@ -62,6 +115,8 @@ def variant_template(mesh_path):
     if dependencies[2].count(-37)!=1:raise ValueError('Stock mesh dependency changed.')
     dependencies[2]=[mesh_ref if x==-37 else x for x in dependencies[2]]
     pk=replace(pk,{1:dependencies})
+    if mesh_path in GRASS_MATERIALS:
+        pk=_grass_material(pk,mesh_path,mesh_ref)
     return pk,actor,tail,mesh_ref
 
 def encode(plants,fit,level,index,mesh_path=MESH):
@@ -75,7 +130,9 @@ def encode(plants,fit,level,index,mesh_path=MESH):
         matrices[i,:3,:3]=np.asarray(p["axes"])@rotation*p["scale"]
         matrices[i,3,:3]=(np.asarray(p["position"])@rotation+origin)*100-ROOT
     matrices[len(plants):,3,:3]=matrices[0,3,:3]
-    mesh=native_mesh(mesh_path);lo=mesh["vertices"].min(axis=0);hi=mesh["vertices"].max(axis=0)
+    # Bounds need only the checked LOD positions. Decoding material slot layouts
+    # here needlessly rejects native meshes whose stock material can be reused.
+    vertices=source_mesh(mesh_path)[3];lo=vertices.min(axis=0);hi=vertices.max(axis=0)
     corners=np.array([[x,y,z] for x in (lo[0],hi[0]) for y in (lo[1],hi[1]) for z in (lo[2],hi[2])])
     transformed=np.array([corners@m[:3,:3]+m[3,:3] for m in matrices])
     bounds=np.stack([transformed.min(axis=1),transformed.max(axis=1)],axis=1)
@@ -159,5 +216,6 @@ def encode(plants,fit,level,index,mesh_path=MESH):
     return result,{"copy_id":ident,"bounds_cm":world_bounds,"instances":len(plants),
                    "hidden_slots":count-len(plants),"bytes":len(result),"cluster_nodes":tree[1],
                    "position_error_cm":0,"actor_class":"Actor","component":"HierarchicalInstancedStaticMeshComponent",
+                   **({'material_override': GRASS_MATERIALS[mesh_path][1]} if mesh_path in GRASS_MATERIALS else {}),
                    "runtime":"Unverified. Source PCG exports remain detached and require runtime lifecycle validation."}
 
