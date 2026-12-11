@@ -105,3 +105,6 @@
 .paint-layer-row:focus-visible{outline-offset:-2px}
 #paintLayerEraseHint{margin:12px 0 0}
 #paintLayersCopyText{width:100%;min-height:150px;resize:vertical;padding:8px;font:11px var(--mono)}
+.autofill-controls{display:grid;gap:6px;margin-top:6px}
+.autofill-controls select{width:100%;min-width:0}
+#greeceFill{width:100%;font-size:12px;font-weight:650;background:#edf1df;border-color:#b8c5ac}

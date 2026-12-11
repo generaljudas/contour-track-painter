@@ -8,8 +8,10 @@ import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit,parse_qs
+from math import radians
 
 from painter import DATA,blank,catalog,jobs,locks,packed,project_path,read,scene_export,start_build,thumb_slots,thumbnail,track,validate,write_atomic
+from assets import cached_thumbnail
 if not shutil.which("node"):
     node=Path(sys.base_prefix).parent/"node"/"bin"
     os.environ["PATH"]=str(node)+os.pathsep+os.environ.get("PATH","")
@@ -17,6 +19,9 @@ wire=sys.stdout
 sys.stdout=sys.stderr
 output_lock=threading.Lock()
 stage_load_lock=threading.Lock()
+
+def preview_args(query):
+    return query['asset'][0], radians(int(query.get('angle',['0'])[0]) % 360)
 
 def reply(method,url,body):
     u=urlsplit(url);q=parse_qs(u.query);key=q.get("key",["elatia"])[0]
@@ -39,8 +44,7 @@ def reply(method,url,body):
             with locks:d=read(f) if f.is_file() else blank(key)
             validate(d);return d
         if u.path=="/api/thumb":
-            angle=int(q.get("angle",["0"])[0])%360
-            with thumb_slots:return "image/png",thumbnail(q["asset"][0],angle*3.141592653589793/180)
+            with thumb_slots:return "image/png",thumbnail(*preview_args(q))
         if u.path=="/api/job":
             with locks:return dict(jobs[q["id"][0]])
     if method=="POST":
@@ -56,9 +60,17 @@ def reply(method,url,body):
             startfile(job["folder"]);return {"opened":True}
     raise ValueError("Unknown editor action.")
 
-def handle(msg):
+def handle(msg, previews=None):
     try:
-        result=reply(msg["method"],msg["url"],msg.get("body"))
+        url=urlsplit(msg["url"])
+        if previews is not None and msg["method"]=="GET" and url.path=="/api/thumb":
+            data=cached_thumbnail(*preview_args(parse_qs(url.query)))
+            if data is None:
+                previews.submit(handle,msg)
+                return
+            result="image/png",data
+        else:
+            result=reply(msg["method"],msg["url"],msg.get("body"))
         kind,data=result if isinstance(result,tuple) else ("application/json",packed(result))
         status=200
     except Exception as exc:
@@ -68,9 +80,8 @@ def handle(msg):
         wire.buffer.write(line+b"\n");wire.flush()
 
 if __name__=="__main__":
-    with ThreadPoolExecutor(max_workers=6) as pool, ThreadPoolExecutor(max_workers=2) as previews:
+    with ThreadPoolExecutor(max_workers=2) as previews, ThreadPoolExecutor(max_workers=6) as pool:
         for line in sys.stdin.buffer:
             message=json.loads(line)
-            executor=previews if urlsplit(message['url']).path=='/api/thumb' else pool
-            executor.submit(handle,message)
+            pool.submit(handle,message,previews)
 

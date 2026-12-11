@@ -10,6 +10,22 @@ import new_stage_cook as cooker
 
 
 class ImportedCookTests(unittest.TestCase):
+    def test_worker_count_scales_with_cpu_memory_and_draft_size(self):
+        import placement_workers as workers
+        gib = 1024**3
+        for count, ram, placements, expected in (
+            (2, 16*gib, 528_150, 1),
+            (4, 16*gib, 528_150, 2),
+            (12, 16*gib, 528_150, 4),
+            (12, 3*gib, 528_150, 2),
+            (12, 0, 528_150, 1),
+            (12, 16*gib, 112, 1),
+        ):
+            with self.subTest(cpu=count, ram=ram, placements=placements):
+                with patch.object(workers.os, 'cpu_count', return_value=count), \
+                     patch.object(workers, 'available_memory', return_value=ram):
+                    self.assertEqual(workers.worker_count(placements), expected)
+
     def track(self, folder=None):
         return SimpleNamespace(level='ContourLidar0123456789ab', key='lidar-0123456789ab',
                                road={'surface':'fine_gravel', 'station':[0, 98.288]},

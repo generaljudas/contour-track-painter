@@ -32,11 +32,11 @@ Hover over an asset choice, Paint, Erase or Dropper for a moment to see a short 
 | Short painting practice | Choose **New Track → Testing Area** for about 110 m of Gold Hill Road, Colorado. The entire sample is paintable. |
 | A teammate's shared draft | Choose **Share & Combine → Export or open one draft → Open a draft file…**, pick its `.contour.json` file, and click **Open this shared track** when offered. [Team workflow](collaboration.md) |
 
-Opening a bundled starter or the short sample creates a separate project each time. To continue a painting, choose its **LiDAR route** in the editor, then use **Drafts** to open the named painting. **Current draft** shows which painting you are editing and whether it has unsaved changes. Installed stages are the game output, which you can select in ACR or Quick Drive after installation.
+Opening a bundled starter or the short sample creates a separate project each time. To continue a painting, choose **Drafts** and open it directly. The list includes saved drafts from all routes. **Current draft** shows which painting you are editing and whether it has unsaved changes. Installed stages are the game output, which you can select in ACR or Quick Drive after installation.
 
 The five full starters are survey-based previews. **North Wales Forest Run** includes a short, steep section. The starter data and credits are under `sample-data/starter-roads` in the extracted package and `app/sample-data/starter-roads` in the source checkout. Look in the parent `sample-data` folder for the Gold Hill credits. See [preview test results](preview-0.2.md) for driving and validation status.
 
-Custom LiDAR import is unavailable in this preview. Existing LiDAR projects still open from the **LiDAR route** menu.
+Custom LiDAR import is unavailable in this preview. Open saved LiDAR paintings through **Drafts**.
 
 ## Move around and paint
 
@@ -44,7 +44,11 @@ Use **Plan** to paint. Scroll to zoom, hold Space and drag to pan, or pan with W
 
 The plan and driver views use the same left and right as the car in ACR. Earlier Contour previews displayed these sides mirrored. Opening an existing draft keeps its saved placement coordinates; the corrected map shows those placements on their actual sides.
 
+On dense paintings, Plan keeps nearby map tiles in memory as you move. Zoom in to inspect individual placements. Changing the zoom, visible layers or painting can take a moment to draw the new view.
+
 Search or filter the asset library by category. **Field kit** is a short list for getting started, **This ecosystem** shows assets referenced by the Wales stage plus the two previously tested plants, and **All installed** opens the wider ACR catalog. Click the image in the inspector to open a textured asset preview and rotate it. The editor uses simplified lighting. Check additional assets in game, especially materials and meshes whose collision or animation matters.
+
+The first time you view an asset or a new angle, Contour renders its thumbnail from your installed game. It keeps successful previews in the workspace under `engine-state/asset-previews` for later launches. Updated game archives or a new preview renderer can require a fresh render.
 
 The **In-game check** filter offers **All assets**, **Tested assets**, and **Untested assets**. Tested assets have had their appearance checked on a test stage; conditions such as lighting, slopes, collision and performance may still differ. Untested means the appearance has not yet been confirmed, not that the asset is broken. Selecting Tested or Untested switches the collection to All installed so the full matching catalog is available; category and search filters still apply. Asset-specific notices appear in the inspector when relevant.
 
@@ -70,6 +74,12 @@ On new routes, **Road texture width → Custom width** starts at **5.5 m of extr
 
 Choose **360° background** in the inspector. **Greece · dry mountains** fits a distant surround to the surveyed terrain and uses materials and relief from your ACR installation; **No added background** leaves it off. New LiDAR projects start with Greece. Previously saved Wales or Loutraki selections remain readable and build the Greece surround. Save and build to see it in ACR. The surround is visual scenery without collision; its latest smoothing and performance need driving checks.
 
+## Autofill
+
+Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour paints the surveyed roadside, blends transitions between sections and selects **Greece · dry mountains** for the distance. Longer tracks and wider surveys can take more time to generate and build.
+
+Review the result in **Plan** or **Driver** view. **Undo** returns to the previous painting and background. Save the draft and use **Build & Install** when you’re ready to drive. If you run the button again, Contour asks before replacing the earlier generated placements and keeps your hand-painted additions. To try it on an already dense route, start from a fresh copy of the starter or open a matching empty shared track.
+
 ## Track painted assets with Layers
 
 Open **Layers** beside **Asset Library** to see each asset used in the current painting and its placement count. Select a row to load that asset into the brush and highlight its painted placements in blue in **Plan** view. Switch back to **Asset Library** to clear the highlight. While Layers is open, **Erase** affects only painted placements of the selected asset. **Remove all placements** clears that asset from the painting in one step. Use **Undo** or Ctrl+Z to restore it.
@@ -80,7 +90,7 @@ Before building a texture test, use **Copy asset list** to capture the current p
 
 - **Save** or Ctrl+S updates the **Current draft** shown above the route. Your first save asks for a name. Save before closing or switching if you want to keep your edits.
 - **Save As…** or Ctrl+Shift+S creates a named copy of the painting on screen and makes it current. Use it before trying a new variation you want to keep separately.
-- **Drafts** lists paintings for the current route. **Open draft** restores a saved painting, **Rename** changes its label, and **Overwrite** replaces a chosen draft with the painting on screen. Opening a draft keeps the prior saved painting as a recovery draft. Earlier versions of overwritten or updated drafts and drafts moved with **Delete** are under **Deleted drafts**. Click **Restore** there to make a draft available again, then open it from the list.
+- **Drafts** lists paintings across routes. **Open draft** restores a saved painting, **Rename** changes its label, and **Overwrite** replaces a draft on the current route with the painting on screen. Opening a draft keeps the prior saved painting in the current route's **Deleted drafts** as a recovery. Earlier versions of overwritten or updated drafts and drafts moved with **Delete** are also there. Click **Restore** to make a draft available again, then open it from the list.
 
 Use **Share & Combine** to share your route and painting. Blending is additive. Choose a target to keep its existing placements and track settings, then add missing placements from the source in one action. The review counts different versions and keeps the target’s version automatically. Make final removals after blending and save the result. The **Project** menu's **Export painting file** and **Import painting file** work with painting data for a route already available on the machine. **Export builder scene** saves a scene description for the build tools. [Team files and blending](collaboration.md)
 
@@ -98,5 +108,5 @@ With a separately registered Contour stage-management service, **Installed stage
 - **Unsupported game build.** Check the Steam ACR build against the supported build above. Run **Open setup.cmd** if you selected the wrong installation.
 - **The worker will not open.** Extract the complete ZIP, including `runtime`, `engine`, `ui` and the DLLs, and start the extracted executable. Check the WebView2 prerequisite.
 - **Build or installation stops.** Keep the error message, the workspace's `native-errors.log` if present, the build report and the reviewed plan. Check available space and whether ACR is closed. Directory-linked game mods require ownership and location checks. Use the managed recovery tools for Contour builds and the original installer for other mods.
-- **A stage is missing in Quick Drive.** Confirm the build says **Installed** in Contour, then reopen Quick Drive with the same supported game installation. Its picker uses verified installed catalog entries. The editor's **LiDAR route** list shows authoring projects, including ones waiting to be built.
+- **A stage is missing in Quick Drive.** Confirm the build says **Installed** in Contour, then reopen Quick Drive with the same supported game installation. Its picker uses verified installed catalog entries. Contour's **Drafts** list includes paintings that have not been installed.
 - **Where did my painting go after an app update?** Check the workspace in setup, select the route, then open the named draft. Use **Deleted drafts** for overwritten or deleted versions. Portable sharing files are independent of the workspace and can be reopened through **Share & Combine**.

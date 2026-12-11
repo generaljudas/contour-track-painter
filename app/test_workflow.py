@@ -90,8 +90,10 @@ class DraftTests(unittest.TestCase):
         self.assertEqual(get('elatia')['project'],b)
         opened=restore('elatia',first['draft']['id'],second['revision'])
         self.assertEqual(get('elatia')['project'],a)
+        self.assertTrue(any(d['id']==opened['recovery']['id'] for d in drafts.trashed('elatia')))
+        self.assertEqual(len(listing('elatia')),starting_drafts+1)
+        drafts.untrash('elatia',opened['recovery']['id'])
         self.assertEqual(get_draft('elatia',opened['recovery']['id'])['project'],b)
-        self.assertEqual(len(listing('elatia')),starting_drafts+2)
 
 class InstallTests(unittest.TestCase):
     def test_replacement_rollback_and_wrong_approval(self):

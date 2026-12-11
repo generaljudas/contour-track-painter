@@ -4,8 +4,10 @@ import {matchesTestingFilter,testingDescription} from "./asset_testing.js";
 import {fineDetailSize,matchesSizeFilter} from "./asset_size.js";
 import {Survey,View,ink,tint} from "./map.js";
 import {CollaborationUI} from "./collaboration_ui.js";
+import {GreeceFillUI, isGreeceFill} from "./greece_fill_ui.js";
 import {WorkflowUI} from "./workflow_ui.js";
 import {singlePlacement} from "./placement.js";
+import {fenceBounds,fenceLength,fencePlacement} from "./fence_spacing.js";
 import {LayersUI} from "./layers_ui.js";
 import {FirstTrackGuide, installToolTips} from "./guide.js";
 let workUI,lastEditTool="paint";
@@ -42,6 +44,7 @@ window.contourClose=async()=>{
  if(pendingChanges&&!confirm('Discard unsaved changes and close? Choose Cancel to keep painting or save your draft.')){
   window.chrome.webview.postMessage({type:'close-cancelled'});return;
  }
+ if(greeceFillUI.dialog.open)greeceFillUI.cancel();
  pendingChanges=false;
  window.chrome.webview.postMessage({type:'close-ready'});
 };
@@ -176,15 +179,17 @@ async function loadEcosystem(){
 function library(){
  const text=$("search").value.toLowerCase(),group=$("group").value,collection=$("collection").value,kit=collection==="featured";
  if(collection==='ecosystem'&&!ecosystemAssets)loadEcosystem();
- const list=[...ctx.assets.values()].filter(a=>matchesSizeFilter(a.path,$('sizeFilter').value)&&matchesTestingFilter(a.path,$('testingFilter').value)&&(collection!=='ecosystem'||(ecosystemAssets&&ecosystemAssets.has(a.path)))&&(!kit||a.featured)&&(!group||a.group===group)&&(!text||(a.name+" "+a.path).toLowerCase().includes(text)));
+ const list=[...ctx.assets.values()].filter(a=>a.available!==false&&matchesSizeFilter(a.path,$('sizeFilter').value)&&matchesTestingFilter(a.path,$('testingFilter').value)&&(collection!=='ecosystem'||(ecosystemAssets&&ecosystemAssets.has(a.path)))&&(!kit||a.featured)&&(!group||a.group===group)&&(!text||(a.name+" "+a.path).toLowerCase().includes(text)));
  $("catalogLabel").textContent=kit?"FIELD KIT":collection==='ecosystem'?"THIS ECOSYSTEM":"INSTALLED ASSETS";$("assetCount").textContent=list.length.toLocaleString();
- let frag=document.createDocumentFragment();for(const a of list.slice(0,limit)){let b=document.createElement("button");b.className="card"+(chosen?.path===a.path?" selected":"");b.setAttribute("aria-pressed",String(chosen?.path===a.path));b.append(assetArt(a));let title=document.createElement("strong");title.textContent=a.name;b.append(title);if(fineDetailSize(a.path)!==null){let tag=document.createElement('span');tag.className='detail-badge';tag.textContent='Fine detail';b.append(tag)}b.onclick=()=>pick(a);frag.append(b)}
+ let frag=document.createDocumentFragment();for(const a of list.slice(0,limit)){let b=document.createElement("button");b.dataset.path=a.path;b.className="card"+(chosen?.path===a.path?" selected":"");b.setAttribute("aria-pressed",String(chosen?.path===a.path));b.append(assetArt(a));let title=document.createElement("strong");title.textContent=a.name;b.append(title);if(fineDetailSize(a.path)!==null){let tag=document.createElement('span');tag.className='detail-badge';tag.textContent='Fine detail';b.append(tag)}b.onclick=()=>pick(a);frag.append(b)}
  if(list.length>limit){let b=document.createElement("button");b.className="more";b.textContent="Show more assets";b.onclick=()=>{limit+=48;library()};frag.append(b)}
  if(!list.length){let b=document.createElement(kit?"button":"p");b.className="more";b.textContent=collection==='ecosystem'&&!ecosystemAssets?'Finding Wales assets…':kit?"Search all installed assets":$('sizeFilter').value==='standard'?"No matching assets. Choose All sizes to include fine details.":"No matching assets";if(kit)b.onclick=()=>{$("collection").value="local";library()};frag.append(b)}
  $("assetList").replaceChildren(frag)
 }
 function pick(a){chosen=a;
- $("bigIcon").replaceChildren(...assetArt(a).children);$("bigIcon").title="Open textured asset preview";$("bigIcon").onclick=()=>openPreview(a);$("assetName").textContent=a.name;$("assetGroup").textContent=a.group.toUpperCase();$("assetPath").textContent=a.source;$("assetPath").title=a.path;const size=fineDetailSize(a.path);$('assetSizeNotice').hidden=size===null;$('assetSizeNotice').textContent=size===null?'':`Fine detail · about ${size} cm at original scale`;const advisory=assetAdvisory(a.path);$("assetAdvisory").textContent=advisory;$("assetAdvisory").hidden=!advisory;controls();library();layersUI.syncSelection();syncLayerHighlight();redraw(false)}
+ $("bigIcon").replaceChildren(...assetArt(a).children);$("bigIcon").title="Open textured asset preview";$("bigIcon").onclick=()=>openPreview(a);$("assetName").textContent=a.name;$("assetGroup").textContent=a.group.toUpperCase();$("assetPath").textContent=a.source;$("assetPath").title=a.path;const size=fineDetailSize(a.path);$('assetSizeNotice').hidden=size===null;$('assetSizeNotice').textContent=size===null?'':`Fine detail · about ${size} cm at original scale`;const advisory=assetAdvisory(a.path);$("assetAdvisory").textContent=advisory;$("assetAdvisory").hidden=!advisory;controls();
+ for(const card of $("assetList").querySelectorAll(".card")){const selected=card.dataset.path===a.path;card.classList.toggle("selected",selected);card.setAttribute("aria-pressed",String(selected));}
+ layersUI.syncSelection();syncLayerHighlight();redraw(false)}
 function syncLayerHighlight(){
  const asset=layersUI.active?chosen?.path:null;
  if(ctx.highlightedAsset===asset)return;
@@ -197,20 +202,21 @@ function syncEraseScope(){
  $('paintLayerEraseHint').hidden=!erasing||!layersUI.active;
 }
 function controls(){
- let fence=chosen.group==="Fences",ground=chosen.group==="Terrain";$("brushType").textContent=ctx.tool==="erase"?"Eraser":singlePlacement(settings,ctx.tool)?"Single placement":fence?"Fence line":ground?"Material":"Scatter";
+ let fence=chosen.group==="Fences",ground=chosen.group==="Terrain",connected=fence&&!!fenceBounds(chosen.path)&&ctx.tool==='paint';$("brushType").textContent=ctx.tool==="erase"?"Eraser":connected?"Connected fence line":singlePlacement(settings,ctx.tool)?"Single placement":fence?"Fence line":ground?"Material":"Scatter";
  let fields=[["radius","Radius",1,45,1," m"],["density",fence?"Fence density":ground?"Coverage":"Density",0,100,1,fence?" / 10 m":ground?"%":" / 100 m²"],["randomness","Randomness",0,100,1,"%"],["size","Object scale",20,250,5,"%"]];
- if(ground)fields.pop();if(ctx.tool==="erase")fields=fields.slice(0,1);
- $("controls").replaceChildren();for(let [key,label,min,max,step,unit] of fields){let l=document.createElement("label");l.className="control";let row=document.createElement("div"),name=document.createElement("span"),out=document.createElement("output"),inp=document.createElement("input");name.textContent=label;inp.type="range";Object.assign(inp,{min,max,step,value:settings[key]});inp.id="ctl-"+key;inp.setAttribute("aria-label",label);out.textContent=inp.value+unit;inp.oninput=()=>{settings[key]=+inp.value;out.textContent=inp.value+unit;ctx.radius=settings.radius;$("brushType").textContent=ctx.tool==="erase"?"Eraser":singlePlacement(settings,ctx.tool)?"Single placement":fence?"Fence line":ground?"Material":"Scatter";redraw(false)};row.append(name,out);l.append(row,inp);$("controls").append(l)}ctx.radius=settings.radius;syncEraseScope();
+ if(ground)fields.pop();if(connected)fields=fields.filter(f=>f[0]==='size');if(ctx.tool==="erase")fields=fields.slice(0,1);
+ $("controls").replaceChildren();for(let [key,label,min,max,step,unit] of fields){let l=document.createElement("label");l.className="control";let row=document.createElement("div"),name=document.createElement("span"),out=document.createElement("output"),inp=document.createElement("input");name.textContent=label;inp.type="range";Object.assign(inp,{min,max,step,value:settings[key]});inp.id="ctl-"+key;inp.setAttribute("aria-label",label);out.textContent=inp.value+unit;inp.oninput=()=>{settings[key]=+inp.value;out.textContent=inp.value+unit;ctx.radius=settings.radius;$("brushType").textContent=ctx.tool==="erase"?"Eraser":connected?"Connected fence line":singlePlacement(settings,ctx.tool)?"Single placement":fence?"Fence line":ground?"Material":"Scatter";redraw(false)};row.append(name,out);l.append(row,inp);$("controls").append(l)}ctx.radius=settings.radius;syncEraseScope();
 }
 function tool(t){if(t==="paint"||t==="erase")lastEditTool=t;ctx.tool=t;for(const b of document.querySelectorAll("[data-tool]"))b.classList.toggle("on",b.dataset.tool===t);$("map").style.cursor=t==="pan"?"grab":t==="dropper"?"copy":"crosshair";controls();redraw(false)}
 function mode(m){stopNavigation();view.mode=m;ctx.cursor=null;$("planMode").classList.toggle("on",m==="plan");$("driverMode").classList.toggle("on",m==="driver");$("mapHint").textContent=m==="driver"?"Scrub route position for a driver-height schematic":"Drag to paint · Radius 1 + density 1: click to place one · Space-drag to pan";redraw()}
 function jump(v){view.jump(+v);$("station").value=v;$("stationValue").textContent=(v/1000).toFixed(2)+" km";redraw()}
 async function load(key,imported=null){
- if(loading)return;stopNavigation();loading=true;const token=++loadToken;
- try{if(gesture)finish(null,false);await saveChain.catch(()=>{});if(pendingChanges&&!confirm('Discard unsaved changes and leave this painting?')){$('stage').value=stage.key;return;}pendingChanges=false;$("loading").hidden=false;$("loading").textContent="Reading the survey…";
+ if(loading)return false;stopNavigation();loading=true;greeceFillUI.render();const token=++loadToken;
+ try{if(gesture)finish(null,false);await saveChain.catch(()=>{});if(pendingChanges&&!confirm('Discard unsaved changes and leave this painting?')){$('stage').value=stage.key;return false;}pendingChanges=false;$("loading").hidden=false;$("loading").textContent="Reading the survey…";
  let [s,b,d]=await Promise.all([json("/api/stage?key="+key),api("/api/terrain?key="+key).then(r=>r.arrayBuffer()),json("/api/project-state?key="+key)]);
- if(token!==loadToken)return;stage=s;view.survey=new Survey(s,b);savedRevision=d.revision;doc=imported||d.project;ctx.doc=doc;syncPalette();history=[];future=[];gesture=null;serial++;$("stage").value=key;$("station").max=s.length;$("total").textContent=(s.length/1000).toFixed(2)+" km";view.z=Math.min(6,Math.max(2.4,view.w/135));jump(s.test_window?(s.test_window.from_m+s.test_window.to_m)/2:Math.min(740,s.length*.3));$("saveStatus").textContent="Saved";note(s.plants.length.toLocaleString()+" baseline placements · surveyed ground in green");refresh();syncFar();syncRoadWidth();if(s.test_window)note('20-yard painting test - dashed markers show your painting area. Approach and runoff stay clear.');window.chrome?.webview?.postMessage({type:'stage-title',name:$("stage").selectedOptions[0]?.textContent || key});if(imported)changed();$("loading").hidden=true;workUI?.stageLoaded(key).catch(e=>note(e.message))
- }catch(e){$("loading").textContent=e.message;note(e.message);if(stage){$("stage").value=stage.key;$("loading").hidden=true}throw e}finally{loading=false}
+ if(!view.w)view.resize();
+ if(token!==loadToken)return false;stage=s;view.survey=new Survey(s,b);savedRevision=d.revision;doc=imported||d.project;ctx.doc=doc;syncPalette();history=[];future=[];gesture=null;serial++;$("stage").value=key;$("currentRoute").textContent=s.name;try{localStorage.setItem('contour.lastStage',key)}catch{}$("station").max=s.length;$("total").textContent=(s.length/1000).toFixed(2)+" km";view.z=Math.min(6,Math.max(2.4,view.w/135));jump(s.test_window?(s.test_window.from_m+s.test_window.to_m)/2:Math.min(740,s.length*.3));$("saveStatus").textContent="Saved";note(s.plants.length.toLocaleString()+" baseline placements · surveyed ground in green");refresh();syncFar();syncRoadWidth();if(s.test_window)note('20-yard painting test - dashed markers show your painting area. Approach and runoff stay clear.');window.chrome?.webview?.postMessage({type:'stage-title',name:s.name || key});if(imported)changed();$("loading").hidden=true;await workUI?.stageLoaded(key);return true;
+ }catch(e){$("loading").textContent=e.message;note(e.message);if(stage){$("stage").value=stage.key;$("loading").hidden=true}throw e}finally{loading=false;greeceFillUI.render()}
 }
 function rand(x,y,s,k){let a=Math.imul(x|0,1597334677)^Math.imul(y|0,3812015801)^Math.imul(s|0,958282819)^Math.imul(k,1013904223);a=Math.imul(a^(a>>>16),0x45d9f3b);a=Math.imul(a^(a>>>16),0x45d9f3b);return ((a^(a>>>16))>>>0)/4294967296}
 function radiusFor(a){if(a.bounds)return Math.max(.2,Math.min(35,Math.max(a.bounds[1][0]-a.bounds[0][0],a.bounds[1][1]-a.bounds[0][1])/2));return {Bushes:1.8,Trees:2.8,Grass:.35,Fences:.94,Spectators:.42,Rocks:.7,Structures:4,Props:1,Terrain:1}[a.group]}ctx.radiusFor=radiusFor;
@@ -239,12 +245,12 @@ function dab(x,y){
   add(xx,yy,angle,scale,ground?spacing*(.73+rnd*rand(i,j,seed,7)*.32):r)
  }
 }
-function fencePoint(x,y,a){let k=gesture.fences++,r=settings.randomness/100,offset=(rand(k,1,gesture.seed,3)-.5)*r*settings.radius;let ang=a+(rand(k,1,gesture.seed,4)-.5)*r*.22,scale=settings.size/100*(1+r*(rand(k,1,gesture.seed,7)-.5)*.15);add(x-Math.sin(a)*offset,y+Math.cos(a)*offset,ang-Math.PI/2,scale,settings.radius)}
+function fencePoint(x,y,a){let k=gesture.fences++;const scale=settings.size/100;if(fenceBounds(chosen.path)){const p=fencePlacement(chosen.path,scale,x,y,a,gesture.joint);gesture.joint=add(p.x,p.y,p.angle,scale,settings.radius)?p.end:null;return}let r=settings.randomness/100,offset=(rand(k,1,gesture.seed,3)-.5)*r*settings.radius;let ang=a+(rand(k,1,gesture.seed,4)-.5)*r*.22,randomScale=scale*(1+r*(rand(k,1,gesture.seed,7)-.5)*.15);add(x-Math.sin(a)*offset,y+Math.cos(a)*offset,ang-Math.PI/2,randomScale,settings.radius)}
 function strokeMove(x,y){
  if(!gesture.last){gesture.last=[x,y];if(chosen.group!=="Fences"||ctx.tool==="erase")dab(x,y);redraw();return}
  let [a,b]=gesture.last,dx=x-a,dy=y-b,len=Math.hypot(dx,dy);if(!len)return;
- const fence=chosen.group==="Fences"&&ctx.tool!=="erase",step=fence?10/Math.max(.1,settings.density):Math.max(.6,settings.radius*.30);
- if(fence&&!settings.density){gesture.last=[x,y];return}
+ const fence=chosen.group==="Fences"&&ctx.tool!=="erase",connected=fence&&!!fenceBounds(chosen.path),step=connected?fenceLength(chosen.path,settings.size/100):fence?10/Math.max(.1,settings.density):Math.max(.6,settings.radius*.30);
+ if(fence&&!connected&&!settings.density){gesture.last=[x,y];return}
  let dist=gesture.next??(fence?0:step);for(;dist<=len;dist+=step){const xx=a+dx*dist/len,yy=b+dy*dist/len;if(fence)fencePoint(xx,yy,Math.atan2(dy,dx));else dab(xx,yy)}
  gesture.next=dist-len;gesture.last=[x,y];redraw()
 }
@@ -259,8 +265,9 @@ function sampleAsset(xy){
   const candidate=distance/reach-(painted?.05:0);
   if(candidate<score){score=candidate;best=asset}
  };
- if(ctx.edits)for(const item of doc.added)consider(item.asset,item.x,item.y,item.scale,true);
- if(ctx.base)for(const item of stage.plants)if(!ctx.removed.has(item[0]))consider(item[1],item[2],item[3]);
+ const [x,y]=view.world(...xy),reach=30/view.z;
+ if(ctx.edits)for(const i of view.painted(ctx).query(x-reach,y-reach,x+reach,y+reach)){const item=doc.added[i];consider(item.asset,item.x,item.y,item.scale,true);}
+ if(ctx.base)for(const i of view.survey.plants.query(x-reach,y-reach,x+reach,y+reach)){const item=stage.plants[i];if(!ctx.removed.has(item[0]))consider(item[1],item[2],item[3]);}
  if(!best){note("No visible asset under the dropper. Click nearer its center.");return}
  pick(best);tool(lastEditTool);note("Selected "+best.name+" for "+(lastEditTool==="erase"?"erasing.":"painting."));
 }
@@ -269,10 +276,10 @@ canvas.onpointerdown=e=>{
  if(!doc||loading||gesture)return;if(e.button!==0&&e.button!==1&&e.button!==2)return;canvas.focus();canvas.setPointerCapture(e.pointerId);
  let xy=coords(e),pan=ctx.tool==="pan"||space||e.button!==0;if(ctx.tool==="dropper"&&!pan){sampleAsset(xy);canvas.releasePointerCapture(e.pointerId);return}if(view.mode==="driver"){gesture={pan:true,driver:true,last:xy};return}
  if(pan){gesture={pan:true,last:xy};return}
- const before=snapshot();gesture={id:"paint-"+crypto.randomUUID(),seq:0,seed:((Number($("seed").value)||0)^Math.imul(doc.added.length,7919)),occupied:new Set(doc.added.filter(p=>p.asset===chosen.path).map(p=>[Math.round(p.x*50),Math.round(p.y*50),Math.round(p.angle*100)].join(","))),cells:new Set(),count:0,before,fences:0};if(ctx.tool==="paint"&&(e.shiftKey||singlePlacement(settings,ctx.tool))){let [x,y]=view.world(...xy);add(x,y,0,settings.size/100,settings.radius);gesture.single=true;redraw()}else if(!gesture.single)strokeMove(...view.world(...xy))
+ const before=snapshot();gesture={id:"paint-"+crypto.randomUUID(),seq:0,seed:((Number($("seed").value)||0)^Math.imul(doc.added.length,7919)),occupied:new Set(doc.added.filter(p=>p.asset===chosen.path).map(p=>[Math.round(p.x*50),Math.round(p.y*50),Math.round(p.angle*100)].join(","))),cells:new Set(),count:0,before,fences:0};if(ctx.tool==="paint"&&(e.shiftKey||(!fenceBounds(chosen.path)&&singlePlacement(settings,ctx.tool)))){let [x,y]=view.world(...xy);add(x,y,0,settings.size/100,settings.radius);gesture.single=true;redraw()}else if(!gesture.single)strokeMove(...view.world(...xy))
 };
 canvas.onpointermove=e=>{let xy=coords(e);ctx.cursor=xy;if(!gesture){redraw(false);return}if(gesture.pan){let [a,b]=gesture.last;if(gesture.driver)jump(Math.min(stage.length,Math.max(0,view.station+(xy[0]-a)*.65)));else{view.x-=(xy[0]-a)/view.z;view.y-=(xy[1]-b)/view.z}gesture.last=xy;redraw()}else if(!gesture.single)strokeMove(...view.world(...xy))};
-function finish(e,cancel=false){if(!gesture)return;let g=gesture;if(!g.pan){if(cancel){Object.assign(doc,g.before);refresh()}else{if(!g.single&&chosen.group==="Fences"&&ctx.tool==="paint"&&!g.fences&&settings.density&&g.last)fencePoint(...g.last,0);
+function finish(e,cancel=false){if(!gesture)return;let g=gesture;if(!g.pan){if(cancel){Object.assign(doc,g.before);refresh()}else{if(!g.single&&chosen.group==="Fences"&&ctx.tool==="paint"&&!g.fences&&(settings.density||fenceBounds(chosen.path))&&g.last)fencePoint(...g.last,0);
  if(g.count){record(g.before);note((ctx.tool==="erase"?"Removed ":"Painted ")+g.count+" · "+chosen.name)}else note("No placements changed. Try a denser brush or move onto surveyed ground beside the road.")}}gesture=null;if(e&&canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId)}
 canvas.onpointerup=e=>finish(e);canvas.onpointercancel=e=>finish(e,true);canvas.onpointerleave=()=>{ctx.cursor=null;redraw(false)};canvas.oncontextmenu=e=>e.preventDefault();
 function zoom(delta,xy=[view.w/2,view.h/2]){if(view.mode!=="plan")return;let a=view.world(...xy);view.z=Math.min(24,Math.max(.025,view.z*delta));let b=view.world(...xy);view.x+=a[0]-b[0];view.y+=a[1]-b[1];redraw()}
@@ -285,7 +292,7 @@ for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>tool(b.datas
 for(let id of ["search","group","collection"])$(id).oninput=()=>{limit=36;$("assetList").scrollTop=0;library()};
 $('testingFilter').onchange=()=>{const filter=$('testingFilter').value;$('testingHint').textContent=testingDescription(filter);if(filter!=='all')$('collection').value='local';limit=36;$('assetList').scrollTop=0;library()};
 $('sizeFilter').onchange=()=>{if($('sizeFilter').value==='details')$('collection').value='local';limit=36;$('assetList').scrollTop=0;library()};
-document.onkeydown=e=>{const k=e.key.toLowerCase();if($('newTrackDialog').open||$('collabDialog').open||$('previewDialog').open)return;if(workUI?.handleSaveShortcut(e))return;if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open||$('saveAsDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(k===' '){space=true;e.preventDefault();}if(k==='b')tool('paint');if(k==='e')tool('erase');if(k==='h')tool('pan');if(k==='i')tool('dropper');if(k==='escape'&&gesture)finish(null,true);};
+document.onkeydown=e=>{const k=e.key.toLowerCase();if($('newTrackDialog').open||$('collabDialog').open||$('previewDialog').open||$('greeceFillDialog').open)return;if(workUI?.handleSaveShortcut(e))return;if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open||$('saveAsDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(k===' '){space=true;e.preventDefault();}if(k==='b')tool('paint');if(k==='e')tool('erase');if(k==='h')tool('pan');if(k==='i')tool('dropper');if(k==='escape'&&gesture)finish(null,true);};
 document.onkeyup=e=>{if(e.code==="Space")space=false};window.onblur=()=>{stopNavigation();space=false;if(gesture)finish(null,true)};window.onbeforeunload=e=>{if(pendingChanges){e.preventDefault();e.returnValue=""}};
 $("projectMenu").onclick=e=>{e.stopPropagation();$("menu").hidden=!$("menu").hidden;$("projectMenu").setAttribute("aria-expanded",String(!$("menu").hidden))};document.addEventListener("click",()=>{$("menu").hidden=true;$("projectMenu").setAttribute("aria-expanded","false")});
 $("save").onclick=()=>workUI.saveCurrent().catch(e=>note(e.message));$('saveAsMenu').onclick=()=>workUI.openSaveAs();$("download").onclick=()=>download(doc.stage+".trackpaint.json",JSON.stringify(doc));$("open").onclick=()=>$("file").click();$("file").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());await json("/api/validate",d);await load(d.stage,d);note("Opened "+f.name)}catch(e){note(e.message)}finally{$("file").value=""}};
@@ -297,8 +304,32 @@ async function refreshStageList(){
  if(rows.some(row=>row.id===previous))$('stage').value=previous;
  return rows;
 }
-async function init(){const all=await json("/api/catalog");ctx.assets=new Map(all.map(a=>[a.path,a]));for(const g of ["",...groups])$("group").add(new Option(g||"All types",g));pick(all.find(a=>matchesSizeFilter(a.path,$('sizeFilter').value))||all[0]);tool("paint");const rows=await refreshStageList();const requested=new URLSearchParams(location.search).get('stage');if(rows.length){await load(rows.some(row=>row.id===requested)?requested:rows[0].id)}else{$('loading').hidden=false;$('loading').textContent='Welcome to Contour. Choose New Track to import your LiDAR, or Share & Combine to open a shared project.';$('saveStatus').textContent='No track open';note('Your projects and manual drafts are stored in your chosen workspace.')}}
-workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,current:()=>({doc,name:stage?.name||'Track painting',revision:savedRevision,pending:pendingChanges}),note,guide});
+async function init(){
+ const [all,rows]=await Promise.all([json("/api/catalog"),refreshStageList()]);
+ ctx.assets=new Map(all.map(a=>[a.path,a]));
+ for(const g of ["",...groups])$("group").add(new Option(g||"All types",g));
+ let requested=new URLSearchParams(location.search).get('stage');
+ if(!requested)try{requested=localStorage.getItem('contour.lastStage')}catch{}
+ const key=rows.some(row=>row.id===requested)?requested:rows[0]?.id;
+ const imported=key?.startsWith('lidar-');
+ if(imported)$('collection').value='ecosystem';
+ const first=imported&&ctx.assets.get('/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03');
+ pick(first||all.find(a=>a.available!==false&&matchesSizeFilter(a.path,$('sizeFilter').value))||all.find(a=>a.available!==false));
+ tool("paint");library();
+ if(key)await load(key);
+ else{$('loading').hidden=false;$('loading').textContent='Welcome to Contour. Choose New Track to import your LiDAR, or Share & Combine to open a shared project.';$('saveStatus').textContent='No track open';note('Your projects and manual drafts are stored in your chosen workspace.')}
+}
+workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,current:()=>({doc,name:stage?.name||'Track painting',revision:savedRevision,pending:pendingChanges}),note,guide});
+const greeceFillUI=new GreeceFillUI({
+ rpc,current:()=>({doc,serial,loading:loading||workUI.saving,testWindow:stage?.test_window}),note,
+ finishStroke:()=>{stopNavigation();if(gesture)finish(null,false);},
+ apply:placements=>{
+  const before=snapshot();
+  doc.added=doc.added.filter(placement=>!isGreeceFill(placement.id)).concat(placements);
+  doc.far_away={preset:'elatia_360'};
+  syncFar();record(before);
+ },
+});
 init().then(()=>guide.start()).catch(e=>{$("loading").hidden=false;$("loading").textContent=e.message;note(e.message)});
 
 

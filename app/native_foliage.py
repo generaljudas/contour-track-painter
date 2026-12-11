@@ -126,6 +126,14 @@ def variant_template(mesh_path, greece=False):
         pk=_grass_material(pk,mesh_path,mesh_ref,materials)
     return pk,actor,tail,mesh_ref
 
+@lru_cache(1024)
+def mesh_corners(mesh_path):
+    # Keep only eight corners per mesh, independent of the preview mesh LRU.
+    vertices = source_mesh(mesh_path)[3]
+    lo, hi = vertices.min(axis=0), vertices.max(axis=0)
+    return np.array([[x,y,z] for x in (lo[0],hi[0]) for y in (lo[1],hi[1]) for z in (lo[2],hi[2])])
+
+
 def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False):
     if not 1<=len(plants)<=CAPACITY:raise ValueError("Native batch supports 1..56 plants.")
     source,actor,tail,mesh_ref=variant_template(mesh_path, greece)
@@ -139,8 +147,7 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False):
     matrices[len(plants):,3,:3]=matrices[0,3,:3]
     # Bounds need only the checked LOD positions. Decoding material slot layouts
     # here needlessly rejects native meshes whose stock material can be reused.
-    vertices=source_mesh(mesh_path)[3];lo=vertices.min(axis=0);hi=vertices.max(axis=0)
-    corners=np.array([[x,y,z] for x in (lo[0],hi[0]) for y in (lo[1],hi[1]) for z in (lo[2],hi[2])])
+    corners=mesh_corners(mesh_path)
     transformed=np.array([corners@m[:3,:3]+m[3,:3] for m in matrices])
     bounds=np.stack([transformed.min(axis=1),transformed.max(axis=1)],axis=1)
     old=np.frombuffer(body,"<f8",count*16,off).reshape(count,4,4)

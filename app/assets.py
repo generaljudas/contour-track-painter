@@ -1,7 +1,13 @@
 """Local mesh inspection. Render small previews without copying game models into the app."""
 import io
+import hashlib
+import json
+import os
 import struct
+import tempfile
+import threading
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -101,8 +107,77 @@ def texture_swatch(path):
                         out=io.BytesIO();pic.save(out,"PNG");return out.getvalue()
     raise ValueError("No supported base-colour mip. Showing the material map symbol.")
 
-@lru_cache(180)
-def thumbnail(path,angle=0):
+def render_thumbnail(path,angle):
     if catalog()[path]["group"]=="Terrain":return texture_swatch(path)
     from textured_preview import render
     return render(native_mesh(path),angle)
+
+
+@lru_cache(1)
+def preview_directory():
+    stock = game()
+    # Materials and textures may live in different containers from their mesh.
+    sources = []
+    for archive in sorted(stock.paks.iterdir()):
+        if archive.suffix.lower() in ('.utoc', '.ucas'):
+            stat = archive.stat()
+            sources.append((archive.name, stat.st_size, stat.st_mtime_ns))
+    renderer = hashlib.sha256()
+    for module in (Path(__file__), Path(__file__).with_name('textured_preview.py')):
+        renderer.update(module.read_bytes())
+    signature = json.dumps([renderer.hexdigest(), str(stock.paks), stock.build, sources])
+    key = hashlib.sha256(signature.encode()).hexdigest()
+    return Path(os.environ['CONTOUR_DATA']) / 'engine-state' / 'asset-previews' / key
+
+
+@lru_cache(1024)
+def preview_file(path, angle):
+    if catalog()[path]['group'] == 'Terrain':
+        angle = 0
+    key = hashlib.sha256(f'{path}\n{float(angle).hex()}'.encode()).hexdigest()
+    return preview_directory() / (key + '.png')
+
+
+@lru_cache(180)
+def read_preview(file):
+    data = file.read_bytes()
+    with Image.open(io.BytesIO(data), formats=['PNG']) as image:
+        image.verify()
+    return data
+
+
+def cached_thumbnail(path, angle):
+    try:
+        return read_preview(preview_file(path, angle))
+    except (OSError, SyntaxError, ValueError, struct.error):
+        return None
+
+
+_preview_locks = [threading.Lock() for _ in range(64)]
+
+
+@lru_cache(180)
+def thumbnail(path, angle=0):
+    # The library and inspector can request the same preview simultaneously.
+    with _preview_locks[hash(path) % len(_preview_locks)]:
+        saved = cached_thumbnail(path, angle)
+        if saved is not None:
+            return saved
+        data = render_thumbnail(path, angle)
+        temp = None
+        try:
+            file = preview_file(path, angle)
+            file.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=file.parent, delete=False) as stream:
+                temp = Path(stream.name)
+                stream.write(data)
+            os.replace(temp, file)
+        except OSError:
+            pass  # A read-only or full cache still allows the preview to display.
+        finally:
+            if temp is not None:
+                try:
+                    temp.unlink(missing_ok=True)
+                except OSError:
+                    pass
+        return data

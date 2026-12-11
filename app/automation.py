@@ -41,6 +41,10 @@ METHODS={
  "project.validate":"Validate a project without saving. Required project.",
  "project.patch":"Atomically add placements or remove IDs. Required stage and expected_revision. Optional add, remove, delete_added, road_texture_width_m (0-12 metres per side, null restores current appearance).",
  "project.paint":"Generate a deterministic brush stroke. Required stage, asset, points, expected_revision. Optional radius, density, randomness, scale, seed, commit (default false).",
+ "greece_fill.start":"Generate Greece Soft Fill for a full LiDAR track. Required stage and surveyed revision. Use a persistent API session.",
+ "greece_fill.status":"Read progress or the finished placement count. Required id.",
+ "greece_fill.page":"Fetch a page of generated placements. Required id and offset. Does not save.",
+ "greece_fill.close":"Release an autofill job and its placement data. Required id.",
  "scene.export":"Return the complete builder scene. Supply stage or project.",
  "draft.create":"Save current painting and an immutable named draft. Required project, expected_revision. Optional name. Does not build or install.",
  "draft.replace":"Update an existing named draft and archive its previous version for recovery. Required project, expected_revision, id, expected_draft_revision.",
@@ -159,6 +163,14 @@ def paint(params):
 
 def dispatch(method,p=None):
     p=p or {}
+    if method.startswith('greece_fill.'):
+        import greece_fill_jobs
+        action=method.split('.',1)[1]
+        if action=='start':return greece_fill_jobs.start(p['stage'],p['revision'])
+        if action=='status':return greece_fill_jobs.status(p['id'])
+        if action=='page':return greece_fill_jobs.page(p['id'],p['offset'])
+        if action=='close':return greece_fill_jobs.close(p['id'])
+        raise ValueError('Unknown Greece Soft Fill action.')
     if method.startswith('collaboration.'):
         import collaboration
         action=method.split('.',1)[1]
@@ -225,10 +237,10 @@ def dispatch(method,p=None):
             "station_range_m":[min(stations),max(stations)] if stations else None}
     if method=="asset.ecosystem":
         from ecosystem import wales_assets
-        return {'assets':list(wales_assets()),'basis':'Wales stage references and the tested imported palette'}
+        return {'assets':[path for path in wales_assets() if catalog()[path].get('available', True)],'basis':'Wales stage references and the tested imported palette'}
     if method=="asset.search":
         query=p.get("query","").lower();group=p.get("group");limit=min(200,max(1,int(p.get("limit",30))));offset=max(0,int(p.get("offset",0)))
-        rows=[a for a in catalog().values() if (not query or query in (a["name"]+" "+a["path"]).lower()) and (not group or a["group"]==group) and (not p.get("featured") or a["featured"])]
+        rows=[a for a in catalog().values() if a.get('available', True) and (not query or query in (a["name"]+" "+a["path"]).lower()) and (not group or a["group"]==group) and (not p.get("featured") or a["featured"])]
         return {"total":len(rows),"items":rows[offset:offset+limit],"next_offset":offset+limit if len(rows)>offset+limit else None}
     if method=="project.get":return get(p["stage"])
     if method=="performance.inspect":

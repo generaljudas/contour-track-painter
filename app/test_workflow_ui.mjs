@@ -129,9 +129,41 @@ const pendingSave=ui.saveCurrent();await ui.saveCurrent();assert.equal(elements.
 const beforePending=savedCount;release();await pendingSave;assert.equal(savedCount,beforePending+1);
 
 const html=await readFile(new URL('./ui/index.html',import.meta.url),'utf8');
-assert.match(html,/<label for="stage">LiDAR route:<\/label>/);
-assert.match(html,/<select id="stage" aria-label="LiDAR route"/);
+assert.match(html,/<span id="currentRoute">/);
+assert.match(html,/<select id="stage" hidden/);
 assert.match(html,/<button id="saveDraft"[^>]*>Save<\/button>/);
 assert.match(html,/<button id="saveAs"[^>]*>Save As…<\/button>/);
 assert.doesNotMatch(html,/id="buildDraftName"/);
 console.log('Save, Save As, shortcuts, draft identity, build flow, conflicts and route switching passed.');
+
+// Drafts from another route open directly, and cancellation leaves the painting intact.
+const makeNode=()=>({children:[],append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes}});
+document.createDocumentFragment=makeNode;document.createElement=makeNode;
+for(const id of ['draftList','deletedDraftList'])Object.assign(elements.get(id),makeNode());
+const target={id:'far-draft',stage:'lidar-far',name:'Far painting',revision:'far',painted:1,removed:0,created_at:'2026-01-01T00:00:00Z'};
+state={doc:{stage:'lidar-other',added:[],removed:[]},name:'Current',revision:'here',pending:true};
+let allowed=false,restored=0;
+ui.openStage=async key=>{if(!allowed)return false;state={...state,doc:{...state.doc,stage:key},pending:false};return true};
+ui.restore=async id=>{assert.equal(id,target.id);assert.equal(state.doc.stage,target.stage);restored++;return {draft:target}};
+ui.rpc=async(method,p)=>method==='stage.list'?[{id:'lidar-other',name:'Current'},{id:'lidar-far',name:'Other route'}]:method==='draft.list'?(p.stage==='lidar-far'?[target]:[]):[];
+delete ui.draftList;
+await ui.draftList();
+let card=elements.get('draftList').children[0].children[0];
+assert.equal(card.children[0].children[0].textContent,'Far painting');
+assert.equal(card.children[3].hidden,true);
+await card.children[2].onclick();assert.equal(restored,0);assert.equal(state.doc.stage,'lidar-other');
+allowed=true;await card.children[2].onclick();assert.equal(restored,1);assert.equal(ui.lastDraft.id,target.id);
+console.log('Global draft listing, cross-route opening and cancellation passed.');
+
+for(const id of ['builtDraft','buildSummary','installDestination','installFiles','installConsent','installPlan','installError']){
+ elements.set(id,makeNode());
+}
+ui.job={status:'ready',revision:state.revision,draft_name:'Hafren',painted:528150,bytes:1700000000,
+ ground_style:'experimental-greece-gravel',plan:{plan_id:'sample',destination:'fixture',actions:{install:{},remove:{
+  'pakchunk99-ContourPaintLidarce2016dc5ff2_88_P.ucas':{bytes:1700000000}}}}};
+ui.render();
+assert.equal(elements.get('installBuild').disabled,true);
+ui.job.incremental_paint=true;
+ui.render();
+assert.equal(elements.get('installBuild').disabled,false);
+assert.equal(elements.get('installBuild').textContent,'Update installed stage');

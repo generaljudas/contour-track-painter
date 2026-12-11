@@ -1,6 +1,10 @@
 # Contour 0.2 tester preview
 
-**[Download the public Windows preview 0.2.0-preview.31](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.31).** Contour now builds the Greece research ground, pebble materials and distant landscape from its shared painting. Greece is the only offered 360° landscape; old background selections are accepted and rebuilt as Greece. The latest distant-terrain treatment and independently built shared stage still need driving checks. [Greece fill research](research-greece-fill.md) · [Setup and recovery](getting-started.md)
+**[Download the public Windows preview 0.2.0-preview.32](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.32).** The inspector's **Autofill** menu offers **Greece Style Fill** for full LiDAR tracks. It paints the surveyed roadside, blends transitions between sections and selects Greece dry mountains. You can review, edit or undo the result before saving. [Greece fill research](research-greece-fill.md) · [Setup and recovery](getting-started.md)
+
+## Preview 31
+
+Contour builds the Greece research ground, pebble materials and distant landscape from its shared painting. Greece is the only offered 360° landscape. Older background selections are accepted and rebuilt as Greece. The latest distant-terrain treatment and independently built shared stage still need driving checks.
 
 ## Preview 30
 

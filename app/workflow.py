@@ -73,7 +73,7 @@ def start(stage,draft_id):
     return status(identity)
 
 def _incremental_ground_ready(record, approval):
-    """Permit a hash-bound deletion clone that preserves its parent's ground."""
+    """Permit a hash-bound incremental cook that preserves its parent's ground."""
     try:
         import hashlib
         from new_stage_install import _incremental_parent, _metadata
@@ -90,13 +90,14 @@ def _incremental_ground_ready(record, approval):
         with audit_file.open('rb') as handle:
             if hashlib.file_digest(handle,'sha256').hexdigest()!=plan.get('audit_sha256'):return False
         audit=read(audit_file)
-        if (not audit.get('incremental_deletion')
+        if (not (audit.get('incremental_deletion') or audit.get('incremental_edit'))
                 or any(not isinstance(audit.get(k),str) or not audit[k] for k in
                        ('incremental_parent_source','incremental_parent_plan_id','incremental_parent_revision'))
                 or audit.get('stage') != record.get('stage')
                 or (audit.get('ground_style') or {}).get('style') != record.get('ground_style')):return False
         owner=read(workspace/'engine-state/installed.json')
-        _incremental_parent(audit,owner,Path(plan['destination']),_metadata(plan),workspace=workspace)
+        _incremental_parent(audit,owner,Path(plan['destination']),_metadata(plan),workspace=workspace,
+                            snapshot=read(folder/'project.trackpaint.json'))
         return True
     except (OSError,ValueError,KeyError,TypeError):
         return False
@@ -141,6 +142,7 @@ def worker(identity,phase):
             plan=prepare(dest)
             emit(identity,status='ready',plan=plan,bytes=sum(r['bytes'] for r in plan['actions']['install'].values()),
                  ground_style=(audit.get('ground_style') or {}).get('style'),
+                 incremental_paint=bool(audit.get('incremental_edit') or audit.get('incremental_deletion')),
                  representation=audit.get('representation','baked'),
                  baseline_native=audit.get('baseline_native_instances',0),
                  baseline_baked_remaining=audit.get('baseline_baked_instances_remaining'),

@@ -145,7 +145,7 @@ def _owned_stage_file(stage, name):
                 or re.fullmatch(r'pakchunk99-ContourMenuLidar'+identity+r'_\d+_P', stem))
 
 
-def _incremental_parent(audit, owner, mods, metadata, workspace=None):
+def _incremental_parent(audit, owner, mods, metadata, workspace=None, *, snapshot=None):
     """Require a cloned paint revision to still be based on the installed parent.
 
     The normal complete-build path has no parent fields.  A partial set of
@@ -179,7 +179,16 @@ def _incremental_parent(audit, owner, mods, metadata, workspace=None):
     parent_audit_file = parent/'audit.json'
     if digest(parent_audit_file) != plan.get('audit_sha256'):
         raise ValueError('The incremental parent audit changed. Build again.')
-    _incremental_ground_unchanged(read(parent_audit_file), audit)
+    before = read(parent_audit_file)
+    changes = None
+    if audit.get('incremental_edit'):
+        from incremental_paint import edit_plan
+        previous = read(parent/'project.trackpaint.json')
+        if (snapshot is None or fingerprint(snapshot) != audit['project_sha256']
+                or fingerprint(previous) != audit['incremental_parent_revision']):
+            raise ValueError('An incremental painting snapshot changed.')
+        changes = edit_plan(previous, snapshot, before['records'])
+    _incremental_ground_unchanged(before, audit, changes=changes)
     prior = plan.get('actions', {}).get('install', {}) | plan.get('retain', {})
     expected = {name:record for name,record in prior.items()
                 if management.private_file(audit['stage'], name)}
@@ -192,8 +201,8 @@ def _incremental_parent(audit, owner, mods, metadata, workspace=None):
         require_file(mods/name, record)
 
 
-def _incremental_ground_unchanged(before, after):
-    """A deletion clone may change native cells, never road/ground/horizon."""
+def _incremental_ground_unchanged(before, after, *, changes=None):
+    """Compare reusable world and scenery against the frozen parent."""
     fields = ('stage', 'level', 'revision', 'ground_style', 'horizon',
               'road_appearance', 'terrain_faces', 'test_window',
               'timing_gates_m', 'sector_stations_m', 'native_world')
@@ -211,9 +220,15 @@ def _incremental_ground_unchanged(before, after):
         raise ValueError('An incremental build changed the road or world archive.')
     old_records = {r['copy_id']:r for r in before.get('records', [])}
     new_records = {r['copy_id']:r for r in after.get('records', [])}
-    if len(old_records) != len(before.get('records', [])) or old_records.keys() != new_records.keys():
+    if (len(old_records) != len(before.get('records', []))
+            or len(new_records) != len(after.get('records', []))
+            or not old_records.keys() <= new_records.keys()
+            or (changes is None and old_records.keys() != new_records.keys())):
         raise ValueError('An incremental build changed the native cell inventory.')
+    main = 'acr/Content/Levels/'+before['level']+'.umap'
+    cell_root = main[:-5]+'/_Generated_/'
     changed = set()
+    retired, edits = changes if changes is not None else ({}, [])
     for cell, prior in old_records.items():
         current = new_records[cell]
         old_ids, new_ids = prior.get('placement_ids'), current.get('placement_ids')
@@ -228,9 +243,26 @@ def _incremental_ground_unchanged(before, after):
                 or current.get('hidden_slots') != prior.get('hidden_slots', 0)+len(old_ids)-len(new_ids)):
             raise ValueError('An incremental build changed a retained native cell.')
         if old_ids != new_ids:
-            changed.add('acr/Content/Levels/'+before['level']+'/_Generated_/'+cell+'.umap')
+            changed.add(cell_root+cell+'.umap')
+        if changes is not None and new_ids != [i for i in old_ids if i not in retired.get(cell, ())]:
+            raise ValueError('An incremental build changed unexpected native slots.')
+    added = new_records.keys() - old_records.keys()
+    actual = {}
+    for cell in added:
+        record = new_records[cell]
+        ids = record['placement_ids']
+        if not ids or len(ids) != record['instances']:
+            raise ValueError('An incremental native cell has invalid placement counts.')
+        for pid in ids:
+            if pid in actual:
+                raise ValueError('An incremental native cell duplicated a placement.')
+            actual[pid] = record['mesh']
+    if actual != {p['id']:p['asset'] for p in edits}:
+        raise ValueError('The new native slots differ from the painting edits.')
+    if added:
+        changed.add(main)
     old_chunks, new_chunks = before['container_chunks'][old_paint], after['container_chunks'][new_paint]
-    if (not changed or old_chunks.keys() != new_chunks.keys()
+    if (not changed or new_chunks.keys() != old_chunks.keys() | {cell_root+cell+'.umap' for cell in added}
             or {p for p in old_chunks if old_chunks[p] != new_chunks[p]} != changed):
         raise ValueError('An incremental build changed unexpected painting packages.')
 
@@ -253,7 +285,7 @@ def prepare(folder):
     # Reject a stale clone before copying a potentially large rollback archive.
     if any(k in audit for k in ('incremental_parent_source', 'incremental_parent_plan_id', 'incremental_parent_revision')):
         with management.management_lock():
-            _incremental_parent(audit, owner, mods, _metadata({'stage':audit['stage']}))
+            _incremental_parent(audit, owner, mods, _metadata({'stage':audit['stage']}), snapshot=snapshot)
     for provider in audit.get('providers', []):
         _verify_provider(g, mods, provider, owner)
     external_menu = _external_menu_files(mods, audit.get('providers', []), owner)
@@ -335,7 +367,7 @@ def prepare(folder):
         plan['length_km'] = (gates[-1] - gates[0]) / 1000
     with management.management_lock():
         plan['previous_metadata'] = _metadata(plan)
-        _incremental_parent(audit, owner, mods, plan['previous_metadata'])
+        _incremental_parent(audit, owner, mods, plan['previous_metadata'], snapshot=snapshot)
     plan = {'plan_id':fingerprint(plan)[:16], **plan}
     write_atomic(source/'install-plan.json', packed(plan))
     return plan
@@ -380,7 +412,7 @@ def _apply_locked(plan, source, g, mods, approval):
     owner = read(RECEIPT) if RECEIPT.exists() else {'destination':str(mods),'files':{},'created_directory':not mods.exists()}
     audit = read(source/'audit.json')
     if any(k in audit for k in ('incremental_parent_source', 'incremental_parent_plan_id', 'incremental_parent_revision')):
-        _incremental_parent(audit, owner, mods, _metadata(plan))
+        _incremental_parent(audit, owner, mods, _metadata(plan), snapshot=read(source/'project.trackpaint.json'))
     outgoing, incoming = plan['actions']['remove'], plan['actions']['install']
     expected_owner = {n:r['sha256'] for n,r in (outgoing|plan['retain']).items()}
     if owner.get('files') != expected_owner or Path(owner['destination']) != mods:

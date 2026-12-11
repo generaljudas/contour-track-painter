@@ -1,0 +1,101 @@
+const $=id=>document.getElementById(id);
+const isLegacyFill=id=>/^elatia-ground-\d+$|^refill-elatia-ground-\d+-\d+$/.test(id);
+export const isGreeceFill=id=>id.startsWith('greece-soft-fill-');
+
+export class GreeceFillUI {
+ constructor({rpc,current,finishStroke,apply,note}){
+  Object.assign(this,{rpc,current,finishStroke,apply,note});
+  this.dialog=$('greeceFillDialog');
+  this.message=$('greeceFillProgress');
+  this.cancelButton=$('cancelGreeceFill');
+  this.fillType=$('autofillType');
+  this.fillType.onchange=()=>this.render();
+  $('greeceFill').onclick=()=>this.start();
+  this.cancelButton.onclick=()=>this.cancel();
+  this.dialog.addEventListener('cancel',event=>{event.preventDefault();this.cancel();});
+ }
+ render(){
+  const {doc,loading,testWindow} = this.current();
+  const available=doc?.stage.startsWith('lidar-')&&!testWindow;
+  $('greeceFillPanel').hidden=!available;
+  const busy=!available||loading||!!this.job;
+  this.fillType.disabled=busy;
+  $('greeceFill').disabled=busy||this.fillType.value!=='greece';
+ }
+ cancel(){
+  if(this.job){
+   this.job.cancelled=true;
+   this.release(this.job);
+   this.note('Greece Style Fill cancelled.');
+  }
+  this.dialog.close();
+ }
+ release(job){
+  if(job.id){
+   this.rpc('greece_fill.close',{id:job.id}).catch(()=>{});
+   job.id=null;
+  }
+ }
+ async start(){
+  const {loading,testWindow}=this.current();
+  if(this.job||loading||testWindow||this.fillType.value!=='greece')return;
+  this.finishStroke();
+  const {doc,serial}=this.current();
+  if(!doc?.stage.startsWith('lidar-'))return;
+  if(doc.added.some(placement=>isLegacyFill(placement.id))){
+   this.note('This draft already contains the original Greece Soft Fill. Open a fresh track to generate a new fill.');
+   return;
+  }
+  if(doc.added.some(placement=>isGreeceFill(placement.id))){
+   if(!confirm('Regenerate Greece Style Fill? This replaces its generated placements and keeps hand-painted scenery.'))return;
+  }else if(doc.added.length){
+   if(!confirm('Add Greece Style Fill alongside the existing painting? Some scenery may overlap.'))return;
+  }
+  const job={id:null,cancelled:false};
+  this.job=job;
+  this.render();
+  this.message.textContent='Preparing the survey…';
+  this.cancelButton.textContent='Cancel';
+  this.dialog.showModal();
+  try{
+   let status=await this.rpc('greece_fill.start',{stage:doc.stage,revision:doc.revision});
+   job.id=status.id;
+   while(status.status==='running'&&!job.cancelled){
+    this.message.textContent=status.message||'Calculating the foliage layout…';
+    await new Promise(resolve=>setTimeout(resolve,500));
+    if(job.cancelled)return;
+    status=await this.rpc('greece_fill.status',{id:job.id});
+   }
+   if(job.cancelled)return;
+   if(status.status!=='ready')throw Error(status.message||'The foliage layout could not be generated.');
+   if(status.stage!==doc.stage||status.revision!==doc.revision)throw Error('The foliage layout is for a different route.');
+   if(!Number.isSafeInteger(status.total)||status.total<1)throw Error('No foliage could be placed on this survey.');
+   const placements=[];
+   let offset=0;
+   do{
+    this.message.textContent=`Loading foliage ${placements.length.toLocaleString()} of ${status.total.toLocaleString()}…`;
+    const page=await this.rpc('greece_fill.page',{id:job.id,offset});
+    if(job.cancelled)return;
+    if(page.total!==status.total||!page.placements?.length)throw Error('The foliage layout is incomplete.');
+    for(const placement of page.placements){
+     if(!isGreeceFill(placement.id))throw Error('The foliage layout has an invalid placement ID.');
+     placements.push(placement);
+    }
+    offset=page.next_offset;
+    if(offset!==null&&(offset!==placements.length||offset>=status.total))throw Error('The foliage layout is incomplete.');
+   }while(offset!==null);
+   if(placements.length!==status.total)throw Error('The foliage layout is incomplete.');
+   const current=this.current();
+   if(current.doc!==doc||current.serial!==serial||current.loading)throw Error('The painting changed while the fill was running.');
+   this.apply(placements);
+   this.dialog.close();
+   this.note(`${placements.length.toLocaleString()} Greece foliage placements added. Save to keep the fill, or use Undo.`);
+  }catch(error){
+   if(!job.cancelled){this.message.textContent=error.message;this.cancelButton.textContent='Close';}
+  }finally{
+   this.release(job);
+   this.job=null;
+   this.render();
+  }
+ }
+}

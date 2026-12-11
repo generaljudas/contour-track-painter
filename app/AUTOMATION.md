@@ -62,6 +62,10 @@ Positions and radius use metres. Randomness ranges from 0 to 1. Density is objec
 
 Use `far_away.presets` for background IDs. Set `far_away: {"preset":"elatia_360"}` for the Greece-style landscape and ground, or `far_away: null` for no added surround. A surround object takes only `preset`. New LiDAR projects start with Greece. Old `wales_360` and `loutraki_360` saved IDs remain readable and build the Greece landscape. The same API lists the historical single-mountain controls for prepared stages.
 
+## Generate Greece Style Fill
+
+Use one persistent Python or JSON-RPC `--stdio` session. Call `greece_fill.start` with `stage` and the surveyed `revision` from the painting document. Poll `greece_fill.status` with the returned `id` until the job is `ready` or `error`. Fetch `greece_fill.page` with that `id` and `offset: 0`, then continue using each `next_offset` until it is null. Each page contains `placements`. Call `greece_fill.close` with the ID when finished or to discard the run. The API generates placements only. Callers can add them to a draft and set `far_away` to `{"preset":"elatia_360"}` for the matching distant landscape.
+
 ## Share and combine
 
 The API and desktop editor use the same additive blend. The target keeps its placements, their order, its baseline scenery removals, road texture width and background. Source placements whose IDs are absent from the target are appended in source order. For shared IDs the target version is retained, including when the source changed its position or scale.

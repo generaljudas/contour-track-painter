@@ -82,6 +82,10 @@ def label(name):
     s=re.sub(r"^(SM|MI|M)_","",name).replace("_"," ")
     return re.sub(r"(?<=[a-z])(?=[A-Z0-9])"," ",s).strip()
 
+def asset_available(asset):
+    name=(asset['name']+' '+asset['source']).casefold()
+    return not any(word in name for word in ('caliper','alsace','bollene'))
+
 @lru_cache(1)
 def catalog():
     evidence_file=LAB/".local/reference-context/elatia-catalog.json"
@@ -93,8 +97,10 @@ def catalog():
         material=name.startswith(("MI_","M_")) and any(k in low for k in ("terrain","ground","gravel","road","rock","field","sand","dirt","asphalt","soil"))
         if not (name.startswith("SM_") or material): continue
         e=evidence.get(path,{})
-        rows.append(dict(path=path,name=LABELS.get(name,label(name)),group=category(path),featured=name in FEATURED and "/DestructibleTrees/" not in path,
-                         bounds=e.get("bounds_m"),source=name,rank=FEATURED.index(name) if name in FEATURED else 100))
+        row=dict(path=path,name=LABELS.get(name,label(name)),group=category(path),featured=name in FEATURED and "/DestructibleTrees/" not in path,
+                 bounds=e.get("bounds_m"),source=name,rank=FEATURED.index(name) if name in FEATURED else 100)
+        row['available']=asset_available(row)
+        rows.append(row)
     return {a["path"]:a for a in sorted(rows,key=lambda x:(not x["featured"],x["rank"],x["name"],x["path"]))}
 
 class Track:
@@ -200,23 +206,43 @@ def validate(doc):
                 raise ValueError('Paint inside the highlighted 20-yard test area.')
     return t
 
-def scene_export(doc):
+def locate_placements(stage, placements):
+    return _locate_placements(track(stage), placements)
+
+
+def _locate_placements(t, placements):
     from grass_alignment import SLOPE_ALIGNED_MESHES, axes as grass_axes
+    from fence_orientation import X_AXIS_FENCES
+    library = catalog()
+    for p in placements:
+        asset = library[p["asset"]]
+        x, y = p["x"], p["y"]
+        s, offset, clear, hit = t.anchor(x, y)
+        if not hit or clear < 0:
+            raise ValueError(f'{asset["name"]} lies outside paintable terrain.')
+        if asset["group"] == "Terrain":
+            yield s, offset, clear, hit[0], None
+            continue
+        # The fence glyph is long along local Y; these stock meshes are long along X.
+        a=p["angle"] + (math.pi/2 if p["asset"] in X_AXIS_FENCES else 0);c,b=math.cos(a),math.sin(a)
+        axes=grass_axes(t.ground,x,y,hit[0],a) if p["asset"] in SLOPE_ALIGNED_MESHES else [[c,b,0],[-b,c,0],[0,0,1]]
+        yield s, offset, clear, hit[0], axes
+
+
+def scene_export(doc, *, locate=None):
     t=validate(doc); removed=set(doc["removed"]);sc=t.scenery
     assets=dict(sc["assets"]); items=[p for i,p in t.instances.items() if i not in removed]
     terrain=[]
-    for p in doc["added"]:
-        asset=catalog()[p["asset"]];x,y=p["x"],p["y"];s,offset,clear,hit=t.anchor(x,y)
-        if not hit or clear<0: raise ValueError(f'{asset["name"]} lies outside paintable terrain.')
+    locations = locate(doc["stage"], doc["added"]) if locate else _locate_placements(t, doc["added"])
+    for p, (s, offset, clear, height, axes) in zip(doc["added"], locations, strict=True):
+        asset=catalog()[p["asset"]]
         if asset["group"]=="Terrain":
             terrain.append(dict(p,station_m=s));continue
-        a=p["angle"];c,b=math.cos(a),math.sin(a)
         key=asset["source"]
         if key in assets and assets[key]["path"]!=p["asset"]: key=p["asset"]
         assets.setdefault(key,dict(path=p["asset"]))
-        axes=grass_axes(t.ground,x,y,hit[0],a) if p["asset"] in SLOPE_ALIGNED_MESHES else [[c,b,0],[-b,c,0],[0,0,1]]
         items.append(dict(id=p["id"],mesh=key,section=int(s//200),layer=asset["group"].lower(),station_m=s,
-            offset_m=offset,road_clearance_m=clear,position=[x,y,hit[0]],axes=axes,scale=p["scale"]))
+            offset_m=offset,road_clearance_m=clear,position=[p["x"],p["y"],height],axes=axes,scale=p["scale"]))
     return dict(sc,assets=assets,instances=items,terrain_paint=terrain,far_away=doc.get('far_away'),
                 road_texture_width_m=doc.get('road_texture_width_m'))
 

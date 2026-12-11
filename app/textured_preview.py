@@ -39,8 +39,8 @@ def texture(path):
 def material_texture(path,depth=0):
     pk=Package(game().read("acr/Content/"+path[6:]+".uasset"))
     refs=[p for p in pk.imported_package_names() if p.startswith("/Game/") and
-          p.lower().endswith(("_b","_bc","_c","_basecolor","_albedo","_alb")) and not any(n in p.lower() for n in ("snow","placeholder"))]
-    refs.sort(key=lambda p:("foliage" not in p.lower(),path.split("/")[-2].lower() not in p.lower()))
+          p.lower().endswith(("_b","_bc","_c","_basecolor","_albedo","_alb","_color_png_tex")) and not any(n in p.lower() for n in ("snow","placeholder"))]
+    refs.sort(key=lambda p:(p.lower().endswith("_color_png_tex"),"foliage" not in p.lower(),path.split("/")[-2].lower() not in p.lower()))
     for p in refs:
         try:return texture(p)
         except ValueError:continue

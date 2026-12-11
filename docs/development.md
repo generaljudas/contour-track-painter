@@ -109,10 +109,18 @@ Run the packaged cook and install smoke both with a standard Steam layout that h
 
 Run `test_horizon` with `test_new_stage_cook`, `test_collaboration`, `test_imported_track` and `test_new_stage_install`. The Wales preset received a positive in-game appearance report on Gold Hill. See [preview verification](preview-0.2.md) for the scope of binary, visual and driving evidence.
 
-## Incremental LiDAR scenery deletions
+## Greece Style Fill
+
+The autofill samples the open LiDAR route and reads the bundled, versioned [statistical profile](../app/sample-data/greece-soft-fill/README.md). It generates editable placement records using the [Hafren survey and placement method](research-greece-fill.md), including the independent 22 m shifts that soften the 25 m transitions. The editor applies the result and Greece background in one undo step. Saving, cooking and installation use the existing draft workflow.
+
+The `greece_fill.*` API methods share one temporary job per running worker. Keep the API session open from start through paging and close. No workflow recovery file or game package is produced by this step.
+
+## Incremental LiDAR scenery edits
 
 For an already registered LiDAR installation, a saved painting that only deletes existing native placement IDs can reuse the installed build's frozen road, terrain, materials and unchanged scenery cells. The worker verifies the installed source, current route revision, ownership and archive hashes, clones the uncompressed painting archive, and hides the deleted IDs in their existing native cells. It checks the changed and unchanged package hashes and then prepares the ordinary reviewed install plan. A newer painting revision replaces the old painting trio; the road and unchanged scenery are not re-encoded.
 
-Additions, modified placements, changed settings and reordered IDs cannot use this path. Those edits use a full cook instead. Unsupported archives and missing or stale source records stop safely for investigation. An older experimental Greece research stage can use the new full recipe when its recognized ground and horizon settings match; other unknown build-helper notices still block incompatible changes rather than silently losing their custom content. An installer guard rechecks the registered parent at plan preparation and application. `test_incremental_paint` covers deletion and active-slot mapping, including a second partial deletion, and `test_new_stage_install` covers parent-staleness handling.
+For compatible installed stages, edits affecting up to 1,024 placement IDs can also add or change native scenery. The cook preserves existing group identities, hides retired slots and encodes the added or moved placements in new groups. It appends their streaming references and streams a complete replacement painting archive with byte-identical copies of untouched packages. Contour checks the installed parent again at plan preparation and application. Changed settings, terrain painting and incompatible parent builds use the ordinary cook. The recognized older Hafren Greece recipe can retain its verified ground and horizon for compatible scenery edits. Unknown custom recipes retain the existing protection against incompatible changes.
 
-The incremental path retains conservative native bounds and represents removed objects as zero-scale slots. Binary and isolated fixture checks do not establish game loading, rendering, collision or performance. Existing native paint archives are currently uncompressed and cloned for replacement, so this path avoids re-encoding but still copies and verifies the painting archive.
+Incremental builds still copy and verify the painting archive and prepare rollback files. They retain conservative bounds for retired slots. The native binary and isolated installer checks cover slot mapping, package retention, streaming references and stale parents. Driving checks are tracked separately.
+
+The full LiDAR cook caches mesh bounds for the duration of the worker. Larger paintings can distribute terrain sampling and placement transforms across up to four processes, based on the size of the painting, CPU count and available RAM. The worker consumes results in draft order. The build audit records the worker count and timings for placement calculation, scenery encoding, terrain and streaming work, and packaging.

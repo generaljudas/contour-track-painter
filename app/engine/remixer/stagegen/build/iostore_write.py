@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import struct
 import zlib
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 MAGIC = b"-==--==--==--==-"
@@ -74,7 +75,7 @@ def _dir_index(mount: str, files: list[tuple[str, int]]) -> bytes:
 def write_container(
     base_path: str,
     container_id: int,
-    chunks: list[ChunkIn],
+    chunks: Iterable[ChunkIn],
     pak_template: bytes,
     mount: str = "../../../",
     compression: str | None = None,
@@ -85,11 +86,17 @@ def write_container(
         raise ValueError(f"unsupported compression {compression}")
     offlen = []
     blocks = []  # (ucas_offset, compressed size, size, method)
+    chunk_ids = []
+    files = []
     compressed_chunks: set[int] = set()
     ucas_pos = 0
     uoff = 0
     with open(base_path + ".ucas", "wb") as ucas:
         for c in chunks:
+            assert len(c.chunk_id) == 12
+            if c.path:
+                files.append((c.path, len(chunk_ids)))
+            chunk_ids.append(c.chunk_id)
             offlen.append((uoff, len(c.data)))
             for p in range(0, max(len(c.data), 1), BLOCK):
                 piece = c.data[p : p + BLOCK]
@@ -113,14 +120,13 @@ def write_container(
                     ucas_pos += pad
             uoff += ((len(c.data) + BLOCK - 1) // BLOCK) * BLOCK or BLOCK
 
-    files = [(c.path, i) for i, c in enumerate(chunks) if c.path]
     dindex = _dir_index(mount, files)
 
     hdr = bytearray(144)
     hdr[0:16] = MAGIC
     hdr[16] = 8  # version
     struct.pack_into("<I", hdr, 20, 144)  # header size
-    struct.pack_into("<I", hdr, 24, len(chunks))
+    struct.pack_into("<I", hdr, 24, len(chunk_ids))
     struct.pack_into("<I", hdr, 28, len(blocks))
     struct.pack_into("<I", hdr, 32, 12)
     struct.pack_into("<I", hdr, 36, 1 if compression else 0)  # compression method count
@@ -135,9 +141,8 @@ def write_container(
     struct.pack_into("<I", hdr, 96, 0)
 
     out = bytearray(hdr)
-    for c in chunks:
-        assert len(c.chunk_id) == 12
-        out += c.chunk_id
+    for chunk_id in chunk_ids:
+        out += chunk_id
     for off, ln in offlen:
         out += off.to_bytes(5, "big") + ln.to_bytes(5, "big")
     for off, csize, size, method in blocks:
@@ -145,7 +150,7 @@ def write_container(
     if compression:
         out += {"zlib": b"Zlib", "gzip": b"Gzip"}[compression].ljust(32, b"\0")  # method names, 32 B each
     out += dindex
-    for i in range(len(chunks)):  # chunk metas: 20 B hash (zero), flags, padding
+    for i in range(len(chunk_ids)):  # chunk metas: 20 B hash (zero), flags, padding
         out += bytes(20) + bytes([1 if i in compressed_chunks else 0]) + bytes(3)  # 1 = Compressed
     with open(base_path + ".utoc", "wb") as f:
         f.write(out)

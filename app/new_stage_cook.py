@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from project import REMIX, game, scene_export, validate
+from project import REMIX, game, track as load_track
 from scene import fingerprint
 
 
@@ -196,66 +196,35 @@ def _appearance(raw, track, width):
     return changed, [check]
 
 
-def build(doc, directory, progress):
-    """Cook one frozen imported-stage draft locally; return an install audit."""
-    started = time.perf_counter()
-    track = validate(doc)
-    window = _inputs(doc, track)
-    fs = game()
-    directory = _safe_directory(directory, fs)
-    scene = scene_export(doc)
-    terrain_marks = scene.get('terrain_paint', [])
-    all_ids = {p['id'] for p in doc.get('added', [])} - {p['id'] for p in terrain_marks}
-    plants = list(scene['instances'])
-    if len(all_ids) != len(plants) or {p['id'] for p in plants} != all_ids:
-        raise ValueError('The frozen painting contains missing or duplicate instance IDs.')
-    if window:
-        plants = [p for p in plants if window['from_m'] <= p['station_m'] <= window['to_m']]
-    selected_ids = {p['id'] for p in plants}
-
-    cache, saved, reused = _base_world(track, fs, progress)
-    from stagegen.build import container_header as headers
-    from stagegen.build.cityhash import name_hash
-    from stagegen.build.iostore_write import ChunkIn, container_header_chunk_id, write_container
-    from stagegen.extract.iostore import Container
-    from stagegen.extract.zen import Package
-    from forest_streaming import asset_refs
-    from host import FORWARD
+def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0):
     from native_cook import compact_batches
-    from native_foliage import SOURCE, encode
-    greece = bool(doc.get('far_away'))
-    base = Container(str(cache/(saved['stem']+'.utoc')))
-    base_header = headers.parse(base.read_entry(base.chunk_index[container_header_chunk_id(base.container_id)]))
+    from native_foliage import encode
+    origin = np.asarray(fit['origin_ue_m'])
     main_path = 'acr/Content/Levels/'+track.level+'.umap'
-    prior = base.read(main_path)
-    origin = np.asarray(saved['native_world']['origin_ue_m'])
-    fit = dict(rotation=np.eye(3).tolist(), origin_ue_m=origin.tolist())
-    if (not np.allclose(np.asarray(track.fit['rotation']), np.eye(3), atol=1.e-12, rtol=0)
-            or not np.allclose(np.asarray(track.fit['origin_ue_m']), origin, atol=1.e-9, rtol=0)):
-        raise ValueError('The painting preview and cooked LiDAR world use different coordinates.')
     tiles = defaultdict(list)
     for plant in plants:
-        mesh = scene['assets'][plant['mesh']]['path']
+        mesh = assets[plant['mesh']]['path']
         world = np.asarray(plant['position']) + origin
         tiles[(mesh, *(math.floor(v/50) for v in world[:2]))].append(plant)
     batches = list(compact_batches(tiles, fit))
-    chunk_suffix, shaders = _shader_maps(fs, SOURCE)
-    records, outputs, encoded_ids = [], [], []
+    records, outputs = [], []
     for i, (mesh, batch) in enumerate(batches):
         if i % 25 == 0:
             progress(f'Encoding compact vegetation groups: {i+1} of {len(batches)}.')
         try:
-            raw, record = encode(batch, fit, track.level, i, mesh_path=mesh, greece=greece)
+            raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece)
         except (ValueError, KeyError, NotImplementedError) as exc:
             raise ValueError('Cannot build this asset: '+mesh+'. Your saved draft is safe. '+str(exc)) from exc
         record['mesh'] = mesh
         record['placement_ids'] = [p['id'] for p in batch]
         records.append(record)
-        encoded_ids.extend(record['placement_ids'])
-        outputs.append((main_path[:-5]+'/_Generated_/'+record['copy_id']+'.umap', raw, shaders, chunk_suffix))
-    if set(encoded_ids) != selected_ids or len(encoded_ids) != len(selected_ids):
-        raise ValueError('A painted native instance was lost or duplicated during grouping.')
-    progress('Updating only painting visibility and the selected road texture width.')
+        outputs.append((main_path[:-5]+'/_Generated_/'+record['copy_id']+'.umap', raw))
+    return records, outputs
+
+
+def stream_cells(prior, records, track):
+    from stagegen.extract.zen import Package
+    from forest_streaming import asset_refs
     if records:
         import goldhill_full_baked_package as spatial
         previous_level = spatial.LEVEL
@@ -279,6 +248,59 @@ def build(doc, directory, progress):
         path, world, _ = asset_refs(after, stream)
         if path != '/Game/Levels/'+track.level+'/_Generated_/'+record['copy_id'] or world != track.level:
             raise ValueError('A native foliage streaming reference does not resolve to its cell.')
+    return main
+
+
+def build(doc, directory, progress):
+    """Cook one frozen imported-stage draft locally; return an install audit."""
+    from placement_workers import export_for_cook
+
+    started = time.perf_counter()
+    track = load_track(doc["stage"])
+    window = _inputs(doc, track)
+    fs = game()
+    directory = _safe_directory(directory, fs)
+    scene, workers = export_for_cook(doc, progress)
+    timings = {'placements': round(time.perf_counter()-started, 2)}
+    terrain_marks = scene.get('terrain_paint', [])
+    all_ids = {p['id'] for p in doc.get('added', [])} - {p['id'] for p in terrain_marks}
+    plants = list(scene['instances'])
+    if len(all_ids) != len(plants) or {p['id'] for p in plants} != all_ids:
+        raise ValueError('The frozen painting contains missing or duplicate instance IDs.')
+    if window:
+        plants = [p for p in plants if window['from_m'] <= p['station_m'] <= window['to_m']]
+    selected_ids = {p['id'] for p in plants}
+
+    cache, saved, reused = _base_world(track, fs, progress)
+    from stagegen.build import container_header as headers
+    from stagegen.build.cityhash import name_hash
+    from stagegen.build.iostore_write import ChunkIn, container_header_chunk_id, write_container
+    from stagegen.extract.iostore import Container
+    from stagegen.extract.zen import Package
+    from host import FORWARD
+    from native_foliage import SOURCE
+    greece = bool(doc.get('far_away'))
+    base = Container(str(cache/(saved['stem']+'.utoc')))
+    base_header = headers.parse(base.read_entry(base.chunk_index[container_header_chunk_id(base.container_id)]))
+    main_path = 'acr/Content/Levels/'+track.level+'.umap'
+    prior = base.read(main_path)
+    origin = np.asarray(saved['native_world']['origin_ue_m'])
+    fit = dict(rotation=np.eye(3).tolist(), origin_ue_m=origin.tolist())
+    if (not np.allclose(np.asarray(track.fit['rotation']), np.eye(3), atol=1.e-12, rtol=0)
+            or not np.allclose(np.asarray(track.fit['origin_ue_m']), origin, atol=1.e-9, rtol=0)):
+        raise ValueError('The painting preview and cooked LiDAR world use different coordinates.')
+    chunk_suffix, shaders = _shader_maps(fs, SOURCE)
+    phase = time.perf_counter()
+    records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress)
+    timings['encode_cells'] = round(time.perf_counter()-phase, 2)
+    outputs = [(path, raw, shaders, chunk_suffix) for path, raw in cells]
+    encoded_ids = [pid for record in records for pid in record['placement_ids']]
+    if set(encoded_ids) != selected_ids or len(encoded_ids) != len(selected_ids):
+        raise ValueError('A painted native instance was lost or duplicated during grouping.')
+    phase = time.perf_counter()
+    progress('Updating painting visibility and the selected road texture width.')
+    main = stream_cells(prior, records, track)
+    after = Package(main)
     main_pid = headers.package_id(after.name)
     main_index = base.files[main_path]
     outputs.append((main_path, main, base_header.entries[main_pid].shader_maps, base.chunk_ids[main_index][8:]))
@@ -342,6 +364,8 @@ def build(doc, directory, progress):
     if missing:
         raise ValueError('The imported world has unresolved native painting dependencies: '+', '.join(sorted(missing)))
     chunks.append(ChunkIn(container_header_chunk_id(cid), headers.build(headers.ContainerHeader(cid, entries))))
+    timings['terrain_streaming_and_dependencies'] = round(time.perf_counter()-phase, 2)
+    phase = time.perf_counter()
     progress('Packaging the painting and checking binary readback and dependencies.')
     if any((directory/(stem+ext)).exists() for ext in EXTENSIONS):
         raise ValueError('The painting output trio already exists.')
@@ -352,6 +376,7 @@ def build(doc, directory, progress):
     _copy_base(cache, saved, directory)
     files = sorted(saved['file_hashes']) + [stem+ext for ext in EXTENSIONS]
     file_hashes = {**saved['file_hashes'], **{stem+ext: _filehash(directory/(stem+ext)) for ext in EXTENSIONS}}
+    timings['package_and_verify'] = round(time.perf_counter()-phase, 2)
     return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision,
                 project_sha256=fingerprint(doc), game_build=fs.build,
                 representation='lidar-world-native-hism', changes=len(doc.get('added', [])),
@@ -373,5 +398,6 @@ def build(doc, directory, progress):
                 sector_stations_m=saved['native_world']['sector_stations_m'],
                 road_appearance=width_checks, test_window=window, horizon=horizon_report,
                 painting_excluded_from_test=len(all_ids)-len(plants), menu_tables_changed=0,
+                build_timings=timings, placement_workers=workers, fence_orientation=1,
                 seconds=round(time.perf_counter()-started, 2),
                 verification='Binary road/physics/gameplay validation, exact native placements, cluster bounds, streaming links, dependency checks and archive readback passed. Original donor scenery is disabled. Appearance, loading, driving and FPS on this imported LiDAR road require an offline ACR test.')

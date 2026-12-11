@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from incremental_paint import _hide_slots, _write_uncompressed_chunk, deletion_plan, try_build
+from incremental_paint import _hide_slots, _write_uncompressed_chunk, deletion_plan, edit_plan, try_build
 
 
 class IncrementalPaintTests(unittest.TestCase):
@@ -48,6 +48,24 @@ class IncrementalPaintTests(unittest.TestCase):
         self.assertTrue(np.array_equal(twice[0], matrix[0]))
         with self.assertRaises(ValueError):
             _hide_slots(once, ['a', 'c'], ['c'], 1)
+
+    def test_small_edit_retires_moved_and_deleted_slots_only(self):
+        moved = {**self.old['added'][1], 'x': 9}
+        added = {'id':'d', 'asset':'/Game/SM_Tree', 'x': 7}
+        snapshot = {**self.old, 'added':[self.old['added'][0], moved, added]}
+        assets = {p['asset']:{'group':'Grass'} for p in self.old['added']}
+        with patch('project.catalog', return_value=assets):
+            self.assertEqual(edit_plan(self.old, snapshot, self.records),
+                             ({'one':['b'], 'two':['c']}, [moved, added]))
+            self.assertEqual(edit_plan(self.old, {**self.old, 'added':self.old['added']+[added]}, self.records),
+                             ({}, [added]))
+            with self.assertRaises(ValueError):
+                edit_plan(self.old, {**snapshot, 'road_texture_width_m': 10}, self.records)
+            with self.assertRaises(ValueError):
+                edit_plan(self.old, snapshot, self.records[:1])
+            assets[added['asset']]['group'] = 'Terrain'
+            with self.assertRaises(ValueError):
+                edit_plan(self.old, snapshot, self.records)
 
     def test_chunk_patcher_rejects_spill_and_negative_offsets(self):
         import io

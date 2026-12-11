@@ -6,7 +6,7 @@
 
 **In a future release, you’ll be able to paint ANY LiDAR track.** Bring your own survey, choose a road and paint it in the desktop editor. [LiDAR roadmap](docs/roadmap.md#future-goal-full-lidar-file-support)
 
-**Public Windows preview 0.2.0-preview.31.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.31/Contour-0.2.0-preview.31-windows.zip) · [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.31)
+**Public Windows preview 0.2.0-preview.32.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.32/Contour-0.2.0-preview.32-windows.zip) · [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.32)
 
 First-run setup finds your Steam installation and asks where to keep projects and builds. Contour offers Microsoft’s download if the required WebView2 Runtime is missing. [Setup and first track](docs/getting-started.md)
 
@@ -20,7 +20,7 @@ Preview 31 builds the Greece-style ground, pebble materials and distant terrain 
 
 1. Open **New Track** and choose a starter under **Ready-to-paint rally tracks**. The road is already marked. Choose **Testing Area** to open the short Practice Area.
 2. Pick an asset in the library and paint scenery or terrain materials in **Plan**. Use WASD, pan and zoom to move along the road. **Driver view** gives a road-level schematic.
-3. **Save** or Ctrl+S updates the named **Current draft**. **Save As…** or Ctrl+Shift+S creates another. The **LiDAR route** selector takes you back to the surveyed road, and **Drafts** opens or manages its individual paintings.
+3. **Save** or Ctrl+S updates the named **Current draft**. **Save As…** or Ctrl+Shift+S creates another. **Drafts** lists saved paintings across your routes; choose one to open it directly.
 4. Open **Build & Install**, build your saved draft, review the files and install with ACR closed. Install again after building another revision to update that route's stage.
 5. Drive in local Free Practice through ACR's Wales menu, or select the installed stage and a car in the separate Quick Drive app. [ACR Quick Drive](https://github.com/generaljudas/acr-quick-drive)
 
@@ -31,6 +31,10 @@ Quick Drive is optional. Its **Installed stages...** manager can uninstall and r
 Contributors start from one shared LiDAR track and export separate `.contour.json` drafts. In **Share & Combine**, choose the draft whose scenery and track settings you want to keep as the **target**. The **source** adds placements missing from the target. If both contain the same shrub with different edits, the target’s shrub wins automatically. Review the counts once and click **Blend into target & save**. [Team workflow](docs/collaboration.md)
 
 This is file-based collaboration. Live editing, multiplayer and online leaderboards are future work.
+
+## Autofill
+
+On a full LiDAR route, choose **Greece Style Fill** under **Autofill** and click **Apply fill**. The fill uses the Hafren research recipe to paint foliage across the surveyed ground and select the Greece landscape. You can adjust the result with the normal painting tools. Save your draft before building. [Hafren survey, placement and softening method](docs/research-greece-fill.md)
 
 ## 360° backgrounds
 

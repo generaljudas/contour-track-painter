@@ -2,8 +2,8 @@ const $=id=>document.getElementById(id);
 const sizes=n=>n<1e6?(n/1000).toFixed(1)+' KB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
 const active=j=>j&&['queued','building','installing'].includes(j.status);
 export class WorkflowUI {
- constructor({rpc,checkpoint,restore,current,note,guide}){
-  Object.assign(this,{rpc,checkpoint,restore,current,note,guide,pollToken:0,job:null});
+ constructor({rpc,checkpoint,restore,openStage,current,note,guide}){
+  Object.assign(this,{rpc,checkpoint,restore,openStage,current,note,guide,pollToken:0,job:null});
   $('saveDraft').onclick=()=>this.saveCurrent().catch(e=>this.fail(e));
   $('saveAs').onclick=()=>this.openSaveAs();
   $('drafts').onclick=()=>this.openDrafts();
@@ -92,28 +92,31 @@ export class WorkflowUI {
  }
  async draftList(){
   const key=this.current().doc?.stage;if(!key)return;
-  const [rows,deleted]=await Promise.all([this.rpc('draft.list',{stage:key}),this.rpc('draft.trashed',{stage:key})]);if(key!==this.current().doc?.stage)return;
+  const stages=await this.rpc('stage.list',{});
+  const [lists,deleted]=await Promise.all([Promise.all(stages.map(s=>this.rpc('draft.list',{stage:s.id,limit:200}).then(rows=>rows.map(row=>({...row,route:s.name}))))),this.rpc('draft.trashed',{stage:key})]);if(key!==this.current().doc?.stage)return;
+  const rows=lists.flat().sort((a,b)=>b.created_at.localeCompare(a.created_at));
   const frag=document.createDocumentFragment();
   for(const row of rows){
    const item=document.createElement('article'),copy=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small'),open=document.createElement('button'),rename=document.createElement('button'),remove=document.createElement('button'),overwrite=document.createElement('button');
    item.className='draft-card';name.textContent=row.name;
-   meta.textContent=new Date(row.created_at).toLocaleString()+' · '+row.painted.toLocaleString()+' painted · '+row.removed+' removed';
+   meta.textContent=row.route+' · '+new Date(row.created_at).toLocaleString()+' · '+row.painted.toLocaleString()+' painted · '+row.removed+' removed';
    copy.append(name,meta);open.textContent='Open draft';
    open.onclick=async()=>{open.disabled=true;try{
+    if(row.stage!==this.current().doc?.stage){if(!await this.openStage(row.stage))return;}
     const result=await this.restore(row.id);this.lastDraft=result.draft;this.rememberDraft();this.render();
     $('draftDialog').close();this.note('Opened '+row.name+'. Your previous painting is saved as a recovery draft.');
    }catch(e){this.fail(e);}finally{open.disabled=false;}};
    rename.textContent='Rename';
    rename.onclick=async()=>{const value=prompt('Draft name',row.name);if(value===null)return;rename.disabled=true;try{
-    await this.rpc('draft.rename',{stage:key,id:row.id,name:value});if(this.lastDraft?.id===row.id)this.lastDraft.name=value;await this.draftList();this.render();this.note('Draft renamed.');
+    await this.rpc('draft.rename',{stage:row.stage,id:row.id,name:value});if(this.lastDraft?.stage===row.stage&&this.lastDraft?.id===row.id)this.lastDraft.name=value;await this.draftList();this.render();this.note('Draft renamed.');
    }catch(e){this.fail(e);}finally{rename.disabled=false;}};
    remove.textContent='Delete';remove.onclick=async()=>{if(!confirm('Move “'+row.name+'” to Deleted drafts? Your current painting and installed track will not change.'))return;remove.disabled=true;try{
-    await this.rpc('draft.trash',{stage:key,id:row.id});if(this.lastDraft?.id===row.id){this.lastDraft=null;try{localStorage.removeItem('contour.currentDraft.'+key);}catch{}}await this.draftList();this.render();this.note('Draft moved to Deleted drafts.');
+    await this.rpc('draft.trash',{stage:row.stage,id:row.id});if(this.lastDraft?.stage===row.stage&&this.lastDraft?.id===row.id){this.lastDraft=null;try{localStorage.removeItem('contour.currentDraft.'+row.stage);}catch{}}await this.draftList();this.render();this.note('Draft moved to Deleted drafts.');
    }catch(e){this.fail(e);}finally{remove.disabled=false;}};
-   overwrite.textContent='Overwrite';overwrite.onclick=async()=>{if(!confirm('Overwrite “'+row.name+'” with the painting currently on screen? Its previous version will be recoverable in Deleted drafts.'))return;overwrite.disabled=true;try{await this.updateDraft(row);}catch(e){this.fail(e);}finally{overwrite.disabled=false;}};
+   overwrite.textContent='Overwrite';overwrite.hidden=row.stage!==key;overwrite.onclick=async()=>{if(!confirm('Overwrite “'+row.name+'” with the painting currently on screen? Its previous version will be recoverable in Deleted drafts.'))return;overwrite.disabled=true;try{await this.updateDraft(row);}catch(e){this.fail(e);}finally{overwrite.disabled=false;}};
    item.append(copy,rename,open,overwrite,remove);frag.append(item);
   }
-  if(!rows.length){const p=document.createElement('p');p.textContent='No named drafts for this LiDAR route yet. Choose Save As to name your painting.';frag.append(p);}
+  if(!rows.length){const p=document.createElement('p');p.textContent='No saved drafts yet. Choose Save As to name your painting.';frag.append(p);}
   $('draftList').replaceChildren(frag);
   const trash=document.createDocumentFragment();
   for(const row of deleted){const item=document.createElement('article'),copy=document.createElement('div'),name=document.createElement('strong'),restore=document.createElement('button');
@@ -181,7 +184,7 @@ export class WorkflowUI {
   $('updateDraft').disabled=!!this.saving;
   for(const id of ['saveDraft','saveAs','saveAsDraft','saveNamedDraft'])$(id).disabled=!!this.saving||!doc;
   $('saveDraft').title=editingDraft?'Update “'+editingDraft.name+'” (Ctrl+S)':'Name your first draft (Ctrl+S)';
-  const previousGround=doc?.stage.startsWith('lidar-')&&job&&['ready','installed'].includes(job.status)&&!['wales-fresh-v2','greece-gravel-v1'].includes(job.ground_style);
+  const previousGround=doc?.stage.startsWith('lidar-')&&job&&['ready','installed'].includes(job.status)&&!job.incremental_paint&&!['wales-fresh-v2','greece-gravel-v1'].includes(job.ground_style);
   const matches=!!job&&!previousGround&&!pending&&!!revision&&job.revision===revision;
   $('buildInfo').textContent=doc?(editingDraft?'Current draft: '+editingDraft.name+(pending?' · Unsaved changes':''):'Current painting: unnamed draft · Save As will name it before building.') :'';
   $('runBuild').disabled=!!busy||!!this.startingBuild||!!this.saving||!doc||(!doc.stage.startsWith('lidar-')&&!doc.added.length&&!doc.removed.length&&!doc.far_away&&doc.road_texture_width_m==null);

@@ -117,6 +117,10 @@ def restore(stage,identity,expected):
         old=current(stage)
         if fingerprint(old)!=expected:raise ValueError('REVISION_CONFLICT: painting changed before opening the draft.')
         recovery=_checkpoint(old,'Recovery before opening '+entry['name'])
+        recovery_path=path(stage,recovery['id'])
+        archive=folder(stage)/'.trash'/recovery_path.name
+        archive.parent.mkdir(parents=True,exist_ok=True)
+        os.replace(recovery_path,archive)
         if file.exists():write_atomic(file.with_suffix('.previous.json'),file.read_bytes())
         write_atomic(file,packed(entry['project']))
     return dict(project=entry['project'],revision=entry['revision'],draft={k:v for k,v in entry.items() if k!='project'},recovery=recovery)

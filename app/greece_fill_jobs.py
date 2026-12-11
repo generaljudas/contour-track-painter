@@ -1,0 +1,104 @@
+"""Prepare Greece foliage off the editor thread and return it in bounded pages."""
+import threading
+import uuid
+
+PAGE_SIZE = 16_000
+_lock = threading.Lock()
+_job = None
+
+
+def start(stage, revision):
+    from imported_track import is_imported
+    from project import track
+
+    if not isinstance(stage, str) or not is_imported(stage):
+        raise ValueError('Greece Style Fill requires a full LiDAR track.')
+    route = track(stage)
+    if route.info.get('test_window'):
+        raise ValueError('Greece Style Fill requires a full LiDAR track.')
+    if revision != route.revision:
+        raise ValueError('REVISION_CONFLICT: reopen the track before generating foliage.')
+
+    global _job
+    with _lock:
+        if _job and _job['status'] == 'running':
+            raise ValueError('Greece Style Fill is already running. Wait for it to finish.')
+        job = dict(id=uuid.uuid4().hex, stage=stage, revision=revision, status='running',
+                   message='Preparing Greece Style Fill…', abandoned=False)
+        _job = job
+        worker = threading.Thread(target=_generate, args=(route, job), daemon=True)
+        try:
+            worker.start()
+        except RuntimeError:
+            _job = None
+            raise
+        return _state(job)
+
+
+class _Abandoned(Exception):
+    pass
+
+
+def _generate(route, job):
+    def progress(message):
+        with _lock:
+            if job['abandoned']:
+                raise _Abandoned
+            job['message'] = message
+
+    try:
+        from greece_soft_fill import generate
+        result = generate(route, progress=progress)
+        placements = result['placements']
+        update = dict(status='ready', message='Greece Style Fill is ready.', placements=placements,
+                      total=len(placements), summary=result['stats'])
+    except _Abandoned:
+        update = None
+    except Exception as exc:
+        update = dict(status='error', message=str(exc) or type(exc).__name__)
+    global _job
+    with _lock:
+        if job['abandoned']:
+            _job = None
+        elif update is not None:
+            job.update(update)
+
+
+def _find(identity):
+    if _job is None or _job['id'] != identity or _job['abandoned']:
+        raise ValueError('This Greece Style Fill session has ended. Start it again.')
+    return _job
+
+
+def _state(job):
+    return {key: value for key, value in job.items() if key not in ('placements', 'abandoned')}
+
+
+def status(identity):
+    with _lock:
+        return _state(_find(identity))
+
+
+def page(identity, offset):
+    with _lock:
+        job = _find(identity)
+        if job['status'] != 'ready':
+            raise ValueError('Greece Style Fill is still preparing placements.')
+        total = job['total']
+        if type(offset) is not int or not 0 <= offset <= total:
+            raise ValueError('Invalid placement offset.')
+        end = min(offset + PAGE_SIZE, total)
+        return dict(placements=job['placements'][offset:end], total=total,
+                    next_offset=end if end < total else None)
+
+
+def close(identity):
+    global _job
+    with _lock:
+        # An editor navigation and the completed request may both close the job.
+        if _job and _job['id'] == identity:
+            if _job['status'] == 'running':
+                _job['abandoned'] = True
+            else:
+                _job = None
+    return {'closed': True}
