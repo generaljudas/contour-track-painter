@@ -6,7 +6,7 @@
 
 **In a future release, you’ll be able to paint ANY LiDAR track.** Bring your own survey, choose a road and paint it in the desktop editor. [LiDAR roadmap](docs/roadmap.md#future-goal-full-lidar-file-support)
 
-**Public Windows preview 0.2.0-preview.30.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.30/Contour-0.2.0-preview.30-windows.zip) · [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.30)
+**Public Windows preview 0.2.0-preview.31.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.31/Contour-0.2.0-preview.31-windows.zip) · [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.31)
 
 First-run setup finds your Steam installation and asks where to keep projects and builds. Contour offers Microsoft’s download if the required WebView2 Runtime is missing. [Setup and first track](docs/getting-started.md)
 
@@ -14,7 +14,7 @@ Already using Contour? Save and close it, extract the new ZIP into a separate fo
 
 Preview 29 fixes dark rendering for seven tested grass assets, aligns three wide grass variants with the local ground slope, and adds tested/untested and fine-detail asset filters. Existing drafts are preserved; rebuild and install a stage to apply these changes. [Preview validation and limits](docs/preview-0.2.md)
 
-Preview 30 removes the previous fixed 100,000-placement and 64 MiB sharing limits and introduces an experimental faster path for deleting placements from eligible installed LiDAR stages. Large projects can still require substantial memory and time; no universal capacity is guaranteed. The experimental Greece research painting uses special ground and background cooking that an ordinary rebuild does not reproduce. [Greece fill research](docs/research-greece-fill.md)
+Preview 31 builds the Greece-style ground, pebble materials and distant terrain used for the Hafren research stage directly from the shared painting. The latest distant-terrain treatment still needs an in-game assessment. Large projects can require substantial memory and time; no universal capacity is guaranteed. [Greece fill research](docs/research-greece-fill.md)
 
 ## Your first track
 
@@ -34,9 +34,9 @@ This is file-based collaboration. Live editing, multiplayer and online leaderboa
 
 ## 360° backgrounds
 
-The inspector's **360° background** offers **Wales · rolling hills**, **Elatia · dry mountains** and **Loutraki · rugged mountains**. Contour fits distant land around the entire LiDAR track and joins it to the survey edge. New tracks start with Wales hills. Saved drafts keep the chosen setting. Select **No added background** to remove it on the next build.
+The inspector's **360° background** offers **Greece · dry mountains** or **No added background**. Contour fits the landscape around the entire LiDAR track and joins it to the survey edge. New tracks start with the Greece landscape. Older saved Wales and Loutraki selections remain readable and use Greece on the next build; saved project files are not changed automatically.
 
-Use **Save**, then **Build & Install** to view it in ACR. The background uses shapes and materials from your own game installation. It is visual scenery without collision and appears in the cooked stage. A tester visually accepted the Wales surround on Gold Hill. Elatia and Loutraki appearance, longer-route transitions and performance still need driving tests.
+Use **Save**, then **Build & Install** to view it in ACR. The background and Greece ground use resources from your own game installation. The distant scenery is visual-only and has no collision. The latest smoothing and performance on other routes still need driving checks.
 
 ## Current limits
 
@@ -45,7 +45,7 @@ Use **Save**, then **Build & Install** to view it in ACR. The background uses sh
 - New routes start with **Road texture width** set to **5.5 m of extra visible gravel per side**. You can change or turn off the extension in the inspector. The survey sets the physical driving width.
 - The five Welsh starter roads range from 5.36 km to 12.77 km and include their prepared routes. Full driving assessment remains open. [Starter survey and road credits](app/sample-data/starter-roads/README.md)
 - The included Gold Hill Road sample uses approximately 110 m of paintable road. A tester said it looked good and loaded quickly. The short sample still builds a roughly 273 MB donor world. [Sample data and credits](app/sample-data/README.md)
-- Imported tracks use Wales gameplay, an Elatia gravel road and automatically blended Wales ground outside the road. The asset library offers **This ecosystem** for assets referenced by the Wales stage plus two previously tested plants, and **All installed** for the wider catalog. Additional meshes and materials require in-game checks. Snow and other environment presets remain future work.
+- Imported tracks use Wales gameplay and an Elatia gravel road. Selecting the Greece 360° background also applies Greece-style ground and pebble materials. With no background, the standard Wales ground remains. The asset library offers **This ecosystem** and **All installed** for the wider catalog. Additional meshes and materials require in-game checks. Snow and other environment presets remain future work.
 - Independent Windows setup and full-route driving checks are still open. [Preview validation](docs/preview-0.2.md)
 
 ## How it works

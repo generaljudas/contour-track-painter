@@ -59,10 +59,11 @@ def duplicate_cells(
     same_package=True streams the source cell's package (no copy needed)."""
     pk = Package(main)
     n0 = len(pk.exports)
+    source_cells = {src: _find(pk, src) for src, _ in copies}
     adds, extra = [], []
     new_refs = {}  # source cell export -> new cell export
     for k, (src, new) in enumerate(copies):
-        s, c, dd = _find(pk, src)
+        s, c, dd = source_cells[src]
         ns, nc, nd = n0 + 3 * k, n0 + 3 * k + 1, n0 + 3 * k + 2
         old_pkg, new_pkg = f"{level_path}/_Generated_/{src}", f"{level_path}/_Generated_/{new}"
         extra += [new_pkg, new]
@@ -83,13 +84,16 @@ def duplicate_cells(
     d = append_exports(main, adds, extra, refs)
     pk = Package(d)
     names = pk.names
+    name_index = {}
+    for i, value in enumerate(names):
+        name_index.setdefault(value, i)
     payloads = {}
     for k, (src, new) in enumerate(copies):
         ns, nc = n0 + 3 * k, n0 + 3 * k + 1
         old_pkg, new_pkg = adds[3 * k].meta
         # streaming object: cell package name (FName references by index)
         b = bytearray(pk.export_bytes(pk.exports[ns]))
-        oi, ni = names.index(old_pkg), names.index(new_pkg)
+        oi, ni = name_index[old_pkg], name_index[new_pkg]
         hits = 0
         for q in range(0, len(b) - 7):
             if struct.unpack_from("<ii", b, q) == (oi, 0):
@@ -102,7 +106,7 @@ def duplicate_cells(
         # cell: [0] streaming object ref, [2] bool, ([3] data layers), [9] CellGuid,
         # [11] RuntimeCellData ref, then 4 native bytes
         s_old, _ = adds[3 * k + 1].meta
-        d_old = _find(Package(main), src)[2]
+        d_old = source_cells[src][2]
         b = bytearray(pk.export_bytes(pk.exports[nc]))
         if struct.unpack_from("<i", b, 8)[0] != s_old + 1 or struct.unpack_from("<i", b, len(b) - 8)[0] != d_old + 1:
             raise ValueError(f"cell {src}: layout not understood")

@@ -304,7 +304,10 @@ def try_build(current, directory, progress=lambda _: None):
     try:
         deletion_plan(previous, current, audit.get('records', []))
     except ValueError as exc:
-        if audit.get('experimental_notice'):
+        supported_research = ((audit.get('ground_style') or {}).get('style') == 'experimental-greece-gravel'
+                              and (audit.get('horizon') or {}).get('experimental_mapping') == '96 m repeating planar Greek gravel'
+                              and (current.get('far_away') or {}).get('preset') == 'elatia_360')
+        if audit.get('experimental_notice') and not supported_research:
             raise ValueError('This experimental stage requires its original build helper for changes beyond deletion-only edits. Your draft is safe.') from exc
         return None
     mods = validate_root(game().paks / '~mods')

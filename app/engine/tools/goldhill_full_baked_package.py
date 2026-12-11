@@ -52,17 +52,29 @@ def spatial_main(data,records):
     loading_range=struct.unpack_from('<f',old,range_offset)[0]
     original_mappings=dict(levels[0].mapping)
     changes={}
+    export_by_name={}
+    children_by_outer={}
+    for idx, entry in enumerate(pk.exports):
+        export_by_name.setdefault(entry.name, []).append(idx)
+        if entry.name.startswith('WorldPartitionRuntimeCellDataSpatialHash_'):
+            children_by_outer.setdefault(entry.outer, []).append(idx)
+    new_refs={x+1 for rec in records for x in export_by_name.get(rec['copy_id'], [])}
+    if len(new_refs)!=len(records):raise ValueError('Duplicate or missing generated cell identities')
+    for level in levels:
+        for group in level.layer_cells:
+            seen=set(); kept=[]
+            for ref in group:
+                if ref in new_refs and ref not in seen:seen.add(ref)
+                else:kept.append(ref)
+            group[:]=kept
+    mapping=dict(levels[0].mapping)
     for rec in records:
-        cell,=[i for i,e in enumerate(pk.exports) if e.name==rec['copy_id']]
-        meta,=[i for i,e in enumerate(pk.exports) if e.outer==cell and e.name.startswith('WorldPartitionRuntimeCellDataSpatialHash_')]
+        cell,=export_by_name.get(rec['copy_id'], [])
+        meta,=children_by_outer.get(cell, [])
         lo,hi=rec['bounds_cm']
         x,y=(lo[0]+hi[0])/2,(lo[1]+hi[1])/2
         key=grid_coordinate(x,y)
         ref=cell+1
-        for level in levels:
-            for group in level.layer_cells:
-                if ref in group:group.remove(ref)
-        mapping=dict(levels[0].mapping)
         if key not in mapping:
             mapping[key]=len(levels[0].layer_cells)
             levels[0].layer_cells.append([])
@@ -86,9 +98,13 @@ def spatial_main(data,records):
     result=rewrite_package(pk,changes)
     check=Package(result)
     verified,_,_,_=read_grid(check.export_bytes(check.exports[grid]))
+    memberships={}
+    for n,l in enumerate(verified):
+        for k,j in l.mapping:
+            for ref in set(l.layer_cells[j]):memberships.setdefault(ref, []).append((n,k))
     for rec in records:
-        ref=next(i for i,e in enumerate(check.exports) if e.name==rec['copy_id'])+1
-        places=[(n,k) for n,l in enumerate(verified) for k,j in l.mapping if ref in l.layer_cells[j]]
+        ref,=export_by_name.get(rec['copy_id'], [])
+        places=memberships.get(ref+1, [])
         if places!=[(0,rec['grid_coordinate'])]:raise ValueError('Cell grid readback failed')
     if any(dict(verified[0].mapping).get(k)!=v for k,v in original_mappings.items()):
         raise ValueError('Stock level-zero mappings changed')

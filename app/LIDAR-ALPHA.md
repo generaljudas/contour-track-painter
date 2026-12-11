@@ -17,7 +17,7 @@ The first importer accepts north-up, single-band, projected-metre ground-elevati
 
 Full marked routes require at least 80 measured metres. Quick tests require 98.288 horizontal metres: 40 m approach, 18.288 m paint area and 40 m runoff. Station limits are mapped to actual 3D road distance on slopes. The current terrain corridor extends approximately 16 m to either side of the centreline. It does not import an entire regional terrain tile as a surrounding world.
 
-The asset library includes the installed mesh and ground-material catalog. **This ecosystem** filters it to assets referenced by the Wales world and cells plus the two previously tested plants. Additional assets and terrain strokes can be built and need in-game validation. Static placements are primarily visual. The **360° background** selector offers Wales hills, Elatia mountains and Loutraki mountains. Road texture extension remains available as a visual width setting.
+The asset library includes the installed mesh and ground-material catalog. **This ecosystem** filters it to assets referenced by the Wales world and cells plus the two previously tested plants. Additional assets and terrain strokes can be built and need in-game validation. Static placements are primarily visual. The **360° background** selector offers Greece dry mountains or no surround. Road texture extension remains available as a visual width setting.
 
 ## Why Wales, and why one ground style?
 

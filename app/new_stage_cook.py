@@ -223,6 +223,7 @@ def build(doc, directory, progress):
     from host import FORWARD
     from native_cook import compact_batches
     from native_foliage import SOURCE, encode
+    greece = bool(doc.get('far_away'))
     base = Container(str(cache/(saved['stem']+'.utoc')))
     base_header = headers.parse(base.read_entry(base.chunk_index[container_header_chunk_id(base.container_id)]))
     main_path = 'acr/Content/Levels/'+track.level+'.umap'
@@ -244,7 +245,7 @@ def build(doc, directory, progress):
         if i % 25 == 0:
             progress(f'Encoding compact vegetation groups: {i+1} of {len(batches)}.')
         try:
-            raw, record = encode(batch, fit, track.level, i, mesh_path=mesh)
+            raw, record = encode(batch, fit, track.level, i, mesh_path=mesh, greece=greece)
         except (ValueError, KeyError, NotImplementedError) as exc:
             raise ValueError('Cannot build this asset: '+mesh+'. Your saved draft is safe. '+str(exc)) from exc
         record['mesh'] = mesh
@@ -270,8 +271,11 @@ def build(doc, directory, progress):
         if (not export.name.startswith('WorldPartitionRuntimeSpatialHash_')
                 and before.export_bytes(export) != after.export_bytes(after.exports[i])):
             raise ValueError('Painting changed a protected existing world export: '+export.name)
+    streams = {}
+    for entry in after.exports:
+        streams.setdefault(entry.name, []).append(entry)
     for record in records:
-        stream, = [e for e in after.exports if e.name == 'WorldPartitionLevelStreaming_'+record['copy_id']]
+        stream, = streams.get('WorldPartitionLevelStreaming_'+record['copy_id'], [])
         path, world, _ = asset_refs(after, stream)
         if path != '/Game/Levels/'+track.level+'/_Generated_/'+record['copy_id'] or world != track.level:
             raise ValueError('A native foliage streaming reference does not resolve to its cell.')
@@ -282,7 +286,7 @@ def build(doc, directory, progress):
     terrain_faces = 0
     from wales_ground import apply as apply_ground
     forward_path = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
-    forward, ground_art, ground_report = apply_ground(base.read(forward_path), fs, track, progress)
+    forward, ground_art, ground_report = apply_ground(base.read(forward_path), fs, track, progress, greece=greece)
     if doc.get('road_texture_width_m') is not None:
         forward, width_checks = _appearance(forward, track, doc['road_texture_width_m'])
     if terrain_marks:
@@ -292,7 +296,9 @@ def build(doc, directory, progress):
                                                   ground_sections=ground_sections)
         width_checks.append({'painted_terrain_faces':terrain_faces})
     from horizon import apply as apply_horizon
-    forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress)
+    forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress,
+                                             ground_material=ground_report['material'] if greece else None,
+                                             ground_art=ground_art if greece else None)
     pid = headers.package_id(Package(forward).name)
     index = base.files[forward_path]
     outputs.append((forward_path, forward, base_header.entries[pid].shader_maps, base.chunk_ids[index][8:]))

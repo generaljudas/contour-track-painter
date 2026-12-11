@@ -56,8 +56,8 @@ The intended workflow is **bring a scan → choose and review a road → paint �
 
 ## 360-degree background preview
 
-- [x] Add a single preset selector for LiDAR tracks, with automatic Wales hills on new projects, Elatia and Loutraki alternatives, manual saving and an opt-out.
-- [x] Reuse installed ACR relief/UVs/materials locally; close the surround and join its inner rim to the survey without changing existing road, terrain, collision or gameplay.
+- [x] Offer Greece dry mountains as the single 360° landscape for LiDAR tracks, with manual saving and an opt-out. Previously saved Wales/Loutraki IDs remain readable and build Greece.
+- [x] Reuse installed ACR Greece relief and textures locally; close the surround and join its inner rim to the survey without changing existing road, terrain, collision or gameplay.
 - [x] Check three stock materials, 360-degree boundary topology, native archive readback, sharing conflicts and geometry on the short sample plus three longer saved routes.
 - [x] Obtain in-game visual acceptance for Wales hills on the short Gold Hill sample: the tester reported that the 360-degree background looked good and was a success.
-- [ ] Assess Elatia/Loutraki in ACR, longer-route transitions, streaming and measured frame times before generalizing the Gold Hill visual result.
+- [ ] Assess the latest Greece distant smoothing, longer-route transitions, streaming and measured frame times in ACR.

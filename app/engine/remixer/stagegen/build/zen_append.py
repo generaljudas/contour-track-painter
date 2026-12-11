@@ -56,8 +56,12 @@ def append_exports(
     created right after the last create of an existing export they depend on."""
     pk = Package(d)
     names = list(pk.names)
+    name_index = {}
+    for i, value in enumerate(names):
+        name_index.setdefault(value, i)
     for n in list(extra_names) + [needed_names(a.name) for a in adds]:
-        if n not in names:
+        if n not in name_index:
+            name_index[n] = len(names)
             names.append(n)
     if names != pk.names:
         d = rewrite_package(pk, {}, names)
@@ -105,7 +109,11 @@ def append_exports(
     for j, a in enumerate(adds):
         q = pk.export_map_off + EXPORT_SIZE * a.template
         ent = bytearray(d[q : q + EXPORT_SIZE])
-        ni, nn = _fname(names, a.name)
+        head, _, tail = a.name.rpartition('_')
+        if head and tail.isdigit() and (tail == '0' or not tail.startswith('0')):
+            ni, nn = name_index[head], int(tail)+1
+        else:
+            ni, nn = name_index[a.name], 0
         struct.pack_into("<QQII", ent, 0, len(body), len(a.payload), ni, nn)
         if a.outer is not None:
             struct.pack_into("<Q", ent, 24, a.outer)

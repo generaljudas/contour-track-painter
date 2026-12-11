@@ -1,6 +1,10 @@
 # Contour 0.2 tester preview
 
-**[Download the public Windows preview 0.2.0-preview.30](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.30).** The earlier fixed placement and sharing-file caps are removed; resource limits still apply. Eligible deletion-only updates can reuse an installed LiDAR painting, an experimental path not yet independently driven. The Greece research painting's special ground and distant scenery are not reproduced by ordinary Contour builds. [Greece fill research](research-greece-fill.md) · [Setup and recovery](getting-started.md)
+**[Download the public Windows preview 0.2.0-preview.31](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.31).** Contour now builds the Greece research ground, pebble materials and distant landscape from its shared painting. Greece is the only offered 360° landscape; old background selections are accepted and rebuilt as Greece. The latest distant-terrain treatment and independently built shared stage still need driving checks. [Greece fill research](research-greece-fill.md) · [Setup and recovery](getting-started.md)
+
+## Preview 30
+
+The earlier fixed placement and sharing-file caps are removed; resource limits still apply. Eligible deletion-only updates can reuse an installed LiDAR painting, an experimental path not yet independently driven.
 
 ## Preview 29
 

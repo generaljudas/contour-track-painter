@@ -52,6 +52,12 @@ GRASS_MATERIALS = {
         ('/Game/Foliage/GroundCover/Ribwort/MI_Ribwort', '/Game/Foliage/GroundCover/Ribwort/MI_Ribwort_Var01'),
 }
 
+GREECE_PEBBLE_MATERIALS = {
+    '/Game/Props/Rocks/SM_PebblesMerge_00': ('/Game/Props/Rocks/MI_GreLouGravelScatter', '/Game/Props/Rocks/MI_GreElaGravelScatter'),
+    '/Game/Props/Rocks/SM_PebblesMerge_01': ('/Game/Props/Rocks/MI_GreLouGravelScatter', '/Game/Props/Rocks/MI_GreLouGravelScatter_dark'),
+    '/Game/Props/Rocks/SM_PebblesMerge_02': ('/Game/Props/Rocks/MI_GreLouGravelScatter', '/Game/Props/Rocks/MI_GreElaGravelScatter'),
+}
+
 
 def _material_component_payload(body, mesh_ref, material_ref):
     """Add one OverrideMaterials entry to the checked stock HISM layout."""
@@ -70,8 +76,8 @@ def _material_component_payload(body, mesh_ref, material_ref):
             +struct.pack('<ii',1,material_ref)+body[offset+4:])
 
 
-def _grass_material(pk,mesh_path,mesh_ref):
-    expected,material=GRASS_MATERIALS[mesh_path]
+def _grass_material(pk,mesh_path,mesh_ref,materials=GRASS_MATERIALS):
+    expected,material=materials[mesh_path]
     sections=native_mesh(mesh_path)['sections']
     if len(sections)!=1 or sections[0]['material']!=expected:
         raise ValueError('The tested grass material layout changed: '+mesh_path)
@@ -100,8 +106,8 @@ def template():
     r.i32();r.raw(4*r.u32());tail=r.d[r.p:]
     return pk,actor,tail
 
-@lru_cache(8)
-def variant_template(mesh_path):
+@lru_cache(64)
+def variant_template(mesh_path, greece=False):
     source,actor,tail=template()
     if mesh_path==MESH:return source,actor,tail,-37
     from native import add_materials,import_path
@@ -115,13 +121,14 @@ def variant_template(mesh_path):
     if dependencies[2].count(-37)!=1:raise ValueError('Stock mesh dependency changed.')
     dependencies[2]=[mesh_ref if x==-37 else x for x in dependencies[2]]
     pk=replace(pk,{1:dependencies})
-    if mesh_path in GRASS_MATERIALS:
-        pk=_grass_material(pk,mesh_path,mesh_ref)
+    materials = {**GRASS_MATERIALS, **(GREECE_PEBBLE_MATERIALS if greece else {})}
+    if mesh_path in materials:
+        pk=_grass_material(pk,mesh_path,mesh_ref,materials)
     return pk,actor,tail,mesh_ref
 
-def encode(plants,fit,level,index,mesh_path=MESH):
+def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False):
     if not 1<=len(plants)<=CAPACITY:raise ValueError("Native batch supports 1..56 plants.")
-    source,actor,tail,mesh_ref=variant_template(mesh_path)
+    source,actor,tail,mesh_ref=variant_template(mesh_path, greece)
     body=source.export_bytes(source.exports[1]);off,count=find_instances(body)
     if count!=CAPACITY:raise ValueError("Instance count changed.")
     matrices=np.zeros((count,4,4),dtype="<f8");matrices[:,3,3]=1
@@ -216,6 +223,7 @@ def encode(plants,fit,level,index,mesh_path=MESH):
     return result,{"copy_id":ident,"bounds_cm":world_bounds,"instances":len(plants),
                    "hidden_slots":count-len(plants),"bytes":len(result),"cluster_nodes":tree[1],
                    "position_error_cm":0,"actor_class":"Actor","component":"HierarchicalInstancedStaticMeshComponent",
-                   **({'material_override': GRASS_MATERIALS[mesh_path][1]} if mesh_path in GRASS_MATERIALS else {}),
+                   **({'material_override': ({**GRASS_MATERIALS, **(GREECE_PEBBLE_MATERIALS if greece else {})})[mesh_path][1]}
+                      if mesh_path in GRASS_MATERIALS or (greece and mesh_path in GREECE_PEBBLE_MATERIALS) else {}),
                    "runtime":"Unverified. Source PCG exports remain detached and require runtime lifecycle validation."}
 

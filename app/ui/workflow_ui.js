@@ -181,7 +181,7 @@ export class WorkflowUI {
   $('updateDraft').disabled=!!this.saving;
   for(const id of ['saveDraft','saveAs','saveAsDraft','saveNamedDraft'])$(id).disabled=!!this.saving||!doc;
   $('saveDraft').title=editingDraft?'Update “'+editingDraft.name+'” (Ctrl+S)':'Name your first draft (Ctrl+S)';
-  const previousGround=doc?.stage.startsWith('lidar-')&&job&&['ready','installed'].includes(job.status)&&job.ground_style!=='wales-fresh-v2';
+  const previousGround=doc?.stage.startsWith('lidar-')&&job&&['ready','installed'].includes(job.status)&&!['wales-fresh-v2','greece-gravel-v1'].includes(job.ground_style);
   const matches=!!job&&!previousGround&&!pending&&!!revision&&job.revision===revision;
   $('buildInfo').textContent=doc?(editingDraft?'Current draft: '+editingDraft.name+(pending?' · Unsaved changes':''):'Current painting: unnamed draft · Save As will name it before building.') :'';
   $('runBuild').disabled=!!busy||!!this.startingBuild||!!this.saving||!doc||(!doc.stage.startsWith('lidar-')&&!doc.added.length&&!doc.removed.length&&!doc.far_away&&doc.road_texture_width_m==null);

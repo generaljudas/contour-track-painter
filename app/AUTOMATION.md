@@ -60,7 +60,7 @@ Positions and radius use metres. Randomness ranges from 0 to 1. Density is objec
 
 `project.patch` requires `stage` and `expected_revision`. It can add complete placement records, remove baseline placement IDs, and delete previously added IDs. Each placement has `id`, `asset`, `x`, `y`, `angle` in radians, `scale` and `radius`. New LiDAR routes start with `road_texture_width_m` set to 5.5 m of extra visible gravel per side. Set it to any value from 0 to 12, or use `null` to turn off the custom extension. `project.validate` validates without saving. `project.summary` reports edit counts and station coverage. `scene.export` returns a build scene.
 
-Use `far_away.presets` for background IDs. Set `far_away: {"preset":"wales_360"}`, `elatia_360` or `loutraki_360` on a project and save the draft. Set `far_away: null` for no added surround. A surround object takes only `preset`. New LiDAR projects start with Wales hills. The same API lists the historical single-mountain controls for prepared stages.
+Use `far_away.presets` for background IDs. Set `far_away: {"preset":"elatia_360"}` for the Greece-style landscape and ground, or `far_away: null` for no added surround. A surround object takes only `preset`. New LiDAR projects start with Greece. Old `wales_360` and `loutraki_360` saved IDs remain readable and build the Greece landscape. The same API lists the historical single-mountain controls for prepared stages.
 
 ## Share and combine
 

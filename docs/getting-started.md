@@ -64,11 +64,11 @@ Painting needs measured ground beside the road. The editor keeps placements clea
 
 ### Ground, road width and distant scenery
 
-Contour currently builds gravel stages only, including when the surveyed road is paved in real life. It uses Elatia gravel on the road and blended Wales ground beside it.
+Contour currently builds gravel stages only, including when the surveyed road is paved in real life. It uses Elatia gravel on the road. The Greece background also selects Greece-style ground beside it.
 
 On new routes, **Road texture width → Custom width** starts at **5.5 m of extra visible gravel beyond each road edge**. Move the slider between 0 and 12 m per side, or clear **Custom width** to use the route’s original appearance. Save and rebuild to see the change in ACR. The survey geometry sets the physical driving width.
 
-Choose **360° background** in the inspector. The preset fits a distant surround to the surveyed terrain, using materials and terrain relief from your ACR installation. New LiDAR projects start with **Wales · rolling hills**. You can choose **Elatia · dry mountains**, **Loutraki · rugged mountains**, or **No added background**. Saved drafts keep their selection. Save and build to see the surround in ACR. It is visual scenery without collision and appears only in the cooked stage. Its appearance on longer routes and its performance still need driving tests.
+Choose **360° background** in the inspector. **Greece · dry mountains** fits a distant surround to the surveyed terrain and uses materials and relief from your ACR installation; **No added background** leaves it off. New LiDAR projects start with Greece. Previously saved Wales or Loutraki selections remain readable and build the Greece surround. Save and build to see it in ACR. The surround is visual scenery without collision; its latest smoothing and performance need driving checks.
 
 ## Track painted assets with Layers
 

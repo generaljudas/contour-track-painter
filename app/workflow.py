@@ -108,7 +108,7 @@ def install(identity,approval):
         old=status(identity);_idle()
         if old['status']!='ready':raise ValueError('Build is not ready to install.')
         if not approval or approval!=old['plan']['plan_id']:raise ValueError('Approve the exact displayed installation plan.')
-        if (old['stage'].startswith('lidar-') and old.get('ground_style') != 'wales-fresh-v2'
+        if (old['stage'].startswith('lidar-') and old.get('ground_style') not in ('wales-fresh-v2', 'greece-gravel-v1')
                 and not _incremental_ground_ready(old,approval)):
             raise ValueError('Build this draft again to include the Wales ground update.')
         emit(identity,status='installing',approval=approval,message='Verifying and installing the approved build.',install_error=None)

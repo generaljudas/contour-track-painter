@@ -24,6 +24,8 @@ from textured_preview import texture
 
 
 STYLE = 'wales-fresh-v2'
+GREECE_STYLE = 'greece-gravel-v1'
+GREECE_TEXTURE = '/Game/Environments/GreeceShared/GravelTextures/T_GreeceGravel1_C'
 REPEAT_M = 96.0
 MATERIAL = 'MI_ContourWalesFreshGround'
 SIZE = 4096
@@ -111,6 +113,21 @@ def _ribbon_atlas():
             'Packed': Image.new('RGB', (SIZE, SIZE), (230, 218, 0))}
 
 
+def _greece_atlas():
+    """Reproduce the ground atlas used for the Hafren Greece research stage."""
+    pixels = texture(GREECE_TEXTURE)[:, :, :3]
+    axis = (np.arange(SIZE) + .5) / SIZE
+    out = np.empty((SIZE, SIZE, 3), dtype=np.uint8)
+    for first in range(0, SIZE, 32):
+        x, y = np.meshgrid(axis, axis[first:first + 32])
+        x, y = x.ravel(), y.ravel()
+        tile = sample_texture(pixels, x * 24, y * 24)
+        variation = 1 + .035 * np.sin(2 * np.pi * (x * 3 + y * 2)) + .025 * np.cos(2 * np.pi * (x * 2 - y * 3))
+        out[first:first + 32] = (np.clip(tile * variation[:, None], 0, 1) * 255 + .5).reshape(-1, SIZE, 3)
+    return {'BaseColor': Image.fromarray(out), 'Normal': Image.new('RGB', (SIZE, SIZE), (128, 128, 255)),
+            'Packed': Image.new('RGB', (SIZE, SIZE), (230, 218, 0))}
+
+
 def _ribbon_coordinates(track, vertices):
     # The cooker batches the bands, so recover each survey row from its actual
     # vertex position. Looking up the nearest road centre can cross a hairpin.
@@ -135,7 +152,7 @@ def _ribbon_coordinates(track, vertices):
     return coords, error
 
 
-def apply(raw, game, track, progress):
+def apply(raw, game, track, progress, *, greece=False):
     """Rebind only visual off-road sections, preserving all road and physics data."""
     pk = Package(raw)
     index, = [i for i, e in enumerate(pk.exports) if e.name == 'MeshComponent'
@@ -159,8 +176,8 @@ def apply(raw, game, track, progress):
     bounds = (np.floor(vertices.min(axis=0))-.5, np.ceil(vertices.max(axis=0))+.5)
     origin = np.asarray(track.fit['origin_ue_m'], dtype=float)
     long_route = np.max(bounds[1] - bounds[0]) > 500
-    progress('Preparing Wales ground along the full route.')
-    images = _ribbon_atlas() if long_route else _atlas(bounds, track.road, origin, progress)
+    progress('Preparing '+('Greece-style gravel' if greece else 'Wales ground')+' along the full route.')
+    images = _greece_atlas() if greece else (_ribbon_atlas() if long_route else _atlas(bounds, track.road, origin, progress))
     art = lambda name:'/Game/Stagegen/'+track.level+'/WalesFresh/'+name
     created = materials(game, images, art, MATERIAL)
     resolver = SimpleNamespace(read=lambda path:created[path][1])
@@ -199,8 +216,8 @@ def apply(raw, game, track, progress):
         np.testing.assert_array_equal(before[0][before[1]], after[0][after[1]])
     if any(import_path(checked, r) != art(MATERIAL) for r in checked_refs[1:]):
         raise ValueError('Experimental ground material did not round trip.')
-    return result, created, dict(style=STYLE, material=art(MATERIAL),
-                                 source_textures=[p for p,_ in TEXTURES],
+    return result, created, dict(style=GREECE_STYLE if greece else STYLE, material=art(MATERIAL),
+                                 source_textures=[GREECE_TEXTURE] if greece else [p for p,_ in TEXTURES],
                                  bounds_world_m=[p.tolist() for p in bounds],
                                  road_section_sha256=hashlib.sha256(sections[0]).hexdigest(),
                                  terrain_sections=len(meshes)-1, mapping='road-ribbon' if long_route else 'local-atlas',
