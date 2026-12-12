@@ -1,8 +1,8 @@
 const $=id=>document.getElementById(id);
 const KEY='contour.firstTrackGuide.v1';
 const steps=[
- {title:'Welcome to Contour',text:'Let’s make your first rally track together. This optional guide follows you from a short sample to your first install. Use Next and Back at your own pace, or turn off the guide at any time.',extra:'For a simpler, faster way into your installed tracks, try the separate ACR Quick Drive launcher: github.com/generaljudas/acr-quick-drive'},
- {title:'Start a new track',text:'Choose New Track at the top of the editor. We’ll use a prepared road so you can start without finding or importing LiDAR.',target:'newTrack'},
+ {title:'Welcome to Contour',text:'Let's make your first rally track together. This optional guide follows you from a short sample to your first install. Use Next and Back at your own pace, or turn off the guide at any time.',extra:'For a simpler, faster way into your installed tracks, try the separate ACR Quick Drive launcher: github.com/generaljudas/acr-quick-drive'},
+ {title:'Start a new track',text:'Choose New Track at the top of the editor. We'll use a prepared road so you can start without finding or importing LiDAR.',target:'newTrack'},
  {title:'Try Gold Hill',text:'In New Track, choose Testing Area to open the Practice Area. This short surveyed section is a useful first test and is quicker to build than a full route.',target:'createSample'},
  {title:'Choose your scenery',text:'Pick an asset in the library on the left. The selected asset appears in Brush settings on the right. You can search or change the collection to explore.',target:'assetList'},
  {title:'Paint beside the road',text:'In Plan view, select the Paint brush and drag on the measured ground beside the road. Adjust radius and density in Brush settings. Scroll to zoom, or hold Space and drag to pan. Undo if you want to try again.',target:'viewport'},
@@ -10,7 +10,7 @@ const steps=[
  {title:'Build your track',text:'Open Build & Install. Choose Build current draft (or Save & build current draft if you changed it). Contour builds from a saved snapshot; you can keep painting while it runs.',target:'build'},
  {title:'Start the build',text:'Choose Build current draft (or Save & build current draft). The build may take a little while. Its status appears here and in the footer if you close this window. When it is ready, check the built draft before installing.',target:'runBuild'},
  {title:'Review and install',text:'Close ACR, review the built draft and Installation details, then choose Install this draft. The button approves the displayed file plan. Wait for the installed status before driving.',target:'installBuild'},
- {title:'Drive your first track',text:'Once installation finishes, look under Wales in ACR local Free Practice. Or use the separate ACR Quick Drive launcher to select the stage, a car and Hot Lap or Free Roam. Reopen Quick Drive if it was already running.',extra:'Quick Drive: github.com/generaljudas/acr-quick-drive. For a longer gravel stage, open New Track and choose one of the five Welsh starter roads.'}
+ {title:'Drive your first track',text:'Once installation finishes, look under Wales in ACR local Free Practice. Or use the separate ACR Quick Drive launcher to select the stage, a car and Hot Lap or Free Roam. Reopen Quick Drive if it was already running.',extra:'Quick Drive: github.com/generaljudas/acr-quick-drive. For a longer gravel stage, open New Track and choose one of the four Welsh starter roads.'}
 ];
 export class FirstTrackGuide{
  constructor({isDismissed=async()=>({dismissed:false}),dismissForever=async()=>{},onError=()=>{}}={}){
@@ -54,7 +54,7 @@ export class FirstTrackGuide{
   if(target&&(!dialogs.length||parent.contains(target)))target.classList.add('guide-target');
  }
  render(){
-  const step=steps[this.step];$('guideProgress').textContent='FIRST TRACK · '+(this.step+1)+' / '+steps.length;
+  const step=steps[this.step];$('guideProgress').textContent='FIRST TRACK � '+(this.step+1)+' / '+steps.length;
   $('guideTitle').textContent=step.title;$('guideText').textContent=step.text;
   $('guideExtra').textContent=step.extra||'';$('guideExtra').hidden=!step.extra;
   $('guideBack').disabled=this.step===0;$('guideNext').textContent=this.step===steps.length-1?'Finish guide':'Next';

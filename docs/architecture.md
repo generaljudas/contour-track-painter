@@ -1,6 +1,6 @@
 # Contour architecture
 
-Contour is a Windows desktop authoring app for LiDAR rally stages. The app keeps survey geometry, painting, build output and installed game state separate. [Developer setup](development.md) · [Automation API](../app/AUTOMATION.md)
+Contour is a Windows desktop authoring app for LiDAR rally stages. The app keeps survey geometry, painting, build output and installed game state separate. [Developer setup](development.md) � [Automation API](../app/AUTOMATION.md)
 
 ## Read the code by task
 
@@ -9,7 +9,7 @@ Contour is a Windows desktop authoring app for LiDAR rally stages. The app keeps
 | Desktop and setup | [NativeHost.cs](../app/NativeHost.cs), [bootstrap.py](../app/bootstrap.py), [application.py](../app/application.py) | WinForms and WebView2 host, Steam build checks, workspace selection and portable worker configuration |
 | Editor | [ui/app.js](../app/ui/app.js), [ui/index.html](../app/ui/index.html), [ui/workflow_ui.js](../app/ui/workflow_ui.js) | Route selector, New Track, painting controls, manual saves, named drafts and build/install review |
 | Bridge and scripting | [bridge.py](../app/bridge.py), [automation.py](../app/automation.py) | Private stdio request bridge, versioned JSON-RPC and direct Python calls |
-| Survey and road | [lidar_import.py](../app/lidar_import.py), [imported_track.py](../app/imported_track.py), [sample data](../app/sample-data/README.md) | Validate ground GeoTIFFs, sample marked roads, open the Gold Hill sample or five prepared starter roads, assign distinct stage IDs |
+| Survey and road | [lidar_import.py](../app/lidar_import.py), [imported_track.py](../app/imported_track.py), [sample data](../app/sample-data/README.md) | Validate ground GeoTIFFs, sample marked roads, open the Gold Hill sample or four prepared starter roads, assign distinct stage IDs |
 | Assets and appearance | [project.py](../app/project.py), [assets.py](../app/assets.py), [ecosystem.py](../app/ecosystem.py), [road_appearance.py](../app/road_appearance.py) | Read stock assets and material previews, group the reference ecosystem, anchor placements to survey ground and extend visual gravel width |
 | Draft and sharing | [project_store.py](../app/project_store.py), [drafts.py](../app/drafts.py), [collaboration.py](../app/collaboration.py) | Revision-protected saves, named versions, recoverable deletes and additive file-based blending by placement ID |
 | Cook | [workflow.py](../app/workflow.py), [build_modes.py](../app/build_modes.py), [new_stage_cook.py](../app/new_stage_cook.py), [wales_ground.py](../app/wales_ground.py), [horizon.py](../app/horizon.py) | Freeze a saved draft, cook native road, terrain, gameplay and visual edits, audit binary output and prepare a plan |
@@ -36,7 +36,7 @@ Except for `setup.json`, these paths are relative to the workspace. The app inst
 - Contour uses a distinct `lidar-<12 hex>` key for each sample, starter opening or manual import. The installed level and menu variant derive from that key. Opening a shared draft preserves its stage identity so collaborators can combine edits. Route and draft names are labels.
 - The project document carries the surveyed route's revision. The API's top-level revision is a content hash of the saved painting and guards writes. The draft ID stays stable on **Save**. **Save As** creates a separate ID. The browser remembers the selected draft for each route.
 - The UI keeps brush strokes in memory until an explicit Save, Save As or build action. File locks and revision checks reject stale writes. The build worker checks the queued draft revision and matching surveyed road before cooking.
-- Starter catalog entries refer to compressed, hashed prepared road and survey payloads. Each opening verifies the payload and creates local authoring data. Manual imports sample a marked route and store derived data for future editing without the original tile. [Starter data and credits](../app/sample-data/starter-roads/README.md) · [LiDAR input contract](../app/LIDAR-ALPHA.md)
+- Starter catalog entries refer to compressed, hashed prepared road and survey payloads. Each opening verifies the payload and creates local authoring data. Manual imports sample a marked route and store derived data for future editing without the original tile. [Starter data and credits](../app/sample-data/starter-roads/README.md) � [LiDAR input contract](../app/LIDAR-ALPHA.md)
 
 ## From saved draft to ACR
 
@@ -45,4 +45,4 @@ Except for `setup.json`, these paths are relative to the workspace. The app inst
 3. Each managed container uses a `.pak`, `.utoc` and `.ucas` trio. Registration manages Levels, Tracks, Track Variants and Track Locations. Menu builds preserve other rows and track managed and external providers. A painting update may retain compatible terrain and menu files. Preserve superseded Contour table-only trios because Quick Drive catalogs can still pin their hashes. ACR uses the highest-priority menu. The installer rechecks the exact plan against the build, destination, files and ownership, with ACR closed. A stale review needs a new plan.
 4. Successful installation writes the ownership receipt, a registry entry when applicable, and a Quick Drive descriptor tied to the installed menu provider. Quick Drive reads the catalog separately. The stage-management service uses recovery copies and journals for reviewed removal and restoration. [Stage-management contract](development.md#installed-stage-management-service)
 
-`app/engine/` holds the vendored tools and reader/writer for the portable LiDAR path. The older Ajo and Switzerland workflows use explicitly selected prepared stages. Their reports describe those specific builds. [Source provenance](source-provenance.md) · [Foliage packaging](../app/FOLIAGE-PACKAGING.md) · [Performance notes](../app/PERFORMANCE.md)
+`app/engine/` holds the vendored tools and reader/writer for the portable LiDAR path. The older Ajo and Switzerland workflows use explicitly selected prepared stages. Their reports describe those specific builds. [Source provenance](source-provenance.md) � [Foliage packaging](../app/FOLIAGE-PACKAGING.md) � [Performance notes](../app/PERFORMANCE.md)

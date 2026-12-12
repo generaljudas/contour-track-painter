@@ -1,6 +1,6 @@
 # Setup and first track
 
-Download the complete Windows ZIP from [Contour releases](https://github.com/generaljudas/contour-track-painter/releases). The preview includes five prepared gravel stages and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
+Download the complete Windows ZIP from [Contour releases](https://github.com/generaljudas/contour-track-painter/releases). The preview includes four prepared gravel stages and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
 
 ## First run and updates
 
@@ -18,7 +18,7 @@ Use **Open setup.cmd** beside **Contour.exe** to change folders or review a redi
 1. Save your current draft and close Contour. If you want a backup, copy your entire workspace to a separate location while Contour is closed. This also keeps recovery drafts, builds and installation records.
 2. Extract the entire new ZIP into a new app folder. Open the new **Contour.exe**. Contour reuses your saved workspace settings. If setup opens, select your existing workspace.
 3. Open your route and check **Drafts**. **Layers** reads the placements in the current painting, including previous drafts. There is no conversion step. Keep the workspace in its original location for normal use so installed stages and recovery records can still find it.
-4. Point any desktop shortcut at the new executable once you’ve checked your drafts. Keep the previous app folder until you’ve verified the update.
+4. Point any desktop shortcut at the new executable once you've checked your drafts. Keep the previous app folder until you've verified the update.
 
 The optional **First track guide** appears when the editor first opens. It walks through the short Gold Hill sample, painting, saving, building and reviewing an install. Use **Back** and **Next** at your own pace; **Turn off guide** dismisses it permanently across your workspaces. Your place is remembered if you close Contour. The guide recommends the separate Quick Drive launcher for getting into an installed track.
 
@@ -29,8 +29,8 @@ Hover over an asset choice, Paint, Erase or Dropper for a moment to see a short 
 | Starting point | What to do |
 | --- | --- |
 | Full starter track | Open **New Track**, choose one of the five **Ready-to-paint rally tracks**, and click **Open starter track**. The surveyed road is already marked and the whole route is paintable. |
-| Short painting practice | Choose **New Track → Testing Area** for about 110 m of Gold Hill Road, Colorado. The entire sample is paintable. |
-| A teammate's shared draft | Choose **Share & Combine → Export or open one draft → Open a draft file…**, pick its `.contour.json` file, and click **Open this shared track** when offered. [Team workflow](collaboration.md) |
+| Short painting practice | Choose **New Track  Testing Area** for about 110 m of Gold Hill Road, Colorado. The entire sample is paintable. |
+| A teammate's shared draft | Choose **Share & Combine  Export or open one draft  Open a draft file.**, pick its `.contour.json` file, and click **Open this shared track** when offered. [Team workflow](collaboration.md) |
 
 Opening a bundled starter or the short sample creates a separate project each time. To continue a painting, choose **Drafts** and open it directly. The list includes saved drafts from all routes. **Current draft** shows which painting you are editing and whether it has unsaved changes. Installed stages are the game output, which you can select in ACR or Quick Drive after installation.
 
@@ -70,15 +70,15 @@ Painting needs measured ground beside the road. The editor keeps placements clea
 
 Contour currently builds gravel stages only, including when the surveyed road is paved in real life. It uses Elatia gravel on the road. The Greece background also selects Greece-style ground beside it.
 
-On new routes, **Road texture width → Custom width** starts at **5.5 m of extra visible gravel beyond each road edge**. Move the slider between 0 and 12 m per side, or clear **Custom width** to use the route’s original appearance. Save and rebuild to see the change in ACR. The survey geometry sets the physical driving width.
+On new routes, **Road texture width  Custom width** starts at **5.5 m of extra visible gravel beyond each road edge**. Move the slider between 0 and 12 m per side, or clear **Custom width** to use the route's original appearance. Save and rebuild to see the change in ACR. The survey geometry sets the physical driving width.
 
-Choose **360° background** in the inspector. **Greece · dry mountains** fits a distant surround to the surveyed terrain and uses materials and relief from your ACR installation; **No added background** leaves it off. New LiDAR projects start with Greece. Previously saved Wales or Loutraki selections remain readable and build the Greece surround. Save and build to see it in ACR. The surround is visual scenery without collision; its latest smoothing and performance need driving checks.
+Choose **360� background** in the inspector. **Greece � dry mountains** fits a distant surround to the surveyed terrain and uses materials and relief from your ACR installation; **No added background** leaves it off. New LiDAR projects start with Greece. Previously saved Wales or Loutraki selections remain readable and build the Greece surround. Save and build to see it in ACR. The surround is visual scenery without collision; its latest smoothing and performance need driving checks.
 
 ## Autofill
 
-Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour paints the surveyed roadside, blends transitions between sections and selects **Greece · dry mountains** for the distance. Longer tracks and wider surveys can take more time to generate and build.
+Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour paints the surveyed roadside, blends transitions between sections and selects **Greece � dry mountains** for the distance. Longer tracks and wider surveys can take more time to generate and build.
 
-Review the result in **Plan** or **Driver** view. **Undo** returns to the previous painting and background. Save the draft and use **Build & Install** when you’re ready to drive. If you run the button again, Contour asks before replacing the earlier generated placements and keeps your hand-painted additions. To try it on an already dense route, start from a fresh copy of the starter or open a matching empty shared track.
+Review the result in **Plan** or **Driver** view. **Undo** returns to the previous painting and background. Save the draft and use **Build & Install** when you're ready to drive. If you run the button again, Contour asks before replacing the earlier generated placements and keeps your hand-painted additions. To try it on an already dense route, start from a fresh copy of the starter or open a matching empty shared track.
 
 ## Track painted assets with Layers
 
@@ -89,10 +89,10 @@ Before building a texture test, use **Copy asset list** to capture the current p
 ## Save and manage drafts
 
 - **Save** or Ctrl+S updates the **Current draft** shown above the route. Your first save asks for a name. Save before closing or switching if you want to keep your edits.
-- **Save As…** or Ctrl+Shift+S creates a named copy of the painting on screen and makes it current. Use it before trying a new variation you want to keep separately.
+- **Save As.** or Ctrl+Shift+S creates a named copy of the painting on screen and makes it current. Use it before trying a new variation you want to keep separately.
 - **Drafts** lists paintings across routes. **Open draft** restores a saved painting, **Rename** changes its label, and **Overwrite** replaces a draft on the current route with the painting on screen. Opening a draft keeps the prior saved painting in the current route's **Deleted drafts** as a recovery. Earlier versions of overwritten or updated drafts and drafts moved with **Delete** are also there. Click **Restore** to make a draft available again, then open it from the list.
 
-Use **Share & Combine** to share your route and painting. Blending is additive. Choose a target to keep its existing placements and track settings, then add missing placements from the source in one action. The review counts different versions and keeps the target’s version automatically. Make final removals after blending and save the result. The **Project** menu's **Export painting file** and **Import painting file** work with painting data for a route already available on the machine. **Export builder scene** saves a scene description for the build tools. [Team files and blending](collaboration.md)
+Use **Share & Combine** to share your route and painting. Blending is additive. Choose a target to keep its existing placements and track settings, then add missing placements from the source in one action. The review counts different versions and keeps the target's version automatically. Make final removals after blending and save the result. The **Project** menu's **Export painting file** and **Import painting file** work with painting data for a route already available on the machine. **Export builder scene** saves a scene description for the build tools. [Team files and blending](collaboration.md)
 
 ## Build, install and drive
 

@@ -24,9 +24,9 @@ For machine clients, use `--stdio` and send one JSON-RPC 2.0 request per line. T
 
 | Method | What it does |
 | --- | --- |
-| `stage.starters` → `stage.create_starter` | List the five prepared roads, then pass a catalog `id` to create a fresh full-route project. Its new stage key is distinct from the catalog ID |
+| `stage.starters`  `stage.create_starter` | List the four prepared roads, then pass a catalog `id` to create a fresh full-route project. Its new stage key is distinct from the catalog ID |
 | `stage.create_sample` | Create the independent short Gold Hill project |
-| `source.inspect` → `stage.create` | Inspect a ground GeoTIFF, then supply `path`, `name`, `route_pixels` and `lidar_confirmed: true`. Choose `mode: "full"` or `"test"` and optionally `width_m`. Route pixels use full-resolution image coordinates |
+| `source.inspect`  `stage.create` | Inspect a ground GeoTIFF, then supply `path`, `name`, `route_pixels` and `lidar_confirmed: true`. Choose `mode: "full"` or `"test"` and optionally `width_m`. Route pixels use full-resolution image coordinates |
 | `stage.list`, `stage.geometry` | Discover local projects and read centreline, right vector, station and width. Geometry uses metres in the survey-local frame. Optional `from_m`, `to_m` and `step` limit returned samples |
 | `asset.search`, `asset.ecosystem` | Search the owner's installed asset catalog, or find references from the Wales ecosystem and tested palette. Asset IDs are exact `/Game/` paths. Search paginates with `offset`, `limit` and `next_offset` |
 
@@ -56,7 +56,7 @@ Example brush inputs. Substitute the stage and revision from `project.get`, and 
 }
 ```
 
-Positions and radius use metres. Randomness ranges from 0 to 1. Density is objects per 100 m², fence segments per 10 m, or percentage coverage for terrain. The brush samples ground and excludes placements within protected road clearance and outside the paintable area.
+Positions and radius use metres. Randomness ranges from 0 to 1. Density is objects per 100 m�, fence segments per 10 m, or percentage coverage for terrain. The brush samples ground and excludes placements within protected road clearance and outside the paintable area.
 
 `project.patch` requires `stage` and `expected_revision`. It can add complete placement records, remove baseline placement IDs, and delete previously added IDs. Each placement has `id`, `asset`, `x`, `y`, `angle` in radians, `scale` and `radius`. New LiDAR routes start with `road_texture_width_m` set to 5.5 m of extra visible gravel per side. Set it to any value from 0 to 12, or use `null` to turn off the custom extension. `project.validate` validates without saving. `project.summary` reports edit counts and station coverage. `scene.export` returns a build scene.
 
@@ -81,7 +81,7 @@ Use `collaboration.export` with a project to create a portable authoring bundle.
 3. Review the plan's game build, destinations and file actions. Close ACR normally. For an authorized install or update, call `workflow.install` with the workflow `id` and `approval` equal to that job's exact `plan_id`. The desktop confirmation supplies the same value. Review a new plan if the files or providers change.
 4. Poll for `installed` or a `ready` result with `install_error`. In the latter case the build and draft remain available. Use the job's error and audit to diagnose the issue. Editing and manual saves can continue while a workflow runs. The installed version follows the frozen build snapshot.
 
-`install.plan`, `install.apply` and `install.restore` provide the lower-level reviewed build-folder and plan-file path. Run `install.restore` with the install-plan file and its original approval ID. A first-install rollback removes its stage registration and launcher entry. An update restores the earlier records. If preview 23 already reverted the files, run the same command in preview 24 with the original workspace, plan and build receipts to reconcile the listings. Use an isolated destination for install and rollback tests. Managed stage removal and recovery use a separate process/JSON contract consumed by Quick Drive. [Installation safeguards](../AGENTS.md) · [Stage-management service](../docs/development.md#installed-stage-management-service)
+`install.plan`, `install.apply` and `install.restore` provide the lower-level reviewed build-folder and plan-file path. Run `install.restore` with the install-plan file and its original approval ID. A first-install rollback removes its stage registration and launcher entry. An update restores the earlier records. If preview 23 already reverted the files, run the same command in preview 24 with the original workspace, plan and build receipts to reconcile the listings. Use an isolated destination for install and rollback tests. Managed stage removal and recovery use a separate process/JSON contract consumed by Quick Drive. [Installation safeguards](../AGENTS.md) � [Stage-management service](../docs/development.md#installed-stage-management-service)
 
 ## Diagnostics and legacy tools
 

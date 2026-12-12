@@ -26,7 +26,7 @@ The builder copies the tested engine, runtimes and notices, overlays the service
 
 ## Source and runtime dependencies
 
-Five prepared starter roads are stored as compressed, hash-pinned survey and road data under `app/sample-data/starter-roads/`. The package recipe copies this directory. `stage.starters` lists the roads and `stage.create_starter` verifies and opens one as an independent full-route project with a new identity. The bundles contain derived survey and authoring data with source credits. Driver acceptance and public redistribution review remain open. [Starter survey and map credits](../app/sample-data/starter-roads/README.md)
+Four prepared starter roads are stored as compressed, hash-pinned survey and road data under `app/sample-data/starter-roads/`. The package recipe copies this directory. `stage.starters` lists the roads and `stage.create_starter` verifies and opens one as an independent full-route project with a new identity. The bundles contain derived survey and authoring data with source credits. Driver acceptance and public redistribution review remain open. [Starter survey and map credits](../app/sample-data/starter-roads/README.md)
 
 Use Windows x64, Python 3.12 and `requirements.txt` (NumPy 2.3.5, SciPy 1.16.3, Pillow 13.0.0). The bundled engine is the default. Catalogs are read from the owner's supported ACR installation. From the repository root, a regular developer interpreter can run the source directly:
 
@@ -87,7 +87,7 @@ node test_asset_size.mjs
 node test_route_direction.mjs
 ```
 
-Tests cover input constraints, all five starter routes, native build and install guards, setup, sharing and recovery. `test_workflow` also exercises prepared legacy stage data. Run it separately with `ACR_STAGE_LAB` pointing at a matching prepared engine and `CONTOUR_BUNDLED_ENGINE` unset. The bundled-startup fixture explicitly removes development configuration.
+Tests cover input constraints, all four starter routes, native build and install guards, setup, sharing and recovery. `test_workflow` also exercises prepared legacy stage data. Run it separately with `ACR_STAGE_LAB` pointing at a matching prepared engine and `CONTOUR_BUNDLED_ENGINE` unset. The bundled-startup fixture explicitly removes development configuration.
 
 `build/PortableSmoke.py` launches the packaged interpreter with development environment variables removed. It creates two isolated creators from a supplied survey example, shares and combines their painting, and can cook a native stage with `--cook`. The cook reads the owner's installed stock assets but redirects **all install/restore writes to a generated fixture**, asserting the destination. It does not approve a real-game installation.
 
@@ -95,7 +95,7 @@ Tests cover input constraints, all five starter routes, native build and install
 python -B .\build\PortableSmoke.py --package '<extracted package>' --raster '<ground GeoTIFF>' --sample '<matching route sample.json>' --work '<new isolated test folder>' --cook
 ```
 
-Passing package/fixture tests does not validate driving, clean-PC prerequisites or in-game performance. [Current evidence](preview-0.2.md) · [Automation API](../app/AUTOMATION.md)
+Passing package/fixture tests does not validate driving, clean-PC prerequisites or in-game performance. [Current evidence](preview-0.2.md) � [Automation API](../app/AUTOMATION.md)
 
 ## Check an update before publishing
 

@@ -18,14 +18,6 @@
       "uncompressed_bytes": 18315187
     },
     {
-      "id": "clocaenog-mountain",
-      "name": "Clocaenog Mountain Road",
-      "length_m": 6168.315523320179,
-      "file": "clocaenog-mountain.json.gz",
-      "sha256": "9ca6eb2c5dbb18ce2bc150eee2cfe3370aa4996e703c8d1c7573b4903a8532e1",
-      "uncompressed_bytes": 7424831
-    },
-    {
       "id": "north-wales-run",
       "name": "North Wales Forest Run",
       "length_m": 12773.906941619498,

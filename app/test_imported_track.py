@@ -108,11 +108,11 @@ class ImportedTrackTests(unittest.TestCase):
             assert 'road_texture_width_m' not in get(old_key)['project']
         ''')
 
-    def test_five_starters_open_as_independent_full_routes(self):
+    def test_starters_open_as_independent_full_routes(self):
         self.isolated('''
             import imported_track, project, automation
             rows=automation.dispatch('stage.starters')
-            assert len(rows)==5 and len({r['id'] for r in rows})==5
+            assert {r['id'] for r in rows} == {'hafren-ridge', 'hafren-long', 'north-wales-run', 'north-wales-ridge'}
             assert sum(r['length_m']>10000 for r in rows)>=2
             for row in rows:
                 result=automation.dispatch('stage.create_starter',{'id':row['id']})
@@ -124,10 +124,11 @@ class ImportedTrackTests(unittest.TestCase):
                 assert 'OpenStreetMap' in t.info['source']['road_credit']
             again=automation.dispatch('stage.create_starter',{'id':rows[0]['id']})
             assert again['stage'] != result['stage']
-            assert len({r['id'] for r in automation.dispatch('stage.list') if r['id'].startswith('lidar-')})==6
-            try: automation.dispatch('stage.create_starter',{'id':'../outside'})
-            except ValueError: pass
-            else: raise AssertionError('Invalid starter ID accepted')
+            assert len({r['id'] for r in automation.dispatch('stage.list') if r['id'].startswith('lidar-')})==5
+            for invalid_id in ('clocaenog-mountain', '../outside'):
+                try: automation.dispatch('stage.create_starter',{'id':invalid_id})
+                except ValueError: pass
+                else: raise AssertionError(f'Invalid starter ID accepted: {invalid_id}')
         ''')
 
     def test_reports_cross_slope_for_a_route_across_hillside(self):
