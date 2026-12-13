@@ -12,7 +12,8 @@ from scipy.spatial import Delaunay, cKDTree
 from scipy.sparse import coo_matrix
 
 GREECE_PRESET = 'elatia_360'
-_FILL = dict(label='Wind-shaped sand dunes')
+DUNE_LABEL = 'Desert Dunes Fill'
+_FILL = dict(label=DUNE_LABEL)
 PRESETS = {key: _FILL for key in (GREECE_PRESET, 'wales_360', 'loutraki_360')}
 
 

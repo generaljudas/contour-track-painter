@@ -133,14 +133,14 @@ $('roadWidthEnabled').onchange=changeRoadWidth;
 $('roadWidth').oninput=()=>{$('roadWidthOut').textContent=$('roadWidth').value+' m per side';};
 $('roadWidth').onchange=changeRoadWidth;
 const farPaths={elatia_a:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountA',elatia_b:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountB'};
-const surroundOptions=[['','No added background'],['elatia_360','Wind-shaped sand dunes']];
+const surroundOptions=[['','No added background'],['elatia_360','Desert Dunes Fill']];
 function syncFar(){
  const imported=doc?.stage?.startsWith('lidar-'),f=doc?.far_away;
  const options=imported?surroundOptions:[['','Current background'],['elatia_a','Greece - Elatia mountains A'],['elatia_b','Greece - Elatia mountains B']];
  $('farPreset').replaceChildren(...options.map(([value,label])=>new Option(label,value)));
  $('farPreset').value=imported&&f?'elatia_360':(f?.preset||'');$('farControls').hidden=imported||!f;
  $('farSurroundNote').hidden=!imported;
- $('farDescription').textContent=imported?'Surround your track with distant scenery from ACR.':'Place one distant Greece mountain model beyond the survey.';
+ $('farDescription').textContent=imported?'Fit a distant landscape around the surveyed terrain.':'Place one distant Greece mountain model beyond the survey.';
  if(!f||imported)return;
  $('farSide').value=f.side;$('farDistance').value=f.distance_m;$('farSize').value=Math.round(f.scale*100);
  $('farStation').value=Math.round(f.station_fraction*100);$('farHeight').value=f.height_offset_m;

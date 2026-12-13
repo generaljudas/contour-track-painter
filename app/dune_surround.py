@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
 
-from horizon import _adjacency, _inside, _internal_seam, _normals, _rim, _triangulate
+from horizon import DUNE_LABEL, _adjacency, _inside, _internal_seam, _normals, _rim, _triangulate
 
 MATERIAL = 'MI_HafrenDuneSand'
 RIM_BLEND_M = 1080.
@@ -228,7 +228,7 @@ def apply(raw, track, value, progress, *, ground_material=None, ground_art=None)
 
     ground_art.update(art)
     report.update(
-        preset=value['preset'], label='Wind-shaped sand dunes', game_test='pending',
+        preset=value['preset'], label=DUNE_LABEL, game_test='pending',
         material=material, previous_foreground_material=ground_material,
         mapping='one untiled world projection; neutral normal map; no gravel pattern in dune material',
         sand_color_transition_m=SAND_COLOR_BLEND_M,

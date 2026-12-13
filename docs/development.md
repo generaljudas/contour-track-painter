@@ -111,7 +111,7 @@ Run `test_horizon` and the packaged cook with `test_new_stage_cook`, `test_colla
 
 ## Greece Style Fill
 
-The autofill samples the open LiDAR route and reads the bundled, versioned [statistical profile](../app/sample-data/greece-soft-fill/README.md). It generates editable placement records using the [Hafren survey and placement method](research-greece-fill.md), including the independent 22 m shifts that soften the 25 m transitions. The editor applies the result and Greece background in one undo step. Saving, cooking and installation use the existing draft workflow.
+The autofill samples the open LiDAR route and reads the bundled, versioned [statistical profile](../app/sample-data/greece-soft-fill/README.md). It generates editable placement records using the [Hafren survey and placement method](research-greece-fill.md), including the independent 22 m shifts that soften the 25 m transitions. The editor applies the result and **Desert Dunes Fill** in one undo step. Saving, cooking and installation use the existing draft workflow.
 
 The `greece_fill.*` API methods share one temporary job per running worker. Keep the API session open from start through paging and close. No workflow recovery file or game package is produced by this step.
 

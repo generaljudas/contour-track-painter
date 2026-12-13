@@ -72,11 +72,11 @@ Contour currently builds gravel stages only, including when the surveyed road is
 
 On new routes, **Road texture width  Custom width** starts at **5.5 m of extra visible gravel beyond each road edge**. Move the slider between 0 and 12 m per side, or clear **Custom width** to use the route's original appearance. Save and rebuild to see the change in ACR. The survey geometry sets the physical driving width.
 
-Choose **360° background** in the inspector. **Wind-shaped sand dunes** fits a distant landscape to the surveyed terrain. **No added background** leaves it off. Existing 360° selections use the upgraded fill on the next build. Save and build to see the visual-only surround in ACR.
+Choose **360° background** in the inspector. **Desert Dunes Fill** fits a distant landscape to the surveyed terrain. **No added background** leaves it off. Existing 360° selections use the upgraded fill on the next build. Save and build to see the visual-only surround in ACR.
 
 ## Autofill
 
-Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour paints the surveyed roadside, blends transitions between sections and selects **Greece � dry mountains** for the distance. Longer tracks and wider surveys can take more time to generate and build.
+Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour paints the surveyed roadside, blends transitions between sections and selects **Desert Dunes Fill** for the distance. Longer tracks and wider surveys can take more time to generate and build.
 
 Review the result in **Plan** or **Driver** view. **Undo** returns to the previous painting and background. Save the draft and use **Build & Install** when you're ready to drive. If you run the button again, Contour asks before replacing the earlier generated placements and keeps your hand-painted additions. To try it on an already dense route, start from a fresh copy of the starter or open a matching empty shared track.
 
