@@ -254,6 +254,7 @@ def stream_cells(prior, records, track):
 def build(doc, directory, progress):
     """Cook one frozen imported-stage draft locally; return an install audit."""
     from placement_workers import export_for_cook
+    from ground_contact import apply_ground_contact
 
     started = time.perf_counter()
     track = load_track(doc["stage"])
@@ -270,6 +271,9 @@ def build(doc, directory, progress):
     if window:
         plants = [p for p in plants if window['from_m'] <= p['station_m'] <= window['to_m']]
     selected_ids = {p['id'] for p in plants}
+    phase = time.perf_counter()
+    contact = apply_ground_contact({**scene, 'instances': plants}, track, progress)
+    timings['ground_contact'] = round(time.perf_counter()-phase, 2)
 
     cache, saved, reused = _base_world(track, fs, progress)
     from stagegen.build import container_header as headers
@@ -398,6 +402,7 @@ def build(doc, directory, progress):
                 sector_stations_m=saved['native_world']['sector_stations_m'],
                 road_appearance=width_checks, test_window=window, horizon=horizon_report,
                 painting_excluded_from_test=len(all_ids)-len(plants), menu_tables_changed=0,
+                ground_contact_version=contact['version'], ground_contact=contact,
                 build_timings=timings, placement_workers=workers, fence_orientation=1,
                 seconds=round(time.perf_counter()-started, 2),
                 verification='Binary road/physics/gameplay validation, exact native placements, cluster bounds, streaming links, dependency checks and archive readback passed. Original donor scenery is disabled. Appearance, loading, driving and FPS on this imported LiDAR road require an offline ACR test.')

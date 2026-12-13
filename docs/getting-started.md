@@ -72,7 +72,7 @@ Contour currently builds gravel stages only, including when the surveyed road is
 
 On new routes, **Road texture width  Custom width** starts at **5.5 m of extra visible gravel beyond each road edge**. Move the slider between 0 and 12 m per side, or clear **Custom width** to use the route's original appearance. Save and rebuild to see the change in ACR. The survey geometry sets the physical driving width.
 
-Choose **360� background** in the inspector. **Greece � dry mountains** fits a distant surround to the surveyed terrain and uses materials and relief from your ACR installation; **No added background** leaves it off. New LiDAR projects start with Greece. Previously saved Wales or Loutraki selections remain readable and build the Greece surround. Save and build to see it in ACR. The surround is visual scenery without collision; its latest smoothing and performance need driving checks.
+Choose **360° background** in the inspector. **Wind-shaped sand dunes** fits a distant landscape to the surveyed terrain. **No added background** leaves it off. Existing 360° selections use the upgraded fill on the next build. Save and build to see the visual-only surround in ACR.
 
 ## Autofill
 
@@ -95,6 +95,8 @@ Before building a texture test, use **Copy asset list** to capture the current p
 Use **Share & Combine** to share your route and painting. Blending is additive. Choose a target to keep its existing placements and track settings, then add missing placements from the source in one action. The review counts different versions and keeps the target's version automatically. Make final removals after blending and save the result. The **Project** menu's **Export painting file** and **Import painting file** work with painting data for a route already available on the machine. **Export builder scene** saves a scene description for the build tools. [Team files and blending](collaboration.md)
 
 ## Build, install and drive
+
+On LiDAR stages, Build automatically fits supported roadside grass and pebble patches to the ground. Tall grass stays upright and is lowered to close gaps beneath the roots. Steep slopes can bury more of an upright patch. The fit is saved in the built stage and uses the existing scenery meshes while you drive.
 
 1. Open **Build & Install** and click **Build current draft**. If you have edits, **Save & build current draft** updates that draft first. **Name draft & build** asks you to name a new draft. Contour builds from a saved snapshot, so you can continue painting while it runs. A starter can also be built before you paint it.
 2. Check the **Built draft** name and summary. An earlier built draft can differ from the painting now on screen. Build again if you want the newer edits. Expand **Installation details** to review the destination, files and sizes. **Open built files** opens the output folder for that build.

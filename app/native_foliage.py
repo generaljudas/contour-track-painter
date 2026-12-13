@@ -52,6 +52,11 @@ GRASS_MATERIALS = {
         ('/Game/Foliage/GroundCover/Ribwort/MI_Ribwort', '/Game/Foliage/GroundCover/Ribwort/MI_Ribwort_Var01'),
 }
 
+GANTRY_MATERIALS = {
+    '/Game/Props/RallyProps/Gantries/SM_RallyGantry7m':
+        ('/Engine/EngineMaterials/WorldGridMaterial', '/Game/Props/RallyProps/Gantries/MI_RallyGantryWales'),
+}
+
 GREECE_PEBBLE_MATERIALS = {
     '/Game/Props/Rocks/SM_PebblesMerge_00': ('/Game/Props/Rocks/MI_GreLouGravelScatter', '/Game/Props/Rocks/MI_GreElaGravelScatter'),
     '/Game/Props/Rocks/SM_PebblesMerge_01': ('/Game/Props/Rocks/MI_GreLouGravelScatter', '/Game/Props/Rocks/MI_GreLouGravelScatter_dark'),
@@ -121,7 +126,7 @@ def variant_template(mesh_path, greece=False):
     if dependencies[2].count(-37)!=1:raise ValueError('Stock mesh dependency changed.')
     dependencies[2]=[mesh_ref if x==-37 else x for x in dependencies[2]]
     pk=replace(pk,{1:dependencies})
-    materials = {**GRASS_MATERIALS, **(GREECE_PEBBLE_MATERIALS if greece else {})}
+    materials = {**GRASS_MATERIALS, **GANTRY_MATERIALS, **(GREECE_PEBBLE_MATERIALS if greece else {})}
     if mesh_path in materials:
         pk=_grass_material(pk,mesh_path,mesh_ref,materials)
     return pk,actor,tail,mesh_ref
@@ -230,7 +235,8 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False):
     return result,{"copy_id":ident,"bounds_cm":world_bounds,"instances":len(plants),
                    "hidden_slots":count-len(plants),"bytes":len(result),"cluster_nodes":tree[1],
                    "position_error_cm":0,"actor_class":"Actor","component":"HierarchicalInstancedStaticMeshComponent",
-                   **({'material_override': ({**GRASS_MATERIALS, **(GREECE_PEBBLE_MATERIALS if greece else {})})[mesh_path][1]}
-                      if mesh_path in GRASS_MATERIALS or (greece and mesh_path in GREECE_PEBBLE_MATERIALS) else {}),
+                   **({'material_override': ({**GRASS_MATERIALS, **GANTRY_MATERIALS, **(GREECE_PEBBLE_MATERIALS if greece else {})})[mesh_path][1]}
+                      if mesh_path in GRASS_MATERIALS or mesh_path in GANTRY_MATERIALS
+                      or (greece and mesh_path in GREECE_PEBBLE_MATERIALS) else {}),
                    "runtime":"Unverified. Source PCG exports remain detached and require runtime lifecycle validation."}
 

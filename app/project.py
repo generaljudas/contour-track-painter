@@ -83,6 +83,9 @@ def label(name):
     return re.sub(r"(?<=[a-z])(?=[A-Z0-9])"," ",s).strip()
 
 def asset_available(asset):
+    path = asset["path"]
+    if path.startswith("/Game/Data/Crowd/") and "/Weights/" in path and path.endswith("_Weights"):
+        return False
     name=(asset['name']+' '+asset['source']).casefold()
     return not any(word in name for word in ('caliper','alsace','bollene'))
 
@@ -213,8 +216,14 @@ def locate_placements(stage, placements):
 def _locate_placements(t, placements):
     from grass_alignment import SLOPE_ALIGNED_MESHES, axes as grass_axes
     from fence_orientation import X_AXIS_FENCES
+    from hafren_dressing import poses
     library = catalog()
+    dressing = poses(t)
     for p in placements:
+        fitted = dressing.get(p['id'])
+        if fitted and all(p[k] == fitted['placement'][k] for k in ('asset', 'x', 'y', 'angle', 'scale')):
+            yield fitted['station_m'], fitted['right_m'], 0., fitted['position'][2], fitted['axes']
+            continue
         asset = library[p["asset"]]
         x, y = p["x"], p["y"]
         s, offset, clear, hit = t.anchor(x, y)

@@ -64,7 +64,13 @@ def render(model,angle=0):
     uv=model["uv"][:,0]
     lighting=.72+.28*np.abs(normals@np.array([.3,-.4,.866]))
     for part in model["sections"]:
-        tex=material_texture(part["material"]);h,w=tex.shape[:2]
+        material = part["material"]
+        tex = material_texture(material)
+        if material.startswith("/Game/Data/Crowd/CrowdMeshes/") and material.endswith("_Generated"):
+            # The stock crowd shader selects a skin from a 2 x 2 atlas.
+            # Preview one complete skin with the mesh's original UV0.
+            tex = tex[:tex.shape[0] // 2, :tex.shape[1] // 2]
+        h,w=tex.shape[:2]
         for face in part["faces"]:
             p=xy[face];minx,miny=np.maximum(0,np.floor(p.min(axis=0)).astype(int))
             maxx,maxy=np.minimum(size-1,np.ceil(p.max(axis=0)).astype(int))

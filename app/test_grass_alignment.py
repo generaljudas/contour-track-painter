@@ -44,7 +44,7 @@ class GrassAlignmentTests(unittest.TestCase):
         control='/Game/Foliage/GroundCover/WildGrass/SM_WildGrass05'
         meshes=sorted(SLOPE_ALIGNED_MESHES)+[control]
         ground=Plane(.3,-.2)
-        track=SimpleNamespace(instances={},scenery={'assets':{}},ground=ground,
+        track=SimpleNamespace(key='fixture',instances={},scenery={'assets':{}},ground=ground,
             anchor=lambda x,y:(1,2,3,ground.sample(x,y)))
         catalog={m:{'source':m.rsplit('/',1)[-1],'group':'Grass','name':'Grass'} for m in meshes}
         doc={'added':[{'id':str(i),'asset':m,'x':2,'y':3,'angle':.4,'scale':1.2}

@@ -2,7 +2,7 @@
 
 This records the method behind **Hafren Greece Soft Fill - 12m road edges** on ACR build 26756580. The test driver confirmed that the softer transitions improved the track substantially. The original automated fill placed 528,038 objects. The current installed draft has 528,150 after 112 further additions, a 12 m visual gravel extension, and the smoothed Greece 360° landscape.
 
-**Greece Style Fill** applies the same placement method to the current full LiDAR route. Choose it under **Autofill**, click **Apply fill**, and review the result in Plan or Driver view. The action selects **Greece · dry mountains** with the fill. Save the draft when ready and use **Build & Install** to drive it. Undo restores the prior painting and background together.
+**Greece Style Fill** applies the same placement method to the current full LiDAR route. Choose it under **Autofill**, click **Apply fill**, and review the result in Plan or Driver view. The action selects **Wind-shaped sand dunes** with the fill. Save the draft when ready and use **Build & Install** to drive it. Undo restores the prior painting and background together.
 
 ## Source survey
 
@@ -34,5 +34,11 @@ The first fill had visible lines perpendicular to the road because independent 2
 The original survey and intermediate JSON live in the stage lab research directory `greece-full-route-20261210`. `full_ground_profile_census.py` and `elatia-full-ground-census.json` record the wide ground-distance census. `contextual-layout.py`, `prepare-draft.py` and `soften-layout.py` in the Hafren showcases record the study's placement, dry-grass refill and reflow. The study saved its input hashes, seeds, exclusions and output counts in `layout.json` and `project-info.json`.
 
 The app uses a frozen statistical profile to run the placement, refill and reflow steps on the open route. See the [profile contents and provenance](../app/sample-data/greece-soft-fill/README.md). The available terrain controls how far the fill extends. A route with a narrower survey can have a sparser and narrower fill than Hafren. The generated background remains a separate visual surround.
+
+### Uniformly scaled surveys
+
+When a route records a uniform survey scale, the same fill button scales the lateral distance bands and the expected population per 25 m section by that factor. The greater route length supplies the additional sections. A 1.15 scale therefore means an 82.8 m sampling reach on each side and roughly 32% more plants for comparable ground coverage. Plant sizes, local cluster spacing and road clearance use physical metres. The individual placements vary with the selected profiles and measured ground.
+
+The driver liked the 115% Hafren experiment with 698,330 freshly generated foliage placements and a custom dune surround. That experiment matched the original Hafren count per unit area explicitly. The general fill uses the expected population per section, so it works from the scaled survey alone. For a GeoTIFF resized outside Contour, enter its multiplier when creating the project through the [automation API](../app/AUTOMATION.md).
 
 Contour preview 31 integrated the Greece gravel atlas, pebble material substitutions and smoothed distant surround into the build. Those steps use the player's supported ACR installation. The shared Hafren painting includes the fitted route and editable placements. The survey and profile preparation remain research and developer tasks. Driving checks on additional routes are still open.

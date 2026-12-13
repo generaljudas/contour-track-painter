@@ -10,6 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
+from ground_sampling import sample_heights as _sample_heights
+
 
 PREFIX = 'greece-soft-fill-'
 PROFILE = Path(__file__).parent / 'sample-data' / 'greece-soft-fill' / 'profile.json.gz'
@@ -43,51 +45,12 @@ def heading_class(degrees):
     return 'gentle' if magnitude < 10 else 'bend' if magnitude < 45 else 'tight'
 
 
-def _sample_heights(ground, xy):
-    """Find the first containing triangle in the same order as Ground.sample."""
-    z = np.full(len(xy), np.nan)
-    if not len(xy):
-        return z
-    index = ground.index
-    cells = np.floor(xy / index.cell_size).astype(np.int64)
-    order = np.lexsort((cells[:, 1], cells[:, 0]))
-    sorted_cells = cells[order]
-    changes = np.r_[0, np.flatnonzero(np.any(sorted_cells[1:] != sorted_cells[:-1], axis=1)) + 1, len(order)]
-    for start, end in zip(changes[:-1], changes[1:]):
-        ids = order[start:end]
-        candidates = index.cells.get(tuple(sorted_cells[start]), [])
-        if index.large:
-            candidates = sorted(candidates + index.large)
-        for triangle_id in candidates:
-            if not len(ids):
-                break
-            points = xy[ids]
-            within = np.all(points >= index.low[triangle_id], axis=1) & np.all(points <= index.high[triangle_id], axis=1)
-            if not within.any():
-                continue
-            triangle = ground.surfaces[triangle_id]
-            edge_ab, edge_ac = triangle[1] - triangle[0], triangle[2] - triangle[0]
-            det = edge_ab[0]*edge_ac[1] - edge_ab[1]*edge_ac[0]
-            if abs(det) < 1e-12:
-                continue
-            candidates_in_box = np.flatnonzero(within)
-            offset = points[within] - triangle[0, :2]
-            u = (offset[:, 0]*edge_ac[1] - offset[:, 1]*edge_ac[0]) / det
-            v = (edge_ab[0]*offset[:, 1] - edge_ab[1]*offset[:, 0]) / det
-            hit = (u >= -1e-8) & (v >= -1e-8) & (u + v <= 1 + 1e-8)
-            accepted = candidates_in_box[hit]
-            z[ids[accepted]] = triangle[0, 2] + u[hit]*edge_ab[2] + v[hit]*edge_ac[2]
-            keep = np.ones(len(ids), dtype=bool)
-            keep[accepted] = False
-            ids = ids[keep]
-    return z
-
-
 class _RoadProfiles:
-    def __init__(self, track):
+    def __init__(self, track, scale=1.):
         from project import Ground
 
         self.track = track
+        self.scale = scale
         self.station = np.asarray(track.station, dtype=float)
         self.centres = np.asarray(track.points[:, :2], dtype=float)
         self.right = np.asarray(track.road['road_right'], dtype=float)[:, :2]
@@ -103,7 +66,7 @@ class _RoadProfiles:
         # sample only recorded the original narrow road ribbon.
         road = {**track.road, 'terrain': {'driving_surface': track.road['driving_mesh'], **track.road['terrain']}}
         measurement = Ground(road)
-        offsets = np.arange(-MAX_OFFSET_M, MAX_OFFSET_M + 1, dtype=float)
+        offsets = np.arange(-MAX_OFFSET_M, MAX_OFFSET_M + 1, dtype=float) * self.scale
         normal = self.right / np.linalg.norm(self.right, axis=1)[:, None]
         positions = self.centres[:, None, :] + offsets[None, :, None]*normal[:, None, :]
         heights = _sample_heights(measurement, positions.reshape(-1, 2)).reshape(len(self.station), -1)
@@ -111,9 +74,8 @@ class _RoadProfiles:
         self.cumulative = {side: self._arc_length(rows) for side, rows in self.heights.items()}
         self.maximum_distance = max(float(np.nanmax(values)) for values in self.cumulative.values())
 
-    @staticmethod
-    def _arc_length(heights):
-        segments = np.hypot(1., np.diff(heights, axis=1))
+    def _arc_length(self, heights):
+        segments = np.hypot(self.scale, np.diff(heights, axis=1))
         return np.c_[np.zeros(len(heights)), np.cumsum(segments, axis=1)]
 
     def _rows(self, stations):
@@ -180,7 +142,7 @@ class _RoadProfiles:
         centre = self.centres[rows]*(1-weight[:, None]) + self.centres[rows+1]*weight[:, None]
         normal = self.right[rows]*(1-weight[:, None]) + self.right[rows+1]*weight[:, None]
         normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-12)[:, None]
-        return centre + normal*offsets[:, None]
+        return centre + normal*(offsets[:, None] * self.scale)
 
     def check(self, xy, expected=None, *, soften=False):
         """Reject absent ground, road clearance and attachment to another arm."""
@@ -205,6 +167,7 @@ class _RoadProfiles:
 
     def softened(self, xy, rng):
         old_station, side, offset, _ = self._project(xy, sorted_candidates=False)
+        offset /= self.scale
         desired = np.clip(old_station + rng.normal(0., SOFTEN_SIGMA_M, len(xy)), self.start+.1, self.end-.1)
         rows, weight = self._rows(old_station)
         distances = np.full(len(xy), np.nan)
@@ -249,11 +212,20 @@ def _requests(profile, road, eligible, rng):
         selections.append((start, length, turn, template['counts']))
 
     distributions = {}
+    # A 25 m block stays 25 m long. Its area grows with the lateral scale, so
+    # scale the expected population across its width. Route length already
+    # determines how many blocks are filled.
+    reference_reach = road.maximum_distance / road.scale
+    rounding = np.random.default_rng(92541)
     for start, length, turn, counts in selections:
         for asset, side, band, count in counts:
             lo, hi = profile['band_bounds'][band]
-            if asset not in eligible or not count or lo >= road.maximum_distance:
+            if asset not in eligible or not count or lo >= reference_reach:
                 continue
+            if road.scale != 1:
+                expected = count * road.scale
+                whole = int(expected)
+                count = whole + (rounding.random() < expected - whole)
             wanted = int(rng.binomial(count, length/BLOCK_M))
             if not wanted:
                 continue
@@ -266,8 +238,8 @@ def _requests(profile, road, eligible, rng):
                 distributions[key] = _sample_lateral_distances(model['samples'], turn, side, lo, math.inf if hi is None else hi)
             values = distributions[key]
             distance = values[rng.integers(0, len(values), size=wanted)] if len(values) else rng.uniform(
-                lo, road.maximum_distance if hi is None else hi, size=wanted)
-            yield asset, -1 if side == 'left' else 1, start + local, distance
+                lo, reference_reach if hi is None else hi, size=wanted)
+            yield asset, -1 if side == 'left' else 1, start + local, distance * road.scale
 
 
 def _placement(identifier, asset, xy, scale, rng):
@@ -357,20 +329,26 @@ def _soften(placements, road, tree_radii, progress):
 def generate(track, progress=lambda _: None):
     """Produce an unsaved painting preview from the current surveyed road."""
     from assets import mesh
-    from imported_track import is_imported
+    from imported_track import is_imported, validate_survey_scale
     from project import catalog
 
     if not is_imported(track.key):
         raise ValueError('Greece Soft Fill needs a Contour LiDAR track.')
+    derivation = track.metadata['source'].get('simulation_derivation', {})
+    scale = validate_survey_scale(derivation.get('xyz_scale', 1)) if isinstance(derivation, dict) else 1.
     profile = load_profile()
     installed = catalog()
     eligible = {asset: row for asset, row in profile['assets'].items() if asset in installed}
     if not eligible:
         raise ValueError('The installed game catalog has no assets for Greece Soft Fill.')
-    progress('Measuring the surveyed ground beside the road.')
-    road = _RoadProfiles(track)
+    message = 'Measuring the surveyed ground beside the road.'
+    if scale != 1:
+        message = f'Measuring ground for the {scale:.1%} survey scale.'
+    progress(message)
+    road = _RoadProfiles(track, scale)
     rng = np.random.default_rng(681211)
-    requests = list(_requests(profile, road, eligible, rng))
+    request_rng = rng if scale == 1 else np.random.default_rng(681212)
+    requests = list(_requests(profile, road, eligible, request_rng))
     if not requests:
         raise ValueError('Greece Soft Fill found no usable terrain beside this road.')
     tree_radii = {asset: float(np.max(np.linalg.norm(mesh(asset)[3][:, :2], axis=1))/100.)
@@ -385,4 +363,6 @@ def generate(track, progress=lambda _: None):
     stats.update(placed=len(placements), replaced_wide_grass=len(wide), refill_placed=len(refill),
                  refill_skipped=skipped, missing_assets=sorted(set(profile['assets'])-set(eligible)),
                  asset_counts=dict(Counter(row['asset'] for row in placements)))
+    if scale != 1:
+        stats.update(survey_scale=scale, lateral_limit_m=MAX_OFFSET_M * scale)
     return dict(placements=placements, stats=stats)

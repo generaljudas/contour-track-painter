@@ -14,7 +14,7 @@ class FenceOrientationTests(unittest.TestCase):
         control = '/Game/Props/GreeceProps/GreLouGateB/SM_GreLouFenceModularA'
         meshes = sorted(X_AXIS_FENCES) + [control]
         catalog = {m: {'source': m.rsplit('/', 1)[-1], 'group': 'Fences', 'name': m} for m in meshes}
-        track = SimpleNamespace(instances={}, scenery={'assets': {}},
+        track = SimpleNamespace(key='fixture', instances={}, scenery={'assets': {}},
                                 anchor=lambda x, y: (1, 2, 3, (4, 0)))
         for angle in (0, .73, -1.4):
             doc = {'added': [{'id': str(i), 'asset': m, 'x': 2, 'y': 3, 'angle': angle, 'scale': 1}

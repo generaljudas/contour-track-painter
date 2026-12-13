@@ -32,6 +32,8 @@ For machine clients, use `--stdio` and send one JSON-RPC 2.0 request per line. T
 
 `stage.create_starter`, `stage.create_sample` and `stage.create` create authoring projects. An install runs separately after cooking. [Supported input and limits](LIDAR-ALPHA.md)
 
+If you resized a GeoTIFF uniformly before import, pass the multiplier as `survey_scale` to `stage.create`, for example `1.15`. The importer records the scale for Greece Style Fill and uses the dimensions already in the file. Shared projects carry the declaration with the terrain.
+
 ## Paint and save
 
 1. Call `project.get` with the stage ID and keep its top-level `revision` as `expected_revision`. It identifies the saved painting. The revision inside the project identifies its underlying route.

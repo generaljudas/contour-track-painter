@@ -56,7 +56,7 @@ The intended workflow is **bring a scan  choose and review a road  paint  sav
 
 ## 360-degree background preview
 
-- [x] Offer Greece dry mountains as the single 360� landscape for LiDAR tracks, with manual saving and an opt-out. Previously saved Wales/Loutraki IDs remain readable and build Greece.
+- [x] Offer wind-shaped sand dunes as the single 360� landscape for LiDAR tracks, with manual saving and an opt-out. Previously saved Wales/Loutraki IDs remain readable and build the current surround.
 - [x] Reuse installed ACR Greece relief and textures locally; close the surround and join its inner rim to the survey without changing existing road, terrain, collision or gameplay.
 - [x] Check three stock materials, 360-degree boundary topology, native archive readback, sharing conflicts and geometry on the short sample plus three longer saved routes.
 - [x] Obtain in-game visual acceptance for Wales hills on the short Gold Hill sample: the tester reported that the 360-degree background looked good and was a success.

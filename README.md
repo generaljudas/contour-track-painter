@@ -2,11 +2,13 @@
 
 # Contour Track Painter
 
+**Hafren Ridge – Greece Soft Fill 115%.** Try the widened stage with the 360° dune fill, Wales start and finish gantries, and rally control signs. Open the shared draft in Contour, save it and use **Build & Install** with ACR closed. [Download the Hafren project](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.34/Hafren-Ridge-Greece-Soft-Fill-115.zip)
+
 **Paint a gravel rally stage on a real surveyed road.** Start with one of four prepared Welsh LiDAR routes or the short Gold Hill Practice Area, then drive your stage in Assetto Corsa Rally (ACR). This preview builds gravel stages only. Paved surfaces are currently unsupported.
 
 **In a future release, you'll be able to paint ANY LiDAR track.** Bring your own survey, choose a road and paint it in the desktop editor. [LiDAR roadmap](docs/roadmap.md#future-goal-full-lidar-file-support)
 
-**Public Windows preview 0.2.0-preview.33.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.33/Contour-0.2.0-preview.33-windows.zip) � [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.33)
+**Public Windows preview 0.2.0-preview.34.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.34/Contour-0.2.0-preview.34-windows.zip) � [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.34)
 
 First-run setup finds your Steam installation and asks where to keep projects and builds. Contour offers Microsoft's download if the required WebView2 Runtime is missing. [Setup and first track](docs/getting-started.md)
 
@@ -38,7 +40,7 @@ On a full LiDAR route, choose **Greece Style Fill** under **Autofill** and click
 
 ## 360� backgrounds
 
-The inspector's **360� background** offers **Greece � dry mountains** or **No added background**. Contour fits the landscape around the entire LiDAR track and joins it to the survey edge. New tracks start with the Greece landscape. Older saved Wales and Loutraki selections remain readable and use Greece on the next build; saved project files are not changed automatically.
+The inspector's **360° background** uses wind-shaped dunes or can be turned off. Contour joins the landscape to the surveyed terrain. Existing 360° selections use the upgraded fill on the next build.
 
 Use **Save**, then **Build & Install** to view it in ACR. The background and Greece ground use resources from your own game installation. The distant scenery is visual-only and has no collision. The latest smoothing and performance on other routes still need driving checks.
 

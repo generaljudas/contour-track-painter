@@ -1,9 +1,11 @@
 """Geometry and sharing invariants for a non-colliding 360-degree surround."""
 import copy
 import unittest
+from types import SimpleNamespace
 
 import numpy as np
-from horizon import geometry, _inside, PRESETS
+from horizon import _inside, PRESETS
+from dune_surround import _terrain
 from far_away import validate_config
 from collaboration import merge
 
@@ -14,31 +16,30 @@ def road():
         triangles=[[0, 1, 2], [0, 2, 3]]))
 
 
-def source():
-    return dict(vertices=np.array([[0, 0, 0], [1000, 0, 300], [1000, 1000, 200], [0, 1000, 0]]),
-                uv=np.array([[[0, 0]]*2, [[1, 0]]*2, [[1, 1]]*2, [[0, 1]]*2]))
+def terrain(value):
+    return _terrain(SimpleNamespace(road=value, points=np.asarray(value['centre'])))
 
 
 class HorizonTests(unittest.TestCase):
     def test_surround_has_no_holes_and_never_covers_the_survey(self):
         original = road(); frozen = copy.deepcopy(original)
-        for preset in PRESETS:
-            v, f, uv, report = geometry(original, preset, source())
-            top = f[:-512]
-            mid = v[top, :2].mean(axis=1)
-            self.assertFalse(np.any((np.abs(mid[:, 0]) < 49.999) & (np.abs(mid[:, 1]) < 9.999)))
-            self.assertEqual(report['open_survey_edges'], 0)
-            self.assertEqual(report['coverage_degrees'], 360)
-            self.assertFalse(report['collision'])
-            self.assertEqual(uv.shape, (len(v), 2, 2))
-            self.assertTrue(np.isfinite(v).all())
+        v, f, uv, normals, _, report = terrain(original)
+        top = f[:-512]
+        mid = v[top, :2].mean(axis=1)
+        self.assertFalse(np.any((np.abs(mid[:, 0]) < 49.999) & (np.abs(mid[:, 1]) < 9.999)))
+        self.assertEqual(report['open_survey_edges'], 0)
+        self.assertEqual(report['coverage_degrees'], 360)
+        self.assertFalse(report['collision'])
+        self.assertEqual(uv.shape, (len(v), 2, 2))
+        self.assertTrue(np.isfinite(v).all())
+        np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1.)
         self.assertEqual(original, frozen)
 
     def test_concave_footprint_and_interior_hole_remain_protected(self):
         r = road()
         r['driving_mesh'] = dict(vertices=[[0,0,0],[40,0,0],[40,10,0],[10,10,0],[10,40,0],[0,40,0]],
             triangles=[[0,1,3],[1,2,3],[0,3,5],[3,4,5]])
-        _, _, _, report = geometry(r, 'wales_360', source())
+        *_, report = terrain(r)
         self.assertEqual(report['open_survey_edges'], 0)
         outer = np.array([[[0,0],[10,0]],[[10,0],[10,10]],[[10,10],[0,10]],[[0,10],[0,0]]])
         inner = np.array([[[3,3],[7,3]],[[7,3],[7,7]],[[7,7],[3,7]],[[3,7],[3,3]]])

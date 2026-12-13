@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import struct
+import sys
 import uuid
 from pathlib import Path
 
@@ -22,6 +23,12 @@ def root():
 
 def is_imported(key):
     return isinstance(key, str) and KEY.fullmatch(key) is not None
+
+
+def validate_survey_scale(value):
+    if type(value) not in (int, float) or not 0 < value <= sys.float_info.max:
+        raise ValueError('Survey scale must be a positive, finite uniform multiplier.')
+    return float(value)
 
 
 def refresh(stages):
@@ -57,6 +64,7 @@ def create(params):
     mode = params.get('mode', 'test')
     if mode not in ('test', 'full'):
         raise ValueError('Choose a short test or a full route.')
+    scale = validate_survey_scale(params.get('survey_scale', 1))
     key = 'lidar-'+uuid.uuid4().hex[:12]
     result = prepare(params['path'], params['route_pixels'], key, name,
                      width_m=params.get('width_m', 6),
@@ -64,6 +72,10 @@ def create(params):
                      padding_m=40, lidar_confirmed=params.get('lidar_confirmed') is True)
     if result['road']['station'][-1] < 80:
         raise ValueError('This alpha needs at least 80 metres of surveyed road for the start and finish setup.')
+    if scale != 1:
+        derivation = {'xyz_scale': scale}
+        result['source_metadata']['simulation_derivation'] = derivation
+        result['sample']['source']['simulation_derivation'] = derivation
     return _store(key, name, mode, result)
 
 

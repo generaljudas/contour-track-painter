@@ -105,9 +105,9 @@ Run the packaged cook and install smoke both with a standard Steam layout that h
 
 ## LiDAR 360-degree backgrounds
 
-`app/horizon.py` reads the installed Elatia terrain relief and generates the Greece research surround, with a 60 m target grid, 12 relief-smoothing and three normal-smoothing passes. It joins the survey rim with guarded handling of redundant internal seams and appends one non-colliding visual section to the Forward top-level cell. Greece background selection also generates the Greece gravel atlas and applies Greece pebble overrides. Existing road/terrain sections and other gameplay exports are protected; the road/physics cache is independent of background choice. Source materials remain installed dependencies. Shared `far_away` settings contain only the preset ID; old Wales and Loutraki IDs remain readable and now build Greece. New LiDAR projects default to Greece; existing saved documents are not rewritten.
+Contour joins wind-shaped dunes to the measured terrain rim and appends a non-colliding visual section to the Forward cell. The dune surface uses analytic normals and a single matte sand texture with mipmaps. The 360° fill also generates the Greece gravel atlas and selects the Greece pebble materials. Road, terrain and gameplay exports are protected. The shared preset IDs remain readable and rebuild with the current fill.
 
-Run `test_horizon` with `test_new_stage_cook`, `test_collaboration`, `test_imported_track` and `test_new_stage_install`. The Wales preset received a positive in-game appearance report on Gold Hill. See [preview verification](preview-0.2.md) for the scope of binary, visual and driving evidence.
+Run `test_horizon` and the packaged cook with `test_new_stage_cook`, `test_collaboration` and `test_new_stage_install`.
 
 ## Greece Style Fill
 
@@ -116,6 +116,10 @@ The autofill samples the open LiDAR route and reads the bundled, versioned [stat
 The `greece_fill.*` API methods share one temporary job per running worker. Keep the API session open from start through paging and close. No workflow recovery file or game package is produced by this step.
 
 ## Incremental LiDAR scenery edits
+
+The full LiDAR cook fits the ten supported grass, plant debris and pebble meshes within 10 m of the physical road edge. For tall grass it samples every extracted root vertex and lowers the upright pose by the largest positive gap plus 4 mm. A steep or uneven footprint can require deeper burial. The low patches accept a rigid tilt or small lowering when it reduces the gap and passes support, clearance and burial checks. Their tilt is limited to 42 degrees and lowering is bounded by 6 cm and a quarter of the patch height. The pass works on temporary native transforms. The native encoder recomputes culling bounds. The audit records fit counts, maximum lowering and separate full-build timing.
+
+Normal older builds with eligible retained scenery get one full repaint on the next build. Later incremental edits fit their added or edited placements and reuse existing fitted cells. Compatible incremental builds of older custom surrounds can keep their frozen appearance. Use `test_ground_contact` with the native and installer checks. In-game frame times and the appearance of fitted patches remain separate driving checks.
 
 For an already registered LiDAR installation, a saved painting that only deletes existing native placement IDs can reuse the installed build's frozen road, terrain, materials and unchanged scenery cells. The worker verifies the installed source, current route revision, ownership and archive hashes, clones the uncompressed painting archive, and hides the deleted IDs in their existing native cells. It checks the changed and unchanged package hashes and then prepares the ordinary reviewed install plan. A newer painting revision replaces the old painting trio; the road and unchanged scenery are not re-encoded.
 

@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.2.0-preview.33'
+VERSION = '0.2.0-preview.34'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -44,7 +44,7 @@ def main():
     if output.exists():
         raise ValueError('Choose a new output folder; existing previews are never replaced.')
     if not output.is_relative_to((ROOT/'dist').resolve()):
-        raise ValueError('Keep package output inside this repository's ignored dist directory.')
+        raise ValueError("Keep package output inside this repository's ignored dist directory.")
     revision = subprocess.check_output(['git', '-C', str(args.upstream), 'rev-parse', 'HEAD'], text=True).strip()
     dirty = subprocess.check_output(['git', '-C', str(args.upstream), 'status', '--porcelain', '--', 'stagegen'], text=True).strip()
     if revision != REMIX_PIN or dirty:

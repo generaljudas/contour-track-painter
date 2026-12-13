@@ -298,9 +298,36 @@ def build_deletion_revision(prior_directory, current, directory, new_stem, progr
     return result
 
 
+def _retains_outdated_contact_meshes(audit, current, edits):
+    from ground_contact import SUPPORTED_MESHES, TALL_MESHES, VERSION
+
+    version = audit.get('ground_contact_version')
+    if version == VERSION:
+        return False
+    # Version 1 already used the same policy for low patches and pebbles.
+    meshes = TALL_MESHES if version == 1 else SUPPORTED_MESHES
+    edited_ids = {p['id'] for p in edits}
+    return any(p['asset'] in meshes and p['id'] not in edited_ids for p in current['added'])
+
+
+def _requires_ground_contact_cook(audit, current, edits):
+    if audit.get('experimental_notice'):
+        return False
+    ground = audit.get('ground_style') or {}
+    horizon = audit.get('horizon')
+    # Keep compatible incremental edits available for custom surrounds. A
+    # forced full cook could replace a custom horizon with the stock preset.
+    if ground.get('style') not in ('wales-fresh-v2', 'greece-gravel-v1') or (
+            horizon and (horizon.get('experimental_mapping') != '96 m repeating planar Greek gravel'
+                         or horizon.get('material') != ground.get('material'))):
+        return False
+    return _retains_outdated_contact_meshes(audit, current, edits)
+
+
 def build_edit_revision(prior, audit, prior_plan, current, directory, stem, changes, progress):
     """Stream a complete replacement archive while reusing untouched packages."""
     from project import game, scene_export, track
+    from ground_contact import apply_ground_contact
     from new_stage_cook import _shader_maps, encode_cells, stream_cells
     from new_stage_install import _audit, _incremental_ground_unchanged
     from native_foliage import SOURCE
@@ -323,6 +350,7 @@ def build_edit_revision(prior, audit, prior_plan, current, directory, stem, chan
     old_hashes = audit['container_chunks'][old_stem]
     route = track(current['stage'])
     scene = scene_export({**current, 'added': edits})
+    contact = apply_ground_contact(scene, route, progress)
     progress(f'Encoding {len(edits)} added or edited placements.')
     prior_records = audit['records']
     new_records, outputs = encode_cells(scene['instances'], scene['assets'], route.fit, route,
@@ -408,8 +436,10 @@ def build_edit_revision(prior, audit, prior_plan, current, directory, stem, chan
                   incremental_parent_revision=prior_plan['painting_revision'],
                   incremental_edit={'encoded_placements':len(edits), 'new_cells':len(new_records),
                                     'patched_cells':len(retired), 'reused_cells':len(prior_records)-len(retired)},
-                  placement_workers=1, seconds=round(time.perf_counter()-started, 2),
+                  ground_contact=contact, placement_workers=1, seconds=round(time.perf_counter()-started, 2),
                   verification='Existing road and ground, native cells, streaming and replacement archive verified.')
+    if not _retains_outdated_contact_meshes(audit, current, edits):
+        result['ground_contact_version'] = contact['version']
     for key in ('menu', 'incremental_deletion', 'build_timings'):
         result.pop(key, None)
     _incremental_ground_unchanged(audit, result, changes=changes)
@@ -441,6 +471,10 @@ def try_build(current, directory, progress=lambda _: None):
         raise ValueError('The installed stage and source do not match.')
     if current.get('revision') != audit.get('revision') or track(current['stage']).revision != audit.get('revision'):
         raise ValueError('The surveyed route changed since this stage was installed.')
+    horizon = audit.get('horizon') or {}
+    if (current.get('far_away') and horizon.get('experimental_mapping') == '96 m repeating planar Greek gravel'
+            and not audit.get('experimental_notice')):
+        return None  # Upgrade the old standard surround on the next stage build.
     if not audit.get('fence_orientation') and any(p['asset'] in X_AXIS_FENCES for p in previous['added']):
         return None
     changes = None
@@ -461,6 +495,8 @@ def try_build(current, directory, progress=lambda _: None):
             changes = edit_plan(previous, current, audit.get('records', []))
         except (ValueError, KeyError):
             return None
+    if _requires_ground_contact_cook(audit, current, changes[1] if changes is not None else ()):
+        return None
     mods = validate_root(game().paks / '~mods')
     if Path(row['destination']).resolve() != mods.resolve() or row.get('build') != game().build:
         raise ValueError('The installed stage belongs to a different game or destination.')

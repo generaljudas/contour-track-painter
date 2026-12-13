@@ -95,7 +95,7 @@ class PortableTests(unittest.TestCase):
             imported_track.refresh(project.STAGES);project.track.cache_clear()
         with patch('project.catalog',return_value={low:{},grass:{}}):
             switch('a')
-            key=imported_track.create(dict(path=str(source),name='Team track',route_pixels=[[30,70],[380,70]],lidar_confirmed=True,mode='full'))['stage']
+            key=imported_track.create(dict(path=str(source),name='Team track',route_pixels=[[30,70],[380,70]],lidar_confirmed=True,mode='full',survey_scale=1.15))['stage']
             initial=get(key);shared=c.export(initial['project'],'Owner')
             assert shared['base']==initial['project']
             # Emulate the JSON.parse/JSON.stringify boundary used by the UI.
@@ -111,6 +111,7 @@ class PortableTests(unittest.TestCase):
             save(mine,initial['revision'])
             target=c.export(mine,'Shrub artist')
             switch('b');c.open_shared(shared)
+            assert project.track(key).metadata['source']['simulation_derivation']['xyz_scale'] == 1.15
             assert c.baseline(key)[0]==shared['baseline']
             snap=get(key);their=copy.deepcopy(snap['project'])
             their['added']=[dict(mine['added'][0],scale=1.5),dict(id='other-grass',asset=grass,x=1,y=10,angle=0,scale=1,radius=2)]
