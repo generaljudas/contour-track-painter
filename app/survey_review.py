@@ -58,7 +58,51 @@ def follow_bench(terrain, xy, width):
     for parent in reversed(parents):
         selected.append(parent[selected[-1]])
     shift = gaussian_filter1d(shifts[selected[::-1]], sigma=6.5)
-    return resample(xy + shift[:, None]*normal)
+    fitted = resample(xy + shift[:, None]*normal)
+    return refine(terrain, fitted, width)
+
+
+def refine(terrain, xy, width):
+    """Try small lateral corrections at the worst crossings of a bank or ditch."""
+    def score(paths):
+        tangent = np.gradient(paths, axis=1)
+        length = np.linalg.norm(tangent, axis=2)
+        unit = tangent/np.maximum(length[..., None], .01)
+        right = unit[:, :, ::-1]*[-1, 1]
+        # The authoring mesh interpolates the wheel heights at +/-0.85 m.
+        z = probe(terrain, paths[:, :, None, :] + right[:, :, None, :]*np.array([-1.,0,1.])[:, None])
+        camber = np.degrees(np.arctan(abs(z[:, :, 0]-z[:, :, 2])/2))
+        spacing = np.linalg.norm(np.diff(paths, axis=1), axis=2)
+        grade = abs(np.diff(z[:, :, 1], axis=1))/np.maximum(.01, spacing)
+        bend = np.linalg.norm(np.diff(unit, axis=1), axis=2)
+        quality = np.maximum(camber[:, 1:]/10, grade/.25)
+        quality[(spacing < .6) | (bend*(width/2+.5) > spacing)] = np.inf
+        return np.nan_to_num(quality, nan=np.inf)
+
+    original = xy.copy()
+    scores = score(xy[None])[0]
+    # Budget work on noisy inputs. If the guide is far off, leave it for review.
+    for _ in range(16):
+        i = int(scores.argmax())+1
+        if scores[i-1] <= 1:
+            break
+        lo, hi = max(0, i-60), min(len(xy), i+61)
+        segment = xy[lo:hi]
+        d = distances(segment)
+        delta = d-d[i-lo]
+        weights = np.exp(-.5*(delta/np.array([8., 16., 24.])[:, None])**2)
+        weights *= taper((80-abs(delta))/12)
+        moves = (np.arange(-3., 3.01, .25)[:, None, None]*weights).reshape(-1, len(d))
+        paths = segment + moves[..., None]*normals(segment)
+        cost = score(paths).max(axis=1) + .015*abs(moves).max(axis=1)
+        cost[np.linalg.norm(paths-original[lo:hi], axis=2).max(axis=1) > 4] = np.inf
+        best = cost.argmin()
+        if np.isfinite(cost[best]) and cost[best] < score(segment[None]).max()-.01:
+            xy[lo:hi] = paths[best]
+            scores[lo:hi-1] = score(paths[best:best+1])[0]
+        # Avoid chasing one outlier at the expense of other bends.
+        scores[max(0, i-5):i+4] = 0.
+    return xy
 
 
 def fit(terrain, source, p):
@@ -84,7 +128,10 @@ def fit(terrain, source, p):
     if len(invalid):
         at = distances(xy)[invalid[0]]
         raise ValueError(f'Missing ground near {at:.0f} m. Leave 16 m of clear survey on both sides or add adjacent tiles.')
-    source = dict(source, source_origin_xy=xy[0].tolist(), horizontal_units='metres', vertical_units='metres',
+    credit = p.get('credit', '').strip()
+    if len(credit) > 350 or any(ord(ch) < 32 for ch in credit):
+        raise ValueError('Use one line of up to 350 characters for source credits.')
+    source = dict(source, credit=credit, source_origin_xy=xy[0].tolist(), horizontal_units='metres', vertical_units='metres',
                   source_type='user-confirmed LiDAR-derived bare-earth DTM', test_window=None,
                   guide_pixels=pixels.tolist(), fitted_to_bench=assisted)
     return dict(center=np.column_stack((xy-xy[0], heights[:, 16])).tolist(), offsets=offsets.tolist(),

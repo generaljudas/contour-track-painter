@@ -19,6 +19,19 @@ export function timing(length) {
  return {runoff,timed:Math.max(0,length-40-runoff)};
 }
 
+export function steepest(line,z,a,b) {
+ let score=1,spot=null;
+ for(let i=a;i<=b;i++){
+  const bank=line[i][4];
+  if(bank/12>score){score=bank/12;spot={index:i,label:bank.toFixed(1)+'° cross slope'}}
+  if(i===a)continue;
+  const d=line[i][2]-line[i-1][2],rise=line[i][3]-line[i-1][3];
+  const grade=100*Math.abs(z[i]-z[i-1])/Math.sqrt(Math.max(.0001,d*d-rise*rise));
+  if(grade/30>score){score=grade/30;spot={index:i,label:grade.toFixed(1)+'% grade'}}
+ }
+ return spot;
+}
+
 function canvas(el) {
  const w=el.clientWidth,h=el.clientHeight,d=devicePixelRatio||1;
  if(el.width!==Math.round(w*d)||el.height!==Math.round(h*d)){
@@ -107,9 +120,10 @@ export class SurveyReview {
  }
  start(params){
   if(this.dialog.open||!$('newTrackDialog').open)return;
+  this.screen=this.pixel=null;
   this.points=[];this.reverse=false;this.scale=1;this.z=1;this.origin=[0,0];
   $('surveyScale').value=100;$('surveyGround').checked=$('surveyReverse').checked=false;
-  $('surveyFollow').checked=true;$('surveyWidth').value='4.2';
+  $('surveyCredit').value='';$('surveyFollow').checked=true;$('surveyWidth').value='4.2';
   for(const id of ['traceOptions','reviewOptions','surveyStrip','surveyNext','surveyBack','surveyUndo'])$(id).hidden=true;
   for(const id of ['surveyLength','surveyInfo','surveySource','surveyMapHint'])$(id).textContent='';
   $('surveyTitle').textContent='Opening survey…';
@@ -156,7 +170,7 @@ export class SurveyReview {
   if(!this.route){
    return this.run('Checking the road and measuring slopes…',async()=>{
     this.review(await this.call('fit',{route_pixels:this.points,width_m:Number($('surveyWidth').value),
-     follow:$('surveyFollow').checked,lidar_confirmed:$('surveyGround').checked}));
+     credit:$('surveyCredit').value,follow:$('surveyFollow').checked,lidar_confirmed:$('surveyGround').checked}));
    });
   }
   if(!this.canLeave())return;
@@ -199,8 +213,7 @@ export class SurveyReview {
    $('surveyFrom').value=Math.round(line[a][2]);$('surveyTo').value=Math.round(line[b][2]);
    $('scaleReadout').textContent=Math.round(this.scale*100)+'%';
    $('roadReadout').textContent=(r.width*this.scale).toFixed(2)+' m driving width. Length, width and elevation scale together.';
-   const section=line.slice(a,b+1);
-   const high=Math.max(...section.map(p=>p[4]));
+   const elevations=line.map(p=>p[3]);
    let length=line[b][2]-line[a][2];
    for(const [j,fix] of r.repairs.entries()){
     const box=$('surveyRepairs').children[j];
@@ -209,6 +222,7 @@ export class SurveyReview {
      this.selected.delete(fix.index);box.querySelector('input').checked=false;
     }
     if(this.selected.has(fix.index)){
+     for(let i=fix.first;i<=fix.last;i++)elevations[i]=fix.profile[i-fix.first];
      for(let i=fix.first;i<=fix.last+1;i++){
       const d=line[i][2]-line[i-1][2],dz=line[i][3]-line[i-1][3];
       const z=fix.profile[i-fix.first]??line[i][3],prev=fix.profile[i-fix.first-1]??line[i-1][3];
@@ -216,13 +230,20 @@ export class SurveyReview {
      }
     }
    }
-   $('surveyWarning').textContent=high>12?'Cross slope reaches '+high.toFixed(1)+'°. Check the line before driving.':'';
+   const warning=$('surveyWarning');
+   this.steep=steepest(line,elevations,a,b);
+   warning.hidden=!this.steep;
+   if(this.steep){
+    const {index,label}=this.steep;
+    warning.textContent='Inspect '+label+' near '+km(line[index][2]);
+    warning.onclick=()=>this.fitView(line.slice(Math.max(0,index-45),index+46));
+   }
    length*=this.scale;
    const {timed,runoff}=timing(length);
    $('surveyLength').textContent=timed<1000?Math.round(timed)+' m timed':km(timed)+' timed';
    $('surveyInfo').textContent=length<80?'Keep at least 80 m of road.':Math.round(length)+' m total includes 40 m approach and '+Math.round(runoff)+' m runoff.';
    $('surveyNext').disabled=length<80||!$('surveyName').value.trim();
-   graph($('surveyProfile'),line,a,b);
+   graph($('surveyProfile'),line.map((p,i)=>[p[0],p[1],p[2],elevations[i]]),a,b);
   }else{
    $('surveyLength').textContent=blocked?'View only':this.points.length+' points';
    $('surveyInfo').textContent=s.view_only||(this.points.length<2?'Choose at least two points.':'Leave 16 m of ground on each side. Check the fitted line before painting.');
@@ -257,6 +278,7 @@ export class SurveyReview {
    for(const [x,y] of line)pin(c,x,y,'#203b32',4);
    return;
   }
+  if(this.steep)pin(c,...line[this.steep.index],'#b44f23');
   for(const fix of r.repairs)if(a<=fix.index&&fix.index<=b)
    pin(c,...line[fix.index],this.selected.has(fix.index)?'#256144':'#b44f23');
   for(const i of [a,b]){
@@ -268,12 +290,12 @@ export class SurveyReview {
  events(){
   const map=this.map,profile=$('surveyProfile');
   map.onwheel=e=>{
-   e.preventDefault();if(!this.token||this.busy)return;
+   e.preventDefault();if(!this.token||this.busy||!this.pixel)return;
    const at=this.pixel(point(e)),z=clamp(this.z*Math.exp(-e.deltaY*.0015),.00001,120);
    this.origin=at.map((v,i)=>v-(v-this.origin[i])*this.z/z);this.z=z;this.draw();
   };
   map.onpointerdown=e=>{
-   if(!this.token||this.busy)return;
+   if(!this.token||this.busy||!this.screen)return;
    const p=point(e),r=this.route;
    this.drag={p,origin:this.origin};
    if(r){

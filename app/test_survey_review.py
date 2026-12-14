@@ -34,7 +34,7 @@ class SurveyTests(unittest.TestCase):
     def test_session_trim_scale_reverse_and_revision(self):
         source = self.open()
         self.assertTrue(source['preview'].startswith('data:image/png;base64,'))
-        args = dict(token=source['token'], route_pixels=[[35, 70], [370, 70]])
+        args = dict(token=source['token'], route_pixels=[[35, 70], [370, 70]], credit='Example DTM')
         with self.assertRaisesRegex(ValueError, 'Confirm'):
             dispatch('survey.fit', args)
         args.update(lidar_confirmed=True)
@@ -57,6 +57,7 @@ class SurveyTests(unittest.TestCase):
         self.assertAlmostEqual(road['survey_forward'][0], -1)
         self.assertGreater(len(road['survey_hills']), 0)
         self.assertEqual(source['simulation_derivation']['xyz_scale'], 1.25)
+        self.assertEqual(source['credit'], 'Example DTM')
         self.assertNotIn(str(self.root), str(source))
         self.assertEqual(result['sample']['source'], source)
         with self.assertRaises(ValueError):

@@ -145,6 +145,7 @@
     <label class="surveyCheck"><input type="checkbox" id="surveyGround">I confirm this is LiDAR ground with elevations in metres.</label>
     <details><summary>Road fitting</summary>
      <label class="surveyCheck"><input type="checkbox" id="surveyFollow" checked>Follow flatter ground nearby</label>
+     <label>Survey and guide credits (optional)<input id="surveyCredit" maxlength="350"></label>
      <label>Driving width in metres<input type="number" id="surveyWidth" value="4.2" min="2" max="12" step=".1"></label>
     </details>
    </div>
@@ -155,7 +156,7 @@
     <label>Survey scale <output id="scaleReadout"></output><input type="range" min="100" max="150" step="1" id="surveyScale" value="100"></label>
     <p id="roadReadout"></p>
     <div id="surveyRepairs"></div>
-    <p id="surveyWarning"></p>
+    <button id="surveyWarning" hidden></button>
    </div>
    <div class="surveyBottom">
     <div id="surveyStatus" role="status"></div>

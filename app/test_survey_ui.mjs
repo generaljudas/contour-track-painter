@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
-import {closest,timing} from './ui/survey.js';
+import {closest,timing,steepest} from './ui/survey.js';
 const line=[[0,0,0],[1,0,2],[2,0,3.5],[3,0,5]];
 for(const [metres,i] of [[-1,0],[1.7,1],[3,2],[4.5,3],[9,3]])assert.equal(closest(line,metres),i);
 assert.deepEqual(timing(80),{timed:15,runoff:25});
 assert.deepEqual(timing(3041),{timed:2976,runoff:25});
 assert.deepEqual(timing(3100),{timed:2976,runoff:84});
 assert.deepEqual(timing(6161.7),{timed:6001.7,runoff:120});
+const survey=[[0,0,0,0,3],[1,0,1.25,.75,1],[2,0,2.5,.75,18]];
+assert.equal(steepest(survey,[0,.75,.75],0,2).index,1);
+assert.equal(steepest(survey,[0,.75,.75],1,2).index,2);
+assert.equal(steepest(survey,[0,.1,.1],0,1),null);

@@ -32,6 +32,7 @@
 .surveyBottom{margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
 #surveyLength{font-size:22px;font-weight:600;letter-spacing:-.6px}
 #surveyStatus:not(:empty),#surveyWarning:not(:empty){color:#90491f;margin:0 0 12px;font-size:12px;overflow-wrap:anywhere}
+#surveyWarning{border:none;background:none;text-decoration:underline;padding:0;text-align:left}
 #surveyDialog[aria-busy=true] #surveyStatus{color:var(--ink)}
 #surveyNext,#surveyBack{width:100%;padding:11px}
 #surveyNext{background:var(--orange);border-color:var(--orange);font-weight:600}
