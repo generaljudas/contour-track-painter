@@ -3,10 +3,11 @@ const sizes=n=>n<1e6?(n/1000).toFixed(1)+' KB':n<1e9?(n/1e6).toFixed(1)+' MB':(n
 const active=j=>j&&['queued','building','installing'].includes(j.status);
 export class WorkflowUI {
  constructor({rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement}){
-  Object.assign(this,{rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement,pollToken:0,draftListToken:0,job:null});
+  Object.assign(this,{rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement,pollToken:0,draftListToken:0,deletedToken:0,job:null});
   $('saveDraft').onclick=()=>this.saveCurrent().catch(e=>this.fail(e));
   $('saveAs').onclick=()=>this.openSaveAs();
   $('drafts').onclick=()=>this.openDrafts();
+  $('deletedDrafts').ontoggle=()=>this.loadDeletedDrafts();
   $('saveAsDraft').onclick=()=>this.openSaveAs();
   $('saveNamedDraft').onclick=()=>this.submitSaveAs().catch(e=>this.fail(e));
   $('updateDraft').onclick=()=>this.saveCurrent().catch(e=>this.fail(e));
@@ -122,22 +123,15 @@ export class WorkflowUI {
  }
  async draftList(completedMessage='',loadingMessage='Loading saved drafts…'){
   const key=this.current().doc?.stage,token=++this.draftListToken,notice=$('draftNotice');
+  this.loadDeletedDrafts();
   notice.dataset.busy='true';
   notice.textContent=loadingMessage;
   try{
-   const stages=await this.rpc('stage.list',{editor:true,include_official:true});
-   if(token!==this.draftListToken)return;
-   const [lists,deleted]=await Promise.all([
-    Promise.all(stages.map(async stage=>{
-     const rows=await this.rpc('draft.list',{stage:stage.id,limit:200});
-     return rows.map(row=>({...row,route:stage.name,official:stage.official,showcase:stage.showcase,installed:stage.installed}));
-    })),
-    key?this.rpc('draft.trashed',{stage:key}):[]
-   ]);
+   const rows=await this.rpc('draft.browse',{include_official:true});
    if(token!==this.draftListToken)return;
    if(key!==this.current().doc?.stage)return this.draftList(completedMessage,loadingMessage);
-   const rows=lists.flat().sort((a,b)=>Number(!!b.official)-Number(!!a.official)||b.created_at.localeCompare(a.created_at));
-   this.renderDraftList(rows,deleted,key);
+   rows.sort((a,b)=>Number(!!b.official)-Number(!!a.official)||b.created_at.localeCompare(a.created_at));
+   this.renderDraftList(rows,key);
    notice.textContent=completedMessage||(rows.length===0?'No saved drafts yet. Choose Save As to name your painting.'
     :rows.length===1?'1 saved draft loaded.':rows.length.toLocaleString()+' saved drafts loaded.');
   }catch(e){
@@ -146,7 +140,7 @@ export class WorkflowUI {
    if(token===this.draftListToken)notice.dataset.busy='false';
   }
  }
- renderDraftList(rows,deleted,key){
+ renderDraftList(rows,key){
   const frag=document.createDocumentFragment();
   for(const row of rows){
    const item=document.createElement('article'),copy=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small'),open=document.createElement('button'),rename=document.createElement('button'),remove=document.createElement('button'),overwrite=document.createElement('button');
@@ -187,6 +181,22 @@ export class WorkflowUI {
    item.append(copy,rename,open,overwrite,remove);frag.append(item);
   }
   $('draftList').replaceChildren(frag);
+ }
+ async loadDeletedDrafts(){
+  const token=++this.deletedToken,key=this.current().doc?.stage,list=$('deletedDraftList');
+  if(!$('deletedDrafts').open||!$('draftDialog').open)return;
+  list.textContent='Loading deleted drafts…';
+  let deleted;
+  try{
+   deleted=key?await this.rpc('draft.trashed',{stage:key}):[];
+  }catch(e){
+   if(token===this.deletedToken&&key===this.current().doc?.stage)list.textContent='Could not load deleted drafts. '+e.message;
+   return;
+  }
+  if(token!==this.deletedToken||key!==this.current().doc?.stage)return;
+  this.renderDeletedDrafts(deleted,key);
+ }
+ renderDeletedDrafts(deleted,key){
   const trash=document.createDocumentFragment();
   for(const row of deleted){const item=document.createElement('article'),copy=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small'),restore=document.createElement('button'),remove=document.createElement('button');
    item.className='draft-card';name.textContent=row.name;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const ids=['saveDraft','saveAs','saveAsDraft','drafts','saveNamedDraft','draftName','build','keepPainting','workflowStatus','runBuild',
  'installBuild','findBuildIssue','buildWithoutIssues','buildAlternativeNote','reveal','draftNotice','saveAsNotice','buildLog','draftDialog','saveAsDialog','buildDialog','draftList','updateDraft',
- 'buildInfo','buildHeadline','installReview','currentDraftName','currentDraftState','draftDialogCurrent','deletedDraftList'];
+ 'buildInfo','buildHeadline','installReview','currentDraftName','currentDraftState','draftDialogCurrent','deletedDrafts','deletedDraftList'];
 const elements=new Map(ids.map(id=>[id,{value:'',open:false,disabled:false,textContent:'',hidden:false,dataset:{},
  addEventListener(){},focus(){},select(){},showModal(){this.open=true},close(){this.open=false},replaceChildren(){}}]));
 globalThis.document={getElementById:id=>elements.get(id),createDocumentFragment:()=>({append(){}}),createElement:()=>({})};
@@ -140,14 +140,15 @@ console.log('Save, Save As, shortcuts, draft identity, build flow, conflicts and
 const makeNode=()=>({children:[],append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes}});
 document.createDocumentFragment=makeNode;document.createElement=makeNode;
 for(const id of ['draftList','deletedDraftList'])Object.assign(elements.get(id),makeNode());
-const target={id:'far-draft',stage:'lidar-far',name:'Far painting',revision:'far',painted:1,removed:0,created_at:'2026-01-01T00:00:00Z'};
+const target={id:'far-draft',stage:'lidar-far',route:'Other route',name:'Far painting',revision:'far',painted:1,removed:0,created_at:'2026-01-01T00:00:00Z'};
 state={doc:{stage:'lidar-other',added:[],removed:[]},name:'Current',revision:'here',pending:true};
 let allowed=false,restored=0;
 ui.openStage=async key=>{if(!allowed)return false;state={...state,doc:{...state.doc,stage:key},pending:false};return true};
 ui.restore=async id=>{assert.equal(id,target.id);assert.equal(state.doc.stage,target.stage);restored++;return {draft:target}};
 let finishDraftLoad;
 const slowDrafts=new Promise(resolve=>{finishDraftLoad=resolve;});
-ui.rpc=async(method,p)=>method==='stage.list'?[{id:'lidar-other',name:'Current'},{id:'lidar-far',name:'Other route'}]:method==='draft.list'&&p.stage==='lidar-far'?slowDrafts:[];
+const requests=[];
+ui.rpc=async(method,p)=>{requests.push([method,p]);return method==='draft.browse'?slowDrafts:[]};
 delete ui.draftList;
 const draftNotice=elements.get('draftNotice'),draftDialog=elements.get('draftDialog');
 const openDrafts=elements.get('drafts').onclick;
@@ -158,10 +159,12 @@ assert.equal(draftNotice.dataset.busy,'true');
 assert.equal(draftNotice.textContent,'Loading saved drafts…');
 assert.equal(elements.get('draftList').children.length,0);
 finishDraftLoad([target]);await loadingDrafts;
+assert.deepEqual(requests,[['draft.browse',{include_official:true}]]);
 assert.equal(draftNotice.dataset.busy,'false');
 assert.equal(draftNotice.textContent,'1 saved draft loaded.');
 let card=elements.get('draftList').children[0].children[0];
 assert.equal(card.children[0].children[0].textContent,'Far painting');
+assert.match(card.children[0].children[1].textContent,/^Other route/);
 assert.equal(card.children[3].hidden,true);
 await card.children[2].onclick();assert.equal(restored,0);assert.equal(state.doc.stage,'lidar-other');
 allowed=true;await card.children[2].onclick();assert.equal(restored,1);assert.equal(ui.lastDraft.id,target.id);
@@ -169,7 +172,7 @@ let failEarlierLoad,finishLatestLoad;
 ui.rpc=()=>new Promise((resolve,reject)=>{failEarlierLoad=reject;});
 const earlierLoad=openDrafts();
 draftDialog.close();
-ui.rpc=method=>method==='stage.list'?new Promise(resolve=>{finishLatestLoad=resolve;}):[];
+ui.rpc=method=>method==='draft.browse'?new Promise(resolve=>{finishLatestLoad=resolve;}):[];
 const latestLoad=openDrafts();
 failEarlierLoad(Error('Earlier request failed'));await earlierLoad;
 assert.equal(draftNotice.dataset.busy,'true');
@@ -190,12 +193,9 @@ const official={...target,id:'official',stage:'lidar-official',name:'El Habal �
 let chosenShowcase;
 ui.showShowcase=async id=>{chosenShowcase=id;};
 ui.rpc=async(method,p)=>{
- if(method==='stage.list'){
-  assert.deepEqual(p,{editor:true,include_official:true});
-  return [{id:target.stage,name:'Old route'},{id:official.stage,name:official.route,official:true,showcase:'hafren',installed:true}];
- }
- if(method==='draft.list')return p.stage===target.stage?[target]:[official];
- return [];
+ assert.equal(method,'draft.browse');
+ assert.deepEqual(p,{include_official:true});
+ return [target,official];
 };
 await openDrafts();
 const officialCard=elements.get('draftList').children[0].children[0];
@@ -205,9 +205,9 @@ assert.match(officialCard.children[0].children[1].textContent,/Official showcase
 assert.match(officialCard.children[0].children[2].textContent,/separate stage/);
 assert.equal(officialCard.children.length,2);
 await officialCard.children[1].onclick();assert.equal(chosenShowcase,'hafren');
-ui.renderDraftList([{...official,installed:false}],[],target.stage);
+ui.renderDraftList([{...official,installed:false}],target.stage);
 assert.match(elements.get('draftList').children[0].children[0].children[0].children[1].textContent,/Not installed/);
-ui.renderDraftList([{...official,installed:null}],[],target.stage);
+ui.renderDraftList([{...official,installed:null}],target.stage);
 assert.doesNotMatch(elements.get('draftList').children[0].children[0].children[0].children[1].textContent,/Not installed|· Installed/);
 draftDialog.close();
 
@@ -216,12 +216,12 @@ globalThis.confirm=()=>true;
 localStorage.removeItem=k=>storage.delete(k);
 state={doc:{stage:target.stage,added:[],removed:[]},name:'Current',revision:'far',pending:false};
 ui.lastDraft=target;
-ui.renderDraftList([target],[],target.stage);
+ui.renderDraftList([target],target.stage);
 card=elements.get('draftList').children[0].children[0];
 let finishDelete,finishRefresh,trashCalls=0;
 ui.rpc=(method)=>{
  if(method==='draft.trash'){trashCalls++;return new Promise(resolve=>{finishDelete=resolve;});}
- if(method==='stage.list')return new Promise(resolve=>{finishRefresh=resolve;});
+ if(method==='draft.browse')return new Promise(resolve=>{finishRefresh=resolve;});
  return [];
 };
 const deleting=card.children[4].onclick();
@@ -237,21 +237,21 @@ finishRefresh([]);await deleting;
 assert.equal(draftNotice.dataset.busy,'false');
 assert.equal(draftNotice.textContent,'“Far painting” moved to Deleted drafts.');
 assert.equal(ui.lastDraft,null);
-ui.renderDraftList([target],[],target.stage);
+ui.renderDraftList([target],target.stage);
 card=elements.get('draftList').children[0].children[0];
 ui.rpc=async method=>{if(method==='draft.trash')throw Error('Disk unavailable');return [];};
 await card.children[4].onclick();
 assert.equal(draftNotice.dataset.busy,'false');
 assert.match(draftNotice.textContent,/Could not delete “Far painting”.*Disk unavailable/);
 assert.equal(card.children[4].disabled,false);
-ui.rpc=async method=>{if(method==='stage.list')throw Error('Workspace unavailable');return [];};
+ui.rpc=async method=>{if(method==='draft.browse')throw Error('Workspace unavailable');return [];};
 await card.children[4].onclick();
 assert.match(draftNotice.textContent,/Draft moved to Deleted drafts, but the list could not refresh/);
 assert.equal(draftNotice.dataset.busy,'false');
 console.log('Draft deletion progress, completion and failure feedback passed.');
 
 // Permanent deletion requires confirmation and targets one recovery entry.
-ui.renderDraftList([], [target], target.stage);
+ui.renderDeletedDrafts([target],target.stage);
 let deletedCard=elements.get('deletedDraftList').children[0].children[0];
 assert.match(deletedCard.children[0].children[1].textContent,/Created .* · 1 painted · 0 removed/);
 let confirmedText,finishPermanent,permanentCalls=0;
@@ -275,17 +275,52 @@ await deletedCard.children[2].onclick();assert.equal(permanentCalls,1);
 finishPermanent();await permanentlyDeleting;
 assert.equal(draftNotice.textContent,'“Far painting” permanently deleted.');
 assert.equal(draftNotice.dataset.busy,'false');
-ui.renderDraftList([], [target], target.stage);
+ui.renderDeletedDrafts([target],target.stage);
 deletedCard=elements.get('deletedDraftList').children[0].children[0];
 ui.rpc=async()=>{throw Error('Disk unavailable');};
 await deletedCard.children[2].onclick();
 assert.match(draftNotice.textContent,/Could not permanently delete .*Disk unavailable/);
 assert.equal(deletedCard.children[2].disabled,false);
-ui.rpc=async method=>{if(method==='stage.list')throw Error('Workspace unavailable');return [];};
+ui.rpc=async method=>{if(method==='draft.browse')throw Error('Workspace unavailable');return [];};
 await deletedCard.children[2].onclick();
 assert.match(draftNotice.textContent,/Draft permanently deleted, but the list could not refresh/);
 assert.equal(deletedCard.children[2].disabled,true);
 console.log('Permanent recovery deletion confirmation, progress and errors passed.');
+
+// A slow or failed recovery request must never hold up the saved painting list.
+const details=elements.get('deletedDrafts'),deletedList=elements.get('deletedDraftList');
+assert.match(html,/<details id="deletedDrafts">/);
+let completeOldTrash;
+ui.rpc=async(method,p)=>{
+ if(method==='draft.browse')return [target,{...target,name:'Newer',created_at:'2026-02-01T00:00:00Z'}];
+ assert.equal(method,'draft.trashed');assert.equal(p.stage,target.stage);
+ return new Promise(resolve=>{completeOldTrash=resolve;});
+};
+details.open=true;
+await openDrafts();
+assert.equal(draftNotice.textContent,'2 saved drafts loaded.');
+assert.equal(elements.get('draftList').children[0].children[0].children[0].children[0].textContent,'Newer');
+assert.equal(deletedList.textContent,'Loading deleted drafts…');
+details.open=false;await details.ontoggle();
+ui.rpc=async()=>{throw Error('Unreadable recovery file');};
+details.open=true;await details.ontoggle();
+assert.equal(deletedList.textContent,'Could not load deleted drafts. Unreadable recovery file');
+assert.equal(draftNotice.textContent,'2 saved drafts loaded.');
+let untrashed=false;
+ui.rpc=async(method,p)=>{
+ if(method==='draft.untrash'){assert.deepEqual(p,{stage:target.stage,id:target.id});untrashed=true;return;}
+ if(method==='draft.trashed')return untrashed?[]:[target];
+ assert.equal(method,'draft.browse');return [target];
+};
+await details.ontoggle();
+completeOldTrash([]);await tick();
+const recovery=deletedList.children[0].children[0];
+assert.equal(recovery.children[0].children[0].textContent,target.name);
+await recovery.children[1].onclick();
+assert.equal(untrashed,true);
+assert.equal(deletedList.children[0].children[0].textContent,'No deleted drafts.');
+draftDialog.close();
+console.log('Lazy recovery listing, independent failures, refresh and stale replies passed.');
 
 for(const id of ['builtDraft','buildSummary','installDestination','installFiles','installConsent','installPlan','installError']){
  elements.set(id,makeNode());

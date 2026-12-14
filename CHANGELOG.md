@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Drafts now reads saved summaries without loading the terrain and scenery for every route. Expand **Deleted drafts for current route** to load recovery copies separately. Existing drafts work without conversion.
+- Drafts shows protected showcase originals and their installation status. It reports progress during deletion and asks for confirmation before permanently removing a recovery copy.
+
 ## 0.3.0-beta.5
 
 - Updated the Windows download, launch and recovery guides for the two forward stages and the separate Quick Drive beta. The stage data and editor behavior are unchanged from beta.4.

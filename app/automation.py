@@ -52,6 +52,7 @@ METHODS={
  "draft.create":"Save current painting and an immutable named draft. Required project, expected_revision. Optional name. Does not build or install.",
  "draft.replace":"Update an existing named draft and archive its previous version for recovery. Required project, expected_revision, id, expected_draft_revision.",
  "draft.list":"List named saved drafts. Required stage. Optional limit.",
+ "draft.browse":"List draft summaries with route names, up to 200 per stage. Optional include_official adds protected showcases.",
  "draft.get":"Read an immutable draft. Required stage, id.",
  "draft.rename":"Rename a draft without changing its painting. Required stage, id, name.",
  "draft.trash":"Move a draft to recoverable deleted drafts. Required stage, id.",
@@ -224,11 +225,8 @@ def dispatch(method,p=None):
         rows=[]
         installed=None
         if p.get('include_official'):
-            try:
-                from stage_management import registry
-                installed=registry()['stages']
-            except (OSError,ValueError,KeyError):
-                pass
+            from showcases import installation_status
+            installed=installation_status()
         for k,v in STAGES.items():
             try:
                 info=track(k).info
@@ -240,7 +238,7 @@ def dispatch(method,p=None):
                 raise
             row=dict(id=k,name=v[0],style=v[1],length_m=length)
             if p.get('include_official') and info.get('official'):
-                row.update(official=True,showcase=info.get('showcase'),installed=(installed.get(k,{}).get('state')=='installed') if installed is not None else None)
+                row.update(official=True,showcase=info.get('showcase'),installed=installed.get(k,False) if installed is not None else None)
             rows.append(row)
         return rows
     if method=='far_away.presets':
@@ -278,6 +276,7 @@ def dispatch(method,p=None):
         if method=='draft.create':return drafts.create(p['project'],p['expected_revision'],p.get('name'))
         if method=='draft.replace':return drafts.replace(p['project'],p['expected_revision'],p['id'],p['expected_draft_revision'])
         if method=='draft.list':return drafts.listing(p['stage'],p.get('limit',50))
+        if method=='draft.browse':return drafts.browse(include_official=p.get('include_official',False))
         if method=='draft.get':return drafts.get(p['stage'],p['id'])
         if method=='draft.rename':return drafts.rename(p['stage'],p['id'],p['name'])
         if method=='draft.trash':return drafts.trash(p['stage'],p['id'])
