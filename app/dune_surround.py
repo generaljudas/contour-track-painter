@@ -43,7 +43,7 @@ def _phase(variation):
     return np.array([variation*723., variation*1279.])
 
 
-def _exterior(track, rim, edges, ridge, variation=0):
+def _exterior(track, rim, edges, ridge):
     # The North Wales showcase retains the original, untrimmed landscape frame.
     centre = (np.array([1343.4420799999998, 342.77707999999996]) if ridge else
               (rim[:, :2].min(axis=0)+rim[:, :2].max(axis=0))/2)
@@ -96,26 +96,38 @@ def _exterior(track, rim, edges, ridge, variation=0):
     # survey, then fade into the actual dune field beyond the foreground.
     base = 165.7905515424638 if ridge else float(np.median(track.points[:, 2]))-62.
     blend = _smoothstep(distance/RIM_BLEND_M)
-    heights = edge_height*(1-blend)+(base+_dune_relief(exterior-centre+_phase(variation)))*blend
-    if samples is not None and len(samples):
-        # Fade measured relief into the procedural surface at the far margin.
-        z = heights[:len(samples)]
-        z += (samples[:, 2]-z)*_smoothstep((310-distance[:len(samples)])/170)
-    return centre, radius, step, tree, circle, angle, exterior, distance, heights
+    correction = None
+    if ridge:
+        import showcases
+        correction = showcases._read(showcases.identify(track)['hillside'])
+        if sha256(np.round(exterior, 6).astype('<f8').tobytes()).hexdigest() != correction['xy_sha256']:
+            raise ValueError('North Wales terrain sampling changed. Check the showcase survey.')
+
+    def elevations(variation):
+        heights = edge_height*(1-blend)+(base+_dune_relief(exterior-centre+_phase(variation)))*blend
+        if samples is not None and len(samples):
+            # Fade measured relief into the procedural surface at the far margin.
+            z = heights[:len(samples)]
+            z += (samples[:, 2]-z)*_smoothstep((310-distance[:len(samples)])/170)
+        if correction:
+            heights[correction['indices']] = correction['z']
+        return heights
+    return centre, radius, step, tree, circle, angle, exterior, elevations
 
 
 def _terrain(track, *, rim_normals=None, variation=0):
+    return prepare_terrain(track, rim_normals=rim_normals)(variation)
+
+
+def prepare_terrain(track, *, rim_normals=None):
+    """Triangulate the footprint once. Skylines share XY, connectivity and rim splits."""
     import showcases
     row = showcases.identify(track)
     ridge = bool(row and row.get('hillside'))
     rim, edges = _rim(track.road)
-    centre, radius, step, tree, circle, angle, exterior, distance, heights = _exterior(track, rim, edges, ridge, variation)
-    if ridge:
-        correction = showcases._read(row['hillside'])
-        if sha256(np.round(exterior, 6).astype('<f8').tobytes()).hexdigest() != correction['xy_sha256']:
-            raise ValueError('North Wales terrain sampling changed. Check the showcase survey.')
-        heights[correction['indices']] = correction['z']
-    outer = np.column_stack((exterior, heights))
+    centre, radius, step, tree, circle, angle, exterior, elevations = _exterior(track, rim, edges, ridge)
+    # All extra vertices inserted by the triangulator split survey edges.
+    outer = np.column_stack((exterior, np.zeros(len(exterior))))
     if rim_normals is None:
         points, faces, constraints = _triangulate(rim, edges, outer)
     else:
@@ -133,10 +145,9 @@ def _terrain(track, *, rim_normals=None, variation=0):
 
     upper = len(rim)+len(exterior)-SKIRT_POINTS+np.arange(SKIRT_POINTS)
     lower = len(points)+np.arange(SKIRT_POINTS)
-    lower_z = min(heights.min(), rim[:, 2].min())-2000
     skirt = np.vstack((np.column_stack((upper, lower, np.roll(upper, -1))),
                        np.column_stack((np.roll(upper, -1), lower, np.roll(lower, -1)))))
-    points = np.vstack((points, np.column_stack((circle, np.full(SKIRT_POINTS, lower_z)))))
+    points = np.vstack((points, np.column_stack((circle, np.zeros(SKIRT_POINTS)))))
     top = faces
     faces = np.vstack((top, skirt))
     counts = Counter(map(tuple, np.sort(np.vstack((faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]])), axis=1)))
@@ -153,39 +164,47 @@ def _terrain(track, *, rim_normals=None, variation=0):
     # Mesh normals only cover the survey join. Different diagonal orientations
     # on the distant triangles share the analytic surface normals.
     adjacency, n = _adjacency(top, len(points))
-    normals = _normals(points, top, adjacency, n)
-    # Rim vertices used solely by a redundant internal edge can be unreferenced.
-    normals[np.linalg.norm(normals, axis=1) < 1.e-8] = (0., 0., 1.)
-    local_xy = points[:, :2]-centre+_phase(variation)
-    step_m = .5
-    dx = np.array([step_m, 0.])
-    dy = np.array([0., step_m])
-    gx = (_dune_relief(local_xy+dx)-_dune_relief(local_xy-dx))/(2*step_m)
-    gy = (_dune_relief(local_xy+dy)-_dune_relief(local_xy-dy))/(2*step_m)
-    analytic = np.column_stack((-gx, -gy, np.ones(len(points))))
-    analytic /= np.linalg.norm(analytic, axis=1)[:, None]
     position_distance = tree.query(points[:, :2])[0]
-    alpha = _smoothstep((position_distance-NORMAL_BLEND_START_M)/(RIM_BLEND_M-NORMAL_BLEND_START_M))
-    normals = normals*(1-alpha[:, None])+analytic*alpha[:, None]
-    normals[lower] = np.column_stack((np.cos(angle), np.sin(angle), np.zeros(SKIRT_POINTS)))
-    if rim_normals is not None:
-        seam = np.unique(constraints)
-        normals[seam] = seam_normals[seam]
-    normals /= np.linalg.norm(normals, axis=1)[:, None]
-    if not (np.isfinite(points).all() and np.isfinite(normals).all() and (normals[:lower[0], 2] > 0).all()):
-        raise ValueError('Invalid dune surface normals.')
-    report = {
-        'variation': variation, 'vertices': len(points), 'triangles': len(faces), 'coverage_degrees': 360,
-        'radius_m': round(radius, 2), 'grid_target_m': round(step, 2),
-        'joined_survey_edges': len(boundary)-len(internal),
-        'interior_seam_edges_ignored': len(internal), 'open_survey_edges': 0,
-        'collision': False, 'analytical_normals_from_survey_edge_m': RIM_BLEND_M,
-        'dune_relief_p95_minus_p05_m': round(float(np.ptp(np.percentile(_dune_relief(local_xy[position_distance > RIM_BLEND_M]), [5, 95]))), 2),
-        'maximum_analytic_dune_slope_degrees': round(float(np.degrees(np.arctan(np.hypot(gx, gy))).max()), 2),
-    }
-    if rim_normals is not None:
-        report['shared_normal_vertices'] = len(seam)
-    return points, faces, normals, report
+    template = points
+
+    def render(variation):
+        points = template.copy()
+        heights = elevations(variation)
+        points[len(rim):len(rim)+len(exterior), 2] = heights
+        points[lower, 2] = min(heights.min(), rim[:, 2].min())-2000
+        normals = _normals(points, top, adjacency, n)
+        # Rim vertices used solely by a redundant internal edge can be unreferenced.
+        normals[np.linalg.norm(normals, axis=1) < 1.e-8] = (0., 0., 1.)
+        local_xy = points[:, :2]-centre+_phase(variation)
+        step_m = .5
+        dx = np.array([step_m, 0.])
+        dy = np.array([0., step_m])
+        gx = (_dune_relief(local_xy+dx)-_dune_relief(local_xy-dx))/(2*step_m)
+        gy = (_dune_relief(local_xy+dy)-_dune_relief(local_xy-dy))/(2*step_m)
+        analytic = np.column_stack((-gx, -gy, np.ones(len(points))))
+        analytic /= np.linalg.norm(analytic, axis=1)[:, None]
+        alpha = _smoothstep((position_distance-NORMAL_BLEND_START_M)/(RIM_BLEND_M-NORMAL_BLEND_START_M))
+        normals = normals*(1-alpha[:, None])+analytic*alpha[:, None]
+        normals[lower] = np.column_stack((np.cos(angle), np.sin(angle), np.zeros(SKIRT_POINTS)))
+        if rim_normals is not None:
+            seam = np.unique(constraints)
+            normals[seam] = seam_normals[seam]
+        normals /= np.linalg.norm(normals, axis=1)[:, None]
+        if not (np.isfinite(points).all() and np.isfinite(normals).all() and (normals[:lower[0], 2] > 0).all()):
+            raise ValueError('Invalid dune surface normals.')
+        report = {
+            'variation': variation, 'vertices': len(points), 'triangles': len(faces), 'coverage_degrees': 360,
+            'radius_m': round(radius, 2), 'grid_target_m': round(step, 2),
+            'joined_survey_edges': len(boundary)-len(internal),
+            'interior_seam_edges_ignored': len(internal), 'open_survey_edges': 0,
+            'collision': False, 'analytical_normals_from_survey_edge_m': RIM_BLEND_M,
+            'dune_relief_p95_minus_p05_m': round(float(np.ptp(np.percentile(_dune_relief(local_xy[position_distance > RIM_BLEND_M]), [5, 95]))), 2),
+            'maximum_analytic_dune_slope_degrees': round(float(np.degrees(np.arctan(np.hypot(gx, gy))).max()), 2),
+        }
+        if rim_normals is not None:
+            report['shared_normal_vertices'] = len(seam)
+        return points, faces, normals, report
+    return render
 
 
 def append_section(pk, section, world, faces, material, reference):

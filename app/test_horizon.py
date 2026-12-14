@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 from horizon import _inside, PRESETS
-from dune_surround import _terrain
+from dune_surround import _terrain, prepare_terrain
 from far_away import validate_config
 from collaboration import merge
 
@@ -37,8 +37,11 @@ class HorizonTests(unittest.TestCase):
 
     def test_variations_change_only_distant_ground_and_round_trip(self):
         track = SimpleNamespace(road=road(), points=np.asarray(road()['centre']))
-        v, f, _, _ = _terrain(track)
-        other, faces, normals, report = _terrain(track, variation=3)
+        render = prepare_terrain(track)
+        v, f, _, _ = render(0)
+        other, faces, normals, report = render(3)
+        np.testing.assert_array_equal(render(0)[0], v)
+        np.testing.assert_array_equal(_terrain(track, variation=3)[0], other)
         np.testing.assert_array_equal(v[:, :2], other[:, :2])
         np.testing.assert_array_equal(f, faces)
         self.assertGreater(np.abs(v[:, 2]-other[:, 2]).max(), 20)
@@ -59,6 +62,18 @@ class HorizonTests(unittest.TestCase):
         outer = np.array([[[0,0],[10,0]],[[10,0],[10,10]],[[10,10],[0,10]],[[0,10],[0,0]]])
         inner = np.array([[[3,3],[7,3]],[[7,3],[7,7]],[[7,7],[3,7]],[[3,7],[3,3]]])
         np.testing.assert_array_equal(_inside(np.array([[1,1],[5,5],[20,20]]), np.vstack([outer,inner])), [True,False,False])
+
+    def test_horizontal_bands_match_all_ray_crossings(self):
+        rng = np.random.default_rng(24)
+        angles = np.arange(160)*2*np.pi/160
+        ring = np.column_stack([np.cos(angles), np.sin(angles)])*rng.uniform(1, 3, (160, 1))
+        edges = np.stack([ring, np.roll(ring, 1, axis=0)], axis=1)
+        q = np.vstack([rng.uniform(-4, 4, (2301, 2)), ring])
+        a, b = edges[:, 0], edges[:, 1]
+        crosses = (a[:, 1] > q[:, None, 1]) != (b[:, 1] > q[:, None, 1])
+        x = a[:, 0]+(q[:, None, 1]-a[:, 1])*(b-a)[:, 0]/(b-a)[:, 1]
+        expected = np.count_nonzero(crosses & (q[:, None, 0] < x), axis=1) % 2 == 1
+        np.testing.assert_array_equal(_inside(q, edges), expected)
 
     def test_blend_retains_target_background_and_reports_the_difference(self):
         base = dict(format='elatia-painter/1', stage='lidar-0123456789ab', revision='fixture', added=[], removed=[])

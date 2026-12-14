@@ -48,8 +48,13 @@ class PreviewTests(unittest.TestCase):
 
     def test_continuous_surround_packet_shares_verge_material(self):
         vertices = np.eye(3)
-        with patch('dune_surround._terrain', return_value=(vertices, np.array([[0, 1, 2]]), vertices, {})):
-            info, data = unpack(driver.surround(object()))
+        track = object()
+        with patch('dune_surround.prepare_terrain') as prepare:
+            prepare.return_value.return_value = (vertices, np.array([[0, 1, 2]]), vertices, {})
+            info, data = unpack(driver.surround(track))
+            driver.surround(track, 4)
+            prepare.assert_called_once_with(track)
+            self.assertEqual([args.args for args in prepare.return_value.call_args_list], [(0,), (4,)])
         self.assertEqual(info, dict(vertices=3, indices=3))
         self.assertEqual(len(data), 4 * (9 + 3 + 9))
         np.testing.assert_array_equal(np.frombuffer(data, '<f4', 9, 48), vertices.ravel())

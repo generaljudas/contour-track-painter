@@ -125,9 +125,14 @@ def surface(t):
 
 
 @lru_cache(1)
+def landscape(t):
+    from dune_surround import prepare_terrain
+    return prepare_terrain(t)
+
+
+@lru_cache(1)
 def surround(t, variation=0):
-    from dune_surround import _terrain
-    v, f, normal, _ = _terrain(t, variation=variation)
+    v, f, normal, _ = landscape(t)(variation)
     return packet(dict(vertices=len(v), indices=f.size), v.astype('<f4'),
                   f.astype('<u4'), normal.astype('<f4'))
 
