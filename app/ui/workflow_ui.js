@@ -2,8 +2,8 @@ const $=id=>document.getElementById(id);
 const sizes=n=>n<1e6?(n/1000).toFixed(1)+' KB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
 const active=j=>j&&['queued','building','installing'].includes(j.status);
 export class WorkflowUI {
- constructor({rpc,checkpoint,restore,openStage,current,note,guide,showPlacement}){
-  Object.assign(this,{rpc,checkpoint,restore,openStage,current,note,guide,showPlacement,pollToken:0,draftListToken:0,job:null});
+ constructor({rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement}){
+  Object.assign(this,{rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement,pollToken:0,draftListToken:0,job:null});
   $('saveDraft').onclick=()=>this.saveCurrent().catch(e=>this.fail(e));
   $('saveAs').onclick=()=>this.openSaveAs();
   $('drafts').onclick=()=>this.openDrafts();
@@ -69,11 +69,11 @@ export class WorkflowUI {
  }
  openDrafts(){
   if(!$('draftDialog').open){
-   $('draftList').replaceChildren();
-   $('deletedDraftList').replaceChildren();
+   if(!this.deletingDraft){$('draftList').replaceChildren();$('deletedDraftList').replaceChildren();}
    $('draftDialog').showModal();
   }
-  this.render();return this.draftList().catch(e=>this.fail(e));
+  this.render();if(this.deletingDraft)return;
+  return this.draftList().catch(e=>this.fail(e));
  }
  async buildShowcase(draft){
   // Keep the editor and its unsaved painting in memory, separate from this job.
@@ -120,23 +120,23 @@ export class WorkflowUI {
    return result.draft;
   }finally{this.saving=false;this.render();}
  }
- async draftList(completedMessage=''){
+ async draftList(completedMessage='',loadingMessage='Loading saved drafts…'){
   const key=this.current().doc?.stage,token=++this.draftListToken,notice=$('draftNotice');
   notice.dataset.busy='true';
-  notice.textContent='Loading saved drafts…';
+  notice.textContent=loadingMessage;
   try{
-   const stages=await this.rpc('stage.list',{editor:true});
+   const stages=await this.rpc('stage.list',{editor:true,include_official:true});
    if(token!==this.draftListToken)return;
    const [lists,deleted]=await Promise.all([
     Promise.all(stages.map(async stage=>{
      const rows=await this.rpc('draft.list',{stage:stage.id,limit:200});
-     return rows.map(row=>({...row,route:stage.name}));
+     return rows.map(row=>({...row,route:stage.name,official:stage.official,showcase:stage.showcase,installed:stage.installed}));
     })),
     key?this.rpc('draft.trashed',{stage:key}):[]
    ]);
    if(token!==this.draftListToken)return;
-   if(key!==this.current().doc?.stage)return this.draftList(completedMessage);
-   const rows=lists.flat().sort((a,b)=>b.created_at.localeCompare(a.created_at));
+   if(key!==this.current().doc?.stage)return this.draftList(completedMessage,loadingMessage);
+   const rows=lists.flat().sort((a,b)=>Number(!!b.official)-Number(!!a.official)||b.created_at.localeCompare(a.created_at));
    this.renderDraftList(rows,deleted,key);
    notice.textContent=completedMessage||(rows.length===0?'No saved drafts yet. Choose Save As to name your painting.'
     :rows.length===1?'1 saved draft loaded.':rows.length.toLocaleString()+' saved drafts loaded.');
@@ -151,6 +151,14 @@ export class WorkflowUI {
   for(const row of rows){
    const item=document.createElement('article'),copy=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small'),open=document.createElement('button'),rename=document.createElement('button'),remove=document.createElement('button'),overwrite=document.createElement('button');
    item.className='draft-card';name.textContent=row.name;
+   if(row.official){
+    item.className='draft-card showcase-draft';
+    meta.textContent='Official showcase · '+(row.installed===true?'Installed · ':row.installed===false?'Not installed · ':'')+'Protected original';
+    const detail=document.createElement('small');detail.textContent='To paint, open an independent copy. Building the copy creates a separate stage.';
+    copy.append(name,meta,detail);open.textContent='Open editable copy…';
+    open.onclick=async()=>{open.disabled=true;try{await this.showShowcase(row.showcase);}catch(e){this.fail(e);}finally{open.disabled=false;}};
+    item.append(copy,open);frag.append(item);continue;
+   }
    meta.textContent=row.route+' · '+new Date(row.created_at).toLocaleString()+' · '+row.painted.toLocaleString()+' painted · '+row.removed+' removed';
    copy.append(name,meta);open.textContent='Open draft';
    open.onclick=async()=>{open.disabled=true;try{
@@ -162,16 +170,41 @@ export class WorkflowUI {
    rename.onclick=async()=>{const value=prompt('Draft name',row.name);if(value===null)return;rename.disabled=true;try{
     await this.rpc('draft.rename',{stage:row.stage,id:row.id,name:value});if(this.lastDraft?.stage===row.stage&&this.lastDraft?.id===row.id)this.lastDraft.name=value;await this.draftList();this.render();this.note('Draft renamed.');
    }catch(e){this.fail(e);}finally{rename.disabled=false;}};
-   remove.textContent='Delete';remove.onclick=async()=>{if(!confirm('Move “'+row.name+'” to Deleted drafts? Your current painting and installed track will not change.'))return;remove.disabled=true;try{
-    await this.rpc('draft.trash',{stage:row.stage,id:row.id});if(this.lastDraft?.stage===row.stage&&this.lastDraft?.id===row.id){this.lastDraft=null;try{localStorage.removeItem('contour.currentDraft.'+row.stage);}catch{}}await this.draftList();this.render();this.note('Draft moved to Deleted drafts.');
-   }catch(e){this.fail(e);}finally{remove.disabled=false;}};
+   remove.textContent='Delete';remove.onclick=async()=>{if(this.deletingDraft||!confirm('Move “'+row.name+'” to Deleted drafts? Your current painting and installed track will not change.'))return;
+    this.deletingDraft=true;this.draftListToken++;const notice=$('draftNotice'),buttons=[rename,open,overwrite,remove];
+    buttons.forEach(button=>button.disabled=true);remove.textContent='Deleting…';
+    const progress='Deleting “'+row.name+'”…';notice.dataset.busy='true';notice.textContent=progress;
+    let moved=false;
+    try{
+     await this.rpc('draft.trash',{stage:row.stage,id:row.id});moved=true;
+     if(this.lastDraft?.stage===row.stage&&this.lastDraft?.id===row.id){this.lastDraft=null;try{localStorage.removeItem('contour.currentDraft.'+row.stage);}catch{}}
+     const completed='“'+row.name+'” moved to Deleted drafts.';
+     await this.draftList(completed,progress);this.render();this.note(completed);
+    }catch(e){this.fail(Error(moved?'Draft moved to Deleted drafts, but the list could not refresh. '+e.message:'Could not delete “'+row.name+'”. '+e.message));}
+    finally{this.deletingDraft=false;notice.dataset.busy='false';buttons.forEach(button=>button.disabled=false);remove.textContent='Delete';}
+   };
    overwrite.textContent='Overwrite';overwrite.hidden=row.stage!==key;overwrite.onclick=async()=>{if(!confirm('Overwrite “'+row.name+'” with the painting currently on screen? Its previous version will be recoverable in Deleted drafts.'))return;overwrite.disabled=true;try{await this.updateDraft(row);}catch(e){this.fail(e);}finally{overwrite.disabled=false;}};
    item.append(copy,rename,open,overwrite,remove);frag.append(item);
   }
   $('draftList').replaceChildren(frag);
   const trash=document.createDocumentFragment();
-  for(const row of deleted){const item=document.createElement('article'),copy=document.createElement('div'),name=document.createElement('strong'),restore=document.createElement('button');
-   item.className='draft-card';name.textContent=row.name;copy.append(name);restore.textContent='Restore';restore.onclick=async()=>{restore.disabled=true;try{await this.rpc('draft.untrash',{stage:key,id:row.id});await this.draftList();this.note('Draft restored.');}catch(e){this.fail(e);}finally{restore.disabled=false;}};item.append(copy,restore);trash.append(item);
+  for(const row of deleted){const item=document.createElement('article'),copy=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small'),restore=document.createElement('button'),remove=document.createElement('button');
+   item.className='draft-card';name.textContent=row.name;
+   meta.textContent='Created '+new Date(row.created_at).toLocaleString()+' · '+row.painted.toLocaleString()+' painted · '+row.removed+' removed';
+   copy.append(name,meta);restore.textContent='Restore';restore.onclick=async()=>{if(this.deletingDraft)return;restore.disabled=true;try{await this.rpc('draft.untrash',{stage:key,id:row.id});await this.draftList();this.note('Draft restored.');}catch(e){this.fail(e);}finally{restore.disabled=false;}};
+   remove.textContent='Delete permanently';remove.onclick=async()=>{
+    if(this.deletingDraft||!confirm('Permanently delete “'+row.name+'” created '+new Date(row.created_at).toLocaleString()+'? This cannot be undone. Your current painting and installed track will not change.'))return;
+    this.deletingDraft=true;this.draftListToken++;restore.disabled=true;remove.disabled=true;remove.textContent='Deleting…';
+    const notice=$('draftNotice'),progress='Permanently deleting “'+row.name+'”…';notice.dataset.busy='true';notice.textContent=progress;
+    let removed=false;
+    try{
+     await this.rpc('draft.delete_trashed',{stage:key,id:row.id});removed=true;
+     const completed='“'+row.name+'” permanently deleted.';
+     await this.draftList(completed,progress);this.note(completed);
+    }catch(e){this.fail(Error(removed?'Draft permanently deleted, but the list could not refresh. '+e.message:'Could not permanently delete “'+row.name+'”. '+e.message));}
+    finally{this.deletingDraft=false;notice.dataset.busy='false';if(!removed){restore.disabled=false;remove.disabled=false;remove.textContent='Delete permanently';}}
+   };
+   item.append(copy,restore,remove);trash.append(item);
   }
   if(!deleted.length){const p=document.createElement('p');p.textContent='No deleted drafts.';trash.append(p);}
   $('deletedDraftList').replaceChildren(trash);

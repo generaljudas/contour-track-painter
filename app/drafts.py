@@ -111,6 +111,16 @@ def untrash(stage, identity):
         os.rename(source,target)
     return {k:v for k,v in entry.items() if k!='project'}
 
+def delete_trashed(stage, identity):
+    """Permanently remove one recovery draft, never an active draft."""
+    source=folder(stage)/'.trash'/path(stage,identity).name
+    with locked(stage):
+        entry=read(source)
+        if entry['stage']!=stage or entry['id']!=identity:
+            raise ValueError('Draft identity check failed.')
+        source.unlink()
+    return {k:v for k,v in entry.items() if k!='project'}
+
 def restore(stage,identity,expected):
     entry=get(stage,identity)
     with locked(stage) as file:

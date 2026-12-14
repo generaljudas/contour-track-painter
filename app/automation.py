@@ -33,7 +33,7 @@ METHODS={
  "guide.status":"Check whether the first-track guide was permanently dismissed for this user.",
  "guide.dismiss":"Permanently dismiss the first-track guide for this user, across workspaces.",
  "api.describe":"List available methods and input fields.",
- "stage.list":"Return stage identifiers, names and survey lengths.",
+ "stage.list":"Return stage identifiers, names and survey lengths. editor hides official stages unless include_official is true.",
  "far_away.presets":"List automatic 360-degree LiDAR backgrounds and legacy single-mountain placement controls.",
  "stage.geometry":"Return road centre, right vector, width and station samples. Required stage. Optional from_m, to_m, step.",
  "project.summary":"Return saved edit counts and station coverage without the full document. Required stage.",
@@ -57,6 +57,7 @@ METHODS={
  "draft.trash":"Move a draft to recoverable deleted drafts. Required stage, id.",
  "draft.trashed":"List recoverable deleted drafts. Required stage.",
  "draft.untrash":"Restore a deleted draft. Required stage, id.",
+ "draft.delete_trashed":"Permanently delete one recovery draft. Required stage, id. Cannot be undone.",
  "draft.restore":"Open a saved draft, preserving current painting as a recovery draft. Required stage, id, expected_revision.",
  "workflow.start":"Build one immutable draft and prepare its installation plan. Required stage, draft_id. Optional omit_from reuses a placement error from the same draft revision and omits unplaceable scenery from this build. Does not install.",
  "workflow.status":"Read durable build/install status and exact plan. Required id.",
@@ -221,16 +222,26 @@ def dispatch(method,p=None):
         from imported_track import is_imported
         refresh_stages(STAGES)
         rows=[]
+        installed=None
+        if p.get('include_official'):
+            try:
+                from stage_management import registry
+                installed=registry()['stages']
+            except (OSError,ValueError,KeyError):
+                pass
         for k,v in STAGES.items():
             try:
                 info=track(k).info
-                if p.get('editor') and info.get('official'):
+                if p.get('editor') and info.get('official') and (not p.get('include_official') or not info.get('showcase')):
                     continue
                 length=info['length']
             except Exception:
                 if is_imported(k):continue
                 raise
-            rows.append(dict(id=k,name=v[0],style=v[1],length_m=length))
+            row=dict(id=k,name=v[0],style=v[1],length_m=length)
+            if p.get('include_official') and info.get('official'):
+                row.update(official=True,showcase=info.get('showcase'),installed=(installed.get(k,{}).get('state')=='installed') if installed is not None else None)
+            rows.append(row)
         return rows
     if method=='far_away.presets':
         from far_away import PRESETS
@@ -272,6 +283,7 @@ def dispatch(method,p=None):
         if method=='draft.trash':return drafts.trash(p['stage'],p['id'])
         if method=='draft.trashed':return drafts.trashed(p['stage'])
         if method=='draft.untrash':return drafts.untrash(p['stage'],p['id'])
+        if method=='draft.delete_trashed':return drafts.delete_trashed(p['stage'],p['id'])
         if method=='draft.restore':return drafts.restore(p['stage'],p['id'],p['expected_revision'])
     if method.startswith('workflow.'):
         import workflow
