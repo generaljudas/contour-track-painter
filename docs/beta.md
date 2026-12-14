@@ -1,13 +1,13 @@
-# Contour 0.3.0-beta.4
+# Contour 0.3.0-beta.5
 
-Drive two desert gravel stages offline in Assetto Corsa Rally or open a copy to paint in Plan or 3D. This candidate is awaiting driving assessment. The stage names pay tribute to Sinaloa, Mexico. The desert scenery follows roads surveyed in Wales. In ACR, find the stages under Wales.
+Drive two desert gravel stages offline in Assetto Corsa Rally or open a copy to paint in Plan or 3D. Full driving and performance checks remain open. The stage names pay tribute to Sinaloa, Mexico. The desert scenery follows roads surveyed in Wales. In ACR, find the stages under Wales.
 
 ## Get on the road
 
-1. Use Windows x64 with .NET Framework 4.8, Edge WebView2 Runtime and your own Steam installation of **Assetto Corsa Rally build 26756580**. Open [Releases](https://github.com/generaljudas/contour-track-painter/releases) and choose the matching **Windows ZIP** when available. Compare its SHA-256 with the accompanying checksum. The source download requires a separate build.
+1. Use Windows x64 with .NET Framework 4.8, Edge WebView2 Runtime and your own Steam installation of **Assetto Corsa Rally build 26756580**. Open [Releases](https://github.com/generaljudas/contour-track-painter/releases) and download **Contour-0.3.0-beta.5-windows.zip**. Compare its SHA-256 with the accompanying checksum. The source download requires a separate build.
 2. Extract the entire ZIP into a new folder. Start **Contour.exe**. Confirm the Steam game folder, any redirected mods folder and a writable workspace outside the application and game. Keep ample SSD space for builds, previous versions and recovery. The two builds together exceed 4 GB. Installation, draft snapshots and recovery copies need additional space.
-3. Choose **New Track → Showcase stages**, select a direction and click **Build & Install**. A spinner shows while Contour prepares the showcase. Large stages can take several minutes. Leave Contour running. If you close the progress dialog, select the same showcase again to return to its current build.
-4. Check the destination and file list, close ACR and select **Install this draft**. Open [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) and choose **Local stages**, the exact direction and a car for local practice. You can also use the Wales menu in ACR. Keep custom stages offline.
+3. Choose **New Track → Showcase stages**, select a stage and click **Build & Install**. A spinner shows while Contour prepares the showcase. Large stages can take several minutes. Leave Contour running. If you close the progress dialog, select the same showcase again to return to its current build.
+4. Check the destination and file list, close ACR and select **Install this draft**. Open [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) and choose **Local stages**, the exact direction and a car for local practice. You can also use the Wales menu in ACR. Keep custom stages offline. With Quick Drive 0.2.0-beta.1, choose **Game setting**, **Morning** (08:05), **Noon** (12:00), **Evening light** (15:45) or **Night** (23:00) on either showcase.
 
 ## El Habal – La Noria
 
@@ -33,9 +33,9 @@ Save and close the previous preview. Keep a backup of the workspace including dr
 
 If a stage is missing, verify the supported game build, chosen workspace, mods destination and successful install, then reopen Quick Drive. Use **Open setup.cmd** for a changed path. A missing or damaged collection file requires extracting the complete matching ZIP again. Never mix versions by copying individual modules.
 
-Download and verify the optional **Contour Stage Manager** ZIP from the same release. Extract it to a permanent location and run **Register with Quick Drive.cmd**. Close ACR, open **Installed stages** in Quick Drive and review the removal. The review lists the selected stage files and the superseded Contour menus it replaces. Check the remaining stages before deleting the recovery copy. Use the manager's restore option before making further changes. If an operation is interrupted, complete its recovery before another installation. Preserve the project, generated builds and ownership receipts. [Setup and troubleshooting](getting-started.md)
+Download and verify the optional **Contour-Stage-Manager-1.0.0-preview.7-windows.zip** from the same release. Extract it to a permanent location and run **Register with Quick Drive.cmd**. Close ACR, open **Installed stages** in Quick Drive and review the removal. The review lists the selected stage files and the superseded Contour menus it replaces. Check the remaining stages before deleting the recovery copy. Use the manager's restore option before making further changes. If an operation is interrupted, complete its recovery before another installation. Preserve the project, generated builds and ownership receipts. [Setup and troubleshooting](getting-started.md)
 
-If you installed **Copala – Pánuco (Reverse)** from an earlier beta, remove it through **Installed stages** in Quick Drive. Use the matching earlier Contour version if you need to rebuild a saved reverse project.
+If you installed **Copala – Pánuco (Reverse)** from an earlier beta, remove it through **Installed stages** in Quick Drive. A saved reverse draft can still be read. Rebuilding it requires a previously retained compatible editor. The current collection includes only the two forward routes.
 
 ## Driving acceptance
 

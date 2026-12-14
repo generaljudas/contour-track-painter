@@ -6,9 +6,9 @@
 
 Build and drive gravel rally stages in **Assetto Corsa Rally** on Windows. Start with a finished showcase, paint a surveyed Welsh road or try the short Gold Hill practice area. Contour reads your own game installation and builds an offline stage locally.
 
-**0.3.0-beta.4** · [Windows releases and checksums](https://github.com/generaljudas/contour-track-painter/releases) · [Setup and updates](docs/getting-started.md) · [Beta guide](docs/beta.md)
+**0.3.0-beta.5** · [Windows releases and checksums](https://github.com/generaljudas/contour-track-painter/releases) · [Setup and updates](docs/getting-started.md) · [Beta guide](docs/beta.md)
 
-Choose the Windows ZIP for your version. The candidate requires **Steam ACR build 26756580**, Windows x64, .NET Framework 4.8 and WebView2. Extract the whole folder, open **Contour.exe**, confirm the game folder and choose a separate workspace on a drive with plenty of free space. When upgrading, save and close the earlier app first and keep that workspace. The [earlier preview](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.35) has a different feature set.
+[Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.3.0-beta.5/Contour-0.3.0-beta.5-windows.zip). This beta requires **Steam ACR build 26756580**, Windows x64, .NET Framework 4.8 and WebView2. Extract the whole folder, open **Contour.exe**, confirm the game folder and choose a separate workspace on a drive with plenty of free space. When upgrading, save and close the earlier app first and keep that workspace.
 
 ## Drive a showcase
 
@@ -23,7 +23,7 @@ Go to **New Track → Showcase stages**. Start with **El Habal – La Noria** (6
 3. **Save** or Ctrl+S updates the current named draft. **Save As** creates another draft on the same route. Save manually before closing.
 4. Use **Build & Install** to build the saved revision. Inspect the file list, close ACR and install. A later installation on that route updates its existing stage.
 
-Quick Drive is optional. Its **Installed stages...** manager can uninstall and restore eligible LiDAR stages when a compatible Contour stage-management service is registered. [Setup, controls and troubleshooting](docs/getting-started.md)
+[Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) is optional. To manage installed stages, extract the [Stage Manager ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.3.0-beta.5/Contour-Stage-Manager-1.0.0-preview.7-windows.zip) and run **Register with Quick Drive.cmd**. Its **Installed stages...** manager can uninstall and restore eligible LiDAR stages when a compatible Contour stage-management service is registered. [Setup, controls and troubleshooting](docs/getting-started.md)
 
 Use **Loading photo** in the inspector to choose a picture for a LiDAR draft. Save the draft, then build and install it to see the picture when the local stage loads in ACR. [Loading photo guide](docs/loading-screens.md)
 
@@ -35,7 +35,7 @@ This is file-based collaboration. Live editing, multiplayer and online leaderboa
 
 ## Stage dressing
 
-In this development build, new full LiDAR routes start on **Automatic**. Save your draft and use **Build & Install**. Contour fits spectators, crowd sounds, reactions, rally tape, extra marshals and distance signs where there is room. You can change the density or turn it off. For an existing draft, choose **Stage dressing → Automatic** once and save. [Stage dressing options](docs/getting-started.md#stage-dressing)
+New full LiDAR routes start on **Automatic**. Save your draft and use **Build & Install**. Contour fits spectators, crowd sounds, reactions, rally tape, extra marshals and distance signs where there is room. You can change the density or turn it off. For an existing draft, choose **Stage dressing → Automatic** once and save. [Stage dressing options](docs/getting-started.md#stage-dressing)
 
 ## Autofill
 
@@ -67,12 +67,12 @@ Contour reads assets from the owner's game installation. Shared files carry deri
 
 ## Learn more or contribute
 
-- [Setup and first track](docs/getting-started.md) � [Team painting](docs/collaboration.md)
-- [Beta checks](docs/beta.md) � [Input limits](app/LIDAR-ALPHA.md)
-- [Architecture and code map](docs/architecture.md) � [Developer build and tests](docs/development.md) � [Automation API](app/AUTOMATION.md)
-- [Performance design](app/FOLIAGE-PACKAGING.md) � [Roadmap](docs/roadmap.md)
-- [Contributing](CONTRIBUTING.md) � [Coding agent guide](AGENTS.md) � [Licensing](docs/licensing.md) � [Source provenance](docs/source-provenance.md)
+- [Setup and first track](docs/getting-started.md) · [Team painting](docs/collaboration.md)
+- [Beta checks](docs/beta.md) · [Input limits](app/LIDAR-ALPHA.md)
+- [Architecture and code map](docs/architecture.md) · [Developer build and tests](docs/development.md) · [Automation API](app/AUTOMATION.md)
+- [Performance design](app/FOLIAGE-PACKAGING.md) · [Roadmap](docs/roadmap.md)
+- [Contributing](CONTRIBUTING.md) · [Coding agent guide](AGENTS.md) · [Licensing](docs/licensing.md) · [Source provenance](docs/source-provenance.md)
 
-Contour's original code and documentation are open source under the MIT License. The native engine, decoder, survey data and bundled dependencies retain their own terms. [MIT License](LICENSE) � [Component licenses and credits](docs/licensing.md)
+Contour's original code and documentation are open source under the MIT License. The native engine, decoder, survey data and bundled dependencies retain their own terms. [MIT License](LICENSE) · [Component licenses and credits](docs/licensing.md)
 
 Contour is an independent, unofficial project. Each creator needs their own copy of Assetto Corsa Rally to build and drive stages.

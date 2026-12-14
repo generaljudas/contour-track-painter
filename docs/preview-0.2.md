@@ -1,6 +1,6 @@
 # Contour 0.2 tester preview
 
-**[Download the public Windows preview 0.2.0-preview.35](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.35).** The inspector's **Autofill** menu offers **Greece Style Fill** for full LiDAR tracks. It paints the surveyed roadside, blends transitions between sections and selects **Desert Dunes Fill**. You can review, edit or undo the result before saving. [Greece fill research](research-greece-fill.md) � [Setup and recovery](getting-started.md)
+**Historical notes for preview 35.** For current downloads and instructions see [Windows releases](https://github.com/generaljudas/contour-track-painter/releases) and the [beta guide](beta.md). The inspector's **Autofill** menu offers **Greece Style Fill** for full LiDAR tracks. It paints the surveyed roadside, blends transitions between sections and selects **Desert Dunes Fill**. You can review, edit or undo the result before saving. [Greece fill research](research-greece-fill.md) � [Setup and recovery](getting-started.md)
 
 Clocaenog Mountain Road was removed from the starter catalog and the Windows package after the driving review. [Drive review](forest-autofill-drive-review.md)
 

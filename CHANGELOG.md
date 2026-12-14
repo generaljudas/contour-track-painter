@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.0-beta.5
+
+- Updated the Windows download, launch and recovery guides for the two forward stages and the separate Quick Drive beta. The stage data and editor behavior are unchanged from beta.4.
+- Included Stage Manager 1.0.0-preview.7 with the matching guides and service registration tool.
+
 ## 0.3.0-beta.4
 
 - Retired Copala – Pánuco (Reverse) from the showcase lineup. Pánuco – Copala (Forward) and El Habal – La Noria are available in New Track.
