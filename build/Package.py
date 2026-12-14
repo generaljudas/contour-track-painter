@@ -169,7 +169,7 @@ def main():
     # locally and do not belong in the portable payload.
     for file in output.rglob('*.pyc'):
         file.unlink()
-    manifest = dict(version=VERSION, upstream=REMIX_PIN, python='3.12', numpy='2.3.5', scipy='1.16.3', pillow='13.0.0',
+    manifest = dict(version=VERSION, desktop_update=1, upstream=REMIX_PIN, python='3.12', numpy='2.3.5', scipy='1.16.3', pillow='13.0.0',
                     node=node_version, wasm_sha256=WASM_HASH,
                     files={p.relative_to(output).as_posix():digest(p) for p in output.rglob('*') if p.is_file()})
     (output/'PACKAGE-MANIFEST.json').write_text(json.dumps(manifest, indent=2)+'\n')

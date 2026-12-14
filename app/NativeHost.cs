@@ -23,6 +23,11 @@ class ContourWindow : Form {
     int sequence;
     bool allowClose, savingBeforeClose;
     readonly string root = AppDomain.CurrentDomain.BaseDirectory;
+    readonly DesktopUpdate updater = new DesktopUpdate(AppDomain.CurrentDomain.BaseDirectory);
+    DesktopUpdate.Release release;
+    string updateTicket;
+    bool checkingUpdate, preparingUpdate, closeAfterDownload, applyingUpdate;
+    CancellationTokenSource updateCancellation;
     string dataRoot, gameRoot;
     static bool forceSetup;
 
@@ -103,8 +108,17 @@ class ContourWindow : Form {
                 allowClose=true;Close();
             }
         };
-        FormClosed += (s,e) => { if(worker!=null && !worker.HasExited) worker.StandardInput.Close(); };
+        FormClosed += (s,e) => {
+            if(worker!=null && !worker.HasExited) {
+                worker.StandardInput.Close();
+                if(applyingUpdate)worker.WaitForExit(2000);
+            }
+            updater.Discard(updateTicket);
+        };
         FormClosing += async (s,e) => {
+            if(preparingUpdate) {
+                e.Cancel=true;closeAfterDownload=true;updateCancellation.Cancel();return;
+            }
             if(allowClose || view.CoreWebView2==null || worker==null || worker.HasExited)return;
             e.Cancel=true;
             if(savingBeforeClose)return;
@@ -161,8 +175,23 @@ class ContourWindow : Form {
         core.NewWindowRequested += (s,e)=>e.Handled=true;
         core.WebMessageReceived += async (s,e)=> {
             try {
+                if(e.Source!="https://contour.local/")return;
                 var message=json.Deserialize<Dictionary<string,object>>(e.WebMessageAsJson);
                 string type=Convert.ToString(message["type"]);
+                if(type=="update-check" && !checkingUpdate && updater.Available) {
+                    checkingUpdate=true;
+                    try {
+                        release=await updater.Check();
+                        if(release!=null && !IsDisposed) UpdateStatus("available",release.Version);
+                    } catch(Exception) { /* Offline startup is normal. */ }
+                }
+                if(type=="update-prepare" && release!=null && !preparingUpdate) await PrepareUpdate();
+                if(type=="update-install" && updateTicket!=null && !savingBeforeClose) {
+                    try {
+                        updater.Begin(updateTicket,null);
+                        updateTicket=null;applyingUpdate=true;allowClose=true;Close();
+                    } catch(Exception ex) { UpdateStatus("error",ex.Message); }
+                }
                 if(type=="pick-lidar") {
                     using(var picker=new OpenFileDialog()) {
                         picker.Title="Select a LiDAR ground-elevation GeoTIFF";
@@ -230,6 +259,34 @@ class ContourWindow : Form {
         };
         core.Navigate("https://contour.local/");
     }
+    void UpdateStatus(string state,string detail) {
+        view.CoreWebView2.PostWebMessageAsJson(json.Serialize(new {type="desktop-update",state,detail}));
+    }
+    async Task PrepareUpdate() {
+        preparingUpdate=true;
+        try {
+            if(updateTicket==null) {
+                updateCancellation=new CancellationTokenSource();
+                UpdateStatus("downloading","");
+                var progress=new Progress<int>(percent=>{
+                    if(!IsDisposed && preparingUpdate)
+                        UpdateStatus(percent<0?"verifying":"downloading",percent<0?"":percent+"%");
+                });
+                updateTicket=await updater.Prepare(release,progress,updateCancellation.Token);
+            }
+            if(!IsDisposed && !closeAfterDownload)UpdateStatus("ready",release.Version);
+        } catch(Exception ex) {
+            if(!IsDisposed)UpdateStatus("error",closeAfterDownload?"Update cancelled.":ex.Message);
+        } finally {
+            preparingUpdate=false;
+            if(updateCancellation!=null)updateCancellation.Dispose();
+            updateCancellation=null;
+            if(closeAfterDownload && !IsDisposed) {
+                closeAfterDownload=false;
+                Close();
+            }
+        }
+    }
     void OfferCloseWithoutSaving(string error) {
         var choice=MessageBox.Show(this,
             "Contour could not save this window's painting.\n\n"+error+
@@ -260,6 +317,18 @@ class ContourWindow : Form {
         return true;
     }
     [STAThread] static void Main(string[] args) {
+        var updater=new DesktopUpdate(AppDomain.CurrentDomain.BaseDirectory);
+        using(var updateGate=updater.Enter()) {
+            if(updateGate==null) {ActivateExisting();return;}
+            try {
+                if(updater.RecoverIfPending())return;
+                updater.FinishStartup(args);
+                RunEditor(args);
+            } catch(Exception ex) {MessageBox.Show(ex.Message,"Contour startup");}
+            finally {updateGate.ReleaseMutex();}
+        }
+    }
+    static void RunEditor(string[] args) {
         forceSetup=args.Length==1 && args[0]=="--setup";
         bool first;
         string mutex=ApplicationMutex;

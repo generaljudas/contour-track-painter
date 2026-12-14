@@ -13,7 +13,13 @@ Contour needs Windows x64, .NET Framework 4.8 and **Microsoft Edge WebView2 Runt
 
 Use **Open setup.cmd** beside **Contour.exe** to change folders or review a redirected mods destination that has changed. If the destination is unavailable, reconnect its drive and check setup again.
 
-### Update from a previous preview
+### Update Contour
+
+Contour checks for releases in the background. When **Update available** appears, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
+
+The updater replaces released app files in the extracted folder. It keeps your workspace, drafts, builds, installed stages and files you added to the folder. Use a writable local folder for the app.
+
+### Move from a preview without the update button
 
 1. Save your current draft and close Contour. If you want a backup, copy your entire workspace to a separate location while Contour is closed. This also keeps recovery drafts, builds and installation records.
 2. Extract the entire new ZIP into a new app folder. Open the new **Contour.exe**. Contour reuses your saved workspace settings. If setup opens, select your existing workspace.

@@ -776,7 +776,7 @@ for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>tool(b.datas
 for(let id of ["search","group","collection"])$(id).oninput=()=>{limit=36;$("assetList").scrollTop=0;library()};
 $('testingFilter').onchange=()=>{const filter=$('testingFilter').value;$('testingHint').textContent=testingDescription(filter);if(filter!=='all')$('collection').value='local';limit=36;$('assetList').scrollTop=0;library()};
 $('sizeFilter').onchange=()=>{if($('sizeFilter').value==='details')$('collection').value='local';limit=36;$('assetList').scrollTop=0;library()};
-document.onkeydown=e=>{const k=e.key.toLowerCase();if($('newTrackDialog').open||$('collabDialog').open||$('previewDialog').open||$('greeceFillDialog').open)return;if(workUI?.handleSaveShortcut(e))return;if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open||$('saveAsDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(live&&document.querySelector('dialog[open]'))return;
+document.onkeydown=e=>{const k=e.key.toLowerCase();if($('appUpdateDialog').open||$('newTrackDialog').open||$('collabDialog').open||$('previewDialog').open||$('greeceFillDialog').open)return;if(workUI?.handleSaveShortcut(e))return;if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open||$('saveAsDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(live&&document.querySelector('dialog[open]'))return;
  if(live&&(e.ctrlKey||e.metaKey)&&k==='d'){
   e.preventDefault();if(!e.repeat)duplicateObject();return;
  }
@@ -807,7 +807,7 @@ document.onkeydown=e=>{const k=e.key.toLowerCase();if($('newTrackDialog').open||
  }
  if(live&&gesture&&k!=='escape')return;
  if(k===' '){space=true;e.preventDefault();}if(k==='b')tool('paint');if(k==='e')tool('erase');if(k==='h')tool('pan');if(k==='i')tool('dropper');if(k==='escape'&&gesture)finish(null,true);};
-document.onkeyup=e=>{if(e.code==="Space")space=false};window.onblur=()=>{stopNavigation();space=false;if(gesture)finish(null,true)};window.onbeforeunload=e=>{if(pendingChanges){e.preventDefault();e.returnValue=""}};
+document.onkeyup=e=>{if(e.code==="Space")space=false};window.onblur=()=>{stopNavigation();space=false;if(gesture)finish(null,true)};window.onbeforeunload=e=>{if(pendingChanges&&!installingAppUpdate){e.preventDefault();e.returnValue=""}};
 $("projectMenu").onclick=e=>{e.stopPropagation();$("menu").hidden=!$("menu").hidden;$("projectMenu").setAttribute("aria-expanded",String(!$("menu").hidden))};document.addEventListener("click",()=>{$("menu").hidden=true;$("projectMenu").setAttribute("aria-expanded","false")});
 $("save").onclick=()=>workUI.saveCurrent().catch(e=>note(e.message));$('saveAsMenu').onclick=()=>workUI.openSaveAs();$("download").onclick=()=>download(doc.stage+".trackpaint.json",JSON.stringify(doc));$("open").onclick=()=>$("file").click();$("file").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());await json("/api/validate",d);await load(d.stage,d);note("Opened "+f.name)}catch(e){note(e.message)}finally{$("file").value=""}};
 $("exportScene").onclick=async()=>{try{let r=await api("/api/scene",doc);download(doc.stage+".scene.json",await r.text());note("Builder scene exported")}catch(e){note(e.message)}};
@@ -979,3 +979,87 @@ new CollaborationUI({rpc,current:()=>({doc,revision:savedRevision}),save:async()
   await rpc(method,{bundle,expected_revision:doc?.stage===key?savedRevision:undefined});
   pendingChanges=false;await refreshStageList();await load(key);
  },note});
+let installingAppUpdate=false, appUpdateVersion='';
+const desktop=window.chrome?.webview;
+const appUpdateButton=$('appUpdate'),appUpdateDialog=$('appUpdateDialog');
+const appUpdateStatus=$('appUpdateStatus'),appUpdateName=$('appUpdateName');
+const appUpdateSave=$('appUpdateSave'),appUpdateDiscard=$('appUpdateDiscard'),appUpdateCancel=$('appUpdateCancel');
+function lockAppUpdate(locked){
+ installingAppUpdate=locked;
+ for(const control of [appUpdateSave,appUpdateDiscard,appUpdateCancel,appUpdateName])control.disabled=locked;
+}
+function deferAppUpdate(message){
+ lockAppUpdate(false);
+ appUpdateDialog.close();
+ appUpdateButton.disabled=false;
+ appUpdateButton.textContent='Restart to update';
+ if(message)note(message);
+}
+async function reviewAppUpdate(){
+ if(loading||creatingTrack||loadingPhotoRequest||workUI.saving||workUI.startingBuild||document.querySelector('dialog[open]')){
+  deferAppUpdate('Finish the current action, then restart to update.');return;
+ }
+ if(gesture)finish(null,false);
+ stopNavigation();
+ appUpdateStatus.textContent='Getting ready to restart…';
+ appUpdateSave.hidden=appUpdateDiscard.hidden=$('appUpdateNameRow').hidden=true;
+ lockAppUpdate(true);
+ appUpdateDialog.showModal();
+ try{
+  await saveChain.catch(()=>{});
+  if(await rpc('workflow.active',{})){
+   deferAppUpdate('Wait for the stage build or installation to finish, then restart to update.');return;
+  }
+  if(!pendingChanges){desktop.postMessage({type:'update-install'});return;}
+  const naming=!workUI.editingDraft();
+  appUpdateStatus.textContent='Save your edits before restarting for Contour '+appUpdateVersion+'?';
+  appUpdateSave.hidden=appUpdateDiscard.hidden=false;
+  $('appUpdateNameRow').hidden=!naming;
+  appUpdateName.value=naming?(stage?.name||'Track painting').slice(0,120):'';
+  lockAppUpdate(false);
+  if(naming){appUpdateName.focus();appUpdateName.select();}
+  else appUpdateSave.focus();
+ }catch(error){deferAppUpdate(error.message);}
+}
+appUpdateButton.onclick=()=>{
+ appUpdateButton.disabled=true;
+ desktop.postMessage({type:'update-prepare'});
+};
+appUpdateDialog.addEventListener('cancel',event=>{
+ event.preventDefault();
+ if(!installingAppUpdate)deferAppUpdate();
+});
+appUpdateCancel.onclick=()=>deferAppUpdate();
+appUpdateDiscard.onclick=()=>{
+ lockAppUpdate(true);desktop.postMessage({type:'update-install'});
+};
+appUpdateSave.onclick=async()=>{
+ lockAppUpdate(true);
+ try{
+  const saved=workUI.editingDraft()?await workUI.updateDraft():await workUI.saveDraft(appUpdateName.value);
+  if(!saved||pendingChanges)throw Error('The draft still has unsaved changes.');
+  desktop.postMessage({type:'update-install'});
+ }catch(error){appUpdateStatus.textContent=error.message;lockAppUpdate(false);}
+};
+appUpdateName.addEventListener('keydown',event=>{if(event.key==='Enter')appUpdateSave.click();});
+desktop?.addEventListener('message',event=>{
+ const {type,state,detail}=event.data;
+ if(type!=='desktop-update')return;
+ if(state==='available'){
+  appUpdateVersion=detail;
+  appUpdateButton.hidden=false;
+  appUpdateButton.title='Update to Contour '+detail+' and restart';
+ }else if(state==='downloading'){
+  appUpdateButton.textContent=detail?'Downloading '+detail:'Downloading…';
+ }else if(state==='verifying'){
+  appUpdateButton.textContent='Verifying update…';
+ }else if(state==='ready'){
+  appUpdateVersion=detail;
+  appUpdateButton.textContent='Restart to update';
+  reviewAppUpdate();
+ }else if(state==='error'){
+  deferAppUpdate(detail);
+  appUpdateButton.textContent='Retry update';
+ }
+});
+desktop?.postMessage({type:'update-check'});

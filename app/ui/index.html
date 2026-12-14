@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contour Track Painter</title><link rel="stylesheet" href="/style.css"></head>
 <body>
 <header><div class="brand"><span class="mark" aria-hidden="true">≋</span> Contour<span class="brand-sub">Track Painter</span></div>
-<div class="head-actions"><button id="newTrack">New Track</button><button id="collaborate">Share &amp; Combine</button><span id="saveStatus" aria-live="polite">Opening route…</span><button id="drafts">Drafts</button><button id="saveDraft" title="Update current draft (Ctrl+S)">Save</button><button id="saveAs" title="Create another named draft (Ctrl+Shift+S)">Save As…</button><button id="build" class="orange">Build &amp; Install</button><button id="projectMenu" aria-expanded="false">Project</button></div>
+<div class="head-actions"><button id="newTrack">New Track</button><button id="collaborate">Share &amp; Combine</button><span id="saveStatus" aria-live="polite">Opening route…</span><button id="drafts">Drafts</button><button id="saveDraft" title="Update current draft (Ctrl+S)">Save</button><button id="saveAs" title="Create another named draft (Ctrl+Shift+S)">Save As…</button><button id="build" class="orange">Build &amp; Install</button><button id="projectMenu" aria-expanded="false">Project</button><button id="appUpdate" class="app-update" hidden>Update available</button></div>
 <div id="menu" hidden><button id="save">Save</button><button id="saveAsMenu">Save As…</button><button id="download">Export painting file</button><button id="open">Import painting file</button><button id="exportScene">Export builder scene</button></div><input type="file" id="file" accept=".json" hidden></header>
 <main>
 <aside class="library" aria-label="Painting assets"><div class="panel-head"><small>WORKSPACE</small><div class="asset-tabs" role="group" aria-label="Asset workspace">
@@ -139,4 +139,5 @@
 <h2 id="guideTitle"></h2><p id="guideText"></p><p id="guideExtra" class="guide-extra" hidden></p>
 <div class="guide-actions"><button id="guideBack" type="button">Back</button><button id="guideNext" type="button" class="primary">Next</button></div>
 </section><div id="toolTip" role="tooltip" hidden></div>
+<dialog id="appUpdateDialog" aria-labelledby="appUpdateTitle"><h2 id="appUpdateTitle">Update Contour</h2><p id="appUpdateStatus" role="status"></p><label id="appUpdateNameRow" class="draft-name-row" hidden>Draft name <input id="appUpdateName" maxlength="120"></label><div class="app-update-actions"><button id="appUpdateSave" class="primary" hidden>Save &amp; update</button><button id="appUpdateDiscard" hidden>Discard &amp; update</button><button id="appUpdateCancel">Cancel</button></div></dialog>
 <script src="/app.js" type="module"></script></body></html>
