@@ -6,7 +6,7 @@
 
 Build and drive gravel rally stages in **Assetto Corsa Rally** on Windows. Start with a finished showcase, paint a surveyed Welsh road or try the short Gold Hill practice area. Contour reads your own game installation and builds an offline stage locally.
 
-**0.3.0-beta.2** · [Windows releases and checksums](https://github.com/generaljudas/contour-track-painter/releases) · [Setup and updates](docs/getting-started.md) · [Beta guide](docs/beta.md)
+**0.3.0-beta.3** · [Windows releases and checksums](https://github.com/generaljudas/contour-track-painter/releases) · [Setup and updates](docs/getting-started.md) · [Beta guide](docs/beta.md)
 
 Choose the Windows ZIP for your version. The candidate requires **Steam ACR build 26756580**, Windows x64, .NET Framework 4.8 and WebView2. Extract the whole folder, open **Contour.exe**, confirm the game folder and choose a separate workspace on a drive with plenty of free space. When upgrading, save and close the earlier app first and keep that workspace. The [earlier preview](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.35) has a different feature set.
 

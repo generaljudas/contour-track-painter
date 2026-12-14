@@ -6,11 +6,13 @@ imports a sibling source checkout or requires the Contour editor to be open.
 import argparse
 import hashlib
 import json
-import os
 import shutil
 from pathlib import Path
 
+from RegisterStageManager import register_service
+
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = '1.0.0-preview.5'
 
 
 def digest(path):
@@ -44,18 +46,20 @@ def main():
     for name in ('stage_management.py', 'stage_management_menu.py', 'new_stage_menu.py',
                  'loading_screens.py', 'loading_photo.py'):
         shutil.copyfile(ROOT/'app'/name,output/name)
-    provider=dict(format='acr-stage-manager-provider/1',id='contour-lidar',version='1.0.0-preview.4',
+    shutil.copyfile(ROOT/'LICENSE', output/'LICENSE')
+    shutil.copyfile(ROOT/'build/RegisterStageManager.py', output/'RegisterStageManager.py')
+    (output/'Register with Quick Drive.cmd').write_text(
+        '@echo off\n"%~dp0runtime\\python\\python.exe" -I -B "%~dp0RegisterStageManager.py"\npause\n',
+        encoding='ascii')
+    provider=dict(format='acr-stage-manager-provider/1',id='contour-lidar',version=VERSION,
                   protocol='contour-stage-management/1',python='runtime/python/python.exe',script='stage_management.py')
     (output/'provider.json').write_text(json.dumps(provider,indent=2)+'\n',encoding='utf-8')
-    (output/'README.txt').write_text('Contour stage-management service 1.0.0-preview.4\n\nThis is the standalone, versioned backend used by Quick Drive to manage supported Contour LiDAR stage installations. It preserves authoring projects and drafts. The owner must provide their own ACR game installation. No game assets or user projects are included. See the bundled engine provenance, runtime licenses and docs/licensing.md.\n',encoding='utf-8')
+    (output/'README.txt').write_text(f'Contour stage-management service {VERSION}\n\nThis is the standalone, versioned backend used by Quick Drive to manage supported Contour LiDAR stage installations. It preserves authoring projects and drafts. Verify the ZIP checksum, extract the whole package to a permanent folder, then run Register with Quick Drive.cmd. The owner must provide their own ACR game installation. No game assets or user projects are included. See the bundled engine provenance, runtime licenses and docs/licensing.md.\n',encoding='utf-8')
     manifest=dict(format='acr-stage-manager-package/1',provider=provider,
                   files={p.relative_to(output).as_posix():digest(p) for p in output.rglob('*') if p.is_file()})
     (output/'SERVICE-MANIFEST.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8')
     if args.register_local:
-        destination=Path(os.environ['LOCALAPPDATA'])/'CreatorRallyQuickDrive/providers/contour.json'
-        destination.parent.mkdir(parents=True,exist_ok=True)
-        destination.write_text(json.dumps(dict(format='acr-stage-manager-location/1',root=str(output),
-            manifest_sha256=digest(output/'SERVICE-MANIFEST.json')),indent=2)+'\n',encoding='utf-8')
+        register_service(output)
     print(json.dumps(dict(output=str(output),files=len(manifest['files']),
                          manifest_sha256=digest(output/'SERVICE-MANIFEST.json'))))
 

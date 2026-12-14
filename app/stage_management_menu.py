@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def remove_stage(game, level, destination, stem):
-    from loading_screens import TABLE as LOADING_TABLE, menu_patch
+    from loading_screens import TABLE as LOADING_TABLE, loading_table, table_source
     from new_stage_menu import TABLE_PATHS, _menu_sources, write_menu
     from stagegen.build import tables
     from stagegen.extract.zen import Package
@@ -64,18 +64,23 @@ def remove_stage(game, level, destination, stem):
                           retained_rows_sha256=retained.hexdigest(), retained_rows=len(expected)))
     if any(level in actual[3].handles(row, 'Tracks') for _, row in actual[3].rows):
         raise ValueError('A removed stage location link remains.')
-    loading = menu_patch(game, level, clear=True)
-    if loading:
-        source, raw, provider, rows = loading
-        sources[LOADING_TABLE] = source
-        payloads[LOADING_TABLE] = raw
-        providers.append(provider)
-        audit.append(rows)
+    # The current loading table may live in one of the menus being retired,
+    # even if the selected track has never had its own photo.
+    source, raw, provider = table_source(game, game.paks / '~mods')
+    payloads[LOADING_TABLE], rows = loading_table(raw, {level: None})
+    sources[LOADING_TABLE] = source
+    providers.append(provider)
+    audit.append(dict(path=LOADING_TABLE, **rows))
+    track_worlds = {key: actual[1].handles(row, 'Levels') for key, row in actual[1].rows}
+    variant_worlds = {
+        key: [world for track in actual[2].handles(row, 'Tracks') for world in track_worlds.get(track, ())]
+        for key, row in actual[2].rows
+    }
     destination = Path(destination).resolve()
     paks = game.paks.resolve()
     if destination == paks or paks in destination.parents:
         raise ValueError('Prepare the replacement menu outside the game.')
     hashes = write_menu(destination, stem, payloads, sources)
     return dict(row_audit=audit, providers=providers,
-                chunks=hashes,
+                chunks=hashes, variant_worlds=variant_worlds,
                 files=[stem + extension for extension in ('.pak', '.utoc', '.ucas')])

@@ -1,4 +1,4 @@
-# Contour 0.3.0-beta.2
+# Contour 0.3.0-beta.3
 
 Drive three desert gravel stages offline in Assetto Corsa Rally or open a copy to paint in Plan or 3D. This candidate is awaiting driving assessment. The stage names pay tribute to Sinaloa, Mexico. The desert scenery follows roads surveyed in Wales. In ACR, find the stages under Wales.
 
@@ -33,7 +33,7 @@ Save and close the previous preview. Keep a backup of the workspace including dr
 
 If a stage is missing, verify the supported game build, chosen workspace, mods destination and successful install, then reopen Quick Drive. Use **Open setup.cmd** for a changed path. A missing or damaged collection file requires extracting the complete matching ZIP again. Never mix versions by copying individual modules.
 
-Close ACR before making changes. In Quick Drive open **Installed stages**, review the selected track and uninstall it. Keep the recovery copy until you have checked the remaining stages. Use the manager's restore option before making further changes. If an operation is interrupted, complete its recovery before another installation. Preserve the project, generated builds and ownership receipts. [Setup and troubleshooting](getting-started.md)
+Download and verify the optional **Contour Stage Manager** ZIP from the same release. Extract it to a permanent location and run **Register with Quick Drive.cmd**. Close ACR, open **Installed stages** in Quick Drive and review the removal. The review lists the selected stage files and the superseded Contour menus it replaces. Check the remaining stages before deleting the recovery copy. Use the manager's restore option before making further changes. If an operation is interrupted, complete its recovery before another installation. Preserve the project, generated builds and ownership receipts. [Setup and troubleshooting](getting-started.md)
 
 ## Driving acceptance
 

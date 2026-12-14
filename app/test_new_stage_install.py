@@ -209,23 +209,25 @@ class InstallTests(unittest.TestCase):
         # it without leaving the old paint or damaging the retained source draft.
         current_owner=install.read(self.receipt)['files']
         current_registry=manager.registry()['stages'][self.key]
-        def menu_snapshot(mods):
+        def menu_snapshot(mods, *, ignore=()):
             return {p.name:{'bytes':p.stat().st_size,'sha256':sha(p.read_bytes())}
-                    for p in mods.iterdir() if p.is_file() and '-ContourMenu' in p.name}
+                    for p in mods.iterdir() if p.is_file() and '-ContourMenu' in p.name and p.name not in ignore}
         def remove_stage(game, level_name, directory, stem):
             directory.mkdir(parents=True)
             for ext in install.EXTENSIONS:(directory/(stem+ext)).write_bytes(b'other-stage-menu'+ext.encode())
             return {'files':[stem+ext for ext in install.EXTENSIONS],
-                    'row_audit':[{'removed_rows':[level_name],'retained_rows':1}]}
+                    'row_audit':[{'removed_rows':[level_name],'retained_rows':1}], 'variant_worlds':{}}
         with patch.object(manager,'game_context',lambda:(self.game,self.mods)), \
              patch.object(manager,'game_closed',lambda:None), \
              patch.object(manager,'operations_root',lambda:self.data/'stage-management'), \
              patch.object(manager,'_menu_snapshot',menu_snapshot), \
+             patch.object(manager,'_superseded_menus',lambda mods,snapshot:snapshot), \
              patch.object(manager,'_verify_private_packages',lambda *args:None), \
              patch.object(manager.shutil,'disk_usage',return_value=SimpleNamespace(total=100*1024**3,free=90*1024**3,used=10*1024**3)), \
              patch('stage_management_menu.remove_stage',remove_stage):
             removal=manager.prepare(self.key)
-            self.assertEqual(set(removal['remove']),{world+e for e in install.EXTENSIONS}|{new_paint+e for e in install.EXTENSIONS})
+            self.assertEqual(set(removal['remove']),{stem+e for stem in (world,new_paint,menu) for e in install.EXTENSIONS})
+            self.assertEqual(set(menu_snapshot(self.mods)), set(menu_before))
             manager.apply(removal['id'],removal['id'])
             self.assertFalse((self.mods/(new_paint+'.ucas')).exists())
             self.assertTrue((second/'project.trackpaint.json').exists())

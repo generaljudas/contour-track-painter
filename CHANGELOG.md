@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.0-beta.3
+
+- Quick Drive uninstalls replace superseded Contour menus and relink the stages that stay installed. Remaining loading photos and recovery copies retain their references.
+- The optional Contour stage-management download includes **Register with Quick Drive.cmd** for setup and upgrades.
+
 ## 0.3.0-beta.2
 
 - New Track shows a spinner while Contour checks the survey and opens a showcase for building or editing.

@@ -1,7 +1,7 @@
 """Versioned installed-stage service used by Quick Drive, separate from painting.
 
-Only hash-verified private Contour LiDAR containers can be removed. The active
-shared menu is rebuilt, and source projects/drafts are never deletion targets.
+Only verified private Contour LiDAR and superseded Contour menu containers
+can be removed. Source projects and drafts are never deletion targets.
 """
 import argparse
 import base64
@@ -19,6 +19,7 @@ from pathlib import Path
 FORMAT = 'contour-stage-management/1'
 EXTENSIONS = ('.pak', '.utoc', '.ucas')
 KEY = re.compile(r'lidar-[0-9a-f]{12}')
+MENU_FILE = re.compile(r'pakchunk99-ContourMenuLidar[0-9a-f]{12}_\d+_P\.(?:pak|utoc|ucas)')
 
 
 def profile():
@@ -261,11 +262,13 @@ def game_closed():
     closed()
 
 
-def _menu_snapshot(mods):
+def _menu_snapshot(mods, *, ignore=()):
     from stagegen.extract.iostore import Container
     from new_stage_menu import LOADING_TABLE, TABLE_PATHS
     result = {}
     for file in mods.glob('*.utoc'):
+        if file.name in ignore:
+            continue
         archive = Container(str(file))
         if set(archive.files).intersection((*TABLE_PATHS, LOADING_TABLE)):
             for ext in EXTENSIONS:
@@ -273,6 +276,95 @@ def _menu_snapshot(mods):
                 regular(target)
                 result[target.name] = dict(bytes=target.stat().st_size, sha256=digest(target))
     return result
+
+
+def _superseded_menus(mods, snapshot):
+    from new_stage_menu import menu_inventory
+    from project import REMIX
+    from stagegen.build.iostore_write import container_header_chunk_id
+    from stagegen.extract.iostore import Container
+
+    empty_pak = digest(REMIX / 'stagegen/build/empty_mod.pak')
+    retired = {}
+    for name in snapshot:
+        if not name.endswith('.utoc') or not MENU_FILE.fullmatch(name):
+            continue
+        archive = Container(str(mods / name))
+        header = archive.chunk_index.get(container_header_chunk_id(archive.container_id))
+        companions = [str(Path(name).with_suffix(ext)) for ext in EXTENSIONS]
+        if (not menu_inventory(archive.files)
+                or (set(archive.files.values()) | {header}) != set(range(len(archive.chunk_ids)))
+                or snapshot[str(Path(name).with_suffix('.pak'))]['sha256'] != empty_pak):
+            raise ValueError('A Contour menu contains unexpected assets: ' + name)
+        retired.update((file, snapshot[file]) for file in companions)
+    return retired
+
+
+def _owner_paths(data):
+    from application import settings
+
+    workspaces = set(data.get('workspaces', []))
+    workspaces.update(row['workspace'] for row in data['stages'].values())
+    workspace = settings().get('workspace')
+    if workspace:
+        workspaces.add(workspace)
+    return {Path(folder).resolve() / 'engine-state/installed.json' for folder in workspaces}
+
+
+def _ownership_changes(data, mods, owner_path, owner, private, retired, incoming):
+    updated = {}
+    for path in sorted(_owner_paths(data) | {owner_path}):
+        if not path.exists():
+            continue
+        receipt = owner if path == owner_path else read(regular(path))
+        if Path(receipt['destination']).resolve() != mods.resolve():
+            continue
+        stale = receipt['files'].keys() & retired.keys()
+        if path != owner_path and not stale:
+            continue
+        if (path.parent / 'menu-swap-pending.json').exists():
+            raise ValueError('Contour has an unfinished installation. Complete it first.')
+        for name in stale:
+            if receipt['files'][name] != retired[name]['sha256']:
+                raise ValueError('The menu ownership changed: ' + name)
+        removed = stale | (private.keys() if path == owner_path else set())
+        files = {name: sha for name, sha in receipt['files'].items() if name not in removed}
+        if path == owner_path:
+            files.update((name, record['sha256']) for name, record in incoming.items())
+        updated[path] = {**receipt, 'files': files}
+    return [_metadata(path, packed(value)) for path, value in updated.items()]
+
+
+def _catalog_changes(build, level, retired, provider, provider_hash, variant_worlds):
+    root = profile().parent / 'CreatorRallyQuickDrive'
+    try:
+        lengths = read(regular(root / 'stage-lengths.json'))
+    except (OSError, ValueError):
+        lengths = {}
+    changes = []
+    for path in sorted((root / 'catalogs').glob('*.json')):
+        if regular(path).stat().st_size > 2 * 1024**2:
+            raise ValueError('A launcher descriptor is unexpectedly large.')
+        descriptor = read(path)
+        if descriptor.get('schema') != 1 or not isinstance(descriptor.get('stages'), list):
+            continue
+        keep = [row for row in descriptor['stages']
+                if row.get('world') != level and row.get('id') != level + 'FullForward']
+        retired_record = retired.get(descriptor.get('provider'))
+        old_hash = str(descriptor.get('sha256', '')).lower()
+        rebind = (retired_record and descriptor.get('build') == build and old_hash == retired_record['sha256'])
+        if keep and rebind:
+            audited = lengths.get(old_hash, {}) if isinstance(lengths, dict) else {}
+            for row in keep:
+                if row.get('world') not in variant_worlds.get(row.get('id'), ()):
+                    raise ValueError('The replacement menu cannot verify a launcher entry: ' + str(row.get('id')))
+                length = audited.get(row['id']) if isinstance(audited, dict) else None
+                if type(length) in (int, float) and 0 < length <= 1000:
+                    row.setdefault('length_km', length)
+            descriptor.update(provider=provider, sha256=provider_hash)
+        if rebind or len(keep) != len(descriptor['stages']):
+            changes.append(_metadata(path, packed({**descriptor, 'stages': keep}) if keep else None))
+    return changes
 
 
 def _metadata(path, replacement):
@@ -329,13 +421,15 @@ def prepare(stage):
             raise ValueError('Unexpected ownership receipt path.')
         if (owner_path.parent / 'menu-swap-pending.json').exists():
             raise ValueError('Contour has an unfinished installation. Complete it first.')
-        owner = read(owner_path)
+        owner = read(regular(owner_path))
         if Path(owner['destination']).resolve() != mods.resolve():
             raise ValueError('The ownership receipt belongs to a different installation.')
         for name, record in row['files'].items():
             if owner['files'].get(name) != record['sha256']:
                 raise ValueError('The installed track ownership changed.')
         snapshot = _menu_snapshot(mods)
+        retired = _superseded_menus(mods, snapshot)
+        outgoing = row['files'] | retired
         versions = (re.search(r'_(\d+)_P\.utoc$', name) for name in snapshot)
         priority = max([int(match[1]) for match in versions if match] + [80]) + 1
         stem = 'pakchunk99-ContourMenuLidar' + stage[6:] + '_' + str(priority) + '_P'
@@ -344,47 +438,34 @@ def prepare(stage):
         if game.paks.resolve() in directory.resolve().parents:
             raise ValueError('Keep recovery files outside the game folders.')
         space = shutil.disk_usage(directory)
-        needed = sum(r['bytes'] for r in row['files'].values()) + 16 * 1024**2
+        needed = sum(r['bytes'] for r in outgoing.values()) + 16 * 1024**2
         if space.free - needed < max(space.total // 10, 16 * 1024**2):
             raise ValueError('The Contour workspace needs more free space for a recovery copy.')
         try:
             menu = remove_stage(game, row['level'], directory / 'incoming', stem)
             incoming = {name: dict(bytes=(directory / 'incoming' / name).stat().st_size,
                                    sha256=digest(directory / 'incoming' / name)) for name in menu['files']}
-            backup = directory / 'backup'; backup.mkdir()
-            for name, record in row['files'].items():
-                shutil.copyfile(mods / name, backup / name)
-                require(backup / name, record)
-            updated_owner = {**owner, 'files':{n:h for n,h in owner['files'].items() if n not in row['files']}}
-            updated_owner['files'].update({n:r['sha256'] for n,r in incoming.items()})
-            metadata = [_metadata(owner_path, packed(updated_owner))]
-            catalogs = profile().parent / 'CreatorRallyQuickDrive/catalogs'
-            for file in catalogs.glob('*.json'):
-                regular(file)
-                if file.stat().st_size > 2 * 1024**2:
-                    raise ValueError('A launcher descriptor is unexpectedly large.')
-                descriptor = read(file)
-                if descriptor.get('schema') != 1 or not isinstance(descriptor.get('stages'), list):
-                    continue
-                keep = [r for r in descriptor['stages'] if r.get('world') != row['level']
-                        and not str(r.get('id', '')).startswith(row['level'])]
-                if len(keep) != len(descriptor['stages']):
-                    updated = {**descriptor, 'stages':keep}
-                    metadata.append(_metadata(file, packed(updated) if keep else None))
+            metadata = _ownership_changes(data, mods, owner_path, owner, row['files'], retired, incoming)
+            provider = stem + '.utoc'
+            metadata += _catalog_changes(game.build, row['level'], retired, provider,
+                                         incoming[provider]['sha256'], menu['variant_worlds'])
             installation = Path(row['source']) / 'installation.json'
             if installation.is_file():
                 regular(installation)
                 metadata.append(_metadata(installation, packed({**read(installation), 'state':'uninstalled'})))
             changed_data = json.loads(json.dumps(data))
             changed_data['stages'][stage].update(state='uninstalled', uninstalled_at=time.time())
-            # A removed stage's menu still serves other tracks; it remains owned.
             metadata.append(_metadata(registry_path(), packed(changed_data)))
+            backup = directory / 'backup'; backup.mkdir()
+            for name, record in outgoing.items():
+                shutil.copyfile(mods / name, backup / name)
+                require(backup / name, record)
             plan = dict(protocol=FORMAT, action='uninstall', stage=stage, title=row['title'],
                         level=row['level'], build=game.build, destination=str(mods),
-                        physical_destination=str(mods.resolve()), remove=row['files'], install=incoming,
-                        workspace=row['workspace'], source=row['source'],
+                        physical_destination=str(mods.resolve()), remove=outgoing, install=incoming,
+                        retired_menus=sorted(retired), workspace=row['workspace'], source=row['source'],
                         menu_snapshot=snapshot, row_audit=menu['row_audit'], metadata=metadata,
-                        preserves_projects=True, bytes_removed=sum(r['bytes'] for r in row['files'].values()),
+                        preserves_projects=True, bytes_removed=sum(r['bytes'] for r in outgoing.values()),
                         created_at=time.time())
             identity = hashlib.sha256(packed(plan)).hexdigest()[:24]
             plan['id'] = identity
@@ -417,7 +498,12 @@ def _plan(identity):
     if not KEY.fullmatch(plan.get('stage', '')) or plan.get('level') != 'ContourLidar' + plan['stage'][6:]:
         raise ValueError('Unsupported stage identity.')
     complete(plan['remove']); complete(plan['install'])
-    if any(not private_file(plan['stage'], n) for n in plan['remove']):
+    retired = set(plan.get('retired_menus', []))
+    if retired:
+        complete(retired)
+    if (retired != {name for name in plan['remove'] if not private_file(plan['stage'], name)}
+            or any(not MENU_FILE.fullmatch(name) or plan['menu_snapshot'].get(name) != plan['remove'][name]
+                   for name in retired)):
         raise ValueError('The removal plan contains an unrelated package.')
     if any(not re.fullmatch(r'pakchunk99-ContourMenuLidar' + plan['stage'][6:] + r'_\d+_P\.(?:pak|utoc|ucas)', n)
            for n in plan['install']):
@@ -427,6 +513,8 @@ def _plan(identity):
     if source.parent != workspace / 'builds':
         raise ValueError('Unexpected source build in removal plan.')
     allowed = {registry_path().resolve(), workspace / 'engine-state/installed.json', source / 'installation.json'}
+    if retired:
+        allowed.update(_owner_paths(registry()))
     catalogs = (profile().parent / 'CreatorRallyQuickDrive/catalogs').resolve()
     paths = [Path(c['path']).resolve() for c in plan['metadata']]
     if len(paths) != len(set(paths)) or any(p not in allowed and (p.parent != catalogs or p.suffix != '.json') for p in paths):
@@ -478,10 +566,14 @@ def delete_copy(identity, approval):
         return dict(protocol=FORMAT, state='deleted', id=identity)
 
 
+def _retained_menus(plan):
+    return {name: record for name, record in plan['menu_snapshot'].items() if name not in plan['remove']}
+
+
 def _restore_check(plan, game, mods, verify_backups=False):
     if game.build != plan['build'] or str(mods.resolve()) != plan['physical_destination']:
         raise ValueError('This copy belongs to a different game installation.')
-    if _menu_snapshot(mods) != plan['menu_snapshot'] | plan['install']:
+    if _menu_snapshot(mods) != _retained_menus(plan) | plan['install']:
         raise ValueError('Later stage changes prevent this restore. Restore newer removals first, or reinstall the track from Contour.')
     for change in plan['metadata']:
         path = Path(change['path'])
@@ -604,18 +696,22 @@ def apply(identity, approval):
         game, mods = game_context()
         if game.build != plan['build'] or str(mods.resolve()) != plan['physical_destination']:
             raise ValueError('The game installation changed.')
-        if _menu_snapshot(mods) != plan['menu_snapshot']:
+        if 'retired_menus' not in plan:
+            raise ValueError('This review predates menu cleanup. Review a new removal plan.')
+        snapshot = _menu_snapshot(mods)
+        if snapshot != plan['menu_snapshot']:
             raise ValueError('The installed stage menu changed. Review a new removal plan.')
+        if set(_superseded_menus(mods, snapshot)) != set(plan['retired_menus']):
+            raise ValueError('The removals do not match the verified Contour menus.')
         _check_metadata(plan['metadata'])
         for name, record in plan['remove'].items():
-            if not private_file(plan['stage'], name):
-                raise ValueError('An unrelated file appears in the removal plan.')
             require(mods / name, record)
             require(directory / 'backup' / name, record)
         for name, record in plan['install'].items():
             if (mods / name).exists():
                 raise ValueError('The replacement menu name is already in use.')
             require(directory / 'incoming' / name, record)
+        game_closed()
         atomic(directory / 'journal.json', packed(dict(state='applying', id=identity)))
         try:
             for name, record in plan['install'].items():
@@ -623,6 +719,8 @@ def apply(identity, approval):
             for name, record in plan['remove'].items():
                 require(mods / name, record)
                 (mods / name).unlink()
+            if _menu_snapshot(mods) != _retained_menus(plan) | plan['install']:
+                raise ValueError('The replacement menu did not match the reviewed result.')
             _write_metadata(plan['metadata'], 'new')
             atomic(directory / 'journal.json', packed(dict(state='complete', id=identity)))
         except BaseException:
@@ -644,12 +742,11 @@ def recover(identity, approval):
         game, mods = game_context()
         if game.build != plan['build'] or str(mods.resolve()) != plan['physical_destination']:
             raise ValueError('The game installation changed.')
-        current = _menu_snapshot(mods)
-        for name, record in plan['menu_snapshot'].items():
-            if current.get(name) != record:
-                raise ValueError('Another installed menu changed; recovery needs manual review.')
-        if set(current) - set(plan['menu_snapshot']) - set(plan['install']):
-            raise ValueError('Another stage menu was installed; recovery needs manual review.')
+        # The touched trios may be partly removed or restored. Validate their
+        # remaining files individually in _rollback instead of opening the TOCs.
+        current = _menu_snapshot(mods, ignore=plan['remove'].keys() | plan['install'].keys())
+        if current != _retained_menus(plan):
+            raise ValueError('Another installed menu changed; recovery needs manual review.')
         _rollback(directory, plan, mods)
         return dict(protocol=FORMAT, state='recovered', stage=plan['stage'])
 

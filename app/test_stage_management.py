@@ -25,6 +25,9 @@ class StageManagementTests(unittest.TestCase):
         self.a, self.b = 'lidar-111111111111', 'lidar-222222222222'
         self.menu = 'pakchunk99-ContourMenuLidar222222222222_90_P'
         self._trio(self.menu, b'menu A+B')
+        self.old_menu = 'pakchunk99-ContourMenuLidar111111111111_89_P'
+        self.old_files = self._trio(self.old_menu, b'earlier menu A')
+        self.standalone = self._trio('pakchunk99-ContourLoadingScreens_83_P', b'loading table and textures')
         self.files = {}
         rows = {}
         for stage, title in ((self.a, 'Track A'), (self.b, 'Track B')):
@@ -40,19 +43,36 @@ class StageManagementTests(unittest.TestCase):
                                workspace=str(self.workspace), owner=str(self.owner), source=str(source),
                                files=private, state='installed')
         self.owner.write_bytes(manager.packed(dict(destination=str(self.mods), files={
-            name:record['sha256'] for name,record in self._snapshot().items()}, created_directory=False)))
+            name:record['sha256'] for name,record in self._snapshot().items()
+            if name not in self.old_files and name not in self.standalone}, created_directory=False)))
+        other = self.root / 'older workspace'
+        self.other_owner = other / 'engine-state/installed.json'
+        self.other_owner.parent.mkdir(parents=True)
+        self.other_owner.write_bytes(manager.packed(dict(destination=str(self.mods), files={
+            name:record['sha256'] for name,record in self.old_files.items()})))
         self.user.mkdir(parents=True)
-        self.registry.write_bytes(manager.packed(dict(format=manager.FORMAT, stages=rows, workspaces=[str(self.workspace)])))
+        self.registry.write_bytes(manager.packed(dict(format=manager.FORMAT, stages=rows,
+                                                      workspaces=[str(self.workspace), str(other)])))
         self.catalog = self.user.parent / 'CreatorRallyQuickDrive/catalogs/both.json'
         self.catalog.parent.mkdir(parents=True)
-        self.catalog.write_bytes(manager.packed(dict(schema=1, stages=[
-            dict(world=rows[s]['level'], id=rows[s]['level']+'FullForward', name=rows[s]['title']) for s in (self.a,self.b)])))
+        self.catalog.write_bytes(manager.packed(dict(schema=1, build='26756580', provider=self.menu + '.utoc',
+            sha256=self._snapshot()[self.menu + '.utoc']['sha256'], stages=[
+                dict(world=rows[s]['level'], id=rows[s]['level']+'FullForward', name=rows[s]['title']) for s in (self.a,self.b)])))
+        self.other_catalog = self.catalog.with_name('track-b.json')
+        catalog = manager.read(self.catalog)
+        catalog.update(provider=self.old_menu + '.utoc', sha256=self.old_files[self.old_menu + '.utoc']['sha256'],
+                       stages=catalog['stages'][1:])
+        self.other_catalog.write_bytes(manager.packed(catalog))
+        lengths_path = self.catalog.parent.parent / 'stage-lengths.json'
+        lengths_path.write_bytes(manager.packed({catalog['sha256']: {catalog['stages'][0]['id']: 6.75}}))
         self.draft = self.workspace / 'drafts/precious.json'; self.draft.parent.mkdir(); self.draft.write_bytes(b'keep this painting')
         self.game = SimpleNamespace(build='26756580', paks=self.mods.parent)
         self.patches = [patch.object(manager, 'profile', lambda:self.user),
                         patch.object(manager, 'operations_root', lambda:self.operations),
                         patch.object(manager, 'game_context', lambda:(self.game,self.mods)),
                         patch.object(manager, '_menu_snapshot', self._menus),
+                        patch.object(manager, '_superseded_menus', self._eligible_menus),
+                        patch('application.settings', lambda:{}),
                         patch.object(manager, '_verify_private_packages', lambda *args:None),
                         patch('deployment.closed', lambda:None),
                         patch('stage_management_menu.remove_stage', self._remove_menu)]
@@ -72,13 +92,20 @@ class StageManagementTests(unittest.TestCase):
     def _snapshot(self):
         return {f.name:dict(bytes=f.stat().st_size,sha256=manager.digest(f)) for f in self.mods.iterdir() if f.is_file()}
 
-    def _menus(self, mods):
-        return {n:r for n,r in self._snapshot().items() if '-ContourMenu' in n}
+    def _menus(self, mods, *, ignore=()):
+        return {n:r for n,r in self._snapshot().items()
+                if ('-ContourMenu' in n or '-ContourLoadingScreens' in n) and n not in ignore}
+
+    def _eligible_menus(self, mods, snapshot):
+        return {n:r for n,r in snapshot.items() if manager.MENU_FILE.fullmatch(n)}
 
     def _remove_menu(self, game, level, directory, stem):
         directory.mkdir(parents=True)
         for ext in manager.EXTENSIONS:(directory/(stem+ext)).write_bytes(b'menu only B'+ext.encode())
-        return dict(files=[stem+ext for ext in manager.EXTENSIONS], row_audit=[dict(removed_rows=[level],retained_rows=1)])
+        other = 'ContourLidar' + (self.b if level.endswith(self.a[6:]) else self.a)[6:]
+        return dict(files=[stem+ext for ext in manager.EXTENSIONS],
+                    row_audit=[dict(removed_rows=[level],retained_rows=1)],
+                    variant_worlds={other + 'FullForward': [other]})
 
     def plan(self):return manager.prepare(self.a)
 
@@ -96,6 +123,19 @@ class StageManagementTests(unittest.TestCase):
         self.assertEqual(manager.read(self.catalog)['stages'][0]['world'],'ContourLidar'+self.b[6:])
         self.assertEqual(manager.listing()['stages'][0]['id'],self.b)
         self.assertTrue(Path(result['recovery']).is_dir())
+        self.assertEqual(set(self._eligible_menus(self.mods, self._menus(self.mods))), set(plan['install']))
+        self.assertTrue(set(self.old_files) <= set(plan['remove']))
+        for name, record in self.standalone.items():
+            manager.require(self.mods / name, record)
+        provider, = (name for name in plan['install'] if name.endswith('.utoc'))
+        self.assertEqual(manager.read(self.catalog)['provider'], provider)
+        survivor = manager.read(self.other_catalog)
+        self.assertEqual(survivor['provider'], provider)
+        self.assertEqual(survivor['sha256'], manager.digest(self.mods / provider))
+        self.assertEqual(survivor['stages'][0]['length_km'], 6.75)
+        self.assertEqual(manager.read(self.other_owner)['files'], {})
+        self.assertTrue(set(plan['install']) <= manager.read(self.owner)['files'].keys())
+        self.assertFalse(set(plan['remove']) & manager.read(self.owner)['files'].keys())
 
     def test_changed_world_blocks_plan_without_game_changes(self):
         name=next(iter(self.files));(self.mods/name).write_bytes(b'modified')
@@ -112,7 +152,8 @@ class StageManagementTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'cannot be discarded'):manager.discard(plan['id'])
 
     def test_completed_copy_can_be_listed_restored_and_deleted_without_losing_draft(self):
-        before=self._snapshot();metadata={p:p.read_bytes() for p in (self.owner,self.registry,self.catalog)}
+        before=self._snapshot()
+        metadata={p:p.read_bytes() for p in (self.owner,self.other_owner,self.registry,self.catalog,self.other_catalog)}
         plan=self.plan();manager.apply(plan['id'],plan['id'])
         copy=manager.recovery_listing()['copies'][0]
         self.assertTrue(copy['can_restore']);self.assertTrue(copy['can_delete'])
@@ -166,6 +207,23 @@ class StageManagementTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'menu changed'):manager.apply(plan['id'],plan['id'])
         self.assertEqual(before,self._snapshot())
 
+    def test_stale_provider_catalog_does_not_gain_a_valid_provider(self):
+        descriptor = manager.read(self.other_catalog)
+        descriptor['sha256'] = '0' * 64
+        self.other_catalog.write_bytes(manager.packed(descriptor))
+        plan = self.plan()
+        manager.apply(plan['id'], plan['id'])
+        self.assertEqual(manager.read(self.other_catalog), descriptor)
+
+    def test_unverified_retained_catalog_variant_blocks_removal(self):
+        descriptor = manager.read(self.other_catalog)
+        descriptor['stages'][0]['id'] = 'UnknownVariant'
+        self.other_catalog.write_bytes(manager.packed(descriptor))
+        before = self._snapshot()
+        with self.assertRaisesRegex(ValueError, 'cannot verify a launcher entry'):
+            self.plan()
+        self.assertEqual(self._snapshot(), before)
+
     def test_changed_catalog_after_review_is_preserved(self):
         plan=self.plan();self.catalog.write_bytes(b'{"user":"new change"}')
         before=self._snapshot()
@@ -211,6 +269,8 @@ class StageManagementTests(unittest.TestCase):
     def test_explicit_recovery_restores_interrupted_removal(self):
         plan=self.plan();directory,full=manager._plan(plan['id']);before=self._snapshot()
         for name,record in full['install'].items():manager.copy_atomic(directory/'incoming'/name,self.mods/name,record)
+        for name in (self.old_menu + '.utoc', self.old_menu + '.ucas'):
+            (self.mods / name).unlink()
         (self.mods/next(iter(full['remove']))).unlink()
         manager.atomic(directory/'journal.json',manager.packed(dict(state='applying',id=plan['id'])))
         self.assertEqual(manager.pending(),[plan['id']])
