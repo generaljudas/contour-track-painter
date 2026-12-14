@@ -49,11 +49,11 @@ Supported multiplayer/event integration, reproducible event manifests and result
 
 ## Future goal: full LiDAR file support
 
-**ANY LiDAR track** is a commitment for a future desktop release. Creators will be able to bring their own survey, choose a road and turn it into a rally stage. Today the desktop editor opens four prepared Welsh roads, the Gold Hill Practice Area and existing or shared projects. All stages currently build with a gravel driving surface. Developers can already supply a marked route on a supported ground GeoTIFF through the automation API. [Current import requirements](../app/LIDAR-ALPHA.md)
+**ANY LiDAR track** is a commitment for a future desktop release. Creators will be able to bring their own survey, choose a road and turn it into a rally stage. The [experimental survey workflow](survey-review.md) adds aligned ground tiles, classified LAS/LAZ ground, GPX or manual guides, local fitting, trimming, scaling and dip review. All stages currently build with a gravel driving surface. Developers can already supply a marked route on a supported ground GeoTIFF through the automation API. [Current import requirements](../app/LIDAR-ALPHA.md)
 
-- [ ] Import raw LAS and LAZ point clouds in Contour. Read the survey's coordinate reference and units, use existing ground classification where available, and give a clear review step when the data needs classification or reprojection.
+- [ ] Extend point cloud previews to editable ground classification and reprojection. Test different point densities, returns, units and missing metadata.
 - [ ] Prepare paintable terrain from larger surveys and multiple tiles. Crop around the chosen route, preserve source credits and scale, report gaps or inadequate resolution, and keep the operation within memory and disk limits.
-- [ ] Accept a mapped or supplied road guide, let the author select the start, finish and direction, and fit the guide to the surveyed road surface. Flag missing data, folds, excessive grade or camber, and ambiguous crossings for correction before building.
+- [ ] Check guide fitting and the new grade, camber and dip review against unfamiliar roads. Add crossing disambiguation and independent timing gate adjustment.
 - [ ] Explore discovering candidate roads directly from suitable survey data. Validate suggestions against known routes and allow authors to review or adjust the result before opening it for painting.
 
 The intended workflow is **bring a scan  choose and review a road  paint  save  build and install**. Validate each supported input and route workflow with users on an independent installation before describing it as supported.

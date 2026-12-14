@@ -58,6 +58,12 @@ the road hash and counts first. Differences require inspection before relying
 on a new machine's results. This experiment does not verify rendered grass,
 materials, in-game performance, collision or an installed custom route.
 
+## Experimental survey review
+
+Install the complete requirements lock, including laspy, lazrs, pyproj and certifi. Copy all four distributions, native libraries, projection data and notices via the normal package script. In the desktop worker preload the scientific and projection modules before its Windows stdin loop blocks. Exercise the actual WebView with that pipe open. Command-line checks alone miss this startup condition.
+
+Run `test_survey_review`, `test_horizon`, `test_survey_ui.mjs` and the offline checks. In a fresh portable fixture, add `--review` to the PortableSmoke command below to feed the sample centre points through the guided fit, trim one sample per end, scale to 115%, share, cook skyline 4 and check installation and recovery. Use a sample with enough length and clear terrain. Add `--fill` to replace the two test placements with Greece Style Fill for a longer test. Keep the fixture outside the installation. [Workflow and open tests](survey-review.md)
+
 ## Installed-stage management service
 
 `app/stage_management.py` exposes the versioned `contour-stage-management/1` process/JSON contract consumed by [Quick Drive](https://github.com/generaljudas/acr-quick-drive). `stage_management_menu.py` removes one private LiDAR registration from all four active tables and verifies every retained row. Removal replaces superseded Contour menu trios, including old loading-table copies, and points surviving Quick Drive descriptors to the rebuilt menu. Recovery restores the previous menus and descriptor bytes. New source installs register verified receipts. `register-workspace --workspace <folder>` discovers older verified receipts. The service preserves authoring files, stock tracks and unknown installs.

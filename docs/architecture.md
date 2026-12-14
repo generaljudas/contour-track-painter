@@ -22,6 +22,12 @@ Contour is a Windows desktop authoring app for LiDAR rally stages. The app keeps
 
 The WebView loads UI through the host's private `https://contour.local/` resource handler. The host forwards API requests to Python over stdio. Asset previews have a separate executor. Use the automation CLI or Python API for scripted work. [Automation API](../app/AUTOMATION.md)
 
+## Survey review
+
+[The experimental workflow](survey-review.md) uses `survey_source.py` for local files and `survey_review.py` for temporary guide fitting and geometry. The native host supplies the selected paths. One worker retains one survey and one reviewed version. Opening another invalidates the previous token. The UI keeps the trim, direction, scale and accepted repairs until creation. Only a successful creation registers a new track through the ordinary imported-track store.
+
+The optional `survey_hills` in the new road contains local, visual-only survey points. The painting can carry a dune variation. The renderer caches one triangulated surround and recomputes heights and normals on skyline changes. The cooker prepares its own topology and preserves seam normals. Existing defaults, ground contacts and the official layouts stay independent.
+
 ## Workspace and identities
 
 | Location | Contents |

@@ -10,6 +10,8 @@ Build and drive gravel rally stages in **Assetto Corsa Rally** on Windows. Start
 
 [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.3.0-beta.5/Contour-0.3.0-beta.5-windows.zip). This beta requires **Steam ACR build 26756580**, Windows x64, .NET Framework 4.8 and WebView2. Extract the whole folder, open **Contour.exe**, confirm the game folder and choose a separate workspace on a drive with plenty of free space. When upgrading, save and close the earlier app first and keep that workspace.
 
+**Experimental branch** · [Create a stage from your survey](docs/survey-review.md). Try **New Track → Import LiDAR** or select a starter and choose **Shape route**. These controls are separate from the beta.5 download.
+
 ## Drive a showcase
 
 Go to **New Track → Showcase stages**. Start with **El Habal – La Noria** (6.00 km). For a longer stage, choose **Pánuco – Copala (Forward)** (13.35 km). Select **Build & Install**. Wait for the review, close ACR and approve the listed files. Choose the stage under **Local stages** in [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) for an offline run.
@@ -52,7 +54,7 @@ Use **Save**, then **Build & Install** to view it in ACR. The background and Gre
 ## Current limits
 
 - **Windows x64**, .NET Framework 4.8, WebView2 Runtime and **Steam ACR build 26756580**. Downloads are unsigned tester builds.
-- Custom LiDAR import is unavailable in the tester UI while road marking is being improved. Existing LiDAR projects can still be opened and painted. [Roadmap](docs/roadmap.md)
+- Survey review accepts matching projected-metre ground GeoTIFFs and one LAS or LAZ cloud. Stage creation requires usable ground. [Supported inputs](docs/survey-review.md#what-opens). [Roadmap](docs/roadmap.md)
 - New routes start with **Road texture width** set to **5.5 m of extra visible gravel per side**. You can change or turn off the extension in the inspector. The survey sets the physical driving width.
 - The four Welsh starter roads range from 5.36 km to 12.77 km and include their prepared routes. Full driving assessment remains open. [Starter survey and road credits](app/sample-data/starter-roads/README.md)
 - The included Gold Hill Road sample uses approximately 110 m of paintable road. A tester said it looked good and loaded quickly. The short sample still builds a roughly 273 MB donor world. [Sample data and credits](app/sample-data/README.md)

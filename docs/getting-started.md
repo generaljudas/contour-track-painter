@@ -46,7 +46,7 @@ Opening a bundled starter or the short sample creates a separate project each ti
 
 The four full starters are survey-based previews. **North Wales Forest Run** includes a short, steep section. The starter data and credits are under `sample-data/starter-roads` in the extracted package and `app/sample-data/starter-roads` in the source checkout. Look in the parent `sample-data` folder for the Gold Hill credits. See [preview test results](preview-0.2.md) for driving and validation status.
 
-Custom LiDAR import is unavailable in this preview. Open saved LiDAR paintings through **Drafts**.
+On the experimental branch, choose **New Track → Import LiDAR** for a local survey or **Shape route** beside a starter. [Trace a road, review dips and choose a skyline](survey-review.md). Open saved LiDAR paintings through **Drafts**.
 
 ## Move around and paint
 

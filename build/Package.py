@@ -75,7 +75,7 @@ def main():
     guides.mkdir()
     repo_docs = 'https://github.com/generaljudas/contour-track-painter/blob/main/docs/'
     for name in ('getting-started.md', 'beta.md', 'integration.md', 'driver-view.md', 'loading-screens.md', 'collaboration.md', 'preview-0.2.md', 'research-greece-fill.md',
-                 'licensing.md', 'starter-road-workflow.md', 'forest-autofill-drive-review.md', 'continuous-ground.md', 'roadmap.md'):
+                 'licensing.md', 'survey-review.md', 'starter-road-workflow.md', 'forest-autofill-drive-review.md', 'continuous-ground.md', 'roadmap.md'):
         guide = (ROOT/'docs'/name).read_text(encoding='utf-8')
         guide = guide.replace('../app/', '../')
         guide = guide.replace('(architecture.md', '('+repo_docs+'architecture.md')
@@ -154,6 +154,7 @@ def main():
         'Extract the complete folder and open Contour.exe. First-run setup finds your Steam ACR installation '
         'and asks where to keep projects and builds. Microsoft Edge WebView2 Runtime is required. '
         'Contour offers the official Microsoft download if it is missing.\n\n'
+        'Experimental survey review. Use New Track > Import LiDAR or Shape route beside a starter. See docs/survey-review.md.\n\n'
         'Open New Track, select El Habal - La Noria (6.00 km) or Pánuco - Copala (13.35 km) under Showcase stages and choose Build & Install. You can also open an editable copy, a prepared gravel road or the Practice Area. '
         'Paint, save, build and review the install plan '
         'with ACR closed. See docs/getting-started.md for the full walkthrough, controls and troubleshooting.\n\n'

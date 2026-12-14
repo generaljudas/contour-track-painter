@@ -1,5 +1,9 @@
 # LiDAR import and native stage building
 
+## Experimental desktop import
+
+[Survey review](../docs/survey-review.md) adds a separate desktop path for ground tiles and LAS/LAZ. The reader creates a temporary projected-metre ground GeoTIFF from classified returns before road fitting. A shaded preview does not establish a usable driving surface. Confirm the ground and review the guide. The following lower-level single-raster contracts are still available.
+
 ## User workflow
 
 1. In the desktop editor, open one of the [prepared starter tracks](../docs/starter-road-workflow.md) or choose **New Track → Testing Area** for Gold Hill. You can also reopen an existing route or open a teammate’s shared draft.
@@ -39,7 +43,7 @@ Package checks cover generated road, physics, native gameplay, exact painted IDs
 
 The desktop walkthrough imported the example file through the native picker, displayed its terrain preview, opened the prepared short project, painted 10 Low boxthorns and 14 High Grass placements, saved a draft and built through the normal workflow. The cached native cook took 1.85 s, before menu and install-plan work. Workflow `78d6de9e96384b88ae56366f0f113ea8` then recorded exact-plan approval `bf8cbf9d85786ede` and successful installation of the 307,420,433-byte example. Its installation receipt is verified. The test is registered in Wales as Contour Quick Test - LiDAR (Forward). The assistant stopped at the ready-to-install screen; the subsequent installation was observed through the app's workflow/receipt.
 
-Later Windows previews bundle the native writer and its runtime dependencies. The app reads template materials and objects from the owner's supported ACR installation. See current driving evidence, documented validation limits and remaining release checks in the [tester preview notes](../docs/preview-0.2.md). Raw LAS/LAZ import and assisted road fitting are [future goals](../docs/roadmap.md#future-goal-full-lidar-file-support).
+Later Windows previews bundle the native writer and its runtime dependencies. The app reads template materials and objects from the owner's supported ACR installation. See current driving evidence, documented validation limits and remaining release checks in the [tester preview notes](../docs/preview-0.2.md). Further input and fitting improvements remain [future goals](../docs/roadmap.md#future-goal-full-lidar-file-support).
 
 ## Automation contracts
 

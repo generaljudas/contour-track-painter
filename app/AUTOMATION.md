@@ -34,6 +34,15 @@ For machine clients, use `--stdio` and send one JSON-RPC 2.0 request per line. T
 
 If you resized a GeoTIFF uniformly before import, pass the multiplier as `survey_scale` to `stage.create`, for example `1.15`. The importer records the scale for Greece Style Fill and uses the dimensions already in the file. Shared projects carry the declaration with the terrain.
 
+## Experiment with survey review
+
+Use one persistent session. These methods are separate from the single-file `source.inspect` and `stage.create` path.
+
+1. `survey.open` takes `paths` (one LAS/LAZ or aligned ground TIFFs) or a starter `id`. Keep its `token` for subsequent requests. File results include `preview` and `source`. Stop at a nonempty `source.view_only`. Starter results include a ready `route`.
+2. Optional `survey.guide` takes the token and a GPX `path`, returning full-resolution pixel pairs. Call `survey.fit` with the token, `route_pixels`, and `lidar_confirmed: true`. Optional fields include `width_m`, `follow` and `credit`. The returned route has a `version`, a `line` of [column, row, metres, elevation, cross slope in degrees] and suggested `repairs`. Starters use local plan coordinates in place of pixels.
+3. `survey.create` needs the token, reviewed version and name. Optional `first` and `last` are inclusive source line indices. Set `reverse`, `scale` (1.0 to 1.5) and `repairs` (an array of accepted suggestion indices). Here scale changes actual geometry. Successful creation consumes the session. `survey.close` with the token discards an unused preview.
+4. For a new skyline, set `far_away` to `{"preset":"elatia_360","variation":3}`. Values 0–7 select the original and seven alternatives. Omitting variation keeps the original. Old editors require the original setting without a variation field.
+
 ## Paint and save
 
 1. Call `project.get` with the stage ID and keep its top-level `revision` as `expected_revision`. It identifies the saved painting. The revision inside the project identifies its underlying route.

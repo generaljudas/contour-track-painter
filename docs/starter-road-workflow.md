@@ -19,10 +19,10 @@ To work together, one person opens a starter and shares a `.contour.json` export
 
 ## Prepare a road from your own scan
 
-Custom LiDAR import is coming to the desktop editor. For scripted creation today, the automation API accepts a supported bare-earth GeoTIFF, route points and a physical road width. Choose `test` for a small painting area or `full` for the whole marked route. Both build with a gravel driving surface. Keep your source scan and its credits for future re-imports. [Input requirements and limits](../app/LIDAR-ALPHA.md)
+On the experimental branch, use [Import LiDAR or Shape route](survey-review.md). For scripted creation today, the automation API accepts a supported bare-earth GeoTIFF, route points and a physical road width. Choose `test` for a small painting area or `full` for the whole marked route. Both build with a gravel driving surface. Keep your source scan and its credits for future re-imports. [Input requirements and limits](../app/LIDAR-ALPHA.md)
 
 The starter roads were prepared from native 1 m Welsh Government LiDAR ground cells and OpenStreetMap road guides. The guides were aligned to the actual road bench visible in the survey. Missing ground, folded road geometry, steep slopes and high camber led to route adjustments or rejection. Building the final routes checked the generated road, collision, spawn and timing. A drive assesses how those sections feel in ACR.
 
-Direct LAS/LAZ import, larger survey preparation, and assisted road selection and fitting are tracked together in [Full LiDAR file support](roadmap.md#future-goal-full-lidar-file-support).
+Wider file support and further work on fitting are tracked in [Full LiDAR file support](roadmap.md#future-goal-full-lidar-file-support).
 
 See the [Clocaenog forest autofill drive review](forest-autofill-drive-review.md) for the retired starter and the checks for future forest routes.
