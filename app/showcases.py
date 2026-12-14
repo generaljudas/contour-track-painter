@@ -23,6 +23,16 @@ def catalog():
     return json.loads((ROOT / 'catalog.json').read_bytes())
 
 
+def installation_status():
+    """An unavailable local registry leaves installation status unknown."""
+    from stage_management import registry
+    try:
+        stages = registry()['stages']
+        return {key: row.get('state') == 'installed' for key, row in stages.items()}
+    except (OSError, ValueError, KeyError, AttributeError):
+        return None
+
+
 def identify(track):
     """Route-specific writers are allowed only for a known, unmodified survey."""
     source = getattr(track, 'metadata', {}).get('source', {})

@@ -97,6 +97,30 @@ class DraftListingTests(unittest.TestCase):
         self.assertEqual(calls, [[]])
         self.assertNotIn(missing, project.STAGES)
 
+    def test_protected_cards_use_reserved_ids_and_read_the_registry_once(self):
+        current, other = showcases.catalog()
+        copy = 'lidar-0123456789ab'
+        stages = [current['key'], other['key'], showcases.RETIRED_REVERSE_KEY, copy]
+        for key in stages:
+            project.STAGES[key] = ('Forest',)
+            drafts._checkpoint(dict(stage=key, added=[], removed=[]), 'Painting')
+        installed = {'stages': {current['key']: {'state': 'installed'}}}
+        with (patch.object(project, 'refresh_stages'),
+              patch.object(project, 'Track', side_effect=AssertionError('Loaded survey')),
+              patch('stage_management.registry', return_value=installed) as registry):
+            self.assertEqual([r['stage'] for r in drafts.browse()], [copy])
+            registry.assert_not_called()
+            rows = automation.dispatch('draft.browse', {'include_official': True})
+            registry.assert_called_once_with()
+            self.assertEqual([r['stage'] for r in rows], [current['key'], other['key'], copy])
+            self.assertTrue(rows[0]['official'])
+            self.assertEqual(rows[0]['showcase'], current['id'])
+            self.assertTrue(rows[0]['installed'])
+            self.assertFalse(rows[1]['installed'])
+            self.assertNotIn('official', rows[2])
+            registry.side_effect = OSError('Registry unavailable')
+            self.assertIsNone(drafts.browse(include_official=True)[0]['installed'])
+
     def test_existing_formats_sort_limit_and_bad_headers(self):
         stage = 'lidar-123456789abc'
         project.STAGES[stage] = ('Forest',)

@@ -34,6 +34,25 @@ def tearDownModule():
     fixture.cleanup()
 
 class DraftTests(unittest.TestCase):
+    def test_permanently_delete_only_selected_recovery_draft(self):
+        doc=blank('elatia');first=create(doc,get('elatia')['revision'],'Keep active')
+        second=create(doc,first['revision'],'Remove recovery')
+        other=create(doc,second['revision'],'Keep recovery')
+        drafts.trash('elatia',second['draft']['id']);drafts.trash('elatia',other['draft']['id'])
+        before=get('elatia')
+        with self.assertRaises((FileNotFoundError,ValueError)):
+            drafts.delete_trashed('elatia',first['draft']['id'])
+        with self.assertRaises(ValueError):
+            drafts.delete_trashed('elatia','../invalid')
+        from automation import dispatch
+        dispatch('draft.delete_trashed',{'stage':'elatia','id':second['draft']['id']})
+        self.assertEqual(get('elatia'),before)
+        self.assertEqual(get_draft('elatia',first['draft']['id'])['project'],doc)
+        self.assertNotIn(second['draft']['id'],[row['id'] for row in drafts.trashed('elatia')])
+        self.assertIn(other['draft']['id'],[row['id'] for row in drafts.trashed('elatia')])
+        with self.assertRaises(FileNotFoundError):drafts.untrash('elatia',second['draft']['id'])
+        drafts.untrash('elatia',other['draft']['id'])
+
     def test_update_named_draft_keeps_previous_version_recoverable(self):
         a=blank('elatia');a['added']=[dict(id='update-1',asset='/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03',x=0,y=0,angle=0,scale=1,radius=1)]
         first=create(a,get('elatia')['revision'],'Trees')

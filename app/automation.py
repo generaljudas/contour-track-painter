@@ -33,7 +33,7 @@ METHODS={
  "guide.status":"Check whether the first-track guide was permanently dismissed for this user.",
  "guide.dismiss":"Permanently dismiss the first-track guide for this user, across workspaces.",
  "api.describe":"List available methods and input fields.",
- "stage.list":"Return stage identifiers, names and survey lengths.",
+ "stage.list":"Return stage identifiers, names and survey lengths. editor hides official stages unless include_official is true.",
  "far_away.presets":"List automatic 360-degree LiDAR backgrounds and legacy single-mountain placement controls.",
  "stage.geometry":"Return road centre, right vector, width and station samples. Required stage. Optional from_m, to_m, step.",
  "project.summary":"Return saved edit counts and station coverage without the full document. Required stage.",
@@ -52,12 +52,13 @@ METHODS={
  "draft.create":"Save current painting and an immutable named draft. Required project, expected_revision. Optional name. Does not build or install.",
  "draft.replace":"Update an existing named draft and archive its previous version for recovery. Required project, expected_revision, id, expected_draft_revision.",
  "draft.list":"List named saved drafts. Required stage. Optional limit.",
- "draft.browse":"List saved draft summaries with route names across editable stages, up to 200 per stage.",
+ "draft.browse":"List draft summaries with route names, up to 200 per stage. Optional include_official adds protected showcases.",
  "draft.get":"Read an immutable draft. Required stage, id.",
  "draft.rename":"Rename a draft without changing its painting. Required stage, id, name.",
  "draft.trash":"Move a draft to recoverable deleted drafts. Required stage, id.",
  "draft.trashed":"List recoverable deleted drafts. Required stage.",
  "draft.untrash":"Restore a deleted draft. Required stage, id.",
+ "draft.delete_trashed":"Permanently delete one recovery draft. Required stage, id. Cannot be undone.",
  "draft.restore":"Open a saved draft, preserving current painting as a recovery draft. Required stage, id, expected_revision.",
  "workflow.start":"Build one immutable draft and prepare its installation plan. Required stage, draft_id. Optional omit_from reuses a placement error from the same draft revision and omits unplaceable scenery from this build. Does not install.",
  "workflow.status":"Read durable build/install status and exact plan. Required id.",
@@ -223,16 +224,23 @@ def dispatch(method,p=None):
         from imported_track import is_imported
         refresh_stages(STAGES)
         rows=[]
+        installed=None
+        if p.get('include_official'):
+            from showcases import installation_status
+            installed=installation_status()
         for k,v in STAGES.items():
             try:
                 info=track(k).info
-                if p.get('editor') and info.get('official'):
+                if p.get('editor') and info.get('official') and (not p.get('include_official') or not info.get('showcase')):
                     continue
                 length=info['length']
             except Exception:
                 if is_imported(k):continue
                 raise
-            rows.append(dict(id=k,name=v[0],style=v[1],length_m=length))
+            row=dict(id=k,name=v[0],style=v[1],length_m=length)
+            if p.get('include_official') and info.get('official'):
+                row.update(official=True,showcase=info.get('showcase'),installed=installed.get(k,False) if installed is not None else None)
+            rows.append(row)
         return rows
     if method=='far_away.presets':
         from far_away import PRESETS
@@ -269,12 +277,13 @@ def dispatch(method,p=None):
         if method=='draft.create':return drafts.create(p['project'],p['expected_revision'],p.get('name'))
         if method=='draft.replace':return drafts.replace(p['project'],p['expected_revision'],p['id'],p['expected_draft_revision'])
         if method=='draft.list':return drafts.listing(p['stage'],p.get('limit',50))
-        if method=='draft.browse':return drafts.browse()
+        if method=='draft.browse':return drafts.browse(include_official=p.get('include_official',False))
         if method=='draft.get':return drafts.get(p['stage'],p['id'])
         if method=='draft.rename':return drafts.rename(p['stage'],p['id'],p['name'])
         if method=='draft.trash':return drafts.trash(p['stage'],p['id'])
         if method=='draft.trashed':return drafts.trashed(p['stage'])
         if method=='draft.untrash':return drafts.untrash(p['stage'],p['id'])
+        if method=='draft.delete_trashed':return drafts.delete_trashed(p['stage'],p['id'])
         if method=='draft.restore':return drafts.restore(p['stage'],p['id'],p['expected_revision'])
     if method.startswith('workflow.'):
         import workflow

@@ -833,7 +833,9 @@ async function init(){
  if(key)await load(key);
  else{$('loading').hidden=false;$('loading').textContent='Choose New Track to drive a showcase or paint a surveyed road. Share & Combine opens a shared project.';$('saveStatus').textContent='No track open';$('currentRoute').textContent='Choose New Track';$('currentDraftName').textContent='No draft open';note('Your projects and manual drafts are stored in your chosen workspace.')}
 }
-workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,current:()=>({doc,name:stage?.name||'Track painting',revision:savedRevision,pending:pendingChanges}),note,guide,showPlacement:showBuildPlacement});
+workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,showShowcase:async id=>{
+ $('draftDialog').close();await $('newTrack').onclick();$('showcaseChoice').value=id;setCreatingTrack(creatingTrack);
+},current:()=>({doc,name:stage?.name||'Track painting',revision:savedRevision,pending:pendingChanges}),note,guide,showPlacement:showBuildPlacement});
 const greeceFillUI=new GreeceFillUI({
  rpc,current:()=>({doc,serial,loading:loading||workUI.saving,testWindow:stage?.test_window}),note,
  finishStroke:()=>{stopNavigation();if(gesture)finish(null,false);},
