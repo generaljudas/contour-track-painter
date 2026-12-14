@@ -1,4 +1,5 @@
 """Named, immutable painting checkpoints shared by the desktop and API."""
+import json
 import re
 import os
 import uuid
@@ -59,11 +60,45 @@ def replace(doc,expected,identity,expected_draft_revision):
             write_atomic(file,packed(doc))
     return dict(revision=meta['revision'],draft={k:v for k,v in meta.items() if k!='project'},recovery_id=prior['id'])
 
+def _summary(file):
+    # _checkpoint and replace write a compact JSON object with project last.
+    # Only full-document operations such as get() validate the painting.
+    with file.open('rb') as stream:
+        prefix = stream.read(4096)
+        header, marker, _ = prefix.partition(b',"project":{')
+        if marker:
+            try:
+                row = json.loads(header + b'}')
+            except ValueError:
+                pass
+            else:
+                if isinstance(row, dict) and tuple(row) == (
+                        'id', 'stage', 'name', 'created_at', 'revision', 'painted', 'removed'):
+                    return row
+        # Older, reordered or pretty-printed documents keep the original reader.
+        stream.seek(0)
+        entry = json.load(stream)
+    return {k: v for k, v in entry.items() if k != 'project'}
+
+
+def _summaries(directory):
+    rows = (_summary(file) for file in directory.glob('*.json'))
+    return sorted(rows, key=lambda row: row['created_at'], reverse=True)
+
+
 def listing(stage,limit=50):
-    rows=[]
-    for file in folder(stage).glob('*.json'):
-        entry=read(file);rows.append({k:v for k,v in entry.items() if k!='project'})
-    return sorted(rows,key=lambda r:r['created_at'],reverse=True)[:max(1,min(200,int(limit)))]
+    return _summaries(folder(stage))[:max(1,min(200,int(limit)))]
+
+
+def browse():
+    """List editable drafts across routes without constructing any terrain."""
+    from project import STAGES, refresh_stages
+    from showcases import RETIRED_REVERSE_KEY, catalog
+    refresh_stages(STAGES)
+    hidden = {RETIRED_REVERSE_KEY, *(row['key'] for row in catalog())}
+    return [dict(row, route=stage[0])
+            for key, stage in STAGES.copy().items() if key not in hidden
+            for row in listing(key, 200)]
 
 def get(stage,identity,*,workspace=None):
     file = path(stage,identity)
@@ -95,10 +130,7 @@ def trash(stage, identity):
     return {k:v for k,v in entry.items() if k!='project'}
 
 def trashed(stage):
-    rows=[]
-    for file in (folder(stage)/'.trash').glob('*.json'):
-        entry=read(file);rows.append({k:v for k,v in entry.items() if k!='project'})
-    return sorted(rows,key=lambda r:r['created_at'],reverse=True)
+    return _summaries(folder(stage)/'.trash')
 
 def untrash(stage, identity):
     target=path(stage, identity)
