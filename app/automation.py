@@ -22,6 +22,11 @@ METHODS={
  "collaboration.target":"Open a selected target draft with a recovery checkpoint. Required bundle; expected_revision for replacing the current saved painting.",
  "collaboration.preview":"Review how many source placements will be added, match or differ. Existing target placements and settings are retained. Required bundle and project.",
  "collaboration.apply":"Add missing source placements in one operation with recovery and stale-save protection. Required bundle and expected_revision.",
+ "survey.open":"Preview local paths (GeoTIFF tiles or one LAS/LAZ), or a starter id. Returns a temporary session.",
+ "survey.guide":"Read one local GPX track or route into the open survey's pixel coordinates.",
+ "survey.fit":"Fit route_pixels on the confirmed LiDAR ground and preview the measured road.",
+ "survey.create":"Open the reviewed trim, scale, direction and selected dip repairs as a new full route.",
+ "survey.close":"Discard the temporary survey session.",
  "source.inspect":"Inspect a required local LiDAR-derived projected-metre ground GeoTIFF and return a preview. Required path.",
  "loading_photo.import":"Read a local PNG, JPEG or WebP. Required path. Returns the portable loading_photo field to save with a LiDAR draft.",
  "stage.create_sample":"Create an independent project using the bundled Gold Hill Road survey sample.",
@@ -190,6 +195,9 @@ def dispatch(method,p=None):
     if method=='loading_photo.import':
         from loading_photo import import_photo
         return import_photo(p['path'])
+    if method.startswith('survey.'):
+        from survey_review import dispatch
+        return dispatch(method, p)
     if method=='source.inspect':
         from lidar_import import inspect_file
         return inspect_file(p['path'])

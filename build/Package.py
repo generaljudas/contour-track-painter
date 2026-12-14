@@ -120,7 +120,7 @@ def main():
                 library.write(file, relative.as_posix())
     site = runtime/'Lib/site-packages';site.mkdir(parents=True)
     for parent in (args.site_packages,args.python_base/'Lib/site-packages'):
-        for prefix in ('numpy', 'scipy', 'pillow', 'PIL'):
+        for prefix in ('numpy', 'scipy', 'pillow', 'PIL', 'laspy', 'lazrs', 'pyproj', 'certifi'):
             for path in parent.glob(prefix+'*'):
                 if path.is_dir() and not (site/path.name).exists():
                     tree(path, site/path.name)
@@ -138,7 +138,7 @@ def main():
     for name in ('ACR_STAGE_LAB', 'CONTOUR_PYTHON', 'CONTOUR_DATA', 'PYTHONPATH', 'PYTHONHOME'):
         env.pop(name, None)
     version_output = subprocess.check_output([str(runtime/'python.exe'), '-I', '-c',
-        'import sys,numpy,scipy,PIL;print(sys.version_info[:2]);print(numpy.__version__,scipy.__version__,PIL.__version__)'], env=env, text=True)
+        'import sys,numpy,scipy,PIL,laspy,lazrs,pyproj,certifi; from importlib.metadata import version; assert [version(k) for k in ("laspy","lazrs","pyproj","certifi")]==["2.7.0","0.9.0","3.8.0","2026.11.20"];print(sys.version_info[:2]);print(numpy.__version__,scipy.__version__,PIL.__version__)'], env=env, text=True)
     if '(3, 12)' not in version_output or '2.3.5 1.16.3 13.0.0' not in version_output:
         raise ValueError('The bundled Python dependencies do not match the tested lock.')
     import tempfile
@@ -170,6 +170,7 @@ def main():
     for file in output.rglob('*.pyc'):
         file.unlink()
     manifest = dict(version=VERSION, desktop_update=1, upstream=REMIX_PIN, python='3.12', numpy='2.3.5', scipy='1.16.3', pillow='13.0.0',
+                    laspy='2.7.0', lazrs='0.9.0', pyproj='3.8.0', certifi='2026.11.20',
                     node=node_version, wasm_sha256=WASM_HASH,
                     files={p.relative_to(output).as_posix():digest(p) for p in output.rglob('*') if p.is_file()})
     (output/'PACKAGE-MANIFEST.json').write_text(json.dumps(manifest, indent=2)+'\n')
