@@ -1,6 +1,8 @@
 # Contour Track Painter
 
-This is the authoritative Contour source repository. Read [README.md](README.md), [developer setup](docs/development.md), [architecture](docs/architecture.md) and [roadmap](docs/roadmap.md) before changing behavior. Use [the automation API](app/AUTOMATION.md) to inspect or exercise workflows. Integrate with the separate Quick Drive repository through the versioned catalog and stage-management service contracts.
+The public [generaljudas/contour-track-painter](https://github.com/generaljudas/contour-track-painter) repository is the sole development home for Contour. Base changes on its `main`, push a new branch and merge through a verified pull request into that same `main`. Ignore historical references to other development repositories. Publishing a release requires separate approval.
+
+Read [README.md](README.md), [developer setup](docs/development.md), [architecture](docs/architecture.md) and [roadmap](docs/roadmap.md) before changing behavior. Use [the automation API](app/AUTOMATION.md) to inspect or exercise workflows. Integrate with the separate Quick Drive repository through the versioned catalog and stage-management service contracts.
 
 Before replacing or restarting a development app, identify its executable, workspace and unsaved work, then inspect source drift. Build into a fresh output folder. Never overwrite paintings, drafts, build snapshots, caches or receipts while copying source.
 
