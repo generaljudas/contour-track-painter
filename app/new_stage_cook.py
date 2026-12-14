@@ -359,10 +359,17 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
         from dressing_cells import generate
         phase = time.perf_counter()
         placed = [p for p in doc['added'] if p['id'] in selected_ids]
-        from showcases import identify, curated, layout
+        from showcases import DENSE, compatible_layout, curated, identify, layout
         from replay_clearance import authored_shots, verify
         row = identify(track)
-        edition = layout(row['id']) if curated(row, doc) and len(placed) == len(doc['added']) else None
+        edition = None
+        if row and doc['stage_dressing'] == DENSE:
+            if track.key == row['key']:
+                if len(placed) != len(doc['added']) or not curated(row, doc):
+                    raise ValueError('The official painting changed. Open an editable copy.')
+                edition = layout(row['id'])
+            elif compatible_layout(row, placed):
+                edition = layout(row['id'])
         shots = (authored_shots(edition) if edition else
                  plan(track, placed, timing=saved['native_world']['sector_stations_m']))
         extras, dressing, volumes, ribbons = generate(

@@ -50,7 +50,9 @@ def refit(track, shot, targets, terrain, props, edges, volumes):
         normal = np.array([np.interp(station, track.station, v) for v in right.T])
         normal /= np.linalg.norm(normal)
         half = np.interp(station, track.station, track.width) / 2
-        for extra in (3., 1.5, 5.5, .5, .1):
+        # A clear gap can sit between two preferred setbacks on a tight
+        # bank. Keep the full interval and the existing offset limits.
+        for extra in (3., 1.5, 5.5, .5, .1, *np.arange(.45, 5.5, .35)):
             for side in (np.sign(shot.offset), -np.sign(shot.offset)):
                 offset = side * (half+extra)
                 xy = centre[:2] + offset*normal

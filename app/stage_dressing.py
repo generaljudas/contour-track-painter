@@ -1,7 +1,7 @@
 """Saved stage dressing and deterministic planning in survey metres."""
 import numpy as np
 
-VERSION = 2
+VERSION = 3
 SEED = 20261214
 # Metres between candidate banks and between reaction sites. The dense
 # setting uses the spacing of the driven Hafren Crowd and Dirt Lab study.

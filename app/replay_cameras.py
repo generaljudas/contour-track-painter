@@ -6,7 +6,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 
-VERSION = 3
+VERSION = 4
 TARGET_HEIGHT = .8
 # Cuts follow distance in ACR. At 100 km/h an open 240 m shot lasts 8.6 s.
 # Aim for at least 4 s on bends, allowing less for visibility and runoff.

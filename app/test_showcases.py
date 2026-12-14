@@ -61,6 +61,32 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual([p['id'] for p in built], ['c','b','d'])
         self.assertNotEqual(showcases.scene_hash(built), showcases.scene_hash(reversed(built)))
 
+    def test_edit_reuses_layout_only_without_new_obstacles(self):
+        plant = dict(id='b', asset='/Game/Foliage/Trees/Boxthorn/SM_Boxthorn01',
+                     x=1., y=2., scale=.58, angle=0., radius=1.)
+        gate = dict(plant, id='g', asset='/Game/Props/SM_RallyGantry7m')
+        row = dict(id='test', authored=2, scene_sha256=showcases.scene_hash([plant, gate]))
+        copy = [dict(plant, angle=.09), gate]
+        self.assertFalse(showcases.curated(row, dict(added=copy, removed=[], stage_dressing=showcases.DENSE)))
+        with patch('showcases.layout', return_value={}), patch('showcases.placements', return_value=[plant, gate]):
+            self.assertTrue(showcases.compatible_layout(row, copy))
+            self.assertTrue(showcases.compatible_layout(row, [gate]))
+            for changed in (dict(plant, scale=1.), dict(plant, y=4.), dict(gate, angle=.5),
+                            dict(plant, id='new'), dict(plant, asset='/Game/GroundCover/HighGrass')):
+                self.assertFalse(showcases.compatible_layout(row, [changed]))
+
+    def test_camera_can_clear_a_narrow_gap_between_preferred_setbacks(self):
+        track = route()
+        shot = plan(track)[0]
+        terrain, props = _SightLines(track, []).nearby(shot.targets)
+        # A three-metre half-width plus 2.90 m. Both 1.5 and 3.0 m are blocked.
+        def gap(xy, *_):
+            return int(abs(abs(xy[1])-5.9) > .01), False
+        with patch('replay_clearance._scenery', side_effect=gap):
+            fixed = refit(track, shot, shot.targets, terrain, props, sight_edges([], []), [])
+        self.assertEqual((fixed.start, fixed.end), (shot.start, shot.end))
+        self.assertAlmostEqual(abs(fixed.offset), 5.9)
+
     def test_obstruction_refits_only_the_blocked_interval(self):
         track = route()
         shot = plan(track)[0]
