@@ -32,8 +32,9 @@ def validate_survey_scale(value):
 
 
 def refresh(stages):
-    for key in list(stages):
-        if is_imported(key):stages.pop(key)
+    # The bridge can list recovery drafts while another request scans the
+    # registry. Keep known routes available until their removal is confirmed.
+    stale = {key for key in list(stages) if is_imported(key)}
     for file in root().glob('lidar-*/stage.json'):
         if not is_imported(file.parent.name):
             continue
@@ -51,6 +52,9 @@ def refresh(stages):
             # A damaged project must not prevent the other tracks opening.
             continue
         stages[metadata['key']] = (metadata['name'], 'LiDAR gravel alpha', str(file.parent), metadata['level'])
+        stale.discard(key)
+    for key in stale:
+        stages.pop(key, None)
     return stages
 
 
