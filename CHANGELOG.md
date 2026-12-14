@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.0-beta.2
+
+- New Track shows a spinner while Contour checks the survey and opens a showcase for building or editing.
+- Drafts shows a spinner while it reads the workspace and reports how many saved drafts loaded. Empty workspaces and load errors have their own messages.
+
 ## 0.3.0-beta.1 candidate
 
 - Choose one of three desert stages in New Track. The stages take their names from Sinaloa. Drive El Habal – La Noria, Pánuco – Copala or Copala – Pánuco. Each has separate timing, crowd arrangement, event props, replay coverage and a full-screen loading photo. Open an independent copy to paint.

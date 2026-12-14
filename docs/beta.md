@@ -1,4 +1,4 @@
-# Contour 0.3.0-beta.1
+# Contour 0.3.0-beta.2
 
 Drive three desert gravel stages offline in Assetto Corsa Rally or open a copy to paint in Plan or 3D. This candidate is awaiting driving assessment. The stage names pay tribute to Sinaloa, Mexico. The desert scenery follows roads surveyed in Wales. In ACR, find the stages under Wales.
 
@@ -6,7 +6,7 @@ Drive three desert gravel stages offline in Assetto Corsa Rally or open a copy t
 
 1. Use Windows x64 with .NET Framework 4.8, Edge WebView2 Runtime and your own Steam installation of **Assetto Corsa Rally build 26756580**. Open [Releases](https://github.com/generaljudas/contour-track-painter/releases) and choose the matching **Windows ZIP** when available. Compare its SHA-256 with the accompanying checksum. The source download requires a separate build.
 2. Extract the entire ZIP into a new folder. Start **Contour.exe**. Confirm the Steam game folder, any redirected mods folder and a writable workspace outside the application and game. Keep ample SSD space for builds, previous versions and recovery. The three builds together exceed 6 GB. Installation, draft snapshots and recovery copies need additional space.
-3. Choose **New Track → Showcase stages**, select a direction and click **Build & Install**. No blank track or survey import is needed. Large stages can take several minutes. Leave Contour running. If you close the progress dialog, select the same showcase again to return to its current build.
+3. Choose **New Track → Showcase stages**, select a direction and click **Build & Install**. A spinner shows while Contour prepares the showcase. Large stages can take several minutes. Leave Contour running. If you close the progress dialog, select the same showcase again to return to its current build.
 4. Check the destination and file list, close ACR and select **Install this draft**. Open [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) and choose **Local stages**, the exact direction and a car for local practice. You can also use the Wales menu in ACR. Keep custom stages offline.
 
 ## El Habal – La Noria
@@ -23,7 +23,7 @@ Both directions cover 13.35 km of desert gravel. Forward reaches the high point 
 
 ## Edit a copy
 
-Use **Open editable copy**. Each opening creates a new independent route and a starting draft. Reopen your own work through **Drafts**. Save edits manually. **Save As** creates a second draft on the same route, so both drafts target the same custom installation. The official stages have separate IDs. Preserve an unsaved painting before switching projects.
+Use **Open editable copy**. Each opening creates a new independent route and a starting draft. Reopen your own work through **Drafts**. A spinner shows while the list loads, then Contour reports the number of saved drafts. Save edits manually. **Save As** creates a second draft on the same route, so both drafts target the same custom installation. The official stages have separate IDs. Preserve an unsaved painting before switching projects.
 
 Use [Driver view](driver-view.md) to place, select and transform assets. Set **Stage dressing** to Automatic, Sparse, Dense or Off. Tape and extra officials are independent options when dressing is enabled. The original showcase uses authored positions. Changing scenery or crowd settings can regenerate the arrangement to maintain clearance. A compatible deletion-only update can retain the earlier positions. Timing remains tied to the survey. [Loading photos](loading-screens.md) and [shared drafts](collaboration.md) travel with the project.
 
