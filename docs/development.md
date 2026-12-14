@@ -1,5 +1,7 @@
 # Developing and packaging Contour
 
+The desktop updater reads the public GitHub release list and verifies the ZIP against the asset's SHA-256 digest. Keep the release tag, package version, Windows ZIP name and update inventory aligned. Publish the Windows ZIP and its checksum alongside the normal release assets. A beta install can pick up newer betas and stable releases. Stable installs check for stable releases.
+
 Start with [the architecture and workspace map](architecture.md), then use [the automation API](../app/AUTOMATION.md) to exercise a change. This repository owns the editor, its LiDAR cook and install workflow, and the Contour service consumed by Quick Drive.
 
 ## Offline checks on macOS and Windows

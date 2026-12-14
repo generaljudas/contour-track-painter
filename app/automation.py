@@ -63,6 +63,7 @@ METHODS={
  "workflow.start":"Build one immutable draft and prepare its installation plan. Required stage, draft_id. Optional omit_from reuses a placement error from the same draft revision and omits unplaceable scenery from this build. Does not install.",
  "workflow.status":"Read durable build/install status and exact plan. Required id.",
  "workflow.list":"List recent draft build/install jobs. Optional stage, limit.",
+ "workflow.active":"Check whether a build or installation is running in this workspace.",
  "workflow.reveal":"Open built files in File Explorer. Required id.",
  "workflow.install":"Install a ready build after explicit review of its exact plan. Required id, approval (displayed plan_id). Requires ACR closed. Does not change current painting.",
  "build.start":"Start a durable build from saved painting. Required stage. Optional expected_revision, representation (auto default, baked, native-hism-experimental, native-green-experimental). Green experiment is offline-only until separately verified in game.",
@@ -288,6 +289,7 @@ def dispatch(method,p=None):
         import workflow
         if method=='workflow.start':return workflow.start(p['stage'],p['draft_id'],omit_from=p.get('omit_from'))
         if method=='workflow.status':return workflow.status(p['id'])
+        if method=='workflow.active':return any(job['status'] in workflow.ACTIVE for job in workflow.listing(limit=50))
         if method=='workflow.list':
             rows = workflow.listing(p.get('stage'), p.get('limit', 10))
             for job in rows:

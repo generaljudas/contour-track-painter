@@ -19,7 +19,12 @@ $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (![IO.File]::Exists($compiler)) { throw 'The Windows .NET Framework C# compiler is missing.' }
 [void][IO.Directory]::CreateDirectory($output)
 foreach ($path in $references) { Copy-Item -LiteralPath $path -Destination $output }
-& $compiler /nologo /target:winexe /platform:x64 "/win32icon:$appSource\Contour.ico" "/out:$output\Contour.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll "/r:$($references[0])" "/r:$($references[1])" (Join-Path $appSource 'NativeHost.cs')
+$update = Join-Path $appSource 'DesktopUpdate.cs'
+$updateReferences = @('/r:System.Windows.Forms.dll','/r:System.Web.Extensions.dll','/r:System.Net.Http.dll',
+    '/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll')
+& $compiler /nologo /target:winexe /platform:x64 /define:UPDATE_WORKER "/out:$output\AppUpdater.exe" @updateReferences $update
+if ($LASTEXITCODE -ne 0) { throw 'Desktop updater compilation failed.' }
+& $compiler /nologo /target:winexe /platform:x64 "/win32icon:$appSource\Contour.ico" "/out:$output\Contour.exe" @updateReferences /r:System.Drawing.dll "/r:$($references[0])" "/r:$($references[1])" (Join-Path $appSource 'NativeHost.cs') $update
 if ($LASTEXITCODE -ne 0) { throw 'Native host compilation failed.' }
 Get-ChildItem -LiteralPath $appSource -File | Where-Object { $_.Extension -in '.py','.md','.cmd','.txt' } | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $output

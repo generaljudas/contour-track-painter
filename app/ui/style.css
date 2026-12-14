@@ -185,3 +185,6 @@ main.wide-camera>aside{display:none}
  .object-head button{padding-inline:5px}
  .transform-field label{width:50px}
 }
+#appUpdate{background:#e3ead0;border-color:#c3d1ac;color:#203b32;white-space:nowrap}
+.app-update-actions{display:flex;flex-wrap:wrap;gap:8px}
+#appUpdateNameRow{align-items:center}
