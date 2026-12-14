@@ -136,4 +136,4 @@ def apply(raw, track, value, progress, *, ground_material=None, ground_art=None)
     if not uses_dunes(value):
         return raw, None
     from continuous_ground import surround
-    return surround(raw, track, progress, ground_material)
+    return surround(raw, track, progress, ground_material, variation=value.get('variation', 0))

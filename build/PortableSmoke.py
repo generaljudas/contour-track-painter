@@ -19,9 +19,17 @@ import project
 c=json.loads(Path(sys.argv[1]).read_bytes())
 raster=TerrainRaster(c['raster']);sample=json.loads(Path(c['sample']).read_bytes())
 points=np.asarray(sample['center'])[:,:2]+np.asarray(sample['source']['source_origin_xy'])
-points=points[list(range(0,len(points),max(1,len(points)//20)))+([len(points)-1] if len(points)>1 else [])]
-route=raster.pixels(points).tolist()
-result=api('stage.create',dict(path=c['raster'],name='Portable team smoke test',route_pixels=route,mode='full',width_m=6,lidar_confirmed=True))
+if c['review']:
+    survey=api('survey.open',dict(paths=[c['raster']]))
+    args=dict(token=survey['token'])
+    line=raster.pixels(points).tolist()
+    road=api('survey.fit',dict(args,route_pixels=line,lidar_confirmed=True))
+    result=api('survey.create',dict(args,name='Reviewed survey',version=road['version'],scale=1.15,
+               first=1,last=len(road['line'])-2,repairs=[item['index'] for item in road['repairs']]))
+else:
+    points=points[list(range(0,len(points),max(1,len(points)//20)))+([len(points)-1] if len(points)>1 else [])]
+    route=raster.pixels(points).tolist()
+    result=api('stage.create',dict(path=c['raster'],name='Portable team smoke test',route_pixels=route,mode='full',width_m=6,lidar_confirmed=True))
 key=result['stage'];state=api('project.get',dict(stage=key));shared=api('collaboration.export',dict(project=state['project'],author='Coordinator'))
 t=project.track(key);i=len(t.points)//2;p=t.points[i,:2]+np.asarray(t.road['road_right'])[i,:2]*10
 placement=dict(id='team-tree',asset='/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03',x=float(p[0]),y=float(p[1]),angle=0,scale=1,radius=2)
@@ -75,7 +83,9 @@ assert snapshot['far_away']=={'preset':'elatia_360'}
 assert snapshot['stage_dressing']=={'density':'auto','tape':True,'officials':True}
 if c['no_dressing']:
     snapshot['stage_dressing']=None
-if c.get('continuous_ground'):
+if c['review']:
+    snapshot['far_away']['variation']=3
+elif c.get('continuous_ground'):
     snapshot['far_away']={'preset':'continuous_dunes'}
 elif c.get('no_background'):
     snapshot['far_away']=None
@@ -141,6 +151,8 @@ with patch.object(project,'game',return_value=g):
         else:
             assert ground['style']=='continuous-dirt-v1'
             assert audit['horizon']['preset']=='elatia_360'
+            if c['review']:
+                assert audit['horizon']['variation']==3
             assert audit['horizon']['material']==ground['material']
             assert audit['horizon']['open_survey_edges']==0
             assert audit['horizon']['foreground_sections_sha256'][0]==ground['road_section_sha256']
@@ -215,12 +227,15 @@ def main():
     parser.add_argument('--updates', action='store_true', help='Exercise incremental deletion, photo replacement, removal and rollback on the short route.')
     parser.add_argument('--cook',action='store_true')
     parser.add_argument('--no-dressing',action='store_true',help='Check a full build with stage dressing disabled.')
+    parser.add_argument('--review',action='store_true',help='Fit, trim and scale the sample guide, then cook dune view 4.')
     parser.add_argument('--starter',help='Cook a full prepared road after the collaboration fixture.')
     background=parser.add_mutually_exclusive_group()
     background.add_argument('--continuous-ground',action='store_true',help='Check the saved experimental dune ID.')
     background.add_argument('--no-background',action='store_true',help='Check a route with the surround disabled.')
     parser.add_argument('--linked-mods', action='store_true', help='Cook and test installation through a fixture junction.')
     args=parser.parse_args()
+    if args.review and (args.starter or args.no_background or args.continuous_ground):
+        parser.error('Use --review with the imported route and its own skyline.')
     if args.updates and args.starter:
         parser.error('Use the two-author fixture for incremental updates.')
     package = args.package.resolve()
@@ -246,9 +261,9 @@ def main():
     config=work/'inputs.json';config.write_text(json.dumps(dict(work=str(work),raster=str(args.raster.resolve()),
                                                               sample=str(args.sample.resolve()),linked_mods=args.linked_mods,
                                                               continuous_ground=args.continuous_ground,no_background=args.no_background,
-                                                              no_dressing=args.no_dressing,starter=args.starter,updates=args.updates)))
+                                                              no_dressing=args.no_dressing,starter=args.starter,updates=args.updates,review=args.review)))
     run(CREATE,work/'creator-a');run(CONTRIBUTE,work/'creator-b');run(COMBINE,work/'creator-a')
-    if args.cook or args.updates or args.linked_mods or args.continuous_ground or args.no_background or args.no_dressing or args.starter:
+    if args.review or args.cook or args.updates or args.linked_mods or args.continuous_ground or args.no_background or args.no_dressing or args.starter:
         run(COOK,work/'creator-a')
     print('Portable smoke completed without developer environments or real game writes.',flush=True)
 

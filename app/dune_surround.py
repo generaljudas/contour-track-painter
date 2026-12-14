@@ -37,7 +37,13 @@ def _dune_relief(xy):
     return underlying + amplitude*crest
 
 
-def _exterior(track, rim, edges, ridge):
+def _phase(variation):
+    if type(variation) is not int or not 0 <= variation <= 7:
+        raise ValueError('Choose one of the eight dune views.')
+    return np.array([variation*723., variation*1279.])
+
+
+def _exterior(track, rim, edges, ridge, variation=0):
     # The North Wales showcase retains the original, untrimmed landscape frame.
     centre = (np.array([1343.4420799999998, 342.77707999999996]) if ridge else
               (rim[:, :2].min(axis=0)+rim[:, :2].max(axis=0))/2)
@@ -53,6 +59,18 @@ def _exterior(track, rim, edges, ridge):
     xy = xy[~_inside(xy, rim[edges, :2])]
     tree = cKDTree(rim[:, :2])
     xy = xy[tree.query(xy)[0] > .01]
+    samples = track.road.get('survey_hills')
+    if samples:
+        # These points are measured outside the 16 m corridor before scaling.
+        # Check membership again for shared data and keep them clear of the rim.
+        samples = np.asarray(samples, dtype=float)
+        if samples.ndim != 2 or samples.shape[1] != 3 or not np.isfinite(samples).all() or len(samples) > 150000:
+            raise ValueError('Invalid hillside samples. Reopen the original survey.')
+        d = tree.query(samples[:, :2])[0]
+        samples = samples[(d > 1.) & (d < 320.)]
+        samples = samples[~_inside(samples[:, :2], rim[edges, :2])]
+        if len(samples):
+            xy = np.vstack((samples[:, :2], xy[cKDTree(samples[:, :2]).query(xy)[0] > 10]))
     if ridge:
         # The close and middle bands use denser, disjoint samples. A regular
         # distant lattice alone drops measured ridges near the forest.
@@ -78,16 +96,20 @@ def _exterior(track, rim, edges, ridge):
     # survey, then fade into the actual dune field beyond the foreground.
     base = 165.7905515424638 if ridge else float(np.median(track.points[:, 2]))-62.
     blend = _smoothstep(distance/RIM_BLEND_M)
-    heights = edge_height*(1-blend)+(base+_dune_relief(exterior-centre))*blend
+    heights = edge_height*(1-blend)+(base+_dune_relief(exterior-centre+_phase(variation)))*blend
+    if samples is not None and len(samples):
+        # Fade measured relief into the procedural surface at the far margin.
+        z = heights[:len(samples)]
+        z += (samples[:, 2]-z)*_smoothstep((310-distance[:len(samples)])/170)
     return centre, radius, step, tree, circle, angle, exterior, distance, heights
 
 
-def _terrain(track, *, rim_normals=None):
+def _terrain(track, *, rim_normals=None, variation=0):
     import showcases
     row = showcases.identify(track)
     ridge = bool(row and row.get('hillside'))
     rim, edges = _rim(track.road)
-    centre, radius, step, tree, circle, angle, exterior, distance, heights = _exterior(track, rim, edges, ridge)
+    centre, radius, step, tree, circle, angle, exterior, distance, heights = _exterior(track, rim, edges, ridge, variation)
     if ridge:
         correction = showcases._read(row['hillside'])
         if sha256(np.round(exterior, 6).astype('<f8').tobytes()).hexdigest() != correction['xy_sha256']:
@@ -134,7 +156,7 @@ def _terrain(track, *, rim_normals=None):
     normals = _normals(points, top, adjacency, n)
     # Rim vertices used solely by a redundant internal edge can be unreferenced.
     normals[np.linalg.norm(normals, axis=1) < 1.e-8] = (0., 0., 1.)
-    local_xy = points[:, :2]-centre
+    local_xy = points[:, :2]-centre+_phase(variation)
     step_m = .5
     dx = np.array([step_m, 0.])
     dy = np.array([0., step_m])
@@ -153,7 +175,7 @@ def _terrain(track, *, rim_normals=None):
     if not (np.isfinite(points).all() and np.isfinite(normals).all() and (normals[:lower[0], 2] > 0).all()):
         raise ValueError('Invalid dune surface normals.')
     report = {
-        'vertices': len(points), 'triangles': len(faces), 'coverage_degrees': 360,
+        'variation': variation, 'vertices': len(points), 'triangles': len(faces), 'coverage_degrees': 360,
         'radius_m': round(radius, 2), 'grid_target_m': round(step, 2),
         'joined_survey_edges': len(boundary)-len(internal),
         'interior_seam_edges_ignored': len(internal), 'open_survey_edges': 0,

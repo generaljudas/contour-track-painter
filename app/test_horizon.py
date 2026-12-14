@@ -35,6 +35,21 @@ class HorizonTests(unittest.TestCase):
         np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1.)
         self.assertEqual(original, frozen)
 
+    def test_variations_change_only_distant_ground_and_round_trip(self):
+        track = SimpleNamespace(road=road(), points=np.asarray(road()['centre']))
+        v, f, _, _ = _terrain(track)
+        other, faces, normals, report = _terrain(track, variation=3)
+        np.testing.assert_array_equal(v[:, :2], other[:, :2])
+        np.testing.assert_array_equal(f, faces)
+        self.assertGreater(np.abs(v[:, 2]-other[:, 2]).max(), 20)
+        self.assertEqual(report['variation'], 3)
+        self.assertEqual(report['open_survey_edges'], 0)
+        self.assertTrue(np.isfinite(normals).all())
+        validate_config(dict(preset='elatia_360', variation=3))
+        for invalid in (-1, 8, True, '2', 1.5):
+            with self.assertRaises(ValueError):
+                validate_config(dict(preset='elatia_360', variation=invalid))
+
     def test_concave_footprint_and_interior_hole_remain_protected(self):
         r = road()
         r['driving_mesh'] = dict(vertices=[[0,0,0],[40,0,0],[40,10,0],[10,10,0],[10,40,0],[0,40,0]],
