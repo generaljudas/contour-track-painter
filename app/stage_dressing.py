@@ -1,7 +1,7 @@
 """Saved stage dressing and deterministic planning in survey metres."""
 import numpy as np
 
-VERSION = 3
+VERSION = 4
 SEED = 20261214
 # Metres between candidate banks and between reaction sites. The dense
 # setting uses the spacing of the driven Hafren Crowd and Dirt Lab study.
@@ -21,11 +21,19 @@ def validate(value):
         raise ValueError('Choose a supported stage dressing density, tape and officials setting.')
 
 
+# These three ground-contact patches are filed under /Props/Rocks/. Treating
+# them as boulders can veto every native tape and reaction site on a full fill.
+FILL_PEBBLES = frozenset(f'/Game/Props/Rocks/SM_PebblesMerge_0{i}' for i in range(3))
+
+
 def obstacles(placements, cameras):
     """Protect painted props, large plants and the actual replay camera sites."""
     positions = []
     for item in placements:
         asset = item['asset']
+        if (asset in FILL_PEBBLES and item.get('id', '').startswith('greece-soft-fill-')
+                and item['scale'] <= 3.):
+            continue
         name = asset.rsplit('/', 1)[-1]
         if any(word in name for word in ('Boxthorn', 'Pine', 'Smoketree', 'Limestone')):
             radius = .65 if 'Limestone' in name else .9 if 'Boxthorn' in name else 1.6

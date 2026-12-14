@@ -71,6 +71,14 @@ class DressingTests(unittest.TestCase):
         positions = obstacles([item], [SimpleNamespace(eye=[4.,5.,7.])])
         np.testing.assert_allclose(positions, [[1.,2.,2.], [4.,5.,1.55]])
 
+    def test_fill_pebble_patches_leave_room_for_tape(self):
+        patches = [dict(id=f'greece-soft-fill-{n:07d}', asset=f'/Game/Props/Rocks/SM_PebblesMerge_0{n}',
+                        x=float(n), y=2., scale=2.94, radius=1.) for n in range(3)]
+        self.assertEqual(obstacles(patches, []).shape, (0, 3))
+        for item in (dict(patches[0], scale=4.), dict(patches[0], id='hand-placed'),
+                     dict(patches[0], asset='/Game/Props/Rocks/SM_Limestone')):
+            self.assertEqual(obstacles([item], []).shape, (1, 3))
+
     def test_field_insertion_preserves_zero_mask_and_native_tail(self):
         blob = _hdr_for([1,6],[3])+struct.pack('<ii', 12, -4)+b'tail'
         r = Reader(blob)

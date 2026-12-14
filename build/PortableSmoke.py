@@ -85,6 +85,12 @@ if c['no_dressing']:
     snapshot['stage_dressing']=None
 if c['review']:
     snapshot['far_away']['variation']=3
+    if c['fill']:
+        from greece_soft_fill import generate
+        fill=generate(project.track(snapshot['stage']),progress=lambda m: print(m,flush=True))
+        assert fill['stats']['survey_scale']==1.15 and fill['placements']
+        snapshot['added']=fill['placements']
+        print('Greece Style Fill:',len(snapshot['added']),flush=True)
 elif c.get('continuous_ground'):
     snapshot['far_away']={'preset':'continuous_dunes'}
 elif c.get('no_background'):
@@ -227,6 +233,7 @@ def main():
     parser.add_argument('--updates', action='store_true', help='Exercise incremental deletion, photo replacement, removal and rollback on the short route.')
     parser.add_argument('--cook',action='store_true')
     parser.add_argument('--no-dressing',action='store_true',help='Check a full build with stage dressing disabled.')
+    parser.add_argument('--fill',action='store_true',help='Replace the two fixture placements with Greece Style Fill on the reviewed route.')
     parser.add_argument('--review',action='store_true',help='Fit, trim and scale the sample guide, then cook dune view 4.')
     parser.add_argument('--starter',help='Cook a full prepared road after the collaboration fixture.')
     background=parser.add_mutually_exclusive_group()
@@ -234,6 +241,8 @@ def main():
     background.add_argument('--no-background',action='store_true',help='Check a route with the surround disabled.')
     parser.add_argument('--linked-mods', action='store_true', help='Cook and test installation through a fixture junction.')
     args=parser.parse_args()
+    if args.fill and (not args.review or args.updates):
+        parser.error('Use --fill with --review and without --updates.')
     if args.review and (args.starter or args.no_background or args.continuous_ground):
         parser.error('Use --review with the imported route and its own skyline.')
     if args.updates and args.starter:
@@ -261,7 +270,7 @@ def main():
     config=work/'inputs.json';config.write_text(json.dumps(dict(work=str(work),raster=str(args.raster.resolve()),
                                                               sample=str(args.sample.resolve()),linked_mods=args.linked_mods,
                                                               continuous_ground=args.continuous_ground,no_background=args.no_background,
-                                                              no_dressing=args.no_dressing,starter=args.starter,updates=args.updates,review=args.review)))
+                                                              no_dressing=args.no_dressing,starter=args.starter,updates=args.updates,review=args.review,fill=args.fill)))
     run(CREATE,work/'creator-a');run(CONTRIBUTE,work/'creator-b');run(COMBINE,work/'creator-a')
     if args.review or args.cook or args.updates or args.linked_mods or args.continuous_ground or args.no_background or args.no_dressing or args.starter:
         run(COOK,work/'creator-a')
