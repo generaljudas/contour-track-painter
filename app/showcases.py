@@ -12,6 +12,12 @@ DENSE = dict(density='dense', tape=True, officials=True)
 RETIRED_REVERSE_KEY = 'lidar-2c4a17187f5a'
 
 
+def retired_survey(track):
+    source = getattr(track, 'metadata', {}).get('source', {})
+    return (isinstance(source, dict) and source.get('showcase') == 'north-wales-reverse'
+            and track.hash == '40d82969f6d09ea162dac78321167059bac938403e1631d938f77045375ddaa4')
+
+
 @lru_cache(1)
 def catalog():
     return json.loads((ROOT / 'catalog.json').read_bytes())
@@ -27,7 +33,7 @@ def identify(track):
         if row['id'] == key and row['road_sha256'] == track.hash:
             return row
     # The retired showcase's saved surveys can still be opened from existing drafts.
-    if key == 'north-wales-reverse' and track.hash == '40d82969f6d09ea162dac78321167059bac938403e1631d938f77045375ddaa4':
+    if retired_survey(track):
         return None
     raise ValueError('This showcase survey has changed. Open a fresh copy from New Track.')
 
