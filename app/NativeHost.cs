@@ -194,11 +194,20 @@ class ContourWindow : Form {
                 }
                 if(type=="pick-lidar") {
                     using(var picker=new OpenFileDialog()) {
-                        picker.Title="Select a LiDAR ground-elevation GeoTIFF";
-                        picker.Filter="LiDAR ground GeoTIFF (*.tif;*.tiff)|*.tif;*.tiff";
-                        picker.CheckFileExists=true;picker.Multiselect=false;
+                        picker.Title="Open neighbouring ground tiles or one point cloud";
+                        picker.Filter="LiDAR ground tiles or point cloud|*.tif;*.tiff;*.las;*.laz";
+                        picker.CheckFileExists=true;picker.Multiselect=true;picker.RestoreDirectory=true;
                         if(picker.ShowDialog(this)==DialogResult.OK)
-                            await core.ExecuteScriptAsync("window.contourLidarPicked("+json.Serialize(picker.FileName)+")");
+                            await core.ExecuteScriptAsync("window.contourLidarPicked("+json.Serialize(picker.FileNames)+")");
+                    }
+                }
+                if(type=="pick-guide") {
+                    using(var picker=new OpenFileDialog()) {
+                        picker.Title="Follow a GPX route";
+                        picker.Filter="GPS track or route|*.gpx";
+                        picker.CheckFileExists=true;picker.RestoreDirectory=true;
+                        if(picker.ShowDialog(this)==DialogResult.OK)
+                            await core.ExecuteScriptAsync("window.contourGuidePicked("+json.Serialize(picker.FileName)+")");
                     }
                 }
                 if(type=="pick-loading-photo") {

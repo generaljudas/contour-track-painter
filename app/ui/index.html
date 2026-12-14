@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contour Track Painter</title><link rel="stylesheet" href="/style.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contour Track Painter</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/survey.css"></head>
 <body>
 <header><div class="brand"><span class="mark" aria-hidden="true">≋</span> Contour<span class="brand-sub">Track Painter</span></div>
 <div class="head-actions"><button id="newTrack">New Track</button><button id="collaborate">Share &amp; Combine</button><span id="saveStatus" aria-live="polite">Opening route…</span><button id="drafts">Drafts</button><button id="saveDraft" title="Update current draft (Ctrl+S)">Save</button><button id="saveAs" title="Create another named draft (Ctrl+Shift+S)">Save As…</button><button id="build" class="orange">Build &amp; Install</button><button id="projectMenu" aria-expanded="false">Project</button><button id="appUpdate" class="app-update" hidden>Update available</button></div>
@@ -114,7 +114,7 @@
 <label id="eraseLabel" hidden>Erase scope<select id="eraseScope"><option value="asset">Selected asset</option><option value="added">All painted items</option><option value="all">All scenery</option></select></label><p id="paintLayerEraseHint" hidden>Erase scope: selected asset’s painted placements</p></div>
 <div class="layers"><h4>Map layers</h4><label><input type="checkbox" id="showPlants" checked> Existing scenery</label><label><input type="checkbox" id="showEdits" checked> Painted edits</label><label><input type="checkbox" id="showContour" checked> Elevation contours</label></div>
 <div class="layers"><h4>Road texture width</h4><label><input type="checkbox" id="roadWidthEnabled"> Custom width</label><label for="roadWidth">Extra gravel beyond each road edge</label><output id="roadWidthOut">Current appearance</output><input id="roadWidth" aria-label="Extra road texture width per side" type="range" min="0" max="12" step="0.5" value="5.5" disabled><p>Visual extension into the verge. The driving road stays the same width.</p></div>
-<div class="far-panel"><h4>360° background <span>PREVIEW</span></h4><p id="farDescription">Fit a distant landscape around the surveyed terrain.</p><label>Background<select id="farPreset"><option value="">No added background</option><option value="elatia_360">Desert Dunes Fill</option></select></label><p id="farSurroundNote">Save, then Build &amp; Install to see the result in ACR.</p><div id="farControls" hidden><img id="farPreview" alt="Actual source mountain mesh preview"><label>Side<select id="farSide"><option value="right">Right of track</option><option value="left">Left of track</option></select></label><label>Distance from road <output id="farDistanceOut"></output><input id="farDistance" type="range" min="400" max="2500" step="50"></label><label>Size <output id="farSizeOut"></output><input id="farSize" type="range" min="10" max="100" step="5"></label><label>Route position <output id="farStationOut"></output><input id="farStation" type="range" min="0" max="100" step="5"></label><label>Height offset <output id="farHeightOut"></output><input id="farHeight" type="range" min="-300" max="300" step="10"></label><p>One visual-only model. Terrain alignment, seams, streaming and FPS require a drive.</p></div></div>
+<div class="far-panel"><h4>360° background <span>PREVIEW</span></h4><p id="farDescription">Fit a distant landscape around the surveyed terrain.</p><label>Background<select id="farPreset"><option value="">No added background</option><option value="elatia_360">Desert Dunes Fill</option></select></label><label id="duneViews" hidden>Skyline<select id="duneView" aria-label="Dune skyline"></select></label><p id="farSurroundNote">Compare skylines in Driver view. Save the one you like before building.</p><div id="farControls" hidden><img id="farPreview" alt="Actual source mountain mesh preview"><label>Side<select id="farSide"><option value="right">Right of track</option><option value="left">Left of track</option></select></label><label>Distance from road <output id="farDistanceOut"></output><input id="farDistance" type="range" min="400" max="2500" step="50"></label><label>Size <output id="farSizeOut"></output><input id="farSize" type="range" min="10" max="100" step="5"></label><label>Route position <output id="farStationOut"></output><input id="farStation" type="range" min="0" max="100" step="5"></label><label>Height offset <output id="farHeightOut"></output><input id="farHeight" type="range" min="-300" max="300" step="10"></label><p>One visual-only model. Terrain alignment, seams, streaming and FPS require a drive.</p></div></div>
 </aside></main>
 <footer><span><i class="dot"></i><span id="status" role="status">Loading LiDAR route</span></span><button id="workflowStatus" hidden></button><span id="changes"></span></footer>
 <dialog id="greeceFillDialog" aria-labelledby="greeceFillTitle"><h2 id="greeceFillTitle">Greece Style Fill</h2><p id="greeceFillProgress" role="status"></p><button type="button" id="cancelGreeceFill">Cancel</button></dialog>
@@ -122,6 +122,50 @@
 <dialog id="draftDialog"><form method="dialog"><button class="close" aria-label="Close drafts">×</button></form><small>YOUR PAINTINGS</small><h2>Drafts</h2><p>Open a saved draft or make an editable copy of an official showcase. Save updates the current draft; Save As creates another.</p><p id="draftDialogCurrent"></p><div class="draft-name-row"><button id="updateDraft" hidden>Save current draft</button><button id="saveAsDraft">Save As…</button></div><p id="draftNotice" role="status"></p><div id="draftList"></div><details id="deletedDrafts"><summary>Deleted drafts for current route</summary><p>Restore a deleted draft or delete it permanently. Your current painting and installed track are unaffected.</p><div id="deletedDraftList"></div></details></dialog>
 <dialog id="saveAsDialog"><form method="dialog"><button class="close" aria-label="Cancel Save As">×</button></form><small>YOUR PAINTING</small><h2>Save As</h2><p>Create another named draft from your current painting. Existing drafts and installed tracks stay as they are.</p><div class="draft-name-row"><input id="draftName" maxlength="120" placeholder="Name this draft" aria-label="Draft name"><button id="saveNamedDraft" class="primary">Save As</button></div><p id="saveAsNotice" role="status"></p></dialog>
 <dialog id="buildDialog"><form method="dialog"><button class="close" aria-label="Close build window">×</button></form><small>YOUR TRACK</small><h2>Build &amp; Install</h2><p id="buildInfo" class="build-subtitle"></p><div class="build-status"><span class="status-dot" aria-hidden="true"></span><div><strong id="buildHeadline">Ready to build</strong><p id="buildLog" role="status"></p></div></div><section id="installReview" hidden><div class="build-card"><span class="build-card-label">BUILT DRAFT</span><h3 id="builtDraft"></h3><p id="buildSummary"></p></div><p id="installConsent" class="install-note"></p><p id="installError" role="alert" hidden></p><button class="primary install-main" id="installBuild">Install this draft</button><details class="install-details"><summary>Installation details</summary><p class="install-destination" id="installDestination"></p><div class="plan-table"><table><thead><tr><th>Action</th><th>File</th><th>Size</th></tr></thead><tbody id="installFiles"></tbody></table></div><p id="installPlan"></p><button id="reveal">Open built files</button></details></section><div class="build-secondary"><button id="runBuild">Build current draft</button><button id="findBuildIssue" hidden>Show on map</button><button id="buildWithoutIssues" class="primary" hidden>Build without blocked items</button><button id="keepPainting">Keep painting</button></div><p id="buildAlternativeNote" hidden>This skips scenery that Contour cannot place in this build. Your saved draft keeps those items.</p></dialog>
+<dialog id="surveyDialog" aria-labelledby="surveyTitle">
+ <header><div><small id="surveySource"></small><h2 id="surveyTitle">Choose a road</h2></div>
+  <button id="exitSurvey" aria-label="Close survey">×</button></header>
+ <div class="surveyBody">
+  <div class="surveyView">
+   <div class="surveyMap">
+    <canvas id="surveyMap" aria-label="Survey map. Scroll to zoom and drag to pan."></canvas>
+    <div class="surveyTools"><button id="surveyFit">Fit view</button><button id="surveyUndo">Undo point</button></div>
+    <output id="surveyMapHint"></output>
+   </div>
+   <div id="surveyStrip" hidden>
+    <div><strong>Elevation</strong><span>Drag either end to trim</span></div>
+    <canvas id="surveyProfile" aria-label="Elevation and selected section. Use the distance fields for exact adjustments."></canvas>
+   </div>
+  </div>
+  <div class="surveySide">
+   <div id="traceOptions">
+    <h3>Trace the road</h3>
+    <p>Click along the road in driving order. Add points through each bend. Drag a point to refine it.</p>
+    <button id="readGuide">Use a GPX track…</button>
+    <label class="surveyCheck"><input type="checkbox" id="surveyGround">I confirm this is LiDAR ground with elevations in metres.</label>
+    <details><summary>Road fitting</summary>
+     <label class="surveyCheck"><input type="checkbox" id="surveyFollow" checked>Follow flatter ground nearby</label>
+     <label>Driving width in metres<input type="number" id="surveyWidth" value="4.2" min="2" max="12" step=".1"></label>
+    </details>
+   </div>
+   <div id="reviewOptions" hidden>
+    <label>Route name<input id="surveyName" maxlength="70"></label>
+    <div class="surveyRange"><label>From (m)<input id="surveyFrom" type="number" min="0"></label><label>To (m)<input id="surveyTo" type="number" min="0"></label></div>
+    <label class="surveyCheck"><input type="checkbox" id="surveyReverse">Drive the other way</label>
+    <label>Survey scale <output id="scaleReadout"></output><input type="range" min="100" max="150" step="1" id="surveyScale" value="100"></label>
+    <p id="roadReadout"></p>
+    <div id="surveyRepairs"></div>
+    <p id="surveyWarning"></p>
+   </div>
+   <div class="surveyBottom">
+    <div id="surveyStatus" role="status"></div>
+    <strong id="surveyLength"></strong><p id="surveyInfo"></p>
+    <button class="orange" id="surveyNext">Review road</button>
+    <button id="surveyBack" hidden>Adjust guide</button>
+   </div>
+  </div>
+ </div>
+</dialog>
 <dialog id="newTrackDialog" aria-labelledby="newTrackTitle"><form method="dialog"><button class="close" aria-label="Close new track">x</button></form><h2 id="newTrackTitle">New Track</h2><p class="wizard-intro">Build a showcase to drive, or open your own copy to paint.</p>
 <section class="wizard-source collection">
  <div><strong>Showcase stages</strong>
@@ -131,7 +175,9 @@
  <span>Each editable copy gets a separate draft and installation.</span></div>
  <div class="showcase-actions"><button class="primary" id="driveShowcase" disabled>Build &amp; Install</button>
  <button id="editShowcase" disabled>Open editable copy</button></div>
-</section><section class="wizard-source"><button id="createStarter" disabled>Open starter track</button><div><strong>Ready-to-paint rally tracks</strong><span>Choose a surveyed road below. The road is already marked; no LiDAR file is needed.</span><label for="starterChoice">Starter track</label><select id="starterChoice" aria-label="Starter track"><option value="">Loading starter tracks...</option></select><span>Candidate tracks: driving assessment is still needed. North Wales Forest Run has a short, steep section.</span></div></section><section class="wizard-source"><button id="createSample">Testing Area</button><div><strong>Practice Area</strong><span>A tiny track for experimenting. Try different trees, grasses, and other assets, then install it to see how they look in ACR.</span></div></section><p id="newTrackNotice" role="status" hidden></p></dialog>
+</section>
+<section class="wizard-source"><button id="openSurvey">Import LiDAR…</button><div><strong>Follow a road on your own survey</strong><span>Open ground GeoTIFF tiles or a LAS / LAZ cloud. Trace a road or follow a GPX track.</span></div></section>
+<section class="wizard-source"><div class="starterActions"><button id="createStarter" disabled>Open starter track</button><button id="shapeStarter" disabled>Shape route…</button></div><div><strong>Ready-to-paint rally tracks</strong><span>Choose a surveyed road below. The road is already marked; no LiDAR file is needed.</span><label for="starterChoice">Starter track</label><select id="starterChoice" aria-label="Starter track"><option value="">Loading starter tracks...</option></select><span>Use Shape route to trim, scale or review steep dips before painting.</span></div></section><section class="wizard-source"><button id="createSample">Testing Area</button><div><strong>Practice Area</strong><span>A tiny track for experimenting. Try different trees, grasses, and other assets, then install it to see how they look in ACR.</span></div></section><p id="newTrackNotice" role="status" hidden></p></dialog>
 <dialog id="previewDialog"><form method="dialog"><button class="close" aria-label="Close preview">×</button></form><h2 id="previewTitle"></h2><img id="assetPreview" alt="Textured source asset"><label>Rotate asset<input id="previewAngle" type="range" min="0" max="345" step="15" value="0"></label><p>Source mesh, UVs and colour textures. Preview lighting is simplified.</p></dialog>
 <dialog id="collabDialog"><form method="dialog"><button class="close" aria-label="Close collaboration">×</button></form><small>WORK TOGETHER</small><h2>Blend drafts</h2><p>Choose the target draft whose scenery edits and track settings you want to keep. The source adds only missing placements. If the same item differs, Contour keeps the target version automatically. A shrub erased in one draft survives if the other still contains it. Make final removals after blending.</p><div class="draft-name-row"><button id="chooseTarget">1. Target draft…</button><span id="targetName">No target selected</span></div><div class="draft-name-row"><button id="chooseSource">2. Source draft…</button><span id="sourceName">No source selected</span></div><input id="targetFile" type="file" accept=".json,.contour.json" hidden><input id="sourceFile" type="file" accept=".json,.contour.json" hidden><p id="collabNotice" role="status"></p><div class="draft-name-row"><button id="combineShared" class="primary" disabled>Blend into target &amp; save</button></div><details><summary>Export or open one draft</summary><label>Your contributor name<input id="contributorName" maxlength="80" placeholder="Optional name for your draft"></label><div class="draft-name-row"><button id="shareProject">Export current draft file</button><button id="chooseShared">Open a draft file…</button></div><input id="sharedFile" type="file" accept=".json,.contour.json" hidden><button id="openShared" hidden>Open this shared track</button></details><p>Blending keeps a recovery draft and checks the survey, road and starting track. It does not build or install the stage.</p></dialog>
 <section id="firstTrackGuide" class="first-track-guide" aria-label="First track guide" hidden>
