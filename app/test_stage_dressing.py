@@ -68,8 +68,17 @@ class DressingTests(unittest.TestCase):
     def test_clearance_inputs_include_cameras_and_plants(self):
         self.assertEqual(obstacles([], []).shape, (0, 3))
         item = dict(asset='/Game/Trees/Tree', x=1., y=2., scale=2., radius=1.)
-        positions = obstacles([item], [SimpleNamespace(eye=[4.,5.,7.])])
+        positions = obstacles([item], [SimpleNamespace(eye=[4.,5.,7.], targets=[])])
         np.testing.assert_allclose(positions, [[1.,2.,2.], [4.,5.,1.55]])
+
+    def test_bank_on_a_distant_replay_ray_is_reserved(self):
+        shot = SimpleNamespace(eye=np.array([0., 0., 8.]),
+                               targets=np.array([[80., 11., -5.], [-70., 12., 3.]]))
+        sites = obstacles([], [shot])
+        for target in shot.targets:
+            bank = .9 * target[:2]
+            self.assertLess(np.min(np.linalg.norm(sites[:, :2] - bank, axis=1) - sites[:, 2]), -1.)
+        self.assertGreater(np.min(np.linalg.norm(sites[:, :2] - [0., 8.], axis=1) - sites[:, 2]), 0.)
 
     def test_fill_pebble_patches_leave_room_for_tape(self):
         patches = [dict(id=f'greece-soft-fill-{n:07d}', asset=f'/Game/Props/Rocks/SM_PebblesMerge_0{n}',

@@ -1,7 +1,7 @@
 """Saved stage dressing and deterministic planning in survey metres."""
 import numpy as np
 
-VERSION = 4
+VERSION = 5
 SEED = 20261214
 # Metres between candidate banks and between reaction sites. The dense
 # setting uses the spacing of the driven Hafren Crowd and Dirt Lab study.
@@ -27,7 +27,7 @@ FILL_PEBBLES = frozenset(f'/Game/Props/Rocks/SM_PebblesMerge_0{i}' for i in rang
 
 
 def obstacles(placements, cameras):
-    """Protect painted props, large plants and the actual replay camera sites."""
+    """Protect painted props, large plants and the planned replay views."""
     positions = []
     for item in placements:
         asset = item['asset']
@@ -47,7 +47,16 @@ def obstacles(placements, cameras):
         else:
             continue
         positions.append((item['x'], item['y'], min(4., radius)))
-    positions.extend((*shot.eye[:2], 1.55) for shot in cameras)
+    # On a bend the line to the car can cross a bank far from the tripod.
+    # Reserve the five focus rays before fitting people and tape. The final
+    # 3D clearance check still runs on the entire cooked spline.
+    for shot in cameras:
+        eye = np.asarray(shot.eye[:2])
+        positions.append((*eye, 1.55))
+        for target in shot.targets:
+            end = target[:2]
+            count = int(np.ceil(np.linalg.norm(end - eye)))
+            positions.extend((*p, 1.55) for p in np.linspace(eye, end, count + 1)[1:])
     return np.asarray(positions, dtype=float).reshape(-1, 3)
 
 
