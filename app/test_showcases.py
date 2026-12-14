@@ -14,6 +14,24 @@ from test_replay_cameras import route
 
 
 class CollectionTests(unittest.TestCase):
+    def test_draft_listing_can_include_current_official_showcases(self):
+        from types import SimpleNamespace
+        import automation
+        import stage_management
+        stages={'official':('Showcase','Full',None,None),'personal':('Personal','Full',None,None),
+                'retired':('Retired','Full',None,None)}
+        info={'official':dict(length=100,official=True,showcase='hafren'),
+              'personal':dict(length=100,official=False,showcase='hafren'),
+              'retired':dict(length=100,official=True,showcase=None)}
+        with (patch.object(automation,'STAGES',stages),patch.object(project,'refresh_stages'),
+              patch.object(automation,'track',side_effect=lambda key:SimpleNamespace(info=info[key])),
+              patch.object(stage_management,'registry',return_value={'stages':{'official':{'state':'installed'}}})):
+            self.assertEqual([r['id'] for r in automation.dispatch('stage.list',{'editor':True})],['personal'])
+            rows=automation.dispatch('stage.list',{'editor':True,'include_official':True})
+            self.assertEqual([r['id'] for r in rows],['official','personal'])
+            self.assertEqual((rows[0]['official'],rows[0]['showcase'],rows[0]['installed']),(True,'hafren',True))
+            self.assertNotIn('official',rows[1])
+
     def test_collection_and_asset_search_use_separate_catalogs(self):
         import automation
         with patch.object(automation, 'catalog', return_value={'tree':{'name':'tree'}}):

@@ -159,7 +159,7 @@ assert.equal(draftNotice.dataset.busy,'true');
 assert.equal(draftNotice.textContent,'Loading saved drafts…');
 assert.equal(elements.get('draftList').children.length,0);
 finishDraftLoad([target]);await loadingDrafts;
-assert.deepEqual(requests,[['draft.browse',{}]]);
+assert.deepEqual(requests,[['draft.browse',{include_official:true}]]);
 assert.equal(draftNotice.dataset.busy,'false');
 assert.equal(draftNotice.textContent,'1 saved draft loaded.');
 let card=elements.get('draftList').children[0].children[0];
@@ -187,6 +187,105 @@ assert.equal(draftNotice.dataset.busy,'false');
 assert.equal(draftNotice.textContent,'Could not load saved drafts. Workspace unavailable');
 draftDialog.close();
 console.log('Global draft listing, cross-route opening and cancellation passed.');
+
+// Protected showcase drafts appear first and lead to a separate editable copy.
+const official={...target,id:'official',stage:'lidar-official',name:'El Habal – La Noria',route:'El Habal – La Noria',official:true,showcase:'hafren',installed:true};
+let chosenShowcase;
+ui.showShowcase=async id=>{chosenShowcase=id;};
+ui.rpc=async(method,p)=>{
+ assert.equal(method,'draft.browse');
+ assert.deepEqual(p,{include_official:true});
+ return [target,official];
+};
+await openDrafts();
+const officialCard=elements.get('draftList').children[0].children[0];
+assert.equal(officialCard.className,'draft-card showcase-draft');
+assert.equal(officialCard.children[0].children[0].textContent,official.name);
+assert.match(officialCard.children[0].children[1].textContent,/Official showcase · Installed · Protected original/);
+assert.match(officialCard.children[0].children[2].textContent,/separate stage/);
+assert.equal(officialCard.children.length,2);
+await officialCard.children[1].onclick();assert.equal(chosenShowcase,'hafren');
+ui.renderDraftList([{...official,installed:false}],target.stage);
+assert.match(elements.get('draftList').children[0].children[0].children[0].children[1].textContent,/Not installed/);
+ui.renderDraftList([{...official,installed:null}],target.stage);
+assert.doesNotMatch(elements.get('draftList').children[0].children[0].children[0].children[1].textContent,/Not installed|· Installed/);
+draftDialog.close();
+
+// Deletion remains visible through the move and list refresh, including failures.
+globalThis.confirm=()=>true;
+localStorage.removeItem=k=>storage.delete(k);
+state={doc:{stage:target.stage,added:[],removed:[]},name:'Current',revision:'far',pending:false};
+ui.lastDraft=target;
+ui.renderDraftList([target],target.stage);
+card=elements.get('draftList').children[0].children[0];
+let finishDelete,finishRefresh,trashCalls=0;
+ui.rpc=(method)=>{
+ if(method==='draft.trash'){trashCalls++;return new Promise(resolve=>{finishDelete=resolve;});}
+ if(method==='draft.browse')return new Promise(resolve=>{finishRefresh=resolve;});
+ return [];
+};
+const deleting=card.children[4].onclick();
+assert.equal(draftNotice.dataset.busy,'true');
+assert.equal(draftNotice.textContent,'Deleting “Far painting”…');
+assert.equal(card.children[4].textContent,'Deleting…');
+assert.ok(card.children.slice(1).every(button=>button.disabled));
+await card.children[4].onclick();assert.equal(trashCalls,1);
+finishDelete();await tick();
+assert.equal(draftNotice.textContent,'Deleting “Far painting”…');
+assert.equal(draftNotice.dataset.busy,'true');
+finishRefresh([]);await deleting;
+assert.equal(draftNotice.dataset.busy,'false');
+assert.equal(draftNotice.textContent,'“Far painting” moved to Deleted drafts.');
+assert.equal(ui.lastDraft,null);
+ui.renderDraftList([target],target.stage);
+card=elements.get('draftList').children[0].children[0];
+ui.rpc=async method=>{if(method==='draft.trash')throw Error('Disk unavailable');return [];};
+await card.children[4].onclick();
+assert.equal(draftNotice.dataset.busy,'false');
+assert.match(draftNotice.textContent,/Could not delete “Far painting”.*Disk unavailable/);
+assert.equal(card.children[4].disabled,false);
+ui.rpc=async method=>{if(method==='draft.browse')throw Error('Workspace unavailable');return [];};
+await card.children[4].onclick();
+assert.match(draftNotice.textContent,/Draft moved to Deleted drafts, but the list could not refresh/);
+assert.equal(draftNotice.dataset.busy,'false');
+console.log('Draft deletion progress, completion and failure feedback passed.');
+
+// Permanent deletion requires confirmation and targets one recovery entry.
+ui.renderDeletedDrafts([target],target.stage);
+let deletedCard=elements.get('deletedDraftList').children[0].children[0];
+assert.match(deletedCard.children[0].children[1].textContent,/Created .* · 1 painted · 0 removed/);
+let confirmedText,finishPermanent,permanentCalls=0;
+globalThis.confirm=message=>{confirmedText=message;return false;};
+ui.rpc=async()=>{permanentCalls++;};
+await deletedCard.children[2].onclick();
+assert.match(confirmedText,/cannot be undone/i);assert.equal(permanentCalls,0);
+globalThis.confirm=()=>true;
+ui.rpc=(method,params)=>{
+ if(method==='draft.delete_trashed'){
+  permanentCalls++;assert.deepEqual(params,{stage:target.stage,id:target.id});
+  return new Promise(resolve=>{finishPermanent=resolve;});
+ }
+ return [];
+};
+const permanentlyDeleting=deletedCard.children[2].onclick();
+assert.equal(deletedCard.children[1].disabled,true);
+assert.equal(deletedCard.children[2].textContent,'Deleting…');
+assert.equal(draftNotice.dataset.busy,'true');
+await deletedCard.children[2].onclick();assert.equal(permanentCalls,1);
+finishPermanent();await permanentlyDeleting;
+assert.equal(draftNotice.textContent,'“Far painting” permanently deleted.');
+assert.equal(draftNotice.dataset.busy,'false');
+ui.renderDeletedDrafts([target],target.stage);
+deletedCard=elements.get('deletedDraftList').children[0].children[0];
+ui.rpc=async()=>{throw Error('Disk unavailable');};
+await deletedCard.children[2].onclick();
+assert.match(draftNotice.textContent,/Could not permanently delete .*Disk unavailable/);
+assert.equal(deletedCard.children[2].disabled,false);
+ui.rpc=async method=>{if(method==='draft.browse')throw Error('Workspace unavailable');return [];};
+await deletedCard.children[2].onclick();
+assert.match(draftNotice.textContent,/Draft permanently deleted, but the list could not refresh/);
+assert.equal(deletedCard.children[2].disabled,true);
+console.log('Permanent recovery deletion confirmation, progress and errors passed.');
 
 // A slow or failed recovery request must never hold up the saved painting list.
 const details=elements.get('deletedDrafts'),deletedList=elements.get('deletedDraftList');

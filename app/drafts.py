@@ -90,15 +90,23 @@ def listing(stage,limit=50):
     return _summaries(folder(stage))[:max(1,min(200,int(limit)))]
 
 
-def browse():
-    """List editable drafts across routes without constructing any terrain."""
+def browse(*, include_official=False):
+    """List draft summaries across routes without constructing any terrain."""
     from project import STAGES, refresh_stages
-    from showcases import RETIRED_REVERSE_KEY, catalog
+    from showcases import RETIRED_REVERSE_KEY, catalog, installation_status
     refresh_stages(STAGES)
-    hidden = {RETIRED_REVERSE_KEY, *(row['key'] for row in catalog())}
-    return [dict(row, route=stage[0])
-            for key, stage in STAGES.copy().items() if key not in hidden
-            for row in listing(key, 200)]
+    official = {row['key']: row['id'] for row in catalog()}
+    installed = installation_status() if include_official else None
+    rows = []
+    for key, stage in STAGES.copy().items():
+        if key == RETIRED_REVERSE_KEY or (key in official and not include_official):
+            continue
+        labels = dict(route=stage[0])
+        if key in official:
+            labels.update(official=True, showcase=official[key],
+                          installed=installed.get(key, False) if installed is not None else None)
+        rows.extend(dict(row, **labels) for row in listing(key, 200))
+    return rows
 
 def get(stage,identity,*,workspace=None):
     file = path(stage,identity)
@@ -141,6 +149,16 @@ def untrash(stage, identity):
             raise ValueError('Draft integrity check failed.')
         if target.exists():raise ValueError('This draft already exists.')
         os.rename(source,target)
+    return {k:v for k,v in entry.items() if k!='project'}
+
+def delete_trashed(stage, identity):
+    """Permanently remove one recovery draft, never an active draft."""
+    source=folder(stage)/'.trash'/path(stage,identity).name
+    with locked(stage):
+        entry=read(source)
+        if entry['stage']!=stage or entry['id']!=identity:
+            raise ValueError('Draft identity check failed.')
+        source.unlink()
     return {k:v for k,v in entry.items() if k!='project'}
 
 def restore(stage,identity,expected):
