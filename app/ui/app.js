@@ -899,6 +899,7 @@ function showNewTrackNotice(message){
 }
 function setCreatingTrack(busy){
  creatingTrack=busy;
+ $('newTrackNotice').dataset.busy=String(busy);
  $('createStarter').disabled=busy||!$('starterChoice').value;
  $('createSample').disabled=busy;
  for(const id of ['showcaseChoice','driveShowcase','editShowcase'])$(id).disabled=busy||!$('showcaseChoice').value;
@@ -938,7 +939,10 @@ $('newTrack').onclick=async()=>{
   const rows=await rpc('stage.starters',{}),select=$('starterChoice');
   select.replaceChildren(...rows.map(row=>{const o=document.createElement('option');o.value=row.id;o.textContent=row.name+' — '+(row.length_m/1000).toFixed(2)+' km';return o;}));
   $('createStarter').disabled=creatingTrack||!rows.length;
- }catch(e){$('createStarter').disabled=true;showNewTrackNotice('Starter tracks unavailable: '+e.message);}
+ }catch(e){
+  $('createStarter').disabled=true;
+  if(!creatingTrack)showNewTrackNotice('Starter tracks unavailable: '+e.message);
+ }
 };
 $('createStarter').onclick=async()=>{
  if(creatingTrack||!$('starterChoice').value)return;
