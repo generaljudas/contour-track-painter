@@ -1,6 +1,6 @@
 # Showcase project data
 
-These are editable project inputs. Contour reads the required meshes, templates and materials from the player's own supported ACR installation at build time. The two project loading photographs are included by permission for distribution with Contour. This notice grants no separate rights in the images or in ACR.
+The names pay tribute to Sinaloa. [El Habal – La Noria](https://tics.mazatlan.gob.mx/tourist/es/turismo-rural/9) uses the Hafren survey. [Pánuco – Copala](https://www.sec.gov/Archives/edgar/data/1796073/000106299322010617/exhibit99-1.htm) and Copala – Pánuco use the North Wales survey in opposite directions. All three are fictional desert stages built on Welsh road geometry. Keep the survey keys and installation IDs stable when editing display titles. Contour reads the required meshes, templates and materials from the player's own supported ACR installation at build time. The two project loading photographs are included by permission for distribution with Contour. This notice grants no separate rights in the images or in ACR.
 
 ## Survey and map credit
 
@@ -12,7 +12,7 @@ Road guides © [OpenStreetMap contributors](https://www.openstreetmap.org/copyri
 
 Read `catalog.json` for stage IDs, direction, checksums, expanded byte lengths, expected gate distances, baseline cell counts and native actor totals. Verify compressed SHA-256 before gzip decoding. Concatenate numbered parts in ascending order, beginning at zero. Each survey contains the sampled terrain, fitted road and source metadata.
 
-Placement rows hold ID, asset reference, X and Y in metres, scale, angle in radians and radius. North Wales shares one forest across both runs. Forward skips omitted and superseded IDs and inserts its overrides at their original indices. Keep the stable order. `scene_sha256` covers the ordered ID, asset and five numeric fields serialized by `showcases.scene_hash`.
+Placement rows hold ID, asset reference, X and Y in metres, scale, angle in radians and radius. The two North Wales routes share a base painting. Forward skips omitted and superseded IDs and inserts its overrides at their original indices. Keep the stable order. `scene_sha256` covers the ordered ID, asset and five numeric fields serialized by `showcases.scene_hash`.
 
 Each direction has its own layout. It includes the selected surroundings and road width, event poses, removals, native template references, spectator locations, officials, reactions, signs, tape, and complete replay intervals and targets. Locations use survey metres, station and lateral offsets. Only the local native writer translates these into game resources. Treat a survey or layout change as a new edition. Recheck both directions after changing a shared file and assign a new official identity for incompatible changes.
 

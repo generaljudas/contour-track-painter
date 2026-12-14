@@ -26,19 +26,19 @@ Hover over an asset choice, Paint, Erase or Dropper for a moment to see a short 
 
 ## Drive a finished stage
 
-In **New Track**, select a showcase and choose **Build & Install**. Review the files when the build finishes and close ACR before installing. Pick the same direction in **Local stages** in Quick Drive. For a personal painting choose **Open editable copy**. The official installation stays independent. [Directions, acceptance checks and recovery](beta.md)
+In **New Track**, select **El Habal – La Noria**, **Pánuco – Copala** or **Copala – Pánuco**, then choose **Build & Install**. Review the files when the build finishes and close ACR before installing. Pick the same direction in **Local stages** in Quick Drive. For a personal painting choose **Open editable copy**. The official installation stays independent. [Directions, acceptance checks and recovery](beta.md)
 
 ## Choose a road
 
 | Starting point | What to do |
 | --- | --- |
-| Full starter track | Open **New Track**, choose one of the five **Ready-to-paint rally tracks**, and click **Open starter track**. The surveyed road is already marked and the whole route is paintable. |
+| Full starter track | Open **New Track**, choose one of the four **Ready-to-paint rally tracks**, and click **Open starter track**. The surveyed road is already marked and the whole route is paintable. |
 | Short painting practice | Choose **New Track  Testing Area** for about 110 m of Gold Hill Road, Colorado. The entire sample is paintable. |
 | A teammate's shared draft | Choose **Share & Combine  Export or open one draft  Open a draft file.**, pick its `.contour.json` file, and click **Open this shared track** when offered. [Team workflow](collaboration.md) |
 
 Opening a bundled starter or the short sample creates a separate project each time. To continue a painting, choose **Drafts** and open it directly. The list includes saved drafts from all routes. **Current draft** shows which painting you are editing and whether it has unsaved changes. Installed stages are the game output, which you can select in ACR or Quick Drive after installation.
 
-The five full starters are survey-based previews. **North Wales Forest Run** includes a short, steep section. The starter data and credits are under `sample-data/starter-roads` in the extracted package and `app/sample-data/starter-roads` in the source checkout. Look in the parent `sample-data` folder for the Gold Hill credits. See [preview test results](preview-0.2.md) for driving and validation status.
+The four full starters are survey-based previews. **North Wales Forest Run** includes a short, steep section. The starter data and credits are under `sample-data/starter-roads` in the extracted package and `app/sample-data/starter-roads` in the source checkout. Look in the parent `sample-data` folder for the Gold Hill credits. See [preview test results](preview-0.2.md) for driving and validation status.
 
 Custom LiDAR import is unavailable in this preview. Open saved LiDAR paintings through **Drafts**.
 

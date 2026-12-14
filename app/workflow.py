@@ -63,6 +63,21 @@ def spawn(identity,phase):
             env={**os.environ,'CONTOUR_DATA':str(owner)})
     return child.pid
 
+def _showcase_title(stage):
+    # Official titles can change between releases. Never rename saved drafts
+    # or substitute the official title on an independently identified copy.
+    from showcases import catalog
+    return next((r['title'] for r in catalog() if r['key'] == stage), None)
+
+
+def requires_rebuild(job):
+    from new_stage_cook import writers
+    if job.get('writers') != writers():
+        return True
+    title = _showcase_title(job['stage'])
+    return title is not None and (job.get('plan') or {}).get('title') != title
+
+
 def start(stage,draft_id,*,omit_from=None):
     draft=draft_get(stage,draft_id)
     from imported_track import is_imported
@@ -87,7 +102,8 @@ def start(stage,draft_id,*,omit_from=None):
                     or (previous['stage'],previous['draft_id'],previous['revision'])
                     != (stage,draft_id,draft['revision'])):
                 raise ValueError('This draft no longer matches the failed build. Build the current draft first.')
-        emit(identity,id=identity,stage=stage,build_workspace=str(owner),road_hash=road_hash,draft_id=draft_id,draft_name=draft['name'],
+        emit(identity,id=identity,stage=stage,build_workspace=str(owner),road_hash=road_hash,draft_id=draft_id,
+             draft_name=_showcase_title(stage) or draft['name'],
              revision=draft['revision'],painted=draft['painted'],removed=draft['removed'],
              omit_unplaceable=omit_from is not None,created_at=time.time(),status='queued',message='Saved draft queued for building.')
         try:spawn(identity,'build')
@@ -133,8 +149,7 @@ def install(identity,approval):
         if old['status']!='ready':raise ValueError('Build is not ready to install.')
         if not approval or approval!=old['plan']['plan_id']:raise ValueError('Approve the exact displayed installation plan.')
         if old['stage'].startswith('lidar-'):
-            from new_stage_cook import writers
-            if old.get('writers') != writers():
+            if requires_rebuild(old):
                 raise ValueError('Build this draft again with this version of Contour before installing.')
             style = old.get('ground_style')
             if style == 'greece-gravel-v1' or (style not in ('wales-fresh-v2', CONTINUOUS_STYLE)

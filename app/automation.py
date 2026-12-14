@@ -278,11 +278,10 @@ def dispatch(method,p=None):
         if method=='workflow.start':return workflow.start(p['stage'],p['draft_id'],omit_from=p.get('omit_from'))
         if method=='workflow.status':return workflow.status(p['id'])
         if method=='workflow.list':
-            from new_stage_cook import writers
             rows = workflow.listing(p.get('stage'), p.get('limit', 10))
             for job in rows:
                 if job['status']=='ready' and job['stage'].startswith('lidar-'):
-                    job['requires_rebuild'] = job.get('writers') != writers()
+                    job['requires_rebuild'] = workflow.requires_rebuild(job)
             return rows
         if method=='workflow.install':return workflow.install(p['id'],p['approval'])
         if method=='workflow.reveal':

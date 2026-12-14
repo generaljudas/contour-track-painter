@@ -1,7 +1,7 @@
 [
   {
     "id": "hafren",
-    "title": "Hafren Ridge 115% - Crowd and Dirt Lab",
+    "title": "El Habal – La Noria",
     "reverse": false,
     "distance_km": 6.0017002278162925,
     "road_sha256": "00aca50f68f76e786b049f58c9722b33c7befd4f83b01ae18feaece8060c7236",
@@ -41,7 +41,7 @@
   },
   {
     "id": "north-wales",
-    "title": "North Wales Forest Run - Ridge 125%",
+    "title": "Pánuco – Copala",
     "reverse": false,
     "distance_km": 13.34733456671959,
     "road_sha256": "d5e59637205261bb9c2f9667629995f624369020e0eb9d25a71022d2b249866e",
@@ -87,7 +87,7 @@
   },
   {
     "id": "north-wales-reverse",
-    "title": "North Wales Forest Run - Ridge 125%",
+    "title": "Copala – Pánuco",
     "reverse": true,
     "distance_km": 13.34733456671959,
     "road_sha256": "40d82969f6d09ea162dac78321167059bac938403e1631d938f77045375ddaa4",

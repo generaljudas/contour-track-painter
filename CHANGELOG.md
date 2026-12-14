@@ -2,7 +2,7 @@
 
 ## 0.3.0-beta.1 candidate
 
-- Drive three complete Welsh showcase stages from New Track. Each has separate timing, crowd arrangement, event props, replay coverage and a full-screen loading photo. Open an independent copy to paint.
+- Choose one of three desert stages in New Track. The stages take their names from Sinaloa. Drive El Habal – La Noria, Pánuco – Copala or Copala – Pánuco. Each has separate timing, crowd arrangement, event props, replay coverage and a full-screen loading photo. Open an independent copy to paint.
 - Edit the same draft in Plan and live 3D Driver view, with multiple selection, group transforms, duplicate, delete and undo.
 - Build continuous dirt shoulders and distant terrain with Desert Dunes Fill. Choose vegetation separately.
 - Generate native approach and timing positions for both start procedures, route-specific replays and optional animated stage dressing. The cook checks the final spectator layout against replay views.

@@ -10,7 +10,7 @@ Choose the Windows ZIP for your version. The candidate requires **Steam ACR buil
 
 ## Drive a showcase
 
-Go to **New Track → Showcase stages**. Pick **Hafren Ridge 115% – Crowd and Dirt Lab** (6.00 km) or **North Wales Forest Run – Ridge 125%** (13.35 km in either direction). Select **Build & Install**. Wait for the review, close ACR and approve the listed files. Choose the stage under **Local stages** in [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) for an offline run. Each direction is a separate stage.
+Go to **New Track → Showcase stages**. Start with **El Habal – La Noria** (6.00 km). For a longer stage, choose **Pánuco – Copala** or **Copala – Pánuco** (13.35 km). Select **Build & Install**. Wait for the review, close ACR and approve the listed files. Choose the stage under **Local stages** in [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) for an offline run. Each direction is a separate stage.
 
 [Showcase details, recovery and driving checklist](docs/beta.md) · [Project data and credits](app/sample-data/showcases/README.md)
 
@@ -43,7 +43,7 @@ On a full LiDAR route, choose **Greece Style Fill** under **Autofill** and click
 
 In the inspector, **360° background** defaults to **Desert Dunes Fill** on new LiDAR routes. Choose **No added background** to leave the survey as it is.
 
-**Build & Install** automatically blends the gravel into soil that continues onto the dunes, even on a bare route. New routes start at **5.5 m** per side, the setting used on [Hafren Ridge 115% – Crowd and Dirt Lab](docs/continuous-ground.md#hafren-ridge-crowd-and-dirt-lab). Older dune projects pick up the new surface on rebuild and keep their saved width. The driving width stays the same. Choose **Dense** for the crowd spacing used in that study. The layout adapts to your route.
+**Build & Install** automatically blends the gravel into soil that continues onto the dunes, even on a bare route. New routes start at **5.5 m** per side, the setting used on [the Hafren ground study](docs/continuous-ground.md#hafren-ridge-crowd-and-dirt-lab). Older dune projects pick up the new surface on rebuild and keep their saved width. The driving width stays the same. Choose **Dense** for the crowd spacing used in that study. The layout adapts to your route.
 
 Use **Save**, then **Build & Install** to view it in ACR. The background and Greece ground use resources from your own game installation. The distant scenery is visual-only and has no collision. The latest smoothing and performance on other routes still need driving checks.
 

@@ -51,7 +51,7 @@ def layout(identity):
 
 
 def placements(row, recipe):
-    # Forward and Reverse use the same physical forest. The Forward artist
+    # Forward and Reverse share a base painting. The Forward artist
     # removed, moved and added props. Retain the original brush order and IDs.
     base = _read(row['placements'])
     omitted = set(recipe.get('omit', []))

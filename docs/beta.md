@@ -1,6 +1,6 @@
 # Contour 0.3.0-beta.1
 
-Build local gravel stages in Assetto Corsa Rally, paint in Plan or 3D and drive offline. This candidate is awaiting driving assessment. The two images below are the supplied loading photographs.
+Drive three desert gravel stages offline in Assetto Corsa Rally or open a copy to paint in Plan or 3D. This candidate is awaiting driving assessment. The stage names pay tribute to Sinaloa, Mexico. The desert scenery follows roads surveyed in Wales. In ACR, find the stages under Wales.
 
 ## Get on the road
 
@@ -9,17 +9,17 @@ Build local gravel stages in Assetto Corsa Rally, paint in Plan or 3D and drive 
 3. Choose **New Track → Showcase stages**, select a direction and click **Build & Install**. No blank track or survey import is needed. Large stages can take several minutes. Leave Contour running. If you close the progress dialog, select the same showcase again to return to its current build.
 4. Check the destination and file list, close ACR and select **Install this draft**. Open [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) and choose **Local stages**, the exact direction and a car for local practice. You can also use the Wales menu in ACR. Keep custom stages offline.
 
-## Hafren Ridge 115% – Crowd and Dirt Lab
+## El Habal – La Noria
 
-![Hafren loading photograph](../app/sample-data/showcases/hafren.png)
+![El Habal – La Noria loading photograph](../app/sample-data/showcases/hafren.png)
 
-The 6.0017 km Forward run combines continuous dirt, widened shoulders and dense roadside groups. Its authored layout has 2,212 spectators, 40 escape reactions, 352 tape spans and 34 replay shots. Try this one first.
+The finish sits about 169 m above the start. The 6.00 km climb crests just over 5 km into the stage before dropping toward the finish. Its authored layout has 2,212 spectators, 40 escape reactions, 352 tape spans and 34 replay shots. Try this one first.
 
-## North Wales Forest Run – Ridge 125%
+## Pánuco – Copala and Copala – Pánuco
 
-![North Wales loading photograph](../app/sample-data/showcases/north-wales.png)
+![Pánuco – Copala loading photograph](../app/sample-data/showcases/north-wales.png)
 
-Both directions time 13.3473 km and share the forest. Forward has 4,843 spectators, 84 reactions, 736 tape spans and 81 shots. Reverse has 5,014 spectators, 84 reactions, 760 tape spans and 79 shots. The course has steep sections. Look for both names in the picker if you install both.
+Both directions cover 13.35 km of desert gravel. Forward reaches the high point about 8.7 km in. Reverse takes you there in the first 4.6 km. Look for **Pánuco – Copala (Forward)** and **Copala – Pánuco (Reverse)** in Quick Drive. Forward has 4,843 spectators, 84 reactions, 736 tape spans and 81 shots. Reverse has 5,014 spectators, 84 reactions, 760 tape spans and 79 shots. The course has steep sections.
 
 ## Edit a copy
 

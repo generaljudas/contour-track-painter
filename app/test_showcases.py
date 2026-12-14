@@ -17,8 +17,32 @@ class CollectionTests(unittest.TestCase):
     def test_collection_and_asset_search_use_separate_catalogs(self):
         import automation
         with patch.object(automation, 'catalog', return_value={'tree':{'name':'tree'}}):
-            self.assertEqual(len(automation.dispatch('showcase.list', {})), 3)
+            rows = automation.dispatch('showcase.list', {})
+            self.assertEqual([(r['title'], r['reverse']) for r in rows], [
+                ('El Habal – La Noria', False), ('Pánuco – Copala', False), ('Copala – Pánuco', True)])
             self.assertEqual(automation.dispatch('asset.search', {})['total'], 1)
+
+    def test_rename_rebuilds_only_stale_official_plans(self):
+        from contextlib import nullcontext
+        import automation
+        import workflow
+        from new_stage_cook import writers
+        row = showcases.catalog()[0]
+        job = dict(stage=row['key'], status='ready', writers=writers(),
+                   plan=dict(plan_id='accepted', title='Old working title'))
+        copy = dict(job, stage='lidar-123456789abc')
+        current = dict(job, plan=dict(job['plan'], title=row['title']))
+        with patch.object(workflow, 'listing', return_value=[job, copy, current]):
+            jobs = automation.dispatch('workflow.list', {})
+        self.assertEqual([j['requires_rebuild'] for j in jobs], [True, False, False])
+        self.assertEqual(workflow._showcase_title(job['stage']), row['title'])
+        self.assertIsNone(workflow._showcase_title(copy['stage']))
+        with (patch.object(workflow, 'locked', return_value=nullcontext()),
+              patch.object(workflow, 'status', return_value=job), patch.object(workflow, '_idle'),
+              patch.object(workflow, 'spawn') as spawn):
+            with self.assertRaisesRegex(ValueError, 'Build this draft again'):
+                workflow.install('job', 'accepted')
+            spawn.assert_not_called()
 
     def test_catalog_and_authored_layouts(self):
         rows = showcases.catalog()

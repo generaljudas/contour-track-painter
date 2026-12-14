@@ -38,7 +38,7 @@ def _dune_relief(xy):
 
 
 def _exterior(track, rim, edges, ridge):
-    # Both forest directions retain the original, untrimmed landscape frame.
+    # Both North Wales directions retain the original, untrimmed landscape frame.
     centre = (np.array([1343.4420799999998, 342.77707999999996]) if ridge else
               (rim[:, :2].min(axis=0)+rim[:, :2].max(axis=0))/2)
     radius = float(np.linalg.norm(rim[:, :2]-centre, axis=1).max()+6000)
