@@ -1,4 +1,4 @@
-"""Assemble a portable Windows tester preview from pinned, prepared inputs.
+"""Assemble a portable Windows beta from pinned, prepared inputs.
 
 Build-time Python/Git/SDK inputs are never required on a player's machine.
 No downloads, installers, game writes, user profiles or cooked tracks are used.
@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.2.0-preview.35'
+VERSION = '0.3.0-beta.1'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -56,12 +56,30 @@ def main():
     copy(ROOT/'LICENSE', output/'LICENSE')
     guides = output/'docs'
     tree(ROOT/'app/sample-data', output/'sample-data')
+    for row in json.loads((output/'sample-data/showcases/catalog.json').read_bytes()):
+        base = output/'sample-data/showcases'
+        if digest(base/(row['photo']+'.png')) != row['photo_sha256']:
+            raise ValueError('The showcase loading photograph changed.')
+        fields = ['survey', 'layout', 'placements']
+        if row['id'].startswith('north-wales'):
+            fields.append('hillside')
+        for field in fields:
+            spec = row[field]
+            names = ([spec['file']+'.'+str(i) for i in range(spec['parts'])]
+                     if 'parts' in spec else [spec['file']])
+            check = hashlib.sha256()
+            for name in names:
+                check.update((base/name).read_bytes())
+            if check.hexdigest() != spec['sha256']:
+                raise ValueError('Damaged showcase input: '+spec['file'])
     guides.mkdir()
     repo_docs = 'https://github.com/generaljudas/contour-track-painter/blob/main/docs/'
-    for name in ('getting-started.md', 'collaboration.md', 'preview-0.2.md', 'research-greece-fill.md',
-                 'licensing.md', 'starter-road-workflow.md', 'forest-autofill-drive-review.md', 'roadmap.md'):
+    for name in ('getting-started.md', 'beta.md', 'integration.md', 'driver-view.md', 'loading-screens.md', 'collaboration.md', 'preview-0.2.md', 'research-greece-fill.md',
+                 'licensing.md', 'starter-road-workflow.md', 'forest-autofill-drive-review.md', 'continuous-ground.md', 'roadmap.md'):
         guide = (ROOT/'docs'/name).read_text(encoding='utf-8')
         guide = guide.replace('../app/', '../')
+        guide = guide.replace('(architecture.md', '('+repo_docs+'architecture.md')
+        guide = guide.replace('(../CONTRIBUTING.md', '(https://github.com/generaljudas/contour-track-painter/blob/main/CONTRIBUTING.md')
         guide = guide.replace('(development.md', '('+repo_docs+'development.md')
         (guides/name).write_text(guide, encoding='utf-8')
     for name in ('README.md', 'AUTOMATION.md', 'LIDAR-ALPHA.md'):
@@ -132,11 +150,11 @@ def main():
     node_version = subprocess.check_output([str(node/'node.exe'), '--version'], text=True).strip()
     (output/'Open setup.cmd').write_bytes(b'@echo off\r\nstart "" "%~dp0Contour.exe" --setup\r\n')
     (output/'README.txt').write_text(
-        f'Contour {VERSION} - tester preview\n\n'
+        f'Contour {VERSION} - Windows beta\n\n'
         'Extract the complete folder and open Contour.exe. First-run setup finds your Steam ACR installation '
         'and asks where to keep projects and builds. Microsoft Edge WebView2 Runtime is required. '
         'Contour offers the official Microsoft download if it is missing.\n\n'
-        'Open New Track and choose one of four prepared gravel roads or the short Practice Area. '
+        'Open New Track, choose a showcase and select Build & Install. You can also open an editable copy, a prepared gravel road or the Practice Area. '
         'Paint, save, build and review the install plan '
         'with ACR closed. See docs/getting-started.md for the full walkthrough, controls and troubleshooting.\n\n'
         'To update, save your draft, close Contour and extract the new ZIP into a separate folder. Open the '

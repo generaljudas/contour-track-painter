@@ -2,8 +2,8 @@ const $=id=>document.getElementById(id);
 const sizes=n=>n<1e6?(n/1000).toFixed(1)+' KB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
 const active=j=>j&&['queued','building','installing'].includes(j.status);
 export class WorkflowUI {
- constructor({rpc,checkpoint,restore,openStage,current,note,guide}){
-  Object.assign(this,{rpc,checkpoint,restore,openStage,current,note,guide,pollToken:0,job:null});
+ constructor({rpc,checkpoint,restore,openStage,current,note,guide,showPlacement}){
+  Object.assign(this,{rpc,checkpoint,restore,openStage,current,note,guide,showPlacement,pollToken:0,job:null});
   $('saveDraft').onclick=()=>this.saveCurrent().catch(e=>this.fail(e));
   $('saveAs').onclick=()=>this.openSaveAs();
   $('drafts').onclick=()=>this.openDrafts();
@@ -13,8 +13,21 @@ export class WorkflowUI {
   $('draftName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();$('saveNamedDraft').click();}});
   $('build').onclick=()=>this.openBuild().catch(e=>this.fail(e));
   $('keepPainting').onclick=()=>$('buildDialog').close();
+  $('buildDialog').addEventListener('close',()=>{
+   if(!this.showcaseStage)return;
+   this.showcaseStage=null;
+   this.pollToken++;this.job=null;this.render();
+   const stage=this.current().doc?.stage;
+   if(stage)this.stageLoaded(stage).catch(e=>this.fail(e));
+  });
   $('workflowStatus').onclick=()=>this.openBuild().catch(e=>this.fail(e));
   $('runBuild').onclick=()=>this.startBuild().catch(e=>this.fail(e));
+  $('findBuildIssue').onclick=()=>{
+   const issue=this.currentPlacementIssue();
+   if(!issue)return;
+   $('buildDialog').close();this.showPlacement(issue);
+  };
+  $('buildWithoutIssues').onclick=()=>this.startBuild(this.job.id).catch(e=>this.fail(e));
   $('installBuild').onclick=()=>this.install().catch(e=>this.fail(e));
   $('reveal').onclick=()=>this.rpc('workflow.reveal',{id:this.job.id}).catch(e=>this.fail(e));
  }
@@ -58,7 +71,21 @@ export class WorkflowUI {
   if(!$('draftDialog').open)$('draftDialog').showModal();
   this.render();this.draftList().catch(e=>this.fail(e));
  }
+ async buildShowcase(draft){
+  // Keep the editor and its unsaved painting in memory, separate from this job.
+  const [last]=await this.rpc('workflow.list',{stage:draft.stage,limit:1});
+  const resume=last?.draft_id===draft.id&&last.revision===draft.revision&&
+   (active(last)||(last.status==='ready'&&!last.requires_rebuild&&last.writers));
+  this.job=resume?last:await this.rpc('workflow.start',{stage:draft.stage,draft_id:draft.id});
+  this.showcaseStage=draft.stage;
+  this.render();
+  $('buildDialog').showModal();
+  if(active(this.job))this.poll(this.job.id);
+ }
  async openBuild(){
+  if(this.showcaseStage&&this.job?.stage===this.showcaseStage){
+   $('buildDialog').showModal();return;
+  }
   const stage=this.current().doc?.stage;
   if(stage)await this.stageLoaded(stage);
   $('buildDialog').showModal();this.guide?.event('build-open');
@@ -87,12 +114,13 @@ export class WorkflowUI {
   try{const result=await this.checkpoint(null,draft);this.lastDraft=result.draft;this.rememberDraft();this.render();
    this.note('Saved '+result.draft.name+'. The previous version is in Deleted drafts.');this.guide?.event('saved');
    $('draftNotice').textContent='Current draft updated. Its previous version can be restored from Deleted drafts.';
-   await this.draftList();return result.draft;
+   if($('draftDialog').open)await this.draftList();
+   return result.draft;
   }finally{this.saving=false;this.render();}
  }
  async draftList(){
   const key=this.current().doc?.stage;if(!key)return;
-  const stages=await this.rpc('stage.list',{});
+  const stages=await this.rpc('stage.list',{editor:true});
   const [lists,deleted]=await Promise.all([Promise.all(stages.map(s=>this.rpc('draft.list',{stage:s.id,limit:200}).then(rows=>rows.map(row=>({...row,route:s.name}))))),this.rpc('draft.trashed',{stage:key})]);if(key!==this.current().doc?.stage)return;
   const rows=lists.flat().sort((a,b)=>b.created_at.localeCompare(a.created_at));
   const frag=document.createDocumentFragment();
@@ -138,14 +166,22 @@ export class WorkflowUI {
   }
   this.job=jobs[0]||null;this.render();if(active(this.job))this.poll(this.job.id);
  }
- async startBuild(){
+ currentPlacementIssue(){
+  const {doc,revision}=this.current(),job=this.job;
+  return job?.status==='error'&&job.stage===doc?.stage&&job.revision===revision
+   &&job.draft_id===this.editingDraft()?.id?job.placement_issue:null;
+ }
+ async startBuild(omitFrom=null){
   if(this.startingBuild||this.saving)return;
   const state=this.current(),saved=this.editingDraft();
+  if(omitFrom&&(!saved||state.pending||!this.currentPlacementIssue()?.can_omit))return;
   if(!saved){this.openSaveAs({build:true});return;}
-  this.startingBuild=true;$('runBuild').disabled=true;
+  this.startingBuild=true;this.render();
   try{
    const draft=state.pending?await this.updateDraft():saved;
-   this.job=await this.rpc('workflow.start',{stage:draft.stage,draft_id:draft.id});
+   const params={stage:draft.stage,draft_id:draft.id};
+   if(omitFrom)params.omit_from=omitFrom;
+   this.job=await this.rpc('workflow.start',params);
    this.render();this.poll(this.job.id);
   }finally{this.startingBuild=false;this.render();}
  }
@@ -171,7 +207,11 @@ export class WorkflowUI {
  }
  render(){
   const {doc,name,revision,pending}=this.current(),job=this.job,busy=active(job);
-  $('buildDialog').dataset.busy=String(!!busy);
+  const showing=!!this.showcaseStage&&job?.stage===this.showcaseStage;
+  $('keepPainting').textContent=showing?'Close':'Keep painting';
+  const issue=this.currentPlacementIssue(), blocked=!!issue&&!pending;
+  $('buildDialog').dataset.busy=String(!!busy||!!this.startingBuild);
+  $('buildDialog').dataset.error=String(job?.status==='error'&&!this.startingBuild);
   $('workflowStatus').dataset.busy=String(!!busy);
   const currentDraft=!pending&&this.lastDraft?.stage===doc?.stage&&this.lastDraft?.revision===revision?this.lastDraft:null;
   const editingDraft=this.editingDraft();
@@ -184,23 +224,55 @@ export class WorkflowUI {
   $('updateDraft').disabled=!!this.saving;
   for(const id of ['saveDraft','saveAs','saveAsDraft','saveNamedDraft'])$(id).disabled=!!this.saving||!doc;
   $('saveDraft').title=editingDraft?'Update “'+editingDraft.name+'” (Ctrl+S)':'Name your first draft (Ctrl+S)';
-  const previousGround=doc?.stage.startsWith('lidar-')&&job&&['ready','installed'].includes(job.status)&&!job.incremental_paint&&!['wales-fresh-v2','greece-gravel-v1'].includes(job.ground_style);
-  const matches=!!job&&!previousGround&&!pending&&!!revision&&job.revision===revision;
+  const previousGround=doc?.stage.startsWith('lidar-')&&job&&['ready','installed'].includes(job.status)&&
+   (job.ground_style==='greece-gravel-v1'||(!job.incremental_paint&&!['wales-fresh-v2','continuous-dirt-v1'].includes(job.ground_style)));
+  const matches=!!job&&!previousGround&&!job.requires_rebuild&&(showing||(!pending&&!!revision&&job.revision===revision));
   $('buildInfo').textContent=doc?(editingDraft?'Current draft: '+editingDraft.name+(pending?' · Unsaved changes':''):'Current painting: unnamed draft · Save As will name it before building.') :'';
   $('runBuild').disabled=!!busy||!!this.startingBuild||!!this.saving||!doc||(!doc.stage.startsWith('lidar-')&&!doc.added.length&&!doc.removed.length&&!doc.far_away&&doc.road_texture_width_m==null);
+  $('runBuild').hidden=blocked||showing;
+  $('findBuildIssue').hidden=!issue||!!this.startingBuild;
+  $('buildWithoutIssues').hidden=!blocked||!issue?.can_omit;
+  $('buildWithoutIssues').disabled=!!this.startingBuild||!!this.saving;
+  $('buildAlternativeNote').hidden=$('buildWithoutIssues').hidden||!!this.startingBuild;
   $('runBuild').textContent=currentDraft?'Build current draft':editingDraft?'Save & build current draft':'Name draft & build';
   $('buildHeadline').textContent=job?.status==='installed'?(matches?'Current painting is installed':'Earlier draft installed'):job?.status==='ready'?(matches?'Current draft ready to install':'Earlier draft ready to install'):({queued:'Getting ready',building:'Building your track',installing:'Installing your track',error:'Build needs attention'})[job?.status]||'Ready to build';
   $('buildLog').textContent=job?.status==='ready'?(matches?'The current painting is built and ready to install.':'The built draft below differs from the current painting. Build the current draft to install it.'):job?.status==='installed'?(matches?'The installed painting matches your current saved draft.':'The installed draft below differs from your current painting. Build the current draft to install it.'):job?.status==='error'?(job.message||'The build could not be completed.'):busy?(job.message||'Please wait…'):'Save your painting and build a driveable track.';
   if(job?.status==='ready'&&job.scenery_audited){
    $('buildLog').textContent=job.baseline_native.toLocaleString()+' original scenery objects converted to shared meshes.';
   }
+  if(this.startingBuild&&!busy){
+   $('buildHeadline').textContent='Starting build';
+   $('buildLog').textContent=pending?'Saving your changes before building…':'Opening the saved draft…';
+  }
   $('workflowStatus').hidden=!job;
   $('workflowStatus').textContent=job?({ready:matches?'Current draft ready':'Earlier build ready',installed:matches?'Current painting installed':'Earlier draft installed',error:'Build needs attention',installing:'Installing draft…',building:'Building saved draft…',queued:'Build queued…'}[job.status]||job.status):'';
+  if(showing){
+   if(job.status==='ready')$('buildHeadline').textContent='Showcase ready to install';
+   $('buildInfo').textContent='Showcase · '+job.draft_name;
+   if(job.status==='ready')$('buildLog').textContent='Review the files below and close ACR before installing.';
+   if(job.status==='installed'){
+    $('buildHeadline').textContent='Showcase installed';
+    $('buildLog').textContent='Open Quick Drive and choose Local stages → '+job.draft_name+(job.plan.reverse?' (Reverse)':' (Forward)')+'.';
+   }
+  }
   $('installReview').hidden=!job?.plan;
   if(!job?.plan)return;
   const plan=job.plan;
   $('builtDraft').textContent=job.draft_name;
-  $('buildSummary').textContent=job.painted.toLocaleString()+' painted items  ·  '+sizes(job.bytes);
+  const omitted=job.omitted_placements||0;
+  $('buildSummary').textContent=(job.painted-omitted).toLocaleString()+' painted items  ·  '+sizes(job.bytes)
+   +(omitted?'  ·  '+omitted.toLocaleString()+' skipped in this build':'')
+   +(plan.loading_photo?.action==='set'?'  ·  Loading photo '+plan.loading_photo.name:'')
+   +(plan.loading_photo?.action==='clear'?'  ·  Removes loading photo':'');
+  const dressing=job.stage_dressing;
+  if(dressing?.settings){
+   const counts=[[dressing.people,'spectators'],[dressing.escapes,'reactions'],[dressing.tapes,'tape spans'],
+    [dressing.added_marshals,'extra marshals'],[dressing.signs,'signs']];
+   const details=counts.filter(([n])=>n).map(([n,label])=>n.toLocaleString()+' '+label);
+   $('buildSummary').textContent+=' · '+(details.join(' · ')||'No suitable space for stage dressing');
+   const skipped=Object.values(dressing.skipped||{}).reduce((sum,n)=>sum+n,0);
+   if(skipped&&details.length)$('buildSummary').textContent+=' · '+skipped+' sites skipped for clearance';
+  }
   $('installDestination').textContent='Track files: '+(plan.physical_destination||plan.destination)+'\nGame folder: '+plan.destination;
   const frag=document.createDocumentFragment();
   for(const [action,files] of Object.entries(plan.actions))for(const [file,record] of Object.entries(files)){
@@ -208,13 +280,19 @@ export class WorkflowUI {
   }
   $('installFiles').replaceChildren(frag);
   $('installConsent').textContent=job.status==='installed'?(matches?'This installed build matches your current saved painting.':'This is an earlier installed build. Your current painting is unchanged.'):'Close ACR first. Installing applies the built draft shown above; the previous build is kept for rollback.';
-  if(doc?.stage.startsWith('lidar-')&&job.status!=='installed')$('installConsent').textContent='Close ACR first. '+(plan.menu_tables_changed?'This registers your track in the Wales menu and preserves the other stages.':'This updates your painting and reuses the installed road data.')+' The install can be rolled back.';
-  $('installPlan').textContent='Plan '+plan.plan_id+' · '+(plan.menu_tables_changed?plan.menu_tables_changed+' menu tables update to register this track.':'No menu tables change.')+' Clicking Install approves the file changes listed above.';
+  if(doc?.stage.startsWith('lidar-')&&job.status!=='installed')$('installConsent').textContent='Close ACR first. This applies the stage and menu changes in this build. The install can be rolled back.';
+  if(showing&&job.status==='installed')$('installConsent').textContent='Your editor draft is unchanged.';
+  if(omitted)$('installConsent').textContent+=' Skipped items are still in your saved draft.';
+  $('installPlan').textContent='Plan '+plan.plan_id+' · '+(plan.menu_tables_changed?plan.menu_tables_changed+' menu tables update.':'No menu tables change.')+' Clicking Install approves the file changes listed above.';
   if(previousGround){
-   $('buildHeadline').textContent='Build this draft with Wales ground';
-   $('buildLog').textContent='The earlier build used a previous ground recipe.';
+   $('buildHeadline').textContent='Rebuild to update the ground';
+   $('buildLog').textContent='Build the saved draft again to apply the new ground materials. Your scenery and road width stay the same.';
+  }
+  if(job.requires_rebuild){
+   $('buildHeadline').textContent='Rebuild this draft';
+   $('buildLog').textContent='This build used an earlier version of Contour. Build the saved draft again before installing.';
   }
   $('installError').hidden=!job.install_error;$('installError').textContent=job.install_error||'';
-  $('installBuild').disabled=previousGround||job.status!=='ready';$('installBuild').textContent=job.status==='installed'?'Installed':Object.keys(plan.actions.remove).some(name=>name.includes('ContourPaintLidar'))?'Update installed stage':'Install this draft';
+  $('installBuild').disabled=previousGround||!!job.requires_rebuild||job.status!=='ready';$('installBuild').textContent=job.status==='installed'?'Installed':Object.keys(plan.actions.remove).some(name=>name.includes('ContourPaintLidar'))?'Update installed stage':'Install this draft';
  }
 }

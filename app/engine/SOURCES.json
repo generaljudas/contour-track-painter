@@ -144,7 +144,7 @@
     },
     "host.py": {
       "original_sha256": "93bb2ea7dbab70356bf42b42943c55eeb6a6800ce8dd7c5fc171192828c2c4ed",
-      "sha256": "e4e90d62c8acc96128c24cb7509d85775fca346f42f2bb2d3b73a87506396868"
+      "sha256": "e6ff6832914118826d1a301e85e6c1c3b1ebb31a027f2d12a115701da3b056f9"
     },
     "lidar_audit.py": {
       "original_sha256": "d66f68309dc011f5373b86d8bd0b3f0cfd355a40184c57a3d2208a4d1fc7efa6",

@@ -54,7 +54,7 @@ export class FirstTrackGuide{
   if(target&&(!dialogs.length||parent.contains(target)))target.classList.add('guide-target');
  }
  render(){
-  const step=steps[this.step];$('guideProgress').textContent='FIRST TRACK � '+(this.step+1)+' / '+steps.length;
+  const step=steps[this.step];$('guideProgress').textContent='FIRST TRACK \u00b7 '+(this.step+1)+' / '+steps.length;
   $('guideTitle').textContent=step.title;$('guideText').textContent=step.text;
   $('guideExtra').textContent=step.extra||'';$('guideExtra').hidden=!step.extra;
   $('guideBack').disabled=this.step===0;$('guideNext').textContent=this.step===steps.length-1?'Finish guide':'Next';
@@ -66,7 +66,10 @@ export function installToolTips(){
  const tip=$('toolTip');let timer,active,point;
  const descriptions={paint:'Paint (B): drag to place the selected asset beside the road.',dropper:'Dropper (I): click visible scenery to select its asset.',erase:'Erase (E): drag to remove scenery using the selected erase scope.'};
  function targetFor(node){return node?.closest?.('[data-tool="paint"], [data-tool="dropper"], [data-tool="erase"], #assetList .card');}
- function description(el){return el.dataset.tool?descriptions[el.dataset.tool]:'Select an asset: click to choose what the brush will place.';}
+ function description(el){
+  if(el.dataset.tool==='erase' && $('viewport')?.classList?.contains('live'))return 'Erase (X) · Drag over the ground to remove scenery.';
+  return el.dataset.tool?descriptions[el.dataset.tool]:'Select an asset: click to choose what the brush will place.';
+ }
  function position(){if(!point)return;const x=Math.min(point.x+16,window.innerWidth-tip.offsetWidth-8),y=Math.min(point.y+20,window.innerHeight-tip.offsetHeight-8);tip.style.left=Math.max(8,x)+'px';tip.style.top=Math.max(8,y)+'px';}
  function hide(){clearTimeout(timer);timer=null;if(active)active.removeAttribute('aria-describedby');active=null;tip.hidden=true;}
  function arm(el,x,y){hide();active=el;point={x,y};timer=setTimeout(()=>{if(!active)return;tip.textContent=description(active);tip.hidden=false;active.setAttribute('aria-describedby','toolTip');position();},900);}

@@ -60,6 +60,11 @@ def _menu_paths():
 
 def _verify_provider(g, mods, provider, owner):
     mode = provider.get('source_mode', 'managed_menu')
+    if mode == 'loading_table':
+        from loading_screens import table_source
+        if table_source(g, mods)[2] != provider:
+            raise ValueError('The loading-screen table changed. Build again before installing.')
+        return
     if mode == 'stock':
         raw = g.read(provider['path'])
     elif mode == 'managed_menu':
@@ -72,7 +77,8 @@ def _verify_provider(g, mods, provider, owner):
         if not re.fullmatch(r'pakchunk99-ContourMenuLidar[0-9a-f]{12}_\d+_P\.utoc',name) or name in owner['files']:
             raise ValueError('External menu source changed ownership.')
         archive = _container(mods/name)
-        if set(archive.files) != _menu_paths():
+        from new_stage_menu import menu_inventory
+        if not menu_inventory(archive.files, _menu_paths()):
             raise ValueError('External Contour menu no longer contains only registration tables.')
         raw = archive.read(provider['path'])
     else:
@@ -82,13 +88,22 @@ def _verify_provider(g, mods, provider, owner):
 
 
 def _external_menu_files(mods, providers, owner):
+    from new_stage_menu import menu_inventory
+    from loading_screens import LEGACY_OVERLAY, TABLE, legacy_inventory
     records = {}
-    for candidate in mods.glob('pakchunk99-ContourMenuLidar*_P.utoc'):
+    candidates = list(mods.glob('pakchunk99-ContourMenuLidar*_P.utoc'))
+    if any(provider['path'] == TABLE for provider in providers):
+        candidates.extend(mods.glob('pakchunk99-ContourLoadingScreens*_P.utoc'))
+    for candidate in candidates:
         if candidate.name in owner['files']:
             continue
-        if not re.fullmatch(r'pakchunk99-ContourMenuLidar[0-9a-f]{12}_\d+_P\.utoc',candidate.name):
+        if re.fullmatch(r'pakchunk99-ContourMenuLidar[0-9a-f]{12}_\d+_P\.utoc', candidate.name):
+            valid = menu_inventory(_container(candidate).files, _menu_paths())
+        elif re.fullmatch(LEGACY_OVERLAY, candidate.name):
+            valid = legacy_inventory(_container(candidate).files)
+        else:
             continue
-        if set(_container(candidate).files) != _menu_paths():
+        if not valid:
             raise ValueError('External Contour menu contains unexpected packages: '+candidate.name)
         stem = candidate.stem
         for ext in EXTENSIONS:
@@ -132,8 +147,10 @@ def _audit(source, audit):
             if hashlib.sha256(archive.read(path)).hexdigest() != expected_chunks[path]:
                 raise ValueError('Built package changed: '+path)
         chunks[stem] = expected_chunks
-        if role == 'menu' and set(expected_chunks) != _menu_paths():
-            raise ValueError('The menu container must contain only the four registration tables.')
+        if role == 'menu':
+            from new_stage_menu import menu_inventory
+            if not menu_inventory(expected_chunks, _menu_paths()):
+                raise ValueError('The menu container must contain only registration and loading tables.')
     return records, chunks
 
 
@@ -204,7 +221,7 @@ def _incremental_parent(audit, owner, mods, metadata, workspace=None, *, snapsho
 def _incremental_ground_unchanged(before, after, *, changes=None):
     """Compare reusable world and scenery against the frozen parent."""
     fields = ('stage', 'level', 'revision', 'ground_style', 'horizon',
-              'road_appearance', 'terrain_faces', 'test_window',
+              'road_appearance', 'terrain_faces', 'test_window', 'stage_dressing',
               'timing_gates_m', 'sector_stations_m', 'native_world')
     if any(before.get(k) != after.get(k) for k in fields):
         raise ValueError('An incremental build changed road or ground settings.')
@@ -347,7 +364,7 @@ def prepare(folder):
             require_file(backup/name, rec)
     plan = {
         'kind':'contour-lidar-stage/1', 'build':g.build, 'stage':audit['stage'],
-        'level':audit['level'], 'title':audit.get('title'), 'destination':str(mods), 'physical_destination':str(mods.resolve()),
+        'level':audit['level'], 'title':audit.get('title'), 'reverse':audit.get('reverse', False), 'destination':str(mods), 'physical_destination':str(mods.resolve()),
         'source':str(source), 'backup':str(backup), 'actions':{'remove':outgoing,'install':incoming},
         'retain':retain, 'project_revision':audit['revision'],
         'painting_revision':audit.get('project_sha256',fingerprint(snapshot)),
@@ -361,6 +378,10 @@ def prepare(folder):
         'retained_verification':'Managed ownership receipt and sizes; incoming, outgoing, reused terrain and rollback use SHA-256.'
     }
     gates = audit.get('timing_gates_m')
+    if audit.get('omitted_placement_ids'):
+        plan['omitted_placements'] = len(audit['omitted_placement_ids'])
+    if audit.get('loading_photo'):
+        plan['loading_photo'] = audit['loading_photo']
     if (isinstance(gates, list) and len(gates) == 4
             and all(type(gate) in (int, float) and math.isfinite(gate) for gate in gates)
             and all(start < end for start, end in zip(gates, gates[1:]))):
@@ -479,7 +500,7 @@ def _descriptor(plan):
         return None
     provider = menu[0]
     stage = dict(id=plan['level']+'FullForward', world=plan['level'],
-                 name=plan['title']+' (Forward)', region='Local stages')
+                 name=plan['title']+(' (Reverse)' if plan.get('reverse') else ' (Forward)'), region='Local stages')
     if 'length_km' in plan:
         stage['length_km'] = plan['length_km']
     return dict(schema=1, build=plan['build'], provider=provider,
@@ -564,6 +585,13 @@ def restore(file, approval):
     plan, source, g, mods = _approved(file, approval)
     with management.management_lock():
         closed()
+        if any(provider.get('source_mode') == 'loading_table' for provider in plan['providers']):
+            # Another workspace's newer shared table can still point to this
+            # build's photo. Keep the rollback ordered across workspaces.
+            from loading_screens import table_source
+            table_source(g, mods)
+            if _external_menu_files(mods, plan['providers'], read(RECEIPT)) != plan.get('external_menu_files', {}):
+                raise ValueError('Another workspace changed the menu. Restore newer changes first.')
         before = plan.get('previous_metadata')
         if before is None:
             before = _legacy_metadata(plan, source)

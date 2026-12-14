@@ -16,6 +16,21 @@ AUTHOR_WORKSPACE = None  # Set only in a worker launched for another workspace.
 
 ACTIVE={'queued','building','installing'}
 
+def _configure_stage_cook(draft, directory):
+    from project import track
+    route=track(draft['stage'])
+    from showcases import identify
+    if identify(route) or 'event_timing_start_m' not in route.road:
+        return False
+    try:
+        from local_stage_cook import configure
+    except ModuleNotFoundError as exc:
+        if exc.name!='local_stage_cook':
+            raise
+        return False
+    configure(route,draft,directory)
+    return True
+
 def job_path(identity):
     if not isinstance(identity,str) or not re.fullmatch('[0-9a-f]{32}',identity):raise ValueError('Invalid workflow ID.')
     return (AUTHOR_WORKSPACE or DATA)/'workflows'/(identity+'.json')
@@ -48,7 +63,7 @@ def spawn(identity,phase):
             env={**os.environ,'CONTOUR_DATA':str(owner)})
     return child.pid
 
-def start(stage,draft_id):
+def start(stage,draft_id,*,omit_from=None):
     draft=draft_get(stage,draft_id)
     from imported_track import is_imported
     if not is_imported(stage) and not draft['project']['added'] and not draft['project']['removed'] and not draft['project'].get('far_away') and draft['project'].get('road_texture_width_m') is None:raise ValueError('Paint an edit or change road appearance before building.')
@@ -65,9 +80,16 @@ def start(stage,draft_id):
                 raise ValueError('The installed stage ownership record needs repair.')
     with locked('__workflows__'):
         _idle();draft=draft_get(stage,draft_id);identity=uuid.uuid4().hex
+        if omit_from is not None:
+            previous=status(omit_from)
+            if (not is_imported(stage) or previous['status']!='error'
+                    or not (previous.get('placement_issue') or {}).get('can_omit')
+                    or (previous['stage'],previous['draft_id'],previous['revision'])
+                    != (stage,draft_id,draft['revision'])):
+                raise ValueError('This draft no longer matches the failed build. Build the current draft first.')
         emit(identity,id=identity,stage=stage,build_workspace=str(owner),road_hash=road_hash,draft_id=draft_id,draft_name=draft['name'],
              revision=draft['revision'],painted=draft['painted'],removed=draft['removed'],
-             created_at=time.time(),status='queued',message='Saved draft queued for building.')
+             omit_unplaceable=omit_from is not None,created_at=time.time(),status='queued',message='Saved draft queued for building.')
         try:spawn(identity,'build')
         except Exception as exc:emit(identity,status='error',message=str(exc));raise
     return status(identity)
@@ -104,14 +126,20 @@ def _incremental_ground_ready(record, approval):
 
 
 def install(identity,approval):
+    from continuous_ground import STYLE as CONTINUOUS_STYLE
     old=status(identity)
     with locked('__workflows__'):
         old=status(identity);_idle()
         if old['status']!='ready':raise ValueError('Build is not ready to install.')
         if not approval or approval!=old['plan']['plan_id']:raise ValueError('Approve the exact displayed installation plan.')
-        if (old['stage'].startswith('lidar-') and old.get('ground_style') not in ('wales-fresh-v2', 'greece-gravel-v1')
-                and not _incremental_ground_ready(old,approval)):
-            raise ValueError('Build this draft again to include the Wales ground update.')
+        if old['stage'].startswith('lidar-'):
+            from new_stage_cook import writers
+            if old.get('writers') != writers():
+                raise ValueError('Build this draft again with this version of Contour before installing.')
+            style = old.get('ground_style')
+            if style == 'greece-gravel-v1' or (style not in ('wales-fresh-v2', CONTINUOUS_STYLE)
+                    and not _incremental_ground_ready(old,approval)):
+                raise ValueError('Build this draft again to use the updated ground materials.')
         emit(identity,status='installing',approval=approval,message='Verifying and installing the approved build.',install_error=None)
         try:spawn(identity,'install')
         except Exception as exc:emit(identity,status='ready',install_error=str(exc),message='Installation did not start. Your draft and build are safe.');raise
@@ -120,6 +148,7 @@ def install(identity,approval):
 def worker(identity,phase):
     record=status(identity)
     if phase=='build':
+        from project import PlacementError
         parent=DATA/'builds';parent.mkdir(parents=True,exist_ok=True)
         tmp=parent/('.working-'+identity);dest=parent/(record['stage']+'-'+identity)
         try:
@@ -134,14 +163,19 @@ def worker(identity,phase):
             if draft['revision']!=record['revision']:raise ValueError('The queued draft changed before the build. Start a new build from its current version.')
             emit(identity,status='building',message='Building the saved draft. You can keep painting.')
             from build_modes import build
-            audit=build(draft['project'],tmp,lambda message:emit(identity,message=message),draft_name=record['draft_name'])
+            doc=draft['project']
+            audit=build(draft['project'],tmp,lambda message:emit(identity,message=message),draft_name=record['draft_name'],
+                        omit_unplaceable=record.get('omit_unplaceable',False),custom_timing=_configure_stage_cook(doc,tmp))
             (tmp/'audit.json').write_bytes(packed(audit));(tmp/'project.trackpaint.json').write_bytes(packed(draft['project']))
             tmp.rename(dest)
             emit(identity,folder=str(dest),message='Verifying the installation plan.')
             from install_plan import prepare
             plan=prepare(dest)
             emit(identity,status='ready',plan=plan,bytes=sum(r['bytes'] for r in plan['actions']['install'].values()),
+                 omitted_placements=len(audit.get('omitted_placement_ids',[])),
+                 writers=audit.get('writers'),
                  ground_style=(audit.get('ground_style') or {}).get('style'),
+                 stage_dressing={k:v for k,v in (audit.get('stage_dressing') or {}).items() if k != 'cells'},
                  incremental_paint=bool(audit.get('incremental_edit') or audit.get('incremental_deletion')),
                  representation=audit.get('representation','baked'),
                  baseline_native=audit.get('baseline_native_instances',0),
@@ -150,7 +184,8 @@ def worker(identity,phase):
                  message='Build verified. Review the files below, close ACR, then install.')
         except Exception as exc:
             import traceback;traceback.print_exc()
-            emit(identity,status='error',message=str(exc) or type(exc).__name__)
+            emit(identity,status='error',message=str(exc) or type(exc).__name__,
+                 placement_issue=exc.issue if isinstance(exc,PlacementError) else None)
         finally:
             if tmp.is_dir() and tmp.resolve().parent==parent.resolve() and tmp.name=='.working-'+identity:shutil.rmtree(tmp)
     else:

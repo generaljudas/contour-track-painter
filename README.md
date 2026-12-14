@@ -2,31 +2,28 @@
 
 # Contour Track Painter
 
-**Hafren Ridge – Greece Soft Fill 115%.** Try the widened stage with the 360° dune fill, Wales start and finish gantries, and rally control signs. Open the shared draft in Contour, save it and use **Build & Install** with ACR closed. [Download the Hafren project](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.35/Hafren-Ridge-Greece-Soft-Fill-115.zip)
+Build and drive gravel rally stages in **Assetto Corsa Rally** on Windows. Start with a finished showcase, paint a surveyed Welsh road or try the short Gold Hill practice area. Contour reads your own game installation and builds an offline stage locally.
 
-**Paint a gravel rally stage on a real surveyed road.** Start with one of four prepared Welsh LiDAR routes or the short Gold Hill Practice Area, then drive your stage in Assetto Corsa Rally (ACR). This preview builds gravel stages only. Paved surfaces are currently unsupported.
+**0.3.0-beta.1 candidate** · [Windows releases and checksums](https://github.com/generaljudas/contour-track-painter/releases) · [Setup and updates](docs/getting-started.md) · [Beta guide](docs/beta.md)
 
-**In a future release, you'll be able to paint ANY LiDAR track.** Bring your own survey, choose a road and paint it in the desktop editor. [LiDAR roadmap](docs/roadmap.md#future-goal-full-lidar-file-support)
+Choose the Windows ZIP for your version. The candidate requires **Steam ACR build 26756580**, Windows x64, .NET Framework 4.8 and WebView2. Extract the whole folder, open **Contour.exe**, confirm the game folder and choose a separate workspace on a drive with plenty of free space. When upgrading, save and close the earlier app first and keep that workspace. The [earlier preview](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.35) has a different feature set.
 
-**Public Windows preview 0.2.0-preview.35.** Download the portable app, extract the entire ZIP and open **Contour.exe**. You need your own Steam copy of ACR. [Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.2.0-preview.35/Contour-0.2.0-preview.35-windows.zip) � [Release notes and SHA-256](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.2.0-preview.35)
+## Drive a showcase
 
-First-run setup finds your Steam installation and asks where to keep projects and builds. Contour offers Microsoft's download if the required WebView2 Runtime is missing. [Setup and first track](docs/getting-started.md)
+Go to **New Track → Showcase stages**. Pick **Hafren Ridge 115% – Crowd and Dirt Lab** (6.00 km) or **North Wales Forest Run – Ridge 125%** (13.35 km in either direction). Select **Build & Install**. Wait for the review, close ACR and approve the listed files. Choose the stage under **Local stages** in [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) for an offline run. Each direction is a separate stage.
 
-Already using Contour? Save and close it, extract the new ZIP into a separate folder, and open it with your existing workspace to keep your projects and drafts. [Update instructions](docs/getting-started.md#update-from-a-previous-preview)
+[Showcase details, recovery and driving checklist](docs/beta.md) · [Project data and credits](app/sample-data/showcases/README.md)
 
-Preview 29 fixes dark rendering for seven tested grass assets, aligns three wide grass variants with the local ground slope, and adds tested/untested and fine-detail asset filters. Existing drafts are preserved; rebuild and install a stage to apply these changes. [Preview validation and limits](docs/preview-0.2.md)
+## Make your own track
 
-Preview 31 builds the Greece-style ground, pebble materials and distant terrain used for the Hafren research stage directly from the shared painting. The latest distant-terrain treatment still needs an in-game assessment. Large projects can require substantial memory and time; no universal capacity is guaranteed. [Greece fill research](docs/research-greece-fill.md)
-
-## Your first track
-
-1. Open **New Track** and choose a starter under **Ready-to-paint rally tracks**. The road is already marked. Choose **Testing Area** to open the short Practice Area.
-2. Pick an asset in the library and paint scenery or terrain materials in **Plan**. Use WASD, pan and zoom to move along the road. **Driver view** gives a road-level schematic.
-3. **Save** or Ctrl+S updates the named **Current draft**. **Save As.** or Ctrl+Shift+S creates another. **Drafts** lists saved paintings across your routes; choose one to open it directly.
-4. Open **Build & Install**, build your saved draft, review the files and install with ACR closed. Install again after building another revision to update that route's stage.
-5. Drive in local Free Practice through ACR's Wales menu, or select the installed stage and a car in the separate Quick Drive app. [ACR Quick Drive](https://github.com/generaljudas/acr-quick-drive)
+1. Choose **Open editable copy** for a showcase, **Open starter track** for a bare road, or **Testing Area** for a short practice project. An editable copy gets its own installation.
+2. Paint in **Plan** and fly through your work in [Driver view](docs/driver-view.md). Both views edit the same painting and share undo history.
+3. **Save** or Ctrl+S updates the current named draft. **Save As** creates another draft on the same route. Save manually before closing.
+4. Use **Build & Install** to build the saved revision. Inspect the file list, close ACR and install. A later installation on that route updates its existing stage.
 
 Quick Drive is optional. Its **Installed stages...** manager can uninstall and restore eligible LiDAR stages when a compatible Contour stage-management service is registered. [Setup, controls and troubleshooting](docs/getting-started.md)
+
+Use **Loading photo** in the inspector to choose a picture for a LiDAR draft. Save the draft, then build and install it to see the picture when the local stage loads in ACR. [Loading photo guide](docs/loading-screens.md)
 
 ## Paint together
 
@@ -34,13 +31,19 @@ Contributors start from one shared LiDAR track and export separate `.contour.jso
 
 This is file-based collaboration. Live editing, multiplayer and online leaderboards are future work.
 
+## Stage dressing
+
+In this development build, new full LiDAR routes start on **Automatic**. Save your draft and use **Build & Install**. Contour fits spectators, crowd sounds, reactions, rally tape, extra marshals and distance signs where there is room. You can change the density or turn it off. For an existing draft, choose **Stage dressing → Automatic** once and save. [Stage dressing options](docs/getting-started.md#stage-dressing)
+
 ## Autofill
 
-On a full LiDAR route, choose **Greece Style Fill** under **Autofill** and click **Apply fill**. The fill uses the Hafren research recipe to paint foliage across the surveyed ground and select **Desert Dunes Fill**. You can adjust the result with the normal painting tools. Save your draft before building. [Hafren survey, placement and softening method](docs/research-greece-fill.md)
+On a full LiDAR route, choose **Greece Style Fill** under **Autofill** and click **Apply fill**. This paints editable foliage across the survey. Your background and road texture width stay as you set them. Save your draft before building. [Hafren survey, placement and softening method](docs/research-greece-fill.md)
 
-## 360� backgrounds
+## 360° backgrounds
 
-The inspector's **360° background** offers **Desert Dunes Fill** and **No added background**. Contour joins the landscape to the surveyed terrain. Existing 360° selections use the upgraded fill on the next build.
+In the inspector, **360° background** defaults to **Desert Dunes Fill** on new LiDAR routes. Choose **No added background** to leave the survey as it is.
+
+**Build & Install** automatically blends the gravel into soil that continues onto the dunes, even on a bare route. New routes start at **5.5 m** per side, the setting used on [Hafren Ridge 115% – Crowd and Dirt Lab](docs/continuous-ground.md#hafren-ridge-crowd-and-dirt-lab). Older dune projects pick up the new surface on rebuild and keep their saved width. The driving width stays the same. Choose **Dense** for the crowd spacing used in that study. The layout adapts to your route.
 
 Use **Save**, then **Build & Install** to view it in ACR. The background and Greece ground use resources from your own game installation. The distant scenery is visual-only and has no collision. The latest smoothing and performance on other routes still need driving checks.
 
@@ -52,7 +55,7 @@ Use **Save**, then **Build & Install** to view it in ACR. The background and Gre
 - The four Welsh starter roads range from 5.36 km to 12.77 km and include their prepared routes. Full driving assessment remains open. [Starter survey and road credits](app/sample-data/starter-roads/README.md)
 - The included Gold Hill Road sample uses approximately 110 m of paintable road. A tester said it looked good and loaded quickly. The short sample still builds a roughly 273 MB donor world. [Sample data and credits](app/sample-data/README.md)
 - Imported tracks use Wales gameplay and an Elatia gravel road. Selecting **Desert Dunes Fill** also applies Greece-style ground and pebble materials. With no background, the standard Wales ground remains. The asset library offers **This ecosystem** and **All installed** for the wider catalog. Additional meshes and materials require in-game checks. Snow and other environment presets remain future work.
-- Independent Windows setup and full-route driving checks are still open. [Preview validation](docs/preview-0.2.md)
+- Independent Windows setup and full-route driving checks are still open. [Beta checks](docs/beta.md)
 
 ## How it works
 
@@ -63,7 +66,7 @@ Contour reads assets from the owner's game installation. Shared files carry deri
 ## Learn more or contribute
 
 - [Setup and first track](docs/getting-started.md) � [Team painting](docs/collaboration.md)
-- [Preview validation](docs/preview-0.2.md) � [Input limits](app/LIDAR-ALPHA.md)
+- [Beta checks](docs/beta.md) � [Input limits](app/LIDAR-ALPHA.md)
 - [Architecture and code map](docs/architecture.md) � [Developer build and tests](docs/development.md) � [Automation API](app/AUTOMATION.md)
 - [Performance design](app/FOLIAGE-PACKAGING.md) � [Roadmap](docs/roadmap.md)
 - [Contributing](CONTRIBUTING.md) � [Coding agent guide](AGENTS.md) � [Licensing](docs/licensing.md) � [Source provenance](docs/source-provenance.md)

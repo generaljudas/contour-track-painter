@@ -1,0 +1,84 @@
+"""Run development checks on a local SSD without Steam, ACR or a desktop profile."""
+
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+APP = Path(__file__).resolve().parents[1] / 'app'
+SUITES = (
+    'test_lidar_import', 'test_fence_orientation', 'test_grass_alignment',
+    'test_greece_soft_fill', 'test_ground_contact', 'test_horizon',
+    'test_incremental_paint', 'test_native_grass_material', 'test_new_stage_cook',
+    'test_preview_cache', 'test_replay_cameras', 'test_scenery_policy',
+    'test_showcases', 'test_spectator_preview', 'test_continuous_ground', 'test_stage_dressing',
+)
+
+
+def editor_tests():
+    node = shutil.which('node')
+    if not node:
+        raise SystemExit('Use Node.js 24 on PATH to run the editor checks.')
+    tests = sorted(APP.glob('test_*.mjs'))
+    if not tests:
+        raise SystemExit('No editor tests found.')
+    for test in tests:
+        subprocess.run([node, test.name], cwd=APP, check=True)
+    print(f'Passed {len(tests)} editor suites.', flush=True)
+
+
+def survey_check(identity):
+    import imported_track
+    import project
+    import replay_cameras
+    start = time.perf_counter()
+    stage = imported_track.create_starter(identity)['stage']
+    track = project.track(stage)
+    loaded = time.perf_counter()
+    shots = replay_cameras.plan(track)
+    if (not shots or shots[0].start != 0 or shots[-1].end != track.station[-1]
+            or any(a.end != b.start for a, b in zip(shots, shots[1:]))
+            or any(s.start >= s.end for s in shots)):
+        raise RuntimeError('Incomplete replay coverage')
+    print(f'{identity} | {track.station[-1]:.1f} m | {len(shots)} shots | '
+          f'{loaded-start:.2f} s survey | {time.perf_counter()-loaded:.2f} s planning')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--ui-only', action='store_true', help='Skip scientific Python dependencies')
+    group.add_argument('--survey', metavar='STARTER', help='Also plan camera cuts for one built-in survey')
+    args = parser.parse_args()
+    # Do this before importing Contour. Use a disposable profile and fail closed
+    # if any test accidentally tries to discover a real game.
+    with tempfile.TemporaryDirectory(prefix='contour-offline-') as scratch:
+        root = Path(scratch).resolve()
+        for name in list(os.environ):
+            if name.startswith(('ACR_', 'CONTOUR_')):
+                del os.environ[name]
+        os.environ.update(LOCALAPPDATA=str(root / 'profile'), CONTOUR_DATA=str(root / 'work'),
+                          CONTOUR_GAME_ROOT=str(root / 'no-game'),
+                          TMPDIR=str(root), TMP=str(root), TEMP=str(root))
+        tempfile.tempdir = str(root)
+        editor_tests()
+        if args.ui_only:
+            return
+        sys.path.insert(0, str(APP))
+        import project  # Configure the bundled engine before loading the tests.
+        if project.LAB != APP / 'engine':
+            raise RuntimeError('Expected the bundled engine.')
+        suite = unittest.defaultTestLoader.loadTestsFromNames(SUITES)
+        if not unittest.TextTestRunner().run(suite).wasSuccessful():
+            raise SystemExit(1)
+        if args.survey:
+            survey_check(args.survey)
+
+
+if __name__ == '__main__':
+    main()

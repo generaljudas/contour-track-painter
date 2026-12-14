@@ -13,7 +13,7 @@ The four routes are driving-test candidates. North Wales Forest Run has a short 
 
 ## What comes with a starter
 
-Each starter contains the fitted road and derived ground samples needed to paint and build it. The original GeoTIFF and installed game files are separate. Contour gives the project a new stage identity so its game installation can coexist with another copy. The initial painting is empty. The build uses the current Wales off-road treatment, Elatia gravel road, and the background selected in the draft. New projects start with **Desert Dunes Fill**. [Starter data, credits and terms](../app/sample-data/starter-roads/README.md)
+Each starter contains the fitted road and derived ground samples needed to paint and build it. The original GeoTIFF and installed game files are separate. Contour gives the project a new stage identity so its game installation can coexist with another copy. The initial painting is empty. New projects start with **Desert Dunes Fill**. The build blends Elatia gravel into soil that continues onto the dunes. Choosing **No added background** keeps the Wales off-road treatment. [Starter data, credits and terms](../app/sample-data/starter-roads/README.md)
 
 To work together, one person opens a starter and shares a `.contour.json` export before everyone begins painting. Sharing propagates the same project identity and starting painting, which the merge requires. [Share & Combine](collaboration.md)
 

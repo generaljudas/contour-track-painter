@@ -1,0 +1,94 @@
+"""Driver view exposes checked survey data and local assets without cooking."""
+import json
+import struct
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+import driver_preview as driver
+
+
+def unpack(data):
+    size, = struct.unpack_from('<I', data)
+    assert size % 4 == 0
+    return json.loads(data[4:4+size]), memoryview(data)[4+size:]
+
+
+class PreviewTests(unittest.TestCase):
+    def tearDown(self):
+        driver.model.cache_clear()
+        driver.surface.cache_clear()
+
+    def test_positions_units_uv_sections_and_fence_pivot(self):
+        path = next(iter(driver.X_AXIS_FENCES))
+        mesh = dict(vertices=np.array([[0, 0, 20], [200, 0, 0], [0, 300, 0]]),
+                    normals=np.tile([0, 0, 1], (3, 1)), uv=np.ones((3, 1, 2)),
+                    sections=[dict(material='first', faces=np.array([[2, 0, 1]])),
+                              dict(material='second', faces=np.array([[1, 2, 0]]))])
+        with patch.object(driver, 'catalog', return_value={path: dict(group='Fences')}), \
+             patch.object(driver, 'native_mesh', return_value=mesh):
+            info, data = unpack(driver.model(path, False))
+        self.assertTrue(info['quarterTurn'])
+        self.assertEqual(info['parts'], [dict(material='first', count=3), dict(material='second', count=3)])
+        vertices = np.frombuffer(data, '<f4', 24).reshape(3, 8)
+        np.testing.assert_allclose(vertices[:, :3], mesh['vertices']/100)
+        np.testing.assert_array_equal(vertices[:, 6:], 1)
+        np.testing.assert_array_equal(np.frombuffer(data, '<u4', 6, 96), [2, 0, 1, 1, 2, 0])
+
+    def test_material_overrides_require_matching_source_and_style(self):
+        for choices in (driver.GRASS_MATERIALS, driver.GANTRY_MATERIALS, driver.GREECE_PEBBLE_MATERIALS):
+            for path, (original, replacement) in choices.items():
+                self.assertEqual(driver.section_material(path, original, True), replacement)
+                self.assertEqual(driver.section_material(path, 'another', True), 'another')
+                if choices is driver.GREECE_PEBBLE_MATERIALS:
+                    self.assertEqual(driver.section_material(path, original, False), original)
+
+    def test_continuous_surround_packet_shares_verge_material(self):
+        vertices = np.eye(3)
+        with patch('dune_surround._terrain', return_value=(vertices, np.array([[0, 1, 2]]), vertices, {})):
+            info, data = unpack(driver.surround(object()))
+        self.assertEqual(info, dict(vertices=3, indices=3))
+        self.assertEqual(len(data), 4 * (9 + 3 + 9))
+        np.testing.assert_array_equal(np.frombuffer(data, '<f4', 9, 48), vertices.ravel())
+
+    def test_route_geometry_and_coordinates(self):
+        class Track:
+            points = np.array([[0., 0., 0.], [20., 0., 1.]])
+            index = cKDTree(points[:, :2])
+            width = np.array([6., 6.])
+            geometry = struct.pack('<II', 2, 0) + np.asarray([[2, -5, 0], [10, 7, 0]], '<f4').tobytes()
+            road = dict(driving_columns=3, driving_mesh=dict(
+                vertices=[[x, y, x/20] for x in (0, 20) for y in (-3, 0, 3)],
+                triangles=[[0, 3, 1], [1, 3, 4], [1, 4, 2], [2, 4, 5]]))
+        info, data = unpack(driver.surface(Track()))
+        self.assertEqual(info, dict(vertices=6, indices=12, ground=2))
+        coords = np.frombuffer(data, '<f4', offset=(6*3+12)*4).reshape(-1, 3)
+        np.testing.assert_allclose(coords[0], [-3, 0, 0])
+        np.testing.assert_allclose(coords[5], [3, 20, 0])
+        np.testing.assert_allclose(coords[-2:], [[-5, 2, 2], [7, 10, 4]])
+
+    def test_pose_order_and_rejection(self):
+        rows = [dict(x=1, y=2, asset='grass', scale=2), dict(x=2, y=1, asset='grass', scale=1)]
+        def fit(scene, track):
+            scene['instances'][0]['position'][2] -= .05
+        located = [(0, 0, 3, 4., np.eye(3)), driver.PlacementError(dict(reason='road'))]
+        with patch.object(driver, 'validate', return_value=SimpleNamespace(key='example')), \
+             patch.object(driver, 'locate_placements', return_value=located), \
+             patch.object(driver, 'apply_ground_contact', side_effect=fit):
+            result = driver.poses({'added': rows})
+        self.assertEqual(result, [[3.95, 1, 0, 0, 0, 1, 0, 0, 0, 1], {'error':'road'}])
+        self.assertNotIn('position', rows[0])
+        with self.assertRaises(ValueError):
+            driver.poses({'added': rows*257})
+
+    def test_stale_survey_and_non_catalog_assets(self):
+        stage = SimpleNamespace(info={'new_stage':True}, revision='new')
+        with self.assertRaisesRegex(ValueError, 'Reopen'):
+            driver.request('GET', 'surface', {'key':['k'], 'revision':['old']}, None, lambda key:stage)
+        with patch.object(driver, 'catalog', return_value={}), patch.object(driver, 'native_mesh') as reader:
+            with self.assertRaises(KeyError):
+                driver.colour('unlisted', 0, False)
+            reader.assert_not_called()

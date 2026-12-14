@@ -1,5 +1,8 @@
 # Contour architecture
 
+See [stage generation decisions](integration.md) for the build sequence, clearance checks, official stage identity, Driver view and the rollback boundary. [Showcase inputs](../app/sample-data/showcases/README.md) describe the versioned collection.
+
+
 Contour is a Windows desktop authoring app for LiDAR rally stages. The app keeps survey geometry, painting, build output and installed game state separate. [Developer setup](development.md) � [Automation API](../app/AUTOMATION.md)
 
 ## Read the code by task
@@ -12,6 +15,7 @@ Contour is a Windows desktop authoring app for LiDAR rally stages. The app keeps
 | Survey and road | [lidar_import.py](../app/lidar_import.py), [imported_track.py](../app/imported_track.py), [sample data](../app/sample-data/README.md) | Validate ground GeoTIFFs, sample marked roads, open the Gold Hill sample or four prepared starter roads, assign distinct stage IDs |
 | Assets and appearance | [project.py](../app/project.py), [assets.py](../app/assets.py), [ecosystem.py](../app/ecosystem.py), [road_appearance.py](../app/road_appearance.py) | Read stock assets and material previews, group the reference ecosystem, anchor placements to survey ground and extend visual gravel width |
 | Draft and sharing | [project_store.py](../app/project_store.py), [drafts.py](../app/drafts.py), [collaboration.py](../app/collaboration.py) | Revision-protected saves, named versions, recoverable deletes and additive file-based blending by placement ID |
+| Stage dressing | [stage_dressing.py](../app/stage_dressing.py), [dressing_cells.py](../app/dressing_cells.py), [dressing_native.py](../app/dressing_native.py) | Plan sites from the survey, painting and replay camera positions. Fit and verify complete native actor groups from the local world. |
 | Cook | [workflow.py](../app/workflow.py), [build_modes.py](../app/build_modes.py), [new_stage_cook.py](../app/new_stage_cook.py), [wales_ground.py](../app/wales_ground.py), [horizon.py](../app/horizon.py) | Freeze a saved draft, cook native road, terrain, gameplay and visual edits, audit binary output and prepare a plan |
 | Install and remove | [new_stage_menu.py](../app/new_stage_menu.py), [new_stage_install.py](../app/new_stage_install.py), [stage_management.py](../app/stage_management.py), [stage_management_menu.py](../app/stage_management_menu.py) | Register and update a stage, verify ownership and package providers, support removal and recovery through Quick Drive |
 | Packaging | [Package.py](../build/Package.py), [PackageStageManager.py](../build/PackageStageManager.py) | Build the portable editor and the separately versioned stage-management service |
@@ -24,7 +28,7 @@ The WebView loads UI through the host's private `https://contour.local/` resourc
 | --- | --- |
 | `%LOCALAPPDATA%/ContourTrackPainter/setup.json` | Supported game path, selected workspace and any approved redirected mods location |
 | `tracks/<stage-id>/` | `stage.json`, `road.json` and `sample.json` with route metadata, geometry and source ground samples |
-| `projects/<stage-id>.trackpaint.json` | Current saved painting and optional road appearance and background settings |
+| `projects/<stage-id>.trackpaint.json` | Current saved painting and optional road appearance, background, stage dressing and loading photo |
 | `drafts/<stage-id>/` | Named drafts. `.trash/` holds deleted drafts and earlier versions of overwritten drafts |
 | `collaboration/<stage-id>/` | Shared baseline, import journal and contribution state |
 | `workflows/`, `builds/` | Job status and logs, frozen snapshots, audits, install plans, cooked files and rollback copies |
@@ -41,8 +45,10 @@ Except for `setup.json`, these paths are relative to the workspace. The app inst
 ## From saved draft to ACR
 
 1. **Build & Install** saves the selected draft where needed and starts a background workflow using its ID and revision. A completed build stores the exact project snapshot, audit and installation plan. If an installed stage belongs to another known workspace, its build output can live there while draft and workflow records stay in the authoring workspace.
-2. The LiDAR build uses a Wales gameplay template and a gravel road. It reuses compatible road and physics output, applies Greece ground when **Desert Dunes Fill** is selected (otherwise Wales ground), and adds the painting. Road texture width changes the visual shoulder. The automatic surround is a collision-disabled visual section outside the survey edge. Art dependencies come from the owner's game. [Geometry and build contracts](../app/LIDAR-ALPHA.md)
+2. The LiDAR build uses a Wales gameplay template and a gravel road. It reuses compatible road and physics output, blends the road into continuous soil for **Desert Dunes Fill** (otherwise Wales ground), and adds the painting. The background determines the ground treatment independently of foliage generation. Road texture width changes the visual shoulder. The automatic surround is a collision-disabled visual section outside the survey edge. Art dependencies come from the owner's game. [Geometry and build contracts](../app/LIDAR-ALPHA.md)
 3. Each managed container uses a `.pak`, `.utoc` and `.ucas` trio. Registration manages Levels, Tracks, Track Variants and Track Locations. Menu builds preserve other rows and track managed and external providers. A painting update may retain compatible terrain and menu files. Preserve superseded Contour table-only trios because Quick Drive catalogs can still pin their hashes. ACR uses the highest-priority menu. The installer rechecks the exact plan against the build, destination, files and ownership, with ACR closed. A stale review needs a new plan.
 4. Successful installation writes the ownership receipt, a registry entry when applicable, and a Quick Drive descriptor tied to the installed menu provider. Quick Drive reads the catalog separately. The stage-management service uses recovery copies and journals for reviewed removal and restoration. [Stage-management contract](development.md#installed-stage-management-service)
+
+When a draft includes a loading photo, its normalized PNG is frozen in the snapshot. The cooker emits an uncompressed UI texture under the stage's private `/Game/Stagegen/` path in the painting archive. The shared menu includes `DT_LoadingScreen` when this stage needs its row added, changed or removed. It uses the active loading table as input and preserves other rows. Installation and rollback use the regular transaction for the painting and menu. [Loading photo guide](loading-screens.md)
 
 `app/engine/` holds the vendored tools and reader/writer for the portable LiDAR path. The older Ajo and Switzerland workflows use explicitly selected prepared stages. Their reports describe those specific builds. [Source provenance](source-provenance.md) � [Foliage packaging](../app/FOLIAGE-PACKAGING.md) � [Performance notes](../app/PERFORMANCE.md)

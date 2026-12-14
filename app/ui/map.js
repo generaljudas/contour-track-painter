@@ -76,6 +76,13 @@ export class View{
   if(!this.survey||!this.w)return;
   if(this.dirty){let c=this.buffer.getContext("2d");c.setTransform(this.dpr,0,0,this.dpr,0,0);if(this.mode==="driver")this.driver(c,s);else this.plan(c,s);this.dirty=false}
   const c=this.ctx;c.setTransform(1,0,0,1,0,0);c.drawImage(this.buffer,0,0);c.setTransform(this.dpr,0,0,this.dpr,0,0);
+  if(this.mode==='plan'&&s.buildIssue){
+   const [x,y]=this.pixel(s.buildIssue.x,s.buildIssue.y);
+   c.save();c.beginPath();c.arc(x,y,16,0,2*Math.PI);
+   c.strokeStyle='#fffef9';c.lineWidth=6;c.stroke();
+   c.strokeStyle='#a53d20';c.lineWidth=3;c.stroke();
+   c.fillStyle='#a53d20';c.fillRect(x-2,y-2,4,4);c.restore();
+  }
   if(this.mode==="plan"&&s.cursor&&s.tool!=="pan"&&s.tool!=="dropper"){const [x,y]=s.cursor,r=s.radius*this.z;c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=s.tool==="erase"?"#ce704329":"#355f422b";c.fill();c.lineWidth=1.5;c.setLineDash([5,3]);c.strokeStyle=s.tool==="erase"?"#a54925":"#203d2c";c.stroke();c.setLineDash([]);c.fillRect(x-2,y-2,4,4)}
  }
  plan(c,s){

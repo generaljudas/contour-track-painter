@@ -1,15 +1,17 @@
-"""Native Boxthorn03 instance cells using the installed Elatia component layout."""
+"""Native scenery cells using the installed Elatia component layouts."""
 import hashlib
+import math
 import struct
 from functools import lru_cache
 
 import numpy as np
-from project import game
+from project import category, game
 from assets import mesh as source_mesh, native_mesh
 from host import LEVEL
 from stagegen.extract.zen import Package
 from stagegen.extract.unversioned import Reader
 from stagegen.build.foliage import find_instances, _cluster_tree, _instance_box, _box_offsets, _bsb_ok, _fbox_ok
+from stagegen.build.level import TAILS
 from stagegen.build.writers import _hdr_for
 from stagegen.build.zen_write import rewrite_package
 from stagegen.build.wp_dup import copy_cell_package, new_cell_id
@@ -17,6 +19,8 @@ from stagegen.build.rename import rename_package, level_renamer
 from zen_dependency_edit import groups, replace
 
 SOURCE="acr/Content/Levels/GreeceS3Elatia/_Generated_/02ZV87V3YTGPG2CKTMTPGWV1T.umap"
+STATIC_SOURCE = "acr/Content/Levels/GreeceS3Elatia/_Generated_/08UQ4DG4UT87Z2UTMZYOW7ZUD.umap"
+STATIC_COMPONENT = "StaticMeshComponent"
 MESH="/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03"
 ROOT=np.array([38400.,-320000.,12800.])
 CAPACITY=56
@@ -139,11 +143,191 @@ def mesh_corners(mesh_path):
     return np.array([[x,y,z] for x in (lo[0],hi[0]) for y in (lo[1],hi[1]) for z in (lo[2],hi[2])])
 
 
-def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False):
-    if not 1<=len(plants)<=CAPACITY:raise ValueError("Native batch supports 1..56 plants.")
-    source,actor,tail,mesh_ref=variant_template(mesh_path, greece)
+def uses_static_mesh(mesh_path):
+    return category(mesh_path) == "Structures"
+
+
+@lru_cache(1)
+def _static_component_template():
+    from native import import_path
+
+    stock = Package(game().read(STATIC_SOURCE))
+    for export in stock.exports:
+        if export.name != "StaticMeshComponent0":
+            continue
+        reader = Reader(stock.export_bytes(export))
+        if reader.header_full() != ([4, 163, 164], []):
+            continue
+        ref = reader.i32()
+        if ref < 0 and import_path(stock, ref).endswith("/SM_GreElaBldShedA"):
+            reader.raw(48)
+            if reader.d[reader.p:] == TAILS[163]:
+                return export
+    raise ValueError("Stock building component layout changed.")
+
+
+def encode_structure(placement, fit, level, index, mesh_path):
+    """Use the same component class and mesh material slots as stock buildings."""
+    from native import import_path
+
+    source, actor, tail, mesh_ref = variant_template(mesh_path)
+    static = _static_component_template()
+    rotation = np.asarray(fit["rotation"])
+    axes = np.asarray(placement["axes"]) @ rotation
+    position = (np.asarray(placement["position"]) @ rotation + fit["origin_ue_m"]) * 100
+    forward, right, up = axes
+    angles = np.degrees([
+        math.atan2(forward[2], np.linalg.norm(forward[:2])),
+        math.atan2(forward[1], forward[0]),
+        math.atan2(-right[2], up[2]),
+    ])
+    scale = placement["scale"]
+    no_collision = _hdr_for([28], [4]) + struct.pack("<II", source.names.index("NoCollision"), 0)
+    fields = [4, 142, 163, 164, 165]
+    payload = (_hdr_for(fields) + struct.pack("<i", mesh_ref) + no_collision
+               + struct.pack("<9d", *position, *angles, scale, scale, scale) + TAILS[163])
+    ident = new_cell_id("ContourStatic/" + mesh_path, index)
+    saved = _cell_package(source, actor, tail, level, ident, payload, static=static, mesh_ref=mesh_ref)
+    component = saved.exports[1]
+    dependencies = groups(saved.d, saved.dep_hdr_off, saved.dep_entries_off, 1)
+    if (component.class_index != static.class_index or component.template_index != static.template_index
+            or component.name != "StaticMeshComponent0" or import_path(saved, mesh_ref) != mesh_path
+            or mesh_ref not in dependencies[2] or saved.export_bytes(component) != payload):
+        raise ValueError("Native structure component readback failed.")
+    bounds = mesh_corners(mesh_path) @ (axes * scale) + position
+    result = saved.d
+    return result, dict(copy_id=ident, bounds_cm=[bounds.min(axis=0).tolist(), bounds.max(axis=0).tolist()],
+                        instances=1, hidden_slots=0, bytes=len(result), position_error_cm=0,
+                        actor_class="Actor", component=STATIC_COMPONENT)
+
+
+def _cell_package(source, actor, tail, level, ident, component_body, *, static=None, mesh_ref=None):
+    actor_tail = tail.replace(bytes.fromhex("fc9eb3d24fb5c24ebd8d41fde3e7eaf0"),
+                              hashlib.md5(("contour-native/"+ident).encode()).digest())
+    root = 2 if static else 43
+    components = [2] if static else [2, 43]
+    actor_body = _hdr_for([57, 77]) + struct.pack(f"<{2+len(components)}i", root, len(components), *components) + actor_tail
+    level_body = bytearray(source.export_bytes(source.exports[9]))
+    marker = struct.pack("<8i",7,48,0,41,9,38,40,39)
+    at = level_body.find(marker)
+    if at < 0 or level_body.count(marker) != 1:
+        raise ValueError("Native actor array changed.")
+    struct.pack_into("<7i", level_body, at+4, 48, 0, 0, 0, 38, 0, 0)
+    names = source.names
+    if static:
+        component_name = "StaticMeshComponent0"
+        if component_name not in names:
+            names = [*names, component_name]
+    pk = Package(rewrite_package(source, {1: bytes(component_body), 37: actor_body, 9: bytes(level_body)},
+                                 names if static else None))
+    raw = bytearray(pk.d)
+    struct.pack_into("<Q", raw, pk.export_map_off+72*37+32, actor.class_index)
+    struct.pack_into("<Q", raw, pk.export_map_off+72*37+48, actor.template_index)
+    # Keep the unused source components off the live actor.
+    detached = (12, 13, 42) if static else (12, 13)
+    for index in detached:
+        struct.pack_into("<Q", raw, pk.export_map_off+72*index+24, 8)
+    if static:
+        offset = pk.export_map_off+72
+        struct.pack_into("<II", raw, offset+16, names.index(component_name), 0)
+        struct.pack_into("<Q", raw, offset+32, static.class_index)
+        struct.pack_into("<Q", raw, offset+48, static.template_index)
+    pk = Package(bytes(raw))
+    dep = groups(pk.d, pk.dep_hdr_off, pk.dep_entries_off, 9)
+    dep[2] = [11, 48, 38]
+    changes = {37: [[10], [], components, []], 9: dep,
+               12: [[9], [], [], []], 13: [[9], [], [], []]}
+    changes[42] = [[9 if static else 38], [], [], []]
+    if static:
+        changes[1] = [[38], [], [mesh_ref], []]
+    pk = replace(pk, changes)
+    result = copy_cell_package(pk.d, "/Game/Levels/GreeceS3Elatia", SOURCE.rsplit("/", 1)[-1][:-5], ident)
+    saved = Package(rename_package(result, level_renamer("GreeceS3Elatia", level)))
+    if (saved.exports[37].class_index != actor.class_index or saved.exports[1].outer != 37
+            or any(saved.exports[index].outer != 8 for index in detached)
+            or saved.export_bytes(saved.exports[37]) != actor_body):
+        raise ValueError("Native scenery actor ownership changed.")
+    return saved
+
+
+@lru_cache(160)
+def _dense_template(mesh, greece, count):
+    """Rebuild a stock HISM tree with up to four contiguous child subtrees."""
+    pk,actor,tail,mesh_ref=variant_template(mesh,greece)
+    body=pk.export_bytes(pk.exports[1])
+    r=Reader(body);fields,zeros=r.header_full();head=r.p
+    expected=[2,3,4,9,10,15,26,29,30,31,36,161,174,191,220,231]
+    if not (fields in (expected,sorted(expected+[74])) and zeros==[216]):
+        raise ValueError('Unsupported dense foliage template or cluster layout.')
+    transform,native=find_instances(body)
+    if native != CAPACITY:
+        raise ValueError('Unsupported native slot count.')
+    first_node,nodes=_cluster_tree(body,transform+128*native,native)
+    if not (first_node+nodes*64==len(body)):
+        raise ValueError('Unsupported dense foliage template or cluster layout.')
+    groups,rem=divmod(count,native)
+    if not (not rem and groups in (1,2,4)):
+        raise ValueError('Unsupported dense foliage template or cluster layout.')
+    # Offsets relative to this checked stock property header. Only the two permutations,
+    # built/rendered counts, matrix bulk and tree depend on population.
+    sort0=head; built=sort0+4+4*native
+    rendered=built+111; reorder=rendered+8
+    for at in (sort0,built,rendered,reorder,transform-4):
+        if not (struct.unpack_from('<I',body,at)==(native,)):
+            raise ValueError('Unsupported dense foliage template or cluster layout.')
+    def permutation(at):return np.frombuffer(body,'<i4',native,at+4)
+    arr=permutation(sort0);rev=permutation(reorder)
+    if not (np.array_equal(rev[arr],np.arange(native))):
+        raise ValueError('Unsupported dense foliage template or cluster layout.')
+    leaf_order=np.arange(count,dtype='<i4').tobytes()
+    size=struct.pack('<i',count)
+    indexed=size+leaf_order
+    # Keep the same stock hierarchy below each child. Breadth-first order keeps
+    # siblings and their instance ranges contiguous for UE's HISM traversal.
+    stock=[bytearray(body[first_node+64*i:first_node+64*(i+1)]) for i in range(nodes)]
+    tree=[]
+    todo=[(None,0)] if groups>1 else [(0,0)]
+    for group,idx in todo:
+        entry=stock[idx].copy()
+        if group is None:
+            children=[(k,0) for k in range(groups)]
+            first,last=0,count-1
+        else:
+            lo=struct.unpack_from('<i',entry,12)[0];hi=struct.unpack_from('<i',entry,28)[0]
+            children=[(group,i) for i in range(lo,hi+1)] if lo>=0 else []
+            base,limit=struct.unpack_from('<ii',entry,32)
+            first,last=group*native+base,group*native+limit
+        a,b=(len(todo),len(todo)+len(children)-1) if children else (-1,-1)
+        struct.pack_into('<i',entry,12,a);struct.pack_into('<i',entry,28,b)
+        struct.pack_into('<ii',entry,32,first,last)
+        tree.append(entry);todo.extend(children)
+    if not (len(tree)==nodes*groups+(groups>1)):
+        raise ValueError('Unsupported dense foliage template or cluster layout.')
+    between=body[transform+128*native:first_node-4]
+    if not (between==struct.pack('<IIII',4,0,0,64)):
+        raise ValueError('Unsupported dense foliage template or cluster layout.')
+    small=('/GroundCover/' in mesh or 'PebblesMerge' in mesh or 'SmallLimestone' in mesh)
+    saved_header=_hdr_for(fields,zeros+([114,119] if small else []))
+    rebuilt=(saved_header+indexed+size+body[built+4:rendered]+size+body[rendered+4:reorder]+indexed+
+             body[reorder+4+4*native:transform-4]+size+body[transform:transform+128*native]*groups+
+             between+struct.pack('<i',len(tree))+b''.join(tree))
+    result=Package(rewrite_package(pk,{1:rebuilt}))
+    actual=result.export_bytes(result.exports[1]);rd=Reader(actual)
+    if not (rd.header_full()==(fields,sorted(zeros+([114,119] if small else [])))):
+        raise ValueError('Unsupported dense foliage template or cluster layout.')
+    if not (find_instances(actual)[1]==count and _cluster_tree(actual,find_instances(actual)[0]+128*count,count)[1]==len(tree)):
+        raise ValueError('Unsupported dense foliage template or cluster layout.')
+    return result,actor,tail,mesh_ref
+
+
+def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False):
+    if not 1 <= len(plants) <= (224 if dense else CAPACITY):
+        raise ValueError("Invalid native batch size.")
+    capacity = next(n for n in (56, 112, 224) if n >= len(plants))
+    source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity) if dense
+                                 else variant_template(mesh_path, greece))
     body=source.export_bytes(source.exports[1]);off,count=find_instances(body)
-    if count!=CAPACITY:raise ValueError("Instance count changed.")
+    if count!=capacity:raise ValueError("Instance count changed.")
     matrices=np.zeros((count,4,4),dtype="<f8");matrices[:,3,3]=1
     rotation=np.asarray(fit["rotation"]);origin=np.asarray(fit["origin_ue_m"])
     for i,p in enumerate(plants):
@@ -186,43 +370,18 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False):
                 struct.pack_into("<7d",output,at,*(centre+shift),*extent,float(np.linalg.norm(extent)));patched+=1
     if not patched:raise ValueError("No native component bounds rewritten.")
     ident=new_cell_id("ContourElatiaNative" if mesh_path==MESH else "ContourNative/"+mesh_path,index)
-    actor_tail=tail.replace(bytes.fromhex("fc9eb3d24fb5c24ebd8d41fde3e7eaf0"),
-                            hashlib.md5(("contour-native/"+ident).encode()).digest())
-    actor_body=_hdr_for([57,77])+struct.pack("<4i",43,2,2,43)+actor_tail
-    level_body=bytearray(source.export_bytes(source.exports[9]))
-    marker=struct.pack("<8i",7,48,0,41,9,38,40,39);at=level_body.find(marker)
-    if at<0 or level_body.count(marker)!=1:raise ValueError("Native actor array changed.")
-    struct.pack_into("<7i",level_body,at+4,48,0,0,0,38,0,0)
-    rewritten=Package(rewrite_package(source,{1:bytes(output),37:actor_body,9:bytes(level_body)}))
-    raw=bytearray(rewritten.d)
-    struct.pack_into("<Q",raw,rewritten.export_map_off+72*37+32,actor.class_index)
-    struct.pack_into("<Q",raw,rewritten.export_map_off+72*37+48,actor.template_index)
-    # HISM belongs to a plain Actor. Root and owned-component lists are explicit.
-    # Remaining source PCG components are detached from that live actor.
-    for component in (12,13):
-        struct.pack_into("<Q",raw,rewritten.export_map_off+72*component+24,8)
-    pk=Package(bytes(raw))
-    dep=groups(pk.d,pk.dep_hdr_off,pk.dep_entries_off,9)
-    dep[2]=[11,48,38]
-    changes={37:[[10],[],[2,43],[]],9:dep,42:[[38],[],[],[]],
-             12:[[9],[],[],[]],13:[[9],[],[],[]]}
-    pk=replace(pk,changes)
-    result=copy_cell_package(pk.d,"/Game/Levels/GreeceS3Elatia",SOURCE.rsplit("/",1)[-1][:-5],ident)
-    result=rename_package(result,level_renamer("GreeceS3Elatia",level))
-    saved=Package(result)
+    saved = _cell_package(source, actor, tail, level, ident, output)
+    result = saved.d
     if [e.name for e in saved.exports]!=[e.name for e in source.exports]:
         # Package and streaming names can be renamed; export identities cannot.
         expected=Package(rename_package(source.d,level_renamer("GreeceS3Elatia",level)))
         if [e.name for e in saved.exports]!=[e.name for e in expected.exports]:
             raise ValueError("An export identity changed during native conversion.")
-    if any(saved.exports[i].outer!=8 for i in (12,13)):
-        raise ValueError("Source PCG component owner was not detached.")
-    if saved.exports[1].outer!=37 or saved.exports[42].outer!=37:
+    if saved.exports[42].outer!=37:
         raise ValueError("Native foliage lost its live owner.")
     reread=saved.export_bytes(saved.exports[1]);where,n=find_instances(reread)
     actual=np.frombuffer(reread,"<f8",n*16,where).reshape(n,4,4)
     np.testing.assert_array_equal(actual,matrices)
-    if saved.exports[37].class_index!=actor.class_index:raise ValueError("Plain actor class lost.")
     from native import import_path
     if import_path(saved,mesh_ref)!=mesh_path:raise ValueError('Native mesh import lost.')
     for i in range(tree[1]):

@@ -23,7 +23,19 @@ from project import REMIX, game, track as load_track
 from scene import fingerprint
 
 
-WRITER_VERSION = 2
+WRITER_VERSION = 4
+
+
+def writers():
+    # Stored in the build and the pending job. Only the road writer
+    # participates in the immutable ground key.
+    from replay_cameras import VERSION as replay
+    from stage_dressing import VERSION as dressing
+    from continuous_ground import STYLE
+    return dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=2)
+
+
+
 HIGH_GRASS = '/Game/Foliage/GroundCover/Greece/HighGrass/SM_HighGrass_01'
 LOW_BOXTHORN = '/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03'
 SUPPORTED_MESHES = frozenset((LOW_BOXTHORN, HIGH_GRASS))
@@ -87,7 +99,14 @@ def _inputs(doc, track):
     validate_width(doc.get('road_texture_width_m'))
     if doc.get('ground_style') not in (None, 'wales-fresh-exp1'):
         raise ValueError('Unknown experimental ground style.')
-    return _window(doc, length, getattr(track, 'metadata', {}).get('test_window'))
+    window = _window(doc, length, getattr(track, 'metadata', {}).get('test_window'))
+    if doc.get('stage_dressing') is not None:
+        from stage_dressing import validate
+        validate(doc['stage_dressing'])
+        from showcases import identify
+        if window or ('event_timing_start_m' in track.road and not identify(track)):
+            raise ValueError('Stage dressing requires a full LiDAR route with standard timing.')
+    return window
 
 
 def _safe_directory(directory, fs):
@@ -102,7 +121,10 @@ def _safe_directory(directory, fs):
 def _base_world(track, fs, progress):
     """Build/verify once, then reuse immutable local ground and gameplay files."""
     from lidar_native import build_world
-    key = fingerprint(dict(writer=WRITER_VERSION, road=track.road, game_build=fs.build,
+    from showcases import identify
+    row = identify(track)
+    ridge = ('reverse' if row['reverse'] else 'forward') if row and row['id'] != 'hafren' else None
+    key = fingerprint(dict(writer=WRITER_VERSION, road=track.road, ridge=ridge, game_build=fs.build,
                            level=track.level, palette=PALETTE, restored_sequences=True,
                            stock_scenery_eligible=False))
     cache_root = Path(track.folder) / 'native-cache'
@@ -133,9 +155,12 @@ def _base_world(track, fs, progress):
         with tempfile.TemporaryDirectory(prefix='ground-', dir=cache_root) as tmp:
             folder = Path(tmp)
             archive = 'ContourLidarWorld'+track.level.removeprefix('ContourLidar')+key[:8]
-            report = build_world(fs, track.level, track.road, [], folder,
+            road = {**track.road, 'contour_long_start': True, 'contour_ridge': ridge}
+            report = build_world(fs, track.level, road, [], folder,
                                  archive_name=archive, restore_sequence_cells=True,
                                  stock_layer_eligibility=False)
+            if row and not np.allclose(report['sector_stations_m'], row['timing'], rtol=0, atol=1e-6):
+                raise ValueError('Showcase timing failed verification.')
             from stagegen.extract.iostore import Container
             files = sorted(report['files'])
             stem, = {Path(name).stem for name in files}
@@ -198,21 +223,31 @@ def _appearance(raw, track, width):
 
 def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0):
     from native_cook import compact_batches
-    from native_foliage import encode
+    from native_foliage import encode, encode_structure, uses_static_mesh
     origin = np.asarray(fit['origin_ue_m'])
     main_path = 'acr/Content/Levels/'+track.level+'.umap'
     tiles = defaultdict(list)
+    structures = []
     for plant in plants:
         mesh = assets[plant['mesh']]['path']
+        if uses_static_mesh(mesh):
+            structures.append((mesh, [plant]))
+            continue
         world = np.asarray(plant['position']) + origin
         tiles[(mesh, *(math.floor(v/50) for v in world[:2]))].append(plant)
-    batches = list(compact_batches(tiles, fit))
+    from showcases import identify
+    row = identify(track)
+    dense = bool(row and row['id'] != 'hafren')
+    batches = list(compact_batches(tiles, fit, capacity=224 if dense else 56)) + structures
     records, outputs = [], []
     for i, (mesh, batch) in enumerate(batches):
         if i % 25 == 0:
-            progress(f'Encoding compact vegetation groups: {i+1} of {len(batches)}.')
+            progress(f'Encoding native scenery groups: {i+1} of {len(batches)}.')
         try:
-            raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece)
+            if uses_static_mesh(mesh):
+                raw, record = encode_structure(batch[0], fit, track.level, index_start+i, mesh)
+            else:
+                raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece, dense=dense)
         except (ValueError, KeyError, NotImplementedError) as exc:
             raise ValueError('Cannot build this asset: '+mesh+'. Your saved draft is safe. '+str(exc)) from exc
         record['mesh'] = mesh
@@ -251,7 +286,23 @@ def stream_cells(prior, records, track):
     return main
 
 
-def build(doc, directory, progress):
+def _verify_dressing(main, rows):
+    from host import FORWARD
+    from lidar_host import cell_layers
+    from stagegen.extract.zen import Package
+    package = Package(main)
+    exports = {e.name:e for e in package.exports}
+    if sum(e.name.startswith('BC_CrowdSystemManager_Wales_C_') for e in package.exports) != 1:
+        raise ValueError('Expected the native Wales crowd manager.')
+    forward = cell_layers(package, package.export_bytes(exports[FORWARD]))
+    for row in rows:
+        key = row['copy_id']
+        if (len(forward) != 1 or key not in exports or 'WorldPartitionLevelStreaming_'+key not in exports
+                or cell_layers(package, package.export_bytes(exports[key])) != forward):
+            raise ValueError('A stage dressing cell is missing from the Forward layer.')
+
+
+def build(doc, directory, progress, *, omit_unplaceable=False):
     """Cook one frozen imported-stage draft locally; return an install audit."""
     from placement_workers import export_for_cook
     from ground_contact import apply_ground_contact
@@ -261,10 +312,11 @@ def build(doc, directory, progress):
     window = _inputs(doc, track)
     fs = game()
     directory = _safe_directory(directory, fs)
-    scene, workers = export_for_cook(doc, progress)
+    scene, workers = export_for_cook(doc, progress, omit_unplaceable=omit_unplaceable)
     timings = {'placements': round(time.perf_counter()-started, 2)}
     terrain_marks = scene.get('terrain_paint', [])
-    all_ids = {p['id'] for p in doc.get('added', [])} - {p['id'] for p in terrain_marks}
+    omitted = scene.get('omitted_placement_ids', [])
+    all_ids = {p['id'] for p in doc.get('added', [])} - {p['id'] for p in terrain_marks} - set(omitted)
     plants = list(scene['instances'])
     if len(all_ids) != len(plants) or {p['id'] for p in plants} != all_ids:
         raise ValueError('The frozen painting contains missing or duplicate instance IDs.')
@@ -283,7 +335,8 @@ def build(doc, directory, progress):
     from stagegen.extract.zen import Package
     from host import FORWARD
     from native_foliage import SOURCE
-    greece = bool(doc.get('far_away'))
+    from horizon import apply as apply_horizon, uses_dunes
+    greece = uses_dunes(doc.get('far_away'))
     base = Container(str(cache/(saved['stem']+'.utoc')))
     base_header = headers.parse(base.read_entry(base.chunk_index[container_header_chunk_id(base.container_id)]))
     main_path = 'acr/Content/Levels/'+track.level+'.umap'
@@ -298,36 +351,97 @@ def build(doc, directory, progress):
     records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress)
     timings['encode_cells'] = round(time.perf_counter()-phase, 2)
     outputs = [(path, raw, shaders, chunk_suffix) for path, raw in cells]
+    shots = dressing = visibility = None
+    streams = []
+    if doc.get('stage_dressing') is not None:
+        from replay_cameras import plan
+        from stage_dressing import obstacles
+        from dressing_cells import generate
+        phase = time.perf_counter()
+        placed = [p for p in doc['added'] if p['id'] in selected_ids]
+        from showcases import identify, curated, layout
+        from replay_clearance import authored_shots, verify
+        row = identify(track)
+        edition = layout(row['id']) if curated(row, doc) and len(placed) == len(doc['added']) else None
+        shots = (authored_shots(edition) if edition else
+                 plan(track, placed, timing=saved['native_world']['sector_stations_m']))
+        extras, dressing, volumes, ribbons = generate(
+            track, base, saved['native_world'], doc['stage_dressing'],
+            obstacles(placed, shots), progress, layout=edition)
+        progress('Checking replay views against the final spectators, officials and tape.')
+        forward_cell = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
+        shots, visibility = verify(Package(base.read(forward_cell)), track, placed, shots, volumes, ribbons,
+                                   authored=edition is not None)
+        if edition:
+            expected = edition['counts']
+            actual = (dressing['people'], dressing['escapes'], dressing['tapes'], len(shots))
+            if actual != tuple(expected[k] for k in ('spectators','runners','tape_spans','cameras')):
+                raise ValueError('Showcase dressing or replay count changed.')
+            if any(s.blocked_rays or s.scenery_rays for s in shots):
+                raise ValueError('A verified showcase replay sightline has changed.')
+            dressing['showcase'] = row['id']
+        prefix = main_path[:-5]+'/_Generated_/'
+        for row in dressing['cells']:
+            source = prefix+row['source']+'.umap'
+            pid = headers.package_id(Package(base.read(source)).name)
+            key = row['copy_id']
+            outputs.append((prefix+key+'.umap', extras[key], base_header.entries[pid].shader_maps,
+                            base.chunk_ids[base.files[source]][8:]))
+            if not row['override']:
+                streams.append(row)
+        timings['stage_dressing_and_camera_plan'] = round(time.perf_counter()-phase, 2)
     encoded_ids = [pid for record in records for pid in record['placement_ids']]
     if set(encoded_ids) != selected_ids or len(encoded_ids) != len(selected_ids):
         raise ValueError('A painted native instance was lost or duplicated during grouping.')
     phase = time.perf_counter()
     progress('Updating painting visibility and the selected road texture width.')
-    main = stream_cells(prior, records, track)
+    main = stream_cells(prior, records + streams, track)
+    if dressing:
+        _verify_dressing(main, dressing['cells'])
     after = Package(main)
     main_pid = headers.package_id(after.name)
     main_index = base.files[main_path]
     outputs.append((main_path, main, base_header.entries[main_pid].shader_maps, base.chunk_ids[main_index][8:]))
     width_checks = []
     terrain_faces = 0
-    from wales_ground import apply as apply_ground
     forward_path = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
-    forward, ground_art, ground_report = apply_ground(base.read(forward_path), fs, track, progress, greece=greece)
-    if doc.get('road_texture_width_m') is not None:
-        forward, width_checks = _appearance(forward, track, doc['road_texture_width_m'])
+    if greece:
+        from continuous_ground import apply as apply_continuous
+        forward, ground_art, ground_report = apply_continuous(
+            base.read(forward_path), fs, track, progress, doc.get('road_texture_width_m'))
+        width_checks.append(ground_report['transition'])
+    else:
+        from wales_ground import apply as apply_ground
+        forward, ground_art, ground_report = apply_ground(base.read(forward_path), fs, track, progress)
+        if doc.get('road_texture_width_m') is not None:
+            forward, width_checks = _appearance(forward, track, doc['road_texture_width_m'])
     if terrain_marks:
         from cook import component, rewrite_cell
         ground_sections = len(component(Package(forward), True)[2])
         forward, _, terrain_faces = rewrite_cell(forward, track, {}, [], terrain_marks, True,
                                                   ground_sections=ground_sections)
         width_checks.append({'painted_terrain_faces':terrain_faces})
-    from horizon import apply as apply_horizon
     forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress,
-                                             ground_material=ground_report['material'] if greece else None,
-                                             ground_art=ground_art if greece else None)
+                                             ground_material=ground_report['material'])
+    # This Forward override wins over the cached world, including on an
+    # existing route. Leave the immutable road and collision cache alone.
+    from replay_native import apply as apply_replay
+    forward, replay = apply_replay(forward, track, (p for p in doc.get('added', []) if p['id'] in selected_ids),
+                                   fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
+    if visibility:
+        replay['sightlines'] = visibility
     pid = headers.package_id(Package(forward).name)
     index = base.files[forward_path]
     outputs.append((forward_path, forward, base_header.entries[pid].shader_maps, base.chunk_ids[index][8:]))
+
+    if doc.get('loading_photo') is not None:
+        from loading_photo import validate as photo_frame
+        from loading_screens import TEMPLATE, stage_texture, texture, texture_file
+        progress('Cooking the draft loading photo.')
+        name = stage_texture(track.level)
+        raw, _ = texture(fs.read(TEMPLATE), photo_frame(doc['loading_photo']), name)
+        template, index = fs.index[TEMPLATE]
+        outputs.append((texture_file(name), raw, [], template.chunk_ids[index][8:]))
 
     from build_modes import next_stem
     stem = next_stem(track.key)
@@ -382,9 +496,11 @@ def build(doc, directory, progress):
     file_hashes = {**saved['file_hashes'], **{stem+ext: _filehash(directory/(stem+ext)) for ext in EXTENSIONS}}
     timings['package_and_verify'] = round(time.perf_counter()-phase, 2)
     return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision,
-                project_sha256=fingerprint(doc), game_build=fs.build,
+                project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(),
+                photo_sha256=fingerprint(doc.get("loading_photo")),
                 representation='lidar-world-native-hism', changes=len(doc.get('added', [])),
-                terrain_faces=terrain_faces, painted_instances=len(plants), saved_painted_instances=len(all_ids),
+                terrain_faces=terrain_faces, painted_instances=len(plants), saved_painted_instances=len(all_ids) + len(omitted),
+                omitted_placement_ids=omitted,
                 native_instances=len(plants), native_cells=len(records), records=records,
                 compact_cells=True, baked_additions=0, baseline_total_instances=0,
                 baseline_native_instances=0, baseline_baked_instances_remaining=0,
@@ -400,7 +516,8 @@ def build(doc, directory, progress):
                 native_world=saved['native_world'], palette=PALETTE, ground_style=ground_report,
                 timing_gates_m=saved['native_world']['sector_stations_m'],
                 sector_stations_m=saved['native_world']['sector_stations_m'],
-                road_appearance=width_checks, test_window=window, horizon=horizon_report,
+                road_appearance=width_checks, test_window=window, horizon=horizon_report, replay_cameras=replay,
+                stage_dressing=dressing,
                 painting_excluded_from_test=len(all_ids)-len(plants), menu_tables_changed=0,
                 ground_contact_version=contact['version'], ground_contact=contact,
                 build_timings=timings, placement_workers=workers, fence_orientation=1,

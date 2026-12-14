@@ -30,19 +30,27 @@ def native_settings(stage):
                     experimental_green=True,experimental_extra_meshes=sorted(EXTRA_MESHES))
     return {}
 
-def build(doc,directory,progress,*,draft_name=None):
+def build(doc,directory,progress,*,draft_name=None,omit_unplaceable=False,custom_timing=False):
     from imported_track import is_imported
     if is_imported(doc['stage']):
-        from new_stage_cook import build as new_build
         from new_stage_menu import build_menu
         from project import track
         import hashlib
         from incremental_paint import try_build
-        audit=try_build(doc,directory,progress)
-        if audit is None:
-            audit=new_build(doc,directory,progress)
-        progress('Registering the track while preserving existing menu entries.')
         t=track(doc['stage'])
+        from showcases import identify
+        showcase = identify(t)
+        if 'event_timing_start_m' in t.road and not (custom_timing or showcase):
+            raise ValueError('This route has custom timing and needs its original stage cooker to preserve the start and finish.')
+        if showcase and t.key == showcase['key']:
+            from showcases import official
+            if not official(showcase, doc) or omit_unplaceable:
+                raise ValueError('Open an editable copy in New Track to build your own version.')
+        from new_stage_cook import build as new_build
+        audit=None if custom_timing or omit_unplaceable else try_build(doc,directory,progress)
+        if audit is None:
+            audit=new_build(doc,directory,progress,omit_unplaceable=omit_unplaceable)
+        progress('Registering the track while preserving existing menu entries.')
         versions=[80]
         for file in (game().paks/'~mods').glob('*_P.utoc'):
             match=re.search(r'_(\d+)_P$',file.stem)
@@ -50,7 +58,23 @@ def build(doc,directory,progress,*,draft_name=None):
         # A unique higher priority prevents another custom menu hiding this one.
         stem='pakchunk99-ContourMenuLidar'+doc['stage'][6:]+'_'+str(max(versions)+1)+'_P'
         title=draft_name or t.info['name']
-        menu=build_menu(game(),None,directory,stem,t.level,title,audit['timing_gates_m'])
+        reverse = bool(showcase and showcase['reverse'])
+        if showcase and t.key == showcase['key']:
+            title = showcase['title']
+        audit['reverse'] = reverse
+        from loading_screens import menu_patch, stage_texture, texture_file
+        photo = doc.get('loading_photo')
+        path = texture_file(stage_texture(t.level))
+        if (path in audit['chunks']) != bool(photo):
+            raise ValueError('The loading photo in the native painting does not match the draft.')
+        loading = menu_patch(game(), t.level, photo=bool(photo), clear='loading_photo' in doc)
+        menu=build_menu(game(),None,directory,stem,t.level,title,audit['timing_gates_m'],loading=loading,reverse=reverse)
+        if photo:
+            audit['loading_photo'] = {'action':'set', 'name':photo['name']}
+        elif loading:
+            audit['loading_photo'] = {'action':'clear'}
+        else:
+            audit.pop('loading_photo', None)
         audit['title']=title
         audit['menu']=menu
         audit['menu_tables_changed']=menu['menu_tables_changed']

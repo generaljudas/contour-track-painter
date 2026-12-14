@@ -12,6 +12,9 @@ from math import radians
 
 from painter import DATA,blank,catalog,jobs,locks,packed,project_path,read,scene_export,start_build,thumb_slots,thumbnail,track,validate,write_atomic
 from assets import cached_thumbnail
+# Load the fitter's native SciPy modules before Windows blocks on stdin.
+# Loading them from the first mesh request can stall the desktop worker.
+from driver_preview import request as driver_request
 if not shutil.which("node"):
     node=Path(sys.base_prefix).parent/"node"/"bin"
     os.environ["PATH"]=str(node)+os.pathsep+os.environ.get("PATH","")
@@ -25,6 +28,11 @@ def preview_args(query):
 
 def reply(method,url,body):
     u=urlsplit(url);q=parse_qs(u.query);key=q.get("key",["elatia"])[0]
+    if u.path.startswith("/api/driver/"):
+        def get_track(identity):
+            with stage_load_lock:
+                return track(identity)
+        return driver_request(method, u.path[12:], q, body, get_track)
     if method=="POST" and u.path=="/api/v1/rpc":
         from automation import rpc
         return rpc(body)

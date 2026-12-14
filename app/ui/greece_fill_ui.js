@@ -2,6 +2,10 @@ const $=id=>document.getElementById(id);
 const isLegacyFill=id=>/^elatia-ground-\d+$|^refill-elatia-ground-\d+-\d+$/.test(id);
 export const isGreeceFill=id=>id.startsWith('greece-soft-fill-');
 
+export function applyGreeceFill(doc,placements){
+ doc.added=doc.added.filter(placement=>!isGreeceFill(placement.id)).concat(placements);
+}
+
 export class GreeceFillUI {
  constructor({rpc,current,finishStroke,apply,note}){
   Object.assign(this,{rpc,current,finishStroke,apply,note});

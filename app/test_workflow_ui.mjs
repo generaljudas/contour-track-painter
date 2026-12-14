@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const ids=['saveDraft','saveAs','saveAsDraft','drafts','saveNamedDraft','draftName','build','keepPainting','workflowStatus','runBuild',
- 'installBuild','reveal','draftNotice','saveAsNotice','buildLog','draftDialog','saveAsDialog','buildDialog','draftList','updateDraft',
+ 'installBuild','findBuildIssue','buildWithoutIssues','buildAlternativeNote','reveal','draftNotice','saveAsNotice','buildLog','draftDialog','saveAsDialog','buildDialog','draftList','updateDraft',
  'buildInfo','buildHeadline','installReview','currentDraftName','currentDraftState','draftDialogCurrent','deletedDraftList'];
 const elements=new Map(ids.map(id=>[id,{value:'',open:false,disabled:false,textContent:'',hidden:false,dataset:{},
  addEventListener(){},focus(){},select(){},showModal(){this.open=true},close(){this.open=false},replaceChildren(){}}]));
@@ -159,11 +159,73 @@ for(const id of ['builtDraft','buildSummary','installDestination','installFiles'
  elements.set(id,makeNode());
 }
 ui.job={status:'ready',revision:state.revision,draft_name:'Hafren',painted:528150,bytes:1700000000,
+ stage_dressing:{settings:{density:'auto'},people:120,escapes:4,tapes:44,added_marshals:3,signs:6},
  ground_style:'experimental-greece-gravel',plan:{plan_id:'sample',destination:'fixture',actions:{install:{},remove:{
   'pakchunk99-ContourPaintLidarce2016dc5ff2_88_P.ucas':{bytes:1700000000}}}}};
 ui.render();
 assert.equal(elements.get('installBuild').disabled,true);
 ui.job.incremental_paint=true;
 ui.render();
+assert.match(elements.get('buildSummary').textContent,/120 spectators .* 4 reactions .* 44 tape spans/);
 assert.equal(elements.get('installBuild').disabled,false);
 assert.equal(elements.get('installBuild').textContent,'Update installed stage');
+for(const incremental_paint of [false,true]){
+ for(const ground_style of ['greece-gravel-v1','continuous-dirt-v1','wales-fresh-v2']){
+  ui.job={...ui.job,ground_style,incremental_paint};
+  ui.render();
+  assert.equal(elements.get('installBuild').disabled,ground_style==='greece-gravel-v1');
+  if(ground_style==='greece-gravel-v1')assert.match(elements.get('buildHeadline').textContent,/Rebuild/);
+ }
+}
+
+state={...state,doc:{stage:target.stage,added:[],removed:[]},revision:target.revision,pending:false};
+ui.lastDraft=target;
+const issue={id:'blocked-1',asset_name:'Boxthorn',x:14,y:25,station_m:310,can_omit:true};
+ui.job={id:'failed-build',stage:target.stage,draft_id:target.id,revision:target.revision,status:'error',placement_issue:issue};
+ui.render();
+assert.equal(elements.get('runBuild').hidden,true);
+assert.equal(elements.get('findBuildIssue').hidden,false);
+assert.equal(elements.get('buildWithoutIssues').hidden,false);
+ui.showPlacement=placement=>assert.equal(placement,issue);
+elements.get('buildDialog').showModal();
+elements.get('findBuildIssue').onclick();
+assert.equal(elements.get('buildDialog').open,false);
+ui.rpc=async (method,params)=>{
+ assert.equal(method,'workflow.start');
+ assert.deepEqual(params,{stage:target.stage,draft_id:target.id,omit_from:'failed-build'});
+ assert.equal(elements.get('buildHeadline').textContent,'Starting build');
+ return {id:'retry',status:'queued'};
+};
+await elements.get('buildWithoutIssues').onclick();
+assert.equal(elements.get('buildWithoutIssues').hidden,true);
+assert.equal(elements.get('buildHeadline').textContent,'Getting ready');
+
+const showcase={stage:'lidar-official',id:'collection',revision:'preset'};
+const ready={id:'background',stage:showcase.stage,draft_id:showcase.id,revision:'preset',draft_name:'Ridge',
+ status:'ready',painted:500,bytes:123456,writers:{world:4},ground_style:'continuous-dirt-v1',
+ plan:{plan_id:'reviewed',reverse:true,actions:{install:{},remove:{}}}};
+state={...state,pending:true};
+const before=structuredClone(state);
+ui.rpc=async(method,params)=>{
+ assert.equal(method,'workflow.list');assert.equal(params.stage,showcase.stage);
+ return [ready];
+};
+await ui.buildShowcase(showcase);
+assert.equal(elements.get('installBuild').disabled,false);
+assert.equal(elements.get('runBuild').hidden,true);
+assert.equal(elements.get('buildHeadline').textContent,'Showcase ready to install');
+ui.job={...ready,requires_rebuild:true};ui.render();
+assert.equal(elements.get('installBuild').disabled,true);
+ui.job={...ready,status:'installed'};ui.render();
+assert.match(elements.get('buildLog').textContent,/Quick Drive.*Ridge .*Reverse/);
+assert.deepEqual(state,before);
+state={doc:null,pending:false};
+ui.rpc=async(method,params)=>{
+ if(method==='workflow.list')return [];
+ assert.equal(method,'workflow.start');assert.deepEqual(params,{stage:showcase.stage,draft_id:showcase.id});
+ return {...ready,status:'queued',plan:null};
+};
+await ui.buildShowcase(showcase);
+assert.equal(elements.get('runBuild').hidden,true);
+assert.equal(elements.get('buildHeadline').textContent,'Getting ready');
+console.log('Showcase review, pending edits, reverse label and first run passed.');

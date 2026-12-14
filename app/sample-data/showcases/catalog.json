@@ -1,0 +1,134 @@
+[
+  {
+    "id": "hafren",
+    "title": "Hafren Ridge 115% - Crowd and Dirt Lab",
+    "reverse": false,
+    "distance_km": 6.0017002278162925,
+    "road_sha256": "00aca50f68f76e786b049f58c9722b33c7befd4f83b01ae18feaece8060c7236",
+    "survey": {
+      "file": "hafren.survey.json.gz",
+      "bytes": 15209020,
+      "sha256": "2f9027d0e59081f3e059932489bf7b197350e6bc43d43f5e1f7e8d05ae65b0f6"
+    },
+    "placements": {
+      "file": "hafren.placements.json.gz",
+      "bytes": 118458572,
+      "sha256": "89c3804f0b3dd407ff02f0c4b6356c64ebc7ac5ec9bbb3f1fca0d0ad01458c54"
+    },
+    "layout": {
+      "file": "hafren.layout.json.gz",
+      "bytes": 173949,
+      "sha256": "07786223a039f63a55de8f7c5561dc0672f09f93f07cdf80faa03c84c6f8b54d"
+    },
+    "authored": 698386,
+    "photo": "hafren",
+    "scene_sha256": "1fa82ba4e79d51815f44eeafe1c404c6ee0334f13d4a99c92b18660b26f711a0",
+    "photo_sha256": "3d00f29f2563ab8030ba8bf11a05152e77490663a2a98d5eb9c26140980e7a10",
+    "key": "lidar-83d59aac2cc7",
+    "timing": [
+      40.0,
+      2040.5667426054308,
+      4041.1334852108616,
+      6041.700227816293
+    ],
+    "validation": {
+      "cells": 15078,
+      "spectators": 2212,
+      "runners": 40,
+      "tape_spans": 352,
+      "cameras": 34
+    }
+  },
+  {
+    "id": "north-wales",
+    "title": "North Wales Forest Run - Ridge 125%",
+    "reverse": false,
+    "distance_km": 13.34733456671959,
+    "road_sha256": "d5e59637205261bb9c2f9667629995f624369020e0eb9d25a71022d2b249866e",
+    "survey": {
+      "file": "north-wales.survey.json.gz",
+      "bytes": 19614246,
+      "sha256": "35ad333cc662b6791b9a9d64a22675db2725a543057d34bd42faaea73c975de1"
+    },
+    "placements": {
+      "file": "north-wales.placements.json.gz",
+      "bytes": 224191831,
+      "sha256": "d00c22b381f08d7bbfdefa2c8fd74cb08ced6f606696fa8d82f8ffd53d4f5fa3",
+      "parts": 2
+    },
+    "layout": {
+      "file": "north-wales.layout.json.gz",
+      "bytes": 541893,
+      "sha256": "b4fdea5a1886fe9fafe97205d062aec6f956c34bc8d543599524964a2d715bf9"
+    },
+    "authored": 1338083,
+    "photo": "north-wales",
+    "scene_sha256": "5b4b3034b5c71eddd97d52eb4a5c0a7f602cd68c9793b09635d3fffc672defd4",
+    "photo_sha256": "168f4c8e95f8e8263eddf5d40810c1cde9b8c26853552521012b2d201b72ffa8",
+    "key": "lidar-50fc9107d53d",
+    "timing": [
+      310.0,
+      4759.111522239863,
+      9208.223044479726,
+      13657.33456671959
+    ],
+    "validation": {
+      "cells": 10997,
+      "spectators": 4843,
+      "runners": 84,
+      "tape_spans": 736,
+      "cameras": 81
+    },
+    "hillside": {
+      "file": "north-wales.hillside.json.gz",
+      "bytes": 628657,
+      "sha256": "476dd5a81f95a8f7ba8e9a6729b04d423d4ac84bc6d71464e09845755baef226"
+    }
+  },
+  {
+    "id": "north-wales-reverse",
+    "title": "North Wales Forest Run - Ridge 125%",
+    "reverse": true,
+    "distance_km": 13.34733456671959,
+    "road_sha256": "40d82969f6d09ea162dac78321167059bac938403e1631d938f77045375ddaa4",
+    "survey": {
+      "file": "north-wales-reverse.survey.json.gz",
+      "bytes": 19612902,
+      "sha256": "94817ff21336123252578aa16f43bc263a725977c00c84a10e99468ac4bbc92b"
+    },
+    "placements": {
+      "file": "north-wales.placements.json.gz",
+      "bytes": 224191831,
+      "sha256": "d00c22b381f08d7bbfdefa2c8fd74cb08ced6f606696fa8d82f8ffd53d4f5fa3",
+      "parts": 2
+    },
+    "layout": {
+      "file": "north-wales-reverse.layout.json.gz",
+      "bytes": 369991,
+      "sha256": "8974f7f48a3043382ac48757a9add34e54b42f237d40d008e91ec5b1e7cc12cc"
+    },
+    "authored": 1337103,
+    "photo": "north-wales",
+    "scene_sha256": "32c6f85e645e372212f67636452ce7763613457c57841e4c2213739d70256726",
+    "photo_sha256": "168f4c8e95f8e8263eddf5d40810c1cde9b8c26853552521012b2d201b72ffa8",
+    "key": "lidar-2c4a17187f5a",
+    "timing": [
+      310.0,
+      4759.111522239863,
+      9208.223044479726,
+      13657.33456671959
+    ],
+    "validation": {
+      "cells": 10978,
+      "spectators": 5014,
+      "runners": 84,
+      "tape_spans": 760,
+      "cameras": 79
+    },
+    "hillside": {
+      "file": "north-wales.hillside.json.gz",
+      "bytes": 628657,
+      "sha256": "476dd5a81f95a8f7ba8e9a6729b04d423d4ac84bc6d71464e09845755baef226"
+    }
+  }
+]

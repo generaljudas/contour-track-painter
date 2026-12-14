@@ -1,9 +1,4 @@
-"""Join the standard 360° landscape to the survey without changing gameplay.
-
-The survey, road, collision and gameplay remain byte-for-byte unchanged. A
-constrained triangulation joins the measured outer rim to a coarse surround.
-Only preset IDs are saved/shared; source meshes and textures stay in ACR.
-"""
+"""Join a visual landscape to the survey while preserving the driving mesh."""
 import math
 from collections import Counter
 
@@ -13,8 +8,13 @@ from scipy.sparse import coo_matrix
 
 GREECE_PRESET = 'elatia_360'
 DUNE_LABEL = 'Desert Dunes Fill'
-_FILL = dict(label=DUNE_LABEL)
-PRESETS = {key: _FILL for key in (GREECE_PRESET, 'wales_360', 'loutraki_360')}
+# Resolve saved IDs at build time. Never rewrite a shared draft or its revision.
+DUNE_PRESETS = (GREECE_PRESET, 'wales_360', 'loutraki_360', 'continuous_dunes')
+PRESETS = {key: dict(label=DUNE_LABEL) for key in DUNE_PRESETS}
+
+
+def uses_dunes(value):
+    return bool(value and value.get('preset') in DUNE_PRESETS)
 
 
 def _internal_seam(road, points, edge):
@@ -131,8 +131,9 @@ def _normals(xyz, faces, adjacency, counts):
 
 
 def apply(raw, track, value, progress, *, ground_material=None, ground_art=None):
-    """Append the standard non-colliding 360° fill to the Forward visual component."""
-    if not value or value.get('preset') not in PRESETS:
+    """Use the material already built for the verge, including on older drafts."""
+    # The frozen Hafren verifier also passes ground_art. No extra maps are needed.
+    if not uses_dunes(value):
         return raw, None
-    from dune_surround import apply as apply_dunes
-    return apply_dunes(raw, track, value, progress, ground_material=ground_material, ground_art=ground_art)
+    from continuous_ground import surround
+    return surround(raw, track, progress, ground_material)

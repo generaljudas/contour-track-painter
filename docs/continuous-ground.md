@@ -1,0 +1,76 @@
+# Continuous dirt on LiDAR stages
+
+**Use one soil layer across the landscape and fade the worn gravel into it.** The physical road edge can stay precise while the visible edge varies along the route. The [Hafren Ridge test](#hafren-ridge-crowd-and-dirt-lab) received positive feedback with this treatment at 5.5 m per side.
+
+## Why the earlier builds showed lines
+
+The earlier dune build gave the player three distinct surfaces. The driving mesh used a layered gravel material with dirt, grit, soil, normals and roughness. The verge repeated one pale gravel color texture with a flat normal map. The dunes had a separate matte material. A road-width edit cut the terrain at a fixed offset and moved the shader change to that cut. The sand bake matched only the average gravel color near the rim. Even two identical average colors can respond differently to side light.
+
+The cached mesh also computes lighting normals independently on each surface. On the bare Hafren Ridge Forest starter the median difference at the road to shoulder join was 3.46°. At the shoulder to verge join it was 15.65°, reaching 54.31°. Matching rock or grass placements cannot change these inputs.
+
+## What the original stages show
+
+On ACR build 26756580, two sampled road splits contain a separate strip of triangles between the central road and surrounding terrain. Its first texture coordinate runs from approximately 0 at the road to 1 at the outside on both sides. The roadside and terrain materials of each tile reference the same pair of local blend masks and the same normal texture. Elatia's roadside parent has the trim, external blending and noise mask switches enabled. The road's third color layer and the first terrain layer both reference the same soil-and-gravel texture.
+
+| Sampled road and terrain split | Material pair | Median distance to road at outer U | Matching inner normals | Matching outer normals |
+| --- | --- | ---: | ---: | ---: |
+| Elatia 0906, split 0 | GravelRoadside1030 and TerrainMatBlend1030 | 1.99 m | 1,211 / 1,211 | 1,128 / 1,128 |
+| Hafren South 0004, split 0 | GravelRoadside1001 and Terrain9MatBlend1001 | 2.02 m | 1,141 / 1,141 | 1,154 / 1,154 |
+
+Run `build/AuditGround.py` in the source checkout with the interpreter from a complete Contour package and an isolated workspace. It uses the stock file index with mods excluded. It matches split-local 3D positions within 0.01 cm and counts roadside vertex records, including texture splits. The width estimate uses the nearest central road vertex for each roadside vertex within 0.01 of U = 1. The findings cover these two samples. The switch values and vertex data do not establish the exact pixel shader calculation or runtime material overrides.
+
+## How Contour builds Desert Dunes
+
+On an ordinary LiDAR route, leave **360° background** at **Desert Dunes Fill**. Save the draft and use **Build & Install**. The ground treatment runs automatically. Greece Style Fill edits foliage independently. The same ground works with hand-placed trees, a different foliage layout or no plants at all. **No added background** keeps the Wales ground.
+
+The editor offers one dune choice, `elatia_360`. Earlier IDs `wales_360`, `loutraki_360` and `continuous_dunes` resolve to the same build treatment. Opening a painting leaves its settings and saved revision intact. An ordinary stage with the earlier dune materials needs one full painting rebuild, even for a small scenery deletion. Later compatible edits can reuse the new surface. Rebuild any pending install plan made with the old gravel material.
+
+- [continuous_ground.py](../app/continuous_ground.py) finds the left and right edges from each survey row. It keeps the seven-column driving section byte-identical. It partitions the other original triangles into extra gravel, a transition and soil. The width targets the middle of the transition. A small side-specific variation breaks up long straight lines. The nominal ramp spans 2 m and contracts when there is less room. Zero or disabled extension starts the ramp at the actual road edge. Vertex interpolation and coarse LiDAR spacing affect its rendered width.
+- [ground_masks.py](../app/ground_masks.py) pairs local material instances using the installed Elatia shaders. They share two new periodic control maps and a neutral tile normal. The new maps use independent channels, wrapped borders and eight mip levels. Broad variation is procedural. The mask strengths are an artistic choice. No Elatia route-shaped mask is projected onto the new road. The terrain parent retains its stock distant shading inputs.
+- Coincident ground normals are averaged, with the driving mesh taking priority at the road edge. The [dune mesh](../app/dune_surround.py) takes the measured rim normals, including interpolated normals at any newly split edges. The outer soil and dunes share one material reference and one world-space coordinate field. Dunes remain collision-disabled. Explicit terrain brush strokes still replace entire triangles and can make new edges.
+- The physical surface, timing, placement records and driving width are independent of this appearance. A different preset requires a full paint cook. The cached world can be reused. Custom-timed showcase routes still require their dedicated build helpers.
+
+## Bare terrain checks
+
+Bare Gold Hill and the unscaled Hafren Ridge Forest starter at 5.5 m passed binary archive, dependency and geometry checks. All 90 and 5,354 road-edge records respectively matched the adjoining normals and all four road UV channels. The two surrounds reported 124 and 5,388 matched rim vertices and zero open survey edges. At shared soil and dune records the maximum absolute UV difference was below 0.000000015. The two end caps also meet the road and trim directly. These cap faces cannot all share the soil material.
+
+All four prepared starters passed triangle and shared-boundary checks at 0, 5.5 and 12 m per side. At 12 m the transition reaches the dune rim on some routes. A separate short test preserved 14 explicitly painted faces. The packaged GeoTIFF fixture built and rolled back nine files in a disposable game folder.
+
+## Hafren Ridge Crowd and Dirt Lab
+
+On 14 December 2026 the driver described both the road blend and spectators on **Hafren Ridge 115% - Crowd and Dirt Lab (Forward)** as an “absolute success.” Use this 6.026 km timed stage as a visual reference for the combined result. The build changed both the ground treatment and the extent of the gravel, and added crowds. The feedback cannot isolate the contribution of each change.
+
+| Setting or check | Installed showcase |
+| --- | --- |
+| Reference stage | Hafren Ridge – Greece Soft Fill 115%, retained separately |
+| Road texture width | Reduced from 12 m to 5.5 m per side, with a nominal 2 m transition centered on that offset |
+| Driving surface | Same 4.83 m driving section, byte-for-byte |
+| Ground continuity | 5,364 shared road-edge records, 1,554 shared rim normals and zero open exterior survey edges |
+| Existing scenery and replay | 698,386 fitted placements and 66 replay cameras retained |
+| Native crowd addition | 2,212 group members, 40 separate escape actors at 18 sites and 352 tape spans |
+
+All nine installed files matched the build's SHA-256 hashes. The four ground modules matched Contour `369b2d9`. The local showcase recipe also used replay cameras from Contour `79f8fcf` and the native crowd tools from Stage Lab, now preserved at `bb999bc`. The [developer check](development.md#verify-the-driven-hafren-showcase) reconstructs the paint chunks and compares them to the accepted stage. A saved Contour painting contains the scenery and ground selection, but omits the native crowd actors.
+
+New LiDAR routes use the showcase ground settings automatically. To match the visual extension on an older dune project, set **Road texture width → Custom width** to **5.5 m**. Other saved widths, including 12 m, are respected. Use **Save As** for a comparison draft, then **Build & Install** with ACR closed.
+
+### What made the spectators work
+
+The previous gray figures were ordinary instanced meshes. The driven trial used ACR's Wales crowd manager and 539 native spawners with per-person representation, clothing, accessories, animation and look attributes. There were 2,174 ordinary members and 38 high-resolution members, with the latter near the start and finish. The separate 40 runners each had a skeletal body, animation sequence and an upstream spline trigger. Actor and reaction component chance were both set to 1. The game controls runtime activation.
+
+The layout sampled actual triangles, favored outer bends and avoided large scenery and replay viewpoints. Median nearest-neighbor spacing was 1.16 m. The high-density section from 3.40 to 3.50 km contained 81 group members plus four runners. The first two runner pairs were on the driver's left at 102 m and right at 357 m. Slipping sequences were set up near 1.014 and 3.482 km. These distances and counts come from the installed data. The driver accepted the overall appearance without reporting which individual sequences played.
+
+### Release scope
+
+The development build applies continuous dirt with **Desert Dunes Fill** and generates [stage dressing](getting-started.md#stage-dressing) independently during an ordinary build. The public preview 35 predates both changes. **Dense** uses the showcase spacing and adapts the layout to the current survey, scenery and cameras. Keep the original archive and private recipe for exact reproduction of the driven stage. See the [release checklist](roadmap.md#hafren-showcase-release-checklist).
+
+## Automatic build checks
+
+With the 115% survey and the normal 5.5 m Desert Dunes setting, the packaged worker reproduced all five visual ground sections and all eight ground asset chunks of the installed showcase byte for byte. It matched 5,364 road-edge records and reported zero open survey edges. This check used the ordinary `elatia_360` choice without generating foliage.
+
+The default Desert Dunes build, a saved `continuous_dunes` project and a project with no background each passed a nine-file fixture installation and rollback through the workflow approval step. The editor kept the selected background and width through fill, undo, redo and regeneration with all four supported dune IDs and the background disabled.
+
+## Follow-up comparisons
+
+1. Compare a retained earlier build with the current surface on the same bare survey at 5.5 m per side. Hold the camera, time and weather fixed. Then compare 5.5 m and 12 m on the current build to isolate the width change. Check road readability, inside bends, the end caps and the view over a crest.
+2. On the 115% showcase, inspect the open right verge at 1.21, 3.36 and 5.64 km from green. Look for a bright line in side light, changes in grain, repeated patches and popping. Repeat in wet conditions. Contour uses four road UV channels while the sampled static meshes have five.
+3. Check crowd reactions, clipping, audio and replay cuts separately. Measure frame times in the busy 3.40–3.50 km section and in an open section. These checks and wider testing across routes remain open.

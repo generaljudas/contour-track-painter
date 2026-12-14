@@ -27,6 +27,7 @@ from host import BAKED, CELL, FORWARD, LEVEL, REMIX, SOURCE
 from lidar_host import REVERSE, cell_layers, main_world, reset_walls
 from lidar_bounds import verify_bounds
 from native import add_materials, dependencies, export_index, filehash, gameplay, import_path, path_name, pose, unique
+from native import CONTOUR_START_LINE_M, contour_start_line, contour_start_poses
 from stagegen.build.level import decode_components
 from procmesh import MATERIALS, ORIGIN, make_sections, read_component
 
@@ -63,7 +64,14 @@ def fit_world(road,placements):
     if road['station'][-1]>=3041:
         from lidar_walls import course_perimeters
         result['finish_runout_m']=min(120.,road['station'][-1]-16.-3000.)
-        result['reset_loops_cm']=course_perimeters(result)
+        perimeter = result
+        if road.get('contour_ridge'):
+            result['finish_runout_m'] = road['event_timing_runout_m']
+            if road['contour_ridge'] == 'reverse':
+                # Reset walls need the forward winding even though the timing runs backwards.
+                perimeter = dict(result, centre=result['centre'][::-1],
+                                 mesh=dict(result['mesh'], vertices=result['mesh']['vertices'][::-1]))
+        result['reset_loops_cm'] = course_perimeters(perimeter)
     instances=[{**p,'position':np.asarray(p['position'])+shift} for p in placements]
     if road.get('visual_terrain'):
         result['visual_terrain']={key:moved(m) for key,m in road['visual_terrain'].items()}
@@ -187,6 +195,44 @@ def pack_world(game,level_name,updates,base):
     return paths,container
 
 
+def verify_start_approach(road):
+    """Check representative wheel contact along the surveyed approach on both starts."""
+    from lidar_audit import Contact
+
+    stations = np.asarray(road['station'])
+    start = contour_start_line(road)
+    poses = contour_start_poses(road)
+    spawn = poses['BC_CompleStartTargetPoint_C'][0]
+    finish = stations[-1] - road.get('finish_runout_m', 25)
+    if stations[0] != 0 or not CONTOUR_START_LINE_M <= start < finish <= stations[-1]:
+        raise ValueError('Both start modes need 40 m of surveyed road before the timing line and room for the finish.')
+    mesh = road['driving_mesh']
+    columns = road['driving_columns']
+    first = max(0, np.searchsorted(stations, spawn - 2.) - 1)
+    stop = min(len(stations), np.searchsorted(stations, start + 2.) + 1)
+    triangles = np.asarray(mesh['triangles'])
+    local = triangles[((triangles >= first * columns) & (triangles < stop * columns)).all(axis=1)]
+    contact = Contact(np.asarray(mesh['vertices']) + ORIGIN, local)
+    samples = np.linspace(spawn, start, int(np.ceil(start - spawn)) + 1)
+    samples = np.unique(np.r_[samples, stations[(stations > spawn) & (stations < start)]])
+    try:
+        for station in samples:
+            centre, rotation = pose(road, station)
+            yaw = np.deg2rad(rotation[1])
+            forward = np.array([np.cos(yaw), np.sin(yaw)])
+            right = np.array([-forward[1], forward[0]])
+            for axle in (-1.35, 1.35):
+                for side in (-.85, .85):
+                    xy = centre[:2] / 100 + axle * forward + side * right
+                    contact.elevation(xy)
+    except ValueError as exc:
+        raise ValueError(f'The start approach loses road contact at {station:.1f} m. '
+                         'Mark the start on a continuous surveyed road.') from exc
+    return dict(spawn_station_m=spawn, quick_start_trigger_station_m=poses['BC_StartSequenceTrigger_C'][0],
+                timing_line_station_m=start, drive_to_line_m=start - spawn,
+                surveyed_road_behind_spawn_m=spawn, wheel_contact_samples=4 * len(samples))
+
+
 def verify_world(c,paths,game,road,visual_index,sections,palette,old_count,sequence=None,*,
                  stock_layer_eligibility=False,gameplay_plan=None,extra_visual_sections=0):
     main=Package(c.read(paths[LEVEL]))
@@ -281,12 +327,17 @@ def verify_world(c,paths,game,road,visual_index,sections,palette,old_count,seque
         length=road['station'][-1]
         roles={'BC_CompleStartTargetPoint_C':(7,0.65),'BC_StartSequenceTrigger_C':(15,0.1),
                'BC_EndSequenceTrigger_C':(length-7,0.1),'BC_PostRaceCamera_C':(length-4,2.2)}
+        if road.get('contour_long_start'):
+            roles.update(contour_start_poses(road))
         comps=[item for item in decode_components(cp) if item.root and item.loc is not None]
         for name,(s,h) in roles.items():
             comp=unique((v for v in comps if cp.exports[v.owner].name.startswith(name)),name)
             np.testing.assert_allclose(comp.loc,pose(road,s,h)[0],rtol=0,atol=.001)
         actual=np.array([v.loc for v in comps if cp.exports[v.owner].name.startswith('RaceSector_')])
         expected=np.array([pose(road,s,.1)[0] for s in np.linspace(16,length-road.get('finish_runout_m',25),4)])
+        if road.get('contour_long_start'):
+            expected = np.array([pose(road, s, .1)[0] for s in np.linspace(
+                contour_start_line(road), length - road.get('finish_runout_m', 25), 4)])
         if len(actual)!=4 or np.max(np.min(np.linalg.norm(actual[:,None]-expected,axis=2),axis=0))>.001:
             raise ValueError('Native timing gate locations do not match the route')
     return dict(physics_check=W.check_baked(bp),physics_bounds_ue_m=physics_box.tolist(),
@@ -307,6 +358,7 @@ def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_
     out.mkdir(parents=True,exist_ok=True)
     if shutil.disk_usage(out).free<450*1024**2: raise ValueError('Allow at least 450 MiB of temporary output per course')
     road,instances,origin=fit_world(road,placements)
+    start_approach = verify_start_approach(road) if road.get('contour_long_start') else None
     sections=make_sections({**road,'mesh':road['driving_mesh']},instances)
     palette={**MATERIALS}
     if road.get('visual_terrain'):
@@ -319,9 +371,17 @@ def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_
     tpk=Package(game.read(NOTES))
     line=np.asarray(road['centre'])
     note_report=None
-    if 'finish_runout_m' in road:
+    if start_approach and 'event_timing_start_m' not in road:
+        from lidar_notes import long_notes
+        notes, note_report = long_notes(line, road['station'], timings[-1], read_pacenote_table(tpk),
+                                        start=timings[0])
+    elif 'finish_runout_m' in road:
         from lidar_notes import long_notes
         notes,note_report=long_notes(line,road['station'],timings[-1],read_pacenote_table(tpk))
+        if road.get('contour_ridge'):
+            from ridge_route import group_calls
+            notes, note_report = group_calls(notes, note_report, line, road['station'], timings[0],
+                                             road['contour_ridge'] == 'reverse')
     else:
         notes=[W.NoteOut(float(n.s),30,n.text.split()) for n in generate(line)]
     body,names=W.pacenote_payload(tpk,notes)
@@ -350,6 +410,7 @@ def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_
                     placements=len(instances),pacenotes=len(notes),host_collision=collision_changes,
                     reset_walls=walls,visibility=visibility,game_test='pending',**checks)
         if note_report is not None:report['pace_note_review']=note_report
+        if start_approach: report['start_approach'] = start_approach
         if sequence: report['restored_sequence_cells']=sequence
         manifest=Path(tmp)/'native-manifest.json'
         manifest.write_text(json.dumps(report,indent=2),encoding='utf-8')

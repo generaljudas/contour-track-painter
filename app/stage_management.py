@@ -19,7 +19,6 @@ from pathlib import Path
 FORMAT = 'contour-stage-management/1'
 EXTENSIONS = ('.pak', '.utoc', '.ucas')
 KEY = re.compile(r'lidar-[0-9a-f]{12}')
-MENU = re.compile(r'pakchunk99-ContourMenuLidar[0-9a-f]{12}_(\d+)_P\.utoc')
 
 
 def profile():
@@ -264,11 +263,11 @@ def game_closed():
 
 def _menu_snapshot(mods):
     from stagegen.extract.iostore import Container
-    from new_stage_menu import TABLE_PATHS
+    from new_stage_menu import LOADING_TABLE, TABLE_PATHS
     result = {}
     for file in mods.glob('*.utoc'):
         archive = Container(str(file))
-        if set(archive.files).intersection(TABLE_PATHS):
+        if set(archive.files).intersection((*TABLE_PATHS, LOADING_TABLE)):
             for ext in EXTENSIONS:
                 target = file.with_suffix(ext)
                 regular(target)
@@ -337,7 +336,8 @@ def prepare(stage):
             if owner['files'].get(name) != record['sha256']:
                 raise ValueError('The installed track ownership changed.')
         snapshot = _menu_snapshot(mods)
-        priority = max([int(MENU.fullmatch(n)[1]) for n in snapshot if MENU.fullmatch(n)] + [80]) + 1
+        versions = (re.search(r'_(\d+)_P\.utoc$', name) for name in snapshot)
+        priority = max([int(match[1]) for match in versions if match] + [80]) + 1
         stem = 'pakchunk99-ContourMenuLidar' + stage[6:] + '_' + str(priority) + '_P'
         directory = operations_root() / ('preparing-' + uuid.uuid4().hex)
         directory.mkdir(parents=True)

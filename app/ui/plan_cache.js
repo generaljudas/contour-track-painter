@@ -21,6 +21,31 @@ export class PlacementIndex {
    this.margin = Math.max(this.margin, this.extent(p));
   }
  }
+ // A transform replaces exactly one immutable row with the same asset and ID.
+ // Avoid rebuilding the entire spatial index on every rotation or nudge.
+ transform(placements,i,previous=this.placements[i]) {
+  const a=previous,b=placements[i];
+  if(!a||!b||a.id!==b.id||a.asset!==b.asset||this.count!==placements.length)return false;
+  const x=Math.floor(a.x/32),y=Math.floor(a.y/32);
+  const u=Math.floor(b.x/32),v=Math.floor(b.y/32);
+  if(x!==u||y!==v){
+   const column=this.bins.get(x),bin=column.get(y);
+   const pos=bin.indexOf(i);
+   if(pos<0)return false;
+   // Invalidate cached scenery groups even if two moves swap occupants
+   // of a cell between redraws and its final count stays the same.
+   if(bin.length===1)column.delete(y);
+   else column.set(y,bin.filter(id=>id!==i));
+   if(!column.size)this.bins.delete(x);
+   if(!this.bins.has(u))this.bins.set(u,new Map());
+   const target=this.bins.get(u);
+   target.set(v,[...(target.get(v)||[]),i]);
+   this.revision=(this.revision||0)+1;
+  }
+  this.margin=Math.max(this.margin,this.extent(b));
+  this.placements=placements;
+  return true;
+ }
  query(x0, y0, x1, y1) {
   const result = [];
   for (let x = Math.floor(x0 / 32); x <= Math.floor(x1 / 32); x++) {

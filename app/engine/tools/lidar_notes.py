@@ -22,7 +22,7 @@ def runs(values):
     return zip(breaks[:-1],breaks[1:]-1)
 
 
-def long_notes(line,station,finish,stock):
+def long_notes(line,station,finish,stock,*,start=0.):
     xy=arclength(line)
     k=curvature(line,xy,window=9)
     classified=np.where(abs(k)>CORNER_K,np.sign(k),0)
@@ -72,9 +72,9 @@ def long_notes(line,station,finish,stock):
             merged.append(dataclasses.replace(feature))
     rows=[]
     for feature in merged:
-        onset=float(station[feature.first])
-        if onset>=finish: continue
-        desired=float(np.interp(max(0.,xy[feature.first]-CUE_LEAD),xy,station))
+        if station[feature.last]<start or station[feature.first]>=finish: continue
+        onset=max(start,float(station[feature.first]))
+        desired=max(start,float(np.interp(max(0.,xy[feature.first]-CUE_LEAD),xy,station)))
         # At the start, two early turns can both clamp to zero. Move the later
         # cue towards its own onset, up to the spacing demonstrated by the host.
         # If genuine opposite turns are closer, keep both and honour actual onset.

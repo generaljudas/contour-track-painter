@@ -1,8 +1,12 @@
 # Contour roadmap
 
-The immediate milestone is a supported LiDAR scan-to-drive workflow that a rally fan can use without coding or chat assistance. Start from the implemented alpha and preserve its manual saving and tested native vegetation path.
+## 0.3 beta acceptance
 
-## First community preview
+The current candidate includes three complete showcase projects and independent editable copies, live 3D editing, continuous dirt, native starts, route replays, optional crowds and loading photos. [Run the checklist](beta.md#driving-acceptance) for every direction. Check clean-PC setup, previous-preview upgrade, full installs together, menu recovery, measured performance and driver acceptance before publication. Keep individual verification records separate. [Contribution workflow](../CONTRIBUTING.md)
+
+## Earlier milestones and outstanding work
+
+### First community preview
 
 - [x] Include four prepared 5-15 km LiDAR roads in **New Track**, with two over 10 km. Opening a starter creates an independent, ready-to-paint project. [Starter tracks](starter-road-workflow.md)
 - [x] Apply the Wales off-road ground treatment automatically when cooking new and existing LiDAR projects. The cook fits the surface treatment to the surveyed terrain and keeps the Elatia gravel driving surface.
@@ -56,8 +60,20 @@ The intended workflow is **bring a scan  choose and review a road  paint  sav
 
 ## 360-degree background preview
 
-- [x] Offer **Desert Dunes Fill** as the single 360� landscape for LiDAR tracks, with manual saving and an opt-out. Previously saved Wales/Loutraki IDs remain readable and build the current surround.
+- [x] Offer **Desert Dunes Fill** as the standard 360° landscape for LiDAR tracks, with manual saving and an opt-out. Previously saved Wales/Loutraki IDs remain readable and build the current surround.
 - [x] Reuse installed ACR Greece relief and textures locally; close the surround and join its inner rim to the survey without changing existing road, terrain, collision or gameplay.
 - [x] Check three stock materials, 360-degree boundary topology, native archive readback, sharing conflicts and geometry on the short sample plus three longer saved routes.
 - [x] Obtain in-game visual acceptance for Wales hills on the short Gold Hill sample: the tester reported that the 360-degree background looked good and was a success.
+- [x] Make continuous dirt automatic for new and existing Desert Dunes projects. Keep foliage independent. Record positive feedback on the combined [Hafren Ridge 115% – Crowd and Dirt Lab](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab) showcase.
+- [ ] Compare earlier and current dune builds at the same gravel width on bare terrain, then vary the width separately. Check open verges in low light and wet weather.
 - [ ] Assess the latest Greece distant smoothing, longer-route transitions, streaming and measured frame times in ACR.
+
+## Hafren showcase release checklist
+
+- [x] Obtain driver acceptance of the combined native spectators and road blend on the 115% Forward route. Keep measured performance and individual reaction checks separate.
+- [x] Build continuous dirt automatically for Desert Dunes, preserve existing draft settings and exercise the saved experimental ID and default preset in ordinary and linked-mod fixtures.
+- [x] Explain the automatic ground treatment, width behavior and compatibility in the [user guide](getting-started.md#ground-road-width-and-distant-scenery).
+- [ ] Verify a clean packaged build and an upgrade with a copy of an existing workspace before publishing.
+- [x] Generate native spectators, crowd audio, reactions, tape, marshals and signs in the portable worker from local ACR templates. Save one [stage dressing](getting-started.md#stage-dressing) choice independently of foliage and ground. Check automatic placement, legacy drafts, direction and clearance.
+- [ ] Exercise repeated updates and rollback on long dressed stages after collaboration and verify both driving directions in game.
+- [ ] Compare the packaged result with the [driven reference](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab). Check body and clothing colors, idle motion, reactions, foot contact, clipping, tape, sound, streaming and frame times in cockpit and replay.

@@ -2,7 +2,7 @@
 
 **Share & Combine supports additive blending only.** Choose a **target** draft to receive the painting and a **source** draft to contribute scenery. Both files must come from the same shared track. Each `.contour.json` file carries the road, terrain, painted placements and information Contour uses to compare the drafts.
 
-Choose the draft whose existing scenery, road texture width and 360° background you want to keep as the **target**. If both contributors resized the same 2,000 shrubs, the blend keeps all 2,000 target versions automatically. Any new shrubs in the source are added. If a shrub was erased from just one draft, the copy still present survives. Make final removals after the last blend and save the result.
+Choose the draft whose existing scenery, stage dressing, road texture width and 360° background you want to keep as the **target**. If both contributors resized the same 2,000 shrubs, the blend keeps all 2,000 target versions automatically. Any new shrubs in the source are added. If a shrub was erased from just one draft, the copy still present survives. Make final removals after the last blend and save the result.
 
 ## Make separate drafts
 
@@ -23,7 +23,7 @@ The same rules apply to compatible older drafts. Before saving, you can choose d
 | Both drafts carry the same placement with identical edits | The blend keeps one copy. |
 | A painted item appears in just one draft | The blend keeps the version present, including its position and scale. Erasing it in one draft leaves the other draft’s contribution available. |
 | Both drafts carry different versions of the same painted item | The target version stays. The review counts it as a difference and handles all such placements together. |
-| Road texture width or 360° background differs | The target keeps its settings. The review names any settings that differ. |
+| Stage dressing, road texture width or 360° background differs | The target keeps its settings. The review names any settings that differ. |
 | The source requests removal of original stage scenery | The target keeps its original-scenery removals. The review reports how many additional source removals were ignored. |
 | Same source file is blended again | Its file ID prevents duplicate application. |
 | Different survey, road, terrain, track revision or sharing checkpoint | Contour requires compatible files before it can blend them. |

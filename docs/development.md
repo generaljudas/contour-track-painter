@@ -2,6 +2,60 @@
 
 Start with [the architecture and workspace map](architecture.md), then use [the automation API](../app/AUTOMATION.md) to exercise a change. This repository owns the editor, its LiDAR cook and install workflow, and the Contour service consumed by Quick Drive.
 
+## Offline checks on macOS and Windows
+
+Use a local Git checkout, Node.js 24 and Python 3.12. The portable checks use
+the bundled engine, a disposable workspace and a missing game path. They run
+the editor suites and a subset of Python tests covering LiDAR input, ground
+contact, scenery, replay planning and build validation. The optional survey
+pass measures a prepared road without painted scenery.
+
+On a Mac with the prerequisites installed, run these commands in the repository.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -B build/OfflineChecks.py --survey north-wales-run
+```
+
+For just the editor suites use `python3 -B build/OfflineChecks.py --ui-only`.
+The survey option takes a starter ID from the included manifest. Omit it for a
+quick check. On Windows use the regular developer interpreter below.
+
+Keep each checkout and environment on its host. Exchange Git changes and test
+summaries. Run the remaining tests, Windows packaging, stock-asset decoding,
+full native cook, installation and offline drive checks on the Windows PC.
+The portable checks provide no in-game validation.
+
+### Offline foliage studies
+
+To study the Greece placement algorithm, measure catalog availability and tree
+radii on the supported Windows build once. In a source checkout run the following
+with a complete package's Python and decoder. Use a fresh JSON destination
+outside the game. Re-measure after a game, statistical profile or decoding change.
+
+```powershell
+& '<package>/runtime/python/python.exe' -I -B build/FoliageStudy.py measure '<ACR root>' '<new measurements.json>'
+```
+
+The small private file contains the build, the statistical profile hash, missing
+asset indices and tree radii in metres. It carries no geometry or instance
+coordinates. Keep it outside Git. On either development machine, run the
+following command with the prepared Python interpreter.
+
+```sh
+.venv/bin/python -B build/FoliageStudy.py study /path/to/measurements.json --starter hafren-ridge
+```
+
+This creates a temporary survey, runs the same seeded generation as the editor,
+and reports counts, rejection reasons and signatures. It never saves a painting.
+The exact signature covers the ordered IDs, asset names, positions, angles,
+scales and radii. The rounded signature compares positions and radii at
+millimetre precision and angles and scales to six decimal places. Compare
+the road hash and counts first. Differences require inspection before relying
+on a new machine's results. This experiment does not verify rendered grass,
+materials, in-game performance, collision or an installed custom route.
+
 ## Installed-stage management service
 
 `app/stage_management.py` exposes the versioned `contour-stage-management/1` process/JSON contract consumed by [Quick Drive](https://github.com/generaljudas/acr-quick-drive). `stage_management_menu.py` removes one private LiDAR registration from all four active tables and verifies every retained row. New source installs register verified receipts. `register-workspace --workspace <folder>` discovers older verified receipts. The service preserves authoring files, stock tracks and unknown installs.
@@ -76,6 +130,9 @@ foreach ($suite in @('test_lidar_import', 'test_imported_track', 'test_new_stage
     & $python -B -m unittest $suite
     if ($LASTEXITCODE -ne 0) { throw "$suite failed" }
 }
+& $python -B -m unittest test_driver_preview
+node test_driver_math.mjs
+node test_driver_controls.mjs
 node test_placement.mjs
 node test_workflow_ui.mjs
 node test_collaboration_ui.mjs
@@ -89,6 +146,8 @@ node test_route_direction.mjs
 
 Tests cover input constraints, all four starter routes, native build and install guards, setup, sharing and recovery. `test_workflow` also exercises prepared legacy stage data. Run it separately with `ACR_STAGE_LAB` pointing at a matching prepared engine and `CONTOUR_BUNDLED_ENGINE` unset. The bundled-startup fixture explicitly removes development configuration.
 
+For [Driver view](driver-view.md), also send a catalog request followed by the first mesh request through the packaged `bridge.py` process with stdin kept open. This checks native module startup on Windows. Test the road, colour textures and fitted poses using a copied workspace. Compare the returned heights and axes with `project.scene_export` followed by `ground_contact.apply_ground_contact`. In the viewport, check a blocked placement, place and move one visible object, remove it, undo in Plan and return to the same camera. A browser test alone does not exercise the desktop worker's stdin loop.
+
 `build/PortableSmoke.py` launches the packaged interpreter with development environment variables removed. It creates two isolated creators from a supplied survey example, shares and combines their painting, and can cook a native stage with `--cook`. The cook reads the owner's installed stock assets but redirects **all install/restore writes to a generated fixture**, asserting the destination. It does not approve a real-game installation.
 
 ```powershell
@@ -96,6 +155,42 @@ python -B .\build\PortableSmoke.py --package '<extracted package>' --raster '<gr
 ```
 
 Passing package/fixture tests does not validate driving, clean-PC prerequisites or in-game performance. [Current evidence](preview-0.2.md) � [Automation API](../app/AUTOMATION.md)
+
+## Automatic stage dressing
+
+[Stage dressing](getting-started.md#stage-dressing) is a saved project setting. A missing or null value leaves additions off. New full LiDAR routes with standard timing get `stage_dressing.defaults()`. The editor, automation and Share & Combine use the same three fields. Only the settings travel in a shared painting. Keep the target's selection on merge.
+
+- [stage_dressing.py](../app/stage_dressing.py) schedules candidate banks every 155, 84 or 49 m for Sparse, Automatic and Dense, with additional sites near bends and timing gates. The builder plans replay cameras once and uses the same positions to protect viewpoints and write the replay.
+- [dressing_cells.py](../app/dressing_cells.py) adapts the Stage Lab `bb999bc` Hafren generator to the current route. It samples surveyed triangles, accounts for road width, and tests spacing, slope and obstacles. It can substitute a smaller group or skip a site. A reaction keeps its upstream trigger. A sign set needs all three pairs. Each tape run has five supports and four connected ribbons. Only crowd and sound data change in the two timing cells.
+- [dressing_native.py](../app/dressing_native.py) reads the required fields from the supported Wales templates in the local world for ACR build 26756580. Unexpected layouts fail the build. The packaged app needs neither a Stage Lab checkout nor a private property map. The cook checks native links, actor identities, poses, tape lengths, the crowd manager, Forward streaming and archive readback. The audit records settings, counts, skipped sites and hashes.
+- A compatible road cache remains reusable after the versioned road upgrade. Changing dressing, adding or moving scenery, or changing the dressing version forces a full painting rebuild. Compatible scenery deletions retain existing dressing. The bundled projects use supported layouts. Keep older experimental builds with their original builders.
+
+Run `test_stage_dressing`, `test_imported_track`, `test_incremental_paint` and the editor suites. Add `--starter hafren-ridge --linked-mods` to the portable cook above to exercise the complete dressing set with a disposable install and rollback. Use fresh work folders for `--no-dressing` and `--no-background`. The short GeoTIFF may only have space for a small group.
+
+On the archived 115% survey with its 698,386 placements and 66 replay cameras, a local generation check produced 1,306 spectators and 200 tape spans on Automatic, or 2,327 and 300 on Dense. Two Sparse runs without tape or extra officials on the unscaled starter produced identical cells. Reversing that survey kept all 22 reaction triggers upstream. A deletion-only fixture retained the dressing cell byte for byte. The new layouts still need driving, audio, replay and performance checks.
+
+## Historical Hafren Crowd Lab reproduction
+
+This optional archival study predates the [bundled collection](integration.md). It is separate from the application, package and showcase tests.
+
+[HafrenCrowdLab.py](../build/HafrenCrowdLab.py) checks the specific 115% Forward stage accepted by its driver. It reads local inputs, rebuilds the native crowd cells and compares the resulting streamed world, ground, replay cameras and scenery against the frozen paint archive. It never prepares an install plan. Run on the prepared Windows machine with build 26756580 and the regular development interpreter. Use the pinned Python dependencies and matching engine from a complete Contour package.
+
+| Argument | Local input |
+| --- | --- |
+| `--source` | Original Greece Soft Fill 115% build with 66 replay cameras, frozen painting, audit and native scenery |
+| `--accepted` | Crowd and Dirt Lab build with audit and paint trio |
+| `--track` | Accepted route directory with the original road, sample, metadata and verified native world cache |
+| `--lab` | Prepared Stage Lab at `bb999bc` or compatible, with its pinned reader and matching local property map |
+| `--package` | Complete worker folder providing the reader, decoder and Node runtime |
+| `--work` | A new empty location outside the game, input folders and repositories. The command creates this directory. |
+
+```powershell
+& $python -B build/HafrenCrowdLab.py --source $originalBuild --accepted $drivenBuild --track $route --lab $stageLab --package $worker --work $newCheck
+```
+
+The stage-specific worker runs in a child process so the editor can remain independent of private reflection data. Input hashes deliberately reject a different survey or painting. The check expects 15,401 paint chunks comprising 15,078 scenery cells, 313 crowd and tape cells, the main world, the Forward override and eight ground assets or bulk data chunks. It writes a local `verified.json` only after matching every chunk. Keep the work directory, surveys, package data and private maps out of Git. The [driver report](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab) covers appearance separately.
+
+**14 December 2026 result.** On Windows with ACR build 26756580 and Stage Lab `bb999bc`, all 15,401 generated chunks matched the driven archive byte for byte. The merged sources passed 118 Windows tests and 12 editor suites. The portable worker with updated source modules cooked the continuous preset and replay cameras and completed nine-file fixture installation and rollback with both a normal mods folder and a junction. The fixtures made no live game writes. A release ZIP and clean-PC upgrade still need separate validation.
 
 ## Check an update before publishing
 
@@ -105,15 +200,33 @@ Run the packaged cook and install smoke both with a standard Steam layout that h
 
 ## LiDAR 360-degree backgrounds
 
-Contour joins wind-shaped dunes to the measured terrain rim and appends a non-colliding visual section to the Forward cell. The dune surface uses analytic normals and a single matte sand texture with mipmaps. The 360° fill also generates the Greece gravel atlas and selects the Greece pebble materials. Road, terrain and gameplay exports are protected. The shared preset IDs remain readable and rebuild with the current fill.
+**Desert Dunes Fill** uses the [continuous dirt treatment](continuous-ground.md) on every ordinary LiDAR build. The road and verge share blend inputs. The soil material, world coordinates and normals continue onto the non-colliding dunes. The [Hafren Ridge showcase](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab) records the source settings and feedback.
+
+Resolve background IDs with `horizon.uses_dunes` in both full and incremental builds. A saved ID alone cannot tell which ground was installed. Before reusing the Forward cell, verify the continuous style and shared material in the parent audit. Earlier standard dune builds require one full repaint. The base road cache remains reusable. A future landscape can choose its own ground and pebble materials independently of any foliage tool.
+
+Run `test_continuous_ground` and the default portable smoke cook. It checks the standard background, matching materials, the protected driving section, approval, installation and restore. Use `--continuous-ground` to check the old experimental ID or `--no-background` to check Wales ground. Always use a fresh smoke workspace.
+
+[Loading photographs](loading-screens.md) travel with the saved painting. The installer merges the stage’s loading row into the shared menu.
 
 Run `test_horizon` and the packaged cook with `test_new_stage_cook`, `test_collaboration` and `test_new_stage_install`.
 
 ## Greece Style Fill
 
-The autofill samples the open LiDAR route and reads the bundled, versioned [statistical profile](../app/sample-data/greece-soft-fill/README.md). It generates editable placement records using the [Hafren survey and placement method](research-greece-fill.md), including the independent 22 m shifts that soften the 25 m transitions. The editor applies the result and **Desert Dunes Fill** in one undo step. Saving, cooking and installation use the existing draft workflow.
+The autofill samples the open LiDAR route and reads the bundled, versioned [statistical profile](../app/sample-data/greece-soft-fill/README.md). It generates editable placement records using the [Hafren survey and placement method](research-greece-fill.md), including the independent 22 m shifts that soften the 25 m transitions. The editor replaces only generated foliage in one undo step. Background and road width remain independent. Saving, cooking and installation use the existing draft workflow.
 
 The `greece_fill.*` API methods share one temporary job per running worker. Keep the API session open from start through paging and close. No workflow recovery file or game package is produced by this step.
+
+## Automatic replay cameras
+
+The supported Wales template stores the active replay actor and its 37 TV components in the Forward gameplay cell. The 38 cameras in the separate Reverse layer stay inactive for Contour stages, including reversed roads built on Forward. The post-race camera belongs to the finish sequence.
+
+On a full painting build, `replay_cameras.py` chooses roadside positions in survey metres. It checks rays to the car at intervals of at most 6 m against road and terrain triangle edges. It estimates some scenery footprints from placement types and scales. These checks cannot guarantee visibility between samples or through actual meshes. `replay_native.py` verifies the cooked centre spline, applies the world origin and writes camera changes to the painting's Forward override. It converts shot and zoom distances to centimetres along the cooked spline, retains the native focus target and checks the other export payloads. The `replay_cameras` section of `audit.json` reports camera count, coverage and possible obstructions.
+
+Version 3 keeps the longer shots from version 2 and checks the final crowd and tape against the cooked spline. ACR changes cameras at spline distances, so faster driving shortens each view. The planner allows up to 240 m on an open road and budgets less for tight bends and grade changes. It tries alternate roadside positions before shortening an obstructed shot and planning the next one from the new cut. The usual minimum is 110 m, with 90 m allowed for visibility and timing adjustments. Short introductory routes retain two views. When space permits, the planner holds one view across the start and another across the finish. Check the minimum, median and maximum shot lengths in the audit against the cooked spline.
+
+The immutable ground cache can be reused. Older standard paintings get one full repaint to replace their Forward override. Later incremental scenery edits retain the camera layout, so a full rebuild is needed to reconsider new scenery. Frozen experimental surrounds retain their existing incremental rules and require the original full cooker for camera changes.
+
+Run `test_replay_cameras`, `test_incremental_paint` and the packaged cook. For long routes verify the new camera references past the template count and review a fresh offline automatic replay beyond the original 5.58 km. Check cut direction, framing, tracking, focus, hills, foliage and the finish runoff. Binary readback alone does not establish runtime behavior.
 
 ## Incremental LiDAR scenery edits
 
@@ -123,8 +236,22 @@ Normal older builds with eligible retained scenery get one full repaint on the n
 
 For an already registered LiDAR installation, a saved painting that only deletes existing native placement IDs can reuse the installed build's frozen road, terrain, materials and unchanged scenery cells. The worker verifies the installed source, current route revision, ownership and archive hashes, clones the uncompressed painting archive, and hides the deleted IDs in their existing native cells. It checks the changed and unchanged package hashes and then prepares the ordinary reviewed install plan. A newer painting revision replaces the old painting trio; the road and unchanged scenery are not re-encoded.
 
-For compatible installed stages, edits affecting up to 1,024 placement IDs can also add or change native scenery. The cook preserves existing group identities, hides retired slots and encodes the added or moved placements in new groups. It appends their streaming references and streams a complete replacement painting archive with byte-identical copies of untouched packages. Contour checks the installed parent again at plan preparation and application. Changed settings, terrain painting and incompatible parent builds use the ordinary cook. The recognized older Hafren Greece recipe can retain its verified ground and horizon for compatible scenery edits. Unknown custom recipes retain the existing protection against incompatible changes.
+For compatible installed stages with dressing off, edits affecting up to 1,024 placement IDs can also add or change native scenery. The cook preserves existing group identities, hides retired slots and encodes the added or moved placements in new groups. It appends their streaming references and streams a complete replacement painting archive with byte-identical copies of untouched packages. Contour checks the installed parent again at plan preparation and application. Changed settings, terrain painting and incompatible parent builds use the ordinary cook. The recognized older Hafren Greece recipe can retain its verified ground and horizon for compatible scenery edits. Unknown custom recipes retain the existing protection against incompatible changes.
 
 Incremental builds still copy and verify the painting archive and prepare rollback files. They retain conservative bounds for retired slots. The native binary and isolated installer checks cover slot mapping, package retention, streaming references and stale parents. Driving checks are tracked separately.
 
 The full LiDAR cook caches mesh bounds for the duration of the worker. Larger paintings can distribute terrain sampling and placement transforms across up to four processes, based on the size of the painting, CPU count and available RAM. The worker consumes results in draft order. The build audit records the worker count and timings for placement calculation, scenery encoding, terrain and streaming work, and packaging.
+
+## Collection checks
+
+Read the [generation decisions](integration.md) before changing a writer or recipe. Run the offline suite in a clean environment, then run all Windows tests with an isolated profile. Use an extracted Windows ZIP for the checks below. The ordinary machine needs no source checkout. These commands are for contributors with the supported game and legal access to the input survey.
+
+- Run `PortableSmoke.py` as above with `--updates` on the short route for a deletion-only update, same-name photo replacement, removal and ordered rollback. Repeat with `--linked-mods`. Keep each test root separate.
+- Use `build/ShowcaseSmoke.py` with the package's Python in isolated mode. Set `CONTOUR_GAME_ROOT` to a supported stock game. Set `LOCALAPPDATA` and `CONTOUR_DATA` to independent `profile` and `workspace` children of a new disposable SSD folder. Put the package's `runtime/node` first on PATH. Pass the SSD folder and one of `hafren`, `north-wales`, `north-wales-reverse`. Start from an empty profile. Use the same fixture for sequential installs. Never use an active workspace or redirected destination.
+- Compare identity, order, native instance counts, timing, visibility, loading textures and catalog rows. Exercise removal and recovery before discarding a test environment. An isolated machine and in-game inspection remain separate acceptance steps.
+
+The collection checks can take several minutes per direction and several gigabytes per stage. Preserve the 10% free-space reserve. Compare archived and rebuilt counts with the [collection manifest](../app/sample-data/showcases/catalog.json). A full regroup can omit retired slots without changing the painted objects.
+
+For cumulative recovery tests use the extracted Python with `-I -B` to run `build/ShowcaseRecovery.py <fixture>` from the same sandbox with the same environment. It removes each stage in turn, verifies the unaffected stages and restores the exact inventory. Never point it at an active profile. Confirm that the matching public Quick Drive catalog shows all three labels and lengths both before and after.
+
+The two North Wales visual surroundings must retain the additional LiDAR hillside. Compare 114,129 vertices, 212,505 triangles and 15,497 joined survey edges in each direction, with zero open edges. The normal contact pass can adjust the heights of older Hafren roadside vegetation. Preserve the original draft positions and verify the result in ACR. [Collection format](../app/sample-data/showcases/README.md)

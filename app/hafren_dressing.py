@@ -17,4 +17,8 @@ def _survey_poses(track):
 
 
 def poses(track):
+    from showcases import identify, layout
+    row = identify(track)
+    if row:
+        return {pose['placement']['id']: pose for pose in layout(row['id'])['events'].values()}
     return _survey_poses(track) if track.key == 'lidar-78cf56c6ab53' else {}

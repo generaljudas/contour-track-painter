@@ -1,0 +1,135 @@
+"""Check the single exported plan against the fitted scene and cooked centre spline."""
+from dataclasses import replace
+import math
+import numpy as np
+from scipy.spatial import cKDTree
+
+from replay_cameras import Shot, POSITIONS, TARGET_HEIGHT, _eye_heights, _knots, _scenery, _SightLines
+
+
+def authored_shots(layout):
+    return [Shot(**{**s, 'eye': np.asarray(s['eye']), 'targets': np.asarray(s['targets'])})
+            for s in layout['shots']]
+
+
+def sight_edges(volumes, ribbons):
+    # Conservative head/umbrella heights and straight chords above sagging tape.
+    # Each person or post contributes four top edges in survey-local metres.
+    v = np.asarray(volumes, dtype=float).reshape(-1, 5)
+    centres = v[:, :3].copy()
+    centres[:, 2] += v[:, 4]
+    offsets = np.array([[-1,-1,0], [-1,1,0], [1,1,0], [1,-1,0], [-1,-1,0]])
+    corners = centres[:, None] + v[:, 3, None, None] * offsets
+    edges = np.stack((corners[:, :-1], corners[:, 1:]), axis=2)
+    return np.concatenate((edges.reshape(-1, 2, 3), np.asarray(ribbons).reshape(-1, 2, 3)))
+
+
+def adjust(shot, targets, edges, volumes):
+    """Preserve the protected footprint and cuts. Only raise a camera within its tripod budget."""
+    if len(volumes) and (np.linalg.norm(volumes[:, :2]-shot.eye[:2], axis=1) < volumes[:, 3]+.55).any():
+        raise ValueError(f'Replay position occupied near {shot.station:.0f} m. Try sparser dressing.')
+    height = shot.eye[2]
+    for i in range(0, len(targets), 48):
+        required = _eye_heights(shot.eye[:2], targets[i:i+48], edges)
+        height = max(height, float(required.max()))
+    if height > shot.eye[2] + 4.:
+        raise ValueError(f'Replay view blocked near {shot.station:.0f} m. Try sparser dressing.')
+    return replace(shot, eye=np.r_[shot.eye[:2], height])
+
+
+def refit(track, shot, targets, terrain, props, edges, volumes):
+    # Hold the cut. Search both banks with the actual final crowd in place,
+    # so changing the view cannot silently invalidate its exclusion area.
+    def sample(s):
+        return np.stack([np.interp(s, track.station, v) for v in track.points.T], axis=-1)
+
+    right = np.asarray(track.road['road_right'])
+    for fraction in POSITIONS:
+        station = shot.start + fraction * (shot.end-shot.start)
+        centre = sample(station)
+        normal = np.array([np.interp(station, track.station, v) for v in right.T])
+        normal /= np.linalg.norm(normal)
+        half = np.interp(station, track.station, track.width) / 2
+        for extra in (3., 1.5, 5.5, .5, .1):
+            for side in (np.sign(shot.offset), -np.sign(shot.offset)):
+                offset = side * (half+extra)
+                xy = centre[:2] + offset*normal
+                if len(volumes) and (np.linalg.norm(volumes[:, :2]-xy, axis=1) < 1.55).any():
+                    continue
+                if any(any(_scenery(xy, targets[i:i+48], props)) for i in range(0, len(targets), 48)):
+                    continue
+                _, _, clearance, hit = track.anchor(*xy)
+                if not hit or clearance < .04:
+                    continue
+                base = max(hit[0]+2.4, centre[2]+max(2.1, TARGET_HEIGHT+math.sqrt(max(0., 36.-offset**2))))
+                z = base
+                for i in range(0, len(targets), 48):
+                    q = targets[i:i+48]
+                    z = max(z, float(_eye_heights(xy, q, edges).max()),
+                            float(_eye_heights(xy, q, terrain).max()))
+                    if z > base+4.:
+                        break
+                else:
+                    focus = sample(_knots(shot.start, station, shot.end))
+                    focus[:, 2] += TARGET_HEIGHT
+                    return Shot(shot.start, shot.end, station, np.r_[xy,z], hit[0], offset, focus, 0, 0)
+    return None
+
+
+def verify(pk, track, placements, shots, volumes, ribbons, *, authored=False):
+    from replay_native import _spline_stations
+    from stagegen.extract.splines import sample_spline, read_spline_curve
+    origin = np.asarray(track.fit['origin_ue_m'])
+    knots = _spline_stations(pk, track, origin)
+    line = sample_spline(read_spline_curve(pk, 'CenterSpline'), step_cm=50) / 100 - origin
+    distances = np.r_[0., np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    line[:, 2] += TARGET_HEIGHT
+    volumes = np.asarray(volumes).reshape(-1, 5)
+    edges = sight_edges(volumes, ribbons)
+    index = cKDTree(edges[:, :, :2].mean(axis=1))
+    scene = _SightLines(track, placements)
+    result = []
+    moved = 0
+    for shot in shots:
+        start, end = np.interp([shot.start, shot.end], track.station, knots).astype('<f4').astype(float) / 100
+        targets = line[(distances >= start-.3) & (distances <= end+.3)]
+        if not len(targets):
+            raise ValueError('Missing replay spline samples.')
+        middle = (targets[:, :2].min(axis=0) + targets[:, :2].max(axis=0)) / 2
+        radius = np.abs(targets[:, :2]-middle).max() + 20.
+        local = edges[index.query_ball_point(middle, radius, p=np.inf)]
+        terrain, props = scene.nearby(targets)
+        try:
+            adjusted = adjust(shot, targets, local, volumes)
+        except ValueError:
+            alternative = None if authored else refit(track, shot, targets, terrain, props, local, volumes)
+            if alternative is None:
+                raise
+            result.append(alternative)
+            moved += 1
+            continue
+        # A higher view clears additional terrain too. Retain the planner's
+        # warnings for estimates where a painted footprint might occlude the car.
+        blocked = scenery = 0
+        occupied = False
+        for i in range(0, len(targets), 48):
+            sample = targets[i:i+48]
+            required = _eye_heights(shot.eye[:2], sample, terrain)
+            blocked += int((required > adjusted.eye[2]+.001).sum())
+            hits, overlap = _scenery(shot.eye[:2], sample, props)
+            occupied |= overlap
+            scenery += hits
+        scenery += int(occupied)
+        if authored and adjusted.eye[2] > shot.eye[2]+.001:
+            raise ValueError('A verified showcase camera elevation has changed.')
+        if (blocked or scenery) and not authored:
+            alternative = refit(track, shot, targets, terrain, props, local, volumes)
+            if alternative is not None:
+                result.append(alternative)
+                moved += 1
+                continue
+        if occupied:
+            raise ValueError(f'Replay position occupied by scenery near {shot.station:.0f} m.')
+        result.append(replace(adjusted, blocked_rays=blocked, scenery_rays=scenery))
+    return result, dict(samples=len(line), moved=moved, volumes=len(volumes), ribbons=len(ribbons),
+                        raised=sum(int(a.station == b.station and a.eye[2] > b.eye[2]+.001) for a,b in zip(result,shots)))

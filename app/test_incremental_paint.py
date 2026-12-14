@@ -49,6 +49,17 @@ class IncrementalPaintTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _hide_slots(once, ['a', 'c'], ['c'], 1)
 
+    def test_removing_a_static_structure_requires_a_full_cook(self):
+        building = dict(id='house', asset='/Game/Props/SM_House', x=4)
+        house_cell = dict(copy_id='house-cell', mesh=building['asset'], placement_ids=['house'],
+                          component='StaticMeshComponent')
+        previous = {**self.old, 'added': [*self.old['added'], building]}
+        records = [*self.records, house_cell]
+        with self.assertRaisesRegex(ValueError, 'full painting build'):
+            deletion_plan(previous, self.old, records)
+        retained_house = {**previous, 'added': previous['added'][1:]}
+        self.assertEqual(deletion_plan(previous, retained_house, records), {'one': ['a']})
+
     def test_small_edit_retires_moved_and_deleted_slots_only(self):
         moved = {**self.old['added'][1], 'x': 9}
         added = {'id':'d', 'asset':'/Game/SM_Tree', 'x': 7}
@@ -107,9 +118,62 @@ class IncrementalPaintTests(unittest.TestCase):
                  patch('project.track', return_value=SimpleNamespace(revision='same')), \
                  patch('build_modes.next_stem', return_value='new'), \
                  patch('incremental_paint.build_deletion_revision', return_value={'ok':True}) as build:
+                from replay_cameras import VERSION
+                from new_stage_cook import writers
+                from scene import fingerprint
+                audit.update(writers=writers(), photo_sha256=fingerprint(None))
+                audit['native_world'] = {'start_approach': {'drive_to_line_m': 35.}}
+                self.assertIsNone(try_build(new, workspace/'out'))
+                build.assert_not_called()
+                audit['replay_cameras'] = {'version': VERSION - 1}
+                self.assertIsNone(try_build(new, workspace/'out'))
+                build.assert_not_called()
+                audit['replay_cameras'] = {'version': VERSION}
+                native = audit.pop('native_world')
+                self.assertIsNone(try_build(new, workspace/'out'))
+                build.assert_not_called()
+                audit['native_world'] = native
+                old['far_away'] = new['far_away'] = {'preset':'elatia_360'}
+                audit['ground_style'] = {'style':'greece-gravel-v1', 'material':'gravel'}
+                audit['horizon'] = {'preset':'elatia_360', 'material':'sand'}
+                self.assertIsNone(try_build(new, workspace/'out'))
+                self.assertIsNone(try_build({**new, 'added':new['added']+[{'id':'d','asset':'tree'}]}, workspace/'out'))
+                audit['ground_style'] = {'style':'continuous-dirt-v1', 'material':'soil'}
+                self.assertIsNone(try_build(new, workspace/'out'))
+                build.assert_not_called()
+                audit['horizon']['material'] = 'soil'
                 self.assertEqual(try_build(new, workspace/'out'), {'ok':True})
                 self.assertEqual(require.call_count, len(files))
+                audit['writers']['world'] -= 1
+                self.assertIsNone(try_build(new, workspace/'out'))
+                audit['writers'] = writers()
+                photo = {'name':'ridge.png', 'png':'first'}
+                audit['photo_sha256'] = fingerprint(photo)
+                old['loading_photo'] = photo
+                new['loading_photo'] = dict(photo, png='second')
+                self.assertIsNone(try_build(new, workspace/'out'))
+                new['loading_photo'] = None
+                self.assertIsNone(try_build(new, workspace/'out'))
+                del old['loading_photo'], new['loading_photo']
+                audit['photo_sha256'] = fingerprint(None)
                 build.assert_called_once()
+                old['far_away'] = new['far_away'] = None
+                audit.update(ground_style={'style':'wales-fresh-v2'}, horizon=None)
+                self.assertEqual(try_build(new, workspace/'out'), {'ok':True})
+                from stage_dressing import defaults, VERSION as dressing_version
+                old['stage_dressing'] = new['stage_dressing'] = defaults()
+                self.assertIsNone(try_build(new, workspace/'out'))
+                audit['stage_dressing'] = {'version':dressing_version, 'settings':defaults()}
+                self.assertEqual(try_build(new, workspace/'out'), {'ok':True})
+                self.assertIsNone(try_build({**new, 'stage_dressing':None}, workspace/'out'))
+                self.assertIsNone(try_build({**new, 'added':[dict(p,x=9) for p in new['added']]},workspace/'out'))
+                audit['stage_dressing']['version'] = dressing_version - 1
+                self.assertIsNone(try_build(new, workspace/'out'))
+                audit['crowd_manifest_sha256'] = 'a' * 64
+                with self.assertRaisesRegex(ValueError, 'original builder'):
+                    try_build(new, workspace/'out')
+                del audit['crowd_manifest_sha256']
+                audit['stage_dressing']['version'] = dressing_version
                 receipt['state'] = 'restored'
                 with self.assertRaises(ValueError):
                     try_build(new, workspace/'out')

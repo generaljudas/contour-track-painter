@@ -32,11 +32,11 @@ def _locate_batch(stage, rows):
     return list(locate_placements(stage, rows))
 
 
-def export_for_cook(doc, progress):
+def export_for_cook(doc, progress, *, omit_unplaceable=False):
     count = worker_count(len(doc['added']))
     if count == 1:
         progress('Calculating scenery positions.')
-        return scene_export(doc), 1
+        return scene_export(doc, omit_unplaceable=omit_unplaceable), 1
 
     def locate(stage, rows):
         batch_size = 4096
@@ -51,7 +51,7 @@ def export_for_cook(doc, progress):
 
     progress(f'Calculating scenery positions with {count} workers.')
     try:
-        return scene_export(doc, locate=locate), count
+        return scene_export(doc, locate=locate, omit_unplaceable=omit_unplaceable), count
     except (BrokenProcessPool, OSError, MemoryError):
         progress('Retrying scenery positions with one worker.')
-        return scene_export(doc), 1
+        return scene_export(doc, omit_unplaceable=omit_unplaceable), 1

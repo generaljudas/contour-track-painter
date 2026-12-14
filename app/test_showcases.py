@@ -1,0 +1,95 @@
+"""Game-independent checks of the collection and replay clearance."""
+
+import hashlib
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+
+import project
+import showcases
+from replay_cameras import plan, _SightLines
+from replay_clearance import adjust, authored_shots, sight_edges, refit
+from test_replay_cameras import route
+
+
+class CollectionTests(unittest.TestCase):
+    def test_collection_and_asset_search_use_separate_catalogs(self):
+        import automation
+        with patch.object(automation, 'catalog', return_value={'tree':{'name':'tree'}}):
+            self.assertEqual(len(automation.dispatch('showcase.list', {})), 3)
+            self.assertEqual(automation.dispatch('asset.search', {})['total'], 1)
+
+    def test_catalog_and_authored_layouts(self):
+        rows = showcases.catalog()
+        self.assertEqual([r['id'] for r in rows], ['hafren', 'north-wales', 'north-wales-reverse'])
+        self.assertEqual(len({r['key'] for r in rows}), 3)
+        self.assertEqual(rows[1]['placements'], rows[2]['placements'])
+        self.assertEqual(rows[1]['hillside'], rows[2]['hillside'])
+        heights = showcases._read(rows[1]['hillside'])
+        self.assertEqual(len(set(heights['indices'])), 25645)
+        self.assertEqual(len(heights['z']), len(heights['indices']))
+        self.assertTrue(np.isfinite(heights['z']).all())
+        self.assertNotEqual(rows[1]['road_sha256'], rows[2]['road_sha256'])
+        for row in rows:
+            with self.subTest(stage=row['id']):
+                survey = showcases._read(row['survey'])
+                self.assertEqual(project.fingerprint(survey['road']), row['road_sha256'])
+                self.assertTrue(survey['source']['osm_ways'])
+                photo = (showcases.ROOT / (row['photo']+'.png')).read_bytes()
+                self.assertEqual(hashlib.sha256(photo).hexdigest(), row['photo_sha256'])
+                layout = showcases.layout(row['id'])
+                shots = authored_shots(layout)
+                expected = row['validation']
+                self.assertEqual(len(shots), expected['cameras'])
+                self.assertEqual(shots[0].start, 0)
+                self.assertEqual(shots[-1].end, survey['road']['station'][-1])
+                self.assertTrue(all(a.end == b.start for a,b in zip(shots,shots[1:])))
+                self.assertEqual(len(layout['people']), expected['spectators'])
+                self.assertEqual(len(layout['reactions']), expected['runners'])
+                self.assertEqual(len(layout['tape'])*4, expected['tape_spans'])
+                self.assertAlmostEqual(row['timing'][-1]-row['timing'][0], row['distance_km']*1000)
+                self.assertGreaterEqual(row['timing'][0], 35)
+
+    def test_direction_changes_preserve_original_order(self):
+        def item(name):
+            return [name, 'tree', 1, 2, 1, 0, 1]
+        row = dict(authored=3, placements={})
+        recipe = dict(omit=['a'], overrides=[[0,item('c')], [2,item('d')]])
+        with patch('showcases._read', return_value=list(map(item,'abc'))):
+            built = list(showcases.placements(row, recipe))
+        self.assertEqual([p['id'] for p in built], ['c','b','d'])
+        self.assertNotEqual(showcases.scene_hash(built), showcases.scene_hash(reversed(built)))
+
+    def test_obstruction_refits_only_the_blocked_interval(self):
+        track = route()
+        shot = plan(track)[0]
+        targets = shot.targets
+        body = np.array([[*shot.eye[:2], 0., .5, 2.12]])
+        edges = sight_edges(body, [])
+        with self.assertRaisesRegex(ValueError, 'occupied'):
+            adjust(shot, targets, edges, body)
+        terrain, props = _SightLines(track, []).nearby(targets)
+        fixed = refit(track, shot, targets, terrain, props, edges, body)
+        self.assertEqual((fixed.start, fixed.end), (shot.start, shot.end))
+        self.assertGreater(np.linalg.norm(fixed.eye[:2]-shot.eye[:2]), 1.55)
+        self.assertEqual((fixed.blocked_rays, fixed.scenery_rays), (0,0))
+        np.testing.assert_allclose(adjust(fixed, targets, edges, body).eye, fixed.eye)
+
+    def test_course_marker_keeps_a_physical_camera_margin(self):
+        from replay_cameras import _obstacles, _scenery
+        marker = dict(asset='/Game/Props/SM_PlasticTapePoleA', x=1.32, y=0., scale=1.)
+        props = np.array(list(_obstacles([marker])))
+        target = np.array([[0., 5., 1.]])
+        self.assertEqual(_scenery(np.zeros(2), target, props), (0,False))
+        self.assertTrue(_scenery(np.array([.7, 0.]), target, props)[1])
+
+    def test_tape_requires_a_higher_eye_without_changing_focus(self):
+        shot = plan(route())[0]
+        target = shot.targets[2]
+        centre = (shot.eye + target)/2
+        edges = sight_edges([], [[centre-[1,0,0], centre+[1,0,0]]])
+        fixed = adjust(shot, target[None], edges, [])
+        self.assertAlmostEqual(fixed.eye[2], shot.eye[2]+.5)
+        np.testing.assert_equal(fixed.eye[:2], shot.eye[:2])
+        np.testing.assert_equal(fixed.targets, shot.targets)

@@ -1,6 +1,7 @@
 """Regression checks for imported-stage build safety, without game writes."""
 import tempfile
 import unittest
+import pickle
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -10,6 +11,50 @@ import new_stage_cook as cooker
 
 
 class ImportedCookTests(unittest.TestCase):
+    def test_structures_use_static_components_and_vegetation_stays_grouped(self):
+        house = '/Game/Props/GreeceBuildings/Shed/SM_Shed'
+        grass = '/Game/Foliage/GroundCover/Grass/SM_Grass'
+        fit = dict(rotation=[[1, 0, 0], [0, 1, 0], [0, 0, 1]], origin_ue_m=[0, 0, 0])
+        plants = [dict(id=pid, mesh=mesh, position=[i, 2, 0])
+                  for i, (pid, mesh) in enumerate([('shed-a', house), ('grass-a', grass),
+                                                  ('shed-b', house), ('grass-b', grass)])]
+        route = self.track()
+        assets = {mesh: {'path': mesh} for mesh in (house, grass)}
+        structures = [(b'shed-a', {'copy_id': 'shed-a'}), (b'shed-b', {'copy_id': 'shed-b'})]
+        with patch('native_foliage.encode', return_value=(b'grass', {'copy_id': 'grass'})) as instanced, \
+             patch('native_foliage.encode_structure', side_effect=structures) as static:
+            records, cells = cooker.encode_cells(plants, assets, fit, route, False, lambda _: None, index_start=7)
+        self.assertEqual([record['placement_ids'] for record in records],
+                         [['grass-a', 'grass-b'], ['shed-a'], ['shed-b']])
+        self.assertEqual([data for _, data in cells], [b'grass', b'shed-a', b'shed-b'])
+        instanced.assert_called_once_with([plants[1], plants[3]], fit, route.level, 7, mesh_path=grass, greece=False, dense=False)
+        self.assertEqual([call.args for call in static.call_args_list],
+                         [(plants[0], fit, route.level, 8, house), (plants[2], fit, route.level, 9, house)])
+
+    def test_scene_reports_exact_blocked_placement_and_can_omit_it_from_a_cook(self):
+        route = self.track()
+        route.anchor = lambda x, y: (310., y, -1., (10.,)) if y == 0 else (310., y, 1., (10.,))
+        route.scenery = {'assets': {}}
+        asset = '/Game/Props/Fixture'
+        allowed = dict(id='kept', asset=asset, x=12., y=4., angle=0., scale=1., radius=1.)
+        blocked = dict(allowed, id='blocked', y=0.)
+        doc = dict(stage=route.key, added=[blocked, allowed], removed=[])
+        with patch.object(project,'validate',return_value=route), patch.object(
+                project,'catalog',return_value={asset:{'group':'Props','name':'Fixture','source':'Fixture'}}):
+            with self.assertRaisesRegex(project.PlacementError, 'driving lane at 0.31 km') as fail:
+                project.scene_export(doc)
+            issue = pickle.loads(pickle.dumps(fail.exception)).issue
+            self.assertEqual(issue, dict(id='blocked', asset_name='Fixture', x=12., y=0.,
+                                         station_m=310., reason='road', can_omit=True))
+            scene = project.scene_export(doc, omit_unplaceable=True)
+            self.assertEqual(scene['omitted_placement_ids'], ['blocked'])
+            self.assertEqual([item['id'] for item in scene['instances']], ['kept'])
+            self.assertEqual(doc['added'], [blocked, allowed])
+            blocked['id'] = 'event-start-gantry'
+            with self.assertRaises(project.PlacementError) as gate:
+                project.scene_export(doc, omit_unplaceable=True)
+            self.assertFalse(gate.exception.issue['can_omit'])
+
     def test_worker_count_scales_with_cpu_memory_and_draft_size(self):
         import placement_workers as workers
         gib = 1024**3
@@ -57,6 +102,35 @@ class ImportedCookTests(unittest.TestCase):
         track.road['station'][-1] = 18.288
         with self.assertRaisesRegex(ValueError, '80 measured metres'):
             cooker._inputs({}, track)
+
+    def test_start_approach_needs_physical_road_through_both_start_positions(self):
+        import numpy as np
+        from lidar_native import verify_start_approach
+        from lidar_scene import build_scene
+
+        stations = np.arange(0., 81., 2.)
+        points = np.column_stack((stations, stations * 0, stations * .05))
+        road, _ = build_scene(dict(id='fixture', center=points, surface='gravel', width_m=4.,
+                                   heights=np.broadcast_to(points[:, 2:3], (len(points), 3)),
+                                   offsets=[-4., 0., 4.]), decorate=False)
+        contact = verify_start_approach(road)
+        self.assertEqual(contact['timing_line_station_m'], 40.)
+        self.assertEqual(contact['quick_start_trigger_station_m'], 39.)
+        self.assertEqual(contact['drive_to_line_m'], 35.)
+        self.assertEqual(contact['surveyed_road_behind_spawn_m'], 5.)
+        self.assertGreaterEqual(contact['wheel_contact_samples'], 144)
+
+        custom = verify_start_approach({**road, 'event_timing_start_m': 50.})
+        self.assertEqual(custom['timing_line_station_m'], 50.)
+        self.assertEqual(custom['quick_start_trigger_station_m'], 49.)
+        self.assertEqual(custom['spawn_station_m'], 15.)
+
+        columns = road['driving_columns']
+        mesh = road['driving_mesh']
+        mesh['triangles'] = [face for face in mesh['triangles'] if max(face) < 9 * columns
+                             or min(face) >= 11 * columns]
+        with self.assertRaisesRegex(ValueError, 'start approach loses road contact'):
+            verify_start_approach(road)
 
     def test_failed_ground_build_restores_shared_writer_palette(self):
         import lidar_native

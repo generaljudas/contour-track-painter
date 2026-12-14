@@ -17,7 +17,7 @@ from stagegen.extract.iostore import Container
 from stagegen.extract.zen import Package
 from forest_streaming import asset_refs
 
-def compact_batches(tiles, fit, max_span=50):
+def compact_batches(tiles, fit, max_span=50, *, capacity=CAPACITY):
     """Merge neighboring partial components within the original 50 m span limit."""
     rotation = np.asarray(fit['rotation'])
     origin = np.asarray(fit['origin_ue_m'])
@@ -25,9 +25,9 @@ def compact_batches(tiles, fit, max_span=50):
     partial = {}
     for (asset, tx, ty), plants in sorted(tiles.items()):
         ordered = sorted(plants, key=lambda p: (p['position'][0], p['position'][1], p['id']))
-        for start in range(0, len(ordered), CAPACITY):
-            batch = ordered[start:start + CAPACITY]
-            if len(batch) == CAPACITY:
+        for start in range(0, len(ordered), capacity):
+            batch = ordered[start:start + capacity]
+            if len(batch) == capacity:
                 yield asset, batch
                 continue
             xy = (np.asarray([p['position'] for p in batch]) @ rotation + origin)[:, :2]
@@ -39,13 +39,13 @@ def compact_batches(tiles, fit, max_span=50):
         asset, tx, ty = key
         batch, low, high = partial.pop(key)
         neighbors = [(asset, tx + x, ty + y) for x in (-1, 0, 1) for y in (-1, 0, 1)]
-        while len(batch) < CAPACITY:
+        while len(batch) < capacity:
             choices = []
             for neighbor in neighbors:
                 if neighbor not in partial:
                     continue
                 items, left, right = partial[neighbor]
-                if len(items) + len(batch) > CAPACITY:
+                if len(items) + len(batch) > capacity:
                     continue
                 span = np.maximum(high, right) - np.minimum(low, left)
                 if max(span) <= max_span:

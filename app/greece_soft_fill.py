@@ -329,8 +329,17 @@ def _soften(placements, road, tree_radii, progress):
 def generate(track, progress=lambda _: None):
     """Produce an unsaved painting preview from the current surveyed road."""
     from assets import mesh
-    from imported_track import is_imported, validate_survey_scale
     from project import catalog
+
+    def tree_radius(asset):
+        return float(np.max(np.linalg.norm(mesh(asset)[3][:, :2], axis=1))/100.)
+
+    return generate_for_catalog(track, catalog, tree_radius, progress)
+
+
+def generate_for_catalog(track, catalog, tree_radius, progress=lambda _: None):
+    """Run the same seeded fill with either live or previously measured inputs."""
+    from imported_track import is_imported, validate_survey_scale
 
     if not is_imported(track.key):
         raise ValueError('Greece Soft Fill needs a Contour LiDAR track.')
@@ -351,8 +360,7 @@ def generate(track, progress=lambda _: None):
     requests = list(_requests(profile, road, eligible, request_rng))
     if not requests:
         raise ValueError('Greece Soft Fill found no usable terrain beside this road.')
-    tree_radii = {asset: float(np.max(np.linalg.norm(mesh(asset)[3][:, :2], axis=1))/100.)
-                  for asset in eligible if '/Trees/' in asset}
+    tree_radii = {asset: tree_radius(asset) for asset in eligible if '/Trees/' in asset}
     placements, wide, stats = _anchor_requests(requests, road, eligible, tree_radii, rng, progress)
     progress('Replacing wide grass with smaller dry grass.')
     refill, skipped = _refill(wide, road, installed)

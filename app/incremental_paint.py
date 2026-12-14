@@ -76,6 +76,8 @@ def deletion_plan(previous, current, records, *, allow_empty=False):
             covered.add(pid)
         selected = [pid for pid in ids if pid in removed]
         if selected:
+            if record.get('component') == 'StaticMeshComponent':
+                raise ValueError('Moving or removing a structure requires a full painting build.')
             planned[cell] = selected
     if covered != old_by_id.keys():
         raise ValueError('Native cell inventory does not cover the frozen painting.')
@@ -310,11 +312,23 @@ def _retains_outdated_contact_meshes(audit, current, edits):
     return any(p['asset'] in meshes and p['id'] not in edited_ids for p in current['added'])
 
 
+def _has_continuous_dunes(audit):
+    from continuous_ground import STYLE
+    from horizon import uses_dunes
+
+    ground = audit.get('ground_style') or {}
+    horizon = audit.get('horizon')
+    return (ground.get('style') == STYLE and uses_dunes(horizon)
+            and bool(ground.get('material')) and horizon.get('material') == ground['material'])
+
+
 def _requires_ground_contact_cook(audit, current, edits):
     if audit.get('experimental_notice'):
         return False
     ground = audit.get('ground_style') or {}
     horizon = audit.get('horizon')
+    if _has_continuous_dunes(audit):
+        return _retains_outdated_contact_meshes(audit, current, edits)
     # Keep compatible incremental edits available for custom surrounds. A
     # forced full cook could replace a custom horizon with the stock preset.
     if ground.get('style') not in ('wales-fresh-v2', 'greece-gravel-v1') or (
@@ -328,6 +342,7 @@ def build_edit_revision(prior, audit, prior_plan, current, directory, stem, chan
     """Stream a complete replacement archive while reusing untouched packages."""
     from project import game, scene_export, track
     from ground_contact import apply_ground_contact
+    from horizon import uses_dunes
     from new_stage_cook import _shader_maps, encode_cells, stream_cells
     from new_stage_install import _audit, _incremental_ground_unchanged
     from native_foliage import SOURCE
@@ -354,7 +369,7 @@ def build_edit_revision(prior, audit, prior_plan, current, directory, stem, chan
     progress(f'Encoding {len(edits)} added or edited placements.')
     prior_records = audit['records']
     new_records, outputs = encode_cells(scene['instances'], scene['assets'], route.fit, route,
-                                         bool(current.get('far_away')), progress, index_start=len(prior_records))
+                                         uses_dunes(current.get('far_away')), progress, index_start=len(prior_records))
     suffix, shaders = _shader_maps(game(), SOURCE)
     main = 'acr/Content/Levels/'+route.level+'.umap'
     cell_root = main[:-5]+'/_Generated_/'
@@ -457,6 +472,10 @@ def try_build(current, directory, progress=lambda _: None):
     from project import game, track
     from stage_management import read, registry, require
     from fence_orientation import X_AXIS_FENCES
+    from continuous_ground import STYLE as CONTINUOUS_STYLE
+    from horizon import uses_dunes
+    from native_foliage import STATIC_COMPONENT, uses_static_mesh
+    from replay_cameras import VERSION as replay_version
 
     row = registry()['stages'].get(current.get('stage'))
     if row is None or row.get('state') != 'installed':
@@ -471,16 +490,48 @@ def try_build(current, directory, progress=lambda _: None):
         raise ValueError('The installed stage and source do not match.')
     if current.get('revision') != audit.get('revision') or track(current['stage']).revision != audit.get('revision'):
         raise ValueError('The surveyed route changed since this stage was installed.')
-    horizon = audit.get('horizon') or {}
-    if (current.get('far_away') and horizon.get('experimental_mapping') == '96 m repeating planar Greek gravel'
-            and not audit.get('experimental_notice')):
-        return None  # Upgrade the old standard surround on the next stage build.
+    if audit.get('native_crowds') or audit.get('crowd_manifest_sha256'):
+        raise ValueError('This showcase has a separate crowd recipe. Use its original builder or start a new route.')
+    from scene import fingerprint
+    from new_stage_cook import writers
+    if not audit.get('experimental_notice'):
+        if (audit.get('writers') != writers()
+                or audit.get('photo_sha256') != fingerprint(current.get('loading_photo'))):
+            return None
+        approach = (audit.get('native_world') or {}).get('start_approach') or {}
+        if approach.get('drive_to_line_m') != 35.:
+            return None
+    dressing = audit.get('stage_dressing')
+    if current.get('stage_dressing') is not None or dressing:
+        from stage_dressing import VERSION
+        if audit.get('experimental_notice'):
+            raise ValueError('Use a new full LiDAR project to dress this custom showcase.')
+        if (not dressing or dressing.get('version') != VERSION
+                or dressing.get('settings') != current.get('stage_dressing')):
+            return None
+    # Both incremental paths retain the entire Forward cell. A pre-camera
+    # painting must replace that cell once, even for a one-object deletion.
+    if (audit.get('replay_cameras') or {}).get('version') != replay_version and not audit.get('experimental_notice'):
+        return None
+    # The saved preset ID can stay identical across the ground upgrade. Inspect
+    # the installed materials before either incremental path can reuse them.
+    if (uses_dunes(current.get('far_away')) and not audit.get('experimental_notice')
+            and not _has_continuous_dunes(audit)):
+        progress('Updating the gravel, verge and dunes together for this stage.')
+        return None
     if not audit.get('fence_orientation') and any(p['asset'] in X_AXIS_FENCES for p in previous['added']):
         return None
+    if any(record.get('placement_ids') and uses_static_mesh(record['mesh'])
+           and record.get('component') != STATIC_COMPONENT for record in audit.get('records', [])):
+        return None  # Rebuild buildings previously cooked through the foliage component.
     changes = None
     try:
         deletion_plan(previous, current, audit.get('records', []))
     except ValueError as exc:
+        # Additions and moves can obstruct viewers, tape or cameras. Pure
+        # removals can retain the verified placement and streaming inventory.
+        if dressing:
+            return None
         supported_research = ((audit.get('ground_style') or {}).get('style') == 'experimental-greece-gravel'
                               and (audit.get('horizon') or {}).get('experimental_mapping') == '96 m repeating planar Greek gravel'
                               and (current.get('far_away') or {}).get('preset') == 'elatia_360')
@@ -488,7 +539,7 @@ def try_build(current, directory, progress=lambda _: None):
             raise ValueError('This experimental stage requires its original build helper for changes beyond deletion-only edits. Your draft is safe.') from exc
         if audit.get('test_window') or audit.get('terrain_faces'):
             return None
-        if ((audit.get('ground_style') or {}).get('style') not in ('wales-fresh-v2', 'greece-gravel-v1')
+        if ((audit.get('ground_style') or {}).get('style') not in ('wales-fresh-v2', 'greece-gravel-v1', CONTINUOUS_STYLE)
                 and not supported_research):
             return None
         try:

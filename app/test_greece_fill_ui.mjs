@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 const code=await readFile(new URL('./ui/greece_fill_ui.js',import.meta.url),'utf8');
-const {GreeceFillUI}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {GreeceFillUI,applyGreeceFill}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const elements=new Map();
 for(const id of ['autofillType','greeceFill','greeceFillPanel','greeceFillDialog','greeceFillProgress','cancelGreeceFill']){
  elements.set(id,{open:false,addEventListener(){},showModal(){this.open=true},close(){this.open=false}});
@@ -12,6 +12,15 @@ globalThis.document={getElementById:id=>elements.get(id)};
 globalThis.confirm=()=>true;
 const state={doc:{stage:'lidar-0123456789ab',revision:'road',added:[]},serial:1};
 const placements=[{id:'greece-soft-fill-0'},{id:'greece-soft-fill-1'}];
+for(const preset of [null,'elatia_360','continuous_dunes','wales_360','future_forest']){
+ const manual={id:'hand-placed'};
+ const doc={added:[manual,{id:'greece-soft-fill-older'}],far_away:preset?{preset}:null,road_texture_width_m:12};
+ const expected=structuredClone(doc);
+ expected.added=[manual,...placements];
+ applyGreeceFill(doc,placements);
+ applyGreeceFill(doc,placements);
+ assert.deepEqual(doc,expected);
+}
 const ready={id:'job',status:'ready',total:2,stage:state.doc.stage,revision:state.doc.revision};
 const applied=[],calls=[];
 let note='';

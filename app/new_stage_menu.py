@@ -7,6 +7,7 @@ from pathlib import Path
 
 from project import read, REMIX
 from deployment import RECEIPT
+from loading_screens import TABLE as LOADING_TABLE
 from stagegen.build import container_header as headers, tables
 from stagegen.build.cityhash import name_hash
 from stagegen.build.iostore_write import ChunkIn, container_header_chunk_id, write_container
@@ -17,6 +18,11 @@ from stagegen.extract.zen import Package
 TABLE_PATHS = (tables.T_LEVELS, tables.T_TRACKS, tables.T_VARIANTS, tables.T_LOCATIONS)
 HOST = 'WalesS4HafrenSouth'
 HOST_FORWARD = 'WelesS4HafrenSouthFullForward'
+
+
+def menu_inventory(paths, registration=TABLE_PATHS):
+    paths, registration = set(paths), set(registration)
+    return registration <= paths <= registration | {LOADING_TABLE}
 
 
 def _sha(data):
@@ -132,7 +138,7 @@ def _menu_sources(game, explicit, level):
                 # Earlier Contour builds may have been installed by another
                 # workspace. Read their table-only menu as an external input;
                 # the install plan must keep its trio untouched and hash it.
-                if not re.fullmatch(r'pakchunk99-ContourMenuLidar[0-9a-f]{12}_\d+_P\.utoc',file.name) or set(archive.files)-set(TABLE_PATHS):
+                if not re.fullmatch(r'pakchunk99-ContourMenuLidar[0-9a-f]{12}_\d+_P\.utoc',file.name) or not menu_inventory(archive.files):
                     raise ValueError('An unmanaged menu override must be resolved before adding a track: '+file.name)
                 if any(not (mods/(file.stem+ext)).is_file() for ext in ('.pak','.utoc','.ucas')):
                     raise ValueError('An external Contour menu trio is incomplete: '+file.name)
@@ -163,7 +169,7 @@ def _menu_sources(game, explicit, level):
     return sources,payloads,providers
 
 
-def build_menu(game, existing_menu_container, destination, stem, level, title, timing_gates):
+def build_menu(game, existing_menu_container, destination, stem, level, title, timing_gates, *, loading=None, reverse=False):
     """Write a local menu trio and return its files, sources and verification audit.
 
     existing_menu_container may be None (discover managed providers), a local
@@ -200,6 +206,7 @@ def build_menu(game, existing_menu_container, destination, stem, level, title, t
         raise ValueError('An incomplete existing registration uses this level identifier.')
     created = not all(exists)
     notes = []
+    suffix = ' (Reverse)' if reverse else ' (Forward)'
     donor = variants.row(HOST_FORWARD)
     if created:
         notes = tables._add_stage(*tabs,HOST,level,title)
@@ -215,9 +222,10 @@ def build_menu(game, existing_menu_container, destination, stem, level, title, t
         # Use the table's existing Stagegen namespace keys, preserving all rows
         # belonging to other custom stages.
         _replace_title(tracks.row(level),[(f'STAGEGEN_{level}',title)])
+    if not created or reverse:
         _replace_title(variants.row(variant),[
-            (f'STAGEGEN_{level}_FullForward_SHORT',title+' (Forward)'),
-            (f'STAGEGEN_{level}_FullForward',title+' (Forward)')])
+            (f'STAGEGEN_{level}_FullForward_SHORT',title+suffix),
+            (f'STAGEGEN_{level}_FullForward',title+suffix)])
     _set_lengths(variants.row(variant),donor,gates)
     payloads = {path:table.build() for path,table in zip(TABLE_PATHS,tabs)}
     actual = [tables.Table(Package(payloads[path])) for path in TABLE_PATHS]
@@ -260,8 +268,8 @@ def build_menu(game, existing_menu_container, destination, stem, level, title, t
         raise ValueError('The new menu references the wrong world path.')
     for row,replacements in (
         (actual[1].row(level),[(f'STAGEGEN_{level}',title)]),
-        (actual[2].row(variant),[(f'STAGEGEN_{level}_FullForward_SHORT',title+' (Forward)'),
-                               (f'STAGEGEN_{level}_FullForward',title+' (Forward)')])):
+        (actual[2].row(variant),[(f'STAGEGEN_{level}_FullForward_SHORT',title+suffix),
+                               (f'STAGEGEN_{level}_FullForward',title+suffix)])):
         if any(row.count(b'\x00'+tables._fstring('Stagegen')+tables._fstring(key)+tables._fstring(text))!=1
                for key,text in replacements):
             raise ValueError('The new menu title failed readback.')
@@ -270,7 +278,26 @@ def build_menu(game, existing_menu_container, destination, stem, level, title, t
     unchanged = all(
         old.names == new.names and old.rows == new.rows for old,new in zip(before,actual))
     if unchanged:
-        payloads = original
+        payloads = dict(original)
+    if loading is not None:
+        source, raw, provider, rows = loading
+        sources[LOADING_TABLE] = source
+        payloads[LOADING_TABLE] = raw
+        providers.append(provider)
+        audit.append(rows)
+    hashes = write_menu(output, stem, payloads, sources)
+    return dict(level=level,variant=variant,title=title,location='Wales',created=created,
+                registration_unchanged=unchanged,timing_gates_m=gates,
+                files=[stem+ext for ext in ('.pak','.utoc','.ucas')],
+                bytes=sum((output/(stem+ext)).stat().st_size for ext in ('.pak','.utoc','.ucas')),
+                chunks=hashes,providers=providers,notes=notes,row_audit=audit,
+                input_tables_changed=sum(original[path]!=payloads[path] for path in TABLE_PATHS),
+                menu_tables_changed=sum(item['prior_sha256']!=hashes[item['path']] for item in providers),
+                verification='Menu payloads read back; existing rows/order preserved; Forward links and distances checked.')
+
+
+def write_menu(output, stem, payloads, sources):
+    """Write the selected shared data tables with their original chunk identities."""
     entries, chunks, source_headers = {}, [], {}
     for path,raw in payloads.items():
         container,index = sources[path]
@@ -289,11 +316,4 @@ def build_menu(game, existing_menu_container, destination, stem, level, title, t
     hashes = {path:_sha(raw) for path,raw in payloads.items()}
     if set(archive.files)!=set(payloads) or any(_sha(archive.read(path))!=hashes[path] for path in archive.files):
         raise ValueError('Menu archive readback failed.')
-    return dict(level=level,variant=variant,title=title,location='Wales',created=created,
-                registration_unchanged=unchanged,timing_gates_m=gates,
-                files=[stem+ext for ext in ('.pak','.utoc','.ucas')],
-                bytes=sum((output/(stem+ext)).stat().st_size for ext in ('.pak','.utoc','.ucas')),
-                chunks=hashes,providers=providers,notes=notes,row_audit=audit,
-                input_tables_changed=sum(original[path]!=payloads[path] for path in TABLE_PATHS),
-                menu_tables_changed=sum(item['prior_sha256']!=hashes[item['path']] for item in providers),
-                verification='Four table payloads read back; existing rows/order preserved; Forward links and distances checked.')
+    return hashes

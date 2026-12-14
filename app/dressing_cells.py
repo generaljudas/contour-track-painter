@@ -1,0 +1,729 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Build native dressing from the route's verified Wales world in memory.
+
+Adapted from the Stage Lab Hafren 115% generator at bb999bc. Template IDs
+belong to the supported game build. Every pose is fit to the current survey.
+"""
+import hashlib
+import math
+import struct
+from collections import Counter
+
+import numpy as np
+from scipy.spatial import cKDTree
+from scipy.spatial.transform import Rotation
+
+from dressing_native import BUILD, ESCAPE, SPAWN, Decode, replace_unique, require, world_pose
+from native import import_path
+from scene import Ground
+from stage_dressing import SEED, VERSION, banks as viewing_banks, reactions, validate
+from stagegen.build.rename import rename_package
+from stagegen.build.wp_dup import copy_cell_package, new_cell_id
+from stagegen.build.zen_write import rewrite_package
+from stagegen.extract.zen import Package
+
+
+class NoSpace(Exception):
+    """The complete group cannot stand together in this part of the survey."""
+
+
+def generate(track, world, info, options, obs, progress, *, layout=None):
+    validate(options)
+    require(info['build'] == BUILD and info['level'] == track.level, 'game or world version')
+    lvl = track.level
+    prefix = 'acr/Content/Levels/' + lvl + '/_Generated_/'
+    road = track.road
+    origin = np.asarray(info['origin_ue_m'])
+    banks = track.ground
+    pavement = Ground({**road, 'terrain': {'lane': road['driving_mesh']}})
+    stations, points = np.asarray(track.station), np.asarray(track.points)
+    length = float(stations[-1])
+    green, finish = map(float, (info['sector_stations_m'][0], info['sector_stations_m'][-1]))
+    require(0 <= green < finish <= length + .01, 'timing gates')
+    half = np.asarray(road['widths']) * .5
+    require(half.shape == stations.shape and np.all(half > 0), 'road widths')
+    rng = np.random.default_rng(SEED)
+    avoid = cKDTree(obs[:, :2])
+    route = cKDTree(points[:, :2])
+    cells = {}
+    skipped = Counter()
+    tape_metres = 0.
+
+    def edge(s):
+        return np.interp(s, stations, half)
+
+    def shift(s):
+        # Keep the driven setbacks on narrower roads and move away from wider lanes.
+        return np.maximum(edge(s) - 2.415, 0.)
+
+    def pos(s):
+        return np.array([np.interp(s, stations, a) for a in points.T])
+
+    def tangent(s):
+        s = min(stations[-1], max(s, 0))
+        v = pos(s + 2)[:2] - pos(s - 2)[:2]
+        size = np.linalg.norm(v)
+        require(size > 1.e-6, 'collapsed road tangent')
+        return v / size
+
+    def angle(s):
+        return np.degrees(math.atan2(*tangent(s)[::-1]))
+
+    def turn(s, span=14):
+        return (angle(s + span) - angle(s - span) + 180) % 360 - 180
+
+    def xy(s, x):
+        dx, dy = tangent(s)
+        return pos(s)[:2] + np.array([-dy, dx]) * x
+
+    def xyz(s, x):
+        v = xy(s, x)
+        hit = banks.sample(*v) or pavement.sample(*v)
+        if hit is None:
+            raise NoSpace
+        return origin + np.r_[v, hit[0]]
+
+    def clearance(v):
+        if not len(obs):
+            return np.full(np.shape(v)[:-1], np.inf)
+        dist, idx = avoid.query(v, k=list(range(1, min(10, len(obs))+1)))
+        return (dist - obs[idx, 2]).min(axis=-1)
+
+    def wrap(y):
+        return (y + 180) % 360 - 180
+
+    def rot(z):
+        return Rotation.from_euler("z", z, degrees=True)
+
+    def keyp(p, e):
+        return p.exports.index(e)
+
+    def donor(key):
+        return Package(world.read(prefix + key + ".umap"))
+
+    def groups(p):
+        return [e for e in p.exports if e.name.startswith(SPAWN + "_")]
+
+    def sound(p):
+        return [e for e in p.exports if e.name.startswith("BC_CrowdManagedAmbientSound_C_")]
+
+    def escape(p):
+        return [e for e in p.exports if e.name.startswith(ESCAPE + "_")]
+
+    def actors(p):
+        return [
+            (i, e)
+            for i, e in enumerate(p.exports)
+            if 0 <= e.outer < len(p.exports)
+            and p.exports[e.outer].name == "PersistentLevel"
+            and e.name not in ("WorldSettings", "Model_0")
+        ]
+
+    def floats(v):
+        return np.array(v, dtype="<f8").tobytes()
+
+    def chance(d, e, cls, fmt):
+        return d.read(e, cls, insert=(4, struct.pack(fmt, 1.0)))
+
+    def move(d, e, cls, at, yaw=None):
+        pose = d.read(e, cls)
+        b = replace_unique(d.pkg.export_bytes(e), pose["RelativeLocation"], np.array(at) * 100)
+        if yaw is not None:
+            r = [0.0, wrap(yaw), 0.0]
+            if "RelativeRotation" in pose:
+                b = replace_unique(b, pose["RelativeRotation"], r)
+            else:
+                index = 239 if cls == "CrowdSkeletalMeshComponent" else 164
+                b = d.read(e, cls, insert=(index, floats(r)))
+                b = replace_unique(b, pose["RelativeLocation"], np.array(at) * 100)
+        return b
+
+    start = "A0I1JHQ2458PSST2XD0UTWQ2I"
+    end = "0QY7AIYF1F7BYQ1BH0V2NX22R"
+    ordinary = [
+        "1QZC0KZNRUO0524MYN8G0XQ58",
+        "3TI158QKX9G6FMX19LDVPII51",
+        "7RUCDIOJWYF2YZ2WCZXO41XI2",
+        "80MAC8913SLMJXK78BSL172AC",
+        "0SEKWS6594N5CV2V6D2XLJYYI",
+        "C95D5WIN7VC5SXQLR8AVFHLCX",
+    ]
+    right = "2FFZMJOCWBEPIZ4YGP503YFX7"
+    left = "03PSD2HH86EBH2JZ1KDCPD5O8"
+    free = "4T4E13Z2AVS7LW1XCR9TW4L0E"
+    slip = "4IBGZ7V9J4KJMH3I2UFH0HR86"
+    tape = "BV7Q2G4FSCIY1Q41JK32W2AKJ"
+    rows = []
+    log = []
+    used = []
+    volumes, ribbons = [], []
+    runs = []
+    poles = []
+    signposts = []
+    sound_count = 0
+    guids = set()
+
+    # Copy whole native cells. Only the two promoted sequence cells keep their identities.
+    def emit(src, p, payload, coords, verify, override=False):
+        # A rejected site must not give its actor identities to the next one.
+        cid = src if override else new_cell_id(lvl + src, site)
+        if not override:
+            for i, e in actors(p):
+                b = payload.get(i, p.export_bytes(e))
+                require(b[-16:] == bytes(16) and any(b[-32:-16]), 'actor GUID')
+                uid = hashlib.sha256(f"{cid}/{i}".encode()).digest()[:16]
+                require(uid not in guids, 'duplicate actor identity')
+                guids.add(uid)
+                payload[i] = b[:-32] + uid + b[-16:]
+        raw = rewrite_package(p, payload)
+        if override:
+            new = Package(raw)
+            require(all(
+                new.export_bytes(new.exports[i]) == p.export_bytes(e)
+                for i, e in enumerate(p.exports)
+                if i not in payload
+            ), 'sequence actor changed')
+        else:
+            raw = copy_cell_package(raw, "/Game/Levels/" + lvl, src, cid)
+
+            def rename(n):
+                if "_UAID_" not in n:
+                    return n
+                return (
+                    n.split("_UAID_")[0]
+                    + "_UAID_"
+                    + hashlib.sha256((n + cid).encode()).hexdigest()[:18].upper()
+                )
+
+            raw = rename_package(raw, rename)
+        pk = Package(raw)
+        require(pk.name == "/Game/Levels/" + lvl + "/_Generated_/" + cid, 'cell path')
+        require(p.imported_package_names() == pk.imported_package_names(), 'cell imports')
+        for check in verify:
+            check(Decode(pk))
+        path = prefix + cid + '.umap'
+        require(cid not in cells and (path in world.files) == override, 'duplicate dressing cell')
+        cells[cid] = raw
+        arr = np.array(coords)
+        rows.append(
+            dict(
+                copy_id=cid,
+                source=src,
+                override=override,
+                bounds_cm=[
+                    (arr.min(axis=0) * 100 - [100, 100, 60]).tolist(),
+                    (arr.max(axis=0) * 100 + [100, 100, 280]).tolist(),
+                ],
+                sha256=hashlib.sha256(raw).hexdigest(),
+            )
+        )
+
+    def occupied(v, r):
+        return bool(used and np.min(np.linalg.norm(np.array(used)[:, :2] - v[:2], axis=1)) < r)
+
+    def slots(s, side, n, near=5.0, attempt=0):
+        # Search staggered rows in station coordinates. Keep steep drops and foliage out of the standing area.
+        anchor = np.clip(s, 3, length-3)
+        # Four-person templates can use short gaps on steep roadside banks.
+        # Densify the search grid without relaxing clearance or slope limits.
+        compact = n <= 4 and attempt > 0
+        offsets = np.arange(-45, 46) * .5 if compact else np.arange(-19, 20) * 1.15
+        ss = (
+            anchor
+            + np.tile(offsets, 6)
+            + np.repeat(np.arange(6) % 2 * 0.55, len(offsets))
+            + rng.uniform(-0.09, 0.09, 6 * len(offsets))
+        )
+        depth = 3.85 if compact else near
+        xx = side * (np.repeat(np.arange(6) * (.65 if compact else 1.16) + depth, len(offsets))
+                     + shift(ss) + rng.uniform(-.21, .21, len(ss)))
+        ss = np.clip(ss, 0, length)
+        v = np.array([xy(a, b) for a, b in zip(ss, xx)])
+        gap = clearance(v)
+        prior = cKDTree(np.array(used)[:, :2]).query(v + origin[:2])[0] if used else np.ones(len(v)) * 100
+        distances, segment = route.query(v)
+        valid = ((ss > 1) & (ss < length-1) & (gap > 0) & (prior > 1.)
+                 & (distances > np.maximum(near-.6, half[segment]+1.25)))
+        for at, sg, pole_depth in poles:
+            if sg == side:
+                valid &= (abs(ss - at) > 11.6) | (abs(xx) > pole_depth + 1.0)
+        for ev in runs:
+            if ev["side"] == side:
+                valid &= abs(ss - ev["s"]) > 6
+        score = (
+            abs(ss - anchor)
+            + np.abs(xx - side * depth) * 2
+            + np.maximum(0, 0.5 - gap) * 3
+            + rng.uniform(0, 1, len(v))
+        )
+        found = []
+        for i in np.argsort(score):
+            if not valid[i]:
+                continue
+            hit = banks.sample(*v[i])
+            if hit is None or hit[1] > 0.46:
+                continue
+            if abs(hit[0] - pos(ss[i])[2]) > 2.45:
+                continue
+            z = np.r_[v[i], hit[0]] + origin
+            if any(np.linalg.norm(z[:2] - other[2][:2]) < 0.97 for other in found):
+                continue
+            yaw = wrap(angle(ss[i]) - side * 90 - side * float(rng.uniform(-6, 25)))
+            found.append((ss[i], xx[i], z, yaw))
+            if len(found) == n:
+                break
+        if len(found) != n:
+            options = [
+                (s, side, 4.2),
+                (s, -side, 4.5),
+                (s + 19, -side, 4.4),
+                (s - 38, side, 4.3),
+                (s + 68, side, 4.45),
+                (s, -side, 4.2),
+            ]
+            if attempt < len(options):
+                nxt, sg, x = options[attempt]
+                return slots(nxt, sg, n, x, attempt + 1)
+            raise NoSpace
+        used.extend(o[2] for o in found)
+        return sorted(found, key=lambda o: o[0])
+
+    # Keep all per-person customization, prop, attribute and animation metadata.
+    def bake_group(p, d, e, targets, payload, verify):
+        actor = d.read(e, SPAWN)
+        for k, role in [
+            ("CrowdRuntime", "Crowd Runtime"),
+            ("CrowdAnimation", "Crowd Animation"),
+            ("SpawnerComponent", "Mass Spawner Component"),
+        ]:
+            d.child(e, actor[k], role)
+        root = d.child(e, actor["RootComponent"], "Root")
+        pose = d.read(root, "SceneComponent")
+        require(set(pose) <= {"RelativeLocation", "RelativeRotation"}, 'unsupported crowd pose')
+        _, R = world_pose(pose, [0] * 3)
+        block = p.export_bytes(e)
+        center = np.mean([t[2] for t in targets], axis=0)
+        payload[keyp(p, root)] = move(d, root, "SceneComponent", center)
+        data = actor["BakedSpawnData"]
+        for x, (_, _, v, yaw) in zip(data["Elements"], targets, strict=True):
+            tr = x["Transform"]
+            q = (R.inv() * rot(yaw - 90)).as_quat()
+            block = replace_unique(
+                block, tr["Rotation"] + tr["Translation"], [*q, *R.inv().apply((v - center) * 100)]
+            )
+        i = keyp(p, e)
+        payload[i] = block
+
+        def check(dec):
+            before = d.group(e)
+            now = dec.group(dec.pkg.exports[i])
+            require(before["SetupTag"] == now["SetupTag"], 'crowd setup')
+            for x, y, (s, lat, v, yaw) in zip(before["Elements"], now["Elements"], targets, strict=True):
+                np.testing.assert_allclose(y["xyz"], v, rtol=0, atol=1e-7)
+                require(abs(wrap(y["yaw"] - yaw)) < 1e-6, 'facing')
+                for a in (x, y):
+                    a.pop("xyz")
+                    a.pop("yaw")
+                require(x == y, 'spectator identity')
+                umbrella = any(m['RepresentationId'] == 'Umbrella' for m in y.get('AdditionalMeshes', []))
+                volumes.append([*(v-origin), .8 if umbrella else .5, 2.48 if umbrella else 2.12])
+                log.append(dict(setup=now["SetupTag"], s=s, offset=lat))
+
+        verify.append(check)
+
+    # Sound actors own oriented bounds as well as a separate audio root.
+    def audio(p, d, grps, payload, verify):
+        nonlocal sound_count
+        if not sound(p):
+            return
+        old = []
+        new = []
+        for e, targets in grps:
+            old.extend([a["xyz"] for a in d.group(e)["Elements"]])
+            new.extend(t[2] for t in targets)
+        for e in sound(p):
+            a = d.read(e, "BC_CrowdManagedAmbientSound_C")
+            oriented = a["OrientedBox"]
+            count = a["GroupSize"]
+            closest = np.argsort(np.linalg.norm(np.array(old) * 100 - np.array(oriented["Center"]), axis=1))[
+                :count
+            ]
+            dest = np.array(new)[closest] * 100
+            low, high = dest.min(axis=0) - [35, 35, 15], dest.max(axis=0) + [35, 35, 15]
+            center = (low + high) / 2
+            b = replace_unique(p.export_bytes(e), a["Box"][:6], [*low, *high])
+            b = replace_unique(
+                b,
+                oriented["Center"] + oriented["Rotation"] + oriented["Extent"],
+                [*center, 0.0, 0.0, 0.0, 1.0, *np.maximum((high - low) / 2, [65, 65, 25])],
+            )
+            payload[keyp(p, e)] = b
+            comp = d.child(e, a["AudioComponent"], "AudioComponent")
+            raw = p.export_bytes(comp)
+            before = np.frombuffer(raw[-32:-8], "<f8")
+            require(np.linalg.norm(before - oriented["Center"]) < 1200, 'sound origin')
+            payload[keyp(p, comp)] = replace_unique(raw, before, center + [0, 0, 97])
+
+            def check(dec, i=keyp(p, e), c=center):
+                obj = dec.read(dec.pkg.exports[i], "BC_CrowdManagedAmbientSound_C")
+                require(np.allclose(obj["OrientedBox"]["Center"], c), 'sound bounds')
+                require(np.allclose(
+                    np.frombuffer(
+                        dec.pkg.export_bytes(dec.pkg.exports[obj["AudioComponent"] - 1])[-32:-8], "<f8"
+                    ),
+                    c + [0, 0, 97],
+                ), 'sound root')
+
+            verify.append(check)
+            sound_count += 1
+
+    def body(p, d, e, payload, verify, v, yaw):
+        cls = e.name.split("_UAID")[0]
+        if cls == 'BC_Marshal_C':
+            child, = [j+1 for j, ent in enumerate(p.exports)
+                      if ent.outer == keyp(p, e) and ent.name == 'BodySkeletalMesh']
+            a = dict(BodySkeletalMesh=child, RootComponent=child)
+        else:
+            a = d.read(e, cls)
+        b = d.child(e, a["BodySkeletalMesh"], "BodySkeletalMesh")
+        require(a["RootComponent"] == a["BodySkeletalMesh"], 'body root')
+        payload[keyp(p, b)] = move(d, b, "CrowdSkeletalMeshComponent", v, yaw)
+
+        def verify_body(dec):
+            pose = dec.read(dec.pkg.exports[keyp(p, b)], "CrowdSkeletalMeshComponent")
+            np.testing.assert_allclose(pose["RelativeLocation"], v * 100, rtol=0, atol=1e-6)
+            extent = (.5, 2.1) if cls == 'BC_Marshal_C' else (.48, 2.)
+            volumes.append([*(v-origin), *extent])
+            require(abs(wrap(pose["RelativeRotation"][1] - yaw)) < 0.0001, 'body yaw')
+
+        verify.append(verify_body)
+        return a
+
+    # A child trigger is stored relative to its body, even across a bend.
+    def runner(p, d, e, payload, verify, s, x, lead):
+        # Require a reachable bank and a clear path away from the lane.
+        if not layout:
+            for depth in np.arange(edge(s)+.35, edge(s)+3.6, .8):
+                point = xy(s, np.sign(x)*depth)
+                hit = banks.sample(*point)
+                if (hit is None or hit[1] > .65 or abs(hit[0]-pos(s)[2]) > 1.65
+                        or clearance(point) < 0 or occupied(point + origin[:2], .9)):
+                    raise NoSpace
+        v = xyz(s, x)
+        ev = d.escape(e)
+        require(("Left" in ev["sequence"]) == (x > 0), 'escape side')
+        yaw = wrap(angle(s) + 90 - 5 * np.sign(x))
+        a = body(p, d, e, payload, verify, v, yaw)
+        trig = d.child(e, a["SplineTrigger"], "SplineTrigger")
+        react = d.child(e, a["CrowdReactionNew"], "CrowdReactionNew")
+        at = pos(s - lead) + origin
+        target = rot(yaw).inv().apply((at - v) * 100)
+        tr = d.read(trig, "ChildActorComponent")
+        payload[keyp(p, trig)] = replace_unique(p.export_bytes(trig), tr["RelativeLocation"], target)
+        payload[keyp(p, e)] = chance(d, e, ESCAPE, "<d")
+        payload[keyp(p, react)] = chance(d, react, "CrowdReactionNewComponent", "<f")
+
+        def check(dec):
+            after = dec.escape(dec.pkg.exports[keyp(p, e)])
+            for k in ("mesh", "skins", "anim", "sequence", "config", "skeletal", "materials"):
+                require(ev[k] == after[k], 'animation reference')
+            require(after["anim"] == "AB_CrowdReaction" and after["materials"], 'reaction setup')
+            require(after["chance"] == after["component_chance"] == 1, 'reaction chance')
+            np.testing.assert_allclose(after["xyz"], v, rtol=0, atol=1e-7)
+            np.testing.assert_allclose(after["trigger"], at, rtol=0, atol=1e-7)
+
+        verify.append(check)
+        runs.append(
+            dict(
+                s=s,
+                lead=lead,
+                side=int(np.sign(x)),
+                offset=x,
+                sequence=ev["sequence"],
+                xyz=v.tolist(),
+                trigger=at.tolist(),
+            )
+        )
+        return [v, at]
+
+    def create(src, s, side, near=5.2, lead=68, curve=None, officials=()):
+        p = donor(src)
+        d = Decode(p)
+        payload = {}
+        ver = []
+        coords = []
+        override = src in (start, end)
+        for j, e in enumerate(escape(p)):
+            if layout:
+                coords.extend(runner(p, d, e, payload, ver, *next(reaction_data)))
+                continue
+            x = side * ([1.36, 2.07, 1.75, 2.17][j] + rng.uniform(-0.17, 0.12))
+            x = side * min(abs(x), max(1., edge(s)-.18))
+            coords.extend(runner(p, d, e, payload, ver, s + j * 3.2, x, lead + j * 2))
+        if escape(p):
+            s = s + 21
+        if override:
+            # The start and finish marshals are already tied to gameplay.
+            # Include the original body transforms without moving those actors.
+            for i, e in enumerate(p.exports):
+                if e.name.startswith('BC_Marshal_C_'):
+                    mesh, = [j for j in p.exports if j.outer == i and j.name == 'BodySkeletalMesh']
+                    pose = d.read(mesh, 'CrowdSkeletalMeshComponent')
+                    volumes.append([*(np.asarray(pose['RelativeLocation'])/100-origin), .5, 2.1])
+        else:
+            marshals = [e for e in p.exports if e.name.startswith("BC_Marshal_C_")]
+            if marshals:
+                places = ([(None, None, origin + xyz_yaw[:3], xyz_yaw[3]) for xyz_yaw in officials]
+                          if layout else slots(s - 34, -side, len(marshals), 5))
+                for e, (_, _, v, yaw) in zip(marshals, places, strict=True):
+                    body(p, d, e, payload, ver, v, yaw)
+                    coords.append(v)
+            for i, e in enumerate([e for e in p.exports if e.name == "StaticMeshComponent0"]):
+                require(src == slip, 'unexpected sign')
+                obj = d.read(e, "StaticMeshComponent")
+                m = import_path(p, obj["StaticMesh"]).split("DistanceSign")[-1]
+                if layout:
+                    st, y = next(sign_data)
+                    sg = 1
+                else:
+                    st = curve - float(m)
+                    sg = -1 if i < 3 else 1
+                    choices = []
+                    for y in np.arange(edge(st)+1.75, edge(st)+4, .2):
+                        pt = xy(st, sg*y)
+                        hit = banks.sample(*pt)
+                        if (hit and hit[1] <= .6 and not occupied(pt+origin[:2], .9)
+                                and route.query(pt)[0] > edge(st)+1.4 and clearance(pt) >= 0):
+                            choices.append((clearance(pt), y))
+                    if not choices:
+                        raise NoSpace
+                    _, y = max(choices)
+                v = xyz(st, sg*y)
+                index = keyp(p, e)
+                yaw = angle(st) + 90
+                payload[index] = move(d, e, "StaticMeshComponent", v, yaw)
+
+                def check_sign(dec, idx=index, pos=v, heading=yaw, mesh=obj["StaticMesh"]):
+                    volumes.append([*(pos-origin), .6, 2.4])
+                    pose = dec.read(dec.pkg.exports[idx], "StaticMeshComponent")
+                    require(pose["StaticMesh"] == mesh and not pose.get("AttachParent"), 'sign mesh')
+                    np.testing.assert_allclose(pose["RelativeLocation"], pos * 100, rtol=0, atol=1e-6)
+                    require(abs(wrap(pose["RelativeRotation"][1] - heading)) < 1e-6, 'sign yaw')
+
+                ver.append(check_sign)
+                coords.append(v)
+                used.append(v)
+                signposts.append([st, sg * y])
+            require(all(
+                e.name.startswith(
+                    (
+                        SPAWN,
+                        ESCAPE,
+                        "BC_CrowdManagedAmbientSound",
+                        "StaticMeshActor",
+                        "BC_Marshal_C_",
+                        "SplineTrigger_GEN_VARIABLE_",
+                    )
+                )
+                for i, e in actors(p)
+            ), 'unexpected cell actor')
+        g = groups(p)
+        pairs = []
+        if g:
+            count = [len(d.group(e)["Elements"]) for e in g]
+            if layout:
+                spots = []
+                for _ in range(sum(count)):
+                    at, lateral, yaw = next(people_data)
+                    spots.append((at, lateral, xyz(at, lateral), yaw))
+            else:
+                spots = slots(s, side, sum(count), near)
+            for e, n in zip(g, count):
+                targets = spots[:n]
+                spots = spots[n:]
+                bake_group(p, d, e, targets, payload, ver)
+                coords.extend(t[2] for t in targets)
+                pairs.append((e, targets))
+            audio(p, d, pairs, payload, ver)
+        emit(src, p, payload, coords, ver, override)
+
+    def line(s, side, authored=None):
+        # Retain the native five-pole attachment chain and rebuild all four sagging ribbons in pole space.
+        ss = s + np.arange(-2, 3) * 5.23
+        nonlocal tape_metres
+        if min(ss) < 1 or max(ss) > length-1:
+            return False
+        for offset in ((authored,) if authored is not None else (4.05, 4.42, 3.75, 4.75)):
+            if authored is None:
+                offset += float(np.max(shift(ss)))
+            try:
+                vv = np.array([xyz(st, side * offset) for st in ss])
+            except NoSpace:
+                continue
+            if authored is not None:
+                break
+            if min(clearance(vv[:, :2] - origin[:2])) < 0:
+                continue
+            if any(occupied(v, 0.91) for v in vv):
+                continue
+            if any(abs(r["s"] - s) < 22 and r["side"] == side for r in runs):
+                continue
+            if max(abs(np.diff(vv[:, 2]))) > 1.38:
+                continue
+            if any(not 4.4 < np.linalg.norm(a - b) < 6.1 for a, b in zip(vv, vv[1:])):
+                continue
+            samples = np.vstack([np.linspace(a[:2], b[:2], 10) for a, b in zip(vv, vv[1:])])
+            gaps, nearest = route.query(samples - origin[:2])
+            if (np.any(gaps < half[nearest]+1.) or np.min(clearance(samples-origin[:2])) < 0
+                    or any(occupied(point, .65) for point in samples)):
+                continue
+            break
+        else:
+            return False
+        p = donor(tape)
+        d = Decode(p)
+        payload = {}
+        root = p.exports[12]
+        require(root.name == "Root", 'tape root')
+        payload[12] = move(d, root, "SceneComponent", vv[2])
+        for j, v in enumerate(vv):
+            comp = p.exports[14 + j]
+            require(comp.name == "StaticMeshComponent0", 'support')
+            pose = d.read(comp, "StaticMeshComponent")
+            require(pose["AttachParent"] == 13 and comp.outer == 23 + j, 'support link')
+            payload[14 + j] = move(d, comp, "StaticMeshComponent", v - vv[2], 0)
+        for j in range(4):
+            e = p.exports[19 + j]
+            data = d.read(e, "TapeComponent")
+            require(data["AttachParent"] == 15 + j and data["AttachEndToActor"] == 25 + j, 'tape link')
+            curve = np.array(data["InitialParticlesPositions"], dtype="<f4")
+            q = (np.arange(len(curve)) / (len(curve) - 1))[:, None]
+            delta = (vv[j + 1] - vv[j]) * 100 + np.subtract(data["EndLocation"], data["RelativeLocation"])
+            new = q * delta
+            new[:, 2] -= 9 * np.sin(q[:, 0] * math.pi)
+            raw = p.export_bytes(e)
+            require(raw.count(curve.tobytes()) == 1, 'ribbon particles')
+            raw = raw.replace(curve.tobytes(), new.astype("<f4").tobytes())
+            old = struct.pack("<f", data["TapeLength"])
+            require(raw.count(old) == 1, 'tape length')
+            payload[19 + j] = raw.replace(old, struct.pack("<f", np.linalg.norm(delta)))
+
+        def check(dec):
+            for j in range(4):
+                e = dec.pkg.exports[19 + j]
+                link = dec.tape(e)
+                np.testing.assert_allclose(link["a"][:2], vv[j, :2], rtol=0, atol=1e-5)
+                np.testing.assert_allclose(link["b"][:2], vv[j + 1, :2], rtol=0, atol=1e-5)
+                require(abs(link["length"] - link["nominal"]) < 0.001, 'rebuilt ribbon length')
+
+        emit(tape, p, payload, list(vv), [check])
+        tape_metres += float(np.linalg.norm(np.diff(vv, axis=0), axis=1).sum())
+        volumes.extend([*(v-origin), .18, 1.25] for v in vv)
+        top = vv - origin + np.array([0, 0, 1.13])
+        ribbons.extend(zip(top, top[1:]))
+        used.extend(vv)
+        poles.append([s, side, offset])
+        return True
+
+    def attempt(src, *args):
+        # A cell contains linked components. If any part won't fit, release
+        # its reserved spaces and never emit a partial copy.
+        mark = len(used), len(runs), len(signposts)
+        try:
+            create(src, *args)
+        except NoSpace:
+            del used[mark[0]:]
+            del runs[mark[1]:]
+            del signposts[mark[2]:]
+            return False
+        return True
+
+    progress('Fitting spectators and crowd audio to the surveyed banks.')
+    density = options['density']
+    compact_groups = 0
+    if layout:
+        # The edition stores authored locations and donor identifiers only.
+        # Both paths use identical component writers and native readback.
+        people_data, reaction_data, sign_data, pole_data = (
+            iter(layout[k]) for k in ('people', 'reactions', 'signs', 'tape'))
+        for site, (src, officials) in enumerate(layout['cells'], 1):
+            require(src in (start, end, right, left, free, slip, tape, *ordinary), 'unknown dressing template')
+            if src == tape:
+                require(line(*next(pole_data)), 'showcase ribbon')
+            else:
+                create(src, 0, 0, officials=officials)
+        for remaining in (people_data, reaction_data, sign_data, pole_data):
+            require(next(remaining, None) is None, 'unused authored positions')
+    else:
+        for site, (src, s, side) in enumerate(((start, green+8, -1), (end, min(finish+11, length-4), 1)), 1):
+            if not attempt(src, s, side, 5.4):
+                if attempt(ordinary[-1], s, side, 4.4):
+                    compact_groups += 1
+                else:
+                    skipped['timing_areas'] += 1
+
+        pending_signs = False
+        for site, (kind, goal, side, lead) in enumerate(reactions(green, finish, density, options['officials']), 1):
+            # A full set of paired distance boards needs usable ground on both
+            # banks at all three offsets. Try another bend if that set won't fit.
+            if pending_signs and side < 0 and goal + 440 < finish:
+                kind = 'signs'
+            src = {'pair': left, 'group': free, 'marshals': right, 'signs': slip}[kind]
+
+            def rank(s):
+                lane = np.array([xy(a, side * (edge(a)+x))
+                                 for a in np.arange(s-1, s+14, 3) for x in (.5, 1.6, 2.7, 3.8)])
+                open_space = np.clip(clearance(lane), -1, 1).mean()
+                return open_space - .013*abs(turn(s)) - .006*abs(goal-s) - .01*abs(turn(s-25))
+
+            sites = np.arange(max(goal-32, green+lead+2), goal+33, 3)
+            for s in sorted(sites, key=rank, reverse=True)[:5]:
+                if src != slip:
+                    if attempt(src, s, side, 5.7, lead):
+                        break
+                    continue
+                curves = sorted(np.arange(s+215, s+405, 5), key=lambda st: abs(turn(st, 20)), reverse=True)
+                if any(attempt(src, s, side, 5.7, lead, curve) for curve in curves[:5]):
+                    pending_signs = False
+                    break
+            else:
+                if src == slip:
+                    pending_signs = True
+                skipped['reaction_sites'] += 1
+
+        for i, (s, side) in enumerate(viewing_banks(green, finish, length, turn, rng, density)):
+            site = i + 3
+            if i and i % 50 == 0:
+                progress(f'Fitted {len(log):,} spectators and {len(poles)*4:,} tape spans.')
+            src = ordinary[int(rng.choice([0, 1, 2, 3, 0, 1, 2, 3, 4, 5]))]
+            near = float(rng.choice([5.2, 5.8, 6.3, 7.5, 8.1]))
+            if i % 4 == 0 and finish-green > 180:
+                near = 4.48
+            if any(side == r["side"] and abs(s - r["s"]) < 20 for r in runs):
+                near = max(near, 7.3)
+            first = len(log)
+            if not attempt(src, s, side, near):
+                if src in ordinary[-2:] or not attempt(ordinary[-1], s, side, 4.4):
+                    skipped['banks'] += 1
+                    continue
+                compact_groups += 1
+            actual = log[first:]
+            s = float(np.median([v['s'] for v in actual]))
+            side = int(np.sign(actual[0]['offset']))
+            near = min(abs(v['offset']) for v in actual)
+            if (options['tape'] and near >= 5. + shift(s) and green+14 < s < finish-14
+                    and not any(side == sg and abs(s-at) < 29 for at, sg, _ in poles)):
+                if not any(line(s+delta, side) for delta in (0, 2, -2, 4, -4)):
+                    skipped['tape_sites'] += 1
+
+    summary = dict(
+        version=VERSION, settings=dict(options), seed=layout["seed"] if layout else SEED, people=len(log),
+        groups=sum(len(groups(donor(r['source']))) for r in rows),
+        setup=dict(Counter(v['setup'] for v in log)), audio=sound_count,
+        escapes=len(runs), runners_by_type=dict(Counter(v['sequence'] for v in runs)),
+        added_marshals=sum(3 if r['source'] == right else 2 if r['source'] == slip else 0 for r in rows),
+        signs=len(signposts), tapes=len(poles)*4, poles=len(poles)*5, tape_length_m=round(tape_metres, 2),
+        added_cells=sum(not r['override'] for r in rows), overrides=sum(r['override'] for r in rows),
+        smaller_groups=compact_groups, skipped=dict(skipped), cells=rows)
+    progress(f"Checked {len(log):,} spectators, {len(runs)} reactions and {len(poles)*4:,} tape spans.")
+    return cells, summary, volumes, ribbons

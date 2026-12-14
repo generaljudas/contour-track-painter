@@ -23,7 +23,10 @@ METHODS={
  "collaboration.preview":"Review how many source placements will be added, match or differ. Existing target placements and settings are retained. Required bundle and project.",
  "collaboration.apply":"Add missing source placements in one operation with recovery and stale-save protection. Required bundle and expected_revision.",
  "source.inspect":"Inspect a required local LiDAR-derived projected-metre ground GeoTIFF and return a preview. Required path.",
+ "loading_photo.import":"Read a local PNG, JPEG or WebP. Required path. Returns the portable loading_photo field to save with a LiDAR draft.",
  "stage.create_sample":"Create an independent project using the bundled Gold Hill Road survey sample.",
+ "showcase.list":"List full showcase projects and timed distances.",
+ "showcase.open":"Open a showcase draft. Required id and editable (true makes a new independent copy).",
  "stage.starters":"List the bundled, ready-to-paint starter tracks.",
  "stage.create_starter":"Create an independent project from a bundled starter track. Required id.",
  "stage.create":"Create an independent LiDAR stage. Required path, name, route_pixels, lidar_confirmed true. Optional width_m, mode (test/full). Does not build or install.",
@@ -39,7 +42,7 @@ METHODS={
  "asset.ecosystem":"List asset paths referenced by the installed Wales stage and the tested imported palette.",
  "project.get":"Return the current saved project and its revision. Required stage.",
  "project.validate":"Validate a project without saving. Required project.",
- "project.patch":"Atomically add placements or remove IDs. Required stage and expected_revision. Optional add, remove, delete_added, road_texture_width_m (0-12 metres per side, null restores current appearance).",
+ "project.patch":"Atomically update a painting. Required stage and expected_revision. Optional add, remove, delete_added, road_texture_width_m, stage_dressing (density, tape and officials, or null to turn off).",
  "project.paint":"Generate a deterministic brush stroke. Required stage, asset, points, expected_revision. Optional radius, density, randomness, scale, seed, commit (default false).",
  "greece_fill.start":"Generate Greece Soft Fill for a full LiDAR track. Required stage and surveyed revision. Use a persistent API session.",
  "greece_fill.status":"Read progress or the finished placement count. Required id.",
@@ -55,7 +58,7 @@ METHODS={
  "draft.trashed":"List recoverable deleted drafts. Required stage.",
  "draft.untrash":"Restore a deleted draft. Required stage, id.",
  "draft.restore":"Open a saved draft, preserving current painting as a recovery draft. Required stage, id, expected_revision.",
- "workflow.start":"Build one immutable draft and prepare its installation plan. Required stage, draft_id. Does not install.",
+ "workflow.start":"Build one immutable draft and prepare its installation plan. Required stage, draft_id. Optional omit_from reuses a placement error from the same draft revision and omits unplaceable scenery from this build. Does not install.",
  "workflow.status":"Read durable build/install status and exact plan. Required id.",
  "workflow.list":"List recent draft build/install jobs. Optional stage, limit.",
  "workflow.reveal":"Open built files in File Explorer. Required id.",
@@ -181,12 +184,21 @@ def dispatch(method,p=None):
         if action=='preview':return collaboration.preview(p['bundle'],p['project'],p.get('choices'))
         if action=='apply':return collaboration.apply(p['bundle'],p['expected_revision'],p.get('choices'))
         raise ValueError('Unknown collaboration action.')
+    if method=='loading_photo.import':
+        from loading_photo import import_photo
+        return import_photo(p['path'])
     if method=='source.inspect':
         from lidar_import import inspect_file
         return inspect_file(p['path'])
     if method=='stage.create_sample':
         from imported_track import create_sample
         return create_sample()
+    if method=='showcase.list':
+        from showcases import catalog as showcase_catalog
+        return [{k: row[k] for k in ('id','title','reverse','distance_km')} for row in showcase_catalog()]
+    if method=='showcase.open':
+        from showcases import open_project
+        return open_project(p.get('id'), editable=p.get('editable'))
     if method=='stage.starters':
         from imported_track import starter_catalog
         return starter_catalog()
@@ -210,7 +222,11 @@ def dispatch(method,p=None):
         refresh_stages(STAGES)
         rows=[]
         for k,v in STAGES.items():
-            try:length=track(k).info['length']
+            try:
+                info=track(k).info
+                if p.get('editor') and info.get('official'):
+                    continue
+                length=info['length']
             except Exception:
                 if is_imported(k):continue
                 raise
@@ -259,9 +275,15 @@ def dispatch(method,p=None):
         if method=='draft.restore':return drafts.restore(p['stage'],p['id'],p['expected_revision'])
     if method.startswith('workflow.'):
         import workflow
-        if method=='workflow.start':return workflow.start(p['stage'],p['draft_id'])
+        if method=='workflow.start':return workflow.start(p['stage'],p['draft_id'],omit_from=p.get('omit_from'))
         if method=='workflow.status':return workflow.status(p['id'])
-        if method=='workflow.list':return workflow.listing(p.get('stage'),p.get('limit',10))
+        if method=='workflow.list':
+            from new_stage_cook import writers
+            rows = workflow.listing(p.get('stage'), p.get('limit', 10))
+            for job in rows:
+                if job['status']=='ready' and job['stage'].startswith('lidar-'):
+                    job['requires_rebuild'] = job.get('writers') != writers()
+            return rows
         if method=='workflow.install':return workflow.install(p['id'],p['approval'])
         if method=='workflow.reveal':
             row=workflow.status(p['id']);folder=Path(row['folder']).resolve(strict=True)
@@ -273,6 +295,7 @@ def dispatch(method,p=None):
         snap=get(p["stage"]);doc=snap["project"]
         if snap["revision"]!=p["expected_revision"]:raise ValueError("REVISION_CONFLICT: read the project again.")
         if 'road_texture_width_m' in p:doc['road_texture_width_m']=p['road_texture_width_m']
+        if 'stage_dressing' in p:doc['stage_dressing']=p['stage_dressing']
         delete=set(p.get("delete_added",[]));doc["added"]=[x for x in doc["added"] if x["id"] not in delete]
         doc["added"].extend(p.get("add",[]));doc["removed"]=list(dict.fromkeys(doc["removed"]+p.get("remove",[])))
         return save(doc,p["expected_revision"])

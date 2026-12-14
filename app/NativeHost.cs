@@ -172,6 +172,19 @@ class ContourWindow : Form {
                             await core.ExecuteScriptAsync("window.contourLidarPicked("+json.Serialize(picker.FileName)+")");
                     }
                 }
+                if(type=="pick-loading-photo") {
+                    string path=null;
+                    using(var picker=new OpenFileDialog()) {
+                        picker.Title="Choose a loading photo";
+                        picker.InitialDirectory=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                        picker.Filter="Photos (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp";
+                        picker.CheckFileExists=true;
+                        picker.Multiselect=false;
+                        picker.RestoreDirectory=true;
+                        if(picker.ShowDialog(this)==DialogResult.OK) path=picker.FileName;
+                    }
+                    await core.ExecuteScriptAsync("window.contourLoadingPhotoPicked("+json.Serialize(message["request"])+","+json.Serialize(path)+")");
+                }
                 if(type=="close-ready") {allowClose=true;Close();}
                 if(type=="close-cancelled") savingBeforeClose=false;
                 if(type=="close-error") OfferCloseWithoutSaving(Convert.ToString(message["message"]));

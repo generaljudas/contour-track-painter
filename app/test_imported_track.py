@@ -63,6 +63,7 @@ class ImportedTrackTests(unittest.TestCase):
             assert (restored.hash, restored.revision, restored.geometry) == (old_hash,old_revision,old_geometry)
             assert project.blank(a)['revision'] == old_revision
             assert project.blank(a)['road_texture_width_m'] == 5.5
+            assert not ta.info['supports_dressing'] and 'stage_dressing' not in project.blank(a)
             if os.environ.get('CONTOUR_BUNDLED_ENGINE') == '1':
                 assert set(project.STAGES) == {a,b}
             else:
@@ -118,6 +119,12 @@ class ImportedTrackTests(unittest.TestCase):
                 result=automation.dispatch('stage.create_starter',{'id':row['id']})
                 t=project.track(result['stage'])
                 assert automation.dispatch('project.get',{'stage':t.key})['project']['road_texture_width_m']==5.5
+                state=automation.dispatch('project.get',{'stage':t.key})
+                assert t.info['supports_dressing']
+                assert state['project']['stage_dressing']==dict(density='auto',tape=True,officials=True)
+                updated=automation.dispatch('project.patch',dict(stage=t.key,expected_revision=state['revision'],
+                    stage_dressing=dict(density='dense',tape=False,officials=True)))
+                assert updated['project']['stage_dressing']==dict(density='dense',tape=False,officials=True)
                 assert 5000 <= t.info['length'] <= 15000
                 assert abs(t.info['length']-row['length_m']) < .01
                 assert t.info['test_window'] is None and t.info['new_stage']

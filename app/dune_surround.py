@@ -3,20 +3,15 @@ from collections import Counter
 from hashlib import sha256
 import math
 import struct
-from types import SimpleNamespace
 
 import numpy as np
-from PIL import Image
 from scipy.spatial import cKDTree
 
-from horizon import DUNE_LABEL, _adjacency, _inside, _internal_seam, _normals, _rim, _triangulate
+from horizon import _adjacency, _inside, _internal_seam, _normals, _rim, _triangulate
 
-MATERIAL = 'MI_HafrenDuneSand'
 RIM_BLEND_M = 1080.
 NORMAL_BLEND_START_M = 650.
-SAND_COLOR_BLEND_M = 350.
 SKIRT_POINTS = 256
-UV_INSET = .02
 LATTICE_SEED = 20261212
 
 
@@ -42,13 +37,10 @@ def _dune_relief(xy):
     return underlying + amplitude*crest
 
 
-def _coordinates(xy, centre, radius):
-    return .5 + (xy-centre)*((.5-UV_INSET)/radius)
-
-
-def _terrain(track):
-    rim, edges = _rim(track.road)
-    centre = (rim[:, :2].min(axis=0)+rim[:, :2].max(axis=0))/2
+def _exterior(track, rim, edges, ridge):
+    # Both forest directions retain the original, untrimmed landscape frame.
+    centre = (np.array([1343.4420799999998, 342.77707999999996]) if ridge else
+              (rim[:, :2].min(axis=0)+rim[:, :2].max(axis=0))/2)
     radius = float(np.linalg.norm(rim[:, :2]-centre, axis=1).max()+6000)
     step = max(54., radius/151)
     axis = np.arange(-radius, radius+step/2, step)
@@ -61,6 +53,20 @@ def _terrain(track):
     xy = xy[~_inside(xy, rim[edges, :2])]
     tree = cKDTree(rim[:, :2])
     xy = xy[tree.query(xy)[0] > .01]
+    if ridge:
+        # The close and middle bands use denser, disjoint samples. A regular
+        # distant lattice alone drops measured ridges near the forest.
+        chunks = [xy[tree.query(xy)[0] > 420.]]
+        low, high = rim[:, :2].min(axis=0), rim[:, :2].max(axis=0)
+        rng = np.random.default_rng(13466)
+        for spacing, inner, outer in ((13., 0., 130.), (27., 130., 420.)):
+            axes = [np.arange(a-outer, b+outer, spacing) for a, b in zip(low, high)]
+            grid = np.stack(np.meshgrid(*axes), axis=-1).reshape(-1, 2)
+            grid += rng.uniform(-.12*spacing, .12*spacing, grid.shape)
+            dist = tree.query(grid)[0]
+            grid = grid[(dist > max(1., inner)) & (dist <= outer)]
+            chunks.append(grid[~_inside(grid, rim[edges, :2])])
+        xy = np.vstack(chunks)
     angle = np.arange(SKIRT_POINTS) * (2*math.pi/SKIRT_POINTS)
     circle = centre + radius*np.column_stack((np.cos(angle), np.sin(angle)))
     exterior = np.vstack((xy, circle))
@@ -70,10 +76,32 @@ def _terrain(track):
     edge_height = (weights*rim[indices, 2]).sum(axis=1)/weights.sum(axis=1)
     # Keep the measured edge heights. Ease the surrounding fill down from the
     # survey, then fade into the actual dune field beyond the foreground.
-    base = float(np.median(track.points[:, 2]))-62.
+    base = 165.7905515424638 if ridge else float(np.median(track.points[:, 2]))-62.
     blend = _smoothstep(distance/RIM_BLEND_M)
     heights = edge_height*(1-blend)+(base+_dune_relief(exterior-centre))*blend
-    points, faces, constraints = _triangulate(rim, edges, np.column_stack((exterior, heights)))
+    return centre, radius, step, tree, circle, angle, exterior, distance, heights
+
+
+def _terrain(track, *, rim_normals=None):
+    import showcases
+    row = showcases.identify(track)
+    ridge = bool(row and row['id'] in ('north-wales', 'north-wales-reverse'))
+    rim, edges = _rim(track.road)
+    centre, radius, step, tree, circle, angle, exterior, distance, heights = _exterior(track, rim, edges, ridge)
+    if ridge:
+        correction = showcases._read(row['hillside'])
+        if sha256(np.round(exterior, 6).astype('<f8').tobytes()).hexdigest() != correction['xy_sha256']:
+            raise ValueError('North Wales terrain sampling changed. Check the showcase survey.')
+        heights[correction['indices']] = correction['z']
+    outer = np.column_stack((exterior, heights))
+    if rim_normals is None:
+        points, faces, constraints = _triangulate(rim, edges, outer)
+    else:
+        # Recovering a constrained edge can insert midpoints. Interpolate the
+        # boundary normals with those same splits, including concave sections.
+        extended = np.column_stack((rim, rim_normals(rim)))
+        data, faces, constraints = _triangulate(extended, edges, np.pad(outer, ((0, 0), (0, 3))))
+        points, seam_normals = data[:, :3], data[:, 3:]
     np.testing.assert_allclose(points[:len(rim)], rim, rtol=0, atol=1e-5)
     points[:len(rim)] = rim
     first_edge = points[faces[:, 1], :2]-points[faces[:, 0], :2]
@@ -81,7 +109,7 @@ def _terrain(track):
     negative = first_edge[:, 0]*second_edge[:, 1]-first_edge[:, 1]*second_edge[:, 0] < 0
     faces[negative] = faces[negative, ::-1]
 
-    upper = len(rim)+len(xy)+np.arange(SKIRT_POINTS)
+    upper = len(rim)+len(exterior)-SKIRT_POINTS+np.arange(SKIRT_POINTS)
     lower = len(points)+np.arange(SKIRT_POINTS)
     lower_z = min(heights.min(), rim[:, 2].min())-2000
     skirt = np.vstack((np.column_stack((upper, lower, np.roll(upper, -1))),
@@ -118,12 +146,12 @@ def _terrain(track):
     alpha = _smoothstep((position_distance-NORMAL_BLEND_START_M)/(RIM_BLEND_M-NORMAL_BLEND_START_M))
     normals = normals*(1-alpha[:, None])+analytic*alpha[:, None]
     normals[lower] = np.column_stack((np.cos(angle), np.sin(angle), np.zeros(SKIRT_POINTS)))
+    if rim_normals is not None:
+        seam = np.unique(constraints)
+        normals[seam] = seam_normals[seam]
     normals /= np.linalg.norm(normals, axis=1)[:, None]
     if not (np.isfinite(points).all() and np.isfinite(normals).all() and (normals[:lower[0], 2] > 0).all()):
         raise ValueError('Invalid dune surface normals.')
-    uv = _coordinates(points[:, :2], centre, radius)
-    if np.any((uv < UV_INSET-1.e-12) | (uv > 1-UV_INSET+1.e-12)):
-        raise ValueError('The dune texture must be projected once inside its bounds.')
     report = {
         'vertices': len(points), 'triangles': len(faces), 'coverage_degrees': 360,
         'radius_m': round(radius, 2), 'grid_target_m': round(step, 2),
@@ -133,86 +161,28 @@ def _terrain(track):
         'dune_relief_p95_minus_p05_m': round(float(np.ptp(np.percentile(_dune_relief(local_xy[position_distance > RIM_BLEND_M]), [5, 95]))), 2),
         'maximum_analytic_dune_slope_degrees': round(float(np.degrees(np.arctan(np.hypot(gx, gy))).max()), 2),
     }
-    return points, faces, np.stack((uv, uv), axis=1), normals, radius, report
+    if rim_normals is not None:
+        report['shared_normal_vertices'] = len(seam)
+    return points, faces, normals, report
 
 
-def _sand_images(radius, track):
-    from goldhill_ground_native import SIZE
-    from textured_preview import texture
-    from wales_ground import GREECE_TEXTURE
-
-    # A single map of broad intrinsic sand color, with no photo detail,
-    # raster noise, baked directional lighting, or normal-based microstructure.
-    side = 384
-    metres = ((np.arange(side)+.5)/side-.5)*(radius/(.5-UV_INSET))
-    x, y = np.meshgrid(metres, metres)
-    variation = (.51*np.sin(x/1610 + y/2050)
-                 + .31*np.cos(y/1010 - x/2110)
-                 + .18*np.sin((x-y)/770 + .33*np.sin(y/1710)))
-    base = np.array([204., 169., 121.])
-    spreads = np.array([8., 8., 6.])
-    color = base+variation[..., None]*spreads
-    rim, _ = _rim(track.road)
-    centre = (rim[:, :2].min(axis=0)+rim[:, :2].max(axis=0))/2
-    query = np.column_stack((x.ravel(), y.ravel()))+centre
-    distance = cKDTree(rim[:, :2]).query(query)[0].reshape(x.shape)
-    blend = _smoothstep(distance/SAND_COLOR_BLEND_M)[..., None]
-    # Use only the diffuse mean of the current verge texture at the boundary.
-    # None of its spatial detail is copied into the sand.
-    foreground = np.mean(texture(GREECE_TEXTURE)[..., :3], axis=(0, 1))
-    color = np.uint8(np.rint(foreground*(1-blend)+color*blend))
-    return {
-        'BaseColor': Image.fromarray(color).resize((SIZE, SIZE), Image.Resampling.BILINEAR),
-        'Normal': Image.new('RGB', (SIZE, SIZE), (128, 128, 255)),
-        'Packed': Image.new('RGB', (SIZE, SIZE), (255, 242, 0)),
-    }, foreground.tolist()
-
-
-def apply(raw, track, value, progress, *, ground_material=None, ground_art=None):
-    """Append one render-only sand landscape with independent material assets."""
-    if ground_art is None:
-        raise ValueError('The dune cook needs the native custom-material inventory.')
+def append_section(pk, section, world, faces, material, reference):
+    """Append a visual surround and verify the existing exports and geometry."""
     from cook import component
-    from goldhill_bend_native import with_dependencies
-    from goldhill_ground_native import materials
-    from native import add_materials, import_path
-    from procmesh import read_component, write_section
-    from project import game
+    from native import import_path
+    from procmesh import read_component
     from stagegen.build.zen_write import rewrite_package
     from stagegen.extract.zen import Package
 
-    progress('Building the wind-shaped 360-degree dune landscape.')
-    points, faces, uv, local_normals, radius, report = _terrain(track)
-    rotation = np.asarray(track.fit['rotation'])
-    origin = np.asarray(track.fit['origin_ue_m'])
-    world = (points@rotation+origin)*100
-    section = write_section(world, faces, source_uv=uv, source_normals=local_normals@rotation,
-                            source_tangents=np.broadcast_to(rotation[0], world.shape),
-                            source_colors=np.full(len(points), 0xffffffff, dtype=np.uint32))
-    progress('Cooking a dedicated matte sand material with a full mip chain.')
-    stock = game()
-
-    def art_path(name):
-        return f'/Game/Stagegen/{track.level}/DuneSurround/{name}'
-
-    images, foreground_color = _sand_images(radius, track)
-    art = materials(stock, images, art_path, MATERIAL)
-    if set(art) & set(ground_art):
-        raise ValueError('Dune assets collided with the foreground materials.')
-    material = art_path(MATERIAL)
-    resolver = SimpleNamespace(read=lambda path: art[path][1] if path in art else stock.read(path))
-    pk = Package(raw)
     index, head, parts, border, box, refs, tail = component(pk, True)
-    enriched, added = add_materials(pk, resolver, [material])
-    enriched = with_dependencies(enriched, {index: list(added.values())})
     lo = np.minimum(box[:3]-box[3:6], world.min(axis=0))
     hi = np.maximum(box[:3]+box[3:6], world.max(axis=0))
     centre, extent = (lo+hi)/2, (hi-lo)/2
-    new_refs = [*refs, added[material]]
+    new_refs = [*refs, reference]
     body = (head+struct.pack('<I', len(parts)+1)+b''.join(parts)+section+border
             +struct.pack('<7d', *centre, *extent, float(np.linalg.norm(extent)))
             +struct.pack(f'<I{len(new_refs)}i', len(new_refs), *new_refs)+tail)
-    result = rewrite_package(enriched, {index: body})
+    result = rewrite_package(pk, {index: body})
     after = Package(result)
     _, _, check, _, _, actual_refs, _ = component(after, True)
     if (check[:-1] != parts or check[-1] != section
@@ -226,17 +196,15 @@ def apply(raw, track, value, progress, *, ground_material=None, ground_art=None)
     np.testing.assert_array_equal(meshes[-1][0], world)
     np.testing.assert_array_equal(meshes[-1][1], faces[:, [0, 2, 1]])
 
-    ground_art.update(art)
+    return result
+
+
+def describe(report, parts, added_bytes):
     report.update(
-        preset=value['preset'], label=DUNE_LABEL, game_test='pending',
-        material=material, previous_foreground_material=ground_material,
-        mapping='one untiled world projection; neutral normal map; no gravel pattern in dune material',
-        sand_color_transition_m=SAND_COLOR_BLEND_M,
-        sand_rim_diffuse_mean_rgb=foreground_color,
+        game_test='pending',
         smoothing='irregular mesh with analytic normals beyond the survey transition',
-        streaming='Forward top-level gameplay cell', added_bytes=len(result)-len(raw),
+        streaming='Forward top-level gameplay cell', added_bytes=added_bytes,
         existing_sections_unchanged=True, protected_gameplay_unchanged=True,
         foreground_sections_sha256=[sha256(part).hexdigest() for part in parts],
-        material_file_sha256={path: sha256(data).hexdigest() for path, (_, data) in art.items()},
     )
-    return result, report
+    return report

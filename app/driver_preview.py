@@ -1,0 +1,177 @@
+"""Read-only scene inputs for Driver view. No world, build or project writes."""
+from functools import lru_cache
+import io
+import json
+import struct
+
+import numpy as np
+from PIL import Image
+
+from assets import mesh, native_mesh
+from fence_orientation import X_AXIS_FENCES
+from grass_alignment import SLOPE_ALIGNED_MESHES
+from ground_contact import SUPPORTED_MESHES, apply_ground_contact
+from native_foliage import GRASS_MATERIALS, GANTRY_MATERIALS, GREECE_PEBBLE_MATERIALS
+from project import catalog, locate_placements, PlacementError, validate
+from textured_preview import material_texture, texture
+from wales_ground import TEXTURES
+
+# An albedo approximation for WebGL. ACR supplies the full virtual soil material.
+GREECE_TEXTURE = '/Game/Environments/GreeceShared/GravelTextures/T_GreeceGravel1_C'
+
+
+def packet(info, *arrays):
+    """Length-prefixed UTF-8 header, padded to align the typed array views."""
+    header = json.dumps(info, separators=(',', ':'), allow_nan=False).encode()
+    header += b' ' * (-len(header) % 4)
+    return b''.join((struct.pack('<I', len(header)), header, *(a.tobytes() for a in arrays)))
+
+
+def section_material(path, material, greece):
+    for choices in (GRASS_MATERIALS, GANTRY_MATERIALS, GREECE_PEBBLE_MATERIALS if greece else {}):
+        if path in choices and material == choices[path][0]:
+            return choices[path][1]
+    return material
+
+
+@lru_cache(32)
+def model(path, greece):
+    asset = catalog()[path]
+    if asset['group'] == 'Terrain':
+        raise ValueError('Use ground colour for a terrain material.')
+    try:
+        m = native_mesh(path)
+    except (ValueError, struct.error, IndexError, KeyError):
+        # A missing UV stream or material layout need not hide the silhouette.
+        _, _, _, vertices, faces = mesh(path)
+        m = dict(vertices=vertices, normals=np.zeros_like(vertices), uv=np.zeros((len(vertices), 1, 2)),
+                 sections=[dict(material=None, faces=faces)])
+    vertices = np.column_stack((m['vertices'] / 100., m['normals'], m['uv'][:, 0])).astype('<f4')
+    parts = [dict(material=section_material(path, p['material'], greece), count=int(p['faces'].size))
+             for p in m['sections']]
+    info = dict(vertices=len(vertices), parts=parts, quarterTurn=path in X_AXIS_FENCES,
+                contact=path in SUPPORTED_MESHES, slope=path in SLOPE_ALIGNED_MESHES)
+    return packet(info, vertices, np.concatenate([p['faces'] for p in m['sections']]).astype('<u4'))
+
+
+@lru_cache(32)
+def _png(path, direct):
+    pixels = texture(path) if direct else material_texture(path)
+    if path.startswith('/Game/Data/Crowd/CrowdMeshes/') and path.endswith('_Generated'):
+        pixels = pixels[:pixels.shape[0] // 2, :pixels.shape[1] // 2]
+    image = Image.fromarray(pixels)
+    if direct or image.getchannel('A').getextrema() == (255, 255):
+        image = image.convert('RGB')
+    stream = io.BytesIO()
+    image.save(stream, 'PNG', compress_level=1)
+    return stream.getvalue()
+
+
+def colour(path, slot, greece):
+    # Never accept arbitrary archive paths from the view. Resolve each material
+    # through the same catalog and section index used to build the draw list.
+    if path == 'road':
+        from new_stage_cook import PALETTE
+        try:
+            return _png(PALETTE['road'], False)
+        except ValueError:
+            return _png(GREECE_TEXTURE, True)
+    if path == 'verge':
+        return _png(GREECE_TEXTURE if greece else TEXTURES[1][0], True)
+    if catalog()[path]['group'] == 'Terrain':
+        return _png(path, False)
+    sections = native_mesh(path)['sections']
+    if not 0 <= slot < len(sections):
+        raise ValueError('Unknown material section.')
+    return _png(section_material(path, sections[slot]['material'], greece), False)
+
+
+def road_frame(t, xy):
+    """Interpolate route station and signed lateral distance on adjacent segments."""
+    nearest = t.index.query(xy)[1]
+    segments = np.column_stack((np.maximum(0, nearest - 1), np.minimum(nearest, len(t.points) - 2)))
+    start = t.points[segments, :2]
+    delta = t.points[segments + 1, :2] - start
+    length2 = np.maximum(1e-12, np.sum(delta * delta, axis=2))
+    u = np.clip(np.sum((xy[:, None, :] - start) * delta, axis=2) / length2, 0, 1)
+    gap = xy[:, None, :] - start - u[:, :, None] * delta
+    best = np.arange(len(xy)), np.argmin(np.sum(gap * gap, axis=2), axis=1)
+    i, f = segments[best], u[best]
+    tangent = delta[best] / np.sqrt(length2[best])[:, None]
+    right = np.sum(gap[best] * tangent[:, ::-1] * [-1, 1], axis=1)
+    stations = np.r_[0., np.cumsum(np.linalg.norm(np.diff(t.points[:, :2], axis=0), axis=1))]
+    station = stations[i] + f * (stations[i + 1] - stations[i])
+    half = (t.width[i] + f * (t.width[i + 1] - t.width[i])) * .5
+    return np.column_stack((right, station, np.abs(right) - half)).astype('<f4')
+
+
+@lru_cache(2)
+def surface(t):
+    road = t.road['driving_mesh']
+    v = np.asarray(road['vertices'], dtype='<f4')
+    f = np.asarray(road['triangles'], dtype='<u4')
+    n, = struct.unpack_from('<I', t.geometry)
+    ground = np.frombuffer(t.geometry, '<f4', 3*n, 8).reshape(-1, 3)
+    frames = [road_frame(t, ground[i:i+32768, :2]) for i in range(0, n, 32768)]
+    # Match the non-uniform wheel columns of procmesh.write_section's first
+    # road UV channel, including the actual width through camber changes.
+    rows = np.asarray(road['vertices']).reshape(-1, t.road['driving_columns'], 3)
+    mid = rows[:, rows.shape[1] // 2, :2]
+    along = np.r_[0., np.cumsum(np.linalg.norm(np.diff(mid, axis=0), axis=1))]
+    distance = np.linalg.norm(rows[:, :, :2] - rows[:, :1, :2], axis=2)
+    across = (distance / distance[:, -1:] - .5) * np.linalg.norm(rows[:, -1] - rows[:, 0], axis=1)[:, None]
+    frame = np.stack((across, np.broadcast_to(along[:, None], across.shape), np.zeros_like(across)), axis=2)
+    return packet(dict(vertices=len(v), indices=f.size, ground=n), v, f, frame.astype('<f4'), *frames)
+
+
+@lru_cache(1)
+def surround(t):
+    from dune_surround import _terrain
+    v, f, normal, _ = _terrain(t)
+    return packet(dict(vertices=len(v), indices=f.size), v.astype('<f4'),
+                  f.astype('<u4'), normal.astype('<f4'))
+
+
+def poses(doc):
+    """Refine a small visible batch with the same transforms as a full LiDAR cook."""
+    if not isinstance(doc, dict) or not 0 < len(doc.get('added', [])) <= 512:
+        raise ValueError('Expected up to 512 placements.')
+    t = validate(doc)
+    rows = doc['added']
+    scene = dict(assets={}, instances=[])
+    result = []
+    for p, location in zip(rows, locate_placements(t.key, rows), strict=True):
+        if isinstance(location, PlacementError):
+            result.append(dict(error=location.issue['reason']))
+            continue
+        _, _, clear, z, axes = location
+        if axes is None:
+            raise ValueError('Only scenery needs a placement transform.')
+        path = p['asset']
+        scene['assets'][path] = dict(path=path)
+        plant = dict(mesh=path, position=[p['x'], p['y'], z], axes=axes,
+                     scale=p['scale'], road_clearance_m=clear)
+        scene['instances'].append(plant)
+        result.append(plant)
+    apply_ground_contact(scene, t)
+    return [p if 'error' in p else [p['position'][2], *np.asarray(p['axes']).ravel().tolist()]
+            for p in result]
+
+
+def request(method, path, query, body, get_track):
+    if method == 'POST' and path == 'poses':
+        return poses(body)
+    if method != 'GET':
+        raise ValueError('Unknown preview request.')
+    greece = query.get('greece') == ['1']
+    if path in ('surface', 'surround'):
+        t = get_track(query['key'][0])
+        if not t.info.get('new_stage') or t.revision != query['revision'][0]:
+            raise ValueError('Reopen the LiDAR route to refresh the survey.')
+        return 'application/octet-stream', (surface(t) if path == 'surface' else surround(t))
+    asset = query['asset'][0]
+    if path == 'model':
+        return 'application/octet-stream', model(asset, greece)
+    if path == 'colour':
+        return 'image/png', colour(asset, int(query.get('slot', ['0'])[0]), greece)
+    raise ValueError('Unknown preview request.')

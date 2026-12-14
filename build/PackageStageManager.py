@@ -41,7 +41,8 @@ def main():
         if path.parts[0] in ('runtime','engine','sample-data','docs') or (len(path.parts)==1 and path.suffix=='.py'):
             target=output/path;target.parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(base/path,target)
-    for name in ('stage_management.py','stage_management_menu.py'):
+    for name in ('stage_management.py', 'stage_management_menu.py', 'new_stage_menu.py',
+                 'loading_screens.py', 'loading_photo.py'):
         shutil.copyfile(ROOT/'app'/name,output/name)
     provider=dict(format='acr-stage-manager-provider/1',id='contour-lidar',version='1.0.0-preview.4',
                   protocol='contour-stage-management/1',python='runtime/python/python.exe',script='stage_management.py')

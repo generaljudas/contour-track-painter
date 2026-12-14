@@ -1,0 +1,137 @@
+"""Open the checked collection without using an installation or an earlier cook."""
+import gzip
+import hashlib
+import io
+import json
+from functools import lru_cache
+from pathlib import Path
+import uuid
+
+ROOT = Path(__file__).parent / 'sample-data' / 'showcases'
+DENSE = dict(density='dense', tape=True, officials=True)
+
+
+@lru_cache(1)
+def catalog():
+    return json.loads((ROOT / 'catalog.json').read_bytes())
+
+
+def identify(track):
+    """Route-specific writers are allowed only for a known, unmodified survey."""
+    source = getattr(track, 'metadata', {}).get('source', {})
+    key = source.get('showcase') if isinstance(source, dict) else None
+    if not key:
+        return None
+    for row in catalog():
+        if row['id'] == key and row['road_sha256'] == track.hash:
+            return row
+    raise ValueError('This showcase survey has changed. Open a fresh copy from New Track.')
+
+
+def _read(spec):
+    name = spec['file']
+    size = spec['bytes']
+    if Path(name).name != name or not 0 < size <= 256 * 1024**2:
+        raise ValueError('Invalid showcase index.')
+    raw = (b''.join((ROOT / (name+'.'+str(i))).read_bytes() for i in range(spec['parts']))
+           if 'parts' in spec else (ROOT / name).read_bytes())
+    if hashlib.sha256(raw).hexdigest() != spec['sha256']:
+        raise ValueError('Damaged showcase file. Extract the complete Contour package again.')
+    with gzip.GzipFile(fileobj=io.BytesIO(raw)) as stream:
+        data = stream.read(size + 1)
+    if len(data) != size:
+        raise ValueError('Unexpected showcase size.')
+    return json.loads(data)
+
+
+@lru_cache(3)
+def layout(identity):
+    row, = (r for r in catalog() if r['id'] == identity)
+    return _read(row['layout'])
+
+
+def placements(row, recipe):
+    # Forward and Reverse use the same physical forest. The Forward artist
+    # removed, moved and added props. Retain the original brush order and IDs.
+    base = _read(row['placements'])
+    omitted = set(recipe.get('omit', []))
+    changes = dict(recipe.get('overrides', []))
+    replaced = {p[0] for p in changes.values()}
+    keep = (p for p in base if p[0] not in omitted and p[0] not in replaced)
+    for index in range(row['authored']):
+        values = changes[index] if index in changes else next(keep, None)
+        if not values:
+            raise ValueError('Incomplete showcase painting.')
+        ident, asset, x, y, scale, angle, radius = values
+        yield dict(id=ident, asset=asset, x=x, y=y, scale=scale, angle=angle, radius=radius)
+    if next(keep, None) is not None:
+        raise ValueError('Unexpected extra showcase placements.')
+
+
+def scene_hash(added):
+    h = hashlib.sha256()
+    for p in added:
+        values = [p['id'], p['asset'], *(float(p[k]) for k in ('x', 'y', 'scale', 'angle', 'radius'))]
+        h.update(json.dumps(values, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode())
+    return h.hexdigest()
+
+
+def curated(row, doc):
+    return (row and doc.get('stage_dressing') == DENSE and len(doc['added']) == row['authored']
+            and not doc['removed'] and scene_hash(doc['added']) == row['scene_sha256'])
+
+
+def official(row, doc):
+    from loading_photo import import_photo
+    recipe = layout(row['id'])
+    return (doc.get('far_away') == recipe['background']
+            and doc.get('road_texture_width_m') == recipe['width']
+            and doc.get('loading_photo') == import_photo(ROOT / (row['photo']+'.png'))
+            and curated(row, doc))
+
+
+def open_project(identity, *, editable):
+    """Create a draft once. Never assign the official identity to an edited copy."""
+    from imported_track import _store, root
+    import drafts
+    import project
+    import project_store
+    from loading_photo import import_photo
+    from stage_management import registry
+
+    row = next((r for r in catalog() if r['id'] == identity), None)
+    if row is None or type(editable) is not bool:
+        raise ValueError('Choose a showcase and how to open it.')
+    key = 'lidar-' + uuid.uuid4().hex[:12] if editable else row['key']
+    if (root()/key).exists():
+        if not editable and identify(project.track(key)) == row:
+            current = project_store.get(key)
+            if official(row, current['project']):
+                for item in drafts.listing(key):
+                    if item['revision'] == current['revision']:
+                        return dict(stage=key, draft=item)
+        raise ValueError('A different project already uses this identity. Open an editable copy instead.')
+    if registry()['stages'].get(key, {}).get('state') == 'installed':
+        raise ValueError('This showcase belongs to another workspace. Open it there or make an editable copy.')
+    survey = _read(row['survey'])
+    if project.fingerprint(survey['road']) != row['road_sha256']:
+        raise ValueError('Mismatched showcase road.')
+    recipe = layout(identity)
+    photo = ROOT / (row['photo']+'.png')
+    if not photo.exists() or hashlib.sha256(photo.read_bytes()).hexdigest() != row['photo_sha256']:
+        raise ValueError('The matching loading photo is missing or changed. Restore the full showcase collection.')
+    frame = import_photo(photo)
+    added = list(placements(row, recipe))
+    if scene_hash(added) != row['scene_sha256']:
+        raise ValueError('Showcase placement order or transforms changed.')
+    title = row['title'] + (' - Copy' if editable else '')
+    survey['sample']['id'] = key
+    survey['source']['showcase'] = identity
+    _store(key, title + (' (Reverse)' if row['reverse'] else ''), 'full',
+           dict(sample=survey['sample'], road=survey['road'], source_metadata=survey['source']))
+    doc = project.blank(key)
+    before = project.fingerprint(doc)
+    doc.update(added=added, removed=recipe['removed'], loading_photo=frame, far_away=recipe['background'],
+               road_texture_width_m=recipe['width'], stage_dressing=DENSE.copy())
+    result = drafts.create(doc, before, title)
+    return dict(stage=key, draft=result['draft'])

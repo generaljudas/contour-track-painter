@@ -105,7 +105,8 @@ export class CollaborationUI {
   ];
   let text=details.join(' · ')+'.';
   if(s.kept_settings.length){
-   const names=s.kept_settings.map(key=>key==='far_away'?'360° background':'road texture width');
+   const labels={stage_dressing:'stage dressing',far_away:'360° background',road_texture_width_m:'road texture width',loading_photo:'loading photo'};
+   const names=s.kept_settings.map(key=>labels[key]);
    text+=' The blend keeps the target’s '+names.join(' and ')+'.';
   }
   if(s.ignored_removals)text+=' Source-only removals skipped ('+s.ignored_removals.toLocaleString()+').';

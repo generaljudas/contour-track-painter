@@ -137,6 +137,22 @@ def pose(road,station,height=0):
     return point*100,np.array([0.,yaw,0.])
 
 
+# Contour reserves the first 40 m of measured road for the native start
+# sequence. CompleteStart is the approach spawn; QuickStart is on the trigger.
+CONTOUR_START_LINE_M = 40.
+CONTOUR_APPROACH_M = 35.
+
+
+def contour_start_line(road):
+    return float(road.get('event_timing_start_m', CONTOUR_START_LINE_M))
+
+
+def contour_start_poses(road):
+    start = contour_start_line(road)
+    return {'BC_CompleStartTargetPoint_C': (start - CONTOUR_APPROACH_M, .65),
+            'BC_StartSequenceTrigger_C': (start - 1., .1)}
+
+
 def bind_visual_sections(pk,fs,sections,palette,road_columns):
     """Bind visible geometry to the existing ring without altering route or timing actors."""
     pk,materials=add_materials(pk,fs,[palette[n] for n,_,_ in sections])
@@ -196,7 +212,12 @@ def spline_payloads(pk,road,payload):
 
 
 def route_cell(pk,road,payload):
-    spline_payloads(pk,road,payload)
+    if road.get('contour_ridge'):
+        # Widen penalties only. Never move the driving mesh or the physics surface.
+        from ridge_route import widened_gameplay
+        spline_payloads(pk, widened_gameplay(road), payload)
+    else:
+        spline_payloads(pk, road, payload)
     comps=[c for c in decode_components(pk) if c.root and c.loc is not None]
     length=road['station'][-1]
     roles={'BC_CompleStartTargetPoint_C':(7,0.65),'BC_StartSequenceTrigger_C':(15,0.1),
@@ -208,6 +229,9 @@ def route_cell(pk,road,payload):
     if len(sectors)!=4:
         raise ValueError('Expected four sector triggers')
     timings=np.linspace(16,length-road.get('finish_runout_m',25),4)
+    if road.get('contour_long_start'):
+        roles.update(contour_start_poses(road))
+        timings = np.linspace(contour_start_line(road), timings[-1], 4)
     def move(c,s,h):
         pos,rot=pose(road,s,h)
         j=np.argmin(np.linalg.norm(host_line-c.loc,axis=1))

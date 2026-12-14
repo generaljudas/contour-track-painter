@@ -8,7 +8,6 @@ import struct
 import subprocess
 import sys
 import tarfile
-import winreg
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +29,7 @@ def discover():
         from bootstrap import game_info
         info=game_info(selected)
         return info['build'], Path(info['game'])/'acr/Content/Paks'
+    import winreg
     roots = []
     for hive, key, value in [(winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam', 'SteamPath'),
                              (winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\WOW6432Node\Valve\Steam', 'InstallPath')]:

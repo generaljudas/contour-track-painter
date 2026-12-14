@@ -23,14 +23,14 @@ def terrain(value):
 class HorizonTests(unittest.TestCase):
     def test_surround_has_no_holes_and_never_covers_the_survey(self):
         original = road(); frozen = copy.deepcopy(original)
-        v, f, uv, normals, _, report = terrain(original)
+        v, f, normals, report = terrain(original)
         top = f[:-512]
         mid = v[top, :2].mean(axis=1)
         self.assertFalse(np.any((np.abs(mid[:, 0]) < 49.999) & (np.abs(mid[:, 1]) < 9.999)))
         self.assertEqual(report['open_survey_edges'], 0)
         self.assertEqual(report['coverage_degrees'], 360)
         self.assertFalse(report['collision'])
-        self.assertEqual(uv.shape, (len(v), 2, 2))
+        self.assertEqual(normals.shape, v.shape)
         self.assertTrue(np.isfinite(v).all())
         np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1.)
         self.assertEqual(original, frozen)

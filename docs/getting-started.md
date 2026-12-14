@@ -1,6 +1,6 @@
 # Setup and first track
 
-Download the complete Windows ZIP from [Contour releases](https://github.com/generaljudas/contour-track-painter/releases). The preview includes four prepared gravel stages and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
+Download the complete Windows ZIP from [Contour releases](https://github.com/generaljudas/contour-track-painter/releases). The beta candidate includes three [complete showcases](beta.md), four prepared gravel roads and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
 
 ## First run and updates
 
@@ -24,6 +24,10 @@ The optional **First track guide** appears when the editor first opens. It walks
 
 Hover over an asset choice, Paint, Erase or Dropper for a moment to see a short description. The descriptions remain available after the guide is turned off.
 
+## Drive a finished stage
+
+In **New Track**, select a showcase and choose **Build & Install**. Review the files when the build finishes and close ACR before installing. Pick the same direction in **Local stages** in Quick Drive. For a personal painting choose **Open editable copy**. The official installation stays independent. [Directions, acceptance checks and recovery](beta.md)
+
 ## Choose a road
 
 | Starting point | What to do |
@@ -40,7 +44,9 @@ Custom LiDAR import is unavailable in this preview. Open saved LiDAR paintings t
 
 ## Move around and paint
 
-Use **Plan** to paint. Scroll to zoom, hold Space and drag to pan, or pan with WASD. Adjust the **WASD speed** slider to change keyboard movement. Arrows on the road point in the forward driving direction. **Start side** and **Finish side** mark the ends of the surveyed route and the buttons jump to them; the actual ACR timing gates sit inside those ends. The **Route position** slider increases toward the finish, and **Fit whole stage** shows the whole route. **Driver view** is a schematic looking forward from road level. Scrub it with the route slider, scroll, or move forward and back with W and S. Use ACR to evaluate the cooked scene and driving.
+Use **Plan** to paint. Scroll to zoom, hold Space and drag to pan, or pan with WASD. Adjust the **WASD speed** slider to change keyboard movement. Arrows on the road point in the forward driving direction. **Start side** and **Finish side** mark the ends of the surveyed route and the buttons jump to them; the actual ACR timing gates sit inside those ends. The **Route position** slider increases toward the finish, and **Fit whole stage** shows the whole route.
+
+**[Driver view](driver-view.md)** opens a 3D preview on LiDAR routes. Right-drag to look, fly with WASD, descend with Q and climb with E. Choose **Place** to preview an object or **Select** to highlight one in amber. **Shift-click** adds or removes objects from the selection. Drag a selected object to move the group. Before placement, or on an existing selection, **Shift-drag** horizontally to rotate or **Ctrl-drag** vertically to resize. Use **Auto** for adaptive scenery distance. In this view **X** erases. Check final lighting, materials and driving in ACR.
 
 The plan and driver views use the same left and right as the car in ACR. Earlier Contour previews displayed these sides mirrored. Opening an existing draft keeps its saved placement coordinates; the corrected map shows those placements on their actual sides.
 
@@ -68,17 +74,32 @@ Painting needs measured ground beside the road. The editor keeps placements clea
 
 ### Ground, road width and distant scenery
 
-Contour currently builds gravel stages only, including when the surveyed road is paved in real life. It uses Elatia gravel on the road. The Greece background also selects Greece-style ground beside it.
+Contour builds gravel stages, including when the surveyed road is paved in real life. It uses Elatia gravel on the road.
 
-On new routes, **Road texture width  Custom width** starts at **5.5 m of extra visible gravel beyond each road edge**. Move the slider between 0 and 12 m per side, or clear **Custom width** to use the route's original appearance. Save and rebuild to see the change in ACR. The survey geometry sets the physical driving width.
+New routes start with **360° background → Desert Dunes Fill**. Save the draft and use **Build & Install**. Contour blends the gravel into the roadside soil and continues that soil onto the dunes, even without foliage. The distant landscape has no collision. **No added background** keeps the Wales ground and leaves the surround off.
 
-Choose **360° background** in the inspector. **Desert Dunes Fill** fits a distant landscape to the surveyed terrain. **No added background** leaves it off. Existing 360° selections use the upgraded fill on the next build. Save and build to see the visual-only surround in ACR.
+**Road texture width → Custom width** places the center of the transition about **5.5 m beyond each road edge** on a new dune stage. Adjust it from 0 to 12 m per side. Zero or disabled starts the blend at the road edge. The survey sets the physical driving width. Terrain brush strokes still replace entire faces and can introduce sharp edges.
+
+**Updating an older dune stage** takes one rebuild. Open its saved draft and use **Build & Install**. You can keep your existing foliage and saved width. For the [Hafren Ridge showcase settings](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab), choose 5.5 m per side. The former continuous dirt test option now appears as **Desert Dunes Fill**.
+
+## Stage dressing
+
+On a new full LiDAR route with standard timing, leave **Stage dressing** on **Automatic**. Save your draft, then use **Build & Install**. Contour fits spectators and sound to the roadside and adds reactions, rally tape, extra marshals and distance signs where they fit. The build summary shows how much was placed and whether sites were skipped. The generated actors appear in ACR. Plan and Driver views show your painting.
+
+- **Existing drafts** open with dressing **Off** if they predate this feature. Choose **Automatic** once and save to include it on future builds. Painted spectator meshes stay in the painting.
+- Use **Sparse** for quieter roads or **Dense** for the spacing from [Crowd and Dirt Lab](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab). Density sets how often Contour looks for a site. A steep bank, a tree or a replay camera can leave a gap.
+- Under **Options**, you can turn off **Rally tape** or **Extra marshals and distance signs** independently. **Off** disables the entire addition. The standard start and finish still work.
+- Use any foliage and either background. Greece Style Fill only changes foliage. Desert Dunes Fill controls the soil blend and distant terrain.
+
+The control is hidden for short test windows and custom timing. The original Crowd and Dirt Lab showcase has its own archived layout. Start a new route to try this builder alongside it.
+
+Under **Loading photo**, click **Choose photo…** and select a PNG, JPEG or WebP. The file picker opens in Documents. Preview the picture, save the draft and use **Build & Install**. Contour keeps a copy with the draft. [Loading photo and removal instructions](loading-screens.md)
 
 ## Autofill
 
-Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour paints the surveyed roadside, blends transitions between sections and selects **Desert Dunes Fill** for the distance. Longer tracks and wider surveys can take more time to generate and build.
+Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour paints foliage across the survey and softens changes in vegetation between sections. It keeps your background and road width. Longer tracks and wider surveys can take more time to generate and build.
 
-Review the result in **Plan** or **Driver** view. **Undo** returns to the previous painting and background. Save the draft and use **Build & Install** when you're ready to drive. If you run the button again, Contour asks before replacing the earlier generated placements and keeps your hand-painted additions. To try it on an already dense route, start from a fresh copy of the starter or open a matching empty shared track.
+Review the result in **Plan** or **Driver** view. **Undo** restores the previous foliage. Save the draft and use **Build & Install** when you're ready to drive. If you run the button again, Contour asks before replacing the earlier generated placements and keeps your hand-painted additions. To try it on an already dense route, start from a fresh copy of the starter or open a matching empty shared track.
 
 ## Track painted assets with Layers
 
@@ -95,6 +116,10 @@ Before building a texture test, use **Copy asset list** to capture the current p
 Use **Share & Combine** to share your route and painting. Blending is additive. Choose a target to keep its existing placements and track settings, then add missing placements from the source in one action. The review counts different versions and keeps the target's version automatically. Make final removals after blending and save the result. The **Project** menu's **Export painting file** and **Import painting file** work with painting data for a route already available on the machine. **Export builder scene** saves a scene description for the build tools. [Team files and blending](collaboration.md)
 
 ## Build, install and drive
+
+This branch places automatic replay cameras beside the surveyed road. Cameras hold longer views on open sections and switch sooner on tight bends or where the view is blocked. The car’s speed determines how long each view lasts. To update an existing Contour stage, rebuild the saved draft and install that new build. An older **Built draft** still has its original cameras. The first update may take longer because Contour rebuilds the painting archive even for a small edit.
+
+After a local Free Practice run, start a fresh automatic replay. Check the start, bends, crests and finish. If a view loses the car, note the stage, direction and replay time. The build checks sampled views against the terrain and estimates clearance around scenery. Camera switching, tracking and focus still need an in-game check.
 
 On LiDAR stages, Build automatically fits supported roadside grass and pebble patches to the ground. Tall grass stays upright and is lowered to close gaps beneath the roots. Steep slopes can bury more of an upright patch. The fit is saved in the built stage and uses the existing scenery meshes while you drive.
 

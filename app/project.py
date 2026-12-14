@@ -174,7 +174,11 @@ def blank(key):
     route = track(key)
     doc = dict(format="elatia-painter/1",stage=key,revision=route.revision,added=[],removed=[])
     if is_imported(key):
-        doc['far_away'] = {'preset':'elatia_360'}
+        from horizon import GREECE_PRESET
+        doc['far_away'] = {'preset': GREECE_PRESET}
+        if route.info.get('supports_dressing'):
+            from stage_dressing import defaults
+            doc['stage_dressing'] = defaults()
         if 'default_road_texture_width_m' in route.metadata:
             doc['road_texture_width_m'] = route.metadata['default_road_texture_width_m']
     return doc
@@ -186,6 +190,16 @@ def validate(doc):
     from road_appearance import validate_width
     validate_width(doc.get('road_texture_width_m'))
     t=track(doc["stage"])
+    if doc.get('stage_dressing') is not None:
+        from stage_dressing import validate as validate_dressing
+        validate_dressing(doc['stage_dressing'])
+        if not is_imported(t.key) or not t.info.get('supports_dressing') or doc.get('test_window'):
+            raise ValueError('Stage dressing requires a full LiDAR route with standard timing.')
+    if 'loading_photo' in doc:
+        from loading_photo import validate as validate_photo
+        if not is_imported(t.key):
+            raise ValueError('Loading photos require a LiDAR track.')
+        validate_photo(doc['loading_photo'])
     from horizon import PRESETS as SURROUNDS
     if is_imported(t.key) and doc.get('far_away') and doc['far_away']['preset'] not in SURROUNDS:
         raise ValueError('Far away scenery is not available in the LiDAR alpha yet.')
@@ -209,6 +223,18 @@ def validate(doc):
                 raise ValueError('Paint inside the highlighted 20-yard test area.')
     return t
 
+class PlacementError(ValueError):
+    def __init__(self, issue):
+        super().__init__(issue)
+        self.issue = issue
+
+    def __str__(self):
+        issue = self.issue
+        reason = ('is inside the driving lane' if issue['reason'] == 'road'
+                  else 'has no surveyed ground under it')
+        return f"{issue['asset_name']} {reason} at {issue['station_m'] / 1000:.2f} km."
+
+
 def locate_placements(stage, placements):
     return _locate_placements(track(stage), placements)
 
@@ -228,7 +254,10 @@ def _locate_placements(t, placements):
         x, y = p["x"], p["y"]
         s, offset, clear, hit = t.anchor(x, y)
         if not hit or clear < 0:
-            raise ValueError(f'{asset["name"]} lies outside paintable terrain.')
+            yield PlacementError(dict(id=p['id'], asset_name=asset['name'], x=x, y=y,
+                                      station_m=s, reason='road' if clear < 0 else 'ground',
+                                      can_omit=is_imported(t.key) and not p['id'].startswith('event-')))
+            continue
         if asset["group"] == "Terrain":
             yield s, offset, clear, hit[0], None
             continue
@@ -238,12 +267,18 @@ def _locate_placements(t, placements):
         yield s, offset, clear, hit[0], axes
 
 
-def scene_export(doc, *, locate=None):
+def scene_export(doc, *, locate=None, omit_unplaceable=False):
     t=validate(doc); removed=set(doc["removed"]);sc=t.scenery
     assets=dict(sc["assets"]); items=[p for i,p in t.instances.items() if i not in removed]
-    terrain=[]
+    terrain=[]; omitted=[]
     locations = locate(doc["stage"], doc["added"]) if locate else _locate_placements(t, doc["added"])
-    for p, (s, offset, clear, height, axes) in zip(doc["added"], locations, strict=True):
+    for p, location in zip(doc["added"], locations, strict=True):
+        if isinstance(location, PlacementError):
+            if not omit_unplaceable or not location.issue['can_omit']:
+                raise location
+            omitted.append(p['id'])
+            continue
+        s, offset, clear, height, axes = location
         asset=catalog()[p["asset"]]
         if asset["group"]=="Terrain":
             terrain.append(dict(p,station_m=s));continue
@@ -252,6 +287,9 @@ def scene_export(doc, *, locate=None):
         assets.setdefault(key,dict(path=p["asset"]))
         items.append(dict(id=p["id"],mesh=key,section=int(s//200),layer=asset["group"].lower(),station_m=s,
             offset_m=offset,road_clearance_m=clear,position=[p["x"],p["y"],height],axes=axes,scale=p["scale"]))
-    return dict(sc,assets=assets,instances=items,terrain_paint=terrain,far_away=doc.get('far_away'),
-                road_texture_width_m=doc.get('road_texture_width_m'))
+    result = dict(sc,assets=assets,instances=items,terrain_paint=terrain,far_away=doc.get('far_away'),
+                  road_texture_width_m=doc.get('road_texture_width_m'))
+    if omitted:
+        result['omitted_placement_ids'] = omitted
+    return result
 

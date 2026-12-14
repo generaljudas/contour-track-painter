@@ -23,6 +23,8 @@ The asset library includes the installed mesh and ground-material catalog. **Thi
 
 Wales/Hafren supplies streaming, collision integration, start/finish sequences and the menu schema. The build applies Elatia gravel to the driving surface and the Wales treatment to the surveyed ground beside it. The 360° background uses a separate visual surround. Visual road width and physical road width are separate controls. Complete snow, mud and desert presets would need compatible physics, materials and lighting checks.
 
+Standard cooks reserve the first 40 m of surveyed road for the two ACR start modes. **Drive to Start** spawns 35 m before the timing line with another 5 m of road behind the car. **Quick Start** uses ACR's native start trigger near the line. The build checks road contact along the approach and restores the linked marshal actors. Rebuild and install an existing draft to use the new layout. If you painted start-line props on a standard route, review their positions against the 40 m station. Dedicated recipes for stages such as North Wales keep their custom timing lines and place the approach spawn 35 m behind them.
+
 ## Performance and file policy
 
 Repeated plants reference original static meshes through native HISM components. They are spatially grouped, retain serialized bounds and streaming links, and are never silently expanded into repeated full-detail procedural geometry. Unsupported paths stop before an expensive build. Imported stages begin without the authored Ajo baseline. Donor stock scenery is disabled; only the required gameplay sequence cells are restored.
