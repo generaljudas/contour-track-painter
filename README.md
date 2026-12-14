@@ -2,6 +2,8 @@
 
 # Contour Track Painter
 
+![Contour Track Painter editor showing a painted rally stage](docs/images/contour-editor.png)
+
 Build and drive gravel rally stages in **Assetto Corsa Rally** on Windows. Start with a finished showcase, paint a surveyed Welsh road or try the short Gold Hill practice area. Contour reads your own game installation and builds an offline stage locally.
 
 **0.3.0-beta.1 candidate** · [Windows releases and checksums](https://github.com/generaljudas/contour-track-painter/releases) · [Setup and updates](docs/getting-started.md) · [Beta guide](docs/beta.md)
