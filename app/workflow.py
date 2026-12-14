@@ -72,7 +72,7 @@ def _showcase_title(stage):
 
 def requires_rebuild(job):
     from new_stage_cook import writers
-    if job.get('writers') != writers():
+    if job.get('writers') != writers() or (job.get('plan') or {}).get('reverse'):
         return True
     title = _showcase_title(job['stage'])
     return title is not None and (job.get('plan') or {}).get('title') != title
@@ -149,6 +149,8 @@ def install(identity,approval):
         if old['status']!='ready':raise ValueError('Build is not ready to install.')
         if not approval or approval!=old['plan']['plan_id']:raise ValueError('Approve the exact displayed installation plan.')
         if old['stage'].startswith('lidar-'):
+            if old['plan'].get('reverse'):
+                raise ValueError('This reverse showcase build requires Contour 0.3.0-beta.3.')
             if requires_rebuild(old):
                 raise ValueError('Build this draft again with this version of Contour before installing.')
             style = old.get('ground_style')

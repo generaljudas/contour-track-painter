@@ -53,7 +53,7 @@ def main():
             stack.enter_context(patch.object(mod,'game',return_value=game))
         progress(identity)
         rows = api('showcase.list')
-        assert len(rows) == 3 and identity in {r['id'] for r in rows}
+        assert len(rows) == 2 and identity in {r['id'] for r in rows}
         saved=api('showcase.open',dict(id=identity,editable=False))
         key=saved['stage']
         progress('Reading frozen showcase draft')

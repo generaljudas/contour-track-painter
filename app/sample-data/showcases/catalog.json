@@ -84,51 +84,5 @@
       "bytes": 628657,
       "sha256": "476dd5a81f95a8f7ba8e9a6729b04d423d4ac84bc6d71464e09845755baef226"
     }
-  },
-  {
-    "id": "north-wales-reverse",
-    "title": "Copala – Pánuco",
-    "reverse": true,
-    "distance_km": 13.34733456671959,
-    "road_sha256": "40d82969f6d09ea162dac78321167059bac938403e1631d938f77045375ddaa4",
-    "survey": {
-      "file": "north-wales-reverse.survey.json.gz",
-      "bytes": 19612902,
-      "sha256": "94817ff21336123252578aa16f43bc263a725977c00c84a10e99468ac4bbc92b"
-    },
-    "placements": {
-      "file": "north-wales.placements.json.gz",
-      "bytes": 224191831,
-      "sha256": "d00c22b381f08d7bbfdefa2c8fd74cb08ced6f606696fa8d82f8ffd53d4f5fa3",
-      "parts": 2
-    },
-    "layout": {
-      "file": "north-wales-reverse.layout.json.gz",
-      "bytes": 369991,
-      "sha256": "8974f7f48a3043382ac48757a9add34e54b42f237d40d008e91ec5b1e7cc12cc"
-    },
-    "authored": 1337103,
-    "photo": "north-wales",
-    "scene_sha256": "32c6f85e645e372212f67636452ce7763613457c57841e4c2213739d70256726",
-    "photo_sha256": "168f4c8e95f8e8263eddf5d40810c1cde9b8c26853552521012b2d201b72ffa8",
-    "key": "lidar-2c4a17187f5a",
-    "timing": [
-      310.0,
-      4759.111522239863,
-      9208.223044479726,
-      13657.33456671959
-    ],
-    "validation": {
-      "cells": 10978,
-      "spectators": 5014,
-      "runners": 84,
-      "tape_spans": 760,
-      "cameras": 79
-    },
-    "hillside": {
-      "file": "north-wales.hillside.json.gz",
-      "bytes": 628657,
-      "sha256": "476dd5a81f95a8f7ba8e9a6729b04d423d4ac84bc6d71464e09845755baef226"
-    }
   }
 ]

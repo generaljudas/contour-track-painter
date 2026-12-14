@@ -195,7 +195,7 @@ def load(instance, key):
     if np.any(separation <= 0):
         raise ValueError('The imported road has invalid wheel-track spacing.')
     peak_camber = float(np.degrees(np.arctan(np.max(np.abs(right[:, 2]-left[:, 2])/separation))))
-    from showcases import identify
+    from showcases import RETIRED_REVERSE_KEY, identify
     showcase = identify(instance)
     instance.info = dict(key=key, name=metadata['name'], style='LiDAR gravel alpha',
                          revision=instance.revision, length=float(instance.station[-1]),
@@ -203,7 +203,7 @@ def load(instance, key):
                          plants=[], new_stage=True,
                          supports_dressing=not metadata.get('test_window') and (bool(showcase) or 'event_timing_start_m' not in instance.road),
                          showcase=showcase['id'] if showcase else None,
-                         official=bool(showcase and key == showcase['key']),
+                         official=key == RETIRED_REVERSE_KEY or bool(showcase and key == showcase['key']),
                          test_window=metadata.get('test_window'), source=metadata['source'],
                          environment='elatia-gravel-alpha', max_wheel_camber_degrees=peak_camber)
     verts, faces, n = [], [], 0

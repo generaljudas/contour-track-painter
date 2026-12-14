@@ -2,7 +2,7 @@
 
 ## 0.3 beta acceptance
 
-The current candidate includes three complete showcase projects and independent editable copies, live 3D editing, continuous dirt, native starts, route replays, optional crowds and loading photos. [Run the checklist](beta.md#driving-acceptance) for every direction. Check clean-PC setup, previous-preview upgrade, full installs together, menu recovery, measured performance and driver acceptance before publication. Keep individual verification records separate. [Contribution workflow](../CONTRIBUTING.md)
+The current candidate includes two complete showcase projects and independent editable copies, live 3D editing, continuous dirt, native starts, route replays, optional crowds and loading photos. [Run the checklist](beta.md#driving-acceptance) for every direction. Check clean-PC setup, previous-preview upgrade, full installs together, menu recovery, measured performance and driver acceptance before publication. Keep individual verification records separate. [Contribution workflow](../CONTRIBUTING.md)
 
 ## Earlier milestones and outstanding work
 

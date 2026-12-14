@@ -38,7 +38,7 @@ def _dune_relief(xy):
 
 
 def _exterior(track, rim, edges, ridge):
-    # Both North Wales directions retain the original, untrimmed landscape frame.
+    # The North Wales showcase retains the original, untrimmed landscape frame.
     centre = (np.array([1343.4420799999998, 342.77707999999996]) if ridge else
               (rim[:, :2].min(axis=0)+rim[:, :2].max(axis=0))/2)
     radius = float(np.linalg.norm(rim[:, :2]-centre, axis=1).max()+6000)
@@ -85,7 +85,7 @@ def _exterior(track, rim, edges, ridge):
 def _terrain(track, *, rim_normals=None):
     import showcases
     row = showcases.identify(track)
-    ridge = bool(row and row['id'] in ('north-wales', 'north-wales-reverse'))
+    ridge = bool(row and row.get('hillside'))
     rim, edges = _rim(track.road)
     centre, radius, step, tree, circle, angle, exterior, distance, heights = _exterior(track, rim, edges, ridge)
     if ridge:

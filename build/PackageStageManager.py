@@ -12,7 +12,7 @@ from pathlib import Path
 from RegisterStageManager import register_service
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.0.0-preview.5'
+VERSION = '1.0.0-preview.6'
 
 
 def digest(path):

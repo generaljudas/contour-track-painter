@@ -19,7 +19,9 @@ class CollectionTests(unittest.TestCase):
         with patch.object(automation, 'catalog', return_value={'tree':{'name':'tree'}}):
             rows = automation.dispatch('showcase.list', {})
             self.assertEqual([(r['title'], r['reverse']) for r in rows], [
-                ('El Habal – La Noria', False), ('Pánuco – Copala', False), ('Copala – Pánuco', True)])
+                ('El Habal – La Noria', False), ('Pánuco – Copala', False)])
+            with self.assertRaisesRegex(ValueError, 'Choose a showcase'):
+                automation.dispatch('showcase.open', {'id': 'north-wales-reverse', 'editable': False})
             self.assertEqual(automation.dispatch('asset.search', {})['total'], 1)
 
     def test_rename_rebuilds_only_stale_official_plans(self):
@@ -46,15 +48,13 @@ class CollectionTests(unittest.TestCase):
 
     def test_catalog_and_authored_layouts(self):
         rows = showcases.catalog()
-        self.assertEqual([r['id'] for r in rows], ['hafren', 'north-wales', 'north-wales-reverse'])
-        self.assertEqual(len({r['key'] for r in rows}), 3)
-        self.assertEqual(rows[1]['placements'], rows[2]['placements'])
-        self.assertEqual(rows[1]['hillside'], rows[2]['hillside'])
+        self.assertEqual([r['id'] for r in rows], ['hafren', 'north-wales'])
+        self.assertEqual(len({r['key'] for r in rows}), 2)
+        self.assertFalse(any(showcases.ROOT.glob('north-wales-reverse.*')))
         heights = showcases._read(rows[1]['hillside'])
         self.assertEqual(len(set(heights['indices'])), 25645)
         self.assertEqual(len(heights['z']), len(heights['indices']))
         self.assertTrue(np.isfinite(heights['z']).all())
-        self.assertNotEqual(rows[1]['road_sha256'], rows[2]['road_sha256'])
         for row in rows:
             with self.subTest(stage=row['id']):
                 survey = showcases._read(row['survey'])
@@ -74,6 +74,17 @@ class CollectionTests(unittest.TestCase):
                 self.assertEqual(len(layout['tape'])*4, expected['tape_spans'])
                 self.assertAlmostEqual(row['timing'][-1]-row['timing'][0], row['distance_km']*1000)
                 self.assertGreaterEqual(row['timing'][0], 35)
+
+    def test_retired_survey_can_open_existing_drafts(self):
+        from types import SimpleNamespace
+        track = SimpleNamespace(
+            hash='40d82969f6d09ea162dac78321167059bac938403e1631d938f77045375ddaa4',
+            metadata={'source': {'showcase': 'north-wales-reverse'}},
+        )
+        self.assertIsNone(showcases.identify(track))
+        track.hash = 'changed'
+        with self.assertRaisesRegex(ValueError, 'survey has changed'):
+            showcases.identify(track)
 
     def test_direction_changes_preserve_original_order(self):
         def item(name):

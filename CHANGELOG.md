@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.0-beta.4
+
+- Retired Copala – Pánuco (Reverse) from the showcase lineup. Pánuco – Copala (Forward) and El Habal – La Noria are available in New Track.
+
 ## 0.3.0-beta.3
 
 - Quick Drive uninstalls replace superseded Contour menus and relink the stages that stay installed. Remaining loading photos and recovery copies retain their references.

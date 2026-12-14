@@ -9,6 +9,7 @@ import uuid
 
 ROOT = Path(__file__).parent / 'sample-data' / 'showcases'
 DENSE = dict(density='dense', tape=True, officials=True)
+RETIRED_REVERSE_KEY = 'lidar-2c4a17187f5a'
 
 
 @lru_cache(1)
@@ -25,6 +26,9 @@ def identify(track):
     for row in catalog():
         if row['id'] == key and row['road_sha256'] == track.hash:
             return row
+    # The retired showcase's saved surveys can still be opened from existing drafts.
+    if key == 'north-wales-reverse' and track.hash == '40d82969f6d09ea162dac78321167059bac938403e1631d938f77045375ddaa4':
+        return None
     raise ValueError('This showcase survey has changed. Open a fresh copy from New Track.')
 
 

@@ -1,6 +1,6 @@
 # Setup and first track
 
-Download the complete Windows ZIP from [Contour releases](https://github.com/generaljudas/contour-track-painter/releases). The beta candidate includes three [complete showcases](beta.md), four prepared gravel roads and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
+Download the complete Windows ZIP from [Contour releases](https://github.com/generaljudas/contour-track-painter/releases). The beta candidate includes two [complete showcases](beta.md), four prepared gravel roads and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
 
 ## First run and updates
 
@@ -26,7 +26,7 @@ Hover over an asset choice, Paint, Erase or Dropper for a moment to see a short 
 
 ## Drive a finished stage
 
-In **New Track**, select **El Habal – La Noria**, **Pánuco – Copala** or **Copala – Pánuco**, then choose **Build & Install**. Review the files when the build finishes and close ACR before installing. Pick the same direction in **Local stages** in Quick Drive. For a personal painting choose **Open editable copy**. The official installation stays independent. [Directions, acceptance checks and recovery](beta.md)
+In **New Track**, select **El Habal – La Noria** or **Pánuco – Copala (Forward)**, then choose **Build & Install**. Review the files when the build finishes and close ACR before installing. Pick the same direction in **Local stages** in Quick Drive. For a personal painting choose **Open editable copy**. The official installation stays independent. [Directions, acceptance checks and recovery](beta.md)
 
 ## Choose a road
 
