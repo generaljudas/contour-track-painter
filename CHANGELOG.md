@@ -1,9 +1,12 @@
 # Changes
 
-## Unreleased
+## 0.3.0-beta.6
 
 - Drafts now reads saved summaries without loading the terrain and scenery for every route. Expand **Deleted drafts for current route** to load recovery copies separately. Existing drafts work without conversion.
 - Drafts shows protected showcase originals and their installation status. It reports progress during deletion and asks for confirmation before permanently removing a recovery copy.
+- The showcase picker includes El Habal – La Noria, the approved Pánuco – Copala Forward edition, and FENCING/CONES TEST.
+- Pánuco retains its public install ID and includes the approved hairpin foliage, nearby crowd adjustments, both kink calls, and the Right 2 exit. Saved pace-note edits now survive a full rebuild.
+- Full builds can parallelize placement preparation, and compatible scenery edits can reuse verified native dressing and unchanged painting cells.
 
 ## 0.3.0-beta.5
 

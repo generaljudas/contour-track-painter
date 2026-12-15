@@ -125,8 +125,8 @@ def world_road(track):
     """Use the same timing and approach for a preview and the immutable world."""
     from showcases import identify
     row = identify(track)
-    ridge = ('reverse' if row['reverse'] else 'forward') if row and row['id'] != 'hafren' else None
-    return {**track.road, 'contour_long_start': True, 'contour_ridge': ridge}, row
+    ridge = ('reverse' if row['reverse'] else 'forward') if row and 'hillside' in row else None
+    return {**track.road, 'contour_long_start': not (row and row.get('practice')), 'contour_ridge': ridge}, row
 
 
 def _base_world(track, fs, progress, *, pace_note_edits=None):
@@ -135,6 +135,8 @@ def _base_world(track, fs, progress, *, pace_note_edits=None):
     road, row = world_road(track)
     inputs = dict(writer=WRITER_VERSION, road=track.road, ridge=road['contour_ridge'], game_build=fs.build,
                   level=track.level, palette=PALETTE, restored_sequences=True, stock_scenery_eligible=False)
+    if not road['contour_long_start']:
+        inputs['contour_long_start'] = False
     note_options = {'pace_note_edits': pace_note_edits} if pace_note_edits else {}
     key = fingerprint({**inputs, **note_options})
     cache_root = Path(track.folder) / 'native-cache'
@@ -246,7 +248,7 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0)
         tiles[(mesh, *(math.floor(v/50) for v in world[:2]))].append(plant)
     from showcases import identify
     row = identify(track)
-    dense = bool(row and row['id'] != 'hafren')
+    dense = bool(row and 'hillside' in row)
     batches = list(compact_batches(tiles, fit, capacity=224 if dense else 56)) + structures
     records, outputs = [], []
     for i, (mesh, batch) in enumerate(batches):
@@ -346,7 +348,10 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
     from host import FORWARD
     from native_foliage import SOURCE
     from horizon import apply as apply_horizon, uses_dunes
+    from showcases import identify
     greece = uses_dunes(doc.get('far_away'))
+    showcase = identify(track)
+    original_test = greece and showcase and showcase.get('practice') and track.key == showcase['key']
     base = Container(str(cache/(saved['stem']+'.utoc')))
     base_header = headers.parse(base.read_entry(base.chunk_index[container_header_chunk_id(base.container_id)]))
     main_path = 'acr/Content/Levels/'+track.level+'.umap'
@@ -359,7 +364,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
     chunk_suffix, shaders = _shader_maps(fs, SOURCE)
     phase = time.perf_counter()
     placed = [p for p in doc['added'] if p['id'] in selected_ids]
-    course = [] if window else course_markings.plan(track, saved['native_world']['sector_stations_m'], placed)
+    course = ([] if window or original_test else
+              course_markings.plan(track, saved['native_world']['sector_stations_m'], placed))
     records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress)
     # Generated fixtures have their own inventory. Painted IDs still cover
     # exactly the saved draft and incremental edits can retain these cells.
@@ -393,8 +399,9 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
                 fitted.add(key)
         timings['stage_dressing_and_camera_plan'] = round(time.perf_counter()-phase, 2)
     # The sequence cells stream even with spectators off or no room for a
-    # timing crowd. Override the cached originals on every painting path.
-    for key in sorted(SEQUENCES.keys() - fitted):
+    # timing crowd. The locked practice showcase keeps its approved sequence.
+    cleanup = [] if original_test else sorted(SEQUENCES.keys() - fitted)
+    for key in cleanup:
         path = prefix + key + '.umap'
         template = Package(base.read(path))
         raw = strip_donor_scenery(template, key, fitted=False)
@@ -415,14 +422,15 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
     width_checks = []
     terrain_faces = 0
     forward_path = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
-    if greece:
+    if greece and not original_test:
         from continuous_ground import apply as apply_continuous
         forward, ground_art, ground_report = apply_continuous(
             base.read(forward_path), fs, track, progress, doc.get('road_texture_width_m'))
         width_checks.append(ground_report['transition'])
     else:
         from wales_ground import apply as apply_ground
-        forward, ground_art, ground_report = apply_ground(base.read(forward_path), fs, track, progress)
+        forward, ground_art, ground_report = apply_ground(base.read(forward_path), fs, track, progress,
+                                                        greece=bool(original_test))
         if doc.get('road_texture_width_m') is not None:
             forward, width_checks = _appearance(forward, track, doc['road_texture_width_m'])
     if terrain_marks:
@@ -431,13 +439,19 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
         forward, _, terrain_faces = rewrite_cell(forward, track, {}, [], terrain_marks, True,
                                                   ground_sections=ground_sections)
         width_checks.append({'painted_terrain_faces':terrain_faces})
-    forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress,
-                                             ground_material=ground_report['material'])
     # This Forward override wins over the cached world, including on an
     # existing route. Leave the immutable road and collision cache alone.
-    from replay_native import apply as apply_replay
-    forward, replay = apply_replay(forward, track, placed,
-                                   fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
+    replay = None
+    if original_test:
+        from dune_surround import apply_original_test
+        forward, horizon_report = apply_original_test(forward, fs, track, progress, ground_art,
+                                                      ground_report['material'])
+    else:
+        forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress,
+                                                 ground_material=ground_report['material'])
+        from replay_native import apply as apply_replay
+        forward, replay = apply_replay(forward, track, placed,
+                                       fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
     if visibility:
         replay['sightlines'] = visibility
     pid = headers.package_id(Package(forward).name)
@@ -502,7 +516,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
     if set(archive.files) != set(hashes) or any(_digest(archive.read(path)) != sha for path, sha in hashes.items()):
         raise ValueError('Native painting archive binary readback failed.')
     _copy_base(cache, saved, directory)
-    for key in SEQUENCES:
+    for key in (*fitted, *cleanup):
         verify_sequence(Package(archive.read(prefix + key + '.umap')), key, key in fitted)
     files = sorted(saved['file_hashes']) + [stem+ext for ext in EXTENSIONS]
     file_hashes = {**saved['file_hashes'], **{stem+ext: _filehash(directory/(stem+ext)) for ext in EXTENSIONS}}

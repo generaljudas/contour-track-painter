@@ -249,3 +249,67 @@ def describe(report, parts, added_bytes):
         foreground_sections_sha256=[sha256(part).hexdigest() for part in parts],
     )
     return report
+
+
+def apply_original_test(raw, game, track, progress, ground_art, ground_material):
+    """Retain the original test stage's sand and survey-derived surround."""
+    from types import SimpleNamespace
+    from PIL import Image
+    from cook import component
+    from goldhill_bend_native import with_dependencies
+    from goldhill_ground_native import SIZE, materials
+    from native import add_materials
+    from procmesh import write_section
+    from stagegen.extract.zen import Package
+    from textured_preview import texture
+    from wales_ground import GREECE_TEXTURE
+
+    progress('Building the original test-stage dune landscape.')
+    points, faces, normals, report = _terrain(track)
+    rim, _ = _rim(track.road)
+    centre = (rim[:, :2].min(axis=0) + rim[:, :2].max(axis=0)) / 2
+    radius = float(np.linalg.norm(rim[:, :2]-centre, axis=1).max()+6000)
+    uv_scale = .48 / radius
+    uv = .5 + (points[:, :2]-centre)*uv_scale
+    rotation, origin = np.asarray(track.fit['rotation']), np.asarray(track.fit['origin_ue_m'])
+    world = (points@rotation+origin)*100
+    section = write_section(world, faces, source_uv=np.stack((uv, uv), axis=1),
+                            source_normals=normals@rotation, source_tangents=np.broadcast_to(rotation[0], world.shape),
+                            source_colors=np.full(len(points), 0xffffffff, dtype=np.uint32))
+
+    side = 384
+    metres = ((np.arange(side)+.5)/side-.5)/uv_scale
+    x, y = np.meshgrid(metres, metres)
+    variation = (.51*np.sin(x/1610 + y/2050)
+                 + .31*np.cos(y/1010 - x/2110)
+                 + .18*np.sin((x-y)/770 + .33*np.sin(y/1710)))
+    sand = np.array([204., 169., 121.]) + variation[..., None]*[8., 8., 6.]
+    query = np.column_stack((x.ravel(), y.ravel())) + centre
+    distance = cKDTree(rim[:, :2]).query(query)[0].reshape(x.shape)
+    blend = _smoothstep(distance/350)[..., None]
+    foreground = np.mean(texture(GREECE_TEXTURE)[..., :3], axis=(0, 1))
+    color = np.uint8(np.rint(foreground*(1-blend)+sand*blend))
+    images = {
+        'BaseColor': Image.fromarray(color).resize((SIZE, SIZE), Image.Resampling.BILINEAR),
+        'Normal': Image.new('RGB', (SIZE, SIZE), (128, 128, 255)),
+        'Packed': Image.new('RGB', (SIZE, SIZE), (255, 242, 0)),
+    }
+    def art_path(name):
+        return f'/Game/Stagegen/{track.level}/DuneSurround/{name}'
+
+    name = 'MI_HafrenDuneSand'
+    art = materials(game, images, art_path, name)
+    if set(art) & set(ground_art):
+        raise ValueError('Dune assets collided with the foreground materials.')
+    material = art_path(name)
+    resolver = SimpleNamespace(read=lambda path: art[path][1] if path in art else game.read(path))
+    pk = Package(raw)
+    index, _, parts, *_ = component(pk, True)
+    enriched, added = add_materials(pk, resolver, [material])
+    enriched = with_dependencies(enriched, {index: list(added.values())})
+    result = append_section(enriched, section, world, faces, material, added[material])
+    ground_art.update(art)
+    report.update(material=material, previous_foreground_material=ground_material,
+                  mapping='one untiled world projection; neutral normal map; no gravel pattern in dune material',
+                  sand_color_transition_m=350, sand_rim_diffuse_mean_rgb=foreground.tolist())
+    return result, describe(report, parts, len(result)-len(raw))

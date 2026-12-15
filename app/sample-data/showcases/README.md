@@ -16,6 +16,12 @@ Placement rows hold ID, asset reference, X and Y in metres, scale, angle in radi
 
 Each stage has its own layout. It includes the selected surroundings and road width, event poses, removals, native template references, spectator locations, officials, reactions, signs, tape, and complete replay intervals and targets. Locations use survey metres, station and lateral offsets. Only the local native writer translates these into game resources. Treat a survey or layout change as a new edition. Recheck both stages after changing a shared file and assign a new official identity for incompatible changes.
 
+The approved Forward Pánuco edition retains the public survey and installation ID. Its layout records the final hairpin foliage, eight updated spectator poses and saved pace-note edits. The previous recipe remains available for existing editable copies and verification when advancing an official draft.
+
+## FENCING/CONES TEST
+
+This short stage uses the USGS CO DRCOG 3 2020 public-domain survey excerpt and OpenStreetMap Gold Hill Road way 944673384. Retain the OpenStreetMap ODbL credit above. The release carries the prepared survey, timed route and 24 placement references. See the [Gold Hill data notice](../README.md) for the full source and derivation.
+
 ## North Wales hillside
 
 The North Wales stage uses derived heights outside the playable corridor. The visual mesh uses 13 m and 27 m sampling bands close to the surveyed edge and the pre-trim landscape centre beyond them. The hillside file contains the ordered grid hash, exterior indices and 25,645 blended heights in metres. The road and collision stay independent. Keep these measurements under the same survey credits. To reproduce them from the original hash-matched 1 m DTM crop, run `python -B build/RidgeHeights.py <crop.tif> <new-output.gz>` from the source tree. Verify the exterior grid before updating the catalog. The desktop application uses the supplied heights directly.

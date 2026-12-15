@@ -101,7 +101,7 @@ def curated(row, doc):
             and not doc['removed'] and scene_hash(doc['added']) == row['scene_sha256'])
 
 
-def layout_edits(row, placed):
+def layout_edits(row, placed, recipe=None):
     """A removal or spinning a round plant creates no new exclusion zones.
 
     Called for an editable Dense copy only. Keep the official identity check
@@ -109,7 +109,7 @@ def layout_edits(row, placed):
     foliage as discs. Props such as the rally gantry have directional parts.
     """
     changed = {item['id']: item for item in placed}
-    for old in placements(row, layout(row['id'])):
+    for old in placements(row, layout(row['id']) if recipe is None else recipe):
         current = changed.get(old['id'])
         if current is None:
             continue
@@ -119,13 +119,37 @@ def layout_edits(row, placed):
     return list(changed.values())
 
 
-def official(row, doc):
+def edition_layout(row, track):
+    """Keep older editable copies on the layout on which they were painted."""
+    previous = row.get('previous')
+    source = track.metadata['source']
+    if previous and track.key != row['key'] and source.get('showcase_edition') != row['scene_sha256']:
+        return _read(previous['layout'])
+    return layout(row['id'])
+
+
+def _photo(row):
     from loading_photo import import_photo
-    recipe = layout(row['id'])
+    if 'photo' not in row:
+        return None
+    photo = ROOT / (row['photo']+'.png')
+    if not photo.exists() or hashlib.sha256(photo.read_bytes()).hexdigest() != row['photo_sha256']:
+        raise ValueError('The matching loading photo is missing or changed. Restore the full showcase collection.')
+    return import_photo(photo)
+
+
+def official(row, doc, *, previous=False):
+    edition = row['previous'] if previous else row
+    recipe = _read(edition['layout']) if previous else layout(row['id'])
     return (doc.get('far_away') == recipe['background']
             and doc.get('road_texture_width_m') == recipe['width']
-            and doc.get('loading_photo') == import_photo(ROOT / (row['photo']+'.png'))
-            and curated(row, doc))
+            and doc.get('loading_photo') == _photo(row)
+            and doc.get('pace_note_edits') == recipe.get('pace_note_edits')
+            and doc.get('stage_dressing') == (None if row.get('practice') else DENSE)
+            and not doc.get('test_window')
+            and not doc['removed']
+            and len(doc['added']) == row['authored']
+            and scene_hash(doc['added']) == edition['scene_sha256'])
 
 
 def open_project(identity, *, editable):
@@ -134,42 +158,55 @@ def open_project(identity, *, editable):
     import drafts
     import project
     import project_store
-    from loading_photo import import_photo
     from stage_management import registry
 
     row = next((r for r in catalog() if r['id'] == identity), None)
     if row is None or type(editable) is not bool:
         raise ValueError('Choose a showcase and how to open it.')
     key = 'lidar-' + uuid.uuid4().hex[:12] if editable else row['key']
-    if (root()/key).exists():
+    exists = (root()/key).exists()
+    upgrade = None
+    if exists:
         if not editable and identify(project.track(key)) == row:
             current = project_store.get(key)
+            saved = next((item for item in drafts.listing(key) if item['revision'] == current['revision']), None)
             if official(row, current['project']):
-                for item in drafts.listing(key):
-                    if item['revision'] == current['revision']:
-                        return dict(stage=key, draft=item)
-        raise ValueError('A different project already uses this identity. Open an editable copy instead.')
-    if registry()['stages'].get(key, {}).get('state') == 'installed':
+                if saved:
+                    return dict(stage=key, draft=saved)
+                upgrade = current, None
+            elif row.get('previous') and official(row, current['project'], previous=True):
+                upgrade = current, saved
+        if upgrade is None:
+            raise ValueError('A different project already uses this identity. Open an editable copy instead.')
+    elif registry()['stages'].get(key, {}).get('state') == 'installed':
         raise ValueError('This showcase belongs to another workspace. Open it there or make an editable copy.')
-    survey = _read(row['survey'])
-    if project.fingerprint(survey['road']) != row['road_sha256']:
-        raise ValueError('Mismatched showcase road.')
     recipe = layout(identity)
-    photo = ROOT / (row['photo']+'.png')
-    if not photo.exists() or hashlib.sha256(photo.read_bytes()).hexdigest() != row['photo_sha256']:
-        raise ValueError('The matching loading photo is missing or changed. Restore the full showcase collection.')
-    frame = import_photo(photo)
+    frame = _photo(row)
     added = list(placements(row, recipe))
     if scene_hash(added) != row['scene_sha256']:
         raise ValueError('Showcase placement order or transforms changed.')
     title = row['title'] + (' - Copy' if editable else '')
-    survey['sample']['id'] = key
-    survey['source']['showcase'] = identity
-    _store(key, title + (' (Reverse)' if row['reverse'] else ''), 'full',
-           dict(sample=survey['sample'], road=survey['road'], source_metadata=survey['source']))
+    if not exists:
+        survey = _read(row['survey'])
+        if project.fingerprint(survey['road']) != row['road_sha256']:
+            raise ValueError('Mismatched showcase road.')
+        survey['sample']['id'] = key
+        survey['source'].update(showcase=identity, showcase_edition=row['scene_sha256'])
+        _store(key, title + (' (Reverse)' if row['reverse'] else ''), 'full',
+               dict(sample=survey['sample'], road=survey['road'], source_metadata=survey['source']))
     doc = project.blank(key)
-    before = project.fingerprint(doc)
-    doc.update(added=added, removed=recipe['removed'], loading_photo=frame, far_away=recipe['background'],
-               road_texture_width_m=recipe['width'], stage_dressing=DENSE.copy())
-    result = drafts.create(doc, before, title)
+    before = upgrade[0]['revision'] if upgrade else project.fingerprint(doc)
+    doc.update(added=added, removed=recipe['removed'], far_away=recipe['background'],
+               road_texture_width_m=recipe['width'])
+    if frame:
+        doc['loading_photo'] = frame
+    if 'pace_note_edits' in recipe:
+        doc['pace_note_edits'] = recipe['pace_note_edits']
+    if row.get('practice'):
+        doc.pop('stage_dressing', None)
+    else:
+        doc['stage_dressing'] = DENSE.copy()
+    saved = upgrade[1] if upgrade else None
+    result = (drafts.replace(doc, before, saved['id'], saved['revision']) if saved
+              else drafts.create(doc, before, title))
     return dict(stage=key, draft=result['draft'])
