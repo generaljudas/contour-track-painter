@@ -27,7 +27,8 @@ class NoSpace(Exception):
     """The complete group cannot stand together in this part of the survey."""
 
 
-def generate(track, world, info, options, obs, progress, *, layout=None):
+def generate(track, world, info, options, obs, progress, *, layout=None, shots=()):
+    from replay_clearance import runner_blocks_view
     validate(options)
     require(info['build'] == BUILD and info['level'] == track.level, 'game or world version')
     lvl = track.level
@@ -398,6 +399,8 @@ def generate(track, world, info, options, obs, progress, *, layout=None):
                         or clearance(point) < 0 or occupied(point + origin[:2], .9)):
                     raise NoSpace
         v = xyz(s, x)
+        if not layout and runner_blocks_view(track, shots, s, v - origin):
+            raise NoSpace
         ev = d.escape(e)
         require(("Left" in ev["sequence"]) == (x > 0), 'escape side')
         yaw = wrap(angle(s) + 90 - 5 * np.sign(x))

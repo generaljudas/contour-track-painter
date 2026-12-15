@@ -22,6 +22,8 @@ The original showcase layouts reproduce explicit positions. Dense editable copie
 
 ## Replays follow the final scene
 
+When placing a new reaction group, check the runners' starting positions against nearby camera views as well as checking the escape paths on the banks. Reject a blocked candidate while there is still time to try another site. The final check uses the cooked spline for every camera, including those on editable copies.
+
 The donor layout follows a different road. Early short cuts caused rapid switching. Use the completed route, timing and painted obstacles to choose longer intervals and protect camera positions before fitting actors. Check the cooked centre spline at roughly half-metre resolution, including the entry and runoff. Test terrain edges, conservative painted footprints, individual spectator and official bounds, signs, posts and ribbon chords. Escaping spectators have different bounds from marshals.
 
 First raise a blocked view within its height budget. On ordinary routes a second position within the same cut must clear the actual finished crowd, scenery and terrain. Search intermediate setbacks when the preferred ones miss a narrow gap. Preserve the final focus targets and write this same plan. Reject occupied positions and unresolved crowd conflicts. Report residual estimates in the audit. Curated views cannot silently move or retain obstructions. Fast hairpins can have shorter intervals. In-game occlusion, tracking and pacing still require observation.

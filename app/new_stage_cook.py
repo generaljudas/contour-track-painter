@@ -375,7 +375,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
                  plan(track, placed, timing=saved['native_world']['sector_stations_m']))
         extras, dressing, volumes, ribbons = generate(
             track, base, saved['native_world'], doc['stage_dressing'],
-            obstacles(placed, shots), progress, layout=edition)
+            obstacles(placed, shots), progress, layout=edition, shots=shots)
         progress('Checking replay views against the final spectators, officials and tape.')
         forward_cell = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
         shots, visibility = verify(Package(base.read(forward_cell)), track, placed, shots, volumes, ribbons,

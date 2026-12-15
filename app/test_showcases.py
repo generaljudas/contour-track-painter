@@ -140,6 +140,15 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual((fixed.start, fixed.end), (shot.start, shot.end))
         self.assertAlmostEqual(abs(fixed.offset), 5.9)
 
+    def test_reaction_site_checks_the_lane_before_committing_a_group(self):
+        from replay_clearance import runner_blocks_view
+        track = route()
+        shot = plan(track)[0]
+        # A body just in front of the car at the cut can be far from the tripod.
+        x, y = shot.eye[:2] * .05
+        self.assertTrue(runner_blocks_view(track, [shot], x, [x, y, 0.]))
+        self.assertFalse(runner_blocks_view(track, [shot], x, [x, -9., 0.]))
+
     def test_obstruction_refits_only_the_blocked_interval(self):
         track = route()
         shot = plan(track)[0]
