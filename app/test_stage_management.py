@@ -109,6 +109,27 @@ class StageManagementTests(unittest.TestCase):
 
     def plan(self):return manager.prepare(self.a)
 
+    def test_driver_returns_to_stock_only_for_the_last_owned_set(self):
+        # A foreign overlay and another installed stage require a replacement menu.
+        first = manager.prepare(self.a, return_to_stock=True)
+        self.assertEqual(len(first['install']), 3)
+        manager.apply(first['id'], first['id'])
+        for name in self.standalone:
+            (self.mods/name).unlink()
+        before = self._snapshot()
+        last = manager.prepare(self.b, return_to_stock=True)
+        self.assertEqual(last['install'], [])
+        foreign = self.mods/'foreign.pak'
+        foreign.write_bytes(b'unrelated')
+        with self.assertRaisesRegex(ValueError, 'last installed set'):
+            manager.apply(last['id'], last['id'])
+        self.assertEqual(foreign.read_bytes(), b'unrelated')
+        foreign.unlink()
+        manager.apply(last['id'], last['id'])
+        self.assertEqual(self._snapshot(), {})
+        manager.restore(last['id'], last['id'])
+        self.assertEqual(self._snapshot(), before)
+
     def test_uninstall_preserves_other_stage_drafts_and_other_catalog_entries(self):
         before=self._snapshot(); owner=self.owner.read_bytes(); registry=self.registry.read_bytes()
         plan=self.plan()
