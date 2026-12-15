@@ -15,7 +15,7 @@ Use **Open setup.cmd** beside **Contour.exe** to change folders or review a redi
 
 ### Update Contour
 
-Contour checks for releases in the background. When **Update available** appears, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
+Contour checks for releases in the background. When **Update available** appears next to the Contour logo and name at the top left, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
 
 The updater replaces released app files in the extracted folder. It keeps your workspace, drafts, builds, installed stages and files you added to the folder. Use a writable local folder for the app.
 
