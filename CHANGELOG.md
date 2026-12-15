@@ -1,8 +1,10 @@
 # Changes
 
-## Unreleased
+## 0.3.0-beta.7
 
+- Start Contour at a home screen with **New Track**, **Drafts** and **Browse assets**. Open a track when you're ready or preview scenery before starting a project.
 - Import compatible LiDAR ground tiles or eligible classified LAS/LAZ clouds. Mark the road or use a GPX guide, then fit, trim, reverse and scale it before painting. The elevation profile shows steep sections and offers local smoothing where it finds a repairable dip.
+- **Import LiDAR** takes the place of the prepared-road picker in **New Track**. The three showcases and **Testing Area** are still available. Open earlier saved starter projects in **Drafts**.
 - Compare eight Desert Dunes skylines from Driver view while retaining the surveyed road and collision.
 - Build course markings from the route's timing stations. Standard full routes get start and finish gantries where they fit, with paired boards as a fallback. The build clears unused donor scene actors while preserving gameplay sequences.
 - Fit crowd groups to usable banks and calculate rally tape from the road, spectator locations and exposed downhill edges. Check the final layout against the replay views.

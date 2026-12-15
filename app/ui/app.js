@@ -1009,7 +1009,6 @@ function setCreatingTrack(busy){
  creatingTrack=busy;
  $('newTrackNotice').dataset.busy=String(busy);
  $('openSurvey').disabled=busy;
- $('shapeStarter').disabled=$('createStarter').disabled=busy||!$('starterChoice').value;
  $('createSample').disabled=busy;
  for(const id of ['showcaseChoice','driveShowcase','editShowcase'])$(id).disabled=busy||!$('showcaseChoice').value;
  $('newTrackDialog').querySelector('.close').disabled=busy;
@@ -1044,26 +1043,6 @@ $('newTrack').onclick=async()=>{
   if(options.some(row=>row.id===previous))choice.value=previous;
   setCreatingTrack(creatingTrack);
  }catch(e){showNewTrackNotice('Showcases unavailable. '+e.message);}
- try{
-  const rows=await rpc('stage.starters',{}),select=$('starterChoice');
-  select.replaceChildren(...rows.map(row=>{const o=document.createElement('option');o.value=row.id;o.textContent=row.name+' — '+(row.length_m/1000).toFixed(2)+' km';return o;}));
-  $('shapeStarter').disabled=$('createStarter').disabled=creatingTrack||!rows.length;
- }catch(e){
-  $('shapeStarter').disabled=$('createStarter').disabled=true;
-  if(!creatingTrack)showNewTrackNotice('Starter tracks unavailable: '+e.message);
- }
-};
-$('createStarter').onclick=async()=>{
- if(creatingTrack||!$('starterChoice').value)return;
- if(pendingChanges&&!confirm('Discard the unsaved changes in your current painting and open a starter track?'))return;
- setCreatingTrack(true);
- showNewTrackNotice('Preparing your starter track...');
- try{
-  const result=await rpc('stage.create_starter',{id:$('starterChoice').value});
-  await refreshStageList();pendingChanges=false;await load(result.stage);$('newTrackDialog').close();
-  note(result.info.name+' is ready to paint. Save, then Build & Install.');
- }catch(e){showNewTrackNotice(e.message);}
- finally{setCreatingTrack(false);}
 };
 $('createSample').onclick=async()=>{
  if(creatingTrack)return;

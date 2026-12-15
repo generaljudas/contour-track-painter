@@ -1,6 +1,6 @@
 # Contour Track Painter
 
-Contour is a Windows app for making rally stages you can drive in **Assetto Corsa Rally**. A stage is a timed drive from one place to another. Start with a finished stage, decorate a road that comes with Contour, or bring an elevation map of a real place and choose your own road. You do it all in the app, with no programming or 3D modeling required.
+Contour is a Windows app for making rally stages you can drive in **Assetto Corsa Rally**. A stage is a timed drive from one place to another. Open a finished stage, decorate a copy, or bring an elevation map of a real place and choose your own road. You can make and install the stage in Contour without programming or 3D modeling.
 
 **Desert and Greece-style gravel are the styles we’ve tested.** Pavement, forests and other landscape styles are still rough and planned for future development. Custom stages are for offline driving.
 
@@ -10,18 +10,16 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 You’ll need a Windows PC and a Steam copy of Assetto Corsa Rally on build **26756580**.
 
-1. Download the **0.3.0-beta.6** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.6)
+1. Download the **0.3.0-beta.7** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Download and checksums](https://github.com/generaljudas/contour-track-painter/releases)
 2. Open **New Track → Showcase stages**, choose **El Habal – La Noria**, and click **Build & Install**. Contour prepares a 6 km gravel stage from your game files. Review the file list, close Assetto Corsa Rally, and click **Install this draft**.
 3. In Assetto Corsa Rally, look under **Wales** in Free Practice. If you use the optional Quick Drive launcher, choose **Local stages** there. [Setup and driving guide](docs/getting-started.md)
 
-Try **Pánuco – Copala** for a longer run or **FENCING/CONES TEST** for a quick test. To edit a showcase, choose **Open editable copy**. You can also pick a **Ready-to-paint rally track** and add your own scenery to a prepared road. [Showcases and recovery](docs/beta.md)
+Try **Pánuco – Copala** for a longer run or **FENCING/CONES TEST** for a quick test. To edit a showcase, choose **Open editable copy**. Choose **Testing Area** to practise placing scenery on a short stretch of gravel. [Showcases and recovery](docs/beta.md)
 
 ## Make a stage from your own road
 
-The workflow below is available in builds from this source. The published beta.6 ZIP lets you drive showcases and work from prepared roads. Look for **Import LiDAR** in **New Track** to identify a build with the workflow below.
-
-1. **Pick a road.** Open **New Track → Import LiDAR** and load a supported elevation file. LiDAR measures the height of the ground. Trace the road on the map, or open a GPX file that follows it. Contour can fit your line to nearby ground. [Files you can use](docs/survey-review.md#what-opens)
-2. **Shape the drive.** Choose the part you want to drive, pick a direction, and adjust its scale. Check the height profile for steep spots or dips. You can also use **Shape route** on a prepared road to learn these controls.
+1. **Pick a road.** Open **New Track → Import LiDAR** and load a supported ground survey. It gives Contour the heights that shape the terrain. Trace the road on the map or use an optional GPX file as a guide. Contour can fit the line to nearby flatter ground. [Files you can use](docs/survey-review.md#what-opens)
+2. **Shape the drive.** Mark the part you want to drive, pick a direction, and adjust its scale. Check the height profile for steep spots or dips.
 3. **Make it look like a stage.** Use **Greece Style Fill** to add editable plants and **Desert Dunes Fill** to choose a skyline. Inspect the road in **Driver view**, paint details if you like, and turn on **Show dressing** to see where Contour plans to put event signs, tape, and people.
 4. **Save, build, and drive.** Name your draft and save it. **Build & Install** prepares the road, timing, pace notes, scenery, and replay cameras. Review the installation, close the game, and install. Use your first drive to check the whole route. [Survey walkthrough and driving checks](docs/survey-review.md)
 

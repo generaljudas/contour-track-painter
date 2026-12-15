@@ -1,8 +1,8 @@
 # Setup and first track
 
-Contour lets you make or decorate a rally stage and drive it offline in Assetto Corsa Rally. Try a finished stage first to see what Contour builds. Then open a copy to decorate, choose a ready-to-paint road, or bring your own elevation map. Construction and scenery editing happen in Contour. You drive in Assetto Corsa Rally.
+Contour lets you make or decorate a rally stage and drive it offline in Assetto Corsa Rally. Try a finished stage first to see what Contour builds. Then open a copy to decorate or bring your own elevation map. You build the stage in Contour and drive it in Assetto Corsa Rally.
 
-Download the complete **Windows** ZIP. Beta.6 comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST and four ready-to-paint roads. Choose a build with **New Track → Import LiDAR** to load your own survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
+Download the complete **0.3.0-beta.7 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST and a short practice area. Choose **New Track → Import LiDAR** to load your own ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
 
 ## First run and updates
 
@@ -50,16 +50,13 @@ Choose **Open editable copy** to paint your own version of a showcase. It opens 
 
 | Starting point | What to do |
 | --- | --- |
-| Your own elevation map | Choose **New Track → Import LiDAR**. Open a supported ground survey and trace the road or follow a GPX. [Survey walkthrough](survey-review.md) |
-| Full starter track | Open **New Track**, choose one of the four **Ready-to-paint rally tracks**, and click **Open starter track**. The surveyed road is already marked and the whole route is paintable. |
+| Your own elevation map | Choose **New Track → Import LiDAR**. Open a supported ground survey, then trace the road or use an optional GPX guide. Review the fit, trim the ends and choose a direction and scale before painting. [Survey walkthrough](survey-review.md) |
+| A showcase to edit | Choose one of the three stages in **New Track → Showcase stages** and click **Open editable copy**. [Showcase guide](beta.md) |
 | Short painting practice | Choose **New Track → Testing Area** for about 110 m of Gold Hill Road, Colorado. The entire sample is paintable. |
-| A teammate's shared draft | Choose **Share & Combine → Export or open one draft → Open a draft file.**, pick its `.contour.json` file, and click **Open this shared track** when offered. [Team workflow](collaboration.md) |
+| A teammate's shared draft | Choose **Share & Combine → Export or open one draft → Open a draft file…**, pick its `.contour.json` file, and click **Open this shared track** when offered. [Team workflow](collaboration.md) |
+| A road you painted earlier | Open **Drafts** and choose a saved painting. This includes prepared roads that you opened and saved in an earlier build. |
 
-Opening a bundled starter or the short sample creates a separate project each time. To continue a painting, choose **Drafts** and open it directly. The list includes saved drafts from all routes. **Current draft** shows which painting you are editing and whether it has unsaved changes. Installed stages are the game output, which you can select in ACR or Quick Drive after installation.
-
-The four full starters are survey-based previews. **North Wales Forest Run** includes a short, steep section. The starter data and credits are under `sample-data/starter-roads` in the extracted package and `app/sample-data/starter-roads` in the source checkout. Look in the parent `sample-data` folder for the Gold Hill credits. See [preview test results](preview-0.2.md) for driving and validation status.
-
-Choose **Shape route** beside a starter to trim the ends, reverse the direction, change its scale, or review a dip before you begin painting. Open saved LiDAR paintings through **Drafts**. [Shape a road and choose a skyline](survey-review.md)
+An editable showcase copy, a new survey route or a new Testing Area creates a separate project. **Current draft** shows the painting you’re editing and whether it has unsaved changes. To drive a draft, build and install it first. You can then select the stage in Assetto Corsa Rally or Quick Drive.
 
 ## Move around and paint
 
@@ -93,7 +90,7 @@ Painting needs measured ground beside the road. The editor keeps placements clea
 
 ### Ground, road width and distant scenery
 
-Contour builds a gravel driving surface, including on roads that are paved in real life. Desert and Greece-style gravel are the tested styles. Pavement, forest scenery and other environments are still rough or planned.
+Contour builds a gravel driving surface, including on roads that are paved in real life. Desert and Greece-style gravel are the tested styles. Pavement, forests and other landscape styles are still rough and planned for future development.
 
 New routes start with **360° background → Desert Dunes Fill**. Save the draft and use **Build & Install**. Contour blends the gravel into the roadside soil and continues that soil onto the dunes, even without foliage. The distant landscape has no collision. **No added background** keeps the Wales ground and leaves the surround off.
 
@@ -155,7 +152,7 @@ After a local Free Practice run, start a fresh automatic replay. Check the start
 
 On LiDAR stages, Build automatically fits supported roadside grass and pebble patches to the ground. Tall grass stays upright and is lowered to close gaps beneath the roots. Steep slopes can bury more of an upright patch. The fit is saved in the built stage and uses the existing scenery meshes while you drive.
 
-1. Open **Build & Install** and click **Build current draft**. If you have edits, **Save & build current draft** updates that draft first. **Name draft & build** asks you to name a new draft. Contour builds from a saved snapshot, so you can continue painting while it runs. A starter can also be built before you paint it.
+1. Open **Build & Install** and click **Build current draft**. If you have edits, **Save & build current draft** updates that draft first. **Name draft & build** asks you to name a new draft. Contour builds from a saved snapshot, so you can continue painting while it runs. You can also build a road before adding scenery.
 2. Check the **Built draft** name and summary. An earlier built draft can differ from the painting now on screen. Build again if you want the newer edits. Expand **Installation details** to review the destination, files and sizes. **Open built files** opens the output folder for that build.
 3. Close ACR and click **Install this draft**. To replace your previous installed painting for the same route, build the desired draft and choose **Update installed stage** when shown. The install applies the reviewed plan and keeps the previous build's recovery files. If a plan becomes stale because installed content changed, rebuild and review the new plan.
 4. Test in ACR's local Free Practice under the **Wales** menu. Use the installed draft's stage name and check the full road, start and finish, reset, collision, scenery, lighting and performance. Or use **ACR Quick Drive** to select the installed stage, car and **Hot Lap** or **Free Roam**. If Quick Drive was already open when you installed, reopen it to refresh its catalog. [Quick Drive setup and driving](https://github.com/generaljudas/acr-quick-drive/blob/main/docs/getting-started.md)
@@ -166,7 +163,7 @@ With a separately registered Contour stage-management service, **Installed stage
 
 - **Unsupported game build.** Check the Steam ACR build against the supported build above. Run **Open setup.cmd** if you selected the wrong installation.
 - **Contour won't open.** Extract the complete ZIP again and start **Contour.exe** from the extracted folder. If setup asks for WebView2, install it from the link Contour provides.
-- **I don’t see Import LiDAR.** Check your Contour build. The published beta.6 download includes prepared roads and showcases. The survey workflow requires a build with **Import LiDAR** under **New Track**. [Survey walkthrough](survey-review.md)
+- **I don’t see Import LiDAR.** Check the app version. The guided importer is available under **New Track** in 0.3.0-beta.7. [Update Contour](#update-contour) · [Survey walkthrough](survey-review.md)
 - **Contour opens my survey but can’t build a road.** Check for missing ground on either side, a guide that leaves the survey, or a point cloud with no usable ground classification. [Supported inputs](survey-review.md#what-opens)
 - **Build or installation stops.** Keep the error message, the workspace's `native-errors.log` if present, the build report and the reviewed plan. Check available space and whether ACR is closed. Directory-linked game mods require ownership and location checks. Use the managed recovery tools for Contour builds and the original installer for other mods.
 - **A stage is missing in Quick Drive.** Confirm the build says **Installed** in Contour, then reopen Quick Drive with the same supported game installation. Its picker uses verified installed catalog entries. Contour's **Drafts** list includes paintings that have not been installed.

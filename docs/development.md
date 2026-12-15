@@ -65,7 +65,7 @@ materials, in-game performance, collision or an installed custom route.
 
 ## Guided LiDAR import and road review
 
-The guided workflow is in this source tree. The published 0.3.0-beta.6 ZIP predates it. [Public releases](https://github.com/generaljudas/contour-track-painter/releases)
+Beta.7 exposes guided import in **New Track → Import LiDAR**. Saved starter drafts continue to open through **Drafts**. The prepared starter catalog and its automation endpoints remain available for offline and packaged fixtures. [Public releases](https://github.com/generaljudas/contour-track-painter/releases)
 
 The importer uses laspy and lazrs for classified point clouds and pyproj for projection and GPX alignment. The package script copies the pinned distributions, native libraries, projection data and notices. The desktop worker preloads scientific and projection modules before its Windows stdin loop blocks. Exercise the desktop WebView with that pipe open as part of package validation.
 
