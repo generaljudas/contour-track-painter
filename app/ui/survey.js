@@ -70,8 +70,7 @@ export class SurveyReview {
   Object.assign(this,{rpc,open,canLeave,dialog:$('surveyDialog'),map:$('surveyMap')});
   $('openSurvey').onclick=()=>this.pick('lidar');
   $('readGuide').onclick=()=>this.pick('guide');
-  $('shapeStarter').onclick=()=>this.start({id:$('starterChoice').value});
-  window.contourLidarPicked=paths=>this.start({paths});
+  window.contourLidarPicked=paths=>this.start(paths);
   window.contourGuidePicked=path=>this.run('Reading the GPS track…',async()=>{
    this.points=await this.call('guide',{path});this.fitView(this.points);
   });
@@ -118,7 +117,7 @@ export class SurveyReview {
    if(this.dialog.open&&this.token)this.render();
   }
  }
- start(params){
+ start(paths){
   if(this.dialog.open||!$('newTrackDialog').open)return;
   this.screen=this.pixel=null;
   this.points=[];this.reverse=false;this.scale=1;this.z=1;this.origin=[0,0];
@@ -129,16 +128,14 @@ export class SurveyReview {
   $('surveyTitle').textContent='Opening survey…';
   this.dialog.showModal();canvas(this.map);
   this.run('Reading the survey and checking coverage…',async()=>{
-   const data=await this.rpc('survey.open',params);
-   this.token=data.token;this.source=data.source;
-   const s=data.source;
-   this.units=s?.resolution_m||[1,1];
-   $('surveySource').textContent=s?(s.tiles?s.tiles.length+' tiles':s.filename)+(s.view_only?'':'  /  '+s.resolution_m[0].toFixed(2)+' m grid'):data.name;
-   $('surveyName').value=data.name||s.filename.replace(/\.[^.]*$/,'').slice(0,70);
-   if(s){
-    this.image=new Image();this.image.src=data.preview;await this.image.decode();
-    this.fitView();
-   }else this.review(data.route);
+   const {token,source,preview}=await this.rpc('survey.open',{paths});
+   this.token=token;this.source=source;
+   this.units=source.resolution_m;
+   const label=source.tiles?source.tiles.length+' tiles':source.filename;
+   $('surveySource').textContent=label+(source.view_only?'':'  /  '+source.resolution_m[0].toFixed(2)+' m grid');
+   $('surveyName').value=source.filename.replace(/\.[^.]*$/,'').slice(0,70);
+   this.image=new Image();this.image.src=preview;await this.image.decode();
+   this.fitView();
   });
  }
  review(route){
