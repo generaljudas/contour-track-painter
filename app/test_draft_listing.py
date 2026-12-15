@@ -26,6 +26,23 @@ class DraftListingTests(unittest.TestCase):
         self.enterContext(patch.dict(project.STAGES, clear=True))
         self.addCleanup(project.track.cache_clear)
 
+    def test_start_screen_uses_registry_even_when_painting_or_survey_cannot_open(self):
+        project.STAGES.update({'saved': ('Hills',), 'new': ('Valley',)})
+        project.STAGES[showcases.RETIRED_REVERSE_KEY] = ('Retired',)
+        for row in showcases.catalog():
+            project.STAGES[row['key']] = ('Official',)
+        painting = painter.project_path('saved')
+        painting.parent.mkdir()
+        painting.write_bytes(b'invalid')
+        with (patch.object(automation, 'track', side_effect=AssertionError('loaded survey')),
+              patch.object(automation, 'get', side_effect=AssertionError('loaded painting')),
+              patch.object(automation, 'catalog', side_effect=AssertionError('loaded assets'))):
+            self.assertEqual(automation.dispatch('stage.browse'), [
+                dict(id='saved', name='Hills', modified=painting.stat().st_mtime),
+                dict(id='new', name='Valley', modified=None),
+            ])
+        self.assertFalse(painter.project_path('new').exists())
+
     def test_browse_reads_a_bounded_prefix_and_skips_hidden_and_deleted_drafts(self):
         key = 'lidar-0123456789ab'
         hidden = [showcases.RETIRED_REVERSE_KEY, *(r['key'] for r in showcases.catalog())]

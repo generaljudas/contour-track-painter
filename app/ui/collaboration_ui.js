@@ -31,9 +31,11 @@ export class CollaborationUI {
   }finally{
    this.busy=false;
    for(const id of controls)$(id).disabled=false;
+   $('shareProject').disabled=!this.current().doc;
   }
  }
  resetFiles(){
+  $('shareProject').disabled=!this.current().doc;
   this.target=null;
   this.source=null;
   this.bundle=null;
