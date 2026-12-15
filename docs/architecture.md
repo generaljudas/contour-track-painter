@@ -22,6 +22,8 @@ Contour is a Windows desktop authoring app for LiDAR rally stages. The app keeps
 
 The WebView loads UI through the host's private `https://contour.local/` resource handler. The host forwards API requests to Python over stdio. Asset previews have a separate executor. Use the automation CLI or Python API for scripted work. [Automation API](../app/AUTOMATION.md)
 
+For a driver-only installation study, see [Playable stage downloads](playable-stages.md). It covers file ownership, local registration, redistribution limits and fixture results.
+
 ## Workspace and identities
 
 | Location | Contents |
