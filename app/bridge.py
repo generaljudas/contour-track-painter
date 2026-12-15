@@ -89,6 +89,10 @@ def handle(msg, previews=None, body_data=b''):
         wire.buffer.write(line+b"\n");wire.flush()
 
 if __name__=="__main__":
+    # Loading FITPACK or the native point-cloud readers for the first time on
+    # a request thread can deadlock while this thread waits on Windows stdin.
+    import survey_review
+    import laspy, lazrs, pyproj
     with ThreadPoolExecutor(max_workers=2) as previews, ThreadPoolExecutor(max_workers=6) as pool:
         for line in sys.stdin.buffer:
             message=json.loads(line)

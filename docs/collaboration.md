@@ -6,7 +6,7 @@ Choose the draft whose existing scenery, stage dressing, road texture width and 
 
 ## Make separate drafts
 
-1. Open a prepared starter track, the Gold Hill Practice Area or an existing LiDAR project. One person saves a starting draft and uses **Share & Combine → Export or open one draft → Export current draft file** to share it. Each contributor uses **Open a draft file…**, then **Open this shared track** when offered. Opening the same starter separately gives each person a different track identity, so use the exported starting file for a team project.
+1. Start from one route. Use a prepared starter, the Gold Hill Practice Area, an existing project or a route made through [guided LiDAR import](survey-review.md). One person saves a starting draft and uses **Share & Combine → Export or open one draft → Export current draft file**. Each contributor uses **Open a draft file…**, then **Open this shared track** when offered. Use the exported starting file so everyone works on the same track identity.
 2. Paint separate copies. One person could paint boxthorn and another grass. Use **Save** or Ctrl+S to keep each local painting, or **Save As…** to try another named version. Then use **Export current draft file** to share a snapshot of the painting on screen. Export and saving locally are separate actions.
 3. To combine, open **Share & Combine**, choose **1. Target draft…** and **2. Source draft…**, review how many placements will be added, already match or differ, then click **Blend into target & save**. The combined painting opens in Contour and is saved locally. Use **Save As…** to give it a name, and export it as a new `.contour.json` file to share it or use it as the target of another blend.
 4. Build and install the accepted painting separately. [Build and install a draft](getting-started.md#build-install-and-drive)
@@ -23,7 +23,7 @@ The same rules apply to compatible older drafts. Before saving, you can choose d
 | Both drafts carry the same placement with identical edits | The blend keeps one copy. |
 | A painted item appears in just one draft | The blend keeps the version present, including its position and scale. Erasing it in one draft leaves the other draft’s contribution available. |
 | Both drafts carry different versions of the same painted item | The target version stays. The review counts it as a difference and handles all such placements together. |
-| Stage dressing, road texture width or 360° background differs | The target keeps its settings. The review names any settings that differ. |
+| Stage dressing, road texture width, 360° background, loading photo or pace-note edits differ | The target keeps its settings. The review names any settings that differ. |
 | The source requests removal of original stage scenery | The target keeps its original-scenery removals. The review reports how many additional source removals were ignored. |
 | Same source file is blended again | Its file ID prevents duplicate application. |
 | Different survey, road, terrain, track revision or sharing checkpoint | Contour requires compatible files before it can blend them. |

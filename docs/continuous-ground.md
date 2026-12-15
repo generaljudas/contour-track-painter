@@ -49,7 +49,7 @@ On 14 December 2026 the driver described both the road blend and spectators on *
 | Existing scenery and replay | 698,386 fitted placements and 66 replay cameras retained |
 | Native crowd addition | 2,212 group members, 40 separate escape actors at 18 sites and 352 tape spans |
 
-All nine installed files matched the build's SHA-256 hashes. The four ground modules matched Contour `369b2d9`. The local showcase recipe also used replay cameras from Contour `79f8fcf` and the native crowd tools from Stage Lab, now preserved at `bb999bc`. The [developer check](development.md#verify-the-driven-hafren-showcase) reconstructs the paint chunks and compares them to the accepted stage. A saved Contour painting contains the scenery and ground selection, but omits the native crowd actors.
+All nine installed files matched the build's SHA-256 hashes. The four ground modules matched Contour `369b2d9`. The local showcase recipe also used replay cameras from Contour `79f8fcf` and the native crowd tools from Stage Lab, now preserved at `bb999bc`. The [historical reproduction check](development.md#historical-hafren-crowd-lab-reproduction) reconstructs the paint chunks and compares them to the accepted stage. A saved Contour painting holds scenery and ground settings. The cooker generates the native crowd actors.
 
 New LiDAR routes use the showcase ground settings automatically. To match the visual extension on an older dune project, set **Road texture width → Custom width** to **5.5 m**. Other saved widths, including 12 m, are respected. Use **Save As** for a comparison draft, then **Build & Install** with ACR closed.
 
@@ -61,7 +61,7 @@ The layout sampled actual triangles, favored outer bends and avoided large scene
 
 ### Release scope
 
-The development build applies continuous dirt with **Desert Dunes Fill** and generates [stage dressing](getting-started.md#stage-dressing) independently during an ordinary build. The public preview 35 predates both changes. **Dense** uses the showcase spacing and adapts the layout to the current survey, scenery and cameras. Keep the original archive and private recipe for exact reproduction of the driven stage. See the [release checklist](roadmap.md#hafren-showcase-release-checklist).
+Contour now applies continuous dirt with **Desert Dunes Fill** and generates [stage dressing](getting-started.md#stage-dressing) independently during an ordinary build. **Dense** uses the showcase spacing and adapts the layout to the current survey, scenery and cameras. The original archive and local recipe contain the inputs for exact historical reproduction. [Release checklist](roadmap.md#hafren-showcase-release-checklist)
 
 ## Automatic build checks
 

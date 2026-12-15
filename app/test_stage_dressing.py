@@ -15,6 +15,128 @@ from stagegen.extract.unversioned import Reader
 
 
 class DressingTests(unittest.TestCase):
+    def test_tape_guides_bends_without_a_crowd_and_retries_the_other_bank(self):
+        from tape_planner import plan_tape
+        sites = []
+
+        def fit(s, side, spacing):
+            if side < 0 or spacing > 5:
+                return False
+            sites.append((s, side, spacing))
+            return True
+
+        plan_tape(40, 550, lambda s: 32 if abs(s-240) < 5 else 0, 'auto', [], fit)
+        self.assertTrue(any(abs(s-240) < 5 for s, _, _ in sites))
+        # One bend on an open, level straight needs a cue at the bend.
+        self.assertEqual(len(sites), 1)
+        for s, side, spacing in sites:
+            self.assertGreater(s-2*spacing, 40)
+            self.assertLess(s+2*spacing, 550)
+            self.assertEqual(side, 1)
+
+    def test_tape_prioritizes_actual_crowds_and_keeps_one_run_per_site(self):
+        from tape_planner import plan_tape
+        sites = []
+        groups = [(89, -1, 4), (90, -1, 19), (90, 1, 8)]
+        missed = plan_tape(40, 132, lambda s: 0, 'auto', groups,
+                           lambda s, side, step: sites.append((s, side)) or True)
+        self.assertEqual(sites[:2], [(90, -1), (90, 1)])
+        self.assertEqual(len(sites), 2)
+        self.assertEqual(missed, 0)
+
+    def test_road_grade_does_not_change_which_bank_falls_away(self):
+        from tape_planner import bank_profile, exposed_bank
+        from test_replay_cameras import route
+        for bank, side in ((-.25, 1), (.25, -1), (0., 0)):
+            track = route(length=250, grade=.12, bank=bank)
+            stations, falls = bank_profile(track, 10., 235.)
+            self.assertEqual({exposed_bank(*row) for row in falls}, {side})
+
+    def test_tape_prefers_drop_even_when_the_bend_or_blockage_favors_uphill(self):
+        from tape_planner import bank_profile, plan_tape
+        from test_replay_cameras import route
+        for side in (1, -1):
+            track = route(length=550, bank=-side*.3)
+            profile = bank_profile(track, 40, 525)
+            sites = []
+            def fit(s, sg, step):
+                self.assertEqual(sg, side)
+                if 190 < s < 210:
+                    return False
+                sites.append(s)
+                return True
+            plan_tape(40, 525, lambda s: side*(32 if 190 < s < 210 else 14),
+                      'auto', [], fit, profile)
+            self.assertGreater(len(sites), 4)
+            self.assertLess(max(np.diff([40, *sorted(sites), 525])), 115)
+
+    def test_uphill_crowd_does_not_replace_drop_markers(self):
+        from tape_planner import plan_tape
+        profile = ([40., 170.], np.array([[-1., 2.], [-1., 2.]]))
+        sites = []
+        plan_tape(40, 170, lambda s: 34 if 78 < s < 84 else 0, 'auto',
+                  [(81, -1, 14), (132, -1, 3)],
+                  lambda s, side, step: sites.append((s, side)) or True, profile)
+        self.assertEqual([s for s, side in sites if side == -1], [81])
+        self.assertTrue(any(side == 1 and abs(81-s) <= 5 for s, side in sites))
+
+    def test_sequence_cleanup_distinguishes_gameplay_from_background_actors(self):
+        from sequence_scenery import scenery
+        names = ['BC_GantryWales_C_1', 'BC_Marshal_C_5', 'BC_MarshalStartEndSequenceDoc_C_1',
+                 'BC_StopMarshalStartSequence_C_1', 'BC_CrowdManagedAmbientSound_C_1',
+                 'BC_CrowdSystemSpawnerBakedActor_C_1', 'StartTrigger1_GEN_VARIABLE_1']
+        pk = SimpleNamespace(exports=[SimpleNamespace(name=n) for n in names])
+        refs = range(1, len(names)+1)
+        self.assertEqual(scenery(pk, refs, fitted=True), {1, 2})
+        self.assertEqual(scenery(pk, refs, fitted=False), {1, 2, 5, 6})
+
+    def test_spectators_can_stand_below_the_road_but_must_see_it(self):
+        from stage_dressing import spectator_height
+        from test_replay_cameras import route
+        below, above = np.array([50., -6.]), np.array([50., 6.])
+        self.assertAlmostEqual(spectator_height(route(bank=.12), below), -.72)
+        self.assertAlmostEqual(spectator_height(route(bank=.35), above), 2.1)
+        self.assertIsNone(spectator_height(route(bank=.35), below))
+        self.assertIsNone(spectator_height(route(bank=.22), np.array([50., -8.])))
+
+    def test_flat_foothold_cannot_hide_a_drop_on_either_side(self):
+        from stage_dressing import spectator_height
+        from test_replay_cameras import route
+        track = route()
+        for edge in (4.9, 6.3):
+            def ground(x, y):
+                return (-.95 if abs(y) > edge else 0.), 0.
+            with self.subTest(edge=edge), patch.object(track.ground, 'sample', ground):
+                self.assertIsNone(spectator_height(track, np.array([50., 6.])))
+
+    def test_course_follows_timing_and_preserves_authored_gates(self):
+        from course_markings import GANTRY, plan
+        from test_replay_cameras import route
+        track = route(length=320)
+        track.key = 'lidar-0123456789ab'
+        timing = [40., 100., 180., 250.]
+        feet = np.array([[-4., 0., 0.], [4., 0., 0.]])
+        beam = np.array([[-3.5, 0., 4.], [3.5, 0., 4.], [0., .1, 4.5]])
+        mesh = (feet, beam, np.array([[0, 1, 2]]))
+        with patch('course_markings._gantry_geometry', return_value=mesh):
+            course = plan(track, timing, [])
+            arches = [o for o in course if o['placement']['asset'] == GANTRY]
+            self.assertEqual([o['station_m'] for o in arches], [40., 250.])
+            self.assertEqual([o['axes'][1][0] for o in arches], [1., -1.])
+            self.assertTrue(all(o['clearance_m'] >= 3. for o in arches))
+            self.assertEqual(len({o['placement']['id'] for o in course}), len(course))
+            blocked = [dict(asset='/Game/Props/Building', scale=1., x=40., y=-4.)]
+            with self.assertRaisesRegex(ValueError, 'No clear start gate'):
+                plan(track, timing, blocked)
+            beam[:, 2] = 2.
+            ids = {o['placement']['id'] for o in plan(track, timing, [])}
+            for label in ('start', 'flying-finish', 'finish-warning', 'stop-control'):
+                self.assertNotIn('course-' + label + '-gantry', ids)
+                for side in ('left', 'right'):
+                    self.assertIn(f'course-{label}-{side}', ids)
+            with patch('hafren_dressing.poses', return_value={'existing': {}}):
+                self.assertEqual(plan(track, timing, []), [])
+
     def test_reuse_checks_people_escape_space_and_whole_ribbons(self):
         layout = dict(people=[[0, 0, 0, 90]], runners=[[20, 0, 0, 0]],
                       marshals=[[40, 0, 0, 0]], signs=[[60, 0, 0, 0]],
@@ -92,8 +214,17 @@ class DressingTests(unittest.TestCase):
     def test_clearance_inputs_include_cameras_and_plants(self):
         self.assertEqual(obstacles([], []).shape, (0, 3))
         item = dict(asset='/Game/Trees/Tree', x=1., y=2., scale=2., radius=1.)
-        positions = obstacles([item], [SimpleNamespace(eye=[4.,5.,7.])])
+        positions = obstacles([item], [SimpleNamespace(eye=[4.,5.,7.], targets=[])])
         np.testing.assert_allclose(positions, [[1.,2.,2.], [4.,5.,1.55]])
+
+    def test_bank_on_a_distant_replay_ray_is_reserved(self):
+        shot = SimpleNamespace(eye=np.array([0., 0., 8.]),
+                               targets=np.array([[80., 11., -5.], [-70., 12., 3.]]))
+        sites = obstacles([], [shot])
+        for target in shot.targets:
+            bank = .9 * target[:2]
+            self.assertLess(np.min(np.linalg.norm(sites[:, :2] - bank, axis=1) - sites[:, 2]), -1.)
+        self.assertGreater(np.min(np.linalg.norm(sites[:, :2] - [0., 8.], axis=1) - sites[:, 2]), 0.)
 
     def test_only_standard_autofill_pebble_patches_leave_room_for_tape(self):
         patches = [dict(id=f'greece-soft-fill-{n:07d}', asset=f'/Game/Props/Rocks/SM_PebblesMerge_0{n}',

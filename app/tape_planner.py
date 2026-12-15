@@ -1,0 +1,114 @@
+"""Place crowd barriers and road guidance using the measured banks of a stage."""
+import numpy as np
+from scipy.ndimage import median_filter, maximum_filter1d
+
+from ground_sampling import sample_heights
+from stage_dressing import survey_frame
+
+
+def bank_profile(track, start, finish):
+    """Positive values mean a drop below the local lane, on the left and right."""
+    stations = np.linspace(start, finish, max(2, int(np.ceil((finish-start)/4))+1))
+    pos, tangent, _ = survey_frame(track)
+    centre = np.array([pos(s) for s in stations])
+    forward = np.array([tangent(s) for s in stations])
+    right = np.column_stack((-forward[:, 1], forward[:, 0]))
+    half = np.interp(stations, track.station, track.width)/2
+    # Measure both the shoulder and the bank beyond it. A level shelf can
+    # hide a steep drop. Don't extrapolate terrain beyond the survey.
+    offsets = (half[:, None, None]+[2., 4., 6.]) * np.array([-1., 1.])[:, None]
+    points = centre[:, None, None, :2] + right[:, None, None, :] * offsets[..., None]
+    z = sample_heights(track.ground, points.reshape(-1, 2)).reshape(offsets.shape)
+    drop = centre[:, None, None, 2] - z
+    # Retain the strongest measured fall (or the rise on a climbing bank).
+    # A single noisy sample along the road should not choose the bank.
+    change = np.where(np.isfinite(drop), drop, 0.)
+    relief = change.max(axis=2).clip(min=0.) + change.min(axis=2).clip(max=0.)
+    return stations, median_filter(relief, size=(5, 1), mode='nearest')
+
+
+def exposed_bank(left, right):
+    """A clear drop takes priority over the usual outside of a bend."""
+    if max(left, right) >= .65 and abs(left-right) >= .6:
+        return -1 if left > right else 1
+    return 0
+
+
+def plan_tape(start, finish, turn, density, groups, fit, profile=None):
+    """Fit barriers to real groups, then mark exposed edges and bend approaches."""
+    if profile is None:
+        profile = ([start, finish], np.zeros((2, 2)))
+    stations, heights = profile
+    placed = []
+
+    def relief(s):
+        return tuple(np.interp(s, stations, h) for h in heights.T)
+
+    def try_run(goal, side, size=0):
+        # Vary run length with the crowd and curvature while retaining the
+        # native five-pole chain. Shorten it again if the verge narrows.
+        bend = abs(turn(goal))
+        span = min(5.55, 4.45 + .08*size) if size else max(4., 5.55-.035*bend)
+        for spacing in (span, min(4.1, span-.25)):
+            for shift in (0, 3, -3, 6, -6):
+                s = goal + shift
+                if not start + 2*spacing + 2 <= s <= finish - 2*spacing - 2:
+                    continue
+                drop = exposed_bank(*relief(s))
+                if size:
+                    # Never move a barrier away from its spectators. Leave
+                    # small clusters on the high bank out of a cliff section.
+                    if drop == -side and size < 6:
+                        continue
+                    sides = (side,)
+                elif drop:
+                    # Search along the exposed edge if blocked. A marker on
+                    # the uphill wall cannot delineate the opposite drop.
+                    sides = (drop,)
+                else:
+                    sides = (side, -side)
+                for bank in sides:
+                    if any(sg == bank and abs(s-at) < 2*(spacing+step)+10
+                           for at, sg, step in placed):
+                        continue
+                    if fit(s, bank, spacing):
+                        placed.append((s, bank, spacing))
+                        return True
+        return False
+
+    missed = 0
+    for s, side, size in sorted(groups, key=lambda row: -row[2]):
+        if start < s < finish and not any(side == sg and abs(s-at) < 11 for at, sg, _ in placed):
+            if not try_run(s, side, size):
+                missed += 1
+
+    # Rank local peaks across the route instead of selecting one winner per
+    # fixed interval. A barrier on the high bank does not mark a drop.
+    sites = np.arange(start+13, finish-12, 4.)
+    if not len(sites):
+        return missed
+    bends = np.array([turn(s) for s in sites])
+    falls = np.array([relief(s) for s in sites])
+    sides = np.array([exposed_bank(*v) for v in falls])
+    score = np.minimum(abs(bends)/22., 2.) + np.clip(falls.max(axis=1)/2., 0., 2.)
+    peaks = maximum_filter1d(score, size=9, mode='nearest')
+    separation = {'sparse': 80., 'auto': 45., 'dense': 36.}[density]
+    for i in np.argsort(-score, kind='stable'):
+        if score[i] < .6 or score[i] < peaks[i]:
+            continue
+        s, side = sites[i], sides[i]
+        if any(abs(s-at) < separation and (not side or sg == side) for at, sg, _ in placed):
+            continue
+        try_run(s, side or (-1 if bends[i] > 0 else 1))
+
+    # Cover remaining technical gaps. Prefer their most exposed bend, with
+    # enough distance from the previous runs for a distinct visual cue.
+    for i in np.argsort(-score, kind='stable'):
+        if score[i] < .25:
+            break
+        s = sites[i]
+        if any(abs(s-at) < separation*1.1 and (not sides[i] or sg == sides[i])
+               for at, sg, _ in placed):
+            continue
+        try_run(s, sides[i] or (-1 if bends[i] > 0 else 1))
+    return missed

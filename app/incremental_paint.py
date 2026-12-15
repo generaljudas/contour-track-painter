@@ -372,7 +372,8 @@ def build_edit_revision(prior, audit, prior_plan, current, directory, stem, chan
     progress(f'Encoding {len(edits)} added or edited placements.')
     prior_records = audit['records']
     new_records, outputs = encode_cells(scene['instances'], scene['assets'], route.fit, route,
-                                         uses_dunes(current.get('far_away')), progress, index_start=len(prior_records))
+                                         uses_dunes(current.get('far_away')), progress,
+                                         index_start=len(prior_records) + len(audit.get('course_cells', [])))
     suffix, shaders = _shader_maps(game(), SOURCE)
     main = 'acr/Content/Levels/'+route.level+'.umap'
     cell_root = main[:-5]+'/_Generated_/'
@@ -544,6 +545,10 @@ def select_parent(current, progress, *, preview=False):
             return None
     if _requires_ground_contact_cook(audit, current, changes[1] if changes is not None else ()):
         return None
+    if audit.get('course_markings') and previous['added'] != current['added']:
+        from course_markings import plan as plan_markings
+        if plan_markings(track(current['stage']), audit['timing_gates_m'], current['added']) != audit['course_markings']:
+            return None
     mods = validate_root(game().paks / '~mods')
     if Path(row['destination']).resolve() != mods.resolve() or row.get('build') != game().build:
         raise ValueError('The installed stage belongs to a different game or destination.')

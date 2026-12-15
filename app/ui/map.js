@@ -104,10 +104,22 @@ export class View{
   }
   c.lineWidth=3.5;c.strokeStyle='#fffdf2';c.stroke();
   c.lineWidth=1.8;c.strokeStyle='#c53934';c.stroke();
+  for(const {placement:p,axes} of layout.course||[]){
+   if(!p.asset.endsWith('/SM_RallyGantry7m'))continue;
+   c.beginPath();
+   for(const side of [-1,1]){
+    const reach=4*p.scale*side;
+    c.lineTo(...this.pixel(p.x+reach*axes[0][0],p.y+reach*axes[0][1]));
+   }
+   c.strokeStyle='#fffdf2';c.lineWidth=5;c.stroke();
+   c.strokeStyle='#222';c.lineWidth=3;c.stroke();
+  }
   c.lineWidth=1;c.strokeStyle='#fffdf2';
   for(const [key,colour] of [['people','#1669ae'],['runners','#943fa0'],['marshals','#d66114'],['signs','#866207']]){
    c.fillStyle=colour;
-   for(const point of layout[key]){
+   const points=key==='signs' ? [...layout.signs,...(layout.course||[])
+    .filter(item=>item.placement.asset.includes('/Signs/')).map(item=>item.position)] : layout[key];
+   for(const point of points){
     const [x,y]=this.pixel(...point);
     if(!visible([x,y],size+2))continue;
     c.beginPath();

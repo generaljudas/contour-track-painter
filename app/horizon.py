@@ -46,12 +46,22 @@ def _inside(points, segments):
     """Even/odd membership in the closed survey rim, including holes."""
     result = np.zeros(len(points), dtype=bool)
     a, b = segments[:, 0], segments[:, 1]
+    # Group horizontal rays by height. Only segments that straddle the group's
+    # Y interval can cross a ray, including in loops and disjoint islands.
+    order = np.argsort(points[:, 1])
+    low = np.minimum(a[:, 1], b[:, 1])
+    high = np.maximum(a[:, 1], b[:, 1])
     for start in range(0, len(points), 128):
-        q = points[start:start+128]
-        crosses = (a[None, :, 1] > q[:, None, 1]) != (b[None, :, 1] > q[:, None, 1])
-        dy = b[:, 1]-a[:, 1]
-        at = a[None, :, 0] + (q[:, None, 1]-a[None, :, 1]) * (b-a)[None, :, 0] / np.where(dy, dy, 1)[None, :]
-        result[start:start+len(q)] = np.count_nonzero(crosses & (q[:, None, 0] < at), axis=1) % 2 == 1
+        idx = order[start:start+128]
+        q = points[idx]
+        mask = (low <= q[-1, 1]) & (high > q[0, 1])
+        if not mask.any():
+            continue
+        p, end = a[mask], b[mask]
+        crosses = (p[None, :, 1] > q[:, None, 1]) != (end[None, :, 1] > q[:, None, 1])
+        dy = end[:, 1]-p[:, 1]
+        at = p[None, :, 0] + (q[:, None, 1]-p[None, :, 1]) * (end-p)[None, :, 0] / np.where(dy, dy, 1)[None, :]
+        result[idx] = np.count_nonzero(crosses & (q[:, None, 0] < at), axis=1) % 2 == 1
     return result
 
 
@@ -136,4 +146,4 @@ def apply(raw, track, value, progress, *, ground_material=None, ground_art=None)
     if not uses_dunes(value):
         return raw, None
     from continuous_ground import surround
-    return surround(raw, track, progress, ground_material)
+    return surround(raw, track, progress, ground_material, variation=value.get('variation', 0))

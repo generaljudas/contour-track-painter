@@ -100,7 +100,8 @@ def refit(track, shot, targets, terrain, props, edges, volumes):
     return None
 
 
-def verify(pk, track, placements, shots, volumes, ribbons, *, authored=False):
+def spline_views(pk, track, shots):
+    """Sample the actual cuts once for both site selection and final verification."""
     from replay_native import _spline_stations
     from stagegen.extract.splines import sample_spline, read_spline_curve
     origin = np.asarray(track.fit['origin_ue_m'])
@@ -108,17 +109,36 @@ def verify(pk, track, placements, shots, volumes, ribbons, *, authored=False):
     line = sample_spline(read_spline_curve(pk, 'CenterSpline'), step_cm=50) / 100 - origin
     distances = np.r_[0., np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
     line[:, 2] += TARGET_HEIGHT
+    views = []
+    for shot in shots:
+        start, end = np.interp([shot.start, shot.end], track.station, knots).astype('<f4').astype(float) / 100
+        targets = line[(distances >= start-.3) & (distances <= end+.3)]
+        if not len(targets):
+            raise ValueError('Missing replay spline samples.')
+        views.append((shot, targets))
+    return views, len(line)
+
+
+def blocks_dressing_view(views, station, bodies, tape=()):
+    """Try another site while an obstructing group can still be moved."""
+    edges = sight_edges(bodies, tape)
+    for shot, targets in views:
+        if shot.start - 15 <= station <= shot.end + 15:
+            required = _eye_heights(shot.eye[:2], targets, edges)
+            if required.max() > shot.eye[2] + 4.:
+                return True
+    return False
+
+
+def verify(pk, track, placements, shots, volumes, ribbons, *, authored=False, sampled=None):
+    views, sample_count = sampled or spline_views(pk, track, shots)
     volumes = np.asarray(volumes).reshape(-1, 5)
     edges = sight_edges(volumes, ribbons)
     index = cKDTree(edges[:, :, :2].mean(axis=1))
     scene = _SightLines(track, placements)
     result = []
     moved = 0
-    for shot in shots:
-        start, end = np.interp([shot.start, shot.end], track.station, knots).astype('<f4').astype(float) / 100
-        targets = line[(distances >= start-.3) & (distances <= end+.3)]
-        if not len(targets):
-            raise ValueError('Missing replay spline samples.')
+    for shot, targets in views:
         middle = (targets[:, :2].min(axis=0) + targets[:, :2].max(axis=0)) / 2
         radius = np.abs(targets[:, :2]-middle).max() + 20.
         local = edges[index.query_ball_point(middle, radius, p=np.inf)]
@@ -155,5 +175,5 @@ def verify(pk, track, placements, shots, volumes, ribbons, *, authored=False):
         if occupied:
             raise ValueError(f'Replay position occupied by scenery near {shot.station:.0f} m.')
         result.append(replace(adjusted, blocked_rays=blocked, scenery_rays=scenery))
-    return result, dict(samples=len(line), moved=moved, volumes=len(volumes), ribbons=len(ribbons),
+    return result, dict(samples=sample_count, moved=moved, volumes=len(volumes), ribbons=len(ribbons),
                         raised=sum(int(a.station == b.station and a.eye[2] > b.eye[2]+.001) for a,b in zip(result,shots)))

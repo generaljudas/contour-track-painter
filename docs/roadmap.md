@@ -1,8 +1,10 @@
 # Contour roadmap
 
-## 0.3 beta acceptance
+## Current scope
 
-The current candidate includes two complete showcase projects and independent editable copies, live 3D editing, continuous dirt, native starts, route replays, optional crowds and loading photos. [Run the checklist](beta.md#driving-acceptance) for every direction. Check clean-PC setup, previous-preview upgrade, full installs together, menu recovery, measured performance and driver acceptance before publication. Keep individual verification records separate. [Contribution workflow](../CONTRIBUTING.md)
+The published beta.6 includes three showcase choices and independent editable copies, live 3D editing, continuous dirt, native starts, route replays, optional crowds and loading photos. This source tree adds a guided route from compatible LiDAR and a marked road to a local ACR stage. A tester drove and accepted Castle Creek, Arizona, after building it in the packaged preview. Desert and Greece-style gravel are the tested styles. Pavement, forests and further environments need development and driving tests. [Published release](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.6) · [Guided workflow](survey-review.md)
+
+Validate clean-PC setup, upgrades, installation, removal and recovery, frame times and full drives as separate checks. [Driving checklist](beta.md#driving-acceptance) · [Contribution workflow](../CONTRIBUTING.md)
 
 ## Earlier milestones and outstanding work
 
@@ -37,9 +39,9 @@ The current candidate includes two complete showcase projects and independent ed
 
 ## Broader creation and community events
 
-Expand environment presets, supported assets and performance controls through measured tests. Integrate verified track descriptors with [Quick Drive](https://github.com/generaljudas/acr-quick-drive) through the versioned catalog and stage management contracts.
+Expand environment presets, supported assets and performance controls through measured tests. Develop dedicated road physics and appearance for pavement, and improve forest terrain, edge transitions and vegetation before offering those styles. The editor and [Quick Drive](https://github.com/generaljudas/acr-quick-drive) already exchange verified track registrations through versioned catalog and stage-management contracts.
 
-Supported multiplayer/event integration, reproducible event manifests and result validation are later work. The alpha uses offline Free Practice and creates no eligible ranked runs.
+The supported driving workflow uses offline Free Practice. Multiplayer events, reproducible event manifests and result validation are later work. Standalone playable stage downloads still need an installer trial and distribution review. [Playable-stage research](https://github.com/generaljudas/contour-track-painter/pull/11)
 
 ## Nature painting chapter
 
@@ -49,14 +51,14 @@ Supported multiplayer/event integration, reproducible event manifests and result
 
 ## Future goal: full LiDAR file support
 
-**ANY LiDAR track** is a commitment for a future desktop release. Creators will be able to bring their own survey, choose a road and turn it into a rally stage. Today the desktop editor opens four prepared Welsh roads, the Gold Hill Practice Area and existing or shared projects. All stages currently build with a gravel driving surface. Developers can already supply a marked route on a supported ground GeoTIFF through the automation API. [Current import requirements](../app/LIDAR-ALPHA.md)
+The guided editor can build a gravel stage from aligned, projected ground GeoTIFF tiles or an eligible classified LAS/LAZ cloud. Give it a traced line or a continuous GPX guide, then review the fit, trim, scale and any dip repairs. It can show a terrain preview for some clouds that do not have suitable ground for a stage. The automation API also accepts a marked line on a supported GeoTIFF. [Current input requirements](survey-review.md#what-opens)
 
-- [ ] Import raw LAS and LAZ point clouds in Contour. Read the survey's coordinate reference and units, use existing ground classification where available, and give a clear review step when the data needs classification or reprojection.
+- [ ] Extend point cloud previews to editable ground classification and reprojection. Test different point densities, returns, units and missing metadata.
 - [ ] Prepare paintable terrain from larger surveys and multiple tiles. Crop around the chosen route, preserve source credits and scale, report gaps or inadequate resolution, and keep the operation within memory and disk limits.
-- [ ] Accept a mapped or supplied road guide, let the author select the start, finish and direction, and fit the guide to the surveyed road surface. Flag missing data, folds, excessive grade or camber, and ambiguous crossings for correction before building.
+- [ ] Check guide fitting and the new grade, camber and dip review against unfamiliar roads. Add crossing disambiguation and independent timing gate adjustment.
 - [ ] Explore discovering candidate roads directly from suitable survey data. Validate suggestions against known routes and allow authors to review or adjust the result before opening it for painting.
 
-The intended workflow is **bring a scan  choose and review a road  paint  save  build and install**. Validate each supported input and route workflow with users on an independent installation before describing it as supported.
+Extend the survey types, coverage and automatic recovery as each path works through import, review, painting, installation and a drive on an independent machine.
 
 ## 360-degree background preview
 

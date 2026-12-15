@@ -1,9 +1,13 @@
 # LiDAR import and native stage building
 
-## User workflow
+## Guided desktop import
 
-1. In the desktop editor, open one of the [prepared starter tracks](../docs/starter-road-workflow.md) or choose **New Track → Testing Area** for Gold Hill. You can also reopen an existing route or open a teammate’s shared draft.
-2. For scripted GeoTIFF import, use `source.inspect` and `stage.create` in the [automation API](AUTOMATION.md). Supply the route points, source declaration and physical width, and choose `test` or `full`. Contour currently builds gravel stages only, even when the real road is paved.
+Choose **New Track → Import LiDAR** in a build with guided survey review. Open compatible ground GeoTIFF tiles or one LAS/LAZ point cloud. Trace a road or import a GPX guide, then fit, trim and scale the route before painting. Classified LAS/LAZ returns can produce a temporary projected-metre ground GeoTIFF. Some clouds provide a shaded preview only. [Current limits and desktop walkthrough](../docs/survey-review.md)
+
+## Single-raster automation and earlier quick test
+
+1. For a prepared route, open one of the [starter tracks](../docs/starter-road-workflow.md) or choose **New Track → Testing Area** for Gold Hill. You can also reopen an existing route or open a teammate’s shared draft.
+2. For scripted single-file GeoTIFF import, use `source.inspect` and `stage.create`. Supply the route points, source declaration and physical width, and choose `test` or `full`. Contour builds gravel stages even if the real road is paved. [Automation API](AUTOMATION.md)
 3. Paint with the supported assets. **Save** updates the current named draft and **Save As** creates another. **Build & Install** freezes a saved snapshot, cooks the world and groups vegetation into native instances. You can keep painting during the build.
 4. With ACR closed, review the install and click **Install this draft**. This approves its exact plan. First installation adds a Forward track to the Wales menu while preserving existing entries. Subsequent iterations reuse unchanged terrain and menu files. Test in offline Free Practice.
 
@@ -13,7 +17,7 @@ Starter provenance: IGN LiDAR HD MNT, Licence Ouverte/Open Licence Etalab 2.0; r
 
 ## Supported input and content
 
-The first importer accepts north-up, single-band, projected-metre ground-elevation GeoTIFFs, at most 64 million pixels and 10 m pixel spacing. Raw LAS/LAZ must first be converted to a ground DTM. Geographic degree grids, rotated grids, feet and missing ground samples across the chosen corridor are rejected. A file extension cannot establish LiDAR provenance; the source declaration is required, and the original file hash is recorded. Derived road/sample data are saved independently of the original file. Keep the original GeoTIFF for future wider re-imports.
+The single-file importer accepts a north-up, single-band, projected-metre ground-elevation GeoTIFF with at most 64 million pixels and 10 m pixel spacing. Use `survey.open` for aligned tiles or a LAS/LAZ point cloud. Geographic degree grids, rotated grids, feet and missing ground samples across the chosen corridor are rejected. Confirm the LiDAR source and metre elevations before building the route. The project records the source hash and stores the derived road and ground samples. Keep the original survey for future re-imports.
 
 Full marked routes require at least 80 measured metres. Quick tests require 98.288 horizontal metres: 40 m approach, 18.288 m paint area and 40 m runoff. Station limits are mapped to actual 3D road distance on slopes. The current terrain corridor extends approximately 16 m to either side of the centreline. It does not import an entire regional terrain tile as a surrounding world.
 
@@ -39,7 +43,7 @@ Package checks cover generated road, physics, native gameplay, exact painted IDs
 
 The desktop walkthrough imported the example file through the native picker, displayed its terrain preview, opened the prepared short project, painted 10 Low boxthorns and 14 High Grass placements, saved a draft and built through the normal workflow. The cached native cook took 1.85 s, before menu and install-plan work. Workflow `78d6de9e96384b88ae56366f0f113ea8` then recorded exact-plan approval `bf8cbf9d85786ede` and successful installation of the 307,420,433-byte example. Its installation receipt is verified. The test is registered in Wales as Contour Quick Test - LiDAR (Forward). The assistant stopped at the ready-to-install screen; the subsequent installation was observed through the app's workflow/receipt.
 
-Later Windows previews bundle the native writer and its runtime dependencies. The app reads template materials and objects from the owner's supported ACR installation. See current driving evidence, documented validation limits and remaining release checks in the [tester preview notes](../docs/preview-0.2.md). Raw LAS/LAZ import and assisted road fitting are [future goals](../docs/roadmap.md#future-goal-full-lidar-file-support).
+Later Windows previews bundle the native writer and its runtime dependencies. The app reads template materials and objects from the owner's supported ACR installation. See current driving evidence, documented validation limits and remaining release checks in the [tester preview notes](../docs/preview-0.2.md). Further input and fitting improvements remain [future goals](../docs/roadmap.md#future-goal-full-lidar-file-support).
 
 ## Automation contracts
 
