@@ -13,17 +13,18 @@ def plan_dressing(track, doc, placed, base, info, progress):
     from replay_cameras import plan
     from stage_dressing import adapt_layout, obstacles
     from dressing_cells import generate
-    from showcases import DENSE, curated, identify, layout, layout_edits
+    from showcases import DENSE, curated, edition_layout, identify, layout_edits
     from replay_clearance import authored_shots, verify
     row = identify(track)
     edition = None
     if row and doc['stage_dressing'] == DENSE:
+        recipe = edition_layout(row, track)
         if track.key == row['key']:
             if len(placed) != len(doc['added']) or not curated(row, doc):
                 raise ValueError('The official painting changed. Open an editable copy.')
-            edition = layout(row['id'])
+            edition = recipe
         else:
-            edition = adapt_layout(track, layout(row['id']), layout_edits(row, placed), placed)
+            edition = adapt_layout(track, recipe, layout_edits(row, placed, recipe), placed)
     adapted = edition is not None and 'relocated' in edition
     shots = (authored_shots(edition) if edition else
              plan(track, placed, timing=info['sector_stations_m']))

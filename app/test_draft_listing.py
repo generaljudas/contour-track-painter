@@ -98,9 +98,10 @@ class DraftListingTests(unittest.TestCase):
         self.assertNotIn(missing, project.STAGES)
 
     def test_protected_cards_use_reserved_ids_and_read_the_registry_once(self):
-        current, other = showcases.catalog()
+        current, *other = showcases.catalog()
+        official = [current['key'], *(row['key'] for row in other)]
         copy = 'lidar-0123456789ab'
-        stages = [current['key'], other['key'], showcases.RETIRED_REVERSE_KEY, copy]
+        stages = [*official, showcases.RETIRED_REVERSE_KEY, copy]
         for key in stages:
             project.STAGES[key] = ('Forest',)
             drafts._checkpoint(dict(stage=key, added=[], removed=[]), 'Painting')
@@ -112,12 +113,12 @@ class DraftListingTests(unittest.TestCase):
             registry.assert_not_called()
             rows = automation.dispatch('draft.browse', {'include_official': True})
             registry.assert_called_once_with()
-            self.assertEqual([r['stage'] for r in rows], [current['key'], other['key'], copy])
+            self.assertEqual([r['stage'] for r in rows], [*official, copy])
             self.assertTrue(rows[0]['official'])
             self.assertEqual(rows[0]['showcase'], current['id'])
             self.assertTrue(rows[0]['installed'])
-            self.assertFalse(rows[1]['installed'])
-            self.assertNotIn('official', rows[2])
+            self.assertTrue(all(row['official'] and not row['installed'] for row in rows[1:-1]))
+            self.assertNotIn('official', rows[-1])
             registry.side_effect = OSError('Registry unavailable')
             self.assertIsNone(drafts.browse(include_official=True)[0]['installed'])
 

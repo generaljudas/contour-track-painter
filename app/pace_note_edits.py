@@ -42,9 +42,13 @@ def for_project(doc, track):
     if 'pace_note_edits' not in doc:
         return None
     from imported_track import is_imported
-    if (not is_imported(track.key) or not track.info.get('supports_dressing')
-            or track.info.get('official') or doc.get('test_window')):
-        raise ValueError('Pace note edits require an editable full LiDAR route.')
+    if not is_imported(track.key) or not track.info.get('supports_dressing') or doc.get('test_window'):
+        raise ValueError('Pace note edits require a full LiDAR route.')
+    if track.info.get('official'):
+        from showcases import catalog, layout
+        row = next((item for item in catalog() if item['key'] == track.key), None)
+        if not row or edits != layout(row['id']).get('pace_note_edits'):
+            raise ValueError('Open an editable copy to change the official pace notes.')
     validate(edits)
     return edits
 

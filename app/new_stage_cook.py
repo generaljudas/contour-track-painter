@@ -125,7 +125,7 @@ def world_road(track):
     """Use the same timing and approach for a preview and the immutable world."""
     from showcases import identify
     row = identify(track)
-    ridge = ('reverse' if row['reverse'] else 'forward') if row and row['id'] != 'hafren' else None
+    ridge = ('reverse' if row['reverse'] else 'forward') if row and 'hillside' in row else None
     return {**track.road, 'contour_long_start': True, 'contour_ridge': ridge}, row
 
 
@@ -246,7 +246,7 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0)
         tiles[(mesh, *(math.floor(v/50) for v in world[:2]))].append(plant)
     from showcases import identify
     row = identify(track)
-    dense = bool(row and row['id'] != 'hafren')
+    dense = bool(row and 'hillside' in row)
     batches = list(compact_batches(tiles, fit, capacity=224 if dense else 56)) + structures
     records, outputs = [], []
     for i, (mesh, batch) in enumerate(batches):

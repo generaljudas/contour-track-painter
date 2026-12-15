@@ -53,14 +53,14 @@ def main():
             stack.enter_context(patch.object(mod,'game',return_value=game))
         progress(identity)
         rows = api('showcase.list')
-        assert len(rows) == 2 and identity in {r['id'] for r in rows}
+        assert {r['id'] for r in rows} == {'hafren', 'north-wales', 'fencing-cones'}
         saved=api('showcase.open',dict(id=identity,editable=False))
         key=saved['stage']
         progress('Reading frozen showcase draft')
         import drafts
         snapshot=drafts.get(key,saved['draft']['id'])['project']
         row=showcases.identify(project.track(key))
-        assert row['key']==key and snapshot['loading_photo']
+        assert row['key']==key and bool(snapshot.get('loading_photo')) == ('photo' in row)
         assert key not in {r['id'] for r in api('stage.list', dict(editor=True))}
         assert showcases.official(row, snapshot)
         folder=painter.DATA/'builds'/identity
@@ -73,11 +73,17 @@ def main():
         assert audit['writers'] == cook.writers() and audit['reverse'] == row['reverse']
         assert all(math.isclose(a,b,abs_tol=1e-6,rel_tol=0)
                    for a,b in zip(audit['timing_gates_m'],row['timing'],strict=True))
-        assert audit['replay_cameras']['cameras'] == row['validation']['cameras']
-        assert not audit['replay_cameras']['terrain_obstructions']
-        assert not audit['replay_cameras']['possible_scenery_obstructions']
-        assert not audit['replay_cameras']['sightlines']['moved']
-        assert not audit['replay_cameras']['sightlines']['raised']
+        assert audit['native_cells']==row['validation']['cells']
+        if not row.get('practice'):
+            assert audit['replay_cameras']['cameras'] == row['validation']['cameras']
+            assert not audit['replay_cameras']['terrain_obstructions']
+            assert not audit['replay_cameras']['possible_scenery_obstructions']
+            assert not audit['replay_cameras']['sightlines']['moved']
+            assert not audit['replay_cameras']['sightlines']['raised']
+            assert audit['native_world']['start_approach']['drive_to_line_m']==35
+            assert audit['stage_dressing']['showcase']==identity
+            assert audit['loading_photo']['action']=='set'
+            assert audit['replay_cameras']['sightlines']['ribbons']==row['validation']['tape_spans']
         assert audit['ground_style']['style'] == 'continuous-dirt-v1'
         if row.get('hillside'):
             horizon = audit['horizon']
@@ -85,10 +91,6 @@ def main():
                     horizon['open_survey_edges']) == (114129, 212505, 15497, 0)
         assert not audit.get('omitted_placement_ids')
         assert audit['native_instances']==row['authored']
-        assert audit['native_world']['start_approach']['drive_to_line_m']==35
-        assert audit['stage_dressing']['showcase']==identity
-        assert audit['loading_photo']['action']=='set'
-        assert audit['replay_cameras']['sightlines']['ribbons']==row['validation']['tape_spans']
         progress('Checking installation')
         plan=install.prepare(folder)
         if Path(plan['physical_destination'])!=mods.resolve() or Path(plan['destination'])!=mods:
@@ -103,7 +105,7 @@ def main():
         for n,info in receipt['files'].items():
             assert manager.digest(mods/n)==info['sha256']
         result=dict(key=key,counts={k:audit[k] for k in ('native_instances','native_cells','timing_gates_m','build_timings','replay_cameras','bytes')},
-                    dressing={k:v for k,v in audit['stage_dressing'].items() if k!='cells'},plan=plan['plan_id'],stock_writes=False)
+                    dressing={k:v for k,v in (audit.get('stage_dressing') or {}).items() if k!='cells'},plan=plan['plan_id'],stock_writes=False)
         (work/(identity+'.json')).write_text(json.dumps(result,indent=2))
         progress('Installed and verified in fixture')
 
