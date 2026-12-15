@@ -27,7 +27,7 @@ Turn on **Show dressing** and move the **Driver view** slider to the approach an
 
 Gentle downhill banks can hold spectators. Contour checks the slope under their feet, the drop from the shoulder, the ground just beyond them and their view of the lane. The planner also checks people and tape against the replay camera views along the road. Watch the replay after a drive to catch foliage or banks that still hide the car.
 
-With **Rally tape** enabled, Contour first looks for clear ground between spectators and the road. It then marks bends and long gaps even where no crowd can stand. Inspect the red lines in **Plan** to see which banks have room for tape. A build made before this change needs a rebuild to update the tape and remove stray scenery from the original timing sequences.
+With **Rally tape** enabled, Contour fits tape between spectators and the road, then marks exposed edges and technical bends. On a hillside, look for guidance along the downhill edge. An uphill crowd can have its own tape. When the exposed verge is blocked, Contour looks along that edge for room for a shorter run. Inspect the red lines in **Plan** or check visibility in **Driver view**. Rebuild an older stage to pick up the new layout.
 
 ## What opens
 

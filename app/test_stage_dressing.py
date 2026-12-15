@@ -16,7 +16,7 @@ from stagegen.extract.unversioned import Reader
 
 class DressingTests(unittest.TestCase):
     def test_tape_guides_bends_without_a_crowd_and_retries_the_other_bank(self):
-        from stage_dressing import plan_tape
+        from tape_planner import plan_tape
         sites = []
 
         def fit(s, side, spacing):
@@ -27,14 +27,15 @@ class DressingTests(unittest.TestCase):
 
         plan_tape(40, 550, lambda s: 32 if abs(s-240) < 5 else 0, 'auto', [], fit)
         self.assertTrue(any(abs(s-240) < 5 for s, _, _ in sites))
-        self.assertLess(max(np.diff([40, *sorted(s for s, _, _ in sites), 550])), 115)
+        # One bend on an open, level straight needs a cue at the bend.
+        self.assertEqual(len(sites), 1)
         for s, side, spacing in sites:
             self.assertGreater(s-2*spacing, 40)
             self.assertLess(s+2*spacing, 550)
             self.assertEqual(side, 1)
 
     def test_tape_prioritizes_actual_crowds_and_keeps_one_run_per_site(self):
-        from stage_dressing import plan_tape
+        from tape_planner import plan_tape
         sites = []
         groups = [(89, -1, 4), (90, -1, 19), (90, 1, 8)]
         missed = plan_tape(40, 132, lambda s: 0, 'auto', groups,
@@ -42,6 +43,42 @@ class DressingTests(unittest.TestCase):
         self.assertEqual(sites[:2], [(90, -1), (90, 1)])
         self.assertEqual(len(sites), 2)
         self.assertEqual(missed, 0)
+
+    def test_road_grade_does_not_change_which_bank_falls_away(self):
+        from tape_planner import bank_profile, exposed_bank
+        from test_replay_cameras import route
+        for bank, side in ((-.25, 1), (.25, -1), (0., 0)):
+            track = route(length=250, grade=.12, bank=bank)
+            stations, falls = bank_profile(track, 10., 235.)
+            self.assertEqual({exposed_bank(*row) for row in falls}, {side})
+
+    def test_tape_prefers_drop_even_when_the_bend_or_blockage_favors_uphill(self):
+        from tape_planner import bank_profile, plan_tape
+        from test_replay_cameras import route
+        for side in (1, -1):
+            track = route(length=550, bank=-side*.3)
+            profile = bank_profile(track, 40, 525)
+            sites = []
+            def fit(s, sg, step):
+                self.assertEqual(sg, side)
+                if 190 < s < 210:
+                    return False
+                sites.append(s)
+                return True
+            plan_tape(40, 525, lambda s: side*(32 if 190 < s < 210 else 14),
+                      'auto', [], fit, profile)
+            self.assertGreater(len(sites), 4)
+            self.assertLess(max(np.diff([40, *sorted(sites), 525])), 115)
+
+    def test_uphill_crowd_does_not_replace_drop_markers(self):
+        from tape_planner import plan_tape
+        profile = ([40., 170.], np.array([[-1., 2.], [-1., 2.]]))
+        sites = []
+        plan_tape(40, 170, lambda s: 34 if 78 < s < 84 else 0, 'auto',
+                  [(81, -1, 14), (132, -1, 3)],
+                  lambda s, side, step: sites.append((s, side)) or True, profile)
+        self.assertEqual([s for s, side in sites if side == -1], [81])
+        self.assertTrue(any(side == 1 and abs(81-s) <= 5 for s, side in sites))
 
     def test_sequence_cleanup_distinguishes_gameplay_from_background_actors(self):
         from sequence_scenery import scenery

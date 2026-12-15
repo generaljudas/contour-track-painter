@@ -1,7 +1,7 @@
 """Saved stage dressing and deterministic planning in survey metres."""
 import numpy as np
 
-VERSION = 8
+VERSION = 9
 SEED = 20261214
 # Metres between candidate banks and between reaction sites. The dense
 # setting uses the spacing of the driven Hafren Crowd and Dirt Lab study.
@@ -196,44 +196,6 @@ def adapt_layout(track, layout, edits, placed):
             else:
                 return None
     return dict(layout, people=people, relocated=len(displaced))
-
-
-def plan_tape(start, finish, turn, density, groups, fit):
-    """Fence the actual viewing banks first, then mark bends and gaps without crowds."""
-    placed = []
-    missed = 0
-
-    def try_run(goal, side, *, guide=False):
-        for spacing in (5.23, 4.15):
-            for shift in (0, 3, -3, 6, -6):
-                s = goal + shift
-                if not start + 2*spacing + 2 <= s <= finish - 2*spacing - 2:
-                    continue
-                for bank in ((side, -side) if guide else (side,)):
-                    if any(bank == sg and abs(s-at) < 2*(spacing+step)+2 for at, sg, step in placed):
-                        continue
-                    if fit(s, bank, spacing):
-                        placed.append((s, bank, spacing))
-                        return True
-        return False
-
-    for s, side, size in sorted(groups, key=lambda row: -row[2]):
-        if start < s < finish and not any(side == sg and abs(s-at) < 11 for at, sg, _ in placed):
-            if not try_run(s, side):
-                missed += 1
-
-    # Keep guidance independent of the number of standable banks. Prefer the
-    # outside of the tightest bend in each section, then try the other bank.
-    step = {'sparse': 94., 'auto': 54., 'dense': 42.}[density]
-    for lo in np.arange(start+13, finish-12, step):
-        candidates = np.arange(lo, min(lo + step, finish-12), 4.)
-        ranked = sorted(((s, turn(s)) for s in candidates), key=lambda pair: -abs(pair[1]))
-        for s, bend in ranked:
-            distance = min((abs(s-at) for at, _, _ in placed), default=np.inf)
-            radius = step * (.54 if abs(bend) >= 16 else .92)
-            if distance >= radius and try_run(s, -1 if bend > 0 else 1, guide=True):
-                break
-    return missed
 
 
 def banks(start, finish, length, turn, rng, density):

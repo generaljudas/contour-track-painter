@@ -32,7 +32,7 @@ def plan_dressing(track, doc, placed, base, info, progress):
     sampled = spline_views(pk, track, shots)
     extras, dressing, volumes, ribbons = generate(
         track, base, info, doc['stage_dressing'],
-        obstacles(placed, shots), progress, layout=edition, shots=shots, views=sampled[0])
+        obstacles(placed, []), progress, layout=edition, shots=shots, views=sampled[0])
     progress('Checking replay views against the final spectators, officials and tape.')
     shots, visibility = verify(pk, track, placed, shots, volumes, ribbons, sampled=sampled,
                                authored=edition is not None and not adapted)

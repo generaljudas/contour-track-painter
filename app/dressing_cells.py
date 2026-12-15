@@ -18,7 +18,8 @@ from dressing_native import BUILD, ESCAPE, SPAWN, Decode, replace_unique, requir
 from native import import_path
 from scene import Ground
 from sequence_scenery import strip_donor_scenery
-from stage_dressing import SEED, VERSION, banks as viewing_banks, plan_tape, reactions, spectator_height, survey_frame, validate
+from stage_dressing import SEED, VERSION, banks as viewing_banks, obstacles, reactions, spectator_height, survey_frame, validate
+from tape_planner import bank_profile, plan_tape
 from stagegen.build.rename import rename_package
 from stagegen.build.wp_dup import copy_cell_package, new_cell_id
 from stagegen.build.zen_write import rewrite_package
@@ -29,7 +30,19 @@ class NoSpace(Exception):
     """The complete group cannot stand together in this part of the survey."""
 
 
-def generate(track, world, info, options, obs, progress, *, layout=None, shots=(), views=()):
+def clearance_index(obs):
+    avoid = cKDTree(obs[:, :2])
+
+    def clearance(v):
+        if not len(obs):
+            return np.full(np.shape(v)[:-1], np.inf)
+        dist, idx = avoid.query(v, k=list(range(1, min(10, len(obs))+1)))
+        return (dist - obs[idx, 2]).min(axis=-1)
+
+    return clearance
+
+
+def generate(track, world, info, options, props, progress, *, layout=None, shots=(), views=()):
     from replay_clearance import blocks_dressing_view, runner_blocks_view
     validate(options)
     require(info['build'] == BUILD and info['level'] == track.level, 'game or world version')
@@ -46,7 +59,7 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
     half = np.asarray(road['widths']) * .5
     require(half.shape == stations.shape and np.all(half > 0), 'road widths')
     rng = np.random.default_rng(SEED)
-    avoid = cKDTree(obs[:, :2])
+    clearance = clearance_index(np.vstack((props, obstacles([], shots))))
     route = cKDTree(points[:, :2])
     cells = {}
     skipped = Counter()
@@ -73,12 +86,6 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
         if hit is None:
             raise NoSpace
         return origin + np.r_[v, hit[0]]
-
-    def clearance(v):
-        if not len(obs):
-            return np.full(np.shape(v)[:-1], np.inf)
-        dist, idx = avoid.query(v, k=list(range(1, min(10, len(obs))+1)))
-        return (dist - obs[idx, 2]).min(axis=-1)
 
     def wrap(y):
         return (y + 180) % 360 - 180
@@ -547,9 +554,10 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
             # A ribbon must separate the whole group from the lane.
             nearby = (side*lateral > 0) & (abs(along-s) <= 2*spacing+.5)
             nearest_person = np.min(abs(lateral[nearby]), initial=np.inf)
-        for offset in ((authored,) if authored is not None else (4.05, 3.75, 3.52, 4.42, 4.75)):
+            road_z = np.interp(ss, stations, points[:, 2])
+            offsets = np.max(edge(ss)) + np.array([1.32, 1.12, 1.63, 2., 2.34])
+        for offset in ((authored,) if authored is not None else offsets):
             if authored is None:
-                offset += float(np.max(shift(ss)))
                 if nearest_person < offset + .62:
                     continue
             try:
@@ -558,7 +566,11 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
                 continue
             if authored is not None:
                 break
-            if min(clearance(vv[:, :2] - origin[:2])) < 0:
+            # A valid footing down the bank can still put the ribbon below
+            # the road. Prefer the lip of the drop, keeping the lane clear.
+            if np.min(vv[:, 2] - origin[2] - road_z) < -.7:
+                continue
+            if min(tape_clearance(vv[:, :2] - origin[:2])) < 0:
                 continue
             if occupied_index.query(vv[:, :2])[0].min() < .91:
                 continue
@@ -568,7 +580,7 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
                 continue
             samples = np.vstack([np.linspace(a[:2], b[:2], 10) for a, b in zip(vv, vv[1:])])
             gaps, nearest = route.query(samples - origin[:2])
-            if (np.any(gaps < half[nearest]+1.) or np.min(clearance(samples-origin[:2])) < 0
+            if (np.any(gaps < half[nearest]+1.) or np.min(tape_clearance(samples-origin[:2])) < 0
                     or occupied_index.query(samples)[0].min() < .65):
                 continue
             # Reject a chord through a raised bank between two otherwise
@@ -710,6 +722,10 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
                 compact_groups += 1
         if options['tape']:
             progress('Fitting tape to crowds, technical bends and gaps along the stage.')
+            # Keep tripods clear. Low ribbons can pass under a replay ray:
+            # line() tests their 3D heights against the actual sampled cuts.
+            tripods = np.array([[*shot.eye[:2], 1.55] for shot in shots]).reshape(-1, 3)
+            tape_clearance = clearance_index(np.vstack((props, tripods)))
             occupied_index = cKDTree(np.asarray(used).reshape(-1, 3)[:, :2])
             along = np.asarray([v['s'] for v in log])
             lateral = np.asarray([v['offset'] for v in log])
@@ -719,7 +735,8 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
                 site = len(poles) + 1
                 return line(s, side, spacing=spacing)
 
-            missed = plan_tape(green, finish, turn, density, viewing_groups, fit)
+            profile = bank_profile(track, green, finish)
+            missed = plan_tape(green, finish, turn, density, viewing_groups, fit, profile)
             if missed:
                 skipped['tape_sites'] = missed
 
