@@ -369,12 +369,14 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
     outputs = [(path, raw, shaders, chunk_suffix) for path, raw in cells]
     shots = dressing = visibility = None
     streams = list(course_records)
+    from sequence_scenery import SEQUENCES, strip_donor_scenery, verify_sequence
+    prefix = main_path[:-5]+'/_Generated_/'
+    fitted = set()
     if doc.get('stage_dressing') is not None:
         from dressing_layout import plan_dressing
         phase = time.perf_counter()
         extras, dressing, shots, visibility = plan_dressing(
             track, doc, placed, base, saved['native_world'], progress)
-        prefix = main_path[:-5]+'/_Generated_/'
         for row in dressing['cells']:
             source = prefix+row['source']+'.umap'
             pid = headers.package_id(Package(base.read(source)).name)
@@ -383,7 +385,17 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
                             base.chunk_ids[base.files[source]][8:]))
             if not row['override']:
                 streams.append(row)
+            else:
+                fitted.add(key)
         timings['stage_dressing_and_camera_plan'] = round(time.perf_counter()-phase, 2)
+    # The sequence cells stream even with spectators off or no room for a
+    # timing crowd. Override the cached originals on every painting path.
+    for key in sorted(SEQUENCES.keys() - fitted):
+        path = prefix + key + '.umap'
+        template = Package(base.read(path))
+        raw = strip_donor_scenery(template, key, fitted=False)
+        pid = headers.package_id(template.name)
+        outputs.append((path, raw, base_header.entries[pid].shader_maps, base.chunk_ids[base.files[path]][8:]))
     encoded_ids = [pid for record in records for pid in record['placement_ids']]
     if set(encoded_ids) != selected_ids or len(encoded_ids) != len(selected_ids):
         raise ValueError('A painted native instance was lost or duplicated during grouping.')
@@ -486,6 +498,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
     if set(archive.files) != set(hashes) or any(_digest(archive.read(path)) != sha for path, sha in hashes.items()):
         raise ValueError('Native painting archive binary readback failed.')
     _copy_base(cache, saved, directory)
+    for key in SEQUENCES:
+        verify_sequence(Package(archive.read(prefix + key + '.umap')), key, key in fitted)
     files = sorted(saved['file_hashes']) + [stem+ext for ext in EXTENSIONS]
     file_hashes = {**saved['file_hashes'], **{stem+ext: _filehash(directory/(stem+ext)) for ext in EXTENSIONS}}
     timings['package_and_verify'] = round(time.perf_counter()-phase, 2)

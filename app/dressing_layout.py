@@ -71,7 +71,7 @@ def read_layout(summary, origin, read_cell):
                 owner = pk.exports[entry.outer].name
                 if owner.startswith(ESCAPE + '_'):
                     runners.append(pose(decoder.read(entry, 'CrowdSkeletalMeshComponent')))
-                elif owner.startswith('BC_Marshal_C_'):
+                elif owner.startswith('BC_Marshal_C_') and not row['override']:
                     marshals.append(pose(decoder.read(entry, 'CrowdSkeletalMeshComponent')))
             elif entry.name == 'Tape':
                 span = decoder.tape(entry)
@@ -82,7 +82,7 @@ def read_layout(summary, origin, read_cell):
                     signs.append(pose(component))
     for label, items in (('people', people), ('escapes', runners), ('signs', signs), ('tapes', tape)):
         require(len(items) == summary[label], 'incomplete ' + label)
-    require(len(marshals) == summary['added_marshals'] + 5 * summary['overrides'], 'marshal count')
+    require(len(marshals) == summary['added_marshals'], 'marshal count')
     return dict(people=people, runners=runners, marshals=marshals, signs=signs, tape=tape,
                 skipped=summary['skipped'], extra_marshals=summary['added_marshals'])
 

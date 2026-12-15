@@ -138,6 +138,20 @@ with patch.object(project,'game',return_value=g):
         assert cameras['spline_length_m'] >= audit['timing_gates_m'][-1]
         ground=audit['ground_style']
         dressing=audit['stage_dressing']
+        # Count actors eligible to spawn, not the dormant exports kept for
+        # stable references. This includes the no-crowds painting path.
+        from sequence_scenery import SEQUENCES, actor_slots
+        from stagegen.extract.iostore import Container
+        from stagegen.extract.zen import Package
+        stem,=[k for k,role in audit['container_roles'].items() if role=='paint']
+        archive=Container(str(folder/(stem+'.utoc')))
+        for key,roles in SEQUENCES.items():
+            pk=Package(archive.read('acr/Content/Levels/'+audit['level']+'/_Generated_/'+key+'.umap'))
+            active=[pk.exports[ref-1].name for ref in actor_slots(pk)[2] if ref]
+            assert not any(name.startswith(('BC_Gantry','BC_Marshal_C_')) for name in active)
+            assert all(any(name.startswith(role+'_') for name in active) for role,_ in roles)
+            if c['no_dressing']:
+                assert not any(name.startswith('BC_Crowd') for name in active)
         if c['review']:
             course={o['placement']['id']:o for o in audit['course_markings']}
             assert sorted(course)==sorted(pid for row in audit['course_cells'] for pid in row['placement_ids'])

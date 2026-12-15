@@ -15,6 +15,44 @@ from stagegen.extract.unversioned import Reader
 
 
 class DressingTests(unittest.TestCase):
+    def test_tape_guides_bends_without_a_crowd_and_retries_the_other_bank(self):
+        from stage_dressing import plan_tape
+        sites = []
+
+        def fit(s, side, spacing):
+            if side < 0 or spacing > 5:
+                return False
+            sites.append((s, side, spacing))
+            return True
+
+        plan_tape(40, 550, lambda s: 32 if abs(s-240) < 5 else 0, 'auto', [], fit)
+        self.assertTrue(any(abs(s-240) < 5 for s, _, _ in sites))
+        self.assertLess(max(np.diff([40, *sorted(s for s, _, _ in sites), 550])), 115)
+        for s, side, spacing in sites:
+            self.assertGreater(s-2*spacing, 40)
+            self.assertLess(s+2*spacing, 550)
+            self.assertEqual(side, 1)
+
+    def test_tape_prioritizes_actual_crowds_and_keeps_one_run_per_site(self):
+        from stage_dressing import plan_tape
+        sites = []
+        groups = [(89, -1, 4), (90, -1, 19), (90, 1, 8)]
+        missed = plan_tape(40, 132, lambda s: 0, 'auto', groups,
+                           lambda s, side, step: sites.append((s, side)) or True)
+        self.assertEqual(sites[:2], [(90, -1), (90, 1)])
+        self.assertEqual(len(sites), 2)
+        self.assertEqual(missed, 0)
+
+    def test_sequence_cleanup_distinguishes_gameplay_from_background_actors(self):
+        from sequence_scenery import scenery
+        names = ['BC_GantryWales_C_1', 'BC_Marshal_C_5', 'BC_MarshalStartEndSequenceDoc_C_1',
+                 'BC_StopMarshalStartSequence_C_1', 'BC_CrowdManagedAmbientSound_C_1',
+                 'BC_CrowdSystemSpawnerBakedActor_C_1', 'StartTrigger1_GEN_VARIABLE_1']
+        pk = SimpleNamespace(exports=[SimpleNamespace(name=n) for n in names])
+        refs = range(1, len(names)+1)
+        self.assertEqual(scenery(pk, refs, fitted=True), {1, 2})
+        self.assertEqual(scenery(pk, refs, fitted=False), {1, 2, 5, 6})
+
     def test_spectators_can_stand_below_the_road_but_must_see_it(self):
         from stage_dressing import spectator_height
         from test_replay_cameras import route
