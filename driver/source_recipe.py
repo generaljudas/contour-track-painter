@@ -1,4 +1,5 @@
-"""Closed, two-document stage inputs. No game archives, binary patches or photo data."""
+"""Two source documents and an approved loading PNG. No game archives or patches."""
+import base64
 import hashlib
 import json
 import os
@@ -8,14 +9,14 @@ import sys
 import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from recipe import BUILD, FORMAT, STAGES, check_header, require
+from recipe import BUILD, FORMAT, PHOTOS, STAGES, check_header, digest, require
 
 # Pin the entire ZIP, including comments, metadata and any bytes outside its entries.
 # The exporter runs without a configured game or engine. See export_source.py.
 SOURCES = {
-    'eb6e5284044c9d41ff1d71ab68298630fc093a496969a89dae16fb59ff772617': ('el-habal', 'hafren'),
-    '61efa03c5ca7dec2d73ed56356c77d42275ce60821eea78a6c25c5cdd54fb28d': ('panuco-forward', 'north-wales'),
-    'cf4d60131f687ec72bee085b687b7dcbcca1d9ead431e58bb4429ce7754f91f6': ('castle-creek', None),
+    'f6c56c3fe63871f4d2159e2b5c780adb7dac8cdc1c87bfd13de329b46b76eac9': ('el-habal', 'hafren'),
+    '86db6b2f5edb234e120561e9695409824daf61a06eb9fb93d34df9f3416efdbd': ('panuco-forward', 'north-wales'),
+    'a7de1f0d3826078f87dec218fb05c849912258af1754104569c72a2b7455037e': ('castle-creek', None),
 }
 
 
@@ -30,12 +31,16 @@ def read(stream):
     slug, showcase = identity(stream)
     key, title, _ = STAGES[slug]
     with ZipFile(stream) as archive:
-        require(archive.namelist() == ['road.json', 'painting.json'])
-        for entry, limit in zip(archive.infolist(), (16, 300), strict=True):
+        require(archive.namelist() == ['road.json', 'painting.json', 'loading.png'])
+        for entry, limit in zip(archive.infolist(), (16, 300, 7), strict=True):
             require(entry.compress_type == ZIP_DEFLATED and 0 < entry.file_size <= limit*1024**2)
         road = archive.read('road.json')
         doc = json.loads(archive.read('painting.json'))
+        png = archive.read('loading.png')
     require(doc['stage'] == key and 'loading_photo' not in doc and not doc['removed'])
+    name, approved = PHOTOS[slug]
+    require(digest(png) == approved, 'Incorrect loading photo for this stage.')
+    doc['loading_photo'] = dict(name=name, png=base64.b64encode(png).decode('ascii'))
     metadata = dict(format='contour-lidar-stage/1', key=key, name=title, mode='full',
                     level='ContourLidar'+key[6:], collaboration_revision=doc['revision'],
                     source={'showcase':showcase} if showcase else {})
@@ -56,9 +61,8 @@ def cook(path, folder, progress):
     return new_stage_cook.build(doc, folder, progress, driver_trial=True)
 
 
-# Trial releases 1 and 2 used private binary differences. Give this edition
-# a distinct priority even on a machine that previously tested those versions.
-VERSION = 3
+# Use a newer overlay priority than the photo-free edition 3.
+VERSION = 4
 
 
 def release_name(name, role):
@@ -81,8 +85,9 @@ def reference(slug):
         for name in names:
             require(name.startswith('pakchunk99-'+prefix+key[6:]) and Path(name).name == name
                     and files[name]['bytes'] > 0 and len(files[name]['sha256']) == 64)
+    row['loading_photo'] = dict(action='set', name=PHOTOS[slug][0])
     row.update(stage=key, level='ContourLidar'+key[6:], title=title, slug=slug,
-               game_build=BUILD, format=FORMAT, version=VERSION, reverse=False, photo=False)
+               game_build=BUILD, format=FORMAT, version=VERSION, reverse=False, photo=True)
     check_header(row)
     return row
 
@@ -96,8 +101,11 @@ def inspect(path):
 
 
 def verify(result, expected):
-    for key in ('stage', 'level', 'game_build', 'revision', 'project_sha256', 'timing_gates_m'):
+    for key in ('stage', 'level', 'game_build', 'revision', 'project_sha256', 'photo_sha256', 'timing_gates_m'):
         require(result[key] == expected[key], 'Unexpected local build result for '+key)
+    photo = 'acr/Content/Stagegen/'+expected['level']+'/T_LoadingPhoto.uasset'
+    require(result['chunks'].get(photo) == expected['texture_sha256'],
+            'The expected loading image was not built. Nothing installed.')
     require(not result['ground_cache_reused'] and not result['omitted_placement_ids'] and
             result['file_hashes'] == {name:f['sha256'] for name, f in expected['files'].items()},
             'The local stage differs from the reviewed build. Nothing installed.')

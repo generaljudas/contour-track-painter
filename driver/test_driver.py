@@ -1,4 +1,5 @@
 """These checks have no dependency on a game, registry or prepared Windows runtime."""
+import base64
 import io
 import json
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -18,7 +19,7 @@ import worker
 
 
 class RecipeTests(unittest.TestCase):
-    def test_source_allowlist_and_no_photo(self):
+    def test_painting_has_no_embedded_photo_or_other_opaque_payload(self):
         placed = dict(asset='/Game/Test', x=0, y=0, scale=1, angle=0, radius=1, id='plant')
         doc = dict(stage='test', format='elatia-painter/1', revision='rev', added=[placed],
                    removed=[], far_away={}, stage_dressing={}, road_texture_width_m=4,
@@ -30,9 +31,10 @@ class RecipeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 export_source.painting(doc | extra, 'test', 1)
 
-    def test_only_two_pinned_json_documents(self):
+    def test_two_pinned_documents_and_exact_stage_image(self):
         key = recipe.STAGES['el-habal'][0]
-        def sample(extra=False, photo=False):
+        frame = b'approved frame'
+        def sample(extra=False, photo=False, png=frame):
             stream = io.BytesIO()
             with ZipFile(stream, 'w', ZIP_DEFLATED) as archive:
                 archive.writestr('road.json', b'{}')
@@ -40,6 +42,8 @@ class RecipeTests(unittest.TestCase):
                 if photo:
                     doc['loading_photo'] = {}
                 archive.writestr('painting.json', json.dumps(doc))
+                if png is not None:
+                    archive.writestr('loading.png', png)
                 if extra:
                     archive.writestr('extra.pak', b'unexpected')
             return stream.getvalue()
@@ -49,11 +53,13 @@ class RecipeTests(unittest.TestCase):
                 source_recipe.read(io.BytesIO(payload))
         def read_pinned(data):
             pinned = {recipe.digest(data):('el-habal', 'hafren')}
-            with patch.dict(source_recipe.SOURCES, pinned):
+            approved = {'el-habal':('test.png', recipe.digest(frame))}
+            with patch.dict(source_recipe.SOURCES, pinned), patch.dict(recipe.PHOTOS, approved):
                 return source_recipe.read(io.BytesIO(data))
         slug, metadata, road, doc = read_pinned(good)
         self.assertEqual((slug, metadata['source'], road), ('el-habal', {'showcase':'hafren'}, b'{}'))
-        for payload in (sample(extra=True), sample(photo=True)):
+        self.assertEqual(doc['loading_photo'], dict(name='test.png', png=base64.b64encode(frame).decode()))
+        for payload in (sample(extra=True), sample(photo=True), sample(png=None), sample(png=b'wrong')):
             with self.assertRaises(ValueError):
                 read_pinned(payload)
 
@@ -61,18 +67,22 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(set(recipe.STAGES), {s for s, _ in source_recipe.SOURCES.values()})
         for slug in recipe.STAGES:
             row = source_recipe.reference(slug)
-            self.assertFalse(row['photo'])
+            self.assertTrue(row['photo'])
+            self.assertEqual(row['loading_photo'], dict(action='set', name=recipe.PHOTOS[slug][0]))
+            texture = 'acr/Content/Stagegen/'+row['level']+'/T_LoadingPhoto.uasset'
             result = dict(row, ground_cache_reused=False, omitted_placement_ids=[],
+                          chunks={texture:row['texture_sha256']},
                           file_hashes={n:f['sha256'] for n, f in row['files'].items()})
             source_recipe.verify(result, row)
             for changed in (dict(file_hashes={}), dict(omitted_placement_ids=['tree']),
+                            dict(chunks={}), dict(chunks={texture:'other'}), dict(photo_sha256='other'),
                             dict(ground_cache_reused=True), dict(game_build='0')):
                 with self.assertRaises(ValueError):
                     source_recipe.verify(result | changed, row)
             for name, f in row['files'].items():
                 target = source_recipe.release_name(name, f['role'])
                 if f['role'] == 'paint':
-                    self.assertIn('_84_P.', target)
+                    self.assertIn('_85_P.', target)
                 else:
                     self.assertEqual(name, target)
 

@@ -85,7 +85,10 @@ def main():
         assert len(variants.rows) == 60+len(ids)
         for table in (levels, tracks):
             assert {n for n,_ in table.rows if n.startswith('Contour')} == worlds
-        assert not {n for n,_ in photos.rows if n.startswith('Contour')}
+        assert {n for n,_ in photos.rows if n.startswith('Contour')} == worlds
+        for level in worlds:
+            path = loading_screens.stage_texture(level)
+            assert photos.row(level)[18:26] == photos.fname(path)
         assert {n for n,_ in variants.rows if n.startswith('Contour')} == {k+'FullForward' for k in worlds}
         assert {n for n in locations.handles(locations.row('Wales'),'Tracks') if n.startswith('Contour')} == worlds
         assert {k for k,r in sm.registry()['stages'].items() if r['state']=='installed'} == ids

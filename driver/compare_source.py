@@ -22,27 +22,36 @@ def compare(path, original, rebuilt):
         require(before[key] == after[key], 'Changed '+key)
     require(after['ground_cache_reused'] is False and not after['omitted_placement_ids'])
     photo = 'acr/Content/Stagegen/'+after['level']+'/T_LoadingPhoto.uasset'
+    texture_hash = after['chunks'][photo]
+    if showcase:
+        require(before['project_sha256'] == after['project_sha256'] and
+                before['photo_sha256'] == after['photo_sha256'])
     matched, files = 0, {}
     for role in ('world', 'paint'):
         stem, = [s for s,r in before['container_roles'].items() if role == r]
         require(Path(stem).name == stem and after['container_roles'][stem] == role)
         expected = before['container_chunks'][stem].copy()
-        if showcase and role == 'paint':
-            expected.pop(photo)
-        require(photo not in expected and expected == after['container_chunks'][stem],
-                'A native package changed in '+role)
+        actual = after['container_chunks'][stem].copy()
+        if role == 'paint':
+            require(actual[photo] == texture_hash)
+            if not showcase:
+                # The original Castle Creek snapshot predates the supplied loading photo.
+                require(photo not in expected)
+                actual.pop(photo)
+        require(expected == actual, 'A native package changed in '+role)
         matched += len(expected)
         for ext in ('.pak', '.utoc', '.ucas'):
             name = stem+ext
             with (rebuilt/name).open('rb') as f:
                 result = hashlib.file_digest(f, 'sha256').hexdigest()
             require(after['file_hashes'][name] == result)
-            if not showcase or role == 'world' or ext == '.pak':
+            if showcase or role == 'world' or ext == '.pak':
                 require(before['file_hashes'][name] == result, 'Unexpected change in '+name)
             files[name] = dict(bytes=(rebuilt/name).stat().st_size, sha256=result, role=role)
     require(set(after['files']) == files.keys())
-    print(slug, matched, 'matching packages,', int(bool(showcase)), 'excluded photo(s)', flush=True)
+    print(slug, matched, 'matching packages,', int(not showcase), 'added photo(s)', flush=True)
     return dict(revision=after['revision'], project_sha256=after['project_sha256'],
+                photo_sha256=after['photo_sha256'], texture_sha256=texture_hash,
                 timing_gates_m=after['timing_gates_m'], files=files)
 
 

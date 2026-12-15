@@ -1,16 +1,16 @@
 # ACR stage installer · private Windows trial
 
-One Windows executable contains one Forward stage recipe and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
+Each private edition 4 download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
 
 **Keep the trials private.** See the [recipe audit and release questions](AUDIT.md), [notice](NOTICE.md) and [component terms](../docs/licensing.md). Earlier binary differences and their installers must stay private too.
 
-| Stage | Forward | Recipe | Windows EXE | Six local files | Local rebuild |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| El Habal – La Noria | 6.00 km | 37.2 MB | 144.1 MB | 2.41 GB | 6 min 11 s |
-| Pánuco – Copala | 13.35 km | 70.8 MB | 178.1 MB | 2.14 GB | 9 min 25 s |
-| Castle Creek, Arizona | 6.36 km | 30.8 MB | 137.6 MB | 2.01 GB | 4 min 55 s |
+| Stage | Forward | Recipe | Windows EXE | Six local files |
+| --- | ---: | ---: | ---: | ---: |
+| El Habal – La Noria | 6.00 km | 39.5 MB | 146.4 MB | 2.47 GB |
+| Pánuco – Copala | 13.35 km | 73.1 MB | 180.4 MB | 2.21 GB |
+| Castle Creek, Arizona | 6.36 km | 32.9 MB | 139.7 MB | 2.08 GB |
 
-Sizes are decimal. Rebuild times include reading the two JSON documents and writing the local audit on one PC while other builds ran. Verification, copying, menu work, caching and backups take additional time and space. These figures describe the lab run. The trials have no custom loading photographs.
+Sizes are decimal. Allow several minutes for local reconstruction. The preceding photo-free trials took about five to ten minutes on one lab PC while other builds ran. Verification, copying, menu work, caching and backups take additional time and space.
 
 ## Driver experience
 
@@ -26,23 +26,24 @@ Open the same download to **Verify and repair** or **Uninstall**. A newer editio
 
 ## Maintainer workflow
 
-Use the public checkout and the verified [Windows beta.6](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.6) extraction. Use private output folders outside Git and a disposable profile. Each source pair consists of the track's `road.json` and the frozen `project.trackpaint.json`. The exporter and packager need no access to the game. The packager verifies the base manifest and uses the Windows x64 .NET Framework compiler. Each stage gets a separate kit and output directory.
+Use the public checkout and the verified [Windows beta.6](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.6) extraction. Use private output folders outside Git and a disposable profile. Each source pair consists of the track's `road.json` and the frozen `project.trackpaint.json`. The exporter uses the approved saved photographs for El Habal and Pánuco. Supply the separate Castle Creek PNG as `$castlePhoto`. The exporter and packager need no access to the game. Each recipe includes exactly one checked 1920 × 1080 PNG. The packager verifies the base manifest and uses the Windows x64 .NET Framework compiler. Each stage gets a separate kit and output directory.
 
 ```powershell
 $python = Join-Path $base 'runtime/python/python.exe'
 & $python -I -B driver/export_source.py el-habal $habalRoad $habalDraft "$out/el-habal.source"
 & $python -I -B driver/export_source.py panuco-forward $panucoRoad $panucoDraft "$out/panuco-forward.source"
-& $python -I -B driver/export_source.py castle-creek $castleRoad $castleDraft "$out/castle-creek.source"
+& $python -I -B driver/export_source.py castle-creek $castleRoad $castleDraft "$out/castle-creek.source" --photo $castlePhoto
 & $python -I -B driver/package_trial.py $base "$out/trial" "$out/el-habal.source" "$out/panuco-forward.source" "$out/castle-creek.source"
 ```
 
 Use `--verify` on each EXE to unpack and check embedded resources without starting the install worker. To reproduce the package comparison, extract the corresponding `kit.zip` to an empty directory. Use its Python, set `LOCALAPPDATA` to a disposable profile and `CONTOUR_GAME_ROOT` to the supported read-only game source. Give the comparison tool the archive, original approved build directory, new private rebuild directory and new report path.
 
 ```powershell
+& "$kit/runtime/python/python.exe" -I -B driver/verify_photos.py "$out/el-habal.source" "$out/panuco-forward.source" "$out/castle-creek.source"
 & "$kit/runtime/python/python.exe" -I -B driver/compare_source.py "$out/el-habal.source" $habalBuild "$out/check-habal" "$out/habal.json" --cook
 ```
 
-Compare the resulting JSON with the matching [checksums](checksums) as parsed objects. These files contain only hashes, sizes, identifiers, timing and roles. Any new edition requires a fresh provenance review, input and output pins, a new version and a separate install trial. Keep all archives, stage data, game files, private output and Windows binaries outside the repository.
+The photo check verifies every visible pixel against its recipe and all three menu entries in a temporary directory. Compare the rebuild JSON with the matching [checksums](checksums) as parsed objects. These files contain only hashes, sizes, identifiers, timing and roles. Any new edition requires a fresh provenance review, input and output pins, a new version and a separate install trial. Keep all archives, stage data, game files, private output and Windows binaries outside the repository.
 
 ## Tests
 
