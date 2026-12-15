@@ -11,6 +11,7 @@ app/native-tools/
 *.dll
 *.zip
 *.recipe
+*.source
 *.whl
 *.wasm
 *.pak

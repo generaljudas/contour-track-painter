@@ -313,9 +313,8 @@ def _verify_dressing(main, rows):
             raise ValueError('A stage dressing cell is missing from the Forward layer.')
 
 
-def build(doc, directory, progress, *, omit_unplaceable=False):
+def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=False):
     """Cook one frozen imported-stage draft locally; return an install audit."""
-    import course_markings
     from placement_workers import export_for_cook
     from ground_contact import apply_ground_contact
 
@@ -364,8 +363,12 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
     chunk_suffix, shaders = _shader_maps(fs, SOURCE)
     phase = time.perf_counter()
     placed = [p for p in doc['added'] if p['id'] in selected_ids]
-    course = ([] if window or original_test else
-              course_markings.plan(track, saved['native_world']['sector_stations_m'], placed))
+    # The pinned beta.6 writer already supplied the official event fixtures.
+    legacy = driver_trial and writers()['dressing'] == 6
+    course = []
+    if not (legacy or window or original_test):
+        import course_markings
+        course = course_markings.plan(track, saved['native_world']['sector_stations_m'], placed)
     records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress)
     # Generated fixtures have their own inventory. Painted IDs still cover
     # exactly the saved draft and incremental edits can retain these cells.
@@ -379,7 +382,6 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
     outputs = [(path, raw, shaders, chunk_suffix) for path, raw in cells]
     shots = dressing = visibility = None
     streams = list(course_records)
-    from sequence_scenery import SEQUENCES, strip_donor_scenery, verify_sequence
     prefix = main_path[:-5]+'/_Generated_/'
     fitted = set()
     if doc.get('stage_dressing') is not None:
@@ -400,7 +402,10 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
         timings['stage_dressing_and_camera_plan'] = round(time.perf_counter()-phase, 2)
     # The sequence cells stream even with spectators off or no room for a
     # timing crowd. The locked practice showcase keeps its approved sequence.
-    cleanup = [] if original_test else sorted(SEQUENCES.keys() - fitted)
+    cleanup = []
+    if not (legacy or original_test):
+        from sequence_scenery import SEQUENCES, strip_donor_scenery
+        cleanup = sorted(SEQUENCES.keys() - fitted)
     for key in cleanup:
         path = prefix + key + '.umap'
         template = Package(base.read(path))
@@ -467,8 +472,10 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
         template, index = fs.index[TEMPLATE]
         outputs.append((texture_file(name), raw, [], template.chunk_ids[index][8:]))
 
-    from build_modes import next_stem
-    stem = next_stem(track.key)
+    from build_modes import next_stem, prefix as paint_prefix
+    # Fixed internal container identity for byte verification in a fresh driver
+    # workspace. The driver assigns the external release priority separately.
+    stem = paint_prefix(track.key)+'_82_P' if driver_trial else next_stem(track.key)
     cid, entries, chunks, hashes = name_hash(stem), {}, [], {}
     for path, raw, maps, suffix in outputs:
         package = Package(raw)
@@ -516,8 +523,10 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
     if set(archive.files) != set(hashes) or any(_digest(archive.read(path)) != sha for path, sha in hashes.items()):
         raise ValueError('Native painting archive binary readback failed.')
     _copy_base(cache, saved, directory)
-    for key in (*fitted, *cleanup):
-        verify_sequence(Package(archive.read(prefix + key + '.umap')), key, key in fitted)
+    if not legacy:
+        from sequence_scenery import verify_sequence
+        for key in (*fitted, *cleanup):
+            verify_sequence(Package(archive.read(prefix + key + '.umap')), key, key in fitted)
     files = sorted(saved['file_hashes']) + [stem+ext for ext in EXTENSIONS]
     file_hashes = {**saved['file_hashes'], **{stem+ext: _filehash(directory/(stem+ext)) for ext in EXTENSIONS}}
     timings['package_and_verify'] = round(time.perf_counter()-phase, 2)

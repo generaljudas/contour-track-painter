@@ -222,7 +222,8 @@ internal sealed class Setup : Form {
             string state = (string)row["state"];
             if (state == "error") throw new InvalidDataException((string)row["message"]);
             if (state == "progress") {
-                heading.Text = (string)row["message"];
+                heading.Text = "Preparing your stage…";
+                detail.Text = (string)row["message"];
                 continue;
             }
             Idle();
@@ -236,7 +237,7 @@ internal sealed class Setup : Form {
                                selected == "recover" ? "An interrupted change needs recovery" :
                                selected == "update" ? "An update is available" : "Manage this stage";
                 message.Text = String.Format("{0:0.00} km   ·   Forward   ·   Release {1}   ·   {2:0.00} GB installed\r\n\r\n"+
-                    "Keep ACR closed while we check your stage files. You’ll see a summary before anything is installed or removed.", row["km"], row["version"],
+                    "Keep ACR closed. Building the stage from your game files can take several minutes. You’ll review changes before installation.", row["km"], row["version"],
                     Convert.ToDouble(row["size"])/1e9);
                 detail.Text = "ACR build 26756580\r\n"+location+"\r\n\r\n"+
                     "Installation adds a maintenance entry in Windows Installed apps. "+

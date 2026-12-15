@@ -7,10 +7,10 @@ import shutil
 import sys
 import uuid
 from pathlib import Path
-from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import recipe
+import source_recipe
 from recipe import require
 from maintenance import InstalledApps
 
@@ -91,8 +91,7 @@ class Driver:
         self.kit, self.home, self.apps, self.progress = kit, home, apps, progress
         require(home == home.resolve() and kit == kit.resolve(), 'A driver folder is redirected.')
         self.path = kit/'stage.recipe'
-        with ZipFile(self.path) as archive:
-            self.row = recipe.inspect(archive)
+        self.row = source_recipe.inspect(self.path)
         self.stage = self.row['stage']
         import project
         import stage_management as sm
@@ -193,12 +192,15 @@ class Driver:
         size = sum(files[n]['bytes'] for n in missing) if missing is not None else self.record['bytes']
         backup = old['bytes'] if action == 'update' else 0
         cache = sum((self.kit/name).stat().st_size for name in self.components)
-        check_space([(self.home, size+backup+cache), (self.mods, size)])
+        # The local cook stages a full world cache alongside the six output files,
+        # even when only one damaged file will eventually be restored.
+        staging = 2*self.record['bytes'] if missing != [] else 0
+        check_space([(self.home, staging+backup+cache), (self.mods, size)])
         self.progress('Assembling the stage from your game files…')
         self.folder = self.home/'builds'/uuid.uuid4().hex
         require(self.folder.resolve() == self.folder)
         self.folder.mkdir(parents=True)
-        recipe.reconstruct(self.path, self.folder, self.game, missing)
+        source_recipe.reconstruct(self.path, self.folder, self.game, self.row, self.progress, missing)
         self.progress('Checking the stage and Free Practice menu…')
         if action == 'repair':
             self.review = dict(action=action, id=fingerprint([old, missing]), old=old,

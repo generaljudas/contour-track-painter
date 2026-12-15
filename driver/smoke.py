@@ -1,4 +1,5 @@
 """Run with the extracted trial's isolated Python and a disposable Steam fixture."""
+import importlib.util
 import os
 from pathlib import Path
 import sys
@@ -37,12 +38,20 @@ def main():
 
     def driver(slug):
         kit = root/'kits'/slug
+        assert kit.resolve() == kit and root in kit.parents
+        # The production process starts from a different kit for each stage.
+        # Load the matching trial checksum table and child interpreter here too.
+        spec = importlib.util.spec_from_file_location('source_recipe', kit/'source_recipe.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        worker.source_recipe = module
         return worker.Driver(kit, home, game, apps, report)
 
     def run(slug, action):
         instance = driver(slug)
         report((slug, instance.status(), action))
-        review = instance.prepare(action)
+        with patch.object(sys, 'executable', str(instance.kit/'runtime/python/python.exe')):
+            review = instance.prepare(action)
         report((review['id'], len(review['files'])))
         try:
             instance.apply('wrong-approval')
@@ -76,7 +85,7 @@ def main():
         assert len(variants.rows) == 60+len(ids)
         for table in (levels, tracks):
             assert {n for n,_ in table.rows if n.startswith('Contour')} == worlds
-        assert {n for n,_ in photos.rows if n.startswith('Contour')} == worlds-{'ContourLidarb757e67b50c8'}
+        assert not {n for n,_ in photos.rows if n.startswith('Contour')}
         assert {n for n,_ in variants.rows if n.startswith('Contour')} == {k+'FullForward' for k in worlds}
         assert {n for n in locations.handles(locations.row('Wales'),'Tracks') if n.startswith('Contour')} == worlds
         assert {k for k,r in sm.registry()['stages'].items() if r['state']=='installed'} == ids

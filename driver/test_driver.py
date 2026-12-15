@@ -1,5 +1,7 @@
 """These checks have no dependency on a game, registry or prepared Windows runtime."""
 import io
+import json
+from zipfile import ZipFile, ZIP_DEFLATED
 from pathlib import Path
 import sys
 import tempfile
@@ -8,31 +10,71 @@ import unittest
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import export_source
+import source_recipe
 import maintenance
 import recipe
 import worker
 
 
 class RecipeTests(unittest.TestCase):
-    def decode(self, stream, expected=b'ABCD', stock=b'BCDE'):
-        out = io.BytesIO()
-        templates = SimpleNamespace(get=lambda i: stock, hashes={'1':recipe.digest(stock)})
-        record = dict(bytes=len(expected), sha256=recipe.digest(expected))
-        recipe.assemble(io.BytesIO(stream), out, record, templates, {'1':recipe.digest(b'BCDE')})
-        self.assertEqual(out.getvalue(), expected)
+    def test_source_allowlist_and_no_photo(self):
+        placed = dict(asset='/Game/Test', x=0, y=0, scale=1, angle=0, radius=1, id='plant')
+        doc = dict(stage='test', format='elatia-painter/1', revision='rev', added=[placed],
+                   removed=[], far_away={}, stage_dressing={}, road_texture_width_m=4,
+                   loading_photo=dict(name='file', png='private'))
+        result = export_source.painting(doc, 'test', 1)
+        self.assertNotIn('loading_photo', result)
+        self.assertEqual(result['added'], [placed])
+        for extra in ({'binary': 'x'}, {'added':[placed | {'opaque': True}]}, {'removed':['a']}):
+            with self.assertRaises(ValueError):
+                export_source.painting(doc | extra, 'test', 1)
 
-    def test_structured_reconstruction(self):
-        op = recipe.OP.pack
-        self.decode(op(0, 0, 1)+b'A'+op(1, 0, 3))
+    def test_only_two_pinned_json_documents(self):
+        key = recipe.STAGES['el-habal'][0]
+        def sample(extra=False, photo=False):
+            stream = io.BytesIO()
+            with ZipFile(stream, 'w', ZIP_DEFLATED) as archive:
+                archive.writestr('road.json', b'{}')
+                doc = dict(stage=key, revision='a'*64, removed=[])
+                if photo:
+                    doc['loading_photo'] = {}
+                archive.writestr('painting.json', json.dumps(doc))
+                if extra:
+                    archive.writestr('extra.pak', b'unexpected')
+            return stream.getvalue()
+        good = sample()
+        for payload in (good, good+b'trailing data', sample(extra=True), sample(photo=True)):
+            with self.assertRaises(ValueError):
+                source_recipe.read(io.BytesIO(payload))
+        def read_pinned(data):
+            pinned = {recipe.digest(data):('el-habal', 'hafren')}
+            with patch.dict(source_recipe.SOURCES, pinned):
+                return source_recipe.read(io.BytesIO(data))
+        slug, metadata, road, doc = read_pinned(good)
+        self.assertEqual((slug, metadata['source'], road), ('el-habal', {'showcase':'hafren'}, b'{}'))
+        for payload in (sample(extra=True), sample(photo=True)):
+            with self.assertRaises(ValueError):
+                read_pinned(payload)
 
-    def test_bounds_hashes_and_truncation(self):
-        op = recipe.OP.pack
-        for stream in (op(0, 0, 5)+b'abcde', op(0, 0, 4)+b'abc', op(1, 2, 3),
-                       op(0, 0, 4)+b'ABCD'+b'!', op(0, 0, 0), op(0, 0, 4)+b'ACCD'):
-            with self.subTest(data=stream), self.assertRaises(ValueError):
-                self.decode(stream)
-        with self.assertRaises(ValueError):
-            self.decode(op(0, 0, 1)+b'A'+op(1, 0, 3), stock=b'BCDX')
+    def test_pinned_files_and_mismatch(self):
+        self.assertEqual(set(recipe.STAGES), {s for s, _ in source_recipe.SOURCES.values()})
+        for slug in recipe.STAGES:
+            row = source_recipe.reference(slug)
+            self.assertFalse(row['photo'])
+            result = dict(row, ground_cache_reused=False, omitted_placement_ids=[],
+                          file_hashes={n:f['sha256'] for n, f in row['files'].items()})
+            source_recipe.verify(result, row)
+            for changed in (dict(file_hashes={}), dict(omitted_placement_ids=['tree']),
+                            dict(ground_cache_reused=True), dict(game_build='0')):
+                with self.assertRaises(ValueError):
+                    source_recipe.verify(result | changed, row)
+            for name, f in row['files'].items():
+                target = source_recipe.release_name(name, f['role'])
+                if f['role'] == 'paint':
+                    self.assertIn('_84_P.', target)
+                else:
+                    self.assertEqual(name, target)
 
     def test_only_the_requested_forward_stages(self):
         self.assertEqual(set(recipe.STAGES), {'el-habal','panuco-forward','castle-creek'})
