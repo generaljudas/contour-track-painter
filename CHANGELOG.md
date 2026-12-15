@@ -1,5 +1,13 @@
 # Changes
 
+## Unreleased
+
+- Import compatible LiDAR ground tiles or eligible classified LAS/LAZ clouds. Mark the road or use a GPX guide, then fit, trim, reverse and scale it before painting. The elevation profile shows steep sections and offers local smoothing where it finds a repairable dip.
+- Compare eight Desert Dunes skylines from Driver view while retaining the surveyed road and collision.
+- Build course markings from the route's timing stations. Standard full routes get start and finish gantries where they fit, with paired boards as a fallback. The build clears unused donor scene actors while preserving gameplay sequences.
+- Fit crowd groups to usable banks and calculate rally tape from the road, spectator locations and exposed downhill edges. Check the final layout against the replay views.
+- Verified the guided preview on Castle Creek, Arizona, from compatible survey and GPX to a 6.36 km stage driven and accepted by a tester. The tested style is desert and Greece-style gravel. Pavement, forests and further environments remain future work.
+
 ## 0.3.0-beta.6
 
 - Drafts now reads saved summaries without loading the terrain and scenery for every route. Expand **Deleted drafts for current route** to load recovery copies separately. Existing drafts work without conversion.

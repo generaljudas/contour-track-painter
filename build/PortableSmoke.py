@@ -19,9 +19,17 @@ import project
 c=json.loads(Path(sys.argv[1]).read_bytes())
 raster=TerrainRaster(c['raster']);sample=json.loads(Path(c['sample']).read_bytes())
 points=np.asarray(sample['center'])[:,:2]+np.asarray(sample['source']['source_origin_xy'])
-points=points[list(range(0,len(points),max(1,len(points)//20)))+([len(points)-1] if len(points)>1 else [])]
-route=raster.pixels(points).tolist()
-result=api('stage.create',dict(path=c['raster'],name='Portable team smoke test',route_pixels=route,mode='full',width_m=6,lidar_confirmed=True))
+if c['review']:
+    survey=api('survey.open',dict(paths=[c['raster']]))
+    args=dict(token=survey['token'])
+    line=raster.pixels(points).tolist()
+    road=api('survey.fit',dict(args,route_pixels=line,lidar_confirmed=True))
+    result=api('survey.create',dict(args,name='Reviewed survey',version=road['version'],scale=1.15,
+               first=1,last=len(road['line'])-2,repairs=[item['index'] for item in road['repairs']]))
+else:
+    points=points[list(range(0,len(points),max(1,len(points)//20)))+([len(points)-1] if len(points)>1 else [])]
+    route=raster.pixels(points).tolist()
+    result=api('stage.create',dict(path=c['raster'],name='Portable team smoke test',route_pixels=route,mode='full',width_m=6,lidar_confirmed=True))
 key=result['stage'];state=api('project.get',dict(stage=key));shared=api('collaboration.export',dict(project=state['project'],author='Coordinator'))
 t=project.track(key);i=len(t.points)//2;p=t.points[i,:2]+np.asarray(t.road['road_right'])[i,:2]*10
 placement=dict(id='team-tree',asset='/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03',x=float(p[0]),y=float(p[1]),angle=0,scale=1,radius=2)
@@ -75,7 +83,15 @@ assert snapshot['far_away']=={'preset':'elatia_360'}
 assert snapshot['stage_dressing']=={'density':'auto','tape':True,'officials':True}
 if c['no_dressing']:
     snapshot['stage_dressing']=None
-if c.get('continuous_ground'):
+if c['review']:
+    snapshot['far_away']['variation']=3
+    if c['fill']:
+        from greece_soft_fill import generate
+        fill=generate(project.track(snapshot['stage']),progress=lambda m: print(m,flush=True))
+        assert fill['stats']['survey_scale']==1.15 and fill['placements']
+        snapshot['added']=fill['placements']
+        print('Greece Style Fill:',len(snapshot['added']),flush=True)
+elif c.get('continuous_ground'):
     snapshot['far_away']={'preset':'continuous_dunes'}
 elif c.get('no_background'):
     snapshot['far_away']=None
@@ -122,6 +138,31 @@ with patch.object(project,'game',return_value=g):
         assert cameras['spline_length_m'] >= audit['timing_gates_m'][-1]
         ground=audit['ground_style']
         dressing=audit['stage_dressing']
+        # Count actors eligible to spawn, not the dormant exports kept for
+        # stable references. This includes the no-crowds painting path.
+        from sequence_scenery import SEQUENCES, actor_slots
+        from stagegen.extract.iostore import Container
+        from stagegen.extract.zen import Package
+        stem,=[k for k,role in audit['container_roles'].items() if role=='paint']
+        archive=Container(str(folder/(stem+'.utoc')))
+        for key,roles in SEQUENCES.items():
+            pk=Package(archive.read('acr/Content/Levels/'+audit['level']+'/_Generated_/'+key+'.umap'))
+            active=[pk.exports[ref-1].name for ref in actor_slots(pk)[2] if ref]
+            assert not any(name.startswith(('BC_Gantry','BC_Marshal_C_')) for name in active)
+            assert all(any(name.startswith(role+'_') for name in active) for role,_ in roles)
+            if c['no_dressing']:
+                assert not any(name.startswith('BC_Crowd') for name in active)
+        if c['review']:
+            course={o['placement']['id']:o for o in audit['course_markings']}
+            assert sorted(course)==sorted(pid for row in audit['course_cells'] for pid in row['placement_ids'])
+            timing=audit['timing_gates_m']
+            for label,station in (('start',timing[0]),('flying-finish',timing[-1])):
+                key='course-'+label
+                if key+'-gantry' in course:
+                    gate=course[key+'-gantry']
+                    assert gate['station_m']==station and gate['clearance_m']>=3.
+                else:
+                    assert {key+'-left',key+'-right'}<=course.keys()
         if c['no_dressing']:
             assert dressing is None
         else:
@@ -141,6 +182,8 @@ with patch.object(project,'game',return_value=g):
         else:
             assert ground['style']=='continuous-dirt-v1'
             assert audit['horizon']['preset']=='elatia_360'
+            if c['review']:
+                assert audit['horizon']['variation']==3
             assert audit['horizon']['material']==ground['material']
             assert audit['horizon']['open_survey_edges']==0
             assert audit['horizon']['foreground_sections_sha256'][0]==ground['road_section_sha256']
@@ -215,12 +258,18 @@ def main():
     parser.add_argument('--updates', action='store_true', help='Exercise incremental deletion, photo replacement, removal and rollback on the short route.')
     parser.add_argument('--cook',action='store_true')
     parser.add_argument('--no-dressing',action='store_true',help='Check a full build with stage dressing disabled.')
+    parser.add_argument('--fill',action='store_true',help='Replace the two fixture placements with Greece Style Fill on the reviewed route.')
+    parser.add_argument('--review',action='store_true',help='Fit, trim and scale the sample guide, then cook dune view 4.')
     parser.add_argument('--starter',help='Cook a full prepared road after the collaboration fixture.')
     background=parser.add_mutually_exclusive_group()
     background.add_argument('--continuous-ground',action='store_true',help='Check the saved experimental dune ID.')
     background.add_argument('--no-background',action='store_true',help='Check a route with the surround disabled.')
     parser.add_argument('--linked-mods', action='store_true', help='Cook and test installation through a fixture junction.')
     args=parser.parse_args()
+    if args.fill and (not args.review or args.updates):
+        parser.error('Use --fill with --review and without --updates.')
+    if args.review and (args.starter or args.no_background or args.continuous_ground):
+        parser.error('Use --review with the imported route and its own skyline.')
     if args.updates and args.starter:
         parser.error('Use the two-author fixture for incremental updates.')
     package = args.package.resolve()
@@ -246,9 +295,9 @@ def main():
     config=work/'inputs.json';config.write_text(json.dumps(dict(work=str(work),raster=str(args.raster.resolve()),
                                                               sample=str(args.sample.resolve()),linked_mods=args.linked_mods,
                                                               continuous_ground=args.continuous_ground,no_background=args.no_background,
-                                                              no_dressing=args.no_dressing,starter=args.starter,updates=args.updates)))
+                                                              no_dressing=args.no_dressing,starter=args.starter,updates=args.updates,review=args.review,fill=args.fill)))
     run(CREATE,work/'creator-a');run(CONTRIBUTE,work/'creator-b');run(COMBINE,work/'creator-a')
-    if args.cook or args.updates or args.linked_mods or args.continuous_ground or args.no_background or args.no_dressing or args.starter:
+    if args.review or args.cook or args.updates or args.linked_mods or args.continuous_ground or args.no_background or args.no_dressing or args.starter:
         run(COOK,work/'creator-a')
     print('Portable smoke completed without developer environments or real game writes.',flush=True)
 

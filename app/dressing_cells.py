@@ -17,7 +17,9 @@ from scipy.spatial.transform import Rotation
 from dressing_native import BUILD, ESCAPE, SPAWN, Decode, replace_unique, require, world_pose
 from native import import_path
 from scene import Ground
-from stage_dressing import SEED, VERSION, banks as viewing_banks, reactions, survey_frame, validate
+from sequence_scenery import strip_donor_scenery
+from stage_dressing import SEED, VERSION, banks as viewing_banks, obstacles, reactions, spectator_height, survey_frame, validate
+from tape_planner import bank_profile, plan_tape
 from stagegen.build.rename import rename_package
 from stagegen.build.wp_dup import copy_cell_package, new_cell_id
 from stagegen.build.zen_write import rewrite_package
@@ -28,8 +30,20 @@ class NoSpace(Exception):
     """The complete group cannot stand together in this part of the survey."""
 
 
-def generate(track, world, info, options, obs, progress, *, layout=None, shots=()):
-    from replay_clearance import runner_blocks_view
+def clearance_index(obs):
+    avoid = cKDTree(obs[:, :2])
+
+    def clearance(v):
+        if not len(obs):
+            return np.full(np.shape(v)[:-1], np.inf)
+        dist, idx = avoid.query(v, k=list(range(1, min(10, len(obs))+1)))
+        return (dist - obs[idx, 2]).min(axis=-1)
+
+    return clearance
+
+
+def generate(track, world, info, options, props, progress, *, layout=None, shots=(), views=()):
+    from replay_clearance import blocks_dressing_view, runner_blocks_view
     validate(options)
     require(info['build'] == BUILD and info['level'] == track.level, 'game or world version')
     lvl = track.level
@@ -45,7 +59,7 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
     half = np.asarray(road['widths']) * .5
     require(half.shape == stations.shape and np.all(half > 0), 'road widths')
     rng = np.random.default_rng(SEED)
-    avoid = cKDTree(obs[:, :2])
+    clearance = clearance_index(np.vstack((props, obstacles([], shots))))
     route = cKDTree(points[:, :2])
     cells = {}
     skipped = Counter()
@@ -72,12 +86,6 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
         if hit is None:
             raise NoSpace
         return origin + np.r_[v, hit[0]]
-
-    def clearance(v):
-        if not len(obs):
-            return np.full(np.shape(v)[:-1], np.inf)
-        dist, idx = avoid.query(v, k=list(range(1, min(10, len(obs))+1)))
-        return (dist - obs[idx, 2]).min(axis=-1)
 
     def wrap(y):
         return (y + 180) % 360 - 180
@@ -150,6 +158,7 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
     volumes, ribbons = [], []
     runs = []
     poles = []
+    viewing_groups = []
     signposts = []
     sound_count = 0
     guids = set()
@@ -174,6 +183,7 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
                 for i, e in enumerate(p.exports)
                 if i not in payload
             ), 'sequence actor changed')
+            raw = strip_donor_scenery(new, src, fitted=True)
         else:
             raw = copy_cell_package(raw, "/Game/Levels/" + lvl, src, cid)
 
@@ -235,9 +245,6 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
         distances, segment = route.query(v)
         valid = ((ss > 1) & (ss < length-1) & (gap > 0) & (prior > 1.)
                  & (distances > np.maximum(near-.6, half[segment]+1.25)))
-        for at, sg, pole_depth in poles:
-            if sg == side:
-                valid &= (abs(ss - at) > 11.6) | (abs(xx) > pole_depth + 1.0)
         for ev in runs:
             if ev["side"] == side:
                 valid &= abs(ss - ev["s"]) > 6
@@ -251,14 +258,14 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
         for i in np.argsort(score):
             if not valid[i]:
                 continue
-            hit = banks.sample(*v[i])
-            if hit is None or hit[1] > 0.46:
+            if any(np.linalg.norm(v[i] + origin[:2] - other[2][:2]) < .97 for other in found):
                 continue
-            if abs(hit[0] - pos(ss[i])[2]) > 2.45:
+            height = spectator_height(track, v[i])
+            if height is None:
                 continue
-            z = np.r_[v[i], hit[0]] + origin
-            if any(np.linalg.norm(z[:2] - other[2][:2]) < 0.97 for other in found):
+            if blocks_dressing_view(views, ss[i], [[*v[i], height, .8, 2.48]]):
                 continue
+            z = np.r_[v[i], height] + origin
             yaw = wrap(angle(ss[i]) - side * 90 - side * float(rng.uniform(-6, 25)))
             found.append((ss[i], xx[i], z, yaw))
             if len(found) == n:
@@ -455,15 +462,7 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
             coords.extend(runner(p, d, e, payload, ver, s + j * 3.2, x, lead + j * 2))
         if escape(p):
             s = s + 21
-        if override:
-            # The start and finish marshals are already tied to gameplay.
-            # Include the original body transforms without moving those actors.
-            for i, e in enumerate(p.exports):
-                if e.name.startswith('BC_Marshal_C_'):
-                    mesh, = [j for j in p.exports if j.outer == i and j.name == 'BodySkeletalMesh']
-                    pose = d.read(mesh, 'CrowdSkeletalMeshComponent')
-                    volumes.append([*(np.asarray(pose['RelativeLocation'])/100-origin), .5, 2.1])
-        else:
+        if not override:
             marshals = [e for e in p.exports if e.name.startswith("BC_Marshal_C_")]
             if marshals:
                 places = ([(None, None, origin + xyz_yaw[:3], xyz_yaw[3]) for xyz_yaw in officials]
@@ -538,37 +537,60 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
                 coords.extend(t[2] for t in targets)
                 pairs.append((e, targets))
             audio(p, d, pairs, payload, ver)
+            if not layout and options['tape']:
+                middle = np.median([o[0] for _, group in pairs for o in group])
+                viewing_groups.append((float(middle), int(np.sign(pairs[0][1][0][1])), sum(count)))
         emit(src, p, payload, coords, ver, override)
 
-    def line(s, side, authored=None):
+    def line(s, side, authored=None, *, spacing=5.23):
         # Retain the native five-pole attachment chain and rebuild all four sagging ribbons in pole space.
-        ss = s + np.arange(-2, 3) * 5.23
+        ss = s + np.arange(-2, 3) * spacing
         nonlocal tape_metres
         if min(ss) < 1 or max(ss) > length-1:
             return False
-        for offset in ((authored,) if authored is not None else (4.05, 4.42, 3.75, 4.75)):
+        if authored is None:
+            if any(abs(r["s"] - s) < 22 and r["side"] == side for r in runs):
+                return False
+            # A ribbon must separate the whole group from the lane.
+            nearby = (side*lateral > 0) & (abs(along-s) <= 2*spacing+.5)
+            nearest_person = np.min(abs(lateral[nearby]), initial=np.inf)
+            road_z = np.interp(ss, stations, points[:, 2])
+            offsets = np.max(edge(ss)) + np.array([1.32, 1.12, 1.63, 2., 2.34])
+        for offset in ((authored,) if authored is not None else offsets):
             if authored is None:
-                offset += float(np.max(shift(ss)))
+                if nearest_person < offset + .62:
+                    continue
             try:
                 vv = np.array([xyz(st, side * offset) for st in ss])
             except NoSpace:
                 continue
             if authored is not None:
                 break
-            if min(clearance(vv[:, :2] - origin[:2])) < 0:
+            # A valid footing down the bank can still put the ribbon below
+            # the road. Prefer the lip of the drop, keeping the lane clear.
+            if np.min(vv[:, 2] - origin[2] - road_z) < -.7:
                 continue
-            if any(occupied(v, 0.91) for v in vv):
+            if min(tape_clearance(vv[:, :2] - origin[:2])) < 0:
                 continue
-            if any(abs(r["s"] - s) < 22 and r["side"] == side for r in runs):
+            if occupied_index.query(vv[:, :2])[0].min() < .91:
                 continue
             if max(abs(np.diff(vv[:, 2]))) > 1.38:
                 continue
-            if any(not 4.4 < np.linalg.norm(a - b) < 6.1 for a, b in zip(vv, vv[1:])):
+            if any(not 3.4 < np.linalg.norm(a - b) < 6.1 for a, b in zip(vv, vv[1:])):
                 continue
             samples = np.vstack([np.linspace(a[:2], b[:2], 10) for a, b in zip(vv, vv[1:])])
             gaps, nearest = route.query(samples - origin[:2])
-            if (np.any(gaps < half[nearest]+1.) or np.min(clearance(samples-origin[:2])) < 0
-                    or any(occupied(point, .65) for point in samples)):
+            if (np.any(gaps < half[nearest]+1.) or np.min(tape_clearance(samples-origin[:2])) < 0
+                    or occupied_index.query(samples)[0].min() < .65):
+                continue
+            # Reject a chord through a raised bank between two otherwise
+            # valid poles. Allow for the sag of the native ribbon.
+            if any((sample := banks.sample(*(mid[:2]-origin[:2]))) is None
+                   or sample[0] > mid[2]-origin[2]+.6 for mid in (vv[1:]+vv[:-1])*.5):
+                continue
+            tops = vv - origin + np.array([0, 0, 1.13])
+            posts = [[*(v - origin), .18, 1.25] for v in vv]
+            if blocks_dressing_view(views, s, posts, list(zip(tops, tops[1:]))):
                 continue
             break
         else:
@@ -614,7 +636,6 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
         volumes.extend([*(v-origin), .18, 1.25] for v in vv)
         top = vv - origin + np.array([0, 0, 1.13])
         ribbons.extend(zip(top, top[1:]))
-        used.extend(vv)
         poles.append([s, side, offset])
         return True
 
@@ -687,27 +708,37 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
         for i, (s, side) in enumerate(viewing_banks(green, finish, length, turn, rng, density)):
             site = i + 3
             if i and i % 50 == 0:
-                progress(f'Fitted {len(log):,} spectators and {len(poles)*4:,} tape spans.')
+                progress(f'Fitted {len(log):,} spectators.')
             src = ordinary[int(rng.choice([0, 1, 2, 3, 0, 1, 2, 3, 4, 5]))]
             near = float(rng.choice([5.2, 5.8, 6.3, 7.5, 8.1]))
-            if i % 4 == 0 and finish-green > 180:
+            if i % 4 == 0 and finish-green > 180 and not options['tape']:
                 near = 4.48
             if any(side == r["side"] and abs(s - r["s"]) < 20 for r in runs):
                 near = max(near, 7.3)
-            first = len(log)
             if not attempt(src, s, side, near):
                 if src in ordinary[-2:] or not attempt(ordinary[-1], s, side, 4.4):
                     skipped['banks'] += 1
                     continue
                 compact_groups += 1
-            actual = log[first:]
-            s = float(np.median([v['s'] for v in actual]))
-            side = int(np.sign(actual[0]['offset']))
-            near = min(abs(v['offset']) for v in actual)
-            if (options['tape'] and near >= 5. + shift(s) and green+14 < s < finish-14
-                    and not any(side == sg and abs(s-at) < 29 for at, sg, _ in poles)):
-                if not any(line(s+delta, side) for delta in (0, 2, -2, 4, -4)):
-                    skipped['tape_sites'] += 1
+        if options['tape']:
+            progress('Fitting tape to crowds, technical bends and gaps along the stage.')
+            # Keep tripods clear. Low ribbons can pass under a replay ray:
+            # line() tests their 3D heights against the actual sampled cuts.
+            tripods = np.array([[*shot.eye[:2], 1.55] for shot in shots]).reshape(-1, 3)
+            tape_clearance = clearance_index(np.vstack((props, tripods)))
+            occupied_index = cKDTree(np.asarray(used).reshape(-1, 3)[:, :2])
+            along = np.asarray([v['s'] for v in log])
+            lateral = np.asarray([v['offset'] for v in log])
+
+            def fit(s, side, spacing):
+                nonlocal site
+                site = len(poles) + 1
+                return line(s, side, spacing=spacing)
+
+            profile = bank_profile(track, green, finish)
+            missed = plan_tape(green, finish, turn, density, viewing_groups, fit, profile)
+            if missed:
+                skipped['tape_sites'] = missed
 
     summary = dict(
         version=VERSION, settings=dict(options), seed=layout["seed"] if layout else SEED, people=len(log),

@@ -194,7 +194,7 @@ def apply(raw, game, track, progress, width):
                         terrain_triangles_unchanged=True))
 
 
-def surround(raw, track, progress, material):
+def surround(raw, track, progress, material, *, variation=0):
     from cook import component
     from dune_surround import _terrain, append_section, describe
     from elatia_road_shoulder import attrs
@@ -219,7 +219,7 @@ def surround(raw, track, progress, material):
             raise ValueError('The visual ground no longer meets the measured dune rim.')
         return np.vstack([a['normal'] for a in sections])[indices] @ rotation.T
 
-    points, faces, normals, report = _terrain(track, rim_normals=boundary)
+    points, faces, normals, report = _terrain(track, rim_normals=boundary, variation=variation)
     world = (points @ rotation + origin)*100
     section = write_section(world, faces, source_uv=terrain_uv(world), source_normals=normals @ rotation,
                             source_tangents=np.broadcast_to(rotation[0], world.shape),

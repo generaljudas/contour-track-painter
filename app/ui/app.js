@@ -451,6 +451,8 @@ function syncFar(){
  const legacy=imported&&['wales_360','loutraki_360','continuous_dunes'].includes(f?.preset);
  $('farPreset').value=legacy?'elatia_360':(f?.preset||'');
  $('farControls').hidden=imported||!f;
+ $('duneViews').hidden=!imported||!f;
+ $('duneView').value=String(f?.variation||0);
  $('farSurroundNote').hidden=!imported;
  $('farDescription').textContent=imported?'Fit a distant landscape around the surveyed terrain.':'Place one distant Greece mountain model beyond the survey.';
  if(imported&&$('farPreset').value==='elatia_360')$('farDescription').textContent='Gravel blends into the surrounding soil when you build. The same soil continues onto the dunes.';
@@ -461,6 +463,13 @@ function syncFar(){
  $('farStationOut').textContent=(f.station_fraction*(stage?.length||0)/1000).toFixed(2)+' km';$('farHeightOut').textContent=f.height_offset_m+' m';
  const src='/api/thumb?asset='+encodeURIComponent(farPaths[f.preset]);if($('farPreview').getAttribute('src')!==src)$('farPreview').src=src;
 }
+$('duneView').replaceChildren(...Array.from({length:8},(_,i)=>new Option(i?'View '+(i+1):'Original',i)));
+$('duneView').onchange=()=>{
+ if(!doc?.far_away||loading)return;
+ const before=snapshot(),variation=Number($('duneView').value);
+ doc.far_away=variation?{preset:'elatia_360',variation}:{preset:'elatia_360'};
+ syncFar();record(before);
+};
 function changeFar(){
  if(!doc||loading)return;const before=snapshot(),preset=$('farPreset').value;
  if(doc.stage.startsWith('lidar-')){doc.far_away=preset?{preset}:null;syncFar();record(before);return;}
@@ -911,6 +920,20 @@ function drawTestWindow(){
  c.setLineDash([]);c.fillStyle='#fff8e9';c.fillRect(14,61,153,24);c.fillStyle='#8d4c28';c.font='12px Segoe UI';c.fillText('20-yard painting test area',22,77);c.restore();
 }
 
+import {SurveyReview} from './survey.js';
+new SurveyReview({
+ rpc,
+ canLeave:()=>!loading&&(!pendingChanges||confirm('Discard unsaved changes and open the new route?')),
+ open:async result=>{
+  await refreshStageList();
+  const pending=pendingChanges;
+  pendingChanges=false;
+  try{if(!await load(result.stage))throw Error('Finish opening the current painting first.')}
+  catch(e){pendingChanges=pending;throw e;}
+  $('newTrackDialog').close();
+  note('New route ready. Apply Greece Style Fill for foliage, then Save your draft.');
+ }
+});
 let creatingTrack=false;
 function showNewTrackNotice(message){
  const notice=$('newTrackNotice');
@@ -920,7 +943,8 @@ function showNewTrackNotice(message){
 function setCreatingTrack(busy){
  creatingTrack=busy;
  $('newTrackNotice').dataset.busy=String(busy);
- $('createStarter').disabled=busy||!$('starterChoice').value;
+ $('openSurvey').disabled=busy;
+ $('shapeStarter').disabled=$('createStarter').disabled=busy||!$('starterChoice').value;
  $('createSample').disabled=busy;
  for(const id of ['showcaseChoice','driveShowcase','editShowcase'])$(id).disabled=busy||!$('showcaseChoice').value;
  $('newTrackDialog').querySelector('.close').disabled=busy;
@@ -958,9 +982,9 @@ $('newTrack').onclick=async()=>{
  try{
   const rows=await rpc('stage.starters',{}),select=$('starterChoice');
   select.replaceChildren(...rows.map(row=>{const o=document.createElement('option');o.value=row.id;o.textContent=row.name+' — '+(row.length_m/1000).toFixed(2)+' km';return o;}));
-  $('createStarter').disabled=creatingTrack||!rows.length;
+  $('shapeStarter').disabled=$('createStarter').disabled=creatingTrack||!rows.length;
  }catch(e){
-  $('createStarter').disabled=true;
+  $('shapeStarter').disabled=$('createStarter').disabled=true;
   if(!creatingTrack)showNewTrackNotice('Starter tracks unavailable: '+e.message);
  }
 };

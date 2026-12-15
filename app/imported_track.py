@@ -111,7 +111,7 @@ def starter_catalog():
     return catalog['tracks']
 
 
-def create_starter(identity):
+def read_starter(identity):
     """Create a fresh editable project from a bundled, hash-checked survey road."""
     if not isinstance(identity, str) or not re.fullmatch(r'[a-z0-9-]{1,60}', identity):
         raise ValueError('Choose an included starter track.')
@@ -135,6 +135,11 @@ def create_starter(identity):
             or metadata.get('mode') != 'full' or metadata.get('test_window') is not None
             or abs(road['station'][-1]-entry['length_m']) > .01):
         raise ValueError('The starter-track road data is invalid.')
+    return entry, metadata, sample, road
+
+
+def create_starter(identity):
+    entry, metadata, sample, road = read_starter(identity)
     key = 'lidar-'+uuid.uuid4().hex[:12]
     sample['id'] = key
     result = _store(key, entry['name'], 'full', dict(sample=sample, road=road,

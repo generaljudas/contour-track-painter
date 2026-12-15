@@ -23,9 +23,13 @@ def strip(points):
 def available_verge(line, normals, side, outer):
     # Stop each verge inside the bisectors between adjacent bends. At a hairpin
     # a naive fixed-width offset can extend across the opposite carriageway.
+    # A bisector is at least half the point separation away. Beyond this
+    # radius even the 0.92 margin cannot narrow the verge.
+    from scipy.spatial import cKDTree
+    nearby = cKDTree(line)
     limits = []
     for xy, normal in zip(line, normals):
-        delta = line - xy
+        delta = line[nearby.query_ball_point(xy, 2*outer/.92)] - xy
         forward = delta @ (side * normal)
         ahead = forward > 1e-5
         limits.append(min(outer, np.min(np.sum(delta[ahead] ** 2, axis=1) /

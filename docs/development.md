@@ -1,33 +1,38 @@
-# Developing and packaging Contour
+# Developer guide
 
-The desktop updater reads the public GitHub release list and verifies the ZIP against the asset's SHA-256 digest. Keep the release tag, package version, Windows ZIP name and update inventory aligned. Publish the Windows ZIP and its checksum alongside the normal release assets. A beta install can pick up newer betas and stable releases. Stable installs check for stable releases.
+For installing Contour and making your first track, start with the [user guide](getting-started.md). This page covers developing the editor, testing a change and assembling the Windows package.
 
-Start with [the architecture and workspace map](architecture.md), then use [the automation API](../app/AUTOMATION.md) to exercise a change. This repository owns the editor, its LiDAR cook and install workflow, and the Contour service consumed by Quick Drive.
+Use the public repository's `main` as your base. [Contribution workflow](../CONTRIBUTING.md)
 
-## Offline checks on macOS and Windows
+| Start here | What to use |
+| --- | --- |
+| Find the code and understand how projects are stored | [Architecture and workspaces](architecture.md) |
+| Exercise a change from scripts or a development worker | [Automation API](../app/AUTOMATION.md) |
+| Understand geometry, build reuse and recovery | [Stage generation decisions](integration.md) |
+| Review evidence and what remains to test | [Beta guide](beta.md) and [roadmap](roadmap.md) |
 
-Use a local Git checkout, Node.js 24 and Python 3.12. The portable checks use
-the bundled engine, a disposable workspace and a missing game path. They run
-the editor suites and a subset of Python tests covering LiDAR input, ground
-contact, scenery, replay planning and build validation. The optional survey
-pass measures a prepared road without painted scenery.
+## Run from source and check a change
 
-On a Mac with the prerequisites installed, run these commands in the repository.
+Use Python 3.12, Node.js 24 on PATH and the full `requirements.txt` lock. Run these commands from the repository root in PowerShell on Windows.
+
+```powershell
+py -3.12 -m venv .venv
+& .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+& .\.venv\Scripts\python.exe -B .\app\automation.py api.describe
+& .\.venv\Scripts\python.exe -B .\build\OfflineChecks.py
+```
+
+On macOS, run the same checks with the local Python interpreter.
 
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -B build/OfflineChecks.py --survey north-wales-run
+.venv/bin/python -B build/OfflineChecks.py
 ```
 
-For just the editor suites use `python3 -B build/OfflineChecks.py --ui-only`.
-The survey option takes a starter ID from the included manifest. Omit it for a
-quick check. On Windows use the regular developer interpreter below.
+The offline suite runs the editor tests and selected Python checks for survey input, road review, scenery, replays, install validation and recovery. It creates a disposable workspace and profile. Add `--survey north-wales-run` to measure replay planning on a prepared survey, or use `--ui-only` to run just the editor suites.
 
-Keep each checkout and environment on its host. Exchange Git changes and test
-summaries. Run the remaining tests, Windows packaging, stock-asset decoding,
-full native cook, installation and offline drive checks on the Windows PC.
-The portable checks provide no in-game validation.
+Windows CI runs the offline suite and `build/TestDesktopUpdate.ps1`. Use Windows and an extracted package for stock-asset decoding, native cooks, installer fixtures and in-game checks. Record the results separately from offline tests.
 
 ### Offline foliage studies
 
@@ -58,6 +63,14 @@ the road hash and counts first. Differences require inspection before relying
 on a new machine's results. This experiment does not verify rendered grass,
 materials, in-game performance, collision or an installed custom route.
 
+## Guided LiDAR import and road review
+
+The guided workflow is in this source tree. The published 0.3.0-beta.6 ZIP predates it. [Public releases](https://github.com/generaljudas/contour-track-painter/releases)
+
+The importer uses laspy and lazrs for classified point clouds and pyproj for projection and GPX alignment. The package script copies the pinned distributions, native libraries, projection data and notices. The desktop worker preloads scientific and projection modules before its Windows stdin loop blocks. Exercise the desktop WebView with that pipe open as part of package validation.
+
+The offline suite includes `test_survey_review`, `test_horizon` and `test_survey_ui.mjs`. Add `--review` to the portable smoke command below to fit the sample centre points, trim one sample per end, scale to 115%, share the draft, cook View 4 and check installation and recovery. Use a sample long enough for trimming and a continuous survey corridor. Add `--fill` to replace the two test placements with Greece Style Fill. [User workflow and input limits](survey-review.md)
+
 ## Installed-stage management service
 
 `app/stage_management.py` exposes the versioned `contour-stage-management/1` process/JSON contract consumed by [Quick Drive](https://github.com/generaljudas/acr-quick-drive). `stage_management_menu.py` removes one private LiDAR registration from all four active tables and verifies every retained row. Removal replaces superseded Contour menu trios, including old loading-table copies, and points surviving Quick Drive descriptors to the rebuilt menu. Recovery restores the previous menus and descriptor bytes. New source installs register verified receipts. `register-workspace --workspace <folder>` discovers older verified receipts. The service preserves authoring files, stock tracks and unknown installs.
@@ -84,15 +97,7 @@ The builder copies the tested engine, runtimes and notices, overlays the service
 
 Four prepared starter roads are stored as compressed, hash-pinned survey and road data under `app/sample-data/starter-roads/`. The package recipe copies this directory. `stage.starters` lists the roads and `stage.create_starter` verifies and opens one as an independent full-route project with a new identity. The bundles contain derived survey and authoring data with source credits. Driver acceptance and public redistribution review remain open. [Starter survey and map credits](../app/sample-data/starter-roads/README.md)
 
-Use Windows x64, Python 3.12 and `requirements.txt` (NumPy 2.3.5, SciPy 1.16.3, Pillow 13.0.0). The bundled engine is the default. Catalogs are read from the owner's supported ACR installation. From the repository root, a regular developer interpreter can run the source directly:
-
-```powershell
-py -3.12 -m venv .venv
-& ./.venv/Scripts/python.exe -m pip install -r requirements.txt
-& ./.venv/Scripts/python.exe -B ./app/automation.py api.describe
-```
-
-Discovery and synthetic fixture checks can use the source environment. Use a complete preview for checks requiring actual game asset decoding and native builds. The preview supplies the Node decoder, pinned WASM and upstream empty Pak stub. Its isolated Python resolves package modules, so use the regular developer interpreter when running tests from source.
+Windows development uses the bundled engine by default and reads stock catalogs from the owner's supported ACR installation. Discovery and synthetic fixtures use the regular source interpreter. Use a complete package for stock decoding and native builds. It supplies the Node decoder, pinned WASM and upstream empty Pak stub. Its isolated Python resolves the package modules.
 
 Set environment overrides before launching the host or importing worker modules. `CONTOUR_DATA` selects a worker workspace, `CONTOUR_GAME_ROOT` selects the supported game, and `CONTOUR_PYTHON` selects the host and command shortcut's worker executable. For legacy prepared-stage development, `ACR_STAGE_LAB` can select an explicit prepared checkout and `ACR_AJO_GREEN_SCENE` the matching Ajo scene. For standalone startup tests, clear these overrides and use an empty `LOCALAPPDATA` profile. Read [workspace state](architecture.md#workspace-and-identities) before working with a live workspace.
 
@@ -108,13 +113,17 @@ Prepare these build inputs separately:
 - Clean ACR Remixer checkout at **36bb09ed3487b1b52a5954679dfe27072a34e3c9**.
 - The pinned `ooz-wasm-2.0.0.tgz` archive; SHA-512 and embedded-WASM SHA-256 are checked by the packager.
 
-From the repository root:
+From the repository root, choose a fresh name under the ignored `dist/` folder for the local build.
 
 ```powershell
-python -B .\build\Package.py --python-base '<Python root>' --site-packages '<locked site-packages>' --node '<node.exe>' --node-license '<official Node LICENSE>' --webview-sdk '<SDK root>' --upstream '<pinned ACR Remixer checkout>' --decoder-archive '<ooz-wasm-2.0.0.tgz>'
+& .\.venv\Scripts\python.exe -B .\build\Package.py `
+    --python-base '<Python root>' --site-packages '<locked site-packages>' `
+    --node '<node.exe>' --node-license '<official Node LICENSE>' `
+    --webview-sdk '<SDK root>' --upstream '<pinned ACR Remixer checkout>' `
+    --decoder-archive '<ooz-wasm-2.0.0.tgz>' --output '.\dist\Contour-Local'
 ```
 
-The recipe compiles the C# host with the Windows .NET Framework compiler, assembles the engine, isolated Python runtime and user guides, checks dependency versions and bundled API startup, and writes a new folder and ZIP under ignored `dist/`. `PACKAGE-MANIFEST.json` hashes every payload file. The ZIP has a `.sha256` sidecar. The existing preview 19 was assembled with [PackageStarterPreview.py](../build/PackageStarterPreview.py), an incremental recipe which verifies the complete preview 18 input before overlaying the starter feature. Use the full recipe when building current source, including the later install and packaging fixes.
+The recipe compiles the C# host with the Windows .NET Framework compiler, assembles the engine, isolated Python runtime and user guides, and checks dependency versions and bundled API startup. `PACKAGE-MANIFEST.json` hashes every payload file. The ZIP has a `.sha256` sidecar. Verify both on the extracted package.
 
 The standalone package needs WebView2 Runtime on the user's PC. The host offers Microsoft's official page if absent. No SDK/compiler is required at runtime. The public preview documents [component licensing](licensing.md). Independent Windows setup and full-route driving checks remain open.
 
@@ -156,14 +165,20 @@ For [Driver view](driver-view.md), also send a catalog request followed by the f
 python -B .\build\PortableSmoke.py --package '<extracted package>' --raster '<ground GeoTIFF>' --sample '<matching route sample.json>' --work '<new isolated test folder>' --cook
 ```
 
-Passing package/fixture tests does not validate driving, clean-PC prerequisites or in-game performance. [Current evidence](preview-0.2.md) � [Automation API](../app/AUTOMATION.md)
+Use the [beta checklist](beta.md) for clean-PC setup, driving and performance checks. [Automation API](../app/AUTOMATION.md)
 
 ## Automatic stage dressing
+
+[course_markings.py](../app/course_markings.py) fits visible markers to the first and last timing stations of a full import independently of spectator density. The timing triggers alone have no visible mesh. Fit both feet to measured ground, check clearance over the lane and require an arch or a pair of boards at each end. Courses with authored event poses retain their layout. Generated fixtures have their own native cell inventory separate from the saved painting. Preview and cook use the same poses. A change that moves these fixtures requires a full repaint.
+
+Automatic crowd placement samples the ground from the road edge to 0.6 m beyond each spot. It rejects outward drops steeper than 38% grade, blocked views and feet more than 1.1 m below the lane or shoulder. This leaves 0.5 m of eye height above the road for a 1.6 m eye level. Check candidate groups and tape against the actual replay spline before committing a site, then verify the completed layout again.
 
 [Stage dressing](getting-started.md#stage-dressing) is a saved project setting. A missing or null value leaves additions off. New full LiDAR routes with standard timing get `stage_dressing.defaults()`. The editor, automation and Share & Combine use the same three fields. Only the settings travel in a shared painting. Keep the target's selection on merge.
 
 - [stage_dressing.py](../app/stage_dressing.py) schedules candidate banks every 155, 84 or 49 m for Sparse, Automatic and Dense, with additional sites near bends and timing gates. The builder plans replay cameras once and uses the same positions to protect viewpoints and write the replay.
-- [dressing_cells.py](../app/dressing_cells.py) adapts the Stage Lab `bb999bc` Hafren generator to the current route. It samples surveyed triangles, accounts for road width, and tests spacing, slope and obstacles. It can substitute a smaller group or skip a site. A reaction keeps its upstream trigger. A sign set needs all three pairs. Each tape run has five supports and four connected ribbons. Only crowd and sound data change in the two timing cells.
+- [dressing_cells.py](../app/dressing_cells.py) fits complete groups and checks ground, spacing, slope and obstacles. Each reaction keeps its upstream trigger. A sign set needs all three pairs. Each tape run retains five supports and four connected ribbons. Authored showcase runs retain their saved positions.
+- [tape_planner.py](../app/tape_planner.py) compares heights 2, 4 and 6 m beyond each road edge with the local lane height. A median along the road filters isolated peaks. Place barriers for actual groups, then rank exposed banks and bends along the whole route. An uphill crowd does not cover the drop across the road. Vary pole spacing with curvature and group size. Keep posts off the lane and within sight, clear of tripods, scenery, escape paths and spectators. Test the actual height of the tape against the sampled replay path, then verify every final cut.
+- [sequence_scenery.py](../app/sequence_scenery.py) clears the donor gantries and background marshals from the active actor lists in both timing cells. Suppress donor crowd and audio actors too when a fitted group is unavailable or dressing is off. The actor exports keep their indices. Verify the active lists, timing officials and trigger links in the resulting painting archive, including when reusing an old world.
 - [dressing_native.py](../app/dressing_native.py) reads the required fields from the supported Wales templates in the local world for ACR build 26756580. Unexpected layouts fail the build. The packaged app needs neither a Stage Lab checkout nor a private property map. The cook checks native links, actor identities, poses, tape lengths, the crowd manager, Forward streaming and archive readback. The audit records settings, counts, skipped sites and hashes.
 - [dressing_layout.py](../app/dressing_layout.py) shares the planner and final replay checks between full builds and the read-only preview. A fresh preview fits the Forward spline and timing cells in memory without baking the terrain. The editor reads actor poses and ribbons from the generated cells or the compatible installed archive. Preview checks the frozen source. Building also verifies the installed files. Keep older experimental builds with their original builders.
 - Compare a fresh preview with a full build from the same painting. Install in an isolated workspace. Check that a clear tree addition retains the same camera and dressing cells, then place a tree across a ribbon and verify that the reuse check rejects it. Repeating an identical dressed painting can reuse all chunks only with matching snapshot and parent hashes. Test refresh during editing, switching drafts, turning dressing off and undoing a settings change in both views.
@@ -197,9 +212,11 @@ The stage-specific worker runs in a child process so the editor can remain indep
 
 ## Check an update before publishing
 
-Test the extracted release ZIP with an empty profile and with a copy of a workspace from the previous public preview. For the upgrade, keep the copied workspace at the same path between versions. Compare saved projects, named drafts and their recovery versions before and after opening the new app. Check that the previous executable can still open them. Layers reads existing placements and does not add a format migration.
+The desktop updater reads the public GitHub release list and checks the ZIP against its SHA-256 sidecar. Keep the tag, package version, Windows ZIP name and update inventory aligned. Beta installs can receive later betas or stable releases. Stable installs check for stable releases. Treat the source merge and release publication as separate steps.
 
-Run the packaged cook and install smoke both with a standard Steam layout that has no mods folder and with `--linked-mods` for an existing junction. Verify that setup requires review of an unfamiliar redirect, remembers it across workspace changes, and asks again if its destination changes. Check the ZIP and published checksum, then include the [update instructions](getting-started.md#update-from-a-previous-preview) in the release notes. A run on a separate Windows PC is still needed to validate the download, prerequisites and in-game walkthrough.
+Test the extracted release ZIP with an empty profile and a copy of a workspace from the previous public release. Keep the copied workspace at the same path between versions. Compare saved projects, named drafts and recovery entries before and after opening the new app. Exercise earlier-editor compatibility with existing drafts and test an alternate skyline separately because it adds a saved setting.
+
+Run the packaged cook and install smoke both with a standard Steam layout that has no mods folder and with `--linked-mods` for an existing junction. Verify that setup reviews an unfamiliar redirect, remembers it across workspace changes, and asks again if its destination changes. Check the ZIP and published checksum, then link to the [update instructions](getting-started.md#update-contour) in the release notes. Use a separate Windows PC to validate the download, prerequisites and in-game walkthrough.
 
 ## LiDAR 360-degree backgrounds
 
@@ -225,7 +242,7 @@ The supported Wales template stores the active replay actor and its 37 TV compon
 
 On a full painting build, `replay_cameras.py` chooses roadside positions in survey metres. It checks rays to the car at intervals of at most 6 m against road and terrain triangle edges. It estimates some scenery footprints from placement types and scales. These checks cannot guarantee visibility between samples or through actual meshes. `replay_native.py` verifies the cooked centre spline, applies the world origin and writes camera changes to the painting's Forward override. It converts shot and zoom distances to centimetres along the cooked spline, retains the native focus target and checks the other export payloads. The `replay_cameras` section of `audit.json` reports camera count, coverage and possible obstructions.
 
-Version 3 keeps the longer shots from version 2 and checks the final crowd and tape against the cooked spline. ACR changes cameras at spline distances, so faster driving shortens each view. The planner allows up to 240 m on an open road and budgets less for tight bends and grade changes. It tries alternate roadside positions before shortening an obstructed shot and planning the next one from the new cut. The usual minimum is 110 m, with 90 m allowed for visibility and timing adjustments. Short introductory routes retain two views. When space permits, the planner holds one view across the start and another across the finish. Check the minimum, median and maximum shot lengths in the audit against the cooked spline.
+ACR changes cameras at spline distances, so faster driving shortens each view. The planner allows up to 240 m on an open road and budgets less for tight bends and grade changes. It tries alternate roadside positions before shortening an obstructed shot and planning the next one from the new cut. The usual minimum is 110 m, with 90 m allowed for visibility and timing adjustments. Short introductory routes retain two views. When space permits, the planner holds one view across the start and another across the finish. Check shot lengths and final crowd and tape clearance against the cooked spline.
 
 The immutable ground cache can be reused. Older standard paintings get one full repaint to replace their Forward override. Later incremental scenery edits retain the camera layout. For dressed stages the builder checks new footprints against installed replay views and replans if necessary. Frozen experimental surrounds retain their existing incremental rules and require the original full cooker for camera changes.
 

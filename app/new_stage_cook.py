@@ -315,6 +315,7 @@ def _verify_dressing(main, rows):
 
 def build(doc, directory, progress, *, omit_unplaceable=False):
     """Cook one frozen imported-stage draft locally; return an install audit."""
+    import course_markings
     from placement_workers import export_for_cook
     from ground_contact import apply_ground_contact
 
@@ -362,18 +363,30 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
         raise ValueError('The painting preview and cooked LiDAR world use different coordinates.')
     chunk_suffix, shaders = _shader_maps(fs, SOURCE)
     phase = time.perf_counter()
+    placed = [p for p in doc['added'] if p['id'] in selected_ids]
+    course = ([] if window or original_test else
+              course_markings.plan(track, saved['native_world']['sector_stations_m'], placed))
     records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress)
+    # Generated fixtures have their own inventory. Painted IDs still cover
+    # exactly the saved draft and incremental edits can retain these cells.
+    course_records = []
+    if course:
+        progress('Checking the start and flying finish against the timing lines.')
+        course_records, course_cells = course_markings.encode(course, fit, track, greece, progress, len(records))
+        cells.extend(course_cells)
+        placed.extend(item['placement'] for item in course)
     timings['encode_cells'] = round(time.perf_counter()-phase, 2)
     outputs = [(path, raw, shaders, chunk_suffix) for path, raw in cells]
     shots = dressing = visibility = None
-    streams = []
+    streams = list(course_records)
+    from sequence_scenery import SEQUENCES, strip_donor_scenery, verify_sequence
+    prefix = main_path[:-5]+'/_Generated_/'
+    fitted = set()
     if doc.get('stage_dressing') is not None:
         from dressing_layout import plan_dressing
         phase = time.perf_counter()
-        placed = [p for p in doc['added'] if p['id'] in selected_ids]
         extras, dressing, shots, visibility = plan_dressing(
             track, doc, placed, base, saved['native_world'], progress)
-        prefix = main_path[:-5]+'/_Generated_/'
         for row in dressing['cells']:
             source = prefix+row['source']+'.umap'
             pid = headers.package_id(Package(base.read(source)).name)
@@ -382,7 +395,18 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
                             base.chunk_ids[base.files[source]][8:]))
             if not row['override']:
                 streams.append(row)
+            else:
+                fitted.add(key)
         timings['stage_dressing_and_camera_plan'] = round(time.perf_counter()-phase, 2)
+    # The sequence cells stream even with spectators off or no room for a
+    # timing crowd. The locked practice showcase keeps its approved sequence.
+    cleanup = [] if original_test else sorted(SEQUENCES.keys() - fitted)
+    for key in cleanup:
+        path = prefix + key + '.umap'
+        template = Package(base.read(path))
+        raw = strip_donor_scenery(template, key, fitted=False)
+        pid = headers.package_id(template.name)
+        outputs.append((path, raw, base_header.entries[pid].shader_maps, base.chunk_ids[base.files[path]][8:]))
     encoded_ids = [pid for record in records for pid in record['placement_ids']]
     if set(encoded_ids) != selected_ids or len(encoded_ids) != len(selected_ids):
         raise ValueError('A painted native instance was lost or duplicated during grouping.')
@@ -426,7 +450,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
         forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress,
                                                  ground_material=ground_report['material'])
         from replay_native import apply as apply_replay
-        forward, replay = apply_replay(forward, track, (p for p in doc.get('added', []) if p['id'] in selected_ids),
+        forward, replay = apply_replay(forward, track, placed,
                                        fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
     if visibility:
         replay['sightlines'] = visibility
@@ -492,6 +516,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
     if set(archive.files) != set(hashes) or any(_digest(archive.read(path)) != sha for path, sha in hashes.items()):
         raise ValueError('Native painting archive binary readback failed.')
     _copy_base(cache, saved, directory)
+    for key in (*fitted, *cleanup):
+        verify_sequence(Package(archive.read(prefix + key + '.umap')), key, key in fitted)
     files = sorted(saved['file_hashes']) + [stem+ext for ext in EXTENSIONS]
     file_hashes = {**saved['file_hashes'], **{stem+ext: _filehash(directory/(stem+ext)) for ext in EXTENSIONS}}
     timings['package_and_verify'] = round(time.perf_counter()-phase, 2)
@@ -517,7 +543,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
                 timing_gates_m=saved['native_world']['sector_stations_m'],
                 sector_stations_m=saved['native_world']['sector_stations_m'],
                 road_appearance=width_checks, test_window=window, horizon=horizon_report, replay_cameras=replay,
-                stage_dressing=dressing,
+                stage_dressing=dressing, course_markings=course, course_cells=course_records,
                 painting_excluded_from_test=len(all_ids)-len(plants), menu_tables_changed=0,
                 ground_contact_version=contact['version'], ground_contact=contact,
                 build_timings=timings, placement_workers=workers, fence_orientation=1,

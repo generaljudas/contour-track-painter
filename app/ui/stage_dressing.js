@@ -29,9 +29,14 @@ export function dressingPreview(current,request,display){
   else if(problem)status.textContent=problem;
   else if(version!==current().serial)status.textContent='Showing the earlier layout. Refresh to check your edits.';
   else if(layout){
+   const course=layout.course||[],signs=course.filter(o=>o.placement.asset.includes('/Signs/')).length;
    const counts=[[layout.people.length,'spectators'],[layout.runners.length,'reactions'],
-    [layout.tape.length,'tape spans'],[layout.extra_marshals,'extra marshals'],[layout.signs.length,'signs']];
+    [layout.tape.length,'tape spans'],[layout.extra_marshals,'extra marshals'],[layout.signs.length+signs,'signs']];
    const source=layout.source==='installed'?'Installed layout':'Planned layout';
+   if(course.length){
+    const gates=course.filter(o=>o.placement.id.endsWith('-gantry')).length;
+    counts.unshift([gates,gates===1?'gantry':'gantries']);
+   }
    status.textContent=source+' · '+counts.map(([n,label])=>n.toLocaleString()+' '+label).join(' · ');
   }
  }

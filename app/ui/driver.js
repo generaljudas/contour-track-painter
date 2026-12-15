@@ -87,17 +87,23 @@ export class Driver {
    this.hitMesh={v:combined,f:faces,tris:{query:(...bounds)=>[...survey.tris.query(...bounds),...roadGrid.query(...bounds)]}};
    this.redraw();
   }).catch(e=>{if(this.generation===generation){this.failed=true;this.fail(e.message)}});
-  if(this.greece) {
+  if(this.greece)this.horizon(state.doc);
+ }
+ horizon(doc) {
+   const generation=this.generation, change=this.horizonRequest=(this.horizonRequest||0)+1;
+   const {key,revision}=this.survey.stage;
+   const variation=this.variation=doc.far_away.variation||0;
    this.loadingHorizon=true;
-   packet(endpoint('surround',{key,revision})).then(({info,floats,indices})=>{
-    if(this.generation!==generation)return;
+   this.warnings.delete('Dune surround unavailable');
+   packet(endpoint('surround',{key,revision,variation})).then(({info,floats,indices})=>{
+    if(this.generation!==generation||change!==this.horizonRequest)return;
+    this.surround?.dispose();
     const v=floats(3*info.vertices),f=indices(info.indices);
     const normal=floats(v.length);
     this.surround=this.renderer.geometry(surfaceVertices(v,f,new Float32Array(v.length),normal),f,3,
      [{count:f.length,texture:this.verge}]);
-   }).catch(()=>{if(this.generation===generation)this.warnings.add('Dune surround unavailable')})
-   .finally(()=>{if(this.generation===generation){this.loadingHorizon=false;this.redraw()}});
-  }
+   }).catch(()=>{if(this.generation===generation&&change===this.horizonRequest){this.surround?.dispose();this.surround=null;this.warnings.add('Dune surround unavailable')}})
+   .finally(()=>{if(this.generation===generation&&change===this.horizonRequest){this.loadingHorizon=false;this.redraw()}});
  }
  // Limit traffic through the desktop bridge, independently of library thumbnails.
  enqueue(task,label,entry) {
@@ -243,6 +249,7 @@ export class Driver {
    this.open(view,state);
    if(same)Object.assign(this.camera,{eye,yaw,pitch});
   }
+  if(this.greece&&this.variation!==(state.doc.far_away.variation||0))this.horizon(state.doc);
   if(!this.ready)return;
   this.tick=(this.tick||0)+1;
   this.distance.sample(performance.now(),this.busy||this.fitting||this.loadingHorizon);
@@ -323,7 +330,7 @@ export class Driver {
     if(entry.far)geo=entry.far;
    }
    if(!close)distantCount++;
-   const id=ghost || items.push(p)-1;
+   const id=type?.reference ? 0 : ghost || items.push(p)-1;
    let data=groups.get(geo);
    if(!data){
     data=geo.batch??=new InstanceBatch();
@@ -361,6 +368,14 @@ export class Driver {
     const p=state.doc.added[ids[i]];
     if(!selection.has(p))add(p,candidates.types[i].asset,0,candidates.types[i]);
    }
+  }
+  for(const marker of state.dressing?.course||[]){
+   const p=marker.placement,asset=state.assets.get(p.asset);
+   if(!asset)continue;
+   const range2=distanceFor(asset.group,factor)**2;
+   if((p.x-x)**2+(p.y-y)**2>range2)continue;
+   this.poses.set(p,[marker.position[2],...marker.axes.flat()]);
+   add(p,asset,0,{reference:true,range2,entry:this.model(asset)});
   }
   if(refine.length)this.fit(refine);
   if(moreAtlases)this.redraw();

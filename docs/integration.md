@@ -4,11 +4,15 @@
 
 A fitted LiDAR survey defines playable geometry. A project holds stable painted IDs and settings. A manual save creates or replaces a named checkpoint with revision checks and recovery. Build freezes its revision. A compatible shared project keeps its identity. Combine appends new IDs after review and preserves the target's settings, removals and previous revision.
 
+The guided import keeps the source, review and saved route separate. Check classification, projection and coverage before fitting. The author confirms LiDAR ground, supplies or traces a guide, reviews a fit and chooses the extent, direction, scale and any local elevation repair. Creating a new reviewed route assigns a new identity. [Architecture](architecture.md#survey-review)
+
 Each showcase has a distinct stable installation ID. An editable copy gets a fresh one. The editor hides official projects and the writer checks survey, ordered scene, settings and photo before building under an official ID. Pánuco – Copala uses the fitted forward North Wales survey and its authored timing, calls, event layout and camera plan. Each showcase has one playable direction per world and a unique Quick Drive row. [Data format](../app/sample-data/showcases/README.md)
 
 ## Road, start and visual ground
 
 The native writer preserves measured driving surfaces and collision and derives the approach, start, finish, marshal links, sector gates and runoff before scenery. Keep Quick Start at the timing line and Drive to Start 35 m upstream on supported full routes. El Habal – La Noria starts at station 40 m. Pánuco – Copala starts at 310 m. The custom gameplay border follows the measured verge. The Ridge call grouping is scoped to the surveyed bends. Unknown custom timing must use its original compatible builder.
+
+Fit the start and finish gantries to the timing stations on ordinary full routes, with paired boards when an arch has insufficient clearance. The visible course markings use their own native cells and stay independent of spectator density. Clear duplicate gantries and background marshals from the donor timing cells while preserving the linked gameplay officials. Authored showcase fixtures keep their verified layouts.
 
 Desert Dunes Fill selects continuous gravel, soil and a visual outer ring. Match the verge material, smooth normals across the join and leave the driving mesh intact. Width controls visual extension. A foliage preset never chooses the ground. The renderer uses the same choice with approximate texture blending and shading. Keep [Driver view](driver-view.md) and Plan on a shared edit history. Generated actors and physics need a built stage.
 
@@ -17,6 +21,8 @@ Desert Dunes Fill selects continuous gravel, soil and a visual outer ring. Match
 Group repeated vegetation spatially using shared native meshes. Keep buildings in their supported static components. The North Wales survey uses up to 224 native slots per group, with reduced shadows on small vegetation. Ordinary routes and the Hafren survey use 56. Rebuilding a scene without retired slots can change the number of groups. Check every placement ID exactly once, transforms, bounds, stream links, materials and binary readback. Group count and archive size do not measure frame time.
 
 Copy native crowd templates locally with animation, variation, sound and trigger references intact. Earlier static stand-ins lost appearance and behavior. Retain timing-linked marshals. Fit complete groups on measured banks, allow safe omissions and verify the linked five-pole tape assemblies. Missing or null dressing on an old draft stays off. New eligible full routes default to Automatic. Ordinary Greece autofill pebble patches up to scale 3 are ground cover. Keep larger and hand-painted patches in the obstacle checks.
+
+Fit crowd barriers along the occupied bank, then compare both verges for exposed edges and mark bends where space allows. Crowd placement checks slope, drop and the view to the road. Tape checks the terrain, lane, escape paths and camera clearance. Preview and cooking use the same planners, so a scenery edit that changes those clearances can require a new plan.
 
 The original showcase layouts reproduce explicit positions. Dense editable copies with both options enabled compare the current painting with the original by placement ID. Deletions and rotations of circular plant footprints create no new obstacles. For changed obstacles, check both planners' footprints against the linked sites and try moving displaced spectators along their own bank. Preserve the original cuts and validate the finished views with the editable camera rules. The audit reports the relocated count. If an escape lane, ribbon, board or official is blocked or a person cannot fit, generate a fresh layout. Changing dressing options also requests a new plan.
 

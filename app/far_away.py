@@ -11,6 +11,10 @@ PRESETS={
 def validate_config(value):
     if value is None:return
     if isinstance(value,dict) and value.get('preset') in SURROUNDS:
+        if value['preset'] == 'elatia_360' and set(value) == {'preset', 'variation'}:
+            if type(value['variation']) is not int or not 0 <= value['variation'] <= 7:
+                raise ValueError('Choose one of the eight dune views.')
+            return
         if set(value) != {'preset'}:raise ValueError('A 360° background only needs its preset.')
         return
     if not isinstance(value,dict) or value.get('preset') not in PRESETS:raise ValueError('Unknown far-away scenery preset.')
