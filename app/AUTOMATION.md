@@ -71,6 +71,8 @@ Call `dressing.preview` with the complete `project` object and dressing enabled.
 
 Call `loading_photo.import` with a local `path` to a PNG, JPEG or WebP. Save the response as the LiDAR project's `loading_photo` field using `draft.create` or `draft.replace`. That field carries the filename and a base64 PNG of the fitted 1920×1080 photo. Set it to `null` to clear the installed photo on the next build and install. Omission leaves an earlier standalone overlay available. The install plan reports any photo action under `loading_photo`.
 
+An editable full LiDAR draft can carry `pace_note_edits`. Each edit supplies `station_m` from the generated pace-note table, its `expected` list of original turn tokens, and a `cue` of `KinksStartingLeft`, `KinksStartingRight` or `null` to remove the matched call. Use the table's survey station, which includes the approach, and retain the stored precision. Save the list on the project with `draft.create` or `draft.replace`. Contour checks the original calls before applying edits. Deleting the field restores automatic calls on a full rebuild. The desktop preserves this field when saving.
+
 ## Generate Greece Style Fill
 
 Use one persistent Python or JSON-RPC `--stdio` session. Call `greece_fill.start` with `stage` and the surveyed `revision` from the painting document. Poll `greece_fill.status` with the returned `id` until the job is `ready` or `error`. Fetch `greece_fill.page` with that `id` and `offset: 0`, then continue using each `next_offset` until it is null. Each page contains `placements`. Call `greece_fill.close` with the ID when finished or to discard the run. The API generates placements only. To match the editor, keep the draft's existing background and width when applying the placements.

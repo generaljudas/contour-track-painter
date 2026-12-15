@@ -30,6 +30,8 @@ First raise a blocked view within its height budget. On ordinary routes a second
 
 ## Rebuild boundaries and recovery
 
+Saved pace-note edits travel with editable full LiDAR drafts. Match each cue against the exact stored survey station and generated tokens before grouping it or removing it. Existing notes keep their IDs, distances and durations. Include the edits in the native world cache key so a full rebuild and cache reuse use the same cue table.
+
 The immutable road key includes writer version, game build, geometry, direction, level and palette. A change invalidates cached terrain even when the draft name is unchanged. A pending installation uses the current writer signature. Rebuild after upgrading. An older experimental installation may need its original builder.
 
 Use the same parent selection for the dressing preview and repeat builds. Read the installed actor transforms and camera cuts from the frozen native cells, including installations made before the preview existed. Eligible deletions can retain the layout. For small additions and moves, test the new footprints against the people, escape space, signs, entire ribbons and sampled replay views. Keep the original linked actors and camera cells together when every check passes. A conflict or change to the photo, dressing, width, background or timing calls for a compatible fresh cook. The preview has no authority to skip file verification or approve an install.

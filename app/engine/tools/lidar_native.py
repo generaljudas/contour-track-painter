@@ -349,7 +349,7 @@ def verify_world(c,paths,game,road,visual_index,sections,palette,old_count,seque
 
 
 def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_sequence_cells=False,
-                stock_layer_eligibility=False):
+                stock_layer_eligibility=False,pace_note_edits=None):
     """Write world files to an isolated build directory. The caller owns shared menu integration."""
     if not re.fullmatch('[A-Za-z][A-Za-z0-9]{2,56}',level_name) or level_name==SOURCE: raise ValueError('Unsafe world name')
     archive_name=archive_name or level_name
@@ -384,7 +384,17 @@ def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_
                                              road['contour_ridge'] == 'reverse')
     else:
         notes=[W.NoteOut(float(n.s),30,n.text.split()) for n in generate(line)]
-    body,names=W.pacenote_payload(tpk,notes)
+    overrides, expected_notes = {}, notes
+    if pace_note_edits is not None:
+        from pace_note_edits import apply
+        overrides, expected_notes = apply(notes, pace_note_edits, timings[0], timings[-1])
+        if note_report is not None:
+            note_report['draft_edits'] = pace_note_edits
+            note_report['rows'] = len(expected_notes)
+            note_report['shortest_gap_m'] = min(
+                (b.distance - a.distance for a, b in zip(expected_notes, expected_notes[1:])),
+                default=None)
+    body,names=W.pacenote_payload(tpk,notes,overrides=overrides)
     updates={LEVEL:main,CELL:cell,BAKED:baked,NOTES:rewrite_package(tpk,{0:body},names)}
     sequence=None
     if restore_sequence_cells:
@@ -400,14 +410,14 @@ def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_
         checks=verify_world(c,paths,game,road,visual_index,sections,palette,old_count,sequence,
                             stock_layer_eligibility=stock_layer_eligibility)
         saved=read_pacenote_table(Package(c.read(paths[NOTES])))
-        if len(saved)!=len(notes) or any(s.tokens!=n.tokens or abs(s.distance-n.distance)>.001 or abs(s.length-n.length)>.001
-                                        for s,n in zip(saved,notes)):
+        if len(saved)!=len(expected_notes) or any(s.tokens!=n.tokens or abs(s.distance-n.distance)>.001 or abs(s.length-n.length)>.001
+                                                 for s,n in zip(saved,expected_notes)):
             raise ValueError('Archived forward pacenote rows disagree with route stationing')
         files={p.name:filehash(p) for p in sorted(Path(tmp).glob(base.name+'.*'))}
         report=dict(build=game.build,level=level_name,level_path=path_name(paths[LEVEL]),files=files,
                     sector_stations_m=timings,origin_ue_m=origin.tolist(),packages=len(paths),visible_sections=len(sections),
                     surveyed_finish_runout_m=float(road['station'][-1]-timings[-1]),
-                    placements=len(instances),pacenotes=len(notes),host_collision=collision_changes,
+                    placements=len(instances),pacenotes=len(expected_notes),host_collision=collision_changes,
                     reset_walls=walls,visibility=visibility,game_test='pending',**checks)
         if note_report is not None:report['pace_note_review']=note_report
         if start_approach: report['start_approach'] = start_approach
