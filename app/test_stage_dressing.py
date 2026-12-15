@@ -2,13 +2,14 @@
 import struct
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 import numpy as np
 
 import project  # Load the bundled reader.
 from collaboration import merge
 from dressing_layout import clears_dressing, clears_views, read_layout
 from dressing_native import _fields, replace_unique
-from stage_dressing import SEED, banks, defaults, obstacles, reactions, validate
+from stage_dressing import SEED, adapt_layout, banks, defaults, obstacles, reactions, validate
 from stagegen.build.writers import _hdr_for
 from stagegen.extract.unversioned import Reader
 
@@ -93,6 +94,47 @@ class DressingTests(unittest.TestCase):
         item = dict(asset='/Game/Trees/Tree', x=1., y=2., scale=2., radius=1.)
         positions = obstacles([item], [SimpleNamespace(eye=[4.,5.,7.])])
         np.testing.assert_allclose(positions, [[1.,2.,2.], [4.,5.,1.55]])
+
+    def test_only_standard_autofill_pebble_patches_leave_room_for_tape(self):
+        patches = [dict(id=f'greece-soft-fill-{n:07d}', asset=f'/Game/Props/Rocks/SM_PebblesMerge_0{n}',
+                        x=float(n), y=2., scale=3., radius=1.) for n in range(3)]
+        self.assertEqual(obstacles(patches, []).shape, (0, 3))
+        for item in (dict(patches[0], scale=3.1), dict(patches[0], id='hand-placed'),
+                     dict(patches[0], asset='/Game/Props/Rocks/SM_Limestone')):
+            self.assertEqual(obstacles([item], []).shape, (1, 3))
+
+    def test_copy_moves_only_the_displaced_person_and_preserves_the_original(self):
+        from test_replay_cameras import route
+        track = route()
+        people = [[15., 5., -90.], [20., 5., -90.]]
+        layout = dict(cells=[], people=people, tape=[[70., 1, 4.]], reactions=[[40., -1., 20.]],
+                      signs=[[60., -4.]], shots=[dict(eye=[16., 7., 3.])])
+        tree = dict(asset='/Game/Foliage/Trees/Boxthorn/SM_Boxthorn01', x=15., y=5., scale=1.)
+        self.assertIs(adapt_layout(track, layout, [], []), layout)
+        moved = adapt_layout(track, layout, [tree], [tree])
+        self.assertEqual(moved['relocated'], 1)
+        self.assertEqual(moved, adapt_layout(track, layout, [tree], [tree]))
+        self.assertEqual(moved['people'][1], people[1])
+        self.assertEqual(layout['people'][0], [15., 5., -90.])
+        self.assertGreater(np.linalg.norm(np.subtract(moved['people'][0][:2], [15., 5.])), 2.)
+        for key in ('tape', 'reactions', 'signs', 'shots'):
+            self.assertEqual(moved[key], layout[key])
+        # A clear edit keeps the same positions but needs camera validation.
+        clear = [dict(tree, y=20.)]
+        self.assertEqual(adapt_layout(track, layout, clear, clear), dict(layout, relocated=0))
+
+    def test_blocked_linked_site_or_full_bank_requires_a_new_plan(self):
+        from test_replay_cameras import route
+        track = route()
+        layout = dict(cells=[['group', [[95., 7., 0., 0.]]]], people=[[15., 5., -90.]],
+                      tape=[[70., 1, 4.]], reactions=[[40., -1., 20.]], signs=[[60., -4.]], shots=[])
+        # Between poles, in a runner's path, beside a board and at an official.
+        for x, y in ((72.6, 4.), (40., -6.), (60., -4.), (95., 7.)):
+            edits = [dict(asset='/Game/Props/Marker', x=x, y=y, scale=1.)]
+            self.assertIsNone(adapt_layout(track, layout, edits, edits))
+        tree = dict(asset='/Game/Foliage/Trees/Boxthorn/SM_Boxthorn01', x=15., y=5., scale=1.)
+        with patch.object(track.ground, 'sample', return_value=None):
+            self.assertIsNone(adapt_layout(track, layout, [tree], [tree]))
 
     def test_field_insertion_preserves_zero_mask_and_native_tail(self):
         blob = _hdr_for([1,6],[3])+struct.pack('<ii', 12, -4)+b'tail'
