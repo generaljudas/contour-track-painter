@@ -364,6 +364,7 @@ export class Renderer {
   const draw=(list,shadow=false,single=false)=>{
    gl.activeTexture(gl.TEXTURE0);
    for(const item of list) {
+    if(pick&&item.reference)continue;
     if(shadow && (item.kind>=3 || item.skipShadow || item.shadowCount===0))continue;
     gl.bindVertexArray(item.vao);
     gl.uniform1i(u.kind,item.kind);

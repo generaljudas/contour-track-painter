@@ -37,6 +37,28 @@ def adjust(shot, targets, edges, volumes):
     return replace(shot, eye=np.r_[shot.eye[:2], height])
 
 
+def runner_blocks_view(track, shots, station, position):
+    """Reject a new reaction site early enough to try the next one.
+
+    A runner can stand in the lane in front of a car near a cut, even
+    when the whole escape path on the bank is clear. Include adjacent
+    shots within 12 m. Final verification still uses the cooked spline.
+    """
+    volumes = np.array([[*position, .48, 2.]])
+    edges = sight_edges(volumes, [])
+    for shot in shots:
+        if shot.start - 12 < station < shot.end + 12:
+            count = math.ceil((shot.end - shot.start) * 2) + 1
+            at = np.linspace(shot.start, shot.end, count)
+            targets = np.column_stack([np.interp(at, track.station, v) for v in track.points.T])
+            targets[:, 2] += TARGET_HEIGHT
+            try:
+                adjust(shot, targets, edges, volumes)
+            except ValueError:
+                return True
+    return False
+
+
 def refit(track, shot, targets, terrain, props, edges, volumes):
     # Hold the cut. Search both banks with the actual final crowd in place,
     # so changing the view cannot silently invalidate its exclusion area.

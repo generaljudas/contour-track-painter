@@ -89,6 +89,16 @@
 <option value="auto">Automatic</option><option value="sparse">Sparse</option><option value="dense">Dense</option><option value="off">Off</option>
 </select>
 <p id="dressingNote"></p>
+<div id="dressingPreview" hidden>
+ <div class="dressing-actions">
+  <label><input id="showDressing" type="checkbox"> Show dressing</label>
+  <button id="refreshDressing" type="button" hidden>Refresh</button>
+ </div>
+ <p id="dressingStatus" role="status" hidden></p>
+ <div id="dressingLegend" hidden>
+  <span>Fans</span><span>Reactions</span><span>Marshals</span><span>Signs</span><span>Tape</span>
+ </div>
+</div>
 <details id="dressingOptions"><summary>Options</summary>
 <label><input type="checkbox" id="dressingTape" checked> Rally tape</label>
 <label><input type="checkbox" id="dressingOfficials" checked> Extra marshals and distance signs</label>

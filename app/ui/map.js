@@ -89,6 +89,37 @@ export class View{
   const index=s.edits?this.painted(s):null;
   this.planTiles.draw(c,this,s,(painter,x,y,size)=>this.planTile(painter,s,index,x,y,size));
   this.routeOverlay(c);
+  if(s.dressing)this.dressingOverlay(c,s.dressing);
+ }
+ dressingOverlay(c,layout){
+  const size=Math.max(1.3,Math.min(6,this.z*.38));
+  const visible=([x,y],margin)=>x>=-margin&&x<=this.w+margin&&y>=-margin&&y<=this.h+margin;
+  c.save();
+  c.lineCap='round';
+  c.beginPath();
+  for(const [a,b] of layout.tape){
+   const start=this.pixel(...a),end=this.pixel(...b);
+   if(!visible(start,this.z*7))continue;
+   c.moveTo(...start);c.lineTo(...end);
+  }
+  c.lineWidth=3.5;c.strokeStyle='#fffdf2';c.stroke();
+  c.lineWidth=1.8;c.strokeStyle='#c53934';c.stroke();
+  c.lineWidth=1;c.strokeStyle='#fffdf2';
+  for(const [key,colour] of [['people','#1669ae'],['runners','#943fa0'],['marshals','#d66114'],['signs','#866207']]){
+   c.fillStyle=colour;
+   for(const point of layout[key]){
+    const [x,y]=this.pixel(...point);
+    if(!visible([x,y],size+2))continue;
+    c.beginPath();
+    if(key==='marshals')c.rect(x-size,y-size,2*size,2*size);
+    else if(key==='signs'){
+     const r=size*1.4;
+     c.moveTo(x-r,y);c.lineTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.closePath();
+    }else c.arc(x,y,size,0,Math.PI*2);
+    c.fill();if(size>=2)c.stroke();
+   }
+  }
+  c.restore();
  }
  planTile(c,s,index,x0,y0,size){
   const W=size,H=size,z=this.z,su=this.survey,x1=x0+W/z,y1=y0+H/z,P=(x,y)=>[(x-x0)*z,(y-y0)*z];

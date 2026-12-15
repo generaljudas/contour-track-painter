@@ -194,6 +194,7 @@ def worker(identity,phase):
                  ground_style=(audit.get('ground_style') or {}).get('style'),
                  stage_dressing={k:v for k,v in (audit.get('stage_dressing') or {}).items() if k != 'cells'},
                  incremental_paint=bool(audit.get('incremental_edit') or audit.get('incremental_deletion')),
+                 incremental_edit=audit.get('incremental_edit'),
                  representation=audit.get('representation','baked'),
                  baseline_native=audit.get('baseline_native_instances',0),
                  baseline_baked_remaining=audit.get('baseline_baked_instances_remaining'),

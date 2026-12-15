@@ -16,6 +16,24 @@ def sha(data):
 
 
 class InstallTests(unittest.TestCase):
+    def test_unchanged_dressing_requires_identical_draft_and_all_chunks(self):
+        snapshot = dict(stage=self.key, added=[], stage_dressing={'density':'auto'})
+        revision = install.fingerprint(snapshot)
+        before = dict(stage=self.key, level='Example', project_sha256=revision,
+                      stage_dressing=snapshot['stage_dressing'], records=[],
+                      container_roles={'world':'world','paint':'paint'},
+                      file_hashes={'world'+ext:'same' for ext in install.EXTENSIONS},
+                      container_chunks={'world':{'terrain':'same'}, 'paint':{'crowd':'same'}})
+        after = dict(before, incremental_parent_revision=revision,
+                     incremental_deletion={'removed_ids':0})
+        install._incremental_ground_unchanged(before, after, snapshot=snapshot)
+        for invalid in (None, dict(snapshot, added=[{'id':'different'}])):
+            with self.assertRaisesRegex(ValueError, 'no verified'):
+                install._incremental_ground_unchanged(before, after, snapshot=invalid)
+        after['container_chunks'] = dict(before['container_chunks'], paint={'crowd':'different'})
+        with self.assertRaisesRegex(ValueError, 'unexpected painting'):
+            install._incremental_ground_unchanged(before, after, snapshot=snapshot)
+
     def test_quick_drive_descriptor_uses_installed_menu_and_draft_title(self):
         import os
         menu='pakchunk99-ContourMenuLidar0123456789ab_97_P.utoc'

@@ -90,10 +90,18 @@ New routes start with **360° background → Desert Dunes Fill**. Save the draft
 
 ## Stage dressing
 
-On a new full LiDAR route with standard timing, leave **Stage dressing** on **Automatic**. Save your draft, then use **Build & Install**. Contour fits spectators and sound to the roadside and adds reactions, rally tape, extra marshals and distance signs where they fit. The build summary shows how much was placed and whether sites were skipped. The generated actors appear in ACR. Plan and Driver views show your painting.
+On a new full LiDAR route with standard timing, leave **Stage dressing** on **Automatic**. Contour fits spectators and sound to the roadside and adds reactions, rally tape, extra marshals and distance signs where they fit.
+
+1. In the Inspector, turn on **Show dressing**. You can keep painting while Contour checks the layout. The preview includes unsaved edits and leaves the draft and installation alone.
+2. Zoom in on **Plan** or switch to **Driver view**. Blue marks spectators, purple marks reactions, orange marks marshals, yellow marks signs and red lines show tape. These are read-only guides. Check clothing, motion and sound in ACR.
+3. **Installed layout** means the last build can supply the positions for this preview. **Planned layout** shows a fresh calculation. Click **Refresh** when the layout is marked as earlier. Changing density or options turns the preview off until you request it again.
+4. Save your draft, then use **Build & Install**. Check the counts, skipped sites and any scenery reuse in the review. The build checks the saved painting and installed files again.
+
+The first build of an independent copy prepares its own road and scenery. On later builds of that same installation, small additions and moves can reuse unchanged scenery, dressing and replay cameras. A tree across the tape or in a replay sightline can trigger a fresh plan for the whole stage. A change to terrain paint, dressing settings or an existing building can also require a full repaint. Even a small update still writes and verifies a complete replacement archive for rollback.
 
 - **Existing drafts** open with dressing **Off** if they predate this feature. Choose **Automatic** once and save to include it on future builds. Painted spectator meshes stay in the painting.
 - Use **Sparse** for quieter roads or **Dense** for the spacing from [Crowd and Dirt Lab](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab). Density sets how often Contour looks for a site. A steep bank, a tree or a replay camera can leave a gap.
+- On an editable showcase, keep **Dense**, tape and extra officials enabled to retain the original layout where possible. When a tree or prop overlaps a spectator, Contour tries to move that person along the same bank. Blocking a ribbon, escape path, sign or marshal, or leaving too little room for people, can generate a new layout. Check the counts before installing. Rebuild an affected draft with the updated editor to recover missing tape and reactions.
 - Under **Options**, you can turn off **Rally tape** or **Extra marshals and distance signs** independently. **Off** disables the entire addition. The standard start and finish still work.
 - Use any foliage and either background. Greece Style Fill only changes foliage. Desert Dunes Fill controls the soil blend and distant terrain.
 

@@ -334,7 +334,13 @@ export class WorkflowUI {
    +(plan.loading_photo?.action==='set'?'  ·  Loading photo '+plan.loading_photo.name:'')
    +(plan.loading_photo?.action==='clear'?'  ·  Removes loading photo':'');
   const dressing=job.stage_dressing;
+  if(job.incremental_edit){
+   const edit=job.incremental_edit;
+   $('buildSummary').textContent+=' · Encoded '+edit.encoded_placements.toLocaleString()
+    +' placements · Reused '+edit.reused_cells.toLocaleString()+' scenery groups';
+  }
   if(dressing?.settings){
+   if(job.incremental_paint)$('buildSummary').textContent+=' · Kept installed dressing and replay cameras';
    const counts=[[dressing.people,'spectators'],[dressing.escapes,'reactions'],[dressing.tapes,'tape spans'],
     [dressing.added_marshals,'extra marshals'],[dressing.signs,'signs']];
    const details=counts.filter(([n])=>n).map(([n,label])=>n.toLocaleString()+' '+label);

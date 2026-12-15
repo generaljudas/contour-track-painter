@@ -4,6 +4,8 @@ Centre **Plan** on a bend and switch to **Driver view**. The camera starts 1.55 
 
 Both views edit the same draft and share undo. **Save As** creates a separate draft for experiments. **Save** or **Ctrl+S** updates the current named draft. Flying around and changing tools do not save, build, install or launch ACR.
 
+Use [**Show dressing**](getting-started.md#stage-dressing) to check clearance around spectators, marshals, tape and signs. The colored figures show positions at a reference height. You can still select and paint scenery through the guides. Click **Refresh** after editing to check whether the layout can stay in place.
+
 ## Controls
 
 The painting toolbar shows each tool's keyboard shortcut beside its name. Erase uses **X** in Driver view, where **E** raises the camera. In Plan, Erase uses **E**.

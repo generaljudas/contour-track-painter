@@ -1,7 +1,7 @@
 """Saved stage dressing and deterministic planning in survey metres."""
 import numpy as np
 
-VERSION = 3
+VERSION = 6
 SEED = 20261214
 # Metres between candidate banks and between reaction sites. The dense
 # setting uses the spacing of the driven Hafren Crowd and Dirt Lab study.
@@ -21,11 +21,19 @@ def validate(value):
         raise ValueError('Choose a supported stage dressing density, tape and officials setting.')
 
 
+# These ground-contact patches live in /Props/Rocks/. Only the ordinary
+# autofill sizes are safe to ignore when fitting actors and ribbons.
+FILL_PEBBLES = frozenset(f'/Game/Props/Rocks/SM_PebblesMerge_0{i}' for i in range(3))
+
+
 def obstacles(placements, cameras):
     """Protect painted props, large plants and the actual replay camera sites."""
     positions = []
     for item in placements:
         asset = item['asset']
+        if (asset in FILL_PEBBLES and item.get('id', '').startswith('greece-soft-fill-')
+                and item['scale'] <= 3.):
+            continue
         name = asset.rsplit('/', 1)[-1]
         if any(word in name for word in ('Boxthorn', 'Pine', 'Smoketree', 'Limestone')):
             radius = .65 if 'Limestone' in name else .9 if 'Boxthorn' in name else 1.6
@@ -41,6 +49,103 @@ def obstacles(placements, cameras):
         positions.append((item['x'], item['y'], min(4., radius)))
     positions.extend((*shot.eye[:2], 1.55) for shot in cameras)
     return np.asarray(positions, dtype=float).reshape(-1, 3)
+
+
+def survey_frame(track):
+    """Use the same station and signed setback for fitting and native output."""
+    stations, points = np.asarray(track.station), np.asarray(track.points)
+
+    def pos(s):
+        return np.array([np.interp(s, stations, a) for a in points.T])
+
+    def tangent(s):
+        s = min(stations[-1], max(s, 0))
+        v = pos(s + 2)[:2] - pos(s - 2)[:2]
+        size = np.linalg.norm(v)
+        if size <= 1.e-6:
+            raise ValueError('Collapsed road tangent at a dressing site.')
+        return v / size
+
+    def xy(s, x):
+        dx, dy = tangent(s)
+        return pos(s)[:2] + np.array([-dy, dx]) * x
+
+    return pos, tangent, xy
+
+
+def adapt_layout(track, layout, edits, placed):
+    """Keep a Dense copy's authored sites and refit only displaced people.
+
+    Linked tape, boards, marshals and escape lanes are indivisible. Return
+    None for a fresh plan if these are blocked or a bank runs out of space.
+    """
+    from scipy.spatial import cKDTree
+    from replay_cameras import _obstacles
+
+    changes = np.asarray([*obstacles(edits, []), *_obstacles(edits)])
+    if not len(changes):
+        return layout
+
+    pos, tangent, xy = survey_frame(track)
+
+    # Reserve the entire escape path and ribbon chords, including between
+    # poles. Samples overlap by at least the spacing between them.
+    fixed = [pose[:2] for _, group in layout['cells'] for pose in group]
+    fixed.extend(xy(s, x) for s, x in layout['signs'])
+    for s, x, _ in layout['reactions']:
+        depth = np.interp(s, track.station, track.width) / 2 + 3.6
+        fixed.extend(np.linspace(xy(s, x), xy(s, np.sign(x) * depth), 25))
+    for s, side, offset in layout['tape']:
+        poles = [xy(s + i * 5.23, side * offset) for i in range(-2, 3)]
+        for a, b in zip(poles, poles[1:]):
+            fixed.extend(np.linspace(a, b, 32))
+    if fixed:
+        sites = cKDTree(fixed)
+        if np.any(sites.query(changes[:, :2])[0] < changes[:, 2] + .8):
+            return None
+
+    people = layout['people'].copy()
+    positions = np.array([xy(s, x) for s, x, _ in people])
+    hits = cKDTree(positions).query_ball_point(changes[:, :2], changes[:, 2] + .8)
+    displaced = sorted({index for group in hits for index in group})
+    if displaced:
+        # The original exclusions already include a standing margin. Give
+        # new obstacles the same extra allowance as the displacement test.
+        changes[:, 2] += .8
+        reserved = [*obstacles(placed, []), *changes]
+        reserved.extend((*v, 1.1) for v in fixed)
+        reserved.extend((*shot['eye'][:2], 1.55) for shot in layout['shots'])
+        props = np.asarray(reserved)
+        index = cKDTree(props[:, :2])
+        radius = props[:, 2].max()
+        route = cKDTree(track.points[:, :2])
+        positions[displaced] = np.inf
+        # Search the same bank in increasing distance from each original.
+        offsets = sorted(((ds, dx) for ds in range(-26, 27) for dx in range(-8, 9)),
+                         key=lambda pair: pair[0]**2 + pair[1]**2)
+        for i in displaced:
+            station, offset, yaw = people[i]
+            for ds, dx in offsets:
+                s, x = station + ds, offset + np.sign(offset) * dx
+                if s < 1 or s > track.station[-1] - 1 or offset * x <= 0 or abs(x) < 4.:
+                    continue
+                v = xy(s, x)
+                nearby = props[index.query_ball_point(v, radius)]
+                if np.any(np.linalg.norm(nearby[:, :2] - v, axis=1) < nearby[:, 2]):
+                    continue
+                gap, segment = route.query(v)
+                if gap < track.width[segment] / 2 + 1.25 or np.min(np.linalg.norm(positions - v, axis=1)) < 1.:
+                    continue
+                hit = track.ground.sample(*v)
+                if not hit or hit[1] > .46 or abs(hit[0] - pos(s)[2]) > 2.45:
+                    continue
+                turn = np.arctan2(*tangent(s)[::-1]) - np.arctan2(*tangent(station)[::-1])
+                people[i] = [s, x, (yaw + np.degrees(turn) + 180) % 360 - 180]
+                positions[i] = v
+                break
+            else:
+                return None
+    return dict(layout, people=people, relocated=len(displaced))
 
 
 def banks(start, finish, length, turn, rng, density):

@@ -190,7 +190,10 @@ def build_deletion_revision(prior_directory, current, directory, new_stem, progr
         raise ValueError('The frozen source plan does not match its audit.')
     if prior_plan.get('plan_id') != fingerprint({k:v for k,v in prior_plan.items() if k != 'plan_id'})[:16]:
         raise ValueError('The frozen source installation plan changed.')
-    plan = deletion_plan(previous, current, audit.get('records', []))
+    # An identical dressed draft may already contain a retained layout. Replanning
+    # just because Build was clicked twice could move those same spectators.
+    plan = deletion_plan(previous, current, audit.get('records', []),
+                         allow_empty=bool(audit.get('stage_dressing')))
     roles = audit.get('container_roles', {})
     paints = [stem for stem, role in roles.items() if role == 'paint']
     worlds = [stem for stem, role in roles.items() if role == 'world']
@@ -461,13 +464,8 @@ def build_edit_revision(prior, audit, prior_plan, current, directory, stem, chan
     return result
 
 
-def try_build(current, directory, progress=lambda _: None):
-    """Use the currently registered installation only; None means full build.
-
-    The managed installer repeats parent identity checks at prepare/apply, so a
-    concurrent installation cannot silently make this build overwrite new work.
-    """
-    from build_modes import next_stem
+def select_parent(current, progress, *, preview=False):
+    """Choose the same installed dressing for preview and build, or plan afresh."""
     from deployment import validate_root
     from project import game, track
     from stage_management import read, registry, require
@@ -526,11 +524,9 @@ def try_build(current, directory, progress=lambda _: None):
         return None  # Rebuild buildings previously cooked through the foliage component.
     changes = None
     try:
-        deletion_plan(previous, current, audit.get('records', []))
+        deletion_plan(previous, current, audit.get('records', []), allow_empty=bool(dressing))
     except ValueError as exc:
-        # Additions and moves can obstruct viewers, tape or cameras. Pure
-        # removals can retain the verified placement and streaming inventory.
-        if dressing:
+        if dressing and 'cells' not in dressing:
             return None
         supported_research = ((audit.get('ground_style') or {}).get('style') == 'experimental-greece-gravel'
                               and (audit.get('horizon') or {}).get('experimental_mapping') == '96 m repeating planar Greek gravel'
@@ -561,13 +557,13 @@ def try_build(current, directory, progress=lambda _: None):
     for name, entry in row.get('files', {}).items():
         if Path(name).name != name or owner['files'].get(name) != entry.get('sha256'):
             raise ValueError('Installed source ownership changed.')
-        require(mods / name, entry)
+        if not preview:
+            require(mods / name, entry)
     receipt = read(prior / 'installation.json')
     plan = read(prior / 'install-plan.json')
     if receipt.get('state') != 'installed' or receipt.get('stage') != current['stage'] or receipt.get('plan_id') != plan.get('plan_id'):
         raise ValueError('The frozen source is not the current verified installation.')
-    if changes is not None:
-        from scene import fingerprint
+    if changes is not None or preview:
         with (prior/'audit.json').open('rb') as handle:
             audit_hash = hashlib.file_digest(handle, 'sha256').hexdigest()
         if (audit_hash != plan.get('audit_sha256')
@@ -575,5 +571,29 @@ def try_build(current, directory, progress=lambda _: None):
                 or fingerprint(previous) != plan.get('painting_revision')
                 or audit.get('project_sha256') != plan.get('painting_revision')):
             raise ValueError('The frozen source project or audit changed.')
-        return build_edit_revision(prior, audit, plan, current, directory, next_stem(current['stage']), changes, progress)
+    layout = None
+    if dressing and (changes is not None or preview):
+        if 'cells' not in dressing:
+            return None
+        from dressing_layout import installed_layout
+        progress('Checking the edits against installed spectators, tape and replay views.')
+        layout = installed_layout(prior, audit, changes[1] if changes else [])
+        if layout is None:
+            progress('The edits need a fresh dressing and camera plan. Rebuilding scenery.')
+            return None
+    return dict(prior=prior, audit=audit, plan=plan, changes=changes, layout=layout)
+
+
+def try_build(current, directory, progress=lambda _: None):
+    """The installer repeats parent identity checks at prepare and apply."""
+    from build_modes import next_stem
+    parent = select_parent(current, progress)
+    if parent is None:
+        return None
+    prior, changes = parent['prior'], parent['changes']
+    if changes is not None:
+        if parent['layout'] is not None:
+            progress('Reusing the installed dressing, cameras and road.')
+        return build_edit_revision(prior, parent['audit'], parent['plan'], current, directory,
+                                   next_stem(current['stage']), changes, progress)
     return build_deletion_revision(prior, current, directory, next_stem(current['stage']), progress)

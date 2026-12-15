@@ -35,7 +35,7 @@ This is file-based collaboration. Live editing, multiplayer and online leaderboa
 
 ## Stage dressing
 
-New full LiDAR routes start on **Automatic**. Save your draft and use **Build & Install**. Contour fits spectators, crowd sounds, reactions, rally tape, extra marshals and distance signs where there is room. You can change the density or turn it off. For an existing draft, choose **Stage dressing → Automatic** once and save. [Stage dressing options](docs/getting-started.md#stage-dressing)
+New full LiDAR routes start on **Automatic**. Use **Stage dressing → Show dressing** to inspect spectator positions, reactions, tape, marshals and signs in Plan or Driver view before building. After painting, click **Refresh** to check your edits. Compatible small changes can keep the installed layout and reuse untouched scenery. [Stage dressing options](docs/getting-started.md#stage-dressing)
 
 ## Autofill
 
