@@ -26,7 +26,9 @@ First raise a blocked view within its height budget. On ordinary routes a second
 
 ## Rebuild boundaries and recovery
 
-The immutable road key includes writer version, game build, geometry, direction, level and palette. A change invalidates cached terrain even when the draft name is unchanged. A pending installation uses the current writer signature. Rebuild after upgrading. Eligible deletion-only updates can retain verified dressing and replay cells. Moving or adding scenery to a dressed stage or changing the photo, dressing, width, background or timing requires a compatible fresh cook. An older experimental installation may need its original builder.
+The immutable road key includes writer version, game build, geometry, direction, level and palette. A change invalidates cached terrain even when the draft name is unchanged. A pending installation uses the current writer signature. Rebuild after upgrading. An older experimental installation may need its original builder.
+
+Use the same parent selection for the dressing preview and repeat builds. Read the installed actor transforms and camera cuts from the frozen native cells, including installations made before the preview existed. Eligible deletions can retain the layout. For small additions and moves, test the new footprints against the people, escape space, signs, entire ribbons and sampled replay views. Keep the original linked actors and camera cells together when every check passes. A conflict or change to the photo, dressing, width, background or timing calls for a compatible fresh cook. The preview has no authority to skip file verification or approve an install.
 
 Loading photos are metadata-free 1920 × 1080 PNG frames in the draft. The private painting contains the local texture. The shared loading table preserves other rows. Check the entire saved photo fingerprint before reusing an archive, including same-name replacement. A clear operation removes the row during an update.
 

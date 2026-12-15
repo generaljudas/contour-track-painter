@@ -67,6 +67,8 @@ Use `far_away.presets` for background IDs. New LiDAR projects use `far_away: {"p
 
 On full LiDAR routes with standard timing, `project.patch` accepts `stage_dressing: {"density":"auto","tape":true,"officials":true}`. This is the new-route default. Use `auto`, `sparse` or `dense` and include both booleans. Set the entire field to `null` to turn dressing off. Older drafts without this field stay off. The build job returns a `stage_dressing` summary. The audit also lists the generated cells.
 
+Call `dressing.preview` with the complete `project` object and dressing enabled. It accepts unsaved edits and returns `source` (`installed` or `planned`), `people`, `runners`, `marshals` and `signs` as lists of `[x, y, z, yaw_degrees]` in survey metres. Each `tape` entry contains two XYZ endpoints. `extra_marshals` excludes timing officials. `skipped` reports site counts by reason. The call neither saves nor installs anything. A fresh calculation uses the local game templates and can take time. A later build rechecks the saved snapshot and installation independently.
+
 Call `loading_photo.import` with a local `path` to a PNG, JPEG or WebP. Save the response as the LiDAR project's `loading_photo` field using `draft.create` or `draft.replace`. That field carries the filename and a base64 PNG of the fitted 1920×1080 photo. Set it to `null` to clear the installed photo on the next build and install. Omission leaves an earlier standalone overlay available. The install plan reports any photo action under `loading_photo`.
 
 ## Generate Greece Style Fill
