@@ -37,7 +37,7 @@ class CollectionTests(unittest.TestCase):
         with patch.object(automation, 'catalog', return_value={'tree':{'name':'tree'}}):
             rows = automation.dispatch('showcase.list', {})
             self.assertEqual([(r['title'], r['reverse']) for r in rows], [
-                ('El Habal – La Noria', False), ('Pánuco – Copala', False)])
+                ('El Habal – La Noria', False), ('Pánuco – Copala', False), ('FENCING/CONES TEST', False)])
             with self.assertRaisesRegex(ValueError, 'Choose a showcase'):
                 automation.dispatch('showcase.open', {'id': 'north-wales-reverse', 'editable': False})
             self.assertEqual(automation.dispatch('asset.search', {})['total'], 1)
@@ -64,10 +64,19 @@ class CollectionTests(unittest.TestCase):
                 workflow.install('job', 'accepted')
             spawn.assert_not_called()
 
+    def test_previous_panuco_plan_cannot_install_the_old_showcase(self):
+        import workflow
+        from new_stage_cook import writers
+        row = next(r for r in showcases.catalog() if r['id'] == 'north-wales')
+        job = dict(stage=row['key'], writers=writers(), plan={'title': row['title']})
+        self.assertTrue(workflow.requires_rebuild(job))
+        self.assertTrue(workflow.requires_rebuild(dict(job, showcase_scene=row['previous']['scene_sha256'])))
+        self.assertFalse(workflow.requires_rebuild(dict(job, showcase_scene=row['scene_sha256'])))
+
     def test_catalog_and_authored_layouts(self):
         rows = showcases.catalog()
-        self.assertEqual([r['id'] for r in rows], ['hafren', 'north-wales'])
-        self.assertEqual(len({r['key'] for r in rows}), 2)
+        self.assertEqual([r['id'] for r in rows], ['hafren', 'north-wales', 'fencing-cones'])
+        self.assertEqual(len({r['key'] for r in rows}), 3)
         self.assertFalse(any(showcases.ROOT.glob('north-wales-reverse.*')))
         heights = showcases._read(rows[1]['hillside'])
         self.assertEqual(len(set(heights['indices'])), 25645)
@@ -77,10 +86,16 @@ class CollectionTests(unittest.TestCase):
             with self.subTest(stage=row['id']):
                 survey = showcases._read(row['survey'])
                 self.assertEqual(project.fingerprint(survey['road']), row['road_sha256'])
+                self.assertAlmostEqual(row['timing'][-1]-row['timing'][0], row['distance_km']*1000)
+                layout = showcases.layout(row['id'])
+                if row.get('practice'):
+                    self.assertEqual(survey['source']['road_way'], 944673384)
+                    self.assertEqual(row['authored'], 24)
+                    self.assertEqual(showcases.scene_hash(showcases.placements(row, layout)), row['scene_sha256'])
+                    continue
                 self.assertTrue(survey['source']['osm_ways'])
                 photo = (showcases.ROOT / (row['photo']+'.png')).read_bytes()
                 self.assertEqual(hashlib.sha256(photo).hexdigest(), row['photo_sha256'])
-                layout = showcases.layout(row['id'])
                 shots = authored_shots(layout)
                 expected = row['validation']
                 self.assertEqual(len(shots), expected['cameras'])
@@ -90,8 +105,21 @@ class CollectionTests(unittest.TestCase):
                 self.assertEqual(len(layout['people']), expected['spectators'])
                 self.assertEqual(len(layout['reactions']), expected['runners'])
                 self.assertEqual(len(layout['tape'])*4, expected['tape_spans'])
-                self.assertAlmostEqual(row['timing'][-1]-row['timing'][0], row['distance_km']*1000)
                 self.assertGreaterEqual(row['timing'][0], 35)
+
+    def test_panuco_release_pins_kinks_and_only_moves_eight_spectators(self):
+        row = showcases.catalog()[1]
+        previous = showcases._read(row['previous']['layout'])
+        approved = showcases.layout(row['id'])
+        self.assertEqual(sum(a != b for a, b in zip(previous['people'], approved['people'], strict=True)), 8)
+        for key in ('tape', 'shots', 'signs', 'reactions', 'cells'):
+            self.assertEqual(approved[key], previous[key])
+        from pace_note_edits import validate
+        edits = approved['pace_note_edits']
+        validate(edits)
+        self.assertEqual([(round(edit['station_m'] - row['timing'][0], 2), edit['cue'])
+                          for edit in edits if edit['cue']],
+                         [(3524.89, 'KinksStartingRight'), (5574.65, 'KinksStartingRight')])
 
     def test_retired_survey_can_open_existing_drafts(self):
         from types import SimpleNamespace

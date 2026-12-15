@@ -6,13 +6,13 @@
 
 Build and drive gravel rally stages in **Assetto Corsa Rally** on Windows. Start with a finished showcase, paint a surveyed Welsh road or try the short Gold Hill practice area. Contour reads your own game installation and builds an offline stage locally.
 
-**0.3.0-beta.5** · [Windows releases and checksums](https://github.com/generaljudas/contour-track-painter/releases) · [Setup and updates](docs/getting-started.md) · [Beta guide](docs/beta.md)
+**0.3.0-beta.6** · [Windows releases and checksums](https://github.com/generaljudas/contour-track-painter/releases) · [Setup and updates](docs/getting-started.md) · [Beta guide](docs/beta.md)
 
-[Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.3.0-beta.5/Contour-0.3.0-beta.5-windows.zip). This beta requires **Steam ACR build 26756580**, Windows x64, .NET Framework 4.8 and WebView2. Extract the whole folder, open **Contour.exe**, confirm the game folder and choose a separate workspace on a drive with plenty of free space. When upgrading, save and close the earlier app first and keep that workspace.
+[Download the Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.3.0-beta.6/Contour-0.3.0-beta.6-windows.zip). This beta requires **Steam ACR build 26756580**, Windows x64, .NET Framework 4.8 and WebView2. Extract the whole folder, open **Contour.exe**, confirm the game folder and choose a separate workspace on a drive with plenty of free space. When upgrading, save and close the earlier app first and keep that workspace.
 
 ## Drive a showcase
 
-Go to **New Track → Showcase stages**. Start with **El Habal – La Noria** (6.00 km). For a longer stage, choose **Pánuco – Copala (Forward)** (13.35 km). Select **Build & Install**. Wait for the review, close ACR and approve the listed files. Choose the stage under **Local stages** in [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) for an offline run.
+Go to **New Track → Showcase stages**. Start with **El Habal – La Noria** (6.00 km), choose **Pánuco – Copala** for a longer stage (13.35 km), or use **FENCING/CONES TEST** for a 69 m test run. Select **Build & Install**. Wait for the review, close ACR and approve the listed files. Choose the stage under **Local stages** in [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) for an offline run.
 
 [Showcase details, recovery and driving checklist](docs/beta.md) · [Project data and credits](app/sample-data/showcases/README.md)
 
@@ -23,7 +23,7 @@ Go to **New Track → Showcase stages**. Start with **El Habal – La Noria** (6
 3. **Save** or Ctrl+S updates the current named draft. **Save As** creates another draft on the same route. Save manually before closing.
 4. Use **Build & Install** to build the saved revision. Inspect the file list, close ACR and install. A later installation on that route updates its existing stage.
 
-[Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) is optional. To manage installed stages, extract the [Stage Manager ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.3.0-beta.5/Contour-Stage-Manager-1.0.0-preview.7-windows.zip) and run **Register with Quick Drive.cmd**. Its **Installed stages...** manager can uninstall and restore eligible LiDAR stages when a compatible Contour stage-management service is registered. [Setup, controls and troubleshooting](docs/getting-started.md)
+[Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) is optional. To manage installed stages, extract the [Stage Manager ZIP](https://github.com/generaljudas/contour-track-painter/releases/download/v0.3.0-beta.6/Contour-Stage-Manager-1.0.0-preview.7-windows.zip) and run **Register with Quick Drive.cmd**. Its **Installed stages...** manager can uninstall and restore eligible LiDAR stages when a compatible Contour stage-management service is registered. [Setup, controls and troubleshooting](docs/getting-started.md)
 
 Use **Loading photo** in the inspector to choose a picture for a LiDAR draft. Save the draft, then build and install it to see the picture when the local stage loads in ACR. [Loading photo guide](docs/loading-screens.md)
 

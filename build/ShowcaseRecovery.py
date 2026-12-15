@@ -25,7 +25,7 @@ def main(work):
     assert work in manager.operations_root().resolve().parents
     expected = {r['key'] for r in showcases.catalog()}
     rows = manager.registry()['stages']
-    assert rows and set(rows) <= expected
+    assert set(rows) == expected
     for key, row in rows.items():
         assert row['state'] == 'installed' and Path(row['workspace']).resolve() == data
         assert Path(row['physical_destination']) == mods
@@ -43,18 +43,22 @@ def main(work):
     with patch.object(project,'game',return_value=fixture), patch.object(manager,'game_closed'):
         for key, row in rows.items():
             plan = manager.prepare(key)
-            assert Path(plan['destination']) == mods and set(plan['remove']) == set(row['files'])
+            assert Path(plan['destination']) == mods
             identity = plan['id']
+            detail = manager.read(Path(plan['recovery']).parent/'plan.json')
+            retired = set(detail['retired_menus'])
+            assert set(detail['remove']) == set(row['files']) | retired
             assert manager.apply(identity, identity)['state'] == 'uninstalled'
             assert manager.registry()['stages'][key]['state'] == 'uninstalled'
             assert not install._catalog_path(key).exists()
             for name, digest in before.items():
-                if name in row['files']:
+                if name in detail['remove']:
                     assert not (mods/name).exists()
                 else:
                     assert manager.digest(mods/name) == digest
             for other in rows.keys() - {key}:
-                assert install._catalog_path(other).read_bytes() == catalogs[other]
+                provider = manager.read(install._catalog_path(other))['provider']
+                assert manager.digest(mods/provider) == detail['install'][provider]['sha256']
             assert manager.restore(identity, identity)['state'] == 'restored'
             assert manager.registry()['stages'] == rows
             assert install._catalog_path(key).read_bytes() == catalogs[key]

@@ -63,19 +63,24 @@ def spawn(identity,phase):
             env={**os.environ,'CONTOUR_DATA':str(owner)})
     return child.pid
 
-def _showcase_title(stage):
-    # Official titles can change between releases. Never rename saved drafts
-    # or substitute the official title on an independently identified copy.
+def _showcase(stage):
     from showcases import catalog
-    return next((r['title'] for r in catalog() if r['key'] == stage), None)
+    return next((r for r in catalog() if r['key'] == stage), None)
+
+
+def _showcase_title(stage):
+    row = _showcase(stage)
+    return row['title'] if row else None
 
 
 def requires_rebuild(job):
     from new_stage_cook import writers
     if job.get('writers') != writers() or (job.get('plan') or {}).get('reverse'):
         return True
-    title = _showcase_title(job['stage'])
-    return title is not None and (job.get('plan') or {}).get('title') != title
+    row = _showcase(job['stage'])
+    return bool(row and ((job.get('plan') or {}).get('title') != row['title']
+                         or (('previous' in row or row.get('practice'))
+                             and job.get('showcase_scene') != row['scene_sha256'])))
 
 
 def start(stage,draft_id,*,omit_from=None):
@@ -102,8 +107,9 @@ def start(stage,draft_id,*,omit_from=None):
                     or (previous['stage'],previous['draft_id'],previous['revision'])
                     != (stage,draft_id,draft['revision'])):
                 raise ValueError('This draft no longer matches the failed build. Build the current draft first.')
+        row = _showcase(stage)
         emit(identity,id=identity,stage=stage,build_workspace=str(owner),road_hash=road_hash,draft_id=draft_id,
-             draft_name=_showcase_title(stage) or draft['name'],
+             draft_name=row['title'] if row else draft['name'], showcase_scene=row['scene_sha256'] if row else None,
              revision=draft['revision'],painted=draft['painted'],removed=draft['removed'],
              omit_unplaceable=omit_from is not None,created_at=time.time(),status='queued',message='Saved draft queued for building.')
         try:spawn(identity,'build')
@@ -154,8 +160,10 @@ def install(identity,approval):
             if requires_rebuild(old):
                 raise ValueError('Build this draft again with this version of Contour before installing.')
             style = old.get('ground_style')
-            if style == 'greece-gravel-v1' or (style not in ('wales-fresh-v2', CONTINUOUS_STYLE)
-                    and not _incremental_ground_ready(old,approval)):
+            row = _showcase(old['stage'])
+            original_test = row and row.get('practice') and style == 'greece-gravel-v1'
+            if not original_test and (style == 'greece-gravel-v1' or
+                    (style not in ('wales-fresh-v2', CONTINUOUS_STYLE) and not _incremental_ground_ready(old,approval))):
                 raise ValueError('Build this draft again to use the updated ground materials.')
         emit(identity,status='installing',approval=approval,message='Verifying and installing the approved build.',install_error=None)
         try:spawn(identity,'install')

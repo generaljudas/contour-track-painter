@@ -57,13 +57,13 @@
       "parts": 2
     },
     "layout": {
-      "file": "north-wales.layout.json.gz",
-      "bytes": 541893,
-      "sha256": "b4fdea5a1886fe9fafe97205d062aec6f956c34bc8d543599524964a2d715bf9"
+      "file": "north-wales.approved.layout.json.gz",
+      "bytes": 542550,
+      "sha256": "4ad43afdfc793756cdd9f520c2bb3e4b243dcdd502efb87adf56517df23e2c5a"
     },
     "authored": 1338083,
     "photo": "north-wales",
-    "scene_sha256": "5b4b3034b5c71eddd97d52eb4a5c0a7f602cd68c9793b09635d3fffc672defd4",
+    "scene_sha256": "8a2a5b94d0348b6d8b1883f10039c022f8011721b5d58aa51ef355baf4cee077",
     "photo_sha256": "168f4c8e95f8e8263eddf5d40810c1cde9b8c26853552521012b2d201b72ffa8",
     "key": "lidar-50fc9107d53d",
     "timing": [
@@ -73,7 +73,7 @@
       13657.33456671959
     ],
     "validation": {
-      "cells": 10997,
+      "cells": 10998,
       "spectators": 4843,
       "runners": 84,
       "tape_spans": 736,
@@ -83,6 +83,49 @@
       "file": "north-wales.hillside.json.gz",
       "bytes": 628657,
       "sha256": "476dd5a81f95a8f7ba8e9a6729b04d423d4ac84bc6d71464e09845755baef226"
+    },
+    "previous": {
+      "layout": {
+        "file": "north-wales.layout.json.gz",
+        "bytes": 541893,
+        "sha256": "b4fdea5a1886fe9fafe97205d062aec6f956c34bc8d543599524964a2d715bf9"
+      },
+      "scene_sha256": "5b4b3034b5c71eddd97d52eb4a5c0a7f602cd68c9793b09635d3fffc672defd4"
+    }
+  },
+  {
+    "id": "fencing-cones",
+    "title": "FENCING/CONES TEST",
+    "reverse": false,
+    "distance_km": 0.06915508850282338,
+    "road_sha256": "fa4e944c8b748e221190ca95a30bc7c662d92ef5cafbbb30de39517ff8955127",
+    "practice": true,
+    "survey": {
+      "file": "fencing-cones.survey.json.gz",
+      "bytes": 69592,
+      "sha256": "f0f11843f887b626081dfbc6d9864de8ffbca76ff179f90369522090778fdd15"
+    },
+    "placements": {
+      "file": "fencing-cones.placements.json.gz",
+      "bytes": 3650,
+      "sha256": "3090c434a62927be496cef80e9bd797187157306d52d6a09b14508a97c542e23"
+    },
+    "layout": {
+      "file": "fencing-cones.layout.json.gz",
+      "bytes": 63,
+      "sha256": "14be45da04bb2f49a9e275bc71131b158d898fab8487ba071e4312200a70240a"
+    },
+    "authored": 24,
+    "scene_sha256": "dd3778a00f099e487edd975c638933c488ffee58b02dd2f79b13b376ac6cf626",
+    "key": "lidar-040907a6e7fb",
+    "timing": [
+      16.0,
+      39.0516961676078,
+      62.103392335215595,
+      85.15508850282339
+    ],
+    "validation": {
+      "cells": 15
     }
   }
 ]

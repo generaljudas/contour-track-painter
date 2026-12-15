@@ -53,8 +53,17 @@ class PaceNoteTests(unittest.TestCase):
         self.assertIsNone(for_project({}, track))
         self.assertEqual(for_project({'pace_note_edits': self.edits}, track), self.edits)
         track.info['official'] = True
-        with self.assertRaisesRegex(ValueError, 'editable full LiDAR route'):
+        with self.assertRaisesRegex(ValueError, 'editable copy'):
             for_project({'pace_note_edits': self.edits}, track)
+
+    def test_panuco_accepts_only_the_release_notes(self):
+        import showcases
+        row = showcases.catalog()[1]
+        track = SimpleNamespace(key=row['key'], info={'supports_dressing': True, 'official': True})
+        edits = showcases.layout(row['id'])['pace_note_edits']
+        self.assertEqual(for_project({'pace_note_edits': edits}, track), edits)
+        with self.assertRaisesRegex(ValueError, 'editable copy'):
+            for_project({'pace_note_edits': edits[:-1]}, track)
 
     def test_shared_painting_keeps_target_pace_notes(self):
         base = dict(format='elatia-painter/1', stage='lidar-0123456789ab',

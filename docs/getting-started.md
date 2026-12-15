@@ -1,6 +1,6 @@
 # Setup and first track
 
-Download the complete Windows ZIP from [Contour releases](https://github.com/generaljudas/contour-track-painter/releases). The beta candidate includes two [complete showcases](beta.md), four prepared gravel roads and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
+Download the complete Windows ZIP from [Contour releases](https://github.com/generaljudas/contour-track-painter/releases). The beta includes two full stages and FENCING/CONES TEST in the [showcase picker](beta.md), four prepared gravel roads and an optional first-track guide. A GitHub source ZIP contains the code for building the app.
 
 ## First run and updates
 
