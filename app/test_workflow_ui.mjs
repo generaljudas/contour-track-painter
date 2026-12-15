@@ -354,8 +354,12 @@ ui.job={status:'ready',revision:state.revision,draft_name:'Hafren',painted:52815
 ui.render();
 assert.equal(elements.get('installBuild').disabled,true);
 ui.job.incremental_paint=true;
+ui.job.incremental_edit={encoded_placements:25,reused_cells:320};
 ui.render();
 assert.match(elements.get('buildSummary').textContent,/120 spectators .* 4 reactions .* 44 tape spans/);
+assert.match(elements.get('buildSummary').textContent,/Encoded 25 placements .* Reused 320 scenery groups/);
+assert.match(elements.get('buildSummary').textContent,/Kept installed dressing and replay cameras/);
+delete ui.job.incremental_edit;
 assert.equal(elements.get('installBuild').disabled,false);
 assert.equal(elements.get('installBuild').textContent,'Update installed stage');
 for(const incremental_paint of [false,true]){

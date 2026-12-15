@@ -7,11 +7,71 @@ export function showDressing(doc,stage){
  const value=doc.stage_dressing;
  $('dressingDensity').value=value?.density??'off';
  $('dressingOptions').hidden=!value;
+ $('dressingPreview').hidden=!value;
  $('dressingTape').checked=value?.tape??true;
  $('dressingOfficials').checked=value?.officials??true;
  $('dressingNote').textContent=value
-  ?'Build adds spectators and crowd sounds where the road allows.'
+  ?'Preview spectators and trackside details where the road allows.'
   :'Choose Automatic to add spectators, rally tape and officials when you build.';
+}
+
+export function dressingPreview(current,request,display){
+ const toggle=$('showDressing'),refresh=$('refreshDressing'),status=$('dressingStatus');
+ let draft,settings,version,layout,pending=false,problem='';
+ function render(){
+  const visible=toggle.checked;
+  refresh.hidden=!visible||pending;
+  status.hidden=!visible;
+  status.setAttribute('aria-busy',String(pending));
+  $('dressingLegend').hidden=!visible||!layout;
+  if(!visible)return;
+  if(pending)status.textContent='Checking the layout… You can keep painting.';
+  else if(problem)status.textContent=problem;
+  else if(version!==current().serial)status.textContent='Showing the earlier layout. Refresh to check your edits.';
+  else if(layout){
+   const counts=[[layout.people.length,'spectators'],[layout.runners.length,'reactions'],
+    [layout.tape.length,'tape spans'],[layout.extra_marshals,'extra marshals'],[layout.signs.length,'signs']];
+   const source=layout.source==='installed'?'Installed layout':'Planned layout';
+   status.textContent=source+' · '+counts.map(([n,label])=>n.toLocaleString()+' '+label).join(' · ');
+  }
+ }
+ function sync(){
+  const {doc,stage}=current();
+  const value=stage?.supports_dressing&&doc?.stage_dressing;
+  if(doc!==draft||value!==settings){
+   draft=doc;settings=value;layout=null;problem='';
+   toggle.checked=false;
+   display(null);
+  }
+  render();
+ }
+ async function load(){
+  const {doc,serial}=current();
+  if(!toggle.checked||!doc||!settings||pending)return;
+  const options=settings;
+  pending=true;problem='';render();
+  try{
+   const result=await request({...doc,added:doc.added.slice(),removed:doc.removed.slice()});
+   if(doc!==draft||options!==settings)return;
+   layout=result;version=serial;
+   if(toggle.checked)display(layout);
+  }catch(error){
+   if(doc===draft&&options===settings){
+    layout=null;display(null);
+    problem=error.message||'Could not preview stage dressing. Try again.';
+   }
+  }finally{
+   pending=false;render();
+   if(toggle.checked&&(doc!==draft||options!==settings))load();
+  }
+ }
+ toggle.onchange=()=>{
+  if(toggle.checked&&(!layout||version!==current().serial))return load();
+  display(toggle.checked?layout:null);
+  render();
+ };
+ refresh.onclick=load;
+ return sync;
 }
 
 export function bindDressing(current,edit){

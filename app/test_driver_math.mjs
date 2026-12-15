@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {Camera, hitSurface, paintedFaces, surfaceVertices, poseOf, parsePacket} from './ui/driver_math.js';
 import {Driver} from './ui/driver.js';
+import {DressingDriver} from './ui/dressing_driver.js';
 import {PlacementIndex} from './ui/plan_cache.js';
 
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-6,`${actual} != ${expected}`);
@@ -36,6 +37,24 @@ assert.ok(vertices[5]>0);
 const pose=poseOf({angle:0},8,true);
 near(pose[0],8);near(pose[1],0);near(pose[2],1);near(pose[4],-1);
 assert.deepEqual(poseOf({angle:0},8,false).slice(0,3),[8,1,0]);
+
+let released=0;
+const dressing=new DressingDriver({geometry:(vertices,indices)=>{
+ assert.ok(indices.every(i=>i<vertices.length/8));
+ return {upload(data){this.data=Array.from(data)},dispose(){released++}};
+}});
+const preview={people:[[1,2,3,90],[400,0,0,0]],runners:[],marshals:[],signs:[],tape:[[[0,1,2],[3,5,3]]]};
+const visible=dressing.draw(preview,0,0,50);
+assert.ok(visible.every(geo=>geo.reference&&geo.shadowCount===0));
+const {people,tape,post}=dressing.meshes;
+assert.equal(people.data.length,14);
+assert.deepEqual(people.data.slice(0,4),[1,2,3,1]);
+near(people.data[4],0);near(people.data[5],1);
+assert.deepEqual(tape.data.slice(0,7),[1.5,3,2.5,1,3,4,1]);
+assert.equal(post.data.length,28);
+assert.deepEqual(dressing.draw(preview,-100,0,50),[]);
+dressing.dispose();
+assert.equal(released,6);
 
 const data=new ArrayBuffer(20);
 new DataView(data).setUint32(0,8,true);

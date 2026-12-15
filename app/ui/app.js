@@ -7,7 +7,7 @@ import {fineDetailSize,matchesSizeFilter} from "./asset_size.js";
 import {Survey,View,ink,tint} from "./map.js";
 import {CollaborationUI} from "./collaboration_ui.js";
 import {GreeceFillUI, applyGreeceFill} from "./greece_fill_ui.js";
-import {bindDressing,showDressing} from "./stage_dressing.js";
+import {bindDressing,showDressing,dressingPreview} from "./stage_dressing.js";
 import {WorkflowUI} from "./workflow_ui.js";
 import {draftUpdateBody} from "./draft_save.js";
 import {singlePlacement} from "./placement.js";
@@ -342,7 +342,12 @@ function redraw(dirty=true){if(dirty)view.dirty=true;if(!raf)raf=requestAnimatio
   }catch(error){driver.fail(error.message)}
  }else view.draw(ctx);
  drawTestWindow();let m=10;while(m*view.z<30)m*=2;while(m*view.z>115)m/=2;$("scale").textContent=m+" m";$("scale").style.width=m*view.z+"px";$("scale").hidden=view.mode==="driver"})}
-function refresh(){if(selected&&!doc.added.includes(selected)){selectObject(null);hint()}ctx.buildIssue=null;ctx.doc=doc;ctx.removed=new Set(doc.removed);$("changes").textContent=doc.added.length+" painted  ·  "+doc.removed.length+" removed";$("undo").disabled=!history.length;$("redo").disabled=!future.length;layersUI.refresh();redraw()}
+const syncDressingPreview=dressingPreview(
+ ()=>({doc,stage,serial}),
+ project=>rpc('dressing.preview',{stage:project.stage,project},draftUpdateBody),
+ layout=>{ctx.dressing=layout;redraw()}
+);
+function refresh(){if(selected&&!doc.added.includes(selected)){selectObject(null);hint()}ctx.buildIssue=null;ctx.doc=doc;ctx.removed=new Set(doc.removed);$("changes").textContent=doc.added.length+" painted  ·  "+doc.removed.length+" removed";$("undo").disabled=!history.length;$("redo").disabled=!future.length;layersUI.refresh();syncDressingPreview();redraw()}
 function clone(x){return JSON.parse(JSON.stringify(x))}
 function snapshot(replacing=false){
  const saved={stage_dressing:doc.stage_dressing,loading_photo:doc.loading_photo,added:replacing?doc.added:[...doc.added],removed:[...doc.removed],far_away:doc.far_away?{...doc.far_away}:null,road_texture_width_m:doc.road_texture_width_m??null};
