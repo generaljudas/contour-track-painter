@@ -184,7 +184,7 @@ def blank(key):
     return doc
 
 def validate(doc):
-    if not isinstance(doc,dict) or doc.get("format")!="elatia-painter/1":raise ValueError("Choose an Elatia Painter project.")
+    if not isinstance(doc,dict) or doc.get("format")!="elatia-painter/1":raise ValueError("This file is not a recognized Contour painting.")
     from far_away import validate_config
     validate_config(doc.get('far_away'))
     from road_appearance import validate_width

@@ -38,6 +38,7 @@ METHODS={
  "guide.status":"Check whether the first-track guide was permanently dismissed for this user.",
  "guide.dismiss":"Permanently dismiss the first-track guide for this user, across workspaces.",
  "api.describe":"List available methods and input fields.",
+ "stage.browse":"List editable tracks by name and ID with the saved painting's modification time in Unix seconds, without loading surveys.",
  "stage.list":"Return stage identifiers, names and survey lengths. editor hides official stages unless include_official is true.",
  "far_away.presets":"List automatic 360-degree LiDAR backgrounds and legacy single-mountain placement controls.",
  "stage.geometry":"Return road centre, right vector, width and station samples. Required stage. Optional from_m, to_m, step.",
@@ -228,6 +229,22 @@ def dispatch(method,p=None):
             marker.touch(exist_ok=True)
         return {"dismissed":marker.is_file()}
     if method=="api.describe":return {"api_version":1,"methods":METHODS,"coordinates":"Survey-local metres. Asset IDs are /Game/ paths. Writes require expected_revision.","transport":"JSON-RPC 2.0 over stdio or Python dispatch(method, params)"}
+    if method=="stage.browse":
+        from painter import project_path
+        from project import refresh_stages
+        from showcases import RETIRED_REVERSE_KEY, catalog as showcase_catalog
+        refresh_stages(STAGES)
+        hidden = {RETIRED_REVERSE_KEY, *(row['key'] for row in showcase_catalog())}
+        rows = []
+        for key, stage in STAGES.copy().items():
+            if key in hidden:
+                continue
+            try:
+                modified = project_path(key).stat().st_mtime
+            except OSError:
+                modified = None
+            rows.append(dict(id=key, name=stage[0], modified=modified))
+        return rows
     if method=="stage.list":
         from project import refresh_stages
         from imported_track import is_imported

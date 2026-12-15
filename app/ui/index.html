@@ -1,9 +1,58 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contour Track Painter</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/survey.css"></head>
-<body>
+<body class="at-start">
 <header><div class="header-brand"><div class="brand"><span class="mark" aria-hidden="true">≋</span> Contour<span class="brand-sub">Track Painter</span></div><button id="appUpdate" hidden>Update available</button></div>
-<div class="head-actions"><button id="newTrack">New Track</button><button id="collaborate">Share &amp; Combine</button><span id="saveStatus" aria-live="polite">Opening route…</span><button id="drafts">Drafts</button><button id="saveDraft" title="Update current draft (Ctrl+S)">Save</button><button id="saveAs" title="Create another named draft (Ctrl+Shift+S)">Save As…</button><button id="build" class="orange">Build &amp; Install</button><button id="projectMenu" aria-expanded="false">Project</button></div>
+<div class="head-actions"><button id="startImport">Import painting…</button><button id="newTrack">New Track</button><button id="collaborate">Share &amp; Combine</button><span id="saveStatus" aria-live="polite">No track open</span><button id="drafts">Drafts</button><button id="saveDraft" title="Update current draft (Ctrl+S)">Save</button><button id="saveAs" title="Create another named draft (Ctrl+Shift+S)">Save As…</button><button id="build" class="orange">Build &amp; Install</button><button id="projectMenu" aria-expanded="false">Project</button></div>
 <div id="menu" hidden><button id="save">Save</button><button id="saveAsMenu">Save As…</button><button id="download">Export painting file</button><button id="open">Import painting file</button><button id="exportScene">Export builder scene</button></div><input type="file" id="file" accept=".json" hidden></header>
+<section id="startScreen" aria-labelledby="startTitle">
+ <div class="start-content">
+  <div class="start-banner">
+   <svg class="start-map" viewBox="0 0 470 230" aria-hidden="true" fill="none">
+    <defs>
+     <path id="ridge" d="M-216 -50C-174 -93 -106 -68 -69 -125S54 -188 103 -144S140 -65 207 -50S277 30 206 68S106 63 75 138S-13 153 -50 113S-72 54 -146 66S-294 26 -216 -50Z"/>
+     <g id="hill">
+      <use href="#ridge"/><use href="#ridge" transform="scale(.91) rotate(2)"/>
+      <use href="#ridge" transform="scale(.82) rotate(4)"/><use href="#ridge" transform="scale(.73) rotate(6)"/>
+      <use href="#ridge" transform="scale(.64) rotate(8)"/><use href="#ridge" transform="scale(.55) rotate(10)"/>
+      <use href="#ridge" transform="scale(.46) rotate(12)"/><use href="#ridge" transform="scale(.37) rotate(14)"/>
+      <use href="#ridge" transform="scale(.28) rotate(16)"/><use href="#ridge" transform="scale(.19) rotate(18)"/>
+      <use href="#ridge" transform="scale(.1) rotate(20)"/>
+     </g>
+     <path id="trail" d="M47 196C88 181 95 185 116 158S124 115 155 110L205 104C242 97 245 72 267 76C295 82 239 146 282 137S334 112 341 85S356 44 402 34"/>
+    </defs>
+    <g stroke="#9fb6a0" stroke-width="1.5">
+     <use href="#hill" transform="translate(145 -6) rotate(-20) scale(.84)"/>
+     <use href="#hill" transform="translate(379 221) rotate(-36) scale(1.11)"/>
+    </g>
+    <use href="#trail" stroke="#faf9ee" stroke-width="10"/>
+    <use href="#trail" stroke="#cb622f" stroke-width="4"/>
+    <g stroke="#fffdf3" stroke-width="4" fill="#245742"><circle cx="47" cy="196" r="8"/><circle cx="402" cy="34" r="8"/></g>
+   </svg>
+   <div class="start-intro">
+    <h1 id="startTitle">Welcome to Contour</h1>
+    <p>Paint a rally stage or explore the scenery library.</p>
+    <div class="start-actions">
+     <button id="startNew"><span aria-hidden="true">＋</span> New Track</button>
+     <button id="startDrafts">Drafts</button>
+     <button id="browseAssets">Browse assets</button>
+    </div>
+   </div>
+  </div>
+  <p id="startNotice" role="status" hidden></p>
+  <div class="start-workspace">
+   <section aria-labelledby="tracksTitle">
+    <div class="tracks-header"><h2 id="tracksTitle">Your tracks</h2><input id="trackSearch" type="search" placeholder="Find a track…" aria-label="Find a track" hidden></div>
+    <div id="trackList">Checking your workspace…</div>
+   </section>
+   <div id="startGuide"></div>
+  </div>
+ </div>
+</section>
+<dialog id="assetBrowser" aria-labelledby="browserTitle">
+ <form method="dialog"><button class="close" aria-label="Close asset library">×</button></form>
+ <h2 id="browserTitle">Asset Library</h2>
+ <p id="browserNotice" role="status"></p>
+</dialog>
 <main>
 <aside class="library" aria-label="Painting assets"><div class="panel-head"><small>WORKSPACE</small><div class="asset-tabs" role="group" aria-label="Asset workspace">
 <button type="button" id="assetLibraryTab" aria-pressed="true" aria-controls="assetLibraryPanel">Asset Library</button><button type="button" id="paintLayersTab" aria-pressed="false" aria-controls="paintLayersPanel">Layers</button></div></div>
@@ -22,7 +71,7 @@
 <ul id="paintLayersList" aria-label="Painted assets"></ul>
 <div class="paint-layers-actions"><button type="button" id="removePaintLayer" disabled>Remove all placements</button><p>Select an asset to highlight it in Plan view and edit its placements.</p></div>
 </div></aside>
-<section id="mapPanel"><div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">Opening…</strong><span id="currentDraftState" role="status"></span><div class="route-choice">LiDAR route: <span id="currentRoute">Opening…</span><select id="stage" hidden aria-label="LiDAR route"></select></div></div><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on">Plan</button><button id="driverMode">Driver view</button></div></div>
+<section id="mapPanel"><div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">No draft open</strong><span id="currentDraftState" role="status"></span><div class="route-choice">LiDAR route: <span id="currentRoute">No track open</span><select id="stage" hidden aria-label="LiDAR route"></select></div></div><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on">Plan</button><button id="driverMode">Driver view</button></div></div>
 <div class="viewport" id="viewport">
 <canvas id="perspective" aria-hidden="true" hidden></canvas>
 <canvas id="map" tabindex="0" aria-label="Track painting canvas"></canvas><div class="floating tools">
@@ -126,10 +175,10 @@
 <div class="layers"><h4>Road texture width</h4><label><input type="checkbox" id="roadWidthEnabled"> Custom width</label><label for="roadWidth">Extra gravel beyond each road edge</label><output id="roadWidthOut">Current appearance</output><input id="roadWidth" aria-label="Extra road texture width per side" type="range" min="0" max="12" step="0.5" value="5.5" disabled><p>Visual extension into the verge. The driving road stays the same width.</p></div>
 <div class="far-panel"><h4>360° background <span>PREVIEW</span></h4><p id="farDescription">Fit a distant landscape around the surveyed terrain.</p><label>Background<select id="farPreset"><option value="">No added background</option><option value="elatia_360">Desert Dunes Fill</option></select></label><label id="duneViews" hidden>Skyline<select id="duneView" aria-label="Dune skyline"></select></label><p id="farSurroundNote">Compare skylines in Driver view. Save the one you like before building.</p><div id="farControls" hidden><img id="farPreview" alt="Actual source mountain mesh preview"><label>Side<select id="farSide"><option value="right">Right of track</option><option value="left">Left of track</option></select></label><label>Distance from road <output id="farDistanceOut"></output><input id="farDistance" type="range" min="400" max="2500" step="50"></label><label>Size <output id="farSizeOut"></output><input id="farSize" type="range" min="10" max="100" step="5"></label><label>Route position <output id="farStationOut"></output><input id="farStation" type="range" min="0" max="100" step="5"></label><label>Height offset <output id="farHeightOut"></output><input id="farHeight" type="range" min="-300" max="300" step="10"></label><p>One visual-only model. Terrain alignment, seams, streaming and FPS require a drive.</p></div></div>
 </aside></main>
-<footer><span><i class="dot"></i><span id="status" role="status">Loading LiDAR route</span></span><button id="workflowStatus" hidden></button><span id="changes"></span></footer>
+<footer><span><i class="dot"></i><span id="status" role="status">No track open</span></span><button id="workflowStatus" hidden></button><span id="changes"></span></footer>
 <dialog id="greeceFillDialog" aria-labelledby="greeceFillTitle"><h2 id="greeceFillTitle">Greece Style Fill</h2><p id="greeceFillProgress" role="status"></p><button type="button" id="cancelGreeceFill">Cancel</button></dialog>
 <dialog id="paintLayersCopyDialog"><form method="dialog"><button class="close" aria-label="Close asset list">×</button></form><h2>Copy asset list</h2><p>Press Ctrl+C to copy the selected list.</p><textarea id="paintLayersCopyText" aria-label="Asset list for copying" readonly></textarea></dialog>
-<dialog id="draftDialog"><form method="dialog"><button class="close" aria-label="Close drafts">×</button></form><small>YOUR PAINTINGS</small><h2>Drafts</h2><p>Open a saved draft or make an editable copy of an official showcase. Save updates the current draft; Save As creates another.</p><p id="draftDialogCurrent"></p><div class="draft-name-row"><button id="updateDraft" hidden>Save current draft</button><button id="saveAsDraft">Save As…</button></div><p id="draftNotice" role="status"></p><div id="draftList"></div><details id="deletedDrafts"><summary>Deleted drafts for current route</summary><p>Restore a deleted draft or delete it permanently. Your current painting and installed track are unaffected.</p><div id="deletedDraftList"></div></details></dialog>
+<dialog id="draftDialog"><form method="dialog"><button class="close" aria-label="Close drafts">×</button></form><small>YOUR PAINTINGS</small><h2>Drafts</h2><p>Open a saved draft or make an editable copy of an official showcase. Save updates the current draft. Save As creates another.</p><p id="draftDialogCurrent"></p><div class="draft-name-row"><button id="updateDraft" hidden>Save current draft</button><button id="saveAsDraft">Save As…</button></div><p id="draftNotice" role="status"></p><div id="draftList"></div><details id="deletedDrafts"><summary>Deleted drafts for current route</summary><p>Restore a deleted draft or delete it permanently. Your current painting and installed track are unaffected.</p><div id="deletedDraftList"></div></details></dialog>
 <dialog id="saveAsDialog"><form method="dialog"><button class="close" aria-label="Cancel Save As">×</button></form><small>YOUR PAINTING</small><h2>Save As</h2><p>Create another named draft from your current painting. Existing drafts and installed tracks stay as they are.</p><div class="draft-name-row"><input id="draftName" maxlength="120" placeholder="Name this draft" aria-label="Draft name"><button id="saveNamedDraft" class="primary">Save As</button></div><p id="saveAsNotice" role="status"></p></dialog>
 <dialog id="buildDialog"><form method="dialog"><button class="close" aria-label="Close build window">×</button></form><small>YOUR TRACK</small><h2>Build &amp; Install</h2><p id="buildInfo" class="build-subtitle"></p><div class="build-status"><span class="status-dot" aria-hidden="true"></span><div><strong id="buildHeadline">Ready to build</strong><p id="buildLog" role="status"></p></div></div><section id="installReview" hidden><div class="build-card"><span class="build-card-label">BUILT DRAFT</span><h3 id="builtDraft"></h3><p id="buildSummary"></p></div><p id="installConsent" class="install-note"></p><p id="installError" role="alert" hidden></p><button class="primary install-main" id="installBuild">Install this draft</button><details class="install-details"><summary>Installation details</summary><p class="install-destination" id="installDestination"></p><div class="plan-table"><table><thead><tr><th>Action</th><th>File</th><th>Size</th></tr></thead><tbody id="installFiles"></tbody></table></div><p id="installPlan"></p><button id="reveal">Open built files</button></details></section><div class="build-secondary"><button id="runBuild">Build current draft</button><button id="findBuildIssue" hidden>Show on map</button><button id="buildWithoutIssues" class="primary" hidden>Build without blocked items</button><button id="keepPainting">Keep painting</button></div><p id="buildAlternativeNote" hidden>This skips scenery that Contour cannot place in this build. Your saved draft keeps those items.</p></dialog>
 <dialog id="surveyDialog" aria-labelledby="surveyTitle">

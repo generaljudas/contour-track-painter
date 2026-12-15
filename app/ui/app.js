@@ -9,6 +9,7 @@ import {CollaborationUI} from "./collaboration_ui.js";
 import {GreeceFillUI, applyGreeceFill} from "./greece_fill_ui.js";
 import {bindDressing,showDressing,dressingPreview} from "./stage_dressing.js";
 import {WorkflowUI} from "./workflow_ui.js";
+import {startNotice,startScreen} from "./start.js";
 import {draftUpdateBody} from "./draft_save.js";
 import {singlePlacement} from "./placement.js";
 import {fenceBounds,fenceLength,fencePlacement} from "./fence_spacing.js";
@@ -511,7 +512,7 @@ function library(){
  if(collection==='ecosystem'&&!ecosystemAssets)loadEcosystem();
  const list=[...ctx.assets.values()].filter(a=>a.available!==false&&matchesSizeFilter(a.path,$('sizeFilter').value)&&matchesTestingFilter(a.path,$('testingFilter').value)&&(collection!=='ecosystem'||(ecosystemAssets&&ecosystemAssets.has(a.path)))&&(!kit||a.featured)&&(!group||a.group===group)&&(!text||(a.name+" "+a.path).toLowerCase().includes(text)));
  $("catalogLabel").textContent=kit?"FIELD KIT":collection==='ecosystem'?"THIS ECOSYSTEM":"INSTALLED ASSETS";$("assetCount").textContent=list.length.toLocaleString();
- let frag=document.createDocumentFragment();for(const a of list.slice(0,limit)){let b=document.createElement("button");b.dataset.path=a.path;b.className="card"+(chosen?.path===a.path?" selected":"");b.setAttribute("aria-pressed",String(chosen?.path===a.path));b.append(assetArt(a));let title=document.createElement("strong");title.textContent=a.name;b.append(title);if(fineDetailSize(a.path)!==null){let tag=document.createElement('span');tag.className='detail-badge';tag.textContent='Fine detail';b.append(tag)}b.onclick=()=>{pick(a);if(live&&ctx.tool==="select")tool("stamp")};frag.append(b)}
+ let frag=document.createDocumentFragment();for(const a of list.slice(0,limit)){let b=document.createElement("button");b.dataset.path=a.path;b.className="card"+(chosen?.path===a.path?" selected":"");b.setAttribute("aria-pressed",String(chosen?.path===a.path));b.append(assetArt(a));let title=document.createElement("strong");title.textContent=a.name;b.append(title);if(fineDetailSize(a.path)!==null){let tag=document.createElement('span');tag.className='detail-badge';tag.textContent='Fine detail';b.append(tag)}b.onclick=()=>{if($('assetBrowser').open)return openPreview(a);pick(a);if(live&&ctx.tool==="select")tool("stamp")};frag.append(b)}
  if(list.length>limit){let b=document.createElement("button");b.className="more";b.textContent="Show more assets";b.onclick=()=>{limit+=48;library()};frag.append(b)}
  if(!list.length){let b=document.createElement(kit?"button":"p");b.className="more";b.textContent=collection==='ecosystem'&&!ecosystemAssets?'Finding Wales assets…':kit?"Search all installed assets":$('sizeFilter').value==='standard'?"No matching assets. Choose All sizes to include fine details.":"No matching assets";if(kit)b.onclick=()=>{$("collection").value="local";library()};frag.append(b)}
  $("assetList").replaceChildren(frag)
@@ -587,18 +588,66 @@ function showBuildPlacement(issue){
  note(issue.asset_name+' · '+(issue.station_m/1000).toFixed(2)+' km');
 }
 async function load(key,imported=null){
- if(loading)return false;stopNavigation();loading=true;syncLoadingPhoto();greeceFillUI.render();const token=++loadToken;
- try{if(gesture)finish(null,false);await saveChain.catch(()=>{});if(pendingChanges&&!confirm('Discard unsaved changes and leave this painting?')){$('stage').value=stage.key;return false;}pendingChanges=false;$("loading").hidden=false;$("loading").textContent="Reading the survey…";
- let [s,b,d]=await Promise.all([json("/api/stage?key="+key),api("/api/terrain?key="+key).then(r=>r.arrayBuffer()),json("/api/project-state?key="+key)]);
- if(!view.w)view.resize();
- if(token!==loadToken)return false;if(view.mode==='driver'){
-  view.mode='plan';setLive(false);tool(lastEditTool);
-  $('planMode').classList.add('on');$('driverMode').classList.remove('on');
-  $('mapHint').textContent='Drag to paint · Scroll to zoom · Space-drag to pan';
+ if(loading)return false;
+ stopNavigation();loading=true;syncLoadingPhoto();greeceFillUI.render();
+ const token=++loadToken,home=!doc;
+ if(home){
+  $('startScreen').inert=document.querySelector('.head-actions').inert=true;
+  const name=Array.from($('stage').options).find(option=>option.value===key)?.text;
+  startNotice(name?'Opening “'+name+'”…':'Opening the track…',true);
  }
- parked=null;stampPose={angle:0,scale:settings.size/100};driver.resetScene();
- stage=s;view.survey=new Survey(s,b);savedRevision=d.revision;doc=imported||d.project;ctx.doc=doc;syncPalette();history=[];future=[];gesture=null;serial++;$("stage").value=key;$("currentRoute").textContent=s.name;try{localStorage.setItem('contour.lastStage',key)}catch{}$("station").max=s.length;$("total").textContent=(s.length/1000).toFixed(2)+" km";view.z=Math.min(6,Math.max(2.4,view.w/135));jump(s.test_window?(s.test_window.from_m+s.test_window.to_m)/2:Math.min(740,s.length*.3));$("saveStatus").textContent="Saved";note(s.plants.length.toLocaleString()+" baseline placements · surveyed ground in green");refresh();syncFar();syncRoadWidth();if(s.test_window)note('20-yard painting test - dashed markers show your painting area. Approach and runoff stay clear.');window.chrome?.webview?.postMessage({type:'stage-title',name:s.name || key});if(imported)changed();$("loading").hidden=true;await workUI?.stageLoaded(key);return true;
- }catch(e){$("loading").textContent=e.message;note(e.message);if(stage){$("stage").value=stage.key;$("loading").hidden=true}throw e}finally{loading=false;syncLoadingPhoto();greeceFillUI.render()}
+ try{
+  if(gesture)finish(null,false);
+  await saveChain.catch(()=>{});
+  if(pendingChanges&&!confirm('Discard unsaved changes and leave this painting?')){
+   $('stage').value=stage.key;return false;
+  }
+  $('loading').hidden=false;$('loading').textContent='Reading the survey…';
+  const [s,b,d]=await Promise.all([
+   json('/api/stage?key='+key),api('/api/terrain?key='+key).then(r=>r.arrayBuffer()),
+   json('/api/project-state?key='+key),ensureCatalog()
+  ]);
+  if(token!==loadToken)return false;
+  const survey=new Survey(s,b);
+  if(home){
+   const assets=[...ctx.assets.values()];
+   const first=s.new_stage&&ctx.assets.get('/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03');
+   pick(first||assets.find(a=>a.available!==false&&matchesSizeFilter(a.path,$('sizeFilter').value))||assets.find(a=>a.available!==false));
+   tool('paint');
+   document.body.classList.remove('at-start');
+   guide.place();
+   view.resize();
+  }
+  if(view.mode==='driver'){
+   view.mode='plan';setLive(false);tool(lastEditTool);
+   $('planMode').classList.add('on');$('driverMode').classList.remove('on');
+   $('mapHint').textContent='Drag to paint · Scroll to zoom · Space-drag to pan';
+  }
+  parked=null;stampPose={angle:0,scale:settings.size/100};driver.resetScene();
+  stage=s;view.survey=survey;savedRevision=d.revision;doc=imported||d.project;ctx.doc=doc;
+  pendingChanges=false;syncPalette();history=[];future=[];gesture=null;serial++;
+  $('stage').value=key;$('currentRoute').textContent=s.name;
+  try{localStorage.setItem('contour.lastStage',key)}catch{}
+  $('station').max=s.length;$('total').textContent=(s.length/1000).toFixed(2)+' km';
+  view.z=Math.min(6,Math.max(2.4,view.w/135));
+  jump(s.test_window?(s.test_window.from_m+s.test_window.to_m)/2:Math.min(740,s.length*.3));
+  $('saveStatus').textContent='Saved';
+  note(s.plants.length.toLocaleString()+' baseline placements · surveyed ground in green');
+  refresh();syncFar();syncRoadWidth();
+  if(s.test_window)note('20-yard painting test - dashed markers show your painting area. Approach and runoff stay clear.');
+  window.chrome?.webview?.postMessage({type:'stage-title',name:s.name || key});
+  if(imported)changed();
+  await workUI.stageLoaded(key);
+  return true;
+ }catch(e){
+  if(stage){$('stage').value=stage.key;workUI.render();}
+  else startNotice('Could not open this track. '+e.message+' Choose another track or open Drafts.');
+  note(e.message);throw e;
+ }finally{
+  if(home)$('startScreen').inert=document.querySelector('.head-actions').inert=false;
+  $('loading').hidden=true;
+  loading=false;syncLoadingPhoto();greeceFillUI.render();
+ }
 }
 function rand(x,y,s,k){let a=Math.imul(x|0,1597334677)^Math.imul(y|0,3812015801)^Math.imul(s|0,958282819)^Math.imul(k,1013904223);a=Math.imul(a^(a>>>16),0x45d9f3b);a=Math.imul(a^(a>>>16),0x45d9f3b);return ((a^(a>>>16))>>>0)/4294967296}
 function radiusFor(a){if(a.bounds)return Math.max(.2,Math.min(35,Math.max(a.bounds[1][0]-a.bounds[0][0],a.bounds[1][1]-a.bounds[0][1])/2));return {Bushes:1.8,Trees:2.8,Grass:.35,Fences:.94,Spectators:.42,Rocks:.7,Structures:4,Props:1,Terrain:1}[a.group]}ctx.radiusFor=radiusFor;
@@ -803,7 +852,7 @@ for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>tool(b.datas
 for(let id of ["search","group","collection"])$(id).oninput=()=>{limit=36;$("assetList").scrollTop=0;library()};
 $('testingFilter').onchange=()=>{const filter=$('testingFilter').value;$('testingHint').textContent=testingDescription(filter);if(filter!=='all')$('collection').value='local';limit=36;$('assetList').scrollTop=0;library()};
 $('sizeFilter').onchange=()=>{if($('sizeFilter').value==='details')$('collection').value='local';limit=36;$('assetList').scrollTop=0;library()};
-document.onkeydown=e=>{const k=e.key.toLowerCase();if($('appUpdateDialog').open||$('newTrackDialog').open||$('collabDialog').open||$('previewDialog').open||$('greeceFillDialog').open)return;if(workUI?.handleSaveShortcut(e))return;if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open||$('saveAsDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(live&&document.querySelector('dialog[open]'))return;
+document.onkeydown=e=>{const k=e.key.toLowerCase();if($('appUpdateDialog').open||$('assetBrowser').open||$('newTrackDialog').open||$('collabDialog').open||$('previewDialog').open||$('greeceFillDialog').open)return;if(workUI?.handleSaveShortcut(e)||!doc)return;if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open||$('saveAsDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(live&&document.querySelector('dialog[open]'))return;
  if(live&&(e.ctrlKey||e.metaKey)&&k==='d'){
   e.preventDefault();if(!e.repeat)duplicateObject();return;
  }
@@ -836,30 +885,44 @@ document.onkeydown=e=>{const k=e.key.toLowerCase();if($('appUpdateDialog').open|
  if(k===' '){space=true;e.preventDefault();}if(k==='b')tool('paint');if(k==='e')tool('erase');if(k==='h')tool('pan');if(k==='i')tool('dropper');if(k==='escape'&&gesture)finish(null,true);};
 document.onkeyup=e=>{if(e.code==="Space")space=false};window.onblur=()=>{stopNavigation();space=false;if(gesture)finish(null,true)};window.onbeforeunload=e=>{if(pendingChanges&&!installingAppUpdate){e.preventDefault();e.returnValue=""}};
 $("projectMenu").onclick=e=>{e.stopPropagation();$("menu").hidden=!$("menu").hidden;$("projectMenu").setAttribute("aria-expanded",String(!$("menu").hidden))};document.addEventListener("click",()=>{$("menu").hidden=true;$("projectMenu").setAttribute("aria-expanded","false")});
-$("save").onclick=()=>workUI.saveCurrent().catch(e=>note(e.message));$('saveAsMenu').onclick=()=>workUI.openSaveAs();$("download").onclick=()=>download(doc.stage+".trackpaint.json",JSON.stringify(doc));$("open").onclick=()=>$("file").click();$("file").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());await json("/api/validate",d);await load(d.stage,d);note("Opened "+f.name)}catch(e){note(e.message)}finally{$("file").value=""}};
+$("save").onclick=()=>workUI.saveCurrent().catch(e=>note(e.message));$('saveAsMenu').onclick=()=>workUI.openSaveAs();$("download").onclick=()=>download(doc.stage+".trackpaint.json",JSON.stringify(doc));$("open").onclick=()=>$("file").click();$("file").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());await json("/api/validate",d);await load(d.stage,d);note("Opened "+f.name)}catch(e){if(!doc)startNotice('Could not import this painting. '+e.message);note(e.message)}finally{$("file").value=""}};
 $("exportScene").onclick=async()=>{try{let r=await api("/api/scene",doc);download(doc.stage+".scene.json",await r.text());note("Builder scene exported")}catch(e){note(e.message)}};
 new ResizeObserver(()=>{view.resize();redraw()}).observe($("viewport"));
 async function refreshStageList(){
- const rows=await rpc('stage.list',{editor:true}),previous=$('stage').value;
- $('stage').replaceChildren(...rows.map(row=>new Option(row.name+' - '+row.style,row.id)));
+ const rows=await rpc('stage.browse',{}),previous=$('stage').value;
+ $('stage').replaceChildren(...rows.map(row=>new Option(row.name,row.id)));
  if(rows.some(row=>row.id===previous))$('stage').value=previous;
  return rows;
 }
-async function init(){
- const [all,rows]=await Promise.all([json("/api/catalog"),refreshStageList()]);
- ctx.assets=new Map(all.map(a=>[a.path,a]));
- for(const g of ["",...groups])$("group").add(new Option(g||"All types",g));
- let requested=new URLSearchParams(location.search).get('stage');
- if(!requested)try{requested=localStorage.getItem('contour.lastStage')}catch{}
- const key=rows.some(row=>row.id===requested)?requested:rows[0]?.id;
- const imported=key?.startsWith('lidar-');
- if(imported)$('collection').value='ecosystem';
- const first=imported&&ctx.assets.get('/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03');
- pick(first||all.find(a=>a.available!==false&&matchesSizeFilter(a.path,$('sizeFilter').value))||all.find(a=>a.available!==false));
- tool("paint");library();
- if(key)await load(key);
- else{$('loading').hidden=false;$('loading').textContent='Choose New Track to drive a showcase or paint a surveyed road. Share & Combine opens a shared project.';$('saveStatus').textContent='No track open';$('currentRoute').textContent='Choose New Track';$('currentDraftName').textContent='No draft open';note('Your projects and manual drafts are stored in your chosen workspace.')}
+let catalogRequest;
+async function ensureCatalog(){
+ if(ctx.assets.size)return;
+ catalogRequest??=json('/api/catalog').then(all=>{
+  if(!all.some(a=>a.available!==false))throw Error('No assets were found. Check your ACR installation in setup.');
+  ctx.assets=new Map(all.map(a=>[a.path,a]));
+  for(const group of ['',...groups])$('group').add(new Option(group||'All types',group));
+ }).finally(()=>{catalogRequest=null;});
+ await catalogRequest;
 }
+$('startNew').onclick=()=>$('newTrack').click();
+$('startDrafts').onclick=()=>$('drafts').click();
+$('startImport').onclick=()=>$('open').click();
+$('browseAssets').onclick=async()=>{
+ const dialog=$('assetBrowser'),notice=$('browserNotice');
+ notice.textContent='Reading the local asset catalog…';
+ dialog.showModal();
+ try{
+  await ensureCatalog();
+  if(!dialog.open)return;
+  dialog.append($('assetLibraryPanel'));
+  notice.textContent='Choose an asset to preview and rotate it.';
+  library();
+  $('search').focus();
+ }catch(error){notice.textContent='Could not open the asset library. '+error.message;}
+};
+$('assetBrowser').addEventListener('close',()=>{
+ $('paintLayersPanel').before($('assetLibraryPanel'));
+});
 workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,showShowcase:async id=>{
  $('draftDialog').close();await $('newTrack').onclick();$('showcaseChoice').value=id;setCreatingTrack(creatingTrack);
 },current:()=>({doc,name:stage?.name||'Track painting',revision:savedRevision,pending:pendingChanges}),note,guide,showPlacement:showBuildPlacement});
@@ -872,7 +935,9 @@ const greeceFillUI=new GreeceFillUI({
   record(before);
  },
 });
-init().then(()=>guide.start()).catch(e=>{$("loading").hidden=false;$("loading").textContent=e.message;note(e.message)});
+workUI.render();
+startScreen({list:refreshStageList,open:load,requested:new URLSearchParams(location.search).get('stage')});
+guide.start();
 
 
 let previewAsset,previewTimer;
