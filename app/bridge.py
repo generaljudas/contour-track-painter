@@ -68,7 +68,7 @@ def reply(method,url,body):
             startfile(job["folder"]);return {"opened":True}
     raise ValueError("Unknown editor action.")
 
-def handle(msg, previews=None):
+def handle(msg, previews=None, body_data=b''):
     try:
         url=urlsplit(msg["url"])
         if previews is not None and msg["method"]=="GET" and url.path=="/api/thumb":
@@ -78,7 +78,8 @@ def handle(msg, previews=None):
                 return
             result="image/png",data
         else:
-            result=reply(msg["method"],msg["url"],msg.get("body"))
+            body=json.loads(body_data) if body_data else msg.get("body")
+            result=reply(msg["method"],msg["url"],body)
         kind,data=result if isinstance(result,tuple) else ("application/json",packed(result))
         status=200
     except Exception as exc:
@@ -91,5 +92,9 @@ if __name__=="__main__":
     with ThreadPoolExecutor(max_workers=2) as previews, ThreadPoolExecutor(max_workers=6) as pool:
         for line in sys.stdin.buffer:
             message=json.loads(line)
-            pool.submit(handle,message,previews)
+            size=message.get("body_bytes",0)
+            body=sys.stdin.buffer.read(size) if size else b''
+            if len(body)!=size:
+                break
+            pool.submit(handle,message,previews,body)
 

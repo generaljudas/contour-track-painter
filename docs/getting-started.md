@@ -115,7 +115,7 @@ Before building a texture test, use **Copy asset list** to capture the current p
 
 ## Save and manage drafts
 
-- **Save** or Ctrl+S updates the **Current draft** shown above the route. Your first save asks for a name. Save before closing or switching if you want to keep your edits.
+- **Save** or Ctrl+S updates the **Current draft** shown above the route. The button reads **Saving…** while the update is in progress. Your first save asks for a name. Save before closing or switching if you want to keep your edits.
 - **Save As.** or Ctrl+Shift+S creates a named copy of the painting on screen and makes it current. Use it before trying a new variation you want to keep separately.
 - **Drafts** lists painting summaries across editable routes. Protected showcases appear first with their installation status when available. Choose **Open editable copy** to create a separate stage. **Open draft** loads and checks the full painting. **Rename** changes its label, and **Overwrite** replaces a draft on the current route with the painting on screen.
 - Expand **Deleted drafts for current route** to load recovery copies. These include the painting saved before you opened another draft, earlier versions of updated drafts and drafts moved with **Delete**. Click **Restore** to return a draft to the saved list, then open it there. Use **Delete permanently** only to discard a recovery copy you no longer need. This cannot be undone.

@@ -17,6 +17,9 @@
 :is(#workflowStatus,#newTrackNotice,#draftNotice)[data-busy="true"]::before{box-sizing:border-box;width:12px;height:12px;border:2px solid #a9c8a9;border-top-color:#245c3b;border-radius:50%;background:transparent;animation:contour-activity-spin .8s linear infinite}
 :is(#workflowStatus,#newTrackNotice,#draftNotice)[data-busy="true"]::before{content:"";display:inline-block;margin-right:6px;vertical-align:-2px}
 @keyframes contour-activity-spin{to{transform:rotate(360deg)}}
+#saveDraft[data-busy="true"]{opacity:1;white-space:nowrap}
+#saveDraft[data-busy="true"]::before{content:"";display:inline-block;width:12px;height:12px;border:2px solid #a9c8a9;border-top-color:#245c3b;border-radius:50%;margin-right:6px;vertical-align:-2px;animation:contour-activity-spin .8s linear infinite}
+@media(prefers-reduced-motion:reduce){#saveDraft[data-busy="true"]::before{animation:none;border-color:#245c3b}}
 @media(prefers-reduced-motion:reduce){#buildDialog[data-busy="true"] .status-dot,:is(#workflowStatus,#newTrackNotice,#draftNotice)[data-busy="true"]::before{animation-duration:2.4s}}
 .showcase-draft{background:#e7eee3;border-color:#a2bca6}.showcase-draft small:first-of-type{color:#245c3b;font-weight:bold}
 .card .art,#bigIcon{position:relative}
