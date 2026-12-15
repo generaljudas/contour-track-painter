@@ -15,6 +15,12 @@ Contour needs Windows x64, .NET Framework 4.8 and **Microsoft Edge WebView2 Runt
 
 Use **Open setup.cmd** beside **Contour.exe** to change folders or review a redirected mods destination that has changed. If the destination is unavailable, reconnect its drive and check setup again.
 
+### Start without a track
+
+In builds with the welcome screen, Contour opens with **No track open**. Choose **Browse assets** to search the scenery library and rotate a preview. Close the library to return. Browsing leaves your paintings and game untouched.
+
+**Your tracks** lists the editable roads in this workspace. The last one you opened appears first. Select a track to open its current painting, or choose **Drafts** for a specific saved version. Choose **New Track** to see the showcase, practice and survey options.
+
 ### Update Contour
 
 Contour checks for releases in the background. When **Update available** appears next to the Contour logo and name at the top left, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.

@@ -132,7 +132,7 @@ export class WorkflowUI {
    if(key!==this.current().doc?.stage)return this.draftList(completedMessage,loadingMessage);
    rows.sort((a,b)=>Number(!!b.official)-Number(!!a.official)||b.created_at.localeCompare(a.created_at));
    this.renderDraftList(rows,key);
-   notice.textContent=completedMessage||(rows.length===0?'No saved drafts yet. Choose Save As to name your painting.'
+   notice.textContent=completedMessage||(rows.length===0?(key?'No saved drafts yet. Choose Save As to name your painting.':'No saved drafts yet. Choose New Track to get started.')
     :rows.length===1?'1 saved draft loaded.':rows.length.toLocaleString()+' saved drafts loaded.');
   }catch(e){
    if(token===this.draftListToken)throw Error('Could not load saved drafts. '+e.message,{cause:e});
@@ -285,7 +285,9 @@ export class WorkflowUI {
   $('currentDraftName').title=editingDraft?.name||'Choose Save As to name this painting';
   $('currentDraftState').textContent=pending?'Unsaved changes':editingDraft?'Saved':'Choose Save As to name this painting';
   $('currentDraftState').dataset.unsaved=String(!!pending);
-  $('draftDialogCurrent').textContent=editingDraft?'Current draft: '+editingDraft.name:'Current painting: unnamed draft';
+  $('draftDialogCurrent').textContent=!doc?'No track open':editingDraft?'Current draft: '+editingDraft.name:'Current painting: unnamed draft';
+  $('saveAsDraft').hidden=$('deletedDrafts').hidden=!doc;
+  $('build').disabled=!doc;
   $('updateDraft').hidden=!editingDraft;$('updateDraft').textContent='Save current draft';
   $('updateDraft').disabled=!!this.saving;
   for(const id of ['saveDraft','saveAs','saveAsDraft','saveNamedDraft'])$(id).disabled=!!this.saving||!doc;

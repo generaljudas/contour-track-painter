@@ -413,6 +413,10 @@ ui.job={...ready,status:'installed'};ui.render();
 assert.match(elements.get('buildLog').textContent,/Quick Drive.*Ridge .*Reverse/);
 assert.deepEqual(state,before);
 state={doc:null,pending:false};
+ui.render();
+assert.equal(elements.get('draftDialogCurrent').textContent,'No track open');
+for(const id of ['saveDraft','saveAs','build'])assert.equal(elements.get(id).disabled,true);
+for(const id of ['saveAsDraft','deletedDrafts'])assert.equal(elements.get(id).hidden,true);
 ui.rpc=async(method,params)=>{
  if(method==='workflow.list')return [];
  assert.equal(method,'workflow.start');assert.deepEqual(params,{stage:showcase.stage,draft_id:showcase.id});
