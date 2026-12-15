@@ -114,7 +114,7 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual([p['id'] for p in built], ['c','b','d'])
         self.assertNotEqual(showcases.scene_hash(built), showcases.scene_hash(reversed(built)))
 
-    def test_edit_reuses_layout_only_without_new_obstacles(self):
+    def test_only_new_or_changed_footprints_need_layout_review(self):
         plant = dict(id='b', asset='/Game/Foliage/Trees/Boxthorn/SM_Boxthorn01',
                      x=1., y=2., scale=.58, angle=0., radius=1.)
         gate = dict(plant, id='g', asset='/Game/Props/SM_RallyGantry7m')
@@ -122,11 +122,11 @@ class CollectionTests(unittest.TestCase):
         copy = [dict(plant, angle=.09), gate]
         self.assertFalse(showcases.curated(row, dict(added=copy, removed=[], stage_dressing=showcases.DENSE)))
         with patch('showcases.layout', return_value={}), patch('showcases.placements', return_value=[plant, gate]):
-            self.assertTrue(showcases.compatible_layout(row, copy))
-            self.assertTrue(showcases.compatible_layout(row, [gate]))
+            self.assertEqual(showcases.layout_edits(row, copy), [])
+            self.assertEqual(showcases.layout_edits(row, [gate]), [])
             for changed in (dict(plant, scale=1.), dict(plant, y=4.), dict(gate, angle=.5),
                             dict(plant, id='new'), dict(plant, asset='/Game/GroundCover/HighGrass')):
-                self.assertFalse(showcases.compatible_layout(row, [changed]))
+                self.assertEqual(showcases.layout_edits(row, [changed]), [changed])
 
     def test_camera_can_clear_a_narrow_gap_between_preferred_setbacks(self):
         track = route()

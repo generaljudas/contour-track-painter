@@ -355,11 +355,11 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
     streams = []
     if doc.get('stage_dressing') is not None:
         from replay_cameras import plan
-        from stage_dressing import obstacles
+        from stage_dressing import adapt_layout, obstacles
         from dressing_cells import generate
         phase = time.perf_counter()
         placed = [p for p in doc['added'] if p['id'] in selected_ids]
-        from showcases import DENSE, compatible_layout, curated, identify, layout
+        from showcases import DENSE, curated, identify, layout, layout_edits
         from replay_clearance import authored_shots, verify
         row = identify(track)
         edition = None
@@ -368,8 +368,9 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
                 if len(placed) != len(doc['added']) or not curated(row, doc):
                     raise ValueError('The official painting changed. Open an editable copy.')
                 edition = layout(row['id'])
-            elif compatible_layout(row, placed):
-                edition = layout(row['id'])
+            else:
+                edition = adapt_layout(track, layout(row['id']), layout_edits(row, placed), placed)
+        adapted = edition is not None and 'relocated' in edition
         shots = (authored_shots(edition) if edition else
                  plan(track, placed, timing=saved['native_world']['sector_stations_m']))
         extras, dressing, volumes, ribbons = generate(
@@ -378,15 +379,17 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
         progress('Checking replay views against the final spectators, officials and tape.')
         forward_cell = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
         shots, visibility = verify(Package(base.read(forward_cell)), track, placed, shots, volumes, ribbons,
-                                   authored=edition is not None)
+                                   authored=edition is not None and not adapted)
         if edition:
             expected = edition['counts']
             actual = (dressing['people'], dressing['escapes'], dressing['tapes'], len(shots))
             if actual != tuple(expected[k] for k in ('spectators','runners','tape_spans','cameras')):
                 raise ValueError('Showcase dressing or replay count changed.')
-            if any(s.blocked_rays or s.scenery_rays for s in shots):
+            if not adapted and any(s.blocked_rays or s.scenery_rays for s in shots):
                 raise ValueError('A verified showcase replay sightline has changed.')
             dressing['showcase'] = row['id']
+            if adapted:
+                dressing['relocated'] = edition['relocated']
         prefix = main_path[:-5]+'/_Generated_/'
         for row in dressing['cells']:
             source = prefix+row['source']+'.umap'

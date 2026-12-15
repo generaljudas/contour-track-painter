@@ -16,7 +16,7 @@ from scipy.spatial.transform import Rotation
 from dressing_native import BUILD, ESCAPE, SPAWN, Decode, replace_unique, require, world_pose
 from native import import_path
 from scene import Ground
-from stage_dressing import SEED, VERSION, banks as viewing_banks, reactions, validate
+from stage_dressing import SEED, VERSION, banks as viewing_banks, reactions, survey_frame, validate
 from stagegen.build.rename import rename_package
 from stagegen.build.wp_dup import copy_cell_package, new_cell_id
 from stagegen.build.zen_write import rewrite_package
@@ -56,25 +56,13 @@ def generate(track, world, info, options, obs, progress, *, layout=None):
         # Keep the driven setbacks on narrower roads and move away from wider lanes.
         return np.maximum(edge(s) - 2.415, 0.)
 
-    def pos(s):
-        return np.array([np.interp(s, stations, a) for a in points.T])
-
-    def tangent(s):
-        s = min(stations[-1], max(s, 0))
-        v = pos(s + 2)[:2] - pos(s - 2)[:2]
-        size = np.linalg.norm(v)
-        require(size > 1.e-6, 'collapsed road tangent')
-        return v / size
+    pos, tangent, xy = survey_frame(track)
 
     def angle(s):
         return np.degrees(math.atan2(*tangent(s)[::-1]))
 
     def turn(s, span=14):
         return (angle(s + span) - angle(s - span) + 180) % 360 - 180
-
-    def xy(s, x):
-        dx, dy = tangent(s)
-        return pos(s)[:2] + np.array([-dy, dx]) * x
 
     def xyz(s, x):
         v = xy(s, x)
