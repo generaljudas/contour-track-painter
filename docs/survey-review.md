@@ -1,33 +1,31 @@
 # Make a stage from your survey
 
-This is the experimental **New Track → Import LiDAR** workflow. It is separate from the 0.3.0-beta.5 download. To try the tools without finding a survey, pick **North Wales Forest Run** in the starter list and click **Shape route**.
+Choose a road you’d like to drive in Assetto Corsa Rally. Bring a LiDAR ground file, which is a map of the ground’s height, and either trace the road on that map or follow a GPX route. Then review the road, dress it with scenery and build a timed gravel stage in Contour.
+
+Use a build with **New Track → Import LiDAR**. The published 0.3.0-beta.6 ZIP includes finished stages and ready-to-paint roads. In a build with survey review, you can practise trimming, scaling and checking dips by choosing **Shape route** beside one of the prepared roads. [Walkthrough for a first stage](getting-started.md)
+
+Desert and Greece-style gravel are the tested styles. Pavement, forests and other environments are still rough or planned.
 
 ## Pick a road
 
-1. Open a ground GeoTIFF, matching neighbouring tiles together, or one LAS or LAZ file. The map uses terrain shading. Scroll to zoom and drag to pan. Empty areas have no usable height samples.
-2. Click along a road in driving order. Add points through bends, drag points to refine them and use **Undo point** to remove the last one. Alternatively use **Use a GPX track** to supply a single continuous line. GPX elevation and timestamps are ignored.
-3. Confirm you have LiDAR ground with elevations in metres. **Road fitting** lets you add credits, change the 4.2 m physical width or disable the search for flatter ground. Keep about 16 m of clear ground on both sides of the road.
-4. Choose **Review road**. The orange line shows the result. The dashed line shows the original guide. Inspect junctions, cuttings and hairpins at high zoom. If the line follows a bank or another road, use **Adjust guide**. A surface model containing trees and roofs can produce unusable roads.
+1. In **New Track**, choose **Import LiDAR**. Open a ground GeoTIFF, matching neighbouring tiles together, or one LAS or LAZ point cloud file. Scroll to zoom and drag to pan across the shaded map. Empty areas have no usable height samples.
+2. Click along a road in driving order. Add points through bends, drag points to refine them and use **Undo point** to remove the last one. If you have a GPX file for the road, click **Use a GPX track** and open it. Contour takes the route line from the GPX and height from the survey.
+3. Check the box confirming the file shows LiDAR ground with elevations in metres. **Road fitting** lets you add credits, change the 4.2 m starting width, or turn off **Follow flatter ground nearby**. Give Contour about 16 m of surveyed ground on each side of the road.
+4. Choose **Review road**. The orange line shows where you’ll drive. The dashed line shows the original guide. Zoom in at junctions, banks and hairpins to check that Contour followed the right road. Choose **Adjust guide** if it missed a bend or picked the wrong line.
 
 ## Choose what to drive
 
-- Drag **A** or **B** on the map or drag either end of the elevation profile. **From** and **To** use the original survey distance and snap to the nearest measured section. The shaded range includes the approach and runoff. The time gates sit inside that range.
-- Check **Drive the other way** to swap the ends. The game uses a separate forward world for each new route.
-- Try **115%** on Hafren Ridge or **125%** on North Wales Forest Run. Width, distance and elevation differences grow together. A 4.2 m road becomes 4.83 m or 5.25 m respectively. The visual gravel extension and plant sizes stay independent.
-- Open a **Sharp dip** suggestion to see the affected bend and the measured (orange) and proposed (green) profiles. Check **Smooth this dip** to accept. Trimming away part of the repair clears it. Other steep sections have a link to inspect the worst remaining slope. The checks are prompts to look closer. They cannot tell how a car will behave.
-- Choose **Open in Contour**. This creates a fresh, unpainted route. Opening another variation requires the original survey or starter. The new geometry cannot be applied to an already painted draft. Closing review discards its temporary settings.
+- **Trim the ends.** Drag **A** or **B** on the map or drag either end of the elevation profile. Enter exact distances from the original survey in **From** and **To** if you prefer. The selected stretch includes space to approach the start and slow down at the finish.
+- **Choose a direction and scale.** Check **Drive the other way** to swap the ends. Scale changes the road width, length and elevation differences together. At **115%**, the default 4.2 m width becomes 4.83 m. You can change the visible gravel shoulders later.
+- **Check the elevation profile.** Open a **Sharp dip** suggestion to compare the measured orange line with the proposed green line. Enable **Smooth this dip** if you want the suggested repair. Trimming away part of a repair removes it. Use the profile to review other steep spots and drive the resulting stage to see how it feels.
+- Choose **Open in Contour** to start painting. Finish any changes to the road during this step. Trimming or reshaping it later means creating a new route from the original survey or starter.
 
 ## Dress the road
 
-In **Driver view**, inspect the line before adding foliage. Use **360° background → Skyline** to compare the original dunes with seven other views. Stay in the same camera position to compare, or undo a choice. On imported surveys Contour also uses available elevations beyond the verges to shape the nearby hills. The surround is visual only.
-
-Select **Apply fill** to generate editable Greece Style Fill foliage. Stage dressing starts on Automatic. Its planner allows spectators and tape over the three low pebble patches generated by Greece Style Fill. It still avoids hand-placed rocks and enlarged patches above 3× scale. Older dressed stages need a full painting rebuild to use this planner. Earlier editors cannot open a draft with an alternate skyline. Choose Original before sharing with a beta.5 user. Save a named draft manually. **Build & Install** adds spectators, tape, officials and replay cameras where possible. Review the installation plan, then check the whole route offline including timing lines, shoulders, seams and replays. [Driving checks](beta.md#driving-acceptance)
-
-Turn on **Show dressing** and move the **Driver view** slider to the approach and the flying finish. The gates follow the timing lines after trimming, reversing and scaling. Contour fits an arch at each line and uses paired boards where the arch would be too low or its feet would miss the verges. Look for cones near the start, warning boards about 100 m before the finish and stop boards in the runoff where space allows.
-
-Gentle downhill banks can hold spectators. Contour checks the slope under their feet, the drop from the shoulder, the ground just beyond them and their view of the lane. The planner also checks people and tape against the replay camera views along the road. Watch the replay after a drive to catch foliage or banks that still hide the car.
-
-With **Rally tape** enabled, Contour fits tape between spectators and the road, then marks exposed edges and technical bends. On a hillside, look for guidance along the downhill edge. An uphill crowd can have its own tape. When the exposed verge is blocked, Contour looks along that edge for room for a shorter run. Inspect the red lines in **Plan** or check visibility in **Driver view**. Rebuild an older stage to pick up the new layout.
+1. **Preview the road.** Switch to **Driver view**. Use **360° background → Skyline** to compare the original dunes with seven other views from the same camera position. Contour uses available elevations beyond the roadside to shape nearby hills. The distant landscape is visual only.
+2. **Add foliage.** Choose **Greece Style Fill** under **Autofill**, then click **Apply fill**. You can move or erase the generated plants and paint your own details in **Plan** or **Driver view**.
+3. **Check rally dressing.** Leave **Stage dressing** on **Automatic** or pick a density. Turn on **Show dressing** and move the **Driver view** slider to the approach and flying finish. Contour places an arch or a pair of boards when an arch cannot fit. Look for cones and warning or stop signs where there is room. On hillsides, check that spectators have suitable footing and a view of the road. With **Rally tape** enabled, Contour looks for room to separate crowds from the road and mark exposed edges and bends. An uphill crowd can have its own tape.
+4. **Drive it.** Name and save your draft, then choose **Build & Install**. Review the file changes, close Assetto Corsa Rally, and install. Check the whole route offline for pace notes, timing, shoulders, seams, and replay views. Rebuild an earlier draft to pick up the new automatic layout. [Driving checks](beta.md#driving-acceptance)
 
 ## What opens
 
@@ -38,12 +36,12 @@ With **Rally tape** enabled, Contour fits tape between spectators and the road, 
 | GPX | One segment or route, 2 to 10,000 points, up to 8 MB, within the loaded projected survey. The guide must be continuous. |
 | Marked road | 40 m to 29 km before fitting, at least 80 m after scaling and trimming. Sharp folds, crossings or missing ground can prevent creation. The current surface is gravel. |
 
-No raw survey is uploaded. Shared projects include derived terrain, file names, hashes, credits and guide geometry. Check permission to share the data and location. Keep your own copy of the source and attribution.
+Contour processes the survey on your PC. A shared draft carries the terrain it uses, file names, file checksums, credits and the route guide. Keep your own copy of the survey and its credits. Check permission to share the data and location before sending a draft. [Sharing projects](collaboration.md)
 
-## Why this design
+## Castle Creek, Arizona
 
-The two showcases began with a surveyed road and a mapped guide. Hafren Ridge was enlarged to 115%. North Wales Forest Run used 125%, a locally repaired depression, a cropped opening, custom timing and additional measured hills. Both benefited from repeated drives. The editor already handles ground blending, foliage, dressing and cameras. The missing decisions belonged before painting, except for the skyline, which can change without moving a tree.
+The Castle Creek trial started with a 2 m USGS ground-elevation export and a GPX guide along Castle Hot Springs Road. The creator fitted and trimmed the road in Contour, widened it by scaling to 115%, applied Greece Style Fill and chose a desert skyline. The result is a 6.36 km timed stage with a 4.83 m driving width. A driver tested and accepted it in Assetto Corsa Rally. Castle Creek is a test example. The showcase picker offers El Habal, Pánuco and FENCING/CONES TEST. [USGS elevation data](https://www.usgs.gov/3d-elevation-program/about-3dep-products-services) · [OpenStreetMap credits](https://www.openstreetmap.org/copyright)
 
-Simply exposing the older point-to-point importer leaves sharp folds at corners. Smoothing the whole road would erase intentional crests and dips. Instead the fitter searches a narrow strip around the guide and checks grade and cross slope. A local repair changes only a short section, tapers across the shoulders and requires a choice. The stock showcase survey and its hand-authored timing and layout stay separate.
+## Report a problem
 
-The next test is a creator starting with an unfamiliar survey, finding a road and driving it without technical help. Record time to first road, guide adjustments, false warnings, frame times and drive feedback. Prioritize the blockers that stop that test. Larger regional files need tiled, on-demand reads. Unclassified points need a ground review and a way to distinguish bridges and other levels. Later editing needs a way to transfer existing placements across geometry changes with explicit clearance and recovery checks.
+Note the Contour version, survey file type, game build, and what you clicked before the problem appeared. For an issue on the road, include the driving direction and the distance into the stage. A screenshot of the guide, elevation profile or replay can help. Share survey files only if their terms allow it. [Report an issue](https://github.com/generaljudas/contour-track-painter/issues/new/choose)

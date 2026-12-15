@@ -1,13 +1,15 @@
-# Contour 0.3.0-beta.6
+# Beta guide
 
-Drive two desert gravel stages and the short FENCING/CONES TEST offline in Assetto Corsa Rally, or open a copy to paint in Plan or 3D. The two desert stages pay tribute to Sinaloa, Mexico, and follow roads surveyed in Wales. In ACR, find the stages under Wales.
+Start with a finished stage to try Contour. The published 0.3.0-beta.6 ZIP includes two desert gravel stages and the short FENCING/CONES TEST. You can drive them offline in Assetto Corsa Rally or open a copy to add your own scenery. The two desert stages pay tribute to Sinaloa, Mexico, and follow roads surveyed in Wales. In Assetto Corsa Rally, find the stages under **Wales**.
+
+If your build offers **Import LiDAR** in **New Track**, you can also make and test a stage from your own survey. Desert and Greece-style gravel are the tested styles. Pavement, forests and other landscapes are still rough or planned. [Make a stage from your survey](survey-review.md)
 
 ## Get on the road
 
-1. Use Windows x64 with .NET Framework 4.8, Edge WebView2 Runtime and your own Steam installation of **Assetto Corsa Rally build 26756580**. Open [Releases](https://github.com/generaljudas/contour-track-painter/releases) and download **Contour-0.3.0-beta.6-windows.zip**. Compare its SHA-256 with the accompanying checksum. The source download requires a separate build.
+1. Use Windows x64 with .NET Framework 4.8, Edge WebView2 Runtime and your own Steam installation of **Assetto Corsa Rally build 26756580**. Choose the Windows ZIP under Assets. [Releases and checksums](https://github.com/generaljudas/contour-track-painter/releases)
 2. Extract the entire ZIP into a new folder. Start **Contour.exe**. Confirm the Steam game folder, any redirected mods folder and a writable workspace outside the application and game. Keep ample SSD space for builds, previous versions and recovery. The two builds together exceed 4 GB. Installation, draft snapshots and recovery copies need additional space.
 3. Choose **New Track → Showcase stages**, select a stage and click **Build & Install**. A spinner shows while Contour prepares the showcase. Large stages can take several minutes. Leave Contour running. If you close the progress dialog, select the same showcase again to return to its current build.
-4. Check the destination and file list, close ACR and select **Install this draft**. Open [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) and choose **Local stages**, the exact direction and a car for local practice. You can also use the Wales menu in ACR. Keep custom stages offline. With Quick Drive 0.2.0-beta.1, choose **Game setting**, **Morning** (08:05), **Noon** (12:00), **Evening light** (15:45) or **Night** (23:00) on either showcase.
+4. Check the destination and file list, close Assetto Corsa Rally and select **Install this draft**. Choose your stage under **Wales** in Free Practice. In the optional Quick Drive launcher, choose **Local stages**, select the stage and direction, and pick a car. Keep custom stages offline. With Quick Drive 0.2.0-beta.1, choose **Game setting**, **Morning** (08:05), **Noon** (12:00), **Evening light** (15:45) or **Night** (23:00) on either full showcase. [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases)
 
 ## El Habal – La Noria
 
@@ -43,7 +45,7 @@ If you installed the official Pánuco in beta.5, select **Pánuco – Copala** i
 
 ## Driving acceptance
 
-Use this checklist for the full stages and its applicable checks for FENCING/CONES TEST. Record the Contour version, ACR build, route, direction, car, settings and any problem's distance.
+Use this checklist on a new survey or full showcase. For FENCING/CONES TEST, use the checks that apply to the short run. Record the Contour version, game build, route, direction, car, settings and distance to each problem.
 
 - [ ] Launch the named local stage. Check full-screen photo, direction and distance.
 - [ ] Try Quick Start at the line and Drive to Start about 35 m back. Check contact, approach, marshal, countdown and timing.
@@ -53,4 +55,4 @@ Use this checklist for the full stages and its applicable checks for FENCING/CON
 - [ ] Watch a fresh automatic replay from approach to runoff. Check framing, target tracking, focus, cuts and sightlines through crowds.
 - [ ] Record frame times, visible streaming, stalls, crashes and repeat-run stability. Try an edited copy, reinstall and restore another stage.
 
-The editor approximates game lighting, ground transitions, texture masks and draw distances. It does not simulate generated crowds or replay behavior. Archive checks cannot establish driving quality, FPS or compatibility with a different PC. [Data and image credits](../app/sample-data/showcases/README.md) · [Licensing](licensing.md)
+The editor approximates game lighting, ground transitions, and when scenery comes into view. A drive and a replay reveal how crowds, cameras and performance behave in the game on your PC. [Data and image credits](../app/sample-data/showcases/README.md) · [Licensing](licensing.md)

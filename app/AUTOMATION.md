@@ -24,9 +24,9 @@ For machine clients, use `--stdio` and send one JSON-RPC 2.0 request per line. T
 
 | Method | What it does |
 | --- | --- |
-| `stage.starters`  `stage.create_starter` | List the four prepared roads, then pass a catalog `id` to create a fresh full-route project. Its new stage key is distinct from the catalog ID |
+| `stage.starters` → `stage.create_starter` | List the four prepared roads, then pass a catalog `id` to create a fresh full-route project. Its new stage key is distinct from the catalog ID |
 | `stage.create_sample` | Create the independent short Gold Hill project |
-| `source.inspect`  `stage.create` | Inspect a ground GeoTIFF, then supply `path`, `name`, `route_pixels` and `lidar_confirmed: true`. Choose `mode: "full"` or `"test"` and optionally `width_m`. Route pixels use full-resolution image coordinates |
+| `source.inspect` → `stage.create` | Inspect a ground GeoTIFF, then supply `path`, `name`, `route_pixels` and `lidar_confirmed: true`. Choose `mode: "full"` or `"test"` and optionally `width_m`. Route pixels use full-resolution image coordinates |
 | `stage.list`, `stage.geometry` | Discover local projects and read centreline, right vector, station and width. Geometry uses metres in the survey-local frame. Optional `from_m`, `to_m` and `step` limit returned samples |
 | `asset.search`, `asset.ecosystem` | Search the owner's installed asset catalog, or find references from the Wales ecosystem and tested palette. Asset IDs are exact `/Game/` paths. Search paginates with `offset`, `limit` and `next_offset` |
 
@@ -34,9 +34,9 @@ For machine clients, use `--stdio` and send one JSON-RPC 2.0 request per line. T
 
 If you resized a GeoTIFF uniformly before import, pass the multiplier as `survey_scale` to `stage.create`, for example `1.15`. The importer records the scale for Greece Style Fill and uses the dimensions already in the file. Shared projects carry the declaration with the terrain.
 
-## Experiment with survey review
+## Open and review a survey
 
-Use one persistent session. These methods are separate from the single-file `source.inspect` and `stage.create` path.
+Use one persistent session for opening, fitting and creating the route. A new survey replaces the previous session. Use `source.inspect` and `stage.create` for direct single-file GeoTIFF creation with an already marked line.
 
 1. `survey.open` takes `paths` (one LAS/LAZ or aligned ground TIFFs) or a starter `id`. Keep its `token` for subsequent requests. File results include `preview` and `source`. Stop at a nonempty `source.view_only`. Starter results include a ready `route`.
 2. Optional `survey.guide` takes the token and a GPX `path`, returning full-resolution pixel pairs. Call `survey.fit` with the token, `route_pixels`, and `lidar_confirmed: true`. Optional fields include `width_m`, `follow` and `credit`. The returned route has a `version`, a `line` of [column, row, metres, elevation, cross slope in degrees] and suggested `repairs`. Starters use local plan coordinates in place of pixels.
@@ -68,15 +68,15 @@ Example brush inputs. Substitute the stage and revision from `project.get`, and 
 }
 ```
 
-Positions and radius use metres. Randomness ranges from 0 to 1. Density is objects per 100 m�, fence segments per 10 m, or percentage coverage for terrain. The brush samples ground and excludes placements within protected road clearance and outside the paintable area.
+Positions and radius use metres. Randomness ranges from 0 to 1. Density is objects per 100 m², fence segments per 10 m, or percentage coverage for terrain. The brush samples ground and excludes placements within protected road clearance and outside the paintable area.
 
 `project.patch` requires `stage` and `expected_revision`. It can add complete placement records, remove baseline placement IDs, and delete previously added IDs. Each placement has `id`, `asset`, `x`, `y`, `angle` in radians, `scale` and `radius`. New LiDAR routes start with `road_texture_width_m` set to 5.5 m of extra visible gravel per side. Set it to any value from 0 to 12, or use `null` to turn off the custom extension. `project.validate` validates without saving. `project.summary` reports edit counts and station coverage. `scene.export` returns a build scene.
 
-Use `far_away.presets` for background IDs. New LiDAR projects use `far_away: {"preset":"elatia_360"}` for Desert Dunes Fill. A surround takes only `preset`. Older `wales_360`, `loutraki_360` and `continuous_dunes` IDs still load. All four build with continuous dirt. The width targets the center of the gravel transition. Zero or absent width starts the transition at the road. Set `far_away: null` to leave the surround off and keep Wales ground. Historical single-mountain controls apply to prepared stages.
+Use `far_away.presets` for background IDs. New LiDAR projects use `far_away: {"preset":"elatia_360"}` for Desert Dunes Fill. On supported LiDAR surrounds, set `variation` to pick a skyline as described above. Older `wales_360`, `loutraki_360` and `continuous_dunes` IDs still load. Ordinary builds with these presets use continuous dirt. The width targets the center of the gravel transition. Zero or absent width starts the transition at the road. Set `far_away: null` to leave the surround off and keep Wales ground. Historical single-mountain controls apply to prepared stages.
 
 On full LiDAR routes with standard timing, `project.patch` accepts `stage_dressing: {"density":"auto","tape":true,"officials":true}`. This is the new-route default. Use `auto`, `sparse` or `dense` and include both booleans. Set the entire field to `null` to turn dressing off. Older drafts without this field stay off. The build job returns a `stage_dressing` summary. The audit also lists the generated cells.
 
-Call `dressing.preview` with the complete `project` object and dressing enabled. It accepts unsaved edits and returns `source` (`installed` or `planned`), `people`, `runners`, `marshals` and `signs` as lists of `[x, y, z, yaw_degrees]` in survey metres. Each `tape` entry contains two XYZ endpoints. `extra_marshals` excludes timing officials. `skipped` reports site counts by reason. The call neither saves nor installs anything. A fresh calculation uses the local game templates and can take time. A later build rechecks the saved snapshot and installation independently.
+Call `dressing.preview` with the complete `project` object and dressing enabled. It accepts unsaved edits. `source` is `installed` or `planned`. The `people`, `runners`, `marshals` and `signs` arrays contain `[x, y, z, yaw_degrees]` poses in survey metres. Each `tape` entry contains two XYZ endpoints. `course` lists planned or installed course markings, including placement, position and orientation. On a standard full route the course markings build independently of the crowd settings. `extra_marshals` excludes timing officials, and `skipped` counts sites by reason. Preview uses local game templates and leaves the saved draft and install alone. A later build rechecks the saved snapshot and installation.
 
 Call `loading_photo.import` with a local `path` to a PNG, JPEG or WebP. Save the response as the LiDAR project's `loading_photo` field using `draft.create` or `draft.replace`. That field carries the filename and a base64 PNG of the fitted 1920×1080 photo. Set it to `null` to clear the installed photo on the next build and install. Omission leaves an earlier standalone overlay available. The install plan reports any photo action under `loading_photo`.
 
@@ -88,7 +88,7 @@ Use one persistent Python or JSON-RPC `--stdio` session. Call `greece_fill.start
 
 ## Share and combine
 
-The API and desktop editor use the same additive blend. The target keeps its placements, their order, its baseline scenery removals, road texture width, background and stage dressing. Source placements whose IDs are absent from the target are appended in source order. For shared IDs the target version is retained, including when the source changed its position or scale.
+The API and desktop editor use the same additive blend. The target keeps its placements, their order, baseline scenery removals and settings, including road texture width, background, stage dressing, loading photo and saved pace-note edits. Source placements whose IDs are absent from the target are appended in source order. For shared IDs the target version is retained, including when the source changed its position or scale.
 
 `collaboration.preview` reports `summary.added`, `matching`, `different` and `combined` as placement counts. `kept_settings` lists setting keys with different values, and `ignored_removals` counts source-only original-scenery removals. `conflicts` is an empty array for compatibility. Previously accepted sources return `already_imported` with the current combined count. Older bundles still undergo the same track and checkpoint validation.
 
@@ -103,7 +103,7 @@ Use `collaboration.export` with a project to create a portable authoring bundle.
 
 A blocked scenery placement appears as `placement_issue` in the failed job, with its ID, map coordinates and route distance. When `can_omit` is true, pass the failed workflow ID as `omit_from` to `workflow.start` for the same saved revision. This retry excludes unplaceable scenery from the build and records the exclusions in the audit and plan. The saved draft keeps the placements.
 
-`install.plan`, `install.apply` and `install.restore` provide the lower-level reviewed build-folder and plan-file path. Run `install.restore` with the install-plan file and its original approval ID. A first-install rollback removes its stage registration and launcher entry. An update restores the earlier records. If preview 23 already reverted the files, run the same command in preview 24 with the original workspace, plan and build receipts to reconcile the listings. Use an isolated destination for install and rollback tests. Managed stage removal and recovery use a separate process/JSON contract consumed by Quick Drive. [Installation safeguards](../AGENTS.md) � [Stage-management service](../docs/development.md#installed-stage-management-service)
+`install.plan`, `install.apply` and `install.restore` provide the lower-level reviewed build-folder and plan-file path. Run `install.restore` with the install-plan file and its original approval ID. A first-install rollback removes its stage registration and launcher entry. An update restores the earlier records. If preview 23 already reverted the files, run the same command in preview 24 with the original workspace, plan and build receipts to reconcile the listings. Use an isolated destination for install and rollback tests. Managed stage removal and recovery use a separate process/JSON contract consumed by Quick Drive. [Installation safeguards](../AGENTS.md) · [Stage-management service](../docs/development.md#installed-stage-management-service)
 
 ## Diagnostics and legacy tools
 

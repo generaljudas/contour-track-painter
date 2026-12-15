@@ -6,7 +6,7 @@ Clocaenog Mountain Road was removed from the starter catalog and the Windows pac
 
 ## Preview 31
 
-Contour builds the Greece research ground, pebble materials and distant landscape from its shared painting. Greece is the only offered 360� landscape. Older background selections are accepted and rebuilt as Greece. The latest distant-terrain treatment and independently built shared stage still need driving checks.
+Contour builds the Greece research ground, pebble materials and distant landscape from its shared painting. Greece is the only offered 360° landscape. Older background selections are accepted and rebuilt as Greece. The latest distant-terrain treatment and independently built shared stage still need driving checks.
 
 ## Preview 30
 
@@ -43,7 +43,7 @@ New LiDAR routes start with **Road texture width** enabled at **5.5 m of extra g
 - The packaged starter selector showed all five prepared roads on the development PC. An isolated packaged check opened and saved all five as independent projects, saved a 32-placement test painting and cooked Hafren Ridge Forest to a reviewed installation plan with the Wales off-road ground. The test stopped at the plan. The package ZIP and its 1,678 payload hashes were verified.
 - Five separately cooked starter candidates were installed from preview 16 builds, and their files and Quick Drive selections were verified. The app now creates new editable projects from those same road and survey data. Preview 19 applies the current background setting on rebuild. The five roads still need full driver assessment. [Starter tracks](starter-road-workflow.md)
 - **LiDAR route** and **Current draft** identify the road and painting separately. **Save** updates the current named draft and **Save As** creates another. The packaged preview 18 workflow was checked for naming, recovery and preserving existing drafts, and carries forward into preview 19.
-- Preview 16 added the automatic Wales treatment outside the driving road across the full imported route. Preview 17 added the three selectable 360� backgrounds, with Wales hills on new LiDAR projects. The tester accepted the Wales hills visually on the short Gold Hill sample. Other presets, long-route visual transitions and measured frame times still need in-game checks.
+- Preview 16 added the automatic Wales treatment outside the driving road across the full imported route. Preview 17 added the three selectable 360° backgrounds, with Wales hills on new LiDAR projects. The tester accepted the Wales hills visually on the short Gold Hill sample. Other presets, long-route visual transitions and measured frame times still need in-game checks.
 - Quick Drive's managed stage uninstall, restore and recovery were checked using isolated fixture files and copies of native packages. Treat that separately from Contour's build validation and from live in-game behavior. [Service development notes](development.md#installed-stage-management-service)
 
 ## Implemented

@@ -1,6 +1,8 @@
 # Starting from a rally road
 
-Open **New Track**, choose a road under **Ready-to-paint rally tracks**, and click **Open starter track**. Contour opens the entire surveyed route as a fresh project. You can start painting immediately, then **Save** and use **Build & Install**. Open the same starter again to make a separate project. To continue an existing project, select its **LiDAR route** and open its saved draft instead. [First track walkthrough](getting-started.md)
+A starter is a road with the route already marked. It gives you room to try the editor before finding a survey of your own. Open **New Track**, choose a road under **Ready-to-paint rally tracks**, and click **Open starter track**. You can start painting immediately, then **Save** and use **Build & Install**. Opening a starter again creates a separate project. To continue your saved painting, choose **Drafts** and open it there. [First track walkthrough](getting-started.md)
+
+In a build with survey review, choose **Shape route** beside the starter to trim the ends, reverse the direction, change the scale or review dips before painting. [Shape a route](survey-review.md#choose-what-to-drive)
 
 | Included starter | Full road | Timed section |
 | --- | ---: | ---: |
@@ -9,7 +11,7 @@ Open **New Track**, choose a road under **Ready-to-paint rally tracks**, and cli
 | North Wales Forest Run | 12.77 km | 12.64 km |
 | North Wales Forest Ridge | 8.41 km | 8.28 km |
 
-The four routes are driving-test candidates. North Wales Forest Run has a short section of about 31% grade roughly 3 km into the road. The short **Gold Hill Road sample** is also available for a quicker experiment. [Tester evidence](preview-0.2.md)
+The four routes are driving-test candidates. North Wales Forest Run has a short section of about 31% grade roughly 3 km into the road. The forest names describe the survey locations. Contour’s tested scenery tools are for desert and Greece-style gravel stages. Choose **Testing Area** for a shorter painting exercise on Gold Hill Road. [Tester evidence](preview-0.2.md)
 
 ## What comes with a starter
 
@@ -19,7 +21,7 @@ To work together, one person opens a starter and shares a `.contour.json` export
 
 ## Prepare a road from your own scan
 
-On the experimental branch, use [Import LiDAR or Shape route](survey-review.md). For scripted creation today, the automation API accepts a supported bare-earth GeoTIFF, route points and a physical road width. Choose `test` for a small painting area or `full` for the whole marked route. Both build with a gravel driving surface. Keep your source scan and its credits for future re-imports. [Input requirements and limits](../app/LIDAR-ALPHA.md)
+Use **New Track → Import LiDAR** in a build with survey review. Open a supported ground survey, draw your guide on the map or open a GPX, and check the fitted road before painting. Keep the source survey and credits if you want to create another version. [Survey walkthrough and supported files](survey-review.md)
 
 The starter roads were prepared from native 1 m Welsh Government LiDAR ground cells and OpenStreetMap road guides. The guides were aligned to the actual road bench visible in the survey. Missing ground, folded road geometry, steep slopes and high camber led to route adjustments or rejection. Building the final routes checked the generated road, collision, spawn and timing. A drive assesses how those sections feel in ACR.
 
