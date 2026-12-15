@@ -17,7 +17,7 @@ from scipy.spatial.transform import Rotation
 from dressing_native import BUILD, ESCAPE, SPAWN, Decode, replace_unique, require, world_pose
 from native import import_path
 from scene import Ground
-from stage_dressing import SEED, VERSION, banks as viewing_banks, reactions, survey_frame, validate
+from stage_dressing import SEED, VERSION, banks as viewing_banks, reactions, spectator_height, survey_frame, validate
 from stagegen.build.rename import rename_package
 from stagegen.build.wp_dup import copy_cell_package, new_cell_id
 from stagegen.build.zen_write import rewrite_package
@@ -28,8 +28,8 @@ class NoSpace(Exception):
     """The complete group cannot stand together in this part of the survey."""
 
 
-def generate(track, world, info, options, obs, progress, *, layout=None, shots=()):
-    from replay_clearance import runner_blocks_view
+def generate(track, world, info, options, obs, progress, *, layout=None, shots=(), views=()):
+    from replay_clearance import blocks_dressing_view, runner_blocks_view
     validate(options)
     require(info['build'] == BUILD and info['level'] == track.level, 'game or world version')
     lvl = track.level
@@ -251,14 +251,14 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
         for i in np.argsort(score):
             if not valid[i]:
                 continue
-            hit = banks.sample(*v[i])
-            if hit is None or hit[1] > 0.46:
+            if any(np.linalg.norm(v[i] + origin[:2] - other[2][:2]) < .97 for other in found):
                 continue
-            if abs(hit[0] - pos(ss[i])[2]) > 2.45:
+            height = spectator_height(track, v[i])
+            if height is None:
                 continue
-            z = np.r_[v[i], hit[0]] + origin
-            if any(np.linalg.norm(z[:2] - other[2][:2]) < 0.97 for other in found):
+            if blocks_dressing_view(views, ss[i], [[*v[i], height, .8, 2.48]]):
                 continue
+            z = np.r_[v[i], height] + origin
             yaw = wrap(angle(ss[i]) - side * 90 - side * float(rng.uniform(-6, 25)))
             found.append((ss[i], xx[i], z, yaw))
             if len(found) == n:
@@ -569,6 +569,10 @@ def generate(track, world, info, options, obs, progress, *, layout=None, shots=(
             gaps, nearest = route.query(samples - origin[:2])
             if (np.any(gaps < half[nearest]+1.) or np.min(clearance(samples-origin[:2])) < 0
                     or any(occupied(point, .65) for point in samples)):
+                continue
+            tops = vv - origin + np.array([0, 0, 1.13])
+            posts = [[*(v - origin), .18, 1.25] for v in vv]
+            if blocks_dressing_view(views, s, posts, list(zip(tops, tops[1:]))):
                 continue
             break
         else:

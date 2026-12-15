@@ -14,7 +14,7 @@ def plan_dressing(track, doc, placed, base, info, progress):
     from stage_dressing import adapt_layout, obstacles
     from dressing_cells import generate
     from showcases import DENSE, curated, identify, layout, layout_edits
-    from replay_clearance import authored_shots, verify
+    from replay_clearance import authored_shots, spline_views, verify
     row = identify(track)
     edition = None
     if row and doc['stage_dressing'] == DENSE:
@@ -27,12 +27,14 @@ def plan_dressing(track, doc, placed, base, info, progress):
     adapted = edition is not None and 'relocated' in edition
     shots = (authored_shots(edition) if edition else
              plan(track, placed, timing=info['sector_stations_m']))
+    forward_cell = f'acr/Content/Levels/{track.level}/_Generated_/{FORWARD}.umap'
+    pk = Package(base.read(forward_cell))
+    sampled = spline_views(pk, track, shots)
     extras, dressing, volumes, ribbons = generate(
         track, base, info, doc['stage_dressing'],
-        obstacles(placed, shots), progress, layout=edition, shots=shots)
+        obstacles(placed, shots), progress, layout=edition, shots=shots, views=sampled[0])
     progress('Checking replay views against the final spectators, officials and tape.')
-    forward_cell = f'acr/Content/Levels/{track.level}/_Generated_/{FORWARD}.umap'
-    shots, visibility = verify(Package(base.read(forward_cell)), track, placed, shots, volumes, ribbons,
+    shots, visibility = verify(pk, track, placed, shots, volumes, ribbons, sampled=sampled,
                                authored=edition is not None and not adapted)
     if edition:
         expected = edition['counts']
@@ -147,6 +149,7 @@ def installed_layout(prior, audit, edits):
     prefix = 'acr/Content/Levels/' + audit['level'] + '/_Generated_/'
     origin = np.asarray(audit['native_world']['origin_ue_m'])
     layout = read_layout(audit['stage_dressing'], origin, lambda k: archive.read(prefix + k + '.umap'))
+    layout['course'] = audit.get('course_markings', [])
     if not edits:
         return layout
     # Include both planners' exclusions and the mesh's extent from its pivot.
@@ -208,6 +211,7 @@ class PreviewWorld:
 
 
 def preview(doc):
+    import course_markings
     from incremental_paint import select_parent
     from new_stage_cook import _inputs
     from project import catalog, game, validate
@@ -222,5 +226,7 @@ def preview(doc):
     world = PreviewWorld(track, game())
     library = catalog()
     placed = [p for p in doc['added'] if library[p['asset']]['group'] != 'Terrain']
+    course = course_markings.plan(track, world.info['sector_stations_m'], placed)
+    placed.extend(obj['placement'] for obj in course)
     cells, summary, _, _ = plan_dressing(track, doc, placed, world, world.info, lambda _: None)
-    return dict(read_layout(summary, world.info['origin_ue_m'], cells.__getitem__), source='planned')
+    return dict(read_layout(summary, world.info['origin_ue_m'], cells.__getitem__), course=course, source='planned')

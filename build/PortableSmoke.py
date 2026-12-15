@@ -138,6 +138,17 @@ with patch.object(project,'game',return_value=g):
         assert cameras['spline_length_m'] >= audit['timing_gates_m'][-1]
         ground=audit['ground_style']
         dressing=audit['stage_dressing']
+        if c['review']:
+            course={o['placement']['id']:o for o in audit['course_markings']}
+            assert sorted(course)==sorted(pid for row in audit['course_cells'] for pid in row['placement_ids'])
+            timing=audit['timing_gates_m']
+            for label,station in (('start',timing[0]),('flying-finish',timing[-1])):
+                key='course-'+label
+                if key+'-gantry' in course:
+                    gate=course[key+'-gantry']
+                    assert gate['station_m']==station and gate['clearance_m']>=3.
+                else:
+                    assert {key+'-left',key+'-right'}<=course.keys()
         if c['no_dressing']:
             assert dressing is None
         else:

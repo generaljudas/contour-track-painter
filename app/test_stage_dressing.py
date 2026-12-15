@@ -15,6 +15,53 @@ from stagegen.extract.unversioned import Reader
 
 
 class DressingTests(unittest.TestCase):
+    def test_spectators_can_stand_below_the_road_but_must_see_it(self):
+        from stage_dressing import spectator_height
+        from test_replay_cameras import route
+        below, above = np.array([50., -6.]), np.array([50., 6.])
+        self.assertAlmostEqual(spectator_height(route(bank=.12), below), -.72)
+        self.assertAlmostEqual(spectator_height(route(bank=.35), above), 2.1)
+        self.assertIsNone(spectator_height(route(bank=.35), below))
+        self.assertIsNone(spectator_height(route(bank=.22), np.array([50., -8.])))
+
+    def test_flat_foothold_cannot_hide_a_drop_on_either_side(self):
+        from stage_dressing import spectator_height
+        from test_replay_cameras import route
+        track = route()
+        for edge in (4.9, 6.3):
+            def ground(x, y):
+                return (-.95 if abs(y) > edge else 0.), 0.
+            with self.subTest(edge=edge), patch.object(track.ground, 'sample', ground):
+                self.assertIsNone(spectator_height(track, np.array([50., 6.])))
+
+    def test_course_follows_timing_and_preserves_authored_gates(self):
+        from course_markings import GANTRY, plan
+        from test_replay_cameras import route
+        track = route(length=320)
+        track.key = 'lidar-0123456789ab'
+        timing = [40., 100., 180., 250.]
+        feet = np.array([[-4., 0., 0.], [4., 0., 0.]])
+        beam = np.array([[-3.5, 0., 4.], [3.5, 0., 4.], [0., .1, 4.5]])
+        mesh = (feet, beam, np.array([[0, 1, 2]]))
+        with patch('course_markings._gantry_geometry', return_value=mesh):
+            course = plan(track, timing, [])
+            arches = [o for o in course if o['placement']['asset'] == GANTRY]
+            self.assertEqual([o['station_m'] for o in arches], [40., 250.])
+            self.assertEqual([o['axes'][1][0] for o in arches], [1., -1.])
+            self.assertTrue(all(o['clearance_m'] >= 3. for o in arches))
+            self.assertEqual(len({o['placement']['id'] for o in course}), len(course))
+            blocked = [dict(asset='/Game/Props/Building', scale=1., x=40., y=-4.)]
+            with self.assertRaisesRegex(ValueError, 'No clear start gate'):
+                plan(track, timing, blocked)
+            beam[:, 2] = 2.
+            ids = {o['placement']['id'] for o in plan(track, timing, [])}
+            for label in ('start', 'flying-finish', 'finish-warning', 'stop-control'):
+                self.assertNotIn('course-' + label + '-gantry', ids)
+                for side in ('left', 'right'):
+                    self.assertIn(f'course-{label}-{side}', ids)
+            with patch('hafren_dressing.poses', return_value={'existing': {}}):
+                self.assertEqual(plan(track, timing, []), [])
+
     def test_reuse_checks_people_escape_space_and_whole_ribbons(self):
         layout = dict(people=[[0, 0, 0, 90]], runners=[[20, 0, 0, 0]],
                       marshals=[[40, 0, 0, 0]], signs=[[60, 0, 0, 0]],

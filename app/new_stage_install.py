@@ -222,7 +222,7 @@ def _incremental_ground_unchanged(before, after, *, changes=None, snapshot=None)
     """Compare reusable world and scenery against the frozen parent."""
     fields = ('stage', 'level', 'revision', 'ground_style', 'horizon',
               'road_appearance', 'terrain_faces', 'test_window', 'stage_dressing',
-              'timing_gates_m', 'sector_stations_m', 'native_world')
+              'timing_gates_m', 'sector_stations_m', 'native_world', 'course_markings', 'course_cells')
     if any(before.get(k) != after.get(k) for k in fields):
         raise ValueError('An incremental build changed road or ground settings.')
     def role(audit, name):

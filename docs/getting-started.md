@@ -90,6 +90,8 @@ New routes start with **360° background → Desert Dunes Fill**. Save the draft
 
 ## Stage dressing
 
+On imported routes with standard timing, Contour automatically marks the timed start and flying finish. Check the approach to both in **Driver view** with **Show dressing** on. Look for an arch or a pair of roadside boards where the arch cannot fit. These markers stay in the build even with spectators turned off. A stage built with an earlier version needs a rebuild to pick up the markers.
+
 On a new full LiDAR route with standard timing, leave **Stage dressing** on **Automatic**. Contour fits spectators and sound to the roadside and adds reactions, rally tape, extra marshals and distance signs where they fit.
 
 1. In the Inspector, turn on **Show dressing**. You can keep painting while Contour checks the layout. The preview includes unsaved edits and leaves the draft and installation alone.

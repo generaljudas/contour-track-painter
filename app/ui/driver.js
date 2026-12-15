@@ -330,7 +330,7 @@ export class Driver {
     if(entry.far)geo=entry.far;
    }
    if(!close)distantCount++;
-   const id=ghost || items.push(p)-1;
+   const id=type?.reference ? 0 : ghost || items.push(p)-1;
    let data=groups.get(geo);
    if(!data){
     data=geo.batch??=new InstanceBatch();
@@ -368,6 +368,14 @@ export class Driver {
     const p=state.doc.added[ids[i]];
     if(!selection.has(p))add(p,candidates.types[i].asset,0,candidates.types[i]);
    }
+  }
+  for(const marker of state.dressing?.course||[]){
+   const p=marker.placement,asset=state.assets.get(p.asset);
+   if(!asset)continue;
+   const range2=distanceFor(asset.group,factor)**2;
+   if((p.x-x)**2+(p.y-y)**2>range2)continue;
+   this.poses.set(p,[marker.position[2],...marker.axes.flat()]);
+   add(p,asset,0,{reference:true,range2,entry:this.model(asset)});
   }
   if(refine.length)this.fit(refine);
   if(moreAtlases)this.redraw();

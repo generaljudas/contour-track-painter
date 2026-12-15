@@ -35,6 +35,10 @@ def obstacles(placements, cameras):
                 and item['scale'] <= 3.):
             continue
         name = asset.rsplit('/', 1)[-1]
+        if name == 'SM_RallyGantry7m':
+            from replay_cameras import _obstacles
+            positions.extend((x, y, r + .8) for x, y, r in _obstacles([item]))
+            continue
         if any(word in name for word in ('Boxthorn', 'Pine', 'Smoketree', 'Limestone')):
             radius = .65 if 'Limestone' in name else .9 if 'Boxthorn' in name else 1.6
             radius = radius * item['scale'] + .34
@@ -82,6 +86,44 @@ def survey_frame(track):
     return pos, tangent, xy
 
 
+def spectator_height(track, point):
+    """Return ground Z only for a standable bank with a view of the lane."""
+    station, _, clearance, hit = track.anchor(*point)
+    if hit is None or hit[1] > .46 or clearance < 1.2:
+        return None
+    centre = np.array([np.interp(station, track.station, axis) for axis in track.points.T])
+    feet = hit[0]
+    # Keep the eyes of a standing viewer at least half a metre above the road.
+    # An uphill terrace can be considerably higher than a downhill one is low.
+    if not -1.1 <= feet - centre[2] <= 2.45:
+        return None
+    outward = point - centre[:2]
+    distance = np.linalg.norm(outward)
+    outward /= distance
+    # A level foothold can hide a steep cut just inside or outside the group.
+    # Start beyond the lane seam and check the shoulder at sub-metre intervals.
+    edge = distance - clearance + .1
+    steps = max(2, int(np.ceil((distance - edge) / .75)))
+    profile = np.linspace(edge, distance, steps + 1)
+    previous = None
+    for offset in (*profile, distance + .6):
+        sample = track.ground.sample(*(centre[:2] + outward * offset))
+        if sample is None:
+            return None
+        z = sample[0]
+        if previous is None:
+            if feet < z - 1.1:
+                return None
+        elif previous[1] - z > .38 * (offset - previous[0]):
+            return None
+        if offset < distance:
+            line = centre[2] + .9 + (feet + 1.6 - centre[2] - .9) * offset / distance
+            if z + .2 > line:
+                return None
+        previous = offset, z
+    return feet
+
+
 def adapt_layout(track, layout, edits, placed):
     """Keep a Dense copy's authored sites and refit only displaced people.
 
@@ -95,7 +137,7 @@ def adapt_layout(track, layout, edits, placed):
     if not len(changes):
         return layout
 
-    pos, tangent, xy = survey_frame(track)
+    _, tangent, xy = survey_frame(track)
 
     # Reserve the entire escape path and ribbon chords, including between
     # poles. Samples overlap by at least the spacing between them.
@@ -145,8 +187,7 @@ def adapt_layout(track, layout, edits, placed):
                 gap, segment = route.query(v)
                 if gap < track.width[segment] / 2 + 1.25 or np.min(np.linalg.norm(positions - v, axis=1)) < 1.:
                     continue
-                hit = track.ground.sample(*v)
-                if not hit or hit[1] > .46 or abs(hit[0] - pos(s)[2]) > 2.45:
+                if spectator_height(track, v) is None:
                     continue
                 turn = np.arctan2(*tangent(s)[::-1]) - np.arctan2(*tangent(station)[::-1])
                 people[i] = [s, x, (yaw + np.degrees(turn) + 180) % 360 - 180]

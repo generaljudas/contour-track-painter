@@ -166,6 +166,10 @@ Passing package/fixture tests does not validate driving, clean-PC prerequisites 
 
 ## Automatic stage dressing
 
+[course_markings.py](../app/course_markings.py) fits visible markers to the first and last timing stations of a full import independently of spectator density. The timing triggers alone have no visible mesh. Fit both feet to measured ground, check clearance over the lane and require an arch or a pair of boards at each end. Courses with authored event poses retain their layout. Generated fixtures have their own native cell inventory separate from the saved painting. Preview and cook use the same poses. A change that moves these fixtures requires a full repaint.
+
+Automatic crowd placement samples the ground from the road edge to 0.6 m beyond each spot. It rejects outward drops steeper than 38% grade, blocked views and feet more than 1.1 m below the lane or shoulder. This leaves 0.5 m of eye height above the road for a 1.6 m eye level. Check candidate groups and tape against the actual replay spline before committing a site, then verify the completed layout again.
+
 [Stage dressing](getting-started.md#stage-dressing) is a saved project setting. A missing or null value leaves additions off. New full LiDAR routes with standard timing get `stage_dressing.defaults()`. The editor, automation and Share & Combine use the same three fields. Only the settings travel in a shared painting. Keep the target's selection on merge.
 
 - [stage_dressing.py](../app/stage_dressing.py) schedules candidate banks every 155, 84 or 49 m for Sparse, Automatic and Dense, with additional sites near bends and timing gates. The builder plans replay cameras once and uses the same positions to protect viewpoints and write the replay.
