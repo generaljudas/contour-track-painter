@@ -1,5 +1,6 @@
 import {Camera, dot, hitSurface, parsePacket, surfaceVertices, poseOf, paintedFaces} from './driver_math.js';
 import {Renderer} from './driver_gl.js';
+import {DressingDriver} from './dressing_driver.js';
 
 import {Distance,InstanceBatch,SceneryCells,distanceFor,modelBounds} from './driver_distance.js';
 const ink = {Trees:[.27,.41,.21], Bushes:[.38,.48,.25], Grass:[.62,.61,.31]};
@@ -33,6 +34,8 @@ export class Driver {
  }
  get ready(){return !!this.ground}
  resetScene() {
+  this.dressing?.dispose();
+  this.dressing=null;
   this.generation=(this.generation||0)+1;
   this.queue=[];
   for(const geo of [this.road,this.ground,this.surround,...this.paint])geo?.dispose();
@@ -374,12 +377,17 @@ export class Driver {
   const brush=hit ? [...hit,preview ? .2 : brushRadius] : null;
   const ground=[this.road,this.ground,...this.paint];
   if(this.surround)ground.push(this.surround);
-  this.frame={camera,ground,objects:[...groups.keys()],gravel:this.gravel.gpu,selected:selectedIndex,focus,
+  const objects=[...groups.keys()];
+  if(state.dressing){
+   this.dressing??=new DressingDriver(this.renderer);
+   objects.push(...this.dressing.draw(state.dressing,x,y,distanceFor('Spectators',factor)));
+  }
+  this.frame={camera,ground,objects,gravel:this.gravel.gpu,selected:selectedIndex,focus,
    width:state.doc.road_texture_width_m??0,continuous:this.greece,brush,eraser:state.tool==='erase'};
   this.renderer.render(this.frame);
   this.trimCache();
   const loading=this.busy+this.queue.length+Number(this.loadingHorizon)+Number(moreAtlases);
-  const messages=[(items.length-1).toLocaleString()+' nearby'];
+  const messages=[(items.length-1).toLocaleString()+(state.dressing?' painted nearby':' nearby')];
   if(loading)messages.push('Loading '+loading);
   if(this.fitting)messages.push('Fitting ground');
   if(events)messages.push('Standard landscape');

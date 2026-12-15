@@ -9,6 +9,13 @@ globalThis.document={getElementById:id=>elements.get(id),createDocumentFragment:
 const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
 const code=await readFile(new URL('./ui/workflow_ui.js',import.meta.url),'utf8');
 const {WorkflowUI}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {draftUpdateBody}=await import('./ui/draft_save.js');
+const largeRequest={jsonrpc:'2.0',id:'save',method:'draft.replace',params:{id:'draft',expected_revision:'before',
+ expected_draft_revision:'before',project:{stage:'lidar-test',added:Array.from({length:16001},(_,i)=>({id:`p-${i}`,x:i/2})),
+ removed:['gone'],loading_photo:{name:'Pánuco\n\"photo\"'}}}};
+assert.deepEqual(JSON.parse(await (await draftUpdateBody(largeRequest)).text()),largeRequest);
+const emptyRequest={...largeRequest,params:{...largeRequest.params,project:{stage:'lidar-test',added:[],removed:[]}}};
+assert.deepEqual(JSON.parse(await (await draftUpdateBody(emptyRequest)).text()),emptyRequest);
 let state={doc:{stage:'lidar-test',added:[],removed:[]},name:'Sample',revision:'new',pending:false};
 let calls=[];
 const named={id:'draft',stage:'lidar-test',name:'taking the reigns',revision:'new',painted:5};
@@ -53,9 +60,10 @@ await ui.updateDraft();
 assert.equal(calls.at(-1)[0],'checkpoint');
 assert.equal(calls.at(-1)[2].id,named.id);
 // Save and Ctrl+S update the active identity; Save As is the creation path.
-let savedCount=0,createdCount=0,buildCount=0,sequence=0,failSave=false;
+let savedCount=0,createdCount=0,buildCount=0,sequence=0,failSave=false,saveGate;
 const stored=new Map([[named.id,named]]);
 ui.checkpoint=async (name,replace)=>{
+ if(saveGate)await saveGate;
  if(failSave)throw Error('REVISION_CONFLICT');
  if(replace)savedCount++;else createdCount++;
  const draft={...(replace||{}),id:replace?.id||'copy-'+(++sequence),stage:state.doc.stage,
@@ -68,8 +76,19 @@ ui.rpc=async(method,params)=>{
  if(method==='workflow.start'){buildCount++;return {id:'job',status:'queued'}}
  return {};
 };
-state={...state,pending:true};await elements.get('saveDraft').onclick();
+state={...state,pending:true};
+const button=elements.get('saveDraft');
+let releaseSave;
+saveGate=new Promise(resolve=>{releaseSave=resolve;});
+const saving=button.onclick();
+assert.equal(button.disabled,true);
+assert.equal(button.dataset.busy,'true');
+assert.equal(button.textContent,'Saving…');
+await button.onclick();
+releaseSave();await saving;saveGate=null;
 assert.equal(savedCount,1);assert.equal(createdCount,0);assert.equal(ui.lastDraft.id,named.id);
+assert.equal(button.disabled,false);assert.equal(button.textContent,'Save');
+assert.equal(button.dataset.busy,'false');
 assert.equal(elements.get('currentDraftState').textContent,'Saved');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const shortcut=shiftKey=>({ctrlKey:true,key:'s',shiftKey,preventDefault(){this.prevented=true}});
@@ -80,7 +99,9 @@ assert.equal(key.prevented,true);assert.equal(savedCount,2);assert.equal(created
 const beforeCopy=structuredClone(stored.get(named.id));
 elements.get('saveAs').onclick();assert.equal(elements.get('saveAsDialog').open,true);
 assert.equal(elements.get('draftName').value,named.name+' copy');
-elements.get('draftName').value='Wild roadside';await elements.get('saveNamedDraft').onclick();
+elements.get('draftName').value='Wild roadside';
+const copying=elements.get('saveNamedDraft').onclick();
+assert.equal(button.textContent,'Save');await copying;
 assert.equal(createdCount,1);assert.equal(ui.lastDraft.name,'Wild roadside');
 assert.notEqual(ui.lastDraft.id,named.id);assert.deepEqual(stored.get(named.id),beforeCopy);
 assert.equal(elements.get('saveAsDialog').open,false);
@@ -96,6 +117,7 @@ await assert.rejects(ui.saveCurrent(),/REVISION_CONFLICT/);
 assert.equal(ui.lastDraft.id,selected);assert.equal(state.pending,true);
 assert.equal(elements.get('currentDraftState').textContent,'Unsaved changes');
 assert.equal(elements.get('saveDraft').disabled,false);failSave=false;
+assert.equal(button.textContent,'Save');assert.equal(button.dataset.busy,'false');
 await ui.startBuild();assert.equal(buildCount,1);assert.equal(createdCount,1);
 assert.equal(ui.lastDraft.id,selected);
 
@@ -332,8 +354,12 @@ ui.job={status:'ready',revision:state.revision,draft_name:'Hafren',painted:52815
 ui.render();
 assert.equal(elements.get('installBuild').disabled,true);
 ui.job.incremental_paint=true;
+ui.job.incremental_edit={encoded_placements:25,reused_cells:320};
 ui.render();
 assert.match(elements.get('buildSummary').textContent,/120 spectators .* 4 reactions .* 44 tape spans/);
+assert.match(elements.get('buildSummary').textContent,/Encoded 25 placements .* Reused 320 scenery groups/);
+assert.match(elements.get('buildSummary').textContent,/Kept installed dressing and replay cameras/);
+delete ui.job.incremental_edit;
 assert.equal(elements.get('installBuild').disabled,false);
 assert.equal(elements.get('installBuild').textContent,'Update installed stage');
 for(const incremental_paint of [false,true]){

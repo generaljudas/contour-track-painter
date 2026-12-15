@@ -7,8 +7,9 @@ import {fineDetailSize,matchesSizeFilter} from "./asset_size.js";
 import {Survey,View,ink,tint} from "./map.js";
 import {CollaborationUI} from "./collaboration_ui.js";
 import {GreeceFillUI, applyGreeceFill} from "./greece_fill_ui.js";
-import {bindDressing,showDressing} from "./stage_dressing.js";
+import {bindDressing,showDressing,dressingPreview} from "./stage_dressing.js";
 import {WorkflowUI} from "./workflow_ui.js";
+import {draftUpdateBody} from "./draft_save.js";
 import {singlePlacement} from "./placement.js";
 import {fenceBounds,fenceLength,fencePlacement} from "./fence_spacing.js";
 import {LayersUI} from "./layers_ui.js";
@@ -27,15 +28,27 @@ const layersUI=new LayersUI({
  remove:removeLayerPlacements,
  note,
 });
-async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok){let t=await r.text();try{t=JSON.parse(t).error}catch{}throw Error(t)}return r}
+async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:body instanceof Blob?body:JSON.stringify(body)});if(!r.ok){let t=await r.text();try{t=JSON.parse(t).error}catch{}throw Error(t)}return r}
 const json=async(u,d)=>(await api(u,d)).json();
-async function rpc(method,params){const result=await json('/api/v1/rpc',{jsonrpc:'2.0',id:crypto.randomUUID(),method,params});if(result.error)throw Error(result.error.message);return result.result;}
-async function checkpoint(name,replaceDraft){
+async function rpc(method,params,encode){
+ const request={jsonrpc:'2.0',id:crypto.randomUUID(),method,params};
+ const result=await json('/api/v1/rpc',encode?await encode(request):request);
+ if(result.error)throw Error(result.error.message);return result.result;
+}
+async function checkpoint(name,replaceDraft,{showProgress=false}={}){
  if(stage?.official)throw Error('Use New Track → Open editable copy to save your own version.');
- if(gesture)finish(null,false);const copy=clone(doc),version=serial;
- const task=saveChain.catch(()=>{}).then(()=>rpc(replaceDraft?'draft.replace':'draft.create',replaceDraft?{project:copy,expected_revision:savedRevision,id:replaceDraft.id,expected_draft_revision:replaceDraft.revision}:{project:copy,expected_revision:savedRevision,name})).then(result=>{savedRevision=result.revision;return result;});
+ if(gesture)finish(null,false);
+ // Editor commands replace placement records and settings. Copy the arrays before yielding so later strokes stay unsaved.
+ const copy=showProgress?{...doc,added:doc.added.slice(),removed:doc.removed.slice()}:clone(doc),version=serial;
+ if(showProgress)$('saveStatus').textContent='Saving draft…';
+ const task=saveChain.catch(()=>{}).then(()=>rpc(replaceDraft?'draft.replace':'draft.create',replaceDraft?{project:copy,expected_revision:savedRevision,id:replaceDraft.id,expected_draft_revision:replaceDraft.revision}:{project:copy,expected_revision:savedRevision,name},showProgress?draftUpdateBody:undefined)).then(result=>{savedRevision=result.revision;return result;});
  saveChain=task;
- try{const result=await task;if(serial===version&&doc.stage===copy.stage){pendingChanges=false;$('saveStatus').textContent='Draft saved';}return result;}
+ try{
+  const result=await task;
+  if(serial===version&&doc.stage===copy.stage){pendingChanges=false;$('saveStatus').textContent='Draft saved';}
+  else if(showProgress)$('saveStatus').textContent='Unsaved changes';
+  return result;
+ }
  catch(e){$('saveStatus').textContent='Draft save failed';throw e;}
 }
 async function restoreDraft(id){
@@ -329,7 +342,12 @@ function redraw(dirty=true){if(dirty)view.dirty=true;if(!raf)raf=requestAnimatio
   }catch(error){driver.fail(error.message)}
  }else view.draw(ctx);
  drawTestWindow();let m=10;while(m*view.z<30)m*=2;while(m*view.z>115)m/=2;$("scale").textContent=m+" m";$("scale").style.width=m*view.z+"px";$("scale").hidden=view.mode==="driver"})}
-function refresh(){if(selected&&!doc.added.includes(selected)){selectObject(null);hint()}ctx.buildIssue=null;ctx.doc=doc;ctx.removed=new Set(doc.removed);$("changes").textContent=doc.added.length+" painted  ·  "+doc.removed.length+" removed";$("undo").disabled=!history.length;$("redo").disabled=!future.length;layersUI.refresh();redraw()}
+const syncDressingPreview=dressingPreview(
+ ()=>({doc,stage,serial}),
+ project=>rpc('dressing.preview',{stage:project.stage,project},draftUpdateBody),
+ layout=>{ctx.dressing=layout;redraw()}
+);
+function refresh(){if(selected&&!doc.added.includes(selected)){selectObject(null);hint()}ctx.buildIssue=null;ctx.doc=doc;ctx.removed=new Set(doc.removed);$("changes").textContent=doc.added.length+" painted  ·  "+doc.removed.length+" removed";$("undo").disabled=!history.length;$("redo").disabled=!future.length;layersUI.refresh();syncDressingPreview();redraw()}
 function clone(x){return JSON.parse(JSON.stringify(x))}
 function snapshot(replacing=false){
  const saved={stage_dressing:doc.stage_dressing,loading_photo:doc.loading_photo,added:replacing?doc.added:[...doc.added],removed:[...doc.removed],far_away:doc.far_away?{...doc.far_away}:null,road_texture_width_m:doc.road_texture_width_m??null};
@@ -338,7 +356,7 @@ function snapshot(replacing=false){
  return saved;
 }
 function changed(){
- serial++;pendingChanges=true;$('saveStatus').textContent='Unsaved changes';refresh();workUI?.render();
+ serial++;pendingChanges=true;if(workUI?.saving!=='current')$('saveStatus').textContent='Unsaved changes';refresh();workUI?.render();
 }
 function record(before){history.push(before);if(history.length>45)history.shift();future=[];changed()}
 

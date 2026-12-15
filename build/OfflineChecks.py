@@ -17,7 +17,7 @@ SUITES = (
     'test_incremental_paint', 'test_native_grass_material', 'test_new_stage_cook',
     'test_preview_cache', 'test_replay_cameras', 'test_scenery_policy',
     'test_showcases', 'test_spectator_preview', 'test_continuous_ground', 'test_stage_dressing',
-    'test_draft_listing', 'test_survey_review',
+    'test_draft_listing', 'test_new_stage_install', 'test_survey_review',
 )
 
 

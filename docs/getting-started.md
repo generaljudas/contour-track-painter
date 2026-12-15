@@ -15,7 +15,7 @@ Use **Open setup.cmd** beside **Contour.exe** to change folders or review a redi
 
 ### Update Contour
 
-Contour checks for releases in the background. When **Update available** appears, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
+Contour checks for releases in the background. When **Update available** appears next to the Contour logo and name at the top left, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
 
 The updater replaces released app files in the extracted folder. It keeps your workspace, drafts, builds, installed stages and files you added to the folder. Use a writable local folder for the app.
 
@@ -90,10 +90,18 @@ New routes start with **360° background → Desert Dunes Fill**. Save the draft
 
 ## Stage dressing
 
-On a new full LiDAR route with standard timing, leave **Stage dressing** on **Automatic**. Save your draft, then use **Build & Install**. Contour fits spectators and sound to the roadside and adds reactions, rally tape, extra marshals and distance signs where they fit. The build summary shows how much was placed and whether sites were skipped. The generated actors appear in ACR. Plan and Driver views show your painting.
+On a new full LiDAR route with standard timing, leave **Stage dressing** on **Automatic**. Contour fits spectators and sound to the roadside and adds reactions, rally tape, extra marshals and distance signs where they fit.
+
+1. In the Inspector, turn on **Show dressing**. You can keep painting while Contour checks the layout. The preview includes unsaved edits and leaves the draft and installation alone.
+2. Zoom in on **Plan** or switch to **Driver view**. Blue marks spectators, purple marks reactions, orange marks marshals, yellow marks signs and red lines show tape. These are read-only guides. Check clothing, motion and sound in ACR.
+3. **Installed layout** means the last build can supply the positions for this preview. **Planned layout** shows a fresh calculation. Click **Refresh** when the layout is marked as earlier. Changing density or options turns the preview off until you request it again.
+4. Save your draft, then use **Build & Install**. Check the counts, skipped sites and any scenery reuse in the review. The build checks the saved painting and installed files again.
+
+The first build of an independent copy prepares its own road and scenery. On later builds of that same installation, small additions and moves can reuse unchanged scenery, dressing and replay cameras. A tree across the tape or in a replay sightline can trigger a fresh plan for the whole stage. A change to terrain paint, dressing settings or an existing building can also require a full repaint. Even a small update still writes and verifies a complete replacement archive for rollback.
 
 - **Existing drafts** open with dressing **Off** if they predate this feature. Choose **Automatic** once and save to include it on future builds. Painted spectator meshes stay in the painting.
 - Use **Sparse** for quieter roads or **Dense** for the spacing from [Crowd and Dirt Lab](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab). Density sets how often Contour looks for a site. A steep bank, a tree or a replay camera can leave a gap.
+- On an editable showcase, keep **Dense**, tape and extra officials enabled to retain the original layout where possible. When a tree or prop overlaps a spectator, Contour tries to move that person along the same bank. Blocking a ribbon, escape path, sign or marshal, or leaving too little room for people, can generate a new layout. Check the counts before installing. Rebuild an affected draft with the updated editor to recover missing tape and reactions.
 - Under **Options**, you can turn off **Rally tape** or **Extra marshals and distance signs** independently. **Off** disables the entire addition. The standard start and finish still work.
 - Use any foliage and either background. Greece Style Fill only changes foliage. Desert Dunes Fill controls the soil blend and distant terrain.
 
@@ -115,7 +123,7 @@ Before building a texture test, use **Copy asset list** to capture the current p
 
 ## Save and manage drafts
 
-- **Save** or Ctrl+S updates the **Current draft** shown above the route. Your first save asks for a name. Save before closing or switching if you want to keep your edits.
+- **Save** or Ctrl+S updates the **Current draft** shown above the route. The button reads **Saving…** while the update is in progress. Your first save asks for a name. Save before closing or switching if you want to keep your edits.
 - **Save As.** or Ctrl+Shift+S creates a named copy of the painting on screen and makes it current. Use it before trying a new variation you want to keep separately.
 - **Drafts** lists painting summaries across editable routes. Protected showcases appear first with their installation status when available. Choose **Open editable copy** to create a separate stage. **Open draft** loads and checks the full painting. **Rename** changes its label, and **Overwrite** replaces a draft on the current route with the painting on screen.
 - Expand **Deleted drafts for current route** to load recovery copies. These include the painting saved before you opened another draft, earlier versions of updated drafts and drafts moved with **Delete**. Click **Restore** to return a draft to the saved list, then open it there. Use **Delete permanently** only to discard a recovery copy you no longer need. This cannot be undone.

@@ -174,6 +174,39 @@ class IncrementalPaintTests(unittest.TestCase):
                     try_build(new, workspace/'out')
                 del audit['crowd_manifest_sha256']
                 audit['stage_dressing']['version'] = dressing_version
+                # The preview and incremental cook must make the same decision
+                # about the same new placements in a verified installed parent.
+                from incremental_paint import select_parent
+                import hashlib
+                audit['stage_dressing']['cells'] = [{'copy_id':'crowd'}]
+                audit['project_sha256'] = fingerprint(old)
+                (prior/'audit.json').write_bytes(b'parent')
+                plan = dict(painting_revision=fingerprint(old), audit_sha256=hashlib.sha256(b'parent').hexdigest())
+                receipt['plan_id'] = plan['plan_id'] = fingerprint(plan)[:16]
+                values['install-plan.json'] = plan
+                tree = dict(old['added'][2], id='tree2', x=15)
+                edit = dict(old, added=old['added']+[tree])
+                with patch('project.catalog', return_value={tree['asset']:{'group':'Trees'}}), \
+                     patch('dressing_layout.installed_layout', return_value={'people':[]}) as layout, \
+                     patch('incremental_paint.build_edit_revision', return_value={'ok':True}) as encode:
+                    def quiet(_):
+                        pass
+                    self.assertEqual(select_parent(old, quiet, preview=True)['layout'], {'people':[]})
+                    self.assertEqual(try_build(old, workspace/'out'), {'ok':True})
+                    layout.assert_called_with(prior, audit, [])
+                    self.assertEqual(select_parent(edit, quiet, preview=True)['layout'], {'people':[]})
+                    layout.assert_called_with(prior, audit, [tree])
+                    require.reset_mock()
+                    self.assertEqual(try_build(edit, workspace/'out'), {'ok':True})
+                    self.assertEqual(require.call_count, len(files))
+                    self.assertEqual(encode.call_args.args[-2], ({}, [tree]))
+                    layout.return_value = None
+                    self.assertIsNone(select_parent(edit, quiet, preview=True))
+                    self.assertIsNone(try_build(edit, workspace/'out'))
+                    encode.assert_called_once()
+                    (prior/'audit.json').write_bytes(b'changed')
+                    with self.assertRaisesRegex(ValueError, 'audit changed'):
+                        try_build(edit, workspace/'out')
                 receipt['state'] = 'restored'
                 with self.assertRaises(ValueError):
                     try_build(new, workspace/'out')

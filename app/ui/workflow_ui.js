@@ -58,7 +58,7 @@ export class WorkflowUI {
   const draft=this.editingDraft();
   if(!draft){this.openSaveAs();return;}
   if(!this.current().pending){this.note('Already saved: '+draft.name);return draft;}
-  return this.updateDraft();
+  return this.updateDraft(null,{showProgress:true});
  }
  handleSaveShortcut(event){
   if(!(event.ctrlKey||event.metaKey)||event.key.toLowerCase()!=='s')return false;
@@ -110,12 +110,12 @@ export class WorkflowUI {
    return result.draft;
   }finally{this.saving=false;this.render();}
  }
- async updateDraft(target=null){
+ async updateDraft(target=null,{showProgress=false}={}){
   const state=this.current(),draft=target||this.editingDraft();
   if(!state.doc||!draft||draft.stage!==state.doc.stage)throw Error('Choose a named draft to update.');
   if(this.saving)return;
-  this.saving=true;this.render();
-  try{const result=await this.checkpoint(null,draft);this.lastDraft=result.draft;this.rememberDraft();this.render();
+  this.saving=showProgress?'current':true;this.render();
+  try{const result=await this.checkpoint(null,draft,{showProgress});this.lastDraft=result.draft;this.rememberDraft();this.render();
    this.note('Saved '+result.draft.name+'. The previous version is in Deleted drafts.');this.guide?.event('saved');
    if($('draftDialog').open)await this.draftList('Current draft updated. Its previous version can be restored from Deleted drafts.');
    return result.draft;
@@ -289,7 +289,10 @@ export class WorkflowUI {
   $('updateDraft').hidden=!editingDraft;$('updateDraft').textContent='Save current draft';
   $('updateDraft').disabled=!!this.saving;
   for(const id of ['saveDraft','saveAs','saveAsDraft','saveNamedDraft'])$(id).disabled=!!this.saving||!doc;
-  $('saveDraft').title=editingDraft?'Update “'+editingDraft.name+'” (Ctrl+S)':'Name your first draft (Ctrl+S)';
+  const savingCurrent=this.saving==='current';
+  $('saveDraft').dataset.busy=String(savingCurrent);
+  $('saveDraft').textContent=savingCurrent?'Saving…':'Save';
+  $('saveDraft').title=savingCurrent?'Saving the current draft':editingDraft?'Update “'+editingDraft.name+'” (Ctrl+S)':'Name your first draft (Ctrl+S)';
   const previousGround=doc?.stage.startsWith('lidar-')&&job&&['ready','installed'].includes(job.status)&&
    (job.ground_style==='greece-gravel-v1'||(!job.incremental_paint&&!['wales-fresh-v2','continuous-dirt-v1'].includes(job.ground_style)));
   const matches=!!job&&!previousGround&&!job.requires_rebuild&&(showing||(!pending&&!!revision&&job.revision===revision));
@@ -331,7 +334,13 @@ export class WorkflowUI {
    +(plan.loading_photo?.action==='set'?'  ·  Loading photo '+plan.loading_photo.name:'')
    +(plan.loading_photo?.action==='clear'?'  ·  Removes loading photo':'');
   const dressing=job.stage_dressing;
+  if(job.incremental_edit){
+   const edit=job.incremental_edit;
+   $('buildSummary').textContent+=' · Encoded '+edit.encoded_placements.toLocaleString()
+    +' placements · Reused '+edit.reused_cells.toLocaleString()+' scenery groups';
+  }
   if(dressing?.settings){
+   if(job.incremental_paint)$('buildSummary').textContent+=' · Kept installed dressing and replay cameras';
    const counts=[[dressing.people,'spectators'],[dressing.escapes,'reactions'],[dressing.tapes,'tape spans'],
     [dressing.added_marshals,'extra marshals'],[dressing.signs,'signs']];
    const details=counts.filter(([n])=>n).map(([n,label])=>n.toLocaleString()+' '+label);

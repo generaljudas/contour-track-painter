@@ -247,16 +247,27 @@ class ContourWindow : Form {
                     string type=name.EndsWith(".js")?"text/javascript":name.EndsWith(".css")?"text/css":"text/html; charset=utf-8";
                     e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(File.ReadAllBytes(Path.Combine(root,"ui",name))),200,"OK","Content-Type: "+type+"; charset=utf-8\r\nCache-Control: no-store");
                 } else {
-                    object body=null;
-                    if(e.Request.Content!=null)using(var reader=new StreamReader(e.Request.Content)) { string raw=reader.ReadToEnd();if(raw.Length>0)body=json.DeserializeObject(raw); }
-                    int id=++sequence;var wait=new TaskCompletionSource<Dictionary<string,object>>();pending[id]=wait;
-                    var payload=Encoding.UTF8.GetBytes(json.Serialize(new {id=id,method=e.Request.Method,url=uri.PathAndQuery,body=body})+"\n");
-                    await requestWrites.WaitAsync();
+                    int id=++sequence;
+                    var wait=new TaskCompletionSource<Dictionary<string,object>>();
+                    pending[id]=wait;
+                    Dictionary<string,object> result;
                     try {
-                        await worker.StandardInput.BaseStream.WriteAsync(payload,0,payload.Length);
-                        await worker.StandardInput.BaseStream.FlushAsync();
-                    } finally {requestWrites.Release();}
-                    var result=await wait.Task;
+                        // Forward the UTF-8 body without decoding and re-encoding large paintings on the UI thread.
+                        using(var content=e.Request.Content)
+                        using(var body=new MemoryStream()) {
+                            if(content!=null)content.CopyTo(body);
+                            body.Position=0;
+                            var header=Encoding.UTF8.GetBytes(json.Serialize(new {id=id,method=e.Request.Method,url=uri.PathAndQuery,body_bytes=body.Length})+"\n");
+                            await requestWrites.WaitAsync();
+                            try {
+                                var input=worker.StandardInput.BaseStream;
+                                await input.WriteAsync(header,0,header.Length);
+                                await body.CopyToAsync(input);
+                                await input.FlushAsync();
+                            } finally {requestWrites.Release();}
+                        }
+                        result=await wait.Task;
+                    } finally {pending.Remove(id);}
                     e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(Convert.FromBase64String((string)result["data"])),Convert.ToInt32(result["status"]),"Response","Content-Type: "+result["kind"]+"\r\nCache-Control: no-store");
                 }
             } catch(Exception ex) {e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(json.Serialize(new {error=ex.Message}))),400,"Error","Content-Type: application/json");}

@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contour Track Painter</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/survey.css"></head>
 <body>
-<header><div class="brand"><span class="mark" aria-hidden="true">≋</span> Contour<span class="brand-sub">Track Painter</span></div>
-<div class="head-actions"><button id="newTrack">New Track</button><button id="collaborate">Share &amp; Combine</button><span id="saveStatus" aria-live="polite">Opening route…</span><button id="drafts">Drafts</button><button id="saveDraft" title="Update current draft (Ctrl+S)">Save</button><button id="saveAs" title="Create another named draft (Ctrl+Shift+S)">Save As…</button><button id="build" class="orange">Build &amp; Install</button><button id="projectMenu" aria-expanded="false">Project</button><button id="appUpdate" class="app-update" hidden>Update available</button></div>
+<header><div class="header-brand"><div class="brand"><span class="mark" aria-hidden="true">≋</span> Contour<span class="brand-sub">Track Painter</span></div><button id="appUpdate" hidden>Update available</button></div>
+<div class="head-actions"><button id="newTrack">New Track</button><button id="collaborate">Share &amp; Combine</button><span id="saveStatus" aria-live="polite">Opening route…</span><button id="drafts">Drafts</button><button id="saveDraft" title="Update current draft (Ctrl+S)">Save</button><button id="saveAs" title="Create another named draft (Ctrl+Shift+S)">Save As…</button><button id="build" class="orange">Build &amp; Install</button><button id="projectMenu" aria-expanded="false">Project</button></div>
 <div id="menu" hidden><button id="save">Save</button><button id="saveAsMenu">Save As…</button><button id="download">Export painting file</button><button id="open">Import painting file</button><button id="exportScene">Export builder scene</button></div><input type="file" id="file" accept=".json" hidden></header>
 <main>
 <aside class="library" aria-label="Painting assets"><div class="panel-head"><small>WORKSPACE</small><div class="asset-tabs" role="group" aria-label="Asset workspace">
@@ -89,6 +89,16 @@
 <option value="auto">Automatic</option><option value="sparse">Sparse</option><option value="dense">Dense</option><option value="off">Off</option>
 </select>
 <p id="dressingNote"></p>
+<div id="dressingPreview" hidden>
+ <div class="dressing-actions">
+  <label><input id="showDressing" type="checkbox"> Show dressing</label>
+  <button id="refreshDressing" type="button" hidden>Refresh</button>
+ </div>
+ <p id="dressingStatus" role="status" hidden></p>
+ <div id="dressingLegend" hidden>
+  <span>Fans</span><span>Reactions</span><span>Marshals</span><span>Signs</span><span>Tape</span>
+ </div>
+</div>
 <details id="dressingOptions"><summary>Options</summary>
 <label><input type="checkbox" id="dressingTape" checked> Rally tape</label>
 <label><input type="checkbox" id="dressingOfficials" checked> Extra marshals and distance signs</label>

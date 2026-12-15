@@ -101,16 +101,13 @@ def curated(row, doc):
             and not doc['removed'] and scene_hash(doc['added']) == row['scene_sha256'])
 
 
-def compatible_layout(row, placed):
+def layout_edits(row, placed):
     """A removal or spinning a round plant creates no new exclusion zones.
 
     Called for an editable Dense copy only. Keep the official identity check
     strict, including every rotation, order and photo. Both planners model
     foliage as discs. Props such as the rally gantry have directional parts.
     """
-    from replay_cameras import _obstacles
-    from stage_dressing import obstacles
-
     changed = {item['id']: item for item in placed}
     for old in placements(row, layout(row['id'])):
         current = changed.get(old['id'])
@@ -119,8 +116,7 @@ def compatible_layout(row, placed):
         if (current == old or ('/Foliage/' in old['asset']
                               and all(current.get(k) == old[k] for k in ('asset', 'x', 'y', 'scale', 'radius')))):
             del changed[old['id']]
-    additions = changed.values()
-    return next(_obstacles(additions), None) is None and not len(obstacles(additions, []))
+    return list(changed.values())
 
 
 def official(row, doc):

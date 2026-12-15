@@ -130,6 +130,25 @@ def _component(shot, cuts, relative, root, focus):
     return bytes(body)
 
 
+def camera_views(pk, origin):
+    """Read a verified Contour Forward override in survey metres, including added cuts."""
+    _, root, cameras, _, _ = _actor(pk)
+    root_cm = _root(pk, root)
+    views = []
+    for index in cameras:
+        raw = pk.export_bytes(pk.exports[index])
+        reader = Reader(raw)
+        _require(reader.header_full() == (CAMERA, []))
+        start = reader.f32() / 100
+        # Fixed tail after the variable zoom and focus settings, as in _verify.
+        constrained, parent, x, y, z, _, _, _, method, end = struct.unpack_from('<Bi6dBQ', raw, -62)
+        _require(not constrained and parent == root + 1 and method == 3 and not end)
+        eye = (root_cm + [x, y, z]) / 100 - origin
+        _require(np.isfinite(eye).all() and (start > views[-1][0] if views else start == 0))
+        views.append((start, eye))
+    return views
+
+
 def _verify(before, raw, shots, cuts, origin, focus):
     pk = Package(raw)
     owner, root, cameras, _, _ = _actor(pk)
