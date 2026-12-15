@@ -105,7 +105,7 @@ export class CollaborationUI {
   ];
   let text=details.join(' · ')+'.';
   if(s.kept_settings.length){
-   const labels={stage_dressing:'stage dressing',far_away:'360° background',road_texture_width_m:'road texture width',loading_photo:'loading photo'};
+   const labels={stage_dressing:'stage dressing',far_away:'360° background',road_texture_width_m:'road texture width',loading_photo:'loading photo',pace_note_edits:'pace notes'};
    const names=s.kept_settings.map(key=>labels[key]);
    text+=' The blend keeps the target’s '+names.join(' and ')+'.';
   }

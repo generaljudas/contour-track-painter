@@ -44,8 +44,9 @@ class NoteOut:
     line_id: str = ""
 
 
-def pacenote_payload(pk: Package, notes: list[NoteOut]) -> tuple[bytes, list[str]]:
-    """Returns (export payload, full name list incl. any appended names)."""
+def pacenote_payload(pk: Package, notes: list[NoteOut],
+                     *, overrides: dict[int, str | None] | None = None) -> tuple[bytes, list[str]]:
+    """Return the export and names while retaining the generated row identities."""
     e = pk.exports[0]
     d = pk.d
     r = Reader(d, e.data_offset)
@@ -79,18 +80,25 @@ def pacenote_payload(pk: Package, notes: list[NoteOut]) -> tuple[bytes, list[str
         if s not in names:
             names.append(s)
 
-    rows = bytearray(struct.pack("<i", len(notes)))
+    overrides = overrides or {}
+    rows = bytearray(struct.pack("<i", len(notes) - sum(cue is None for cue in overrides.values())))
     for k, note in enumerate(notes):
         rn = f"R{k:04d}"
         need(rn)
         for t in note.tokens:
             need(t)
+    for cue in overrides.values():
+        if cue is not None:
+            need(cue)
     for k, note in enumerate(notes):
+        if k in overrides and overrides[k] is None:
+            continue
+        tokens = [overrides[k]] if k in overrides else note.tokens
         rows += _fname(names, f"R{k:04d}")
         rows += _hdr(5)
         rows += struct.pack("<ff", note.distance, note.length)
-        rows += _hdr(1) + struct.pack("<I", len(note.tokens))
-        for t in note.tokens:
+        rows += _hdr(1) + struct.pack("<I", len(tokens))
+        for t in tokens:
             rows += _fname(names, t)
         rows += struct.pack("<B", note.flag)
         rows += _fstring(note.line_id)
