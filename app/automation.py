@@ -42,6 +42,7 @@ METHODS={
  "asset.ecosystem":"List asset paths referenced by the installed Wales stage and the tested imported palette.",
  "project.get":"Return the current saved project and its revision. Required stage.",
  "project.validate":"Validate a project without saving. Required project.",
+ "dressing.preview":"Preview the installed or planned stage dressing for a project without saving or building. Required project.",
  "project.patch":"Atomically update a painting. Required stage and expected_revision. Optional add, remove, delete_added, road_texture_width_m, stage_dressing (density, tape and officials, or null to turn off).",
  "project.paint":"Generate a deterministic brush stroke. Required stage, asset, points, expected_revision. Optional radius, density, randomness, scale, seed, commit (default false).",
  "greece_fill.start":"Generate Greece Soft Fill for a full LiDAR track. Required stage and surveyed revision. Use a persistent API session.",
@@ -302,6 +303,9 @@ def dispatch(method,p=None):
             if folder.parent!=(DATA/'builds').resolve():raise ValueError('Unexpected output folder.')
             os.startfile(folder);return {'opened':True}
     if method=="project.validate":validate(p["project"]);return {"valid":True}
+    if method=="dressing.preview":
+        from dressing_layout import preview
+        return preview(p['project'])
     if method=="project.paint":return paint(p)
     if method=="project.patch":
         snap=get(p["stage"]);doc=snap["project"]

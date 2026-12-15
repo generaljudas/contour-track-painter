@@ -6,6 +6,7 @@ import numpy as np
 
 import project  # Load the bundled reader.
 from collaboration import merge
+from dressing_layout import clears_dressing, clears_views, read_layout
 from dressing_native import _fields, replace_unique
 from stage_dressing import SEED, banks, defaults, obstacles, reactions, validate
 from stagegen.build.writers import _hdr_for
@@ -13,6 +14,28 @@ from stagegen.extract.unversioned import Reader
 
 
 class DressingTests(unittest.TestCase):
+    def test_reuse_checks_people_escape_space_and_whole_ribbons(self):
+        layout = dict(people=[[0, 0, 0, 90]], runners=[[20, 0, 0, 0]],
+                      marshals=[[40, 0, 0, 0]], signs=[[60, 0, 0, 0]],
+                      tape=[[[80, 0, 1], [86, 0, 2]]])
+        for x in (1.5, 25, 40, 60, 83):
+            with self.subTest(x=x):
+                self.assertFalse(clears_dressing(layout, np.array([[x, 0., 1.]])))
+        self.assertTrue(clears_dressing(layout, np.array([[83., 2., 1.], [5., 2., 2.]])))
+
+    def test_installed_cuts_check_camera_positions_and_road_sight_lines(self):
+        line = np.array([[i / 2, 0., 0.] for i in range(101)])
+        views = [(0., np.array([0., 5., 3.])), (10., np.array([10., -30., 5.]))]
+        for prop in ([0., 6.5, .1], [4., 2.5, .3], [20., -15., .4], [40., -26., 18.]):
+            with self.subTest(prop=prop):
+                self.assertFalse(clears_views(views, line, np.array([prop])))
+        self.assertTrue(clears_views(views, line, np.array([[10., 40., 19.], [25., 2., .5]])))
+
+    def test_preview_rejects_changed_native_data(self):
+        with self.assertRaisesRegex(ValueError, 'dressing cell changed'):
+            read_layout({'cells':[dict(copy_id='one', sha256='0' * 64)]},
+                        [0, 0, 0], lambda _: b'changed')
+
     def test_only_supported_settings(self):
         validate(None)
         for key in ('sparse', 'auto', 'dense'):

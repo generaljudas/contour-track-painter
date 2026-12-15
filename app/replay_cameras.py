@@ -134,11 +134,11 @@ def _footprint(asset):
     return 0.
 
 
-def _scenery(xy, targets, props):
+def _scenery(xy, targets, props, *, max_radius=12.):
     if not len(props):
         return 0, False
     delta = props[:, :2] - xy
-    radii = np.clip(props[:, 2], .15, 12.)
+    radii = np.clip(props[:, 2], .15, max_radius)
     rays = targets[:, :2] - xy
     t = (rays @ delta.T) / np.maximum((rays**2).sum(axis=1, keepdims=True), 1e-9)
     distance = np.abs(_cross(rays[:, None], delta)) / np.linalg.norm(rays, axis=1)[:, None]

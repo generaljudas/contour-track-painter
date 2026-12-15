@@ -118,13 +118,19 @@ def _safe_directory(directory, fs):
     return directory
 
 
-def _base_world(track, fs, progress):
-    """Build/verify once, then reuse immutable local ground and gameplay files."""
-    from lidar_native import build_world
+def world_road(track):
+    """Use the same timing and approach for a preview and the immutable world."""
     from showcases import identify
     row = identify(track)
     ridge = ('reverse' if row['reverse'] else 'forward') if row and row['id'] != 'hafren' else None
-    key = fingerprint(dict(writer=WRITER_VERSION, road=track.road, ridge=ridge, game_build=fs.build,
+    return {**track.road, 'contour_long_start': True, 'contour_ridge': ridge}, row
+
+
+def _base_world(track, fs, progress):
+    """Build/verify once, then reuse immutable local ground and gameplay files."""
+    from lidar_native import build_world
+    road, row = world_road(track)
+    key = fingerprint(dict(writer=WRITER_VERSION, road=track.road, ridge=road['contour_ridge'], game_build=fs.build,
                            level=track.level, palette=PALETTE, restored_sequences=True,
                            stock_scenery_eligible=False))
     cache_root = Path(track.folder) / 'native-cache'
@@ -155,7 +161,6 @@ def _base_world(track, fs, progress):
         with tempfile.TemporaryDirectory(prefix='ground-', dir=cache_root) as tmp:
             folder = Path(tmp)
             archive = 'ContourLidarWorld'+track.level.removeprefix('ContourLidar')+key[:8]
-            road = {**track.road, 'contour_long_start': True, 'contour_ridge': ridge}
             report = build_world(fs, track.level, road, [], folder,
                                  archive_name=archive, restore_sequence_cells=True,
                                  stock_layer_eligibility=False)
@@ -354,39 +359,11 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
     shots = dressing = visibility = None
     streams = []
     if doc.get('stage_dressing') is not None:
-        from replay_cameras import plan
-        from stage_dressing import obstacles
-        from dressing_cells import generate
+        from dressing_layout import plan_dressing
         phase = time.perf_counter()
         placed = [p for p in doc['added'] if p['id'] in selected_ids]
-        from showcases import DENSE, compatible_layout, curated, identify, layout
-        from replay_clearance import authored_shots, verify
-        row = identify(track)
-        edition = None
-        if row and doc['stage_dressing'] == DENSE:
-            if track.key == row['key']:
-                if len(placed) != len(doc['added']) or not curated(row, doc):
-                    raise ValueError('The official painting changed. Open an editable copy.')
-                edition = layout(row['id'])
-            elif compatible_layout(row, placed):
-                edition = layout(row['id'])
-        shots = (authored_shots(edition) if edition else
-                 plan(track, placed, timing=saved['native_world']['sector_stations_m']))
-        extras, dressing, volumes, ribbons = generate(
-            track, base, saved['native_world'], doc['stage_dressing'],
-            obstacles(placed, shots), progress, layout=edition)
-        progress('Checking replay views against the final spectators, officials and tape.')
-        forward_cell = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
-        shots, visibility = verify(Package(base.read(forward_cell)), track, placed, shots, volumes, ribbons,
-                                   authored=edition is not None)
-        if edition:
-            expected = edition['counts']
-            actual = (dressing['people'], dressing['escapes'], dressing['tapes'], len(shots))
-            if actual != tuple(expected[k] for k in ('spectators','runners','tape_spans','cameras')):
-                raise ValueError('Showcase dressing or replay count changed.')
-            if any(s.blocked_rays or s.scenery_rays for s in shots):
-                raise ValueError('A verified showcase replay sightline has changed.')
-            dressing['showcase'] = row['id']
+        extras, dressing, shots, visibility = plan_dressing(
+            track, doc, placed, base, saved['native_world'], progress)
         prefix = main_path[:-5]+'/_Generated_/'
         for row in dressing['cells']:
             source = prefix+row['source']+'.umap'

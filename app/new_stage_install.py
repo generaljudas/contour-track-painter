@@ -205,7 +205,7 @@ def _incremental_parent(audit, owner, mods, metadata, workspace=None, *, snapsho
                 or fingerprint(previous) != audit['incremental_parent_revision']):
             raise ValueError('An incremental painting snapshot changed.')
         changes = edit_plan(previous, snapshot, before['records'])
-    _incremental_ground_unchanged(before, audit, changes=changes)
+    _incremental_ground_unchanged(before, audit, changes=changes, snapshot=snapshot)
     prior = plan.get('actions', {}).get('install', {}) | plan.get('retain', {})
     expected = {name:record for name,record in prior.items()
                 if management.private_file(audit['stage'], name)}
@@ -218,7 +218,7 @@ def _incremental_parent(audit, owner, mods, metadata, workspace=None, *, snapsho
         require_file(mods/name, record)
 
 
-def _incremental_ground_unchanged(before, after, *, changes=None):
+def _incremental_ground_unchanged(before, after, *, changes=None, snapshot=None):
     """Compare reusable world and scenery against the frozen parent."""
     fields = ('stage', 'level', 'revision', 'ground_style', 'horizon',
               'road_appearance', 'terrain_faces', 'test_window', 'stage_dressing',
@@ -279,7 +279,16 @@ def _incremental_ground_unchanged(before, after, *, changes=None):
     if added:
         changed.add(main)
     old_chunks, new_chunks = before['container_chunks'][old_paint], after['container_chunks'][new_paint]
-    if (not changed or new_chunks.keys() != old_chunks.keys() | {cell_root+cell+'.umap' for cell in added}
+    if not changed:
+        # An explicit repeat of a dressed draft can change the archive name
+        # without touching any packages. Bind that exception to both revisions.
+        revision = after.get('incremental_parent_revision')
+        if (changes is not None or not before.get('stage_dressing') or snapshot is None
+                or revision != before.get('project_sha256') or revision != after.get('project_sha256')
+                or revision != fingerprint(snapshot) or before.get('records') != after.get('records')
+                or (after.get('incremental_deletion') or {}).get('removed_ids') != 0):
+            raise ValueError('An incremental build has no verified painting changes.')
+    if (new_chunks.keys() != old_chunks.keys() | {cell_root+cell+'.umap' for cell in added}
             or {p for p in old_chunks if old_chunks[p] != new_chunks[p]} != changed):
         raise ValueError('An incremental build changed unexpected painting packages.')
 

@@ -8,6 +8,7 @@ import hashlib
 import math
 import struct
 from collections import Counter
+from functools import lru_cache
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -98,6 +99,7 @@ def generate(track, world, info, options, obs, progress, *, layout=None):
     def keyp(p, e):
         return p.exports.index(e)
 
+    @lru_cache(None)
     def donor(key):
         return Package(world.read(prefix + key + ".umap"))
 
