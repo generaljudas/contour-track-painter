@@ -1,8 +1,8 @@
 # Beta guide
 
-Start with a finished stage to try Contour. The published 0.3.0-beta.6 ZIP includes two desert gravel stages and the short FENCING/CONES TEST. You can drive them offline in Assetto Corsa Rally or open a copy to add your own scenery. The two desert stages pay tribute to Sinaloa, Mexico, and follow roads surveyed in Wales. In Assetto Corsa Rally, find the stages under **Wales**.
+Start with a finished stage to try Contour. The Windows beta includes two desert gravel stages and the short FENCING/CONES TEST. You can drive them offline in Assetto Corsa Rally or open a copy to add your own scenery. The two desert stages pay tribute to Sinaloa, Mexico, and follow roads surveyed in Wales. In Assetto Corsa Rally, find the stages under **Wales**.
 
-If your build offers **Import LiDAR** in **New Track**, you can also make and test a stage from your own survey. Desert and Greece-style gravel are the tested styles. Pavement, forests and other landscapes are still rough or planned. [Make a stage from your survey](survey-review.md)
+In beta.7, choose **New Track → Import LiDAR** to make and test a stage from your own survey. Desert and Greece-style gravel are the tested styles. Pavement, forests and other landscape styles are still rough and planned for future development. [Make a stage from your survey](survey-review.md)
 
 ## Get on the road
 
@@ -36,6 +36,8 @@ Use [Driver view](driver-view.md) to place, select and transform assets. Set **S
 ## Upgrade, remove or recover
 
 Save and close the previous preview. Keep a backup of the workspace including drafts, builds and receipts. Extract into a new folder and point setup at the existing workspace. Build the saved draft again if an earlier job is waiting for installation. Old drafts keep dressing off unless enabled. A new cook may replace the road cache or repaint the full scene. Keep earlier experimental stages and their builders separate.
+
+If you painted one of the ready-to-paint roads in beta.6, open the saved project through **Drafts**. In beta.7, **Import LiDAR** takes the place of the prepared-road picker in **New Track**.
 
 If a stage is missing, verify the supported game build, chosen workspace, mods destination and successful install, then reopen Quick Drive. Use **Open setup.cmd** for a changed path. A missing or damaged collection file requires extracting the complete matching ZIP again. Never mix versions by copying individual modules.
 

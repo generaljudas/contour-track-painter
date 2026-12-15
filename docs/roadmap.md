@@ -2,7 +2,7 @@
 
 ## Current scope
 
-The published beta.6 includes three showcase choices and independent editable copies, live 3D editing, continuous dirt, native starts, route replays, optional crowds and loading photos. This source tree adds a guided route from compatible LiDAR and a marked road to a local ACR stage. A tester drove and accepted Castle Creek, Arizona, after building it in the packaged preview. Desert and Greece-style gravel are the tested styles. Pavement, forests and further environments need development and driving tests. [Published release](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.6) · [Guided workflow](survey-review.md)
+Beta.7 includes three showcase choices with independent editable copies, a short practice area and a guided workflow to build a local ACR stage from compatible LiDAR and a road guide. The editor offers live 3D editing, continuous dirt, native starts, automatic replays, optional crowds and loading photos. A tester drove and accepted Castle Creek, Arizona, after it was built in the packaged preview. Desert and Greece-style gravel are the tested styles. Pavement, forests and further environments need development and driving tests. [Releases](https://github.com/generaljudas/contour-track-painter/releases) · [Guided workflow](survey-review.md)
 
 Validate clean-PC setup, upgrades, installation, removal and recovery, frame times and full drives as separate checks. [Driving checklist](beta.md#driving-acceptance) · [Contribution workflow](../CONTRIBUTING.md)
 
@@ -10,7 +10,7 @@ Validate clean-PC setup, upgrades, installation, removal and recovery, frame tim
 
 ### First community preview
 
-- [x] Include four prepared 5-15 km LiDAR roads in **New Track**, with two over 10 km. Opening a starter creates an independent, ready-to-paint project. [Starter tracks](starter-road-workflow.md)
+- [x] Prepare four 5–15 km LiDAR roads, with two over 10 km. Earlier versions offered them in **New Track**. Beta.7 retains the prepared catalog for automation and reopens existing paintings through **Drafts**. [Earlier prepared roads](starter-road-workflow.md)
 - [x] Apply the Wales off-road ground treatment automatically when cooking new and existing LiDAR projects. The cook fits the surface treatment to the surveyed terrain and keeps the Elatia gravel driving surface.
 - [ ] Drive all four starter routes end to end. Check contact, pace notes, timing, finish, reset, streaming and scenery. Pay particular attention to the short steep section in North Wales Forest Run. Use driving feedback to decide which routes graduate from candidates.
 - [ ] Time the included Gold Hill Road sample on a fresh installation and reduce its donor-world cost. A local tester reported it looked good and loaded quickly; no timing was recorded.

@@ -2,11 +2,11 @@
 
 ## Guided desktop import
 
-Choose **New Track → Import LiDAR** in a build with guided survey review. Open compatible ground GeoTIFF tiles or one LAS/LAZ point cloud. Trace a road or import a GPX guide, then fit, trim and scale the route before painting. Classified LAS/LAZ returns can produce a temporary projected-metre ground GeoTIFF. Some clouds provide a shaded preview only. [Current limits and desktop walkthrough](../docs/survey-review.md)
+Choose **New Track → Import LiDAR**. Open compatible ground GeoTIFF tiles or one LAS/LAZ point cloud. Trace a road or import an optional GPX guide, then fit, trim and scale the route before painting. Classified LAS/LAZ returns can produce a temporary projected-metre ground GeoTIFF. Some clouds provide a shaded preview only. [Current limits and desktop walkthrough](../docs/survey-review.md)
 
 ## Single-raster automation and earlier quick test
 
-1. For a prepared route, open one of the [starter tracks](../docs/starter-road-workflow.md) or choose **New Track → Testing Area** for Gold Hill. You can also reopen an existing route or open a teammate’s shared draft.
+1. Use `stage.create_starter` for one of the prepared test routes, or choose **New Track → Testing Area** for Gold Hill. You can also reopen an existing route or open a teammate’s shared draft. [Earlier prepared roads](../docs/starter-road-workflow.md)
 2. For scripted single-file GeoTIFF import, use `source.inspect` and `stage.create`. Supply the route points, source declaration and physical width, and choose `test` or `full`. Contour builds gravel stages even if the real road is paved. [Automation API](AUTOMATION.md)
 3. Paint with the supported assets. **Save** updates the current named draft and **Save As** creates another. **Build & Install** freezes a saved snapshot, cooks the world and groups vegetation into native instances. You can keep painting during the build.
 4. With ACR closed, review the install and click **Install this draft**. This approves its exact plan. First installation adds a Forward track to the Wales menu while preserving existing entries. Subsequent iterations reuse unchanged terrain and menu files. Test in offline Free Practice.

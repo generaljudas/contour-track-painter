@@ -1,6 +1,6 @@
 # Contour Track Painter
 
-Contour is a Windows app for making gravel rally stages you can drive offline in Assetto Corsa Rally. If you're new, open a ready-to-drive stage from **New Track → Showcase stages**. Follow [Get started](../docs/getting-started.md) from the first launch to your first drive.
+Contour is a Windows app for making gravel rally stages you can drive offline in Assetto Corsa Rally. If you're new, open a ready-to-drive stage from **New Track → Showcase stages**. Choose **Import LiDAR** when you’re ready to build from a ground survey of your own. [Get started](../docs/getting-started.md)
 
 ## For developers
 
@@ -8,7 +8,7 @@ Start with the [developer guide](../docs/development.md) for setup, tests and Wi
 
 `NativeHost.cs` hosts the editor in WebView2 and starts the Python worker. `ui/` contains the editor, New Track picker, draft workflow and sharing dialogs. `bridge.py` handles the host requests. `automation.py` exposes the same authoring and build operations for scripts. The portable runtime uses the vendored engine under `engine/`; the source repository holds the build recipes.
 
-The editor opens official showcases, the Gold Hill Practice Area, four prepared Welsh LiDAR roads and existing or shared projects. This source tree also includes guided custom survey import and road review. Each route owns its survey and geometry. Named drafts hold painted scenery and appearance settings. A build freezes the saved draft and resolves the assets from the owner's supported ACR installation. [Survey workflow](../docs/survey-review.md)
+The editor opens official showcases, the Gold Hill practice area and existing or shared projects. Guided survey import creates independent routes. The starter catalog remains available through the API for development and test work. Each route owns its survey and geometry. Named drafts hold painted scenery and appearance settings. A build freezes the saved draft and resolves the assets from the owner's supported ACR installation. [Survey workflow](../docs/survey-review.md)
 
 - [Automation API v1](AUTOMATION.md) covers route creation, assets, brush edits, named drafts, sharing, builds and installation.
 - [LiDAR import and geometry](LIDAR-ALPHA.md) covers source requirements and the build contract.
