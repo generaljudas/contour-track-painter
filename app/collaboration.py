@@ -28,10 +28,17 @@ def fingerprint(value):
 def _project(doc):
     if not isinstance(doc, dict) or doc.get('format') != 'elatia-painter/1':
         raise ValueError('This is not a Contour painting snapshot.')
-    if set(doc) - {'format', 'stage', 'revision', 'added', 'removed', 'far_away', 'road_texture_width_m', 'stage_dressing', 'loading_photo'}:
+    if set(doc) - {'format', 'stage', 'revision', 'added', 'removed', 'far_away', 'road_texture_width_m',
+                   'stage_dressing', 'loading_photo', 'pace_note_edits'}:
         raise ValueError('The shared painting has unsupported fields. Use compatible Contour versions.')
     from stage_dressing import validate as validate_dressing
     validate_dressing(doc.get('stage_dressing'))
+    if 'pace_note_edits' in doc:
+        from imported_track import is_imported
+        from pace_note_edits import validate as validate_notes
+        if not is_imported(doc.get('stage')):
+            raise ValueError('Pace note edits require a LiDAR track.')
+        validate_notes(doc['pace_note_edits'])
     if 'loading_photo' in doc:
         from imported_track import is_imported
         from loading_photo import validate as validate_photo
@@ -68,7 +75,7 @@ def merge(base, target, source):
         else:
             different += 1
     total = len(result['added'])
-    settings = [key for key in ('road_texture_width_m', 'far_away', 'stage_dressing')
+    settings = [key for key in ('road_texture_width_m', 'far_away', 'stage_dressing', 'pace_note_edits')
                 if target.get(key) != source.get(key)]
     missing = object()
     if target.get('loading_photo', missing) != source.get('loading_photo', missing):

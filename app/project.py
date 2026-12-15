@@ -190,6 +190,9 @@ def validate(doc):
     from road_appearance import validate_width
     validate_width(doc.get('road_texture_width_m'))
     t=track(doc["stage"])
+    if 'pace_note_edits' in doc:
+        from pace_note_edits import for_project
+        for_project(doc, t)
     if doc.get('stage_dressing') is not None:
         from stage_dressing import validate as validate_dressing
         validate_dressing(doc['stage_dressing'])

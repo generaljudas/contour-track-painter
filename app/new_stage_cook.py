@@ -100,6 +100,9 @@ def _inputs(doc, track):
     if doc.get('ground_style') not in (None, 'wales-fresh-exp1'):
         raise ValueError('Unknown experimental ground style.')
     window = _window(doc, length, getattr(track, 'metadata', {}).get('test_window'))
+    if 'pace_note_edits' in doc:
+        from pace_note_edits import for_project
+        for_project(doc, track)
     if doc.get('stage_dressing') is not None:
         from stage_dressing import validate
         validate(doc['stage_dressing'])
@@ -126,13 +129,14 @@ def world_road(track):
     return {**track.road, 'contour_long_start': True, 'contour_ridge': ridge}, row
 
 
-def _base_world(track, fs, progress):
+def _base_world(track, fs, progress, *, pace_note_edits=None):
     """Build/verify once, then reuse immutable local ground and gameplay files."""
     from lidar_native import build_world
     road, row = world_road(track)
-    key = fingerprint(dict(writer=WRITER_VERSION, road=track.road, ridge=road['contour_ridge'], game_build=fs.build,
-                           level=track.level, palette=PALETTE, restored_sequences=True,
-                           stock_scenery_eligible=False))
+    inputs = dict(writer=WRITER_VERSION, road=track.road, ridge=road['contour_ridge'], game_build=fs.build,
+                  level=track.level, palette=PALETTE, restored_sequences=True, stock_scenery_eligible=False)
+    note_options = {'pace_note_edits': pace_note_edits} if pace_note_edits else {}
+    key = fingerprint({**inputs, **note_options})
     cache_root = Path(track.folder) / 'native-cache'
     paks = fs.paks.resolve()
     if cache_root.resolve() == paks or paks in cache_root.resolve().parents:
@@ -163,7 +167,7 @@ def _base_world(track, fs, progress):
             archive = 'ContourLidarWorld'+track.level.removeprefix('ContourLidar')+key[:8]
             report = build_world(fs, track.level, road, [], folder,
                                  archive_name=archive, restore_sequence_cells=True,
-                                 stock_layer_eligibility=False)
+                                 stock_layer_eligibility=False, **note_options)
             if row and not np.allclose(report['sector_stations_m'], row['timing'], rtol=0, atol=1e-6):
                 raise ValueError('Showcase timing failed verification.')
             from stagegen.extract.iostore import Container
@@ -333,7 +337,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False):
     contact = apply_ground_contact({**scene, 'instances': plants}, track, progress)
     timings['ground_contact'] = round(time.perf_counter()-phase, 2)
 
-    cache, saved, reused = _base_world(track, fs, progress)
+    cache, saved, reused = _base_world(track, fs, progress, pace_note_edits=doc.get('pace_note_edits'))
     from stagegen.build import container_header as headers
     from stagegen.build.cityhash import name_hash
     from stagegen.build.iostore_write import ChunkIn, container_header_chunk_id, write_container
