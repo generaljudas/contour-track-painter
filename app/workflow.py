@@ -79,7 +79,8 @@ def requires_rebuild(job):
         return True
     row = _showcase(job['stage'])
     return bool(row and ((job.get('plan') or {}).get('title') != row['title']
-                         or ('previous' in row and job.get('showcase_scene') != row['scene_sha256'])))
+                         or (('previous' in row or row.get('practice'))
+                             and job.get('showcase_scene') != row['scene_sha256'])))
 
 
 def start(stage,draft_id,*,omit_from=None):
@@ -159,8 +160,10 @@ def install(identity,approval):
             if requires_rebuild(old):
                 raise ValueError('Build this draft again with this version of Contour before installing.')
             style = old.get('ground_style')
-            if style == 'greece-gravel-v1' or (style not in ('wales-fresh-v2', CONTINUOUS_STYLE)
-                    and not _incremental_ground_ready(old,approval)):
+            row = _showcase(old['stage'])
+            original_test = row and row.get('practice') and style == 'greece-gravel-v1'
+            if not original_test and (style == 'greece-gravel-v1' or
+                    (style not in ('wales-fresh-v2', CONTINUOUS_STYLE) and not _incremental_ground_ready(old,approval))):
                 raise ValueError('Build this draft again to use the updated ground materials.')
         emit(identity,status='installing',approval=approval,message='Verifying and installing the approved build.',install_error=None)
         try:spawn(identity,'install')

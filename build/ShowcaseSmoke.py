@@ -84,7 +84,11 @@ def main():
             assert audit['stage_dressing']['showcase']==identity
             assert audit['loading_photo']['action']=='set'
             assert audit['replay_cameras']['sightlines']['ribbons']==row['validation']['tape_spans']
-        assert audit['ground_style']['style'] == 'continuous-dirt-v1'
+            assert audit['ground_style']['style'] == 'continuous-dirt-v1'
+        else:
+            assert audit['ground_style']['style'] == 'greece-gravel-v1'
+            assert audit['horizon']['material'].endswith('/DuneSurround/MI_HafrenDuneSand')
+            assert audit['replay_cameras'] is None
         if row.get('hillside'):
             horizon = audit['horizon']
             assert (horizon['vertices'], horizon['triangles'], horizon['joined_survey_edges'],
