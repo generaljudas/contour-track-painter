@@ -52,6 +52,14 @@ class ImportTests(unittest.TestCase):
         self.assertGreater(result['road']['station'][-1], 98)
         self.assertEqual(sample['source']['sha256'], TerrainRaster(self.path).sha256)
 
+    def test_direct_import_keeps_north_on_the_left_when_heading_east(self):
+        result = prepare(self.path, [[30, 70], [130, 70], [330, 50]], 'Test', 'Test',
+                         lidar_confirmed=True)
+        road = result['road']
+        np.testing.assert_allclose(road['centre'][-1][:2], [300, -20])
+        left, right = road['mesh']['vertices'][:2]
+        self.assertLess(left[2], right[2])  # Ground rises to the south.
+
     def test_rejects_unconfirmed_nonmetre_and_missing_ground(self):
         with self.assertRaisesRegex(ValueError, 'Confirm'):
             prepare(self.path, [[30, 70], [380, 70]], 'Test', 'Test')

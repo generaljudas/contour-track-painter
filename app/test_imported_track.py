@@ -149,9 +149,10 @@ class ImportedTrackTests(unittest.TestCase):
 
     def test_slope_window_and_scene_positions_share_survey_local_coordinates(self):
         self.isolated('''
-            import os, math
+            import os
             from unittest.mock import patch
             import imported_track, project
+            from lidar_import import TerrainRaster
             result = imported_track.create(dict(path=os.environ['SURVEY'], name='Slope window',
                          route_pixels=[[30,70],[380,70]], lidar_confirmed=True))
             key, info = result['stage'], result['info']
@@ -166,14 +167,19 @@ class ImportedTrackTests(unittest.TestCase):
             doc['added'] = [dict(id='brush-test',asset=asset,x=horizontal,y=6.,
                                  angle=0.,scale=1.,radius=2.)]
             entry = dict(source='SM_Boxthorn03',name='Low boxthorn',group='Bushes')
+            raster = TerrainRaster(os.environ['SURVEY'])
             with patch.object(project, 'catalog', return_value={asset:entry}):
-                scene = project.scene_export(doc)
-                p, = scene['instances']
-                assert p['id'] == 'brush-test'
-                assert abs(p['position'][0]-horizontal) < 1e-8
-                assert abs(p['position'][1]-6) < 1e-8
-                assert abs(p['position'][2]-(horizontal*.25-6*.015)) < 1e-4
-                assert w['from_m'] < p['station_m'] < w['to_m']
+                for lateral in (-6., 6.):
+                    doc['added'][0]['y'] = lateral
+                    p, = project.scene_export(doc)['instances']
+                    # Heading east, the driver's right is down the image (larger row).
+                    pixels = [[30,70], [30+horizontal,70+lateral]]
+                    start, ground = raster.sample(raster.world(pixels))
+                    assert p['id'] == 'brush-test'
+                    assert abs(p['position'][0]-horizontal) < 1e-8
+                    assert abs(p['position'][1]-lateral) < 1e-8
+                    assert abs(p['position'][2]-(ground-start)) < 1e-4
+                    assert w['from_m'] < p['station_m'] < w['to_m']
                 doc['added'][0]['x'] = 20.
                 try:
                     project.validate(doc)

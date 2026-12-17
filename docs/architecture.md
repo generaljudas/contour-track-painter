@@ -28,6 +28,12 @@ The WebView loads UI through the host's private `https://contour.local/` resourc
 
 The native host supplies selected survey and GPX paths. `survey_source.py` checks terrain coverage and projection. `survey_review.py` holds one survey and one reviewed version per worker. Opening another invalidates the previous token. The UI keeps the trim, direction, scale and accepted repairs until successful creation registers an independent track. [Survey workflow](survey-review.md)
 
+New raster imports record `sample_axes: east-north` in the source metadata. The review uses full-resolution image pixels. The saved sample keeps projected deltas and measures positive offsets to the left. At scene creation, `lidar_scene.projected_basis` maps an approach heading (east, north) to local forward and (north, −east) to driver right. The mesh builder reverses the cross-section columns and negates their offsets to match. The inverse transform locates hills on the source grid. Unmarked prepared samples retain their original basis. Opening or rebuilding an existing track uses its stored road.
+
+[The live guide](../app/ui/survey_curve.js) uses the same natural cubic spline, cumulative metre spacing and nominal 1.5 m sampling as `survey_review.resample`. Inserting a handle records its fractional position between two controls. Only dragging activates it as a new control. This keeps the original fitter inputs identical even with terrain following enabled. A drag applies a distance-weighted shift to nearby controls along the guide, with the weight falling to zero at the chosen radius. The spline is then refitted. The radius controls which points move, and the resulting curve can also change between those points and their neighbours.
+
+The editor checks the guide and the trimmed fitted line independently. It estimates signed curvature from triples of samples and flags rapid changes, a tight inside edge relative to half the driving width and possible overlaps between distant sections. These are visual hints. The worker still validates ground coverage, road folds and the final mesh. No handle, warning or undo state is saved in a draft.
+
 The optional `survey_hills` in the new road contains local, visual-only survey points. The painting can carry a dune variation. The renderer caches one triangulated surround and recomputes heights and normals on skyline changes. The cooker prepares its own topology and preserves seam normals. Existing defaults, ground contacts and the official layouts stay independent.
 
 ## Workspace and identities
