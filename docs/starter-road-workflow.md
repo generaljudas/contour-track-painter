@@ -1,6 +1,6 @@
 # Working with earlier prepared roads
 
-A starter is a road that came with the route already marked. If you saved a painting for one of these roads, continue it through **Drafts**. The beta.7 **New Track** window offers **Import LiDAR**, the showcase picker and **Testing Area**. Choose an editable showcase or **Testing Area** if you want to practise before finding a survey of your own. [First track walkthrough](getting-started.md)
+A starter is a road that came with the route already marked. If you saved a painting for one of these roads, continue it through **Drafts**. The **New Track** window offers **Import LiDAR**, the showcase picker and **Testing Area**. Choose an editable showcase or **Testing Area** if you want to practise before finding a survey of your own. [First track walkthrough](getting-started.md)
 
 The prepared surveys still support developer tests and the automation API. Each prepared-road project created through the API has its own stage identity. [Automation API](../app/AUTOMATION.md)
 

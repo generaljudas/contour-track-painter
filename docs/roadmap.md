@@ -2,7 +2,7 @@
 
 ## Current scope
 
-Beta.7 includes three showcase choices with independent editable copies, a short practice area and a guided workflow to build a local ACR stage from compatible LiDAR and a road guide. The editor offers live 3D editing, continuous dirt, native starts, automatic replays, optional crowds and loading photos. A tester drove and accepted Castle Creek, Arizona, after it was built in the packaged preview. Desert and Greece-style gravel are the tested styles. Pavement, forests and further environments need development and driving tests. [Releases](https://github.com/generaljudas/contour-track-painter/releases) · [Guided workflow](survey-review.md)
+Contour 0.3.0 includes three showcase choices with independent editable copies, a short practice area and a guided workflow to build a local ACR stage from compatible LiDAR and a road guide. The editor offers live 3D editing, continuous dirt, native starts, automatic replays, optional crowds and loading photos. A tester drove and accepted Castle Creek, Arizona, after it was built in the packaged preview. Desert and Greece-style gravel are the tested styles. Pavement, forests and further environments need development and driving tests. [Releases](https://github.com/generaljudas/contour-track-painter/releases) · [Guided workflow](survey-review.md)
 
 Validate clean-PC setup, upgrades, installation, removal and recovery, frame times and full drives as separate checks. [Driving checklist](beta.md#driving-acceptance) · [Contribution workflow](../CONTRIBUTING.md)
 

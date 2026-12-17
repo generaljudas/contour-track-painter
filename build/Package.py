@@ -1,4 +1,4 @@
-"""Assemble a portable Windows beta from pinned, prepared inputs.
+"""Assemble a portable Windows release from pinned, prepared inputs.
 
 Build-time Python/Git/SDK inputs are never required on a player's machine.
 No downloads, installers, game writes, user profiles or cooked tracks are used.
@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.3.0-beta.7'
+VERSION = '0.3.0'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -149,7 +149,7 @@ def main():
     node_version = subprocess.check_output([str(node/'node.exe'), '--version'], text=True).strip()
     (output/'Open setup.cmd').write_bytes(b'@echo off\r\nstart "" "%~dp0Contour.exe" --setup\r\n')
     (output/'README.txt').write_text(
-        f'Contour {VERSION} - Windows beta\n\n'
+        f'Contour {VERSION} - Windows x64\n\n'
         'Extract the complete folder and open Contour.exe. First-run setup finds your Steam ACR installation '
         'and asks where to keep projects and builds. Microsoft Edge WebView2 Runtime is required. '
         'Contour offers the official Microsoft download if it is missing.\n\n'

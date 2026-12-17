@@ -1,5 +1,14 @@
 # Changes
 
+## 0.3.0
+
+- Imported roads now keep the survey’s left and right turns, including cross slopes and nearby hills. Existing projects retain their saved geometry. Reimport an affected survey as a separate route to correct it.
+- Preview the curved road and driving width while tracing or editing a GPX guide. **Insert point** leaves the curve unchanged until you drag the new point.
+- Adjust **Drag radius** to move nearby points together. Undo the entire move in one step. **Inspect bends** zooms to potential kinks, tight inside edges and overlaps.
+- From beta.7, choose **Update available** in Contour to install 0.3.0.
+
+Thanks to Mxwaxx for reporting the mirrored road and suggesting point insertion.
+
 ## 0.3.0-beta.7
 
 - Start Contour at a home screen with **New Track**, **Drafts** and **Browse assets**. Open a track when you're ready or preview scenery before starting a project.
