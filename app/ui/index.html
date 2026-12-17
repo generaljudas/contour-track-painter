@@ -188,7 +188,11 @@
   <div class="surveyView">
    <div class="surveyMap">
     <canvas id="surveyMap" aria-label="Survey map. Scroll to zoom and drag to pan."></canvas>
-    <div class="surveyTools"><button id="surveyFit">Fit view</button><button id="surveyUndo">Undo point</button></div>
+    <div class="surveyTools">
+     <button id="surveyFit">Fit view</button>
+     <button id="surveyInsert" aria-pressed="false" hidden>Insert point</button>
+     <button id="surveyUndo">Undo point</button>
+    </div>
     <output id="surveyMapHint"></output>
    </div>
    <div id="surveyStrip" hidden>
@@ -199,7 +203,7 @@
   <div class="surveySide">
    <div id="traceOptions">
     <h3>Trace the road</h3>
-    <p>Click along the road in driving order. Add points through each bend. Drag a point to refine it.</p>
+    <p>Click along the road in driving order. To refine a bend, choose Insert point, click the line and drag the new point.</p>
     <button id="readGuide">Use a GPX track…</button>
     <label class="surveyCheck"><input type="checkbox" id="surveyGround">I confirm this is LiDAR ground with elevations in metres.</label>
     <details><summary>Road fitting</summary>

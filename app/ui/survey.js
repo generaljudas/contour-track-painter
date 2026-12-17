@@ -5,6 +5,21 @@ const km=m=>(m/1000).toFixed(2)+' km';
 const point=(e)=>[e.offsetX,e.offsetY];
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 
+// Hit-test in screen pixels so the target stays the same size at every zoom.
+function nearestSegment(line,p){
+ let best=9,hit=null;
+ for(let i=1;i<line.length;i++){
+  const [x,y]=line[i-1],dx=line[i][0]-x,dy=line[i][1]-y;
+  const length2=dx*dx+dy*dy;
+  if(!length2)continue;
+  const t=((p[0]-x)*dx+(p[1]-y)*dy)/length2;
+  if(t<=0||t>=1)continue;
+  const at=[x+t*dx,y+t*dy],d=distance(p,at);
+  if(d<best){best=d;hit={index:i,at}}
+ }
+ return hit;
+}
+
 export function closest(line,metres) {
  let a=0,b=line.length-1;
  while(a+1<b){
@@ -72,7 +87,7 @@ export class SurveyReview {
   $('readGuide').onclick=()=>this.pick('guide');
   window.contourLidarPicked=paths=>this.start(paths);
   window.contourGuidePicked=path=>this.run('Reading the GPS track…',async()=>{
-   this.points=await this.call('guide',{path});this.fitView(this.points);
+   this.resetGuide(await this.call('guide',{path}));this.fitView(this.points);
   });
   $('exitSurvey').onclick=()=>this.dialog.close();
   this.dialog.oncancel=e=>{if(this.busy)e.preventDefault()};
@@ -86,6 +101,7 @@ export class SurveyReview {
    if(!this.route&&(e.key==='Backspace'||(e.ctrlKey&&e.key==='z'))){e.preventDefault();this.undo()}
   };
   $('surveyUndo').onclick=()=>this.undo();
+  $('surveyInsert').onclick=()=>{this.inserting=!this.inserting;this.render()};
   $('surveyFit').onclick=()=>this.fitView();
   $('surveyNext').onclick=()=>this.next();
   $('surveyBack').onclick=()=>{this.route=null;this.fitView(this.points)};
@@ -117,13 +133,16 @@ export class SurveyReview {
    if(this.dialog.open&&this.token)this.render();
   }
  }
+ resetGuide(points){
+  this.points=points;this.additions=[];this.inserting=false;
+ }
  start(paths){
   if(this.dialog.open||!$('newTrackDialog').open)return;
   this.screen=this.pixel=null;
-  this.points=[];this.reverse=false;this.scale=1;this.z=1;this.origin=[0,0];
+  this.resetGuide([]);this.reverse=false;this.scale=1;this.z=1;this.origin=[0,0];
   $('surveyScale').value=100;$('surveyGround').checked=$('surveyReverse').checked=false;
   $('surveyCredit').value='';$('surveyFollow').checked=true;$('surveyWidth').value='4.2';
-  for(const id of ['traceOptions','reviewOptions','surveyStrip','surveyNext','surveyBack','surveyUndo'])$(id).hidden=true;
+  for(const id of ['traceOptions','reviewOptions','surveyStrip','surveyNext','surveyBack','surveyUndo','surveyInsert'])$(id).hidden=true;
   for(const id of ['surveyLength','surveyInfo','surveySource','surveyMapHint'])$(id).textContent='';
   $('surveyTitle').textContent='Opening survey…';
   this.dialog.showModal();canvas(this.map);
@@ -139,6 +158,7 @@ export class SurveyReview {
   });
  }
  review(route){
+  this.inserting=false;
   this.route=route;this.first=0;this.last=route.line.length-1;
   this.selected=new Set();
   $('surveyRepairs').replaceChildren();
@@ -192,7 +212,27 @@ export class SurveyReview {
   this[side]=side==='first'?clamp(index,0,this.last-1):clamp(index,this.first+1,this.route.line.length-1);
   this.render();
  }
- undo(){if(!this.route){this.points.pop();this.render()}}
+ undo(){
+  if(this.route||!this.points?.length)return;
+  // Undo later additions first, restoring earlier insertion indices as we go.
+  this.points.splice(this.additions.pop()??this.points.length-1,1);
+  this.inserting=false;this.render();
+ }
+ addPoint(p){
+  let index=this.points.length;
+  if(index>=10000)return;
+  if(this.inserting){
+   const hit=nearestSegment(this.points.map(this.screen),p);
+   if(!hit)return;
+   index=hit.index;p=hit.at;
+   if([index-1,index].some(i=>distance(this.screen(this.points[i]),p)<.05*this.z))return;
+  }
+  const [x,y]=this.pixel(p);
+  if(x<0||y<0||x>=this.source.width||y>=this.source.height)return;
+  this.points.splice(index,0,this.limit(p));
+  this.additions.push(index);
+  this.inserting=false;this.render();
+ }
  render(){
   const {source:s,route:r,first:a,last:b}=this;
   const blocked=!!s?.view_only;
@@ -202,8 +242,12 @@ export class SurveyReview {
   $('surveyBack').hidden=!s||!r;
   $('surveyNext').hidden=blocked;
   $('surveyUndo').hidden=!!r||blocked||!this.points.length;
+  $('surveyInsert').hidden=!!r||blocked||this.points.length<2;
+  $('surveyInsert').disabled=this.points.length>=10000;
+  $('surveyInsert').setAttribute('aria-pressed',String(this.inserting));
   $('surveyNext').textContent=r?'Open in Contour':'Review road';
-  $('surveyMapHint').textContent='Scroll to zoom  ·  Drag to pan'+(r?'  ·  Drag A or B to trim':'');
+  $('surveyMapHint').textContent=this.inserting?'Click the line between points  ·  Zoom in for short segments':
+   'Scroll to zoom  ·  Drag to pan'+(r?'  ·  Drag A or B to trim':'');
   if(r){
    this.scale=Number($('surveyScale').value)/100;this.reverse=$('surveyReverse').checked;
    const line=r.line;
@@ -243,7 +287,8 @@ export class SurveyReview {
    graph($('surveyProfile'),line.map((p,i)=>[p[0],p[1],p[2],elevations[i]]),a,b);
   }else{
    $('surveyLength').textContent=blocked?'View only':this.points.length+' points';
-   $('surveyInfo').textContent=s.view_only||(this.points.length<2?'Choose at least two points.':'Leave 16 m of ground on each side. Check the fitted line before painting.');
+   $('surveyInfo').textContent=s.view_only||(this.points.length>=10000?'10,000 point limit reached. Undo a point to add another.':
+    this.points.length<2?'Choose at least two points.':'Leave 16 m of ground on each side. Check the fitted line before painting.');
    $('surveyNext').disabled=this.points.length<2||!$('surveyGround').checked;
   }
   this.draw();
@@ -317,10 +362,7 @@ export class SurveyReview {
   map.onpointerup=e=>{
    const d=this.drag;this.drag=null;
    if(d&&!d.moved&&!this.route&&d.index<0&&!this.source.view_only&&e.button===0){
-    const p=this.pixel(point(e));
-    if(p[0]>=0&&p[1]>=0&&p[0]<this.source.width&&p[1]<this.source.height){
-     this.points.push(this.limit(point(e)));this.render();
-    }
+    this.addPoint(point(e));
    }
   };
   map.onpointercancel=()=>{this.drag=null};

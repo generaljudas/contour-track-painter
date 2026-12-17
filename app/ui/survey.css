@@ -14,6 +14,7 @@
 .surveyTools,#surveyMapHint{position:absolute;left:14px;font-size:12px}
 .surveyTools{top:14px;display:flex;gap:6px}
 .surveyTools button{box-shadow:0 1px 6px #203b3230}
+#surveyInsert[aria-pressed=true]{background:var(--deep);color:white;border-color:white}
 #surveyMapHint{bottom:14px;background:#203b32da;color:white;border-radius:5px;padding:7px 11px;pointer-events:none}
 .surveySide{background:var(--paper);padding:16px 20px;overflow:auto;display:flex;flex-direction:column;font-size:13px;border-left:1px solid #c6ccbd}
 .surveySide p{color:#556657;font-size:12px;margin:5px 0 10px}

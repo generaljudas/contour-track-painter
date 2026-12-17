@@ -9,9 +9,19 @@ Desert and Greece-style gravel are the tested styles. Pavement, forests and othe
 ## Pick a road
 
 1. In **New Track**, choose **Import LiDAR**. Open a ground GeoTIFF, matching neighbouring tiles together, or one LAS or LAZ point cloud file. Scroll to zoom and drag to pan across the shaded map. Empty areas have no usable height samples.
-2. Click along a road in driving order. Add points through bends, drag points to refine them and use **Undo point** to remove the last one. If you have a GPX file for the road, click **Use a GPX track** and open it. Contour takes the route line from the GPX and height from the survey.
+2. Click along a road in driving order. Drag points to refine them. If you have a GPX file for the road, click **Use a GPX track** and open it. Contour takes the route line from the GPX and height from the survey.
 3. Check the box confirming the file shows LiDAR ground with elevations in metres. **Road fitting** lets you add credits, change the 4.2 m starting width, or turn off **Follow flatter ground nearby**. Give Contour about 16 m of surveyed ground on each side of the road.
 4. Choose **Review road**. The orange line shows where you’ll drive. The dashed line shows the original guide. Zoom in at junctions, banks and hairpins to check that Contour followed the right road. Choose **Adjust guide** if it missed a bend or picked the wrong line.
+
+### Refine a bend
+
+In builds after beta.7, choose **Insert point** once you have at least two points. Click the line between them, then drag the new point onto the bend. Zoom in if the points are close together. The next ordinary click extends the route again. **Undo point** removes the most recently added point, including one inserted in the middle. This works on both traced and GPX guides. If you’re already reviewing the road, choose **Adjust guide** first.
+
+### Check the direction of turns
+
+Contour rotates the road so the starting straight points right in Plan. A right turn on the survey should still be a right turn when you follow the arrows. Builds after beta.7 correct a reflection that swapped left and right on imported roads. Existing drafts keep their saved geometry and scenery. To correct an affected road, import the original survey again and save the new route separately. **Drive the other way** swaps the start and finish.
+
+Thanks to Mxwaxx for reporting the mirrored road and suggesting point insertion.
 
 ## Choose what to drive
 
