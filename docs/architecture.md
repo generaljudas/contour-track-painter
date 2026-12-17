@@ -1,5 +1,7 @@
 # Contour architecture
 
+The [Windows stage installers](../driver/README.md) share the editor’s local writer and managed menu code. Each installer pairs a fixed recipe and approved loading image with a pinned runtime and six expected file digests. The child build uses a temporary workspace. The parent validates the result and the local menu before offering a specific install plan. Per-user maintenance lives in ContourDrivers. Only the stage installer opts into returning to the stock menu when the final owned set is removed. The editor keeps its existing removal behavior and project format.
+
 See [stage generation decisions](integration.md) for the build sequence, clearance checks, official stage identity, Driver view and the rollback boundary. [Showcase inputs](../app/sample-data/showcases/README.md) describe the versioned collection.
 
 

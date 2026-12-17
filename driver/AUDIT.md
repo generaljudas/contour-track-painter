@@ -1,6 +1,6 @@
 # Stage recipe audit
 
-**Private trial 4, Steam build 26756580.** Each stage carries its own approved loading photograph alongside the source geometry and placement instructions. The earlier binary difference encoder and literal decoder are gone. The user confirmed distribution of the two existing images with their respective stages and supplied the third image for Castle Creek. This records the intended use of the photographs. The separate game-processing and distribution questions remain open.
+**Public beta, edition 5, Steam build 26756580.** Each stage carries its own approved loading photograph alongside the source geometry and placement instructions. The earlier binary difference encoder and literal decoder are gone. The user confirmed distribution of the two existing images with their respective stages and supplied the third image for Castle Creek. This records the intended use of the photographs. The separate game-processing and distribution questions remain open.
 
 ## Why the old trials were unsafe to share
 
@@ -33,7 +33,11 @@ Matching more byte ranges would still leave unclassified data. Keep all prior tr
 
 The two original showcase recipes reconstituted their complete approved drafts, including both photographs. Their generated loading textures matched the original packages byte for byte. Castle Creek gained the supplied Subaru image. Its fresh rebuild matched all 12,454 packages from the original snapshot with exactly one addition, the new loading image. The source PNG and private project remain unchanged.
 
-All three edition 4 executables passed the embedded file check. The loading table preserved each earlier reference as the stages were added. The visible 1920 × 1080 pixels matched all three approved frames. Verify actual presentation inside ACR on a clean PC before release.
+All three edition 4 executables passed the embedded file check. The loading table preserved each earlier reference as the stages were added. The visible 1920 × 1080 pixels matched all three approved frames. Independent in-game presentation remains unverified.
+
+## December public beta
+
+Edition 5 retains the three reviewed source archives, loading photographs, local build digests and menu identities. It gives the distributed stage overlays a new priority (86) and the installers public names. Run the executables with `--verify` to check the embedded resources. All three passed. The three packaged runtimes rebuilt all 18 expected files independently against the supported Steam installation in isolated workspaces. The photo and menu check passed for one, two and three stages. These checks establish the contents of the builds. Driving, presentation and hardware performance still require separate testing.
 
 ## Reconstruction evidence from edition 3
 
@@ -55,6 +59,6 @@ The Castle Creek kit also rebuilt all six files from its own extracted runtime i
 
 ## Release questions
 
-- **Game permission.** [ACR's EULA](https://store.steampowered.com//eula/3917090_eula_0) sections 5 and 6 address artwork, modification, adaptation and extraction, including exceptions. The [published modding guidance](https://assettocorsa.gg/assetto-corsa-rally-ea-06-out-now/) describes liveries. We have not established authorization for this stage workflow. Resolve whether a third-party installer may distribute these recipes and tools and locally read, adapt and install game packages. Obtain specific written confirmation or a qualified review covering the intended method before public distribution.
-- **Sources and notices.** Preserve [Welsh survey and map credits](../app/sample-data/showcases/README.md) and verify corresponding data access under the [OpenStreetMap terms](https://www.openstreetmap.org/copyright). Check the USGS 3DEP origin, BRouter road guide, edits and attribution for Castle Creek. Check [runtime licenses and corresponding source](../docs/licensing.md) against the exact package. The photos are supplied for their respective stages and carry no separate license for independent reuse.
-- **Acceptance.** Independently test signed builds, Windows maintenance, updates, recovery and removal, then load and drive each stage in offline Free Practice, including timing, pacenotes, replays and performance. No live install, driving acceptance, signing or release is implied by the comparisons.
+- **Game permission.** [ACR's EULA](https://store.steampowered.com//eula/3917090_eula_0) sections 5 and 6 address artwork, modification, adaptation and extraction, including exceptions. The [published modding guidance](https://assettocorsa.gg/assetto-corsa-rally-ea-06-out-now/) describes liveries. We have not established authorization for this stage workflow. The absence of extracted assets in a recipe does not establish permission to modify the local game. This independent beta carries no publisher approval. A review of the local processing workflow remains open.
+- **Sources and notices.** The [stage release](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12) includes the three road databases, the North Wales hillside data, [Welsh survey and map credits](../app/sample-data/showcases/README.md), USGS 3DEP and BRouter credits, the shipped kit sources and matching decoder source. Preserve the [OpenStreetMap terms](https://www.openstreetmap.org/copyright) and [runtime notices](../docs/licensing.md). Stage photos carry no separate license for independent reuse.
+- **Acceptance.** The Windows beta is unsigned. Independently test setup, Installed apps, updates, recovery and removal on another PC, then load and drive each stage in offline Free Practice, including timing, pacenotes, replays and performance. No live install or driving acceptance is implied by the comparisons.

@@ -1,5 +1,11 @@
 # Contour Track Painter
 
+**Just want to drive? [Choose a stage and download its Windows installer](https://generaljudas.github.io/contour-track-painter/)**
+
+Download [El Habal – La Noria](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12/ACR-El-Habal-Setup.exe), [Pánuco – Copala Forward](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12/ACR-Panuco-Forward-Setup.exe) or [Castle Creek, Arizona](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12/ACR-Castle-Creek-Setup.exe). These unsigned community betas work with Steam build **26756580**. No editor or GitHub account required. Close ACR, run one installer at a time and look under **Free Practice → Change Rally Stage → Wales** offline. [Install, repair and uninstall](https://generaljudas.github.io/contour-track-painter/#install)
+
+## Make and edit stages
+
 Contour is a Windows app for making rally stages you can drive in **Assetto Corsa Rally**. A stage is a timed drive from one place to another. Open a finished stage, decorate a copy, or bring an elevation map of a real place and choose your own road. You can make and install the stage in Contour without programming or 3D modeling.
 
 **Desert and Greece-style gravel are the styles we’ve tested.** Pavement, forests and other landscape styles are still rough and planned for future development. Custom stages are for offline driving.
@@ -10,7 +16,7 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 You’ll need a Windows PC and a Steam copy of Assetto Corsa Rally on build **26756580**.
 
-1. Download the **0.3.0-beta.7** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Download and checksums](https://github.com/generaljudas/contour-track-painter/releases)
+1. Download the **0.3.0-beta.7** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.7)
 2. Open **New Track → Showcase stages**, choose **El Habal – La Noria**, and click **Build & Install**. Contour prepares a 6 km gravel stage from your game files. Review the file list, close Assetto Corsa Rally, and click **Install this draft**.
 3. In Assetto Corsa Rally, look under **Wales** in Free Practice. If you use the optional Quick Drive launcher, choose **Local stages** there. [Setup and driving guide](docs/getting-started.md)
 
