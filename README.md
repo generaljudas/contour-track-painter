@@ -19,7 +19,7 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 You’ll need a Windows PC and a Steam copy of Assetto Corsa Rally on build **26756580**.
 
 1. Download the **0.3.0** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0)
-2. Open **New Track → Showcase stages**, choose **El Habal – La Noria**, and click **Build & Install**. Contour prepares a 6 km gravel stage from your game files. Review the file list, close Assetto Corsa Rally, and click **Install this draft**.
+2. Open **New Track → Showcase stages**, choose **El Habal – La Noria**, and click **Build & Install**. Contour prepares a 6.20 km gravel stage from your game files. Review the file list, close Assetto Corsa Rally, and click **Install this draft**.
 3. In Assetto Corsa Rally, look under **Wales** in Free Practice. If you use the optional Quick Drive launcher, choose **Local stages** there. [Setup and driving guide](docs/getting-started.md)
 
 Try **Pánuco – Copala** for a longer run or **FENCING/CONES TEST** for a quick test. To edit a showcase, choose **Open editable copy**. Choose **Testing Area** to practise placing scenery on a short stretch of gravel. [Showcases and recovery](docs/beta.md)

@@ -8,7 +8,7 @@ Use the public edition 6 installers only. Earlier trials, binary differences, co
 
 | Stage | Forward | Recipe | Windows EXE | Six local files |
 | --- | ---: | ---: | ---: | ---: |
-| El Habal – La Noria | 6.07 km | 39.5 MB | 154.4 MB | 2.47 GB |
+| El Habal – La Noria | 6.20 km | 41.2 MB | 157.6 MB | 2.57 GB |
 | Pánuco – Copala | 13.35 km | 73.1 MB | 188.4 MB | 2.21 GB |
 | Castle Creek, Arizona | 6.36 km | 32.9 MB | 147.8 MB | 2.08 GB |
 

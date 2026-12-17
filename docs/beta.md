@@ -17,7 +17,7 @@ In 0.3.0, choose **New Track → Import LiDAR** to make and test a stage from yo
 
 ![El Habal – La Noria loading photograph](../app/sample-data/showcases/hafren.png)
 
-The revised editor build times 6.07 km. Complete the last right and follow the road for about 30 m to the flying finish. Brake promptly after the line. The stop control is 47 m farther on. The revised layout has 1,266 spectators, eight runners, 352 tape spans and 34 replay shots. New editable copies use this finish. Reopen the official showcase to update its draft and keep the previous version in recovery. Existing editable copies and edition 5 keep the earlier 6.00 km finish. Standalone drivers can run the edition 6 installer and select **Update stage**.
+The timed stage runs 6.20 km. Accelerate out of the final right for about 160 m (525 ft) to the flying finish. You have another 283 m (928 ft) to slow down and roll up to the marshal. Spectators stand behind tape before the finish. The revised layout has 1,266 spectators, eight runners, 360 tape spans and 36 replay shots. New editable copies use this finish. Reopen the official showcase to update its draft and keep the previous version in recovery. Existing editable copies retain their original road and finish. Edition 5 still runs 6.00 km. Standalone drivers can run the edition 6 installer and select **Update stage**.
 
 ## Pánuco – Copala (Forward)
 

@@ -14,8 +14,8 @@ from recipe import PHOTOS, STAGES, digest, require
 # (survey, saved painting including any original photo, number of placements)
 INPUTS = {
     'el-habal': (
-        '38ab5c5348b62197db86a0f822359ced7c417d247535035a2c3f71cdfda17f0d',
-        '61d0e35e693a189e722290fb3378fd227b74e5e593b6f680322d10e2d35f876e', 698386),
+        'b4492dd4fa8569a0ee4b0babec323ffc7c21e0faa0c27476954c3b3e2ec4d339',
+        '4d3f4c225f6cb03755acc12541028e54cedd413e3dca9b3057dd4abffe76e5d2', 729483),
     'panuco-forward': (
         '2b20f3d103fdd48997408fc18cd2ed9e44fd90a307be4d0973da2fe430715edc',
         'db9008a462ae0c3e6660840109fbc113ec72e4e1acafffe30b95a798333192ef', 1338083),

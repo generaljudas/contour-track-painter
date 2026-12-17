@@ -22,7 +22,7 @@ def sha(path):
 
 
 LAYOUTS = {
-    'el-habal': {'hafren.finish.layout.json.gz'},
+    'el-habal': {'hafren.extended.layout.json.gz'},
     'panuco-forward': {'north-wales.approved.layout.json.gz', 'north-wales.hillside.json.gz'},
     'castle-creek': set(),
 }
@@ -41,7 +41,7 @@ def runtime(base, destination, slug):
     extra = {'sample-data/showcases/'+name for name in LAYOUTS[slug] | {'catalog.json', 'README.md'}}
     overrides = WRITERS | {'sample-data/showcases/catalog.json', 'sample-data/showcases/README.md'}
     if slug == 'el-habal':
-        overrides.add('sample-data/showcases/hafren.finish.layout.json.gz')
+        overrides.add('sample-data/showcases/hafren.extended.layout.json.gz')
     recipe.require(extra <= files.keys() | overrides)
     with ZipFile(destination, 'x', ZIP_DEFLATED, compresslevel=3) as kit:
         for name, expected in files.items():

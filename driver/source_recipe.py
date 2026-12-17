@@ -14,7 +14,7 @@ from recipe import BUILD, FORMAT, PHOTOS, STAGES, check_header, digest, require
 # Pin the entire ZIP, including comments, metadata and any bytes outside its entries.
 # The exporter runs without a configured game or engine. See export_source.py.
 SOURCES = {
-    'c38f19409ce2e46b5efc6748a2e51cbdcfac1901418961412655c806591e47a6': ('el-habal', 'hafren'),
+    'e97f9e66c23abcfa6a41ea6a0ca2f400e0f49d77639ad03b6cbb4a84a1c32521': ('el-habal', 'hafren'),
     '86db6b2f5edb234e120561e9695409824daf61a06eb9fb93d34df9f3416efdbd': ('panuco-forward', 'north-wales'),
     'a7de1f0d3826078f87dec218fb05c849912258af1754104569c72a2b7455037e': ('castle-creek', None),
 }

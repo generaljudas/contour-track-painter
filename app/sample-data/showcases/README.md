@@ -18,7 +18,7 @@ Each stage has its own layout. It includes the selected surroundings and road wi
 
 The approved Forward Pánuco edition retains the public survey and installation ID. Its layout records the final hairpin foliage, eight updated spectator poses and saved pace-note edits. The previous recipe remains available for existing editable copies and verification when advancing an official draft.
 
-The revised El Habal layout keeps the original survey and uses six ordered placement overrides for the flying finish, advance boards and sponsor board. It refits the final camera without changing the cut. The previous layout and timing remain available for older editable copies. For both full stages the catalog distinguishes the authored candidate totals from the active spectator and runner counts after the bank and escape checks. No driving acceptance has been recorded for these changes.
+El Habal adds 160 cross sections to the original driving surface, extending the last tangent by 368 m in plan. The new road is a designed continuation across the same 1 m elevation survey. A crowned gravel lane blends into measured ground within 18.4 m of the centre. The layout moves nine event fixtures and 25 spectators, adds 31,097 scenery placements, eight tape spans and two camera cuts. The locked project reads the new road in memory after matching the previous survey hash. Older editable copies keep their original road, layout and timing. For both full stages the catalog distinguishes the authored candidate totals from the active spectator and runner counts after the bank and escape checks. No driving acceptance has been recorded for these changes.
 
 ## FENCING/CONES TEST
 
