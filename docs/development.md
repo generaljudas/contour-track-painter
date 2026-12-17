@@ -72,6 +72,8 @@ The importer uses laspy and lazrs for classified point clouds and pyproj for pro
 
 The offline suite includes `test_survey_review`, `test_horizon`, `test_survey_curve.mjs` and `test_survey_ui.mjs`. Compare the preview with the Python spline before terrain following. Insert a handle on a bend and check that the fit receives identical control points. Drag near a neighbour, inspect the flagged bends, undo the move and check the fit again. Test a smooth hairpin separately from a crossing.
 
+On a trace and a GPX guide, use **I** to insert twice, then **D** to highlight and remove a point between the handles. Check the surviving points and undo the deletion. Drag to pan in Delete and verify the guide stays fixed. Check **C** and **Esc** return to Create, and that typing credits leaves the tool unchanged. After **Review road → Adjust guide**, try **Ctrl+Z** before clicking the map.
+
 Add `--review` to the portable smoke command below to fit the sample centre points, trim one sample per end, scale to 115%, share the draft, cook View 4 and check installation and recovery. Use a sample long enough for trimming and a continuous survey corridor. Add `--fill` to replace the two test placements with Greece Style Fill. [User workflow and input limits](survey-review.md)
 
 ## Installed-stage management service

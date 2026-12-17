@@ -187,11 +187,13 @@
  <div class="surveyBody">
   <div class="surveyView">
    <div class="surveyMap">
-    <canvas id="surveyMap" aria-label="Survey map. Scroll to zoom and drag to pan."></canvas>
-    <div class="surveyTools">
+    <canvas id="surveyMap" tabindex="-1" aria-label="Survey map. Scroll to zoom and drag to pan."></canvas>
+    <div class="surveyTools" role="group" aria-label="Survey map tools">
      <button id="surveyFit">Fit view</button>
-     <button id="surveyInsert" aria-pressed="false" hidden>Insert point</button>
-     <button id="surveyUndo">Undo point</button>
+     <button id="surveyCreate" aria-pressed="true" aria-keyshortcuts="C Escape" hidden>Create <kbd>C</kbd></button>
+     <button id="surveyInsert" aria-pressed="false" aria-keyshortcuts="I" hidden>Insert <kbd>I</kbd></button>
+     <button id="surveyDelete" aria-pressed="false" aria-keyshortcuts="D" hidden>Delete <kbd>D</kbd></button>
+     <button id="surveyUndo" aria-keyshortcuts="Control+Z Backspace" title="Undo (Ctrl+Z or Backspace)">Undo point</button>
     </div>
     <output id="surveyMapHint"></output>
    </div>
@@ -203,7 +205,7 @@
   <div class="surveySide">
    <div id="traceOptions">
     <h3>Trace the road</h3>
-    <p>Click in driving order. Choose <b>Insert point</b> and click the curve to add a handle. Drag it to reshape the bend.</p>
+    <p>Click in driving order. Insert points on the curve or delete individual points. Press <b>Esc</b> to return to Create and <b>Ctrl+Z</b> to undo.</p>
     <button id="readGuide">Use a GPX track…</button>
     <label>Drag radius <output id="radiusReadout" for="surveyRadius">30 m</output><input id="surveyRadius" type="range" min="5" max="80" step="5" value="30" aria-describedby="dragHint"></label>
     <p id="dragHint">Move nearby points along the route with a softer pull toward the edge of the radius.</p>

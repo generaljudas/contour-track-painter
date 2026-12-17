@@ -74,6 +74,20 @@ export function insertHandle(curve,screen,p){
  return {index,item:{fraction},point:at(time,segment)};
 }
 
+// If an anchor disappears, the handles on either side lose their reference
+// segment. Pin those handles where they were. Save just this span for undo.
+export function deletePoint(guide,points,index){
+ let first=index,last=index;
+ if(Array.isArray(guide[index])){
+  while(first>0&&!Array.isArray(guide[first-1]))first--;
+  while(last+1<guide.length&&!Array.isArray(guide[last+1]))last++;
+ }
+ const next=guide.slice();
+ for(let i=first;i<=last;i++)next[i]=points[i];
+ next.splice(index,1);
+ return {next,undo:{index:first,removed:guide.slice(first,last+1)}};
+}
+
 // Use distance along the guide, so the other bank of a hairpin stays put.
 // Always start from the pointer-down snapshot, independently of event rate.
 export function movePoint(guide,curve,index,target,radius,bounds){

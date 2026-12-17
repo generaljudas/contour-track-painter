@@ -15,18 +15,27 @@ Desert and Greece-style gravel are the tested styles. Pavement, forests and othe
 
 ### Refine a bend
 
-Contour 0.3.0 shows a curved guide as you trace or edit a GPX route. Zoom in to see the driving width. The guide previews the shape before terrain fitting.
+The curved guide previews the road before terrain fitting. Zoom in to see the driving width and separate closely spaced points.
 
-- **Insert point** lets you click the curve between two points. The road stays exactly where it was until you drag the new point. The next ordinary click extends the route again.
+**In the next editor build**, choose a tool above the map or use its shortcut. The tool stays active for repeated clicks. These tools work on both traced roads and GPX guides during **Choose a road**. From the review screen, choose **Adjust guide** to edit the points again.
+
+| Tool | Shortcut | What to do |
+| --- | --- | --- |
+| Create | **C** or **Esc** | Click to extend the end of the road. |
+| Insert | **I** | Click the curve between points. Drag the new point to reshape the bend. Inserting alone keeps the curve unchanged. |
+| Delete | **D** | Hover over a point until it turns red, then click it. The curve updates immediately. Drag to pan safely. |
+| Undo | **Ctrl+Z** or **Backspace** | Restore a deleted point and the previous curve, undo a move or remove the last added point. |
+
+In **0.3.0**, choose **Insert point** for each insertion. The next click extends the route. You can undo the last edit, but deleting an arbitrary point requires the newer tools.
+
 - **Drag radius** sets how far along the guide a move pulls nearby points. Start at 30 m. Reduce it to refine a tight bend or increase it to spread a change across more points. The two ends stay fixed unless you drag them directly.
-- **Undo move** restores every point affected by a drag. **Undo point** removes the last added point. You can also press Ctrl+Z.
 - **Inspect bends** zooms to flagged sections. Green marks steady sections, yellow marks abrupt changes in curvature, and red marks possible kinks, tight inside edges or overlaps. Click again to inspect the next area. Check both the guide and the fitted road. A smooth hairpin can stay green. These estimates help you spot problems before a drive.
 
 ### Check the direction of turns
 
 Contour rotates the road so the starting straight points right in Plan. A right turn on the survey should still be a right turn when you follow the arrows. Version 0.3.0 corrects a reflection that swapped left and right on imported roads. Existing drafts keep their saved geometry and scenery. To correct an affected road, import the original survey again and save the new route separately. **Drive the other way** swaps the start and finish.
 
-Thanks to Mxwaxx for reporting the mirrored road and suggesting point insertion.
+Thanks to Mxwaxx for reporting the mirrored road and suggesting point insertion, deletion and keyboard shortcuts.
 
 ## Choose what to drive
 

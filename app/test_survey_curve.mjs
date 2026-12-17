@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {guideCurve,insertHandle,movePoint,bendWarnings} from './ui/survey_curve.js';
+import {guideCurve,insertHandle,deletePoint,movePoint,bendWarnings} from './ui/survey_curve.js';
 
 const metres=[1,1],bounds={width:420,height:140};
 const original=[[40,35],[140,35],[210,45],[265,110]];
@@ -24,6 +24,23 @@ for(const index of [90,80,100]){
  assert.deepEqual(updated.line,base.line);
 }
 const handles=guideCurve(guide,metres);
+// Removing an untouched handle leaves the fit unchanged. Deleting its
+// neighbour instead keeps every surviving handle on the affected span.
+const withoutHandle=deletePoint(guide,handles.points,3);
+assert.deepEqual(guideCurve(withoutHandle.next,metres).line,base.line);
+const bothSides=[original[0],{fraction:.25},original[1],{fraction:.5},original[2],{fraction:.8},original[3]];
+const pins=guideCurve(bothSides,metres).points;
+for(const index of [0,2,4,6]){
+ const {next,undo}=deletePoint(bothSides,pins,index);
+ assert.equal(next.length,pins.length-1);
+ assert.ok(Array.isArray(next[0])&&Array.isArray(next.at(-1)));
+ assert.equal(next.filter(Array.isArray).length,index===0||index===6?4:5);
+ for(let i=undo.index;i<undo.index+undo.removed.length;i++){
+  if(i!==index)assert.deepEqual(next[i-(i>index?1:0)],pins[i]);
+ }
+ assert.equal(guideCurve(next,metres).points.length,next.length);
+}
+assert.deepEqual(deletePoint(guide,handles.points,0).undo.removed,[original[0]]);
 const moved=movePoint(guide,handles,3,[175,50],30,bounds);
 const after=guideCurve(moved,metres);
 assert.equal(after.controls.length,5);

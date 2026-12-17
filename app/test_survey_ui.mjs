@@ -35,10 +35,16 @@ assert.deepEqual(opened,paths);
 console.log('New Track offers one LiDAR import action wired to the desktop picker.');
 
 const map=editor.map,insert=controls.get('surveyInsert'),undo=controls.get('surveyUndo');
+const create=controls.get('surveyCreate'),del=controls.get('surveyDelete');
+function key(key,extra={}){
+ let handled=false;
+ editor.dialog.onkeydown({key,target:map,preventDefault(){handled=true},...extra});
+ return handled;
+}
 controls.get('surveyRadius').value='30';
 map.setPointerCapture=()=>{};
-insert.setAttribute=(key,value)=>{insert[key]=value};
-Object.assign(editor,{token:'survey',source:{width:400,height:200},z:2,units:[1,2],
+for(const button of [create,insert,del])button.setAttribute=(key,value)=>{button[key]=value};
+Object.assign(editor,{token:'survey',source:{width:400,height:200},z:2,units:[1,2],origin:[0,0],
  screen:([x,y])=>[10+2*x,20+4*y],pixel:([x,y])=>[(x-10)/2,(y-20)/4],draw:()=>{}});
 const pointer=(offsetX,offsetY)=>({offsetX,offsetY,button:0});
 function click(x,y){
@@ -46,7 +52,7 @@ function click(x,y){
 }
 editor.resetGuide([]);
 click(30,60);
-assert.ok(insert.hidden);
+assert.ok(insert.disabled);
 click(230,60);click(230,260);
 const original=[[10,10],[110,10],[110,60]];
 assert.deepEqual(editor.points,original);
@@ -71,7 +77,7 @@ editor.rpc=async(method,args)=>{assert.equal(method,'survey.fit');sent=args.rout
 editor.review=()=>{};
 await editor.next();
 assert.deepEqual(sent,original);
-assert.equal(insert['aria-pressed'],'false');
+assert.equal(insert['aria-pressed'],'true');
 map.onpointerdown(pointer(149,41));map.onpointermove(pointer(132,88));map.onpointercancel({});
 assert.deepEqual(editor.curve.line,before);
 map.onpointerdown(pointer(149,41));map.onpointermove(pointer(132,88));map.onpointerup(pointer(132,88));
@@ -81,6 +87,8 @@ await editor.next();
 assert.deepEqual(sent,editor.points);
 insert.onclick();click(...editor.screen(editor.curve.line.at(-30)));
 assert.equal(editor.points.length,5);
+assert.ok(key('Escape'));
+assert.equal(create['aria-pressed'],'true');
 click(330,260);
 assert.deepEqual(editor.points.at(-1),[160,60]);
 undo.onclick();undo.onclick();undo.onclick();
@@ -88,14 +96,81 @@ assert.equal(editor.points.length,4);
 assert.deepEqual(editor.curve.line,before);
 undo.onclick();
 assert.deepEqual(editor.points,original);
-insert.onclick();click(148.75,41.25);
+assert.ok(key('i'));click(148.75,41.25);
+const inserted=editor.guide.slice();
+assert.ok(key('d'));
+assert.equal(del['aria-pressed'],'true');
+click(148.75,41.25);
+assert.deepEqual(editor.guide,original);
+assert.deepEqual(editor.curve.line,before);
+assert.equal(undo.textContent,'Undo delete');
+assert.ok(key('z',{ctrlKey:true}));
+assert.deepEqual(editor.guide,inserted);
+click(230,60);
+assert.equal(editor.curve.controls.length,3);
+assert.deepEqual(editor.points[0],original[0]);
+assert.deepEqual(editor.points[2],original[2]);
+await editor.next();
+assert.deepEqual(sent,editor.points);
+undo.onclick();
+assert.deepEqual(editor.guide,inserted);
+assert.deepEqual(editor.curve.line,before);
 editor.resetGuide([[20,20],[120,20],[220,20]]); // Loading GPX replaces trace history.
+editor.render();
+assert.equal(create['aria-pressed'],'true');
 insert.onclick();click(330,100);
 assert.deepEqual(editor.points[2],[160,20]);
 undo.onclick();undo.onclick();
 assert.deepEqual(editor.points,[[20,20],[120,20]]);
+editor.resetGuide([[20,20],[120,20],[220,20]]);
+editor.render();
+for(const extra of [{target:{tagName:'INPUT'}},{ctrlKey:true},{altKey:true},{isComposing:true}]){
+ assert.equal(key('d',extra),false);
+}
+del.onclick();
+click(125,100); // Empty map
+map.onpointerdown(pointer(250,100));map.onpointerup({...pointer(250,100),button:2});
+map.onpointerdown(pointer(250,100));map.onpointercancel(pointer(250,100));
+map.onpointerdown(pointer(250,100));map.onpointermove(pointer(270,100));
+assert.equal(key('c'),true);
+map.onpointerup(pointer(270,100));
+assert.equal(editor.tool,'delete');
+assert.equal(editor.edits.length,0);
+assert.equal(editor.points.length,3);
+click(250,100);click(50,100);
+assert.deepEqual(editor.points,[[220,20]]);
+assert.ok(controls.get('surveyNext').disabled);
+click(450,100);
+assert.equal(editor.points.length,0);
+assert.equal(editor.tool,'create');
+assert.equal(undo.hidden,false);
+key('Backspace');undo.onclick();undo.onclick();
+assert.deepEqual(editor.points,[[20,20],[120,20],[220,20]]);
+key('i');click(150,100);click(350,100);
+assert.equal(editor.points.length,5);
+assert.equal(editor.tool,'insert');
+key('c');click(550,100);
+assert.deepEqual(editor.points.at(-1),[270,20]);
+editor.route={};
+assert.equal(key('d'),false);
+let mapFocused=false;
+map.focus=()=>{mapFocused=true};
+controls.get('surveyBack').onclick();
+assert.ok(mapFocused&&editor.editable);
+editor.resetGuide([[20,20],[21,20],[50,20]]);
+editor.render();
+key('d');
+assert.equal(editor.nearestPin([52,100]),0,'Skip hidden GPX pins at low zoom');
+click(52,100);
+assert.deepEqual(editor.points,[[21,20],[50,20]]);
+editor.busy=true;
+assert.equal(key('c'),false);
+editor.busy=false;
+editor.resetGuide([[20,20],[21,20]]);
 editor.source.view_only='Preview only';editor.render();
-assert.ok(insert.hidden);
+assert.ok(insert.hidden&&del.hidden&&create.hidden);
+assert.equal(key('d'),false);
+assert.equal(key('z',{ctrlKey:true}),false);
 click(260,220);
 assert.equal(editor.points.length,2);
-console.log('Trace and GPX insertion, dragging, appending, undo and preview-only guards passed.');
+console.log('Trace and GPX tools, deletion, shortcuts, dragging, undo and preview-only guards passed.');
