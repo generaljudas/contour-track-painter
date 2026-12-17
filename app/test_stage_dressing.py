@@ -206,10 +206,49 @@ class DressingTests(unittest.TestCase):
                 if kind=='signs':
                     self.assertLess(station+32+405,6041.)
 
-    def test_bank_side_follows_road_direction(self):
+    def test_bank_prefers_inside_of_bend(self):
         for sign in (1, -1):
             zones = list(banks(16., 2000., 2120., lambda s: sign*12, np.random.default_rng(SEED), 'sparse'))
-            self.assertTrue(all(side == -sign for _,side in zones[2:]))
+            self.assertTrue(all(side == sign for _,side in zones[2:]))
+
+    def test_fast_approach_excludes_only_the_outside_and_extends_past_turn_in(self):
+        from stage_dressing import viewing_exclusions
+        s = np.arange(241.)
+        for side in (-1, 1):
+            # The centreline crosses the +/-180 degree heading boundary.
+            angle = np.radians(175 + side * np.clip((s-110) * 2, 0, 70))
+            points = np.c_[np.cumsum(np.cos(angle)), np.cumsum(np.sin(angle))]
+            track = SimpleNamespace(station=s, points=points)
+            excluded = viewing_exclusions(track, ([0., 240.], np.zeros((2, 2))))
+            for at in (105, 115, 141, 161):
+                self.assertTrue(excluded(at, -side))
+                self.assertFalse(excluded(at, side))
+            self.assertFalse(excluded(210, -side))
+            self.assertFalse(excluded(50, -side))
+
+    def test_drop_and_horizontal_escape_require_the_whole_bank(self):
+        from stage_dressing import escape_lane, viewing_exclusions
+        from test_replay_cameras import route
+        track = route()
+        excluded = viewing_exclusions(track, ([0., 110.], np.array([[0., 2.], [0., 2.]])))
+        self.assertTrue(excluded(45, 1))
+        self.assertFalse(excluded(45, -1))
+        lane = SimpleNamespace(sample=lambda x, y: (0., 0.) if abs(y) <= 3 else None)
+        for side in (-1, 1):
+            self.assertIsNotNone(escape_lane(track, lane, 40, side * 1.5))
+            for gap in (None, (.24, 0.), (-.24, 0.), (0., .35)):
+                with patch.object(track.ground, 'sample', side_effect=lambda x, y:
+                                  gap if 4 < abs(y) < 4.6 else (0., 0.)):
+                    self.assertIsNone(escape_lane(track, lane, 40, side * 1.5))
+
+    def test_contact_box_uses_local_centimetres_and_the_group_root(self):
+        from spectator_contact import _box, FIELDS
+        r = Reader(_box(12, [30., -80., 7.]))
+        self.assertEqual(r.header_full(), (FIELDS, []))
+        self.assertEqual([r.f64() for _ in range(3)], [26., 26., 85.])
+        self.assertEqual((r.u8(), r.i32()), (1, 12))
+        self.assertEqual([r.f64() for _ in range(3)], [30., -80., 92.])
+        self.assertEqual(r.u8(), 3)
 
     def test_clearance_inputs_include_cameras_and_plants(self):
         self.assertEqual(obstacles([], []).shape, (0, 3))

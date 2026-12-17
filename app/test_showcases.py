@@ -51,7 +51,7 @@ class CollectionTests(unittest.TestCase):
         job = dict(stage=row['key'], status='ready', writers=writers(),
                    plan=dict(plan_id='accepted', title='Old working title'))
         copy = dict(job, stage='lidar-123456789abc')
-        current = dict(job, plan=dict(job['plan'], title=row['title']))
+        current = dict(job, showcase_scene=row['scene_sha256'], plan=dict(job['plan'], title=row['title']))
         with patch.object(workflow, 'listing', return_value=[job, copy, current]):
             jobs = automation.dispatch('workflow.list', {})
         self.assertEqual([j['requires_rebuild'] for j in jobs], [True, False, False])
@@ -106,6 +106,56 @@ class CollectionTests(unittest.TestCase):
                 self.assertEqual(len(layout['reactions']), expected['runners'])
                 self.assertEqual(len(layout['tape'])*4, expected['tape_spans'])
                 self.assertGreaterEqual(row['timing'][0], 35)
+
+    def test_el_habal_finish_and_boards_follow_the_last_right(self):
+        from types import SimpleNamespace
+        from new_stage_cook import world_road
+        row = showcases.catalog()[0]
+        road = showcases._read(row['survey'])['road']
+        finish = row['timing'][-1]
+        prior = row['previous']
+        old = showcases._read(prior['survey'])['road']
+        self.assertEqual(road['centre'][:len(old['centre'])], old['centre'])
+        original = old['driving_mesh']['vertices']
+        self.assertEqual(road['driving_mesh']['vertices'][:len(original)], original)
+        self.assertGreater(road['station'][-1] - old['station'][-1], 360.)
+        self.assertAlmostEqual(finish, 6240.)
+        stop = road['station'][-1] - 7.
+        self.assertGreater(stop - finish, 280.)
+        points = np.asarray(road['centre'])
+        s = np.asarray(road['station'])
+        line = np.diff(points[s >= finish-160], axis=0)
+        self.assertLess(np.ptp(np.degrees(np.unwrap(np.arctan2(line[:, 1], line[:, 0])))), 10.)
+        layout = showcases.layout(row['id'])
+        self.assertLess(max(p[0] for p in layout['people']), finish)
+        self.assertGreater(row['authored'] - prior['authored'], 30000)
+        self.assertGreater(layout['events']['flying-finish-gantry']['clearance_m'], 3.)
+        self.assertAlmostEqual(layout['events']['finish-control-tent']['station_m'], stop-10)
+        for side in ('left', 'right'):
+            self.assertAlmostEqual(layout['events']['stop-control-'+side]['station_m'], stop+2)
+        for edition in (prior, prior['interim'], row):
+            source = dict(showcase='hafren')
+            if edition is not prior:
+                source['showcase_edition'] = edition['scene_sha256']
+            survey = road if edition is row else old
+            t = SimpleNamespace(key='editable', hash=project.fingerprint(survey), road=survey,
+                                metadata=dict(source=source))
+            showcases.refresh_official_road(t)
+            self.assertIs(t.road, survey)
+            fitted, selected = world_road(t)
+            events = showcases.edition_layout(selected, t)['events']
+            at = edition['timing'][-1]
+            self.assertAlmostEqual(selected['timing'][-1], at)
+            self.assertAlmostEqual(survey['station'][-1]-fitted['showcase_runout_m'], at)
+            self.assertAlmostEqual(events['flying-finish-gantry']['station_m'], at)
+            for side in ('left', 'right'):
+                self.assertAlmostEqual(events['flying-finish-'+side]['station_m'], at-.5)
+                self.assertAlmostEqual(events['pre-flying-finish-'+side]['station_m'], at-100.5)
+        t = SimpleNamespace(key=row['key'], hash=prior['road_sha256'], road=old,
+                            metadata=dict(source=dict(showcase='hafren')))
+        showcases.refresh_official_road(t)
+        self.assertEqual(t.hash, row['road_sha256'])
+        self.assertEqual(t.road, road)
 
     def test_panuco_release_pins_kinks_and_only_moves_eight_spectators(self):
         row = showcases.catalog()[1]

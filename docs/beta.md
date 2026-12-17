@@ -17,13 +17,13 @@ In 0.3.0, choose **New Track → Import LiDAR** to make and test a stage from yo
 
 ![El Habal – La Noria loading photograph](../app/sample-data/showcases/hafren.png)
 
-The finish sits about 169 m above the start. The 6.00 km climb crests just over 5 km into the stage before dropping toward the finish. Its authored layout has 2,212 spectators, 40 escape reactions, 352 tape spans and 34 replay shots. Try this one first.
+The timed stage runs 6.20 km. Accelerate out of the final right for about 160 m (525 ft) to the flying finish. You have another 283 m (928 ft) to slow down and roll up to the marshal. Spectators stand behind tape before the finish. The revised layout has 1,266 spectators, eight runners, 360 tape spans and 36 replay shots. New editable copies use this finish. Reopen the official showcase to update its draft and keep the previous version in recovery. Existing editable copies retain their original road and finish. Edition 5 still runs 6.00 km. Standalone drivers can run the edition 6 installer and select **Update stage**.
 
 ## Pánuco – Copala (Forward)
 
 ![Pánuco – Copala loading photograph](../app/sample-data/showcases/north-wales.png)
 
-The 13.35 km stage has steep sections and reaches its high point about 8.7 km in. Its approved painting includes the final hairpin foliage. It has 4,843 spectators, 84 reactions, 736 tape spans and 81 replay shots. The co-driver groups the kinks at 3.525 km and 5.575 km after green and calls the Right 2 exit at 5.712 km. Look for **Pánuco – Copala (Forward)** in Quick Drive.
+The 13.35 km stage has steep sections and reaches its high point about 8.7 km in. Its approved painting includes the final hairpin foliage. The revised layout has 2,398 spectators, 14 runners, 736 tape spans and 81 replay shots. The co-driver groups the kinks at 3.525 km and 5.575 km after green and calls the Right 2 exit at 5.712 km. Look for **Pánuco – Copala (Forward)** in Quick Drive.
 
 ## FENCING/CONES TEST (Forward)
 
@@ -52,9 +52,10 @@ If you installed the official Pánuco in beta.5, select **Pánuco – Copala** i
 Use this checklist on a new survey or full showcase. For FENCING/CONES TEST, use the checks that apply to the short run. Record the Contour version, game build, route, direction, car, settings and distance to each problem.
 
 - [ ] Launch the named local stage. Check full-screen photo, direction and distance.
-- [ ] Try Quick Start at the line and Drive to Start about 35 m back. Check contact, approach, marshal, countdown and timing.
+- [ ] Try Quick Start at the line and Drive to Start about 35 m back. Before moving, check that the guide is visible. Watch his feet through the gestures, countdown and restart.
 - [ ] Check shoulders, distant terrain, vegetation and event props at crests and bends. Look for seams, floating objects and obstructions.
-- [ ] Inspect varied animated spectators, reactions, sound, ribbon connections, officials and distance signs.
+- [ ] Inspect feet through full escape animations on both sides. Check for people on drop-offs and on the outside of bends after long straights. Check sound, ribbon connections, officials and distance signs.
+- [ ] In offline Free Practice, compare contact with a standing group and a runner to a stock stage. Check the penalty, immediate reset to the centreline and zero speed. Pass through a vacated lane and check for false resets. Repeat with crowd detail reduced.
 - [ ] Complete every sector and the finish. Check runoff, reset, pace calls and timing.
 - [ ] Watch a fresh automatic replay from approach to runoff. Check framing, target tracking, focus, cuts and sightlines through crowds.
 - [ ] Record frame times, visible streaming, stalls, crashes and repeat-run stability. Try an edited copy, reinstall and restore another stage.

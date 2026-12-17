@@ -24,6 +24,37 @@ def actor_slots(pk):
     return level, at, struct.unpack_from(f'<{size}i', data, at), refs
 
 
+def omit_reactions(pk, actors):
+    """Leave a linked marshal or board set intact when a runner cannot fit."""
+    from dressing_native import Decode, ESCAPE
+    level, at, slots, refs = actor_slots(pk)
+    require(sorted(slots) == [0, *sorted(refs)], 'unexpected reaction template')
+    decoder = Decode(pk)
+    discard = set()
+    for e in actors:
+        decoder.escape(e)  # Check both directions of the parent/child link.
+        trigger = decoder.child(e, decoder.read(e, ESCAPE)['SplineTrigger'], 'SplineTrigger')
+        discard.update([pk.exports.index(e)+1, decoder.read(trigger, 'ChildActorComponent')['ChildActor']])
+    require(discard <= refs and len(discard) == 2*len(actors), 'unlinked runner event')
+    data = bytearray(pk.export_bytes(pk.exports[level]))
+    for ref in discard:
+        struct.pack_into('<i', data, at + slots.index(ref)*4, 0)
+    return level, data
+
+
+def boards_only(pk):
+    """Keep six distance boards when their viewing bank has no safe sites."""
+    level, at, slots, refs = actor_slots(pk)
+    require(sorted(slots) == [0, *sorted(refs)], 'unexpected distance board template')
+    keep = {ref for ref in refs if pk.exports[ref-1].name.startswith(('StaticMeshActor', 'WorldSettings'))}
+    require(len(keep) == 7, 'incomplete distance boards')
+    data = bytearray(pk.export_bytes(pk.exports[level]))
+    for i, ref in enumerate(slots):
+        if ref not in keep:
+            struct.pack_into('<i', data, at + i*4, 0)
+    return level, data
+
+
 def scenery(pk, refs, fitted):
     prefixes = PROPS if fitted else PROPS + CROWDS
     return {ref for ref in refs if pk.exports[ref-1].name.startswith(prefixes)}

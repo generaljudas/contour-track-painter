@@ -39,7 +39,9 @@ def plan_dressing(track, doc, placed, base, info, progress):
                                authored=edition is not None and not adapted)
     if edition:
         expected = edition['counts']
-        actual = (dressing['people'], dressing['escapes'], dressing['tapes'], len(shots))
+        skipped = dressing['skipped']
+        actual = (dressing['people'] + skipped.get('spectators', 0),
+                  dressing['escapes'] + skipped.get('runners', 0), dressing['tapes'], len(shots))
         if actual != tuple(expected[k] for k in ('spectators','runners','tape_spans','cameras')):
             raise ValueError('Showcase dressing or replay count changed.')
         if not adapted and any(s.blocked_rays or s.scenery_rays for s in shots):
@@ -65,12 +67,14 @@ def read_layout(summary, origin, read_cell):
         pk = Package(raw)
         decoder = Decode(pk)
         for entry in pk.exports:
+            if row.get('signs_only') and entry.name != 'StaticMeshComponent0':
+                continue
             if entry.name.startswith(SPAWN + '_'):
                 for member in decoder.group(entry)['Elements']:
                     people.append([*(member['xyz'] - origin), member['yaw']])
             elif entry.name == 'BodySkeletalMesh':
                 owner = pk.exports[entry.outer].name
-                if owner.startswith(ESCAPE + '_'):
+                if owner.startswith(ESCAPE + '_') and entry.outer not in row.get('inactive_runners', ()):
                     runners.append(pose(decoder.read(entry, 'CrowdSkeletalMeshComponent')))
                 elif owner.startswith('BC_Marshal_C_') and not row['override']:
                     marshals.append(pose(decoder.read(entry, 'CrowdSkeletalMeshComponent')))
@@ -201,7 +205,7 @@ class PreviewWorld:
         self.updated = {CELL: forward}
         for cell in SEQUENCES:
             path = cell_file(cell)
-            self.updated[path], _ = move_sequence(Package(game.read(path)), cell, source, dest, fields)
+            self.updated[path], _ = move_sequence(Package(game.read(path)), cell, source, dest, fields, road)
 
     def read(self, path):
         from host import SOURCE

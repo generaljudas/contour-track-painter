@@ -122,8 +122,9 @@ class Decode:
         stop = None
         if cls == SPAWN:
             layout = {0: ('BakedSpawnData', crowd), 1: ('SpawnerComponent', r.i32),
-                      2: ('CrowdAnimation', r.i32), 3: ('CrowdRuntime', r.i32), 62: ('RootComponent', r.i32)}
-            stop = 62
+                      2: ('CrowdAnimation', r.i32), 3: ('CrowdRuntime', r.i32), 62: ('RootComponent', r.i32),
+                      65: ('Tags', array(name)), 82: ('InstanceComponents', array(r.i32))}
+            stop = 82
         elif cls == SOUND:
             layout = {0: ('Box', box), 1: ('Oriented', r.u8), 2: ('OrientedBox', oriented),
                       3: ('GroupSize', r.i32), 6: ('AudioComponent', r.i32)}
@@ -213,6 +214,14 @@ class Decode:
         body = self.child(e, a['BodySkeletalMesh'], 'BodySkeletalMesh')
         trigger = self.child(e, a['SplineTrigger'], 'SplineTrigger')
         reaction = self.child(e, a['CrowdReactionNew'], 'CrowdReactionNew')
+        # Runners have a native box attached to the animated root. Never
+        # add a stationary one at their initial position in the driving lane.
+        box = self.child(e, a['RespawnBox'], 'CrowdCharacterRespawnBox')
+        r = Reader(self.pkg.export_bytes(box))
+        require(r.header_full() == ([2, 123, 124, 127, 155, 163], [154])
+                and min(r.f64() for _ in range(3)) > 0
+                and r.i32() == a['BodySkeletalMesh'] and r.fname(self.pkg.names) == 'root',
+                'runner respawn box')
         pose = self.read(body, 'CrowdSkeletalMeshComponent')
         tr = self.read(trigger, 'ChildActorComponent')
         rc = self.read(reaction, 'CrowdReactionNewComponent')

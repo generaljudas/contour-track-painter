@@ -33,6 +33,22 @@ def installation_status():
         return None
 
 
+def refresh_official_road(track):
+    """Read the new road for a known locked edition without overwriting saved surveys."""
+    source = track.metadata.get('source')
+    if not isinstance(source, dict) or not source.get('showcase'):
+        return
+    for row in catalog():
+        if (track.key == row['key'] and source['showcase'] == row['id']
+                and track.hash == row.get('previous', {}).get('road_sha256')):
+            from project import fingerprint
+            road = _read(row['survey'])['road']
+            if fingerprint(road) != row['road_sha256']:
+                raise ValueError('Mismatched showcase road.')
+            track.road, track.hash = road, row['road_sha256']
+            return
+
+
 def identify(track):
     """Route-specific writers are allowed only for a known, unmodified survey."""
     source = getattr(track, 'metadata', {}).get('source', {})
@@ -42,6 +58,12 @@ def identify(track):
     for row in catalog():
         if row['id'] == key and row['road_sha256'] == track.hash:
             return row
+        prior = row.get('previous', {})
+        if (row['id'] == key and track.hash == prior.get('road_sha256')
+                and track.key != row['key']):
+            edition = prior['interim'] if source.get('showcase_edition') == prior['interim']['scene_sha256'] else prior
+            return dict(row, previous=edition, authored=prior['authored'], road_sha256=track.hash,
+                        survey=prior['survey'], distance_km=edition['distance_km'])
     # The retired showcase's saved surveys can still be opened from existing drafts.
     if retired_survey(track):
         return None
@@ -119,12 +141,15 @@ def layout_edits(row, placed, recipe=None):
     return list(changed.values())
 
 
+def previous_copy(row, track):
+    return (row.get('previous') is not None and track.key != row['key']
+            and track.metadata['source'].get('showcase_edition') != row['scene_sha256'])
+
+
 def edition_layout(row, track):
     """Keep older editable copies on the layout on which they were painted."""
-    previous = row.get('previous')
-    source = track.metadata['source']
-    if previous and track.key != row['key'] and source.get('showcase_edition') != row['scene_sha256']:
-        return _read(previous['layout'])
+    if previous_copy(row, track):
+        return _read(row['previous']['layout'])
     return layout(row['id'])
 
 
@@ -140,6 +165,11 @@ def _photo(row):
 
 def official(row, doc, *, previous=False):
     edition = row['previous'] if previous else row
+    if len(doc['added']) != edition.get('authored', row['authored']):
+        return False
+    digest = scene_hash(doc['added'])
+    if previous and 'interim' in edition and digest == edition['interim']['scene_sha256']:
+        edition = edition['interim']
     recipe = _read(edition['layout']) if previous else layout(row['id'])
     return (doc.get('far_away') == recipe['background']
             and doc.get('road_texture_width_m') == recipe['width']
@@ -148,8 +178,7 @@ def official(row, doc, *, previous=False):
             and doc.get('stage_dressing') == (None if row.get('practice') else DENSE)
             and not doc.get('test_window')
             and not doc['removed']
-            and len(doc['added']) == row['authored']
-            and scene_hash(doc['added']) == edition['scene_sha256'])
+            and digest == edition['scene_sha256'])
 
 
 def open_project(identity, *, editable):

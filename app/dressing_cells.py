@@ -19,6 +19,7 @@ from native import import_path
 from scene import Ground
 from sequence_scenery import strip_donor_scenery
 from stage_dressing import SEED, VERSION, banks as viewing_banks, obstacles, reactions, spectator_height, survey_frame, validate
+from stage_dressing import escape_lane, viewing_exclusions
 from tape_planner import bank_profile, plan_tape
 from stagegen.build.rename import rename_package
 from stagegen.build.wp_dup import copy_cell_package, new_cell_id
@@ -60,6 +61,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
     require(half.shape == stations.shape and np.all(half > 0), 'road widths')
     rng = np.random.default_rng(SEED)
     clearance = clearance_index(np.vstack((props, obstacles([], shots))))
+    prop_clearance = clearance_index(props)
     route = cKDTree(points[:, :2])
     cells = {}
     skipped = Counter()
@@ -73,6 +75,8 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         return np.maximum(edge(s) - 2.415, 0.)
 
     pos, tangent, xy = survey_frame(track)
+    profile = bank_profile(track, 0., length)
+    excluded = viewing_exclusions(track, profile)
 
     def angle(s):
         return np.degrees(math.atan2(*tangent(s)[::-1]))
@@ -164,7 +168,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
     guids = set()
 
     # Copy whole native cells. Only the two promoted sequence cells keep their identities.
-    def emit(src, p, payload, coords, verify, override=False):
+    def emit(src, p, payload, coords, verify, override=False, signs_only=False):
         # A rejected site must not give its actor identities to the next one.
         cid = src if override else new_cell_id(lvl + src, site)
         if not override:
@@ -197,6 +201,9 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                 )
 
             raw = rename_package(raw, rename)
+        if groups(p) and not signs_only:
+            from spectator_contact import add_boxes
+            raw = add_boxes(raw)
         pk = Package(raw)
         require(pk.name == "/Game/Levels/" + lvl + "/_Generated_/" + cid, 'cell path')
         require(p.imported_package_names() == pk.imported_package_names(), 'cell imports')
@@ -245,6 +252,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         distances, segment = route.query(v)
         valid = ((ss > 1) & (ss < length-1) & (gap > 0) & (prior > 1.)
                  & (distances > np.maximum(near-.6, half[segment]+1.25)))
+        valid &= ~excluded(ss, side)
         for ev in runs:
             if ev["side"] == side:
                 valid &= abs(ss - ev["s"]) > 6
@@ -397,19 +405,43 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         verify.append(verify_body)
         return a
 
+    # Keep the whole escape strip away from existing people, officials and
+    # barriers, including those later in an authored cell list.
+    reserved = None
+    if layout:
+        fixed = [xy(s, x) for s, x, _ in layout['people']]
+        fixed.extend(xy(s, x) for s, x in layout['signs'])
+        fixed.extend(pose[:2] for _, group in layout['cells'] for pose in group)
+        for s, side, offset in layout['tape']:
+            poles_xy = [xy(s + i*5.23, side*offset) for i in range(-2, 3)]
+            for a, b in zip(poles_xy, poles_xy[1:]):
+                fixed.extend(np.linspace(a, b, 12))
+        reserved = cKDTree(fixed)
+
     # A child trigger is stored relative to its body, even across a bend.
     def runner(p, d, e, payload, verify, s, x, lead):
-        # Require a reachable bank and a clear path away from the lane.
-        if not layout:
-            for depth in np.arange(edge(s)+.35, edge(s)+3.6, .8):
-                point = xy(s, np.sign(x)*depth)
-                hit = banks.sample(*point)
-                if (hit is None or hit[1] > .65 or abs(hit[0]-pos(s)[2]) > 1.65
-                        or clearance(point) < 0 or occupied(point + origin[:2], .9)):
-                    raise NoSpace
-        v = xyz(s, x)
-        if not layout and runner_blocks_view(track, shots, s, v - origin):
+        # Use the same ground envelope for authored and generated sites.
+        if (excluded(s, x) or s - lead <= green or s >= finish
+                or any(abs(s - r['s']) < 2. and x*r['offset'] > 0 for r in runs)):
             raise NoSpace
+        lane = escape_lane(track, pavement, s, x)
+        if lane is None or np.any(prop_clearance(lane) < 0):
+            raise NoSpace
+        if reserved is not None and reserved.query(lane)[0].min() < .9:
+            raise NoSpace
+        if used and cKDTree(np.asarray(used)[:, :2]).query(lane + origin[:2])[0].min() < .9:
+            raise NoSpace
+        v = xyz(s, x)
+        if runner_blocks_view(track, shots, s, v - origin):
+            raise NoSpace
+        if layout:
+            # Fixed showcase shots cannot be raised to accommodate a new site.
+            from replay_clearance import sight_edges, _eye_heights
+            edges = sight_edges([[*(v-origin), .48, 2.]], [])
+            for shot, targets in views:
+                if (shot.start - 15 <= s <= shot.end + 15
+                        and _eye_heights(shot.eye[:2], targets, edges).max() > shot.eye[2] + 1.e-6):
+                    raise NoSpace
         ev = d.escape(e)
         require(("Left" in ev["sequence"]) == (x > 0), 'escape side')
         yaw = wrap(angle(s) + 90 - 5 * np.sign(x))
@@ -446,25 +478,52 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         )
         return [v, at]
 
-    def create(src, s, side, near=5.2, lead=68, curve=None, officials=()):
+    def create(src, s, side, near=5.2, lead=68, curve=None, officials=(), signs_only=False):
+        nonlocal moved_runners
         p = donor(src)
         d = Decode(p)
         payload = {}
         ver = []
         coords = []
         override = src in (start, end)
-        for j, e in enumerate(escape(p)):
+        inactive = []
+        moved = 0
+        if signs_only:
+            from sequence_scenery import boards_only
+            require(layout and src == slip, 'authored distance boards')
+            level, data = boards_only(p)
+            payload[level] = data
+        for j, e in enumerate([] if signs_only else escape(p)):
             if layout:
-                coords.extend(runner(p, d, e, payload, ver, *next(reaction_data)))
-                continue
-            x = side * ([1.36, 2.07, 1.75, 2.17][j] + rng.uniform(-0.17, 0.12))
-            x = side * min(abs(x), max(1., edge(s)-.18))
-            coords.extend(runner(p, d, e, payload, ver, s + j * 3.2, x, lead + j * 2))
+                goal, x, advance = next(reaction_data)
+            else:
+                goal, advance = s + j * 3.2, lead + j * 2
+                x = side * ([1.36, 2.07, 1.75, 2.17][j] + rng.uniform(-.17, .12))
+            # Seek a supported strip for each actor independently. An actor
+            # can move along its own bank, never flip its animation side.
+            limit = 110 if layout else 18
+            for delta in sorted(range(-limit, limit+1, 2), key=abs):
+                at = goal + delta
+                lateral = np.sign(x) * min(abs(x), max(1., edge(at)-.18))
+                try:
+                    coords.extend(runner(p, d, e, payload, ver, at, lateral, advance))
+                except NoSpace:
+                    continue
+                moved += int(delta != 0)
+                break
+            else:
+                inactive.append(e)
+        if inactive:
+            if src == left and not coords:
+                raise NoSpace
+            from sequence_scenery import omit_reactions
+            level, data = omit_reactions(p, inactive)
+            payload[level] = data
         if escape(p):
             s = s + 21
         if not override:
             marshals = [e for e in p.exports if e.name.startswith("BC_Marshal_C_")]
-            if marshals:
+            if marshals and not signs_only:
                 places = ([(None, None, origin + xyz_yaw[:3], xyz_yaw[3]) for xyz_yaw in officials]
                           if layout else slots(s - 34, -side, len(marshals), 5))
                 for e, (_, _, v, yaw) in zip(marshals, places, strict=True):
@@ -519,7 +578,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                 )
                 for i, e in actors(p)
             ), 'unexpected cell actor')
-        g = groups(p)
+        g = [] if signs_only else groups(p)
         pairs = []
         if g:
             count = [len(d.group(e)["Elements"]) for e in g]
@@ -540,7 +599,13 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             if not layout and options['tape']:
                 middle = np.median([o[0] for _, group in pairs for o in group])
                 viewing_groups.append((float(middle), int(np.sign(pairs[0][1][0][1])), sum(count)))
-        emit(src, p, payload, coords, ver, override)
+        emit(src, p, payload, coords, ver, override, signs_only)
+        if signs_only:
+            rows[-1]['signs_only'] = True
+        moved_runners += moved
+        if inactive:
+            skipped['runners'] += len(inactive)
+            rows[-1]['inactive_runners'] = [keyp(p, e) for e in inactive]
 
     def line(s, side, authored=None, *, spacing=5.23):
         # Retain the native five-pole attachment chain and rebuild all four sagging ribbons in pole space.
@@ -654,19 +719,34 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
 
     progress('Fitting spectators and crowd audio to the surveyed banks.')
     density = options['density']
-    compact_groups = 0
+    compact_groups = moved_runners = 0
     if layout:
         # The edition stores authored locations and donor identifiers only.
         # Both paths use identical component writers and native readback.
-        people_data, reaction_data, sign_data, pole_data = (
+        all_people, all_reactions, all_signs, pole_data = (
             iter(layout[k]) for k in ('people', 'reactions', 'signs', 'tape'))
         for site, (src, officials) in enumerate(layout['cells'], 1):
             require(src in (start, end, right, left, free, slip, tape, *ordinary), 'unknown dressing template')
             if src == tape:
                 require(line(*next(pole_data)), 'showcase ribbon')
-            else:
-                create(src, 0, 0, officials=officials)
-        for remaining in (people_data, reaction_data, sign_data, pole_data):
+                continue
+            # Consume a complete authored cell before deciding whether to
+            # emit it. A rejected runner must not shift subsequent actors.
+            p = donor(src)
+            count = sum(len(Decode(p).group(e)['Elements']) for e in groups(p))
+            people = [next(all_people) for _ in range(count)]
+            runners = [next(all_reactions) for _ in escape(p)]
+            signs = [next(all_signs) for e in p.exports if e.name == 'StaticMeshComponent0' and src == slip]
+            people_data, reaction_data, sign_data = map(iter, (people, runners, signs))
+            if (any(excluded(s, x) for s, x, _ in people)
+                    or not attempt(src, 0, 0, 5.2, 68, None, officials)):
+                skipped['unsafe_cells'] += 1
+                skipped['spectators'] += count
+                skipped['runners'] += len(runners)
+                if signs:
+                    sign_data = iter(signs)
+                    create(src, 0, 0, signs_only=True)
+        for remaining in (all_people, all_reactions, all_signs, pole_data):
             require(next(remaining, None) is None, 'unused authored positions')
     else:
         for site, (src, s, side) in enumerate(((start, green+8, -1), (end, min(finish+11, length-4), 1)), 1):
@@ -735,17 +815,17 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                 site = len(poles) + 1
                 return line(s, side, spacing=spacing)
 
-            profile = bank_profile(track, green, finish)
             missed = plan_tape(green, finish, turn, density, viewing_groups, fit, profile)
             if missed:
                 skipped['tape_sites'] = missed
 
     summary = dict(
         version=VERSION, settings=dict(options), seed=layout["seed"] if layout else SEED, people=len(log),
-        groups=sum(len(groups(donor(r['source']))) for r in rows),
+        groups=sum(len(groups(donor(r['source']))) for r in rows if not r.get('signs_only')),
         setup=dict(Counter(v['setup'] for v in log)), audio=sound_count,
+        relocated_runners=moved_runners, spectator_boxes=len(log), runner_boxes=len(runs),
         escapes=len(runs), runners_by_type=dict(Counter(v['sequence'] for v in runs)),
-        added_marshals=sum(3 if r['source'] == right else 2 if r['source'] == slip else 0 for r in rows),
+        added_marshals=sum(3 if r['source'] == right else 2 if r['source'] == slip else 0 for r in rows if not r.get('signs_only')),
         signs=len(signposts), tapes=len(poles)*4, poles=len(poles)*5, tape_length_m=round(tape_metres, 2),
         added_cells=sum(not r['override'] for r in rows), overrides=sum(r['override'] for r in rows),
         smaller_groups=compact_groups, skipped=dict(skipped), cells=rows)

@@ -3,12 +3,12 @@
     "id": "hafren",
     "title": "El Habal – La Noria",
     "reverse": false,
-    "distance_km": 6.0017002278162925,
-    "road_sha256": "00aca50f68f76e786b049f58c9722b33c7befd4f83b01ae18feaece8060c7236",
+    "distance_km": 6.2,
+    "road_sha256": "04942872bde8a25c32876c2f6a26908913c8c8370ca2803fbf3e3a91d8268dc4",
     "survey": {
-      "file": "hafren.survey.json.gz",
-      "bytes": 15209020,
-      "sha256": "2f9027d0e59081f3e059932489bf7b197350e6bc43d43f5e1f7e8d05ae65b0f6"
+      "file": "hafren.extended.survey.json.gz",
+      "bytes": 16137916,
+      "sha256": "a27850e817657a69cfa1ebc09a3e816f5713d03dfb5a03170b62351be4f354d2"
     },
     "placements": {
       "file": "hafren.placements.json.gz",
@@ -16,27 +16,66 @@
       "sha256": "89c3804f0b3dd407ff02f0c4b6356c64ebc7ac5ec9bbb3f1fca0d0ad01458c54"
     },
     "layout": {
-      "file": "hafren.layout.json.gz",
-      "bytes": 173949,
-      "sha256": "07786223a039f63a55de8f7c5561dc0672f09f93f07cdf80faa03c84c6f8b54d"
+      "file": "hafren.extended.layout.json.gz",
+      "bytes": 5858423,
+      "sha256": "1c2c4370613205c8388617ef3b5a585b478890498fba3e9d65fe4a6671f2d9bf"
     },
-    "authored": 698386,
+    "authored": 729483,
     "photo": "hafren",
-    "scene_sha256": "1fa82ba4e79d51815f44eeafe1c404c6ee0334f13d4a99c92b18660b26f711a0",
+    "scene_sha256": "ab4cd6bf379fc13922f79e3b249a43de7764f92772618b1a7293d382fb651ee8",
     "photo_sha256": "3d00f29f2563ab8030ba8bf11a05152e77490663a2a98d5eb9c26140980e7a10",
     "key": "lidar-83d59aac2cc7",
     "timing": [
       40.0,
-      2040.5667426054308,
-      4041.1334852108616,
-      6041.700227816293
+      2106.6666666666665,
+      4173.333333333333,
+      6240.0
     ],
     "validation": {
-      "cells": 15076,
+      "cells": 15782,
       "spectators": 2212,
+      "active_spectators": 1266,
+      "active_runners": 8,
       "runners": 40,
-      "tape_spans": 352,
-      "cameras": 34
+      "tape_spans": 360,
+      "cameras": 36
+    },
+    "previous": {
+      "layout": {
+        "file": "hafren.layout.json.gz",
+        "bytes": 173949,
+        "sha256": "07786223a039f63a55de8f7c5561dc0672f09f93f07cdf80faa03c84c6f8b54d"
+      },
+      "scene_sha256": "1fa82ba4e79d51815f44eeafe1c404c6ee0334f13d4a99c92b18660b26f711a0",
+      "timing": [
+        40.0,
+        2040.5667426054308,
+        4041.1334852108616,
+        6041.700227816293
+      ],
+      "distance_km": 6.0017002278162925,
+      "road_sha256": "00aca50f68f76e786b049f58c9722b33c7befd4f83b01ae18feaece8060c7236",
+      "authored": 698386,
+      "interim": {
+        "layout": {
+          "file": "hafren.finish.layout.json.gz",
+          "bytes": 174988,
+          "sha256": "d5cbce47ce1c08ad0092784de0c157c28a3a97e1faef63012ec8c29593de1e0b"
+        },
+        "scene_sha256": "d18f00e75906f0a1308013713b3d88a81eccc228b5e54d738ceaffa511d4c06f",
+        "timing": [
+          40.0,
+          2062.5667426054306,
+          4085.1334852108616,
+          6107.700227816293
+        ],
+        "distance_km": 6.067700227816292
+      },
+      "survey": {
+        "file": "hafren.survey.json.gz",
+        "bytes": 15209020,
+        "sha256": "2f9027d0e59081f3e059932489bf7b197350e6bc43d43f5e1f7e8d05ae65b0f6"
+      }
     }
   },
   {
@@ -75,6 +114,8 @@
     "validation": {
       "cells": 10998,
       "spectators": 4843,
+      "active_spectators": 2398,
+      "active_runners": 14,
       "runners": 84,
       "tape_spans": 736,
       "cameras": 81

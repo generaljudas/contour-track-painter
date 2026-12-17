@@ -1,4 +1,4 @@
-"""Restore the two Hafren Forward sequence cells for a controlled loading test."""
+"""Fit the two Forward sequence cells and their child triggers to the survey."""
 import struct
 
 import numpy as np
@@ -130,7 +130,47 @@ def trigger_links(pk):
     return links
 
 
-def move_sequence(pk,cell,source,dest,fields):
+def guide_ground(road, world_cm):
+    """Use the actual triangle below the guide, including road camber."""
+    from procmesh import ORIGIN
+    from scene import Ground
+    point = world_cm[:2] / 100 - ORIGIN[:2]
+    meshes = dict(lane=road['driving_mesh'], **road['terrain'])
+    hit = Ground(dict(road, terrain=meshes)).sample(*point)
+    if hit is None:
+        raise ValueError('The start marshal needs surveyed ground beside the timing line.')
+    return float(hit[0] + ORIGIN[2])
+
+
+def guide_events(road, location, yaw):
+    from native import pose, contour_start_poses
+    spawn, line = 7., 15.
+    if road.get('contour_long_start'):
+        starts = contour_start_poses(road)
+        spawn = starts['BC_CompleStartTargetPoint_C'][0]
+        line = starts['BC_StartSequenceTrigger_C'][0]
+    # The donor Start event is about 75 m before the trigger. On the
+    # shorter approach that would project off the beginning of the spline.
+    stations = {'Start': spawn, 'ComeCloser': max(spawn + 3., line - 23.)}
+    co, si = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
+    inverse = np.array([[co, si, 0], [-si, co, 0], [0, 0, 1]])
+    return {name: dict(station_m=station,
+                       relative_cm=(inverse @ (pose(road, station)[0] - location)).tolist())
+            for name, station in stations.items()}
+
+
+def event_payload(pk, name, relative):
+    i = export_index(pk, name)
+    data = pk.export_bytes(pk.exports[i])
+    r = Reader(data)
+    if r.header_full() != ([1, 6, 10, 38, 46], [37]):
+        raise ValueError('Unexpected start marshal child transform')
+    at = r.p + 8  # ChildActor and AttachParent precede RelativeLocation.
+    return i, data[:at] + struct.pack('<3d', *relative) + data[at+24:]
+
+
+def move_sequence(pk,cell,source,dest,fields,road=None):
+    # Standalone legacy writers use different start plans and coordinate frames.
     payload={}
     report={}
     for role,anchor in SEQUENCES[cell]:
@@ -146,11 +186,19 @@ def move_sequence(pk,cell,source,dest,fields):
         rotated[:2]=[[co,-si],[si,co]]@delta[:2]
         transformed=new.loc+rotated
         rot[1]=(rot[1]+yaw+180)%360-180
+        if road is not None and role == 'BC_StopMarshalStartSequence':
+            transformed[2] = guide_ground(road, transformed) * 100
+            events = guide_events(road, transformed, rot[1])
+            for name, event in events.items():
+                index, raw = event_payload(pk, name, event['relative_cm'])
+                payload[index] = raw
         data=bytearray(pk.export_bytes(pk.exports[i]))
         struct.pack_into('<6d',data,at,*transformed,*rot)
         payload[i]=data
         report[role]=dict(anchor=anchor,offset_m=float(np.linalg.norm(delta)/100),
                           world_position_m=(transformed/100).tolist(),rotation_deg=rot.tolist())
+        if road is not None and role == 'BC_StopMarshalStartSequence':
+            report[role]['events'] = events
     links=trigger_links(pk)
     expected={'Start','ComeCloser'} if 'BC_StopMarshalStartSequence' in report else {'ComeCloser'}
     if len(links)!=len(expected) or {name for _,name,_ in links}!=expected:
@@ -158,7 +206,7 @@ def move_sequence(pk,cell,source,dest,fields):
     return rewrite_package(pk,payload),dict(marshals=report,child_trigger_links=links)
 
 
-def restore_sequence_files(game,main_bytes,forward_bytes):
+def restore_sequence_files(game,main_bytes,forward_bytes,road):
     source=anchors(Package(game.read(CELL)))
     dest=anchors(Package(forward_bytes))
     fields=class_fields(property_map(game.build),'CrowdSkeletalMeshComponent')
@@ -166,7 +214,7 @@ def restore_sequence_files(game,main_bytes,forward_bytes):
     report={}
     for cell in SEQUENCES:
         path=cell_file(cell)
-        files[path],report[cell]=move_sequence(Package(game.read(path)),cell,source,dest,fields)
+        files[path],report[cell]=move_sequence(Package(game.read(path)),cell,source,dest,fields,road)
     return restore_streaming(Package(main_bytes)),files,report
 
 
@@ -193,6 +241,11 @@ def check_sequence(main,read_cell,stock_cell,report,build):
             if before[:at]!=after[:at] or before[at+48:]!=after[at+48:]:
                 raise ValueError('Unexpected change outside marshal transform')
             changed.append(i)
+            for name, event in pose.get('events', {}).items():
+                index, expected = event_payload(original, name, event['relative_cm'])
+                if pk.export_bytes(pk.exports[index]) != expected:
+                    raise ValueError('Archived marshal child transform changed')
+                changed.append(index)
         if len(original.exports)!=len(pk.exports) or any(original.export_bytes(e)!=pk.export_bytes(pk.exports[i])
                          for i,e in enumerate(original.exports) if i not in changed):
             raise ValueError('Unexpected change to incidental actor, component or level membership')

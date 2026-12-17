@@ -13,7 +13,7 @@ sys.path.insert(0, str(HERE))
 import recipe
 import source_recipe
 
-MANIFEST = '9195b318bc08b3c81956daf3996ca4fa09d1e08598911ddc2f936a5a4b1d5fa4'
+MANIFEST = '3a734ba9dc40696163cdb8be3323437dcaa1fcd6f3313b4e831122f588723616'
 
 
 def sha(path):
@@ -22,29 +22,27 @@ def sha(path):
 
 
 LAYOUTS = {
-    'el-habal': {'hafren.layout.json.gz'},
+    'el-habal': {'hafren.extended.layout.json.gz'},
     'panuco-forward': {'north-wales.approved.layout.json.gz', 'north-wales.hillside.json.gz'},
     'castle-creek': set(),
 }
-# Castle Creek was authored with the newer dressing, course markings and
-# terrain writers. The other two keep their approved beta.6 layouts.
-CASTLE = {
-    'continuous_ground', 'dressing_cells', 'dressing_layout', 'dune_surround', 'far_away',
-    'hafren_dressing', 'horizon', 'imported_track', 'pace_note_edits', 'replay_clearance',
-    'showcases', 'stage_dressing', 'wales_ground', 'course_markings', 'sequence_scenery',
-    'tape_planner',
+# All three editions use the same reviewed world and crowd writers.
+WRITERS = {
+    'dressing_cells.py', 'dressing_layout.py', 'dressing_native.py', 'hafren_dressing.py',
+    'new_stage_cook.py', 'sequence_scenery.py', 'showcases.py', 'spectator_contact.py',
+    'stage_dressing.py', 'engine/tools/lidar_native.py', 'engine/tools/lidar_startup.py',
 }
 
 
 def runtime(base, destination, slug):
     manifest = base/'PACKAGE-MANIFEST.json'
-    recipe.require(sha(manifest) == MANIFEST, 'Use the verified Windows beta.6 package.')
+    recipe.require(sha(manifest) == MANIFEST, 'Use the verified Windows 0.3.0 package.')
     files = json.loads(manifest.read_bytes())['files']
     extra = {'sample-data/showcases/'+name for name in LAYOUTS[slug] | {'catalog.json', 'README.md'}}
-    overrides = {'new_stage_cook.py', 'stage_management.py'}
-    if slug == 'castle-creek':
-        overrides.update(name+'.py' for name in CASTLE)
-    recipe.require(extra <= files.keys())
+    overrides = WRITERS | {'sample-data/showcases/catalog.json', 'sample-data/showcases/README.md'}
+    if slug == 'el-habal':
+        overrides.add('sample-data/showcases/hafren.extended.layout.json.gz')
+    recipe.require(extra <= files.keys() | overrides)
     with ZipFile(destination, 'x', ZIP_DEFLATED, compresslevel=3) as kit:
         for name, expected in files.items():
             rel = Path(name)
@@ -72,6 +70,12 @@ def runtime(base, destination, slug):
     print('runtime', destination.stat().st_size, sha(destination), flush=True)
 
 
+def installer_name(slug):
+    # The game guard treats any ACR-* process as a running game.
+    recipe.require(slug in recipe.STAGES)
+    return 'Contour-'+slug.title()+'-Setup.exe'
+
+
 def compile_stage(base, payload, root):
     row = source_recipe.inspect(payload)
     destination = root/row['slug']
@@ -93,7 +97,7 @@ def compile_stage(base, payload, root):
         subprocess.run(command[:-1]+['/out:'+str(target)]+resources+[command[-1], str(source)], check=True)
     build(host, ['/define:MAINTENANCE'])
     pins['Host'] = sha(host)
-    output = destination/('ACR-'+row['slug'].title()+'-Setup.exe')
+    output = destination/installer_name(row['slug'])
     build(output, ['/resource:'+str(path)+','+name for path, name in
                    [(kit, 'kit.zip'), (payload, 'stage.recipe'), (host, 'Maintain.exe')]])
     print(output.name, output.stat().st_size, sha(output), flush=True)

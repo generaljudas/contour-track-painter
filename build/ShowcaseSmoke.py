@@ -81,7 +81,17 @@ def main():
             assert not audit['replay_cameras']['sightlines']['moved']
             assert not audit['replay_cameras']['sightlines']['raised']
             assert audit['native_world']['start_approach']['drive_to_line_m']==35
-            assert audit['stage_dressing']['showcase']==identity
+            dressing = audit['stage_dressing']
+            assert dressing['showcase'] == identity
+            assert dressing['signs'] == len(showcases.layout(identity)['signs'])
+            assert dressing['people'] == dressing['spectator_boxes'] == row['validation']['active_spectators']
+            assert dressing['escapes'] == dressing['runner_boxes'] == row['validation']['active_runners']
+            sequence = audit['native_world']['restored_sequence_cells']
+            guide, = [r['marshals']['BC_StopMarshalStartSequence'] for r in sequence.values()
+                      if 'BC_StopMarshalStartSequence' in r['marshals']]
+            spawn = audit['native_world']['start_approach']['spawn_station_m']
+            assert guide['events']['Start']['station_m'] == spawn
+            assert spawn < guide['events']['ComeCloser']['station_m'] < row['timing'][0]
             assert audit['loading_photo']['action']=='set'
             assert audit['replay_cameras']['sightlines']['ribbons']==row['validation']['tape_spans']
             assert audit['ground_style']['style'] == 'continuous-dirt-v1'

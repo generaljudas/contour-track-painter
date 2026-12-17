@@ -187,6 +187,9 @@ def load(instance, key):
     instance.revision = metadata.get('collaboration_revision', original_revision)
     if not isinstance(instance.revision, str) or not re.fullmatch('[0-9a-f]{64}', instance.revision):
         raise ValueError('The portable project baseline revision is invalid.')
+    # Keep the saved revision so the locked draft can be upgraded atomically.
+    from showcases import refresh_official_road
+    refresh_official_road(instance)
     instance.scenery = dict(format='creator-scene/1', stage=key, road_sha256=instance.hash,
                             assets={}, instances=[])
     instance.ground = Ground(instance.road)

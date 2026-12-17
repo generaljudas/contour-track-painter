@@ -13,7 +13,7 @@ PHOTOS = {
 }
 # The list is intentionally closed. A package cannot specify a new install identity.
 STAGES = {
-    'el-habal': ('lidar-83d59aac2cc7', 'El Habal – La Noria', 6.001700),
+    'el-habal': ('lidar-83d59aac2cc7', 'El Habal – La Noria', 6.200000),
     'panuco-forward': ('lidar-50fc9107d53d', 'Pánuco – Copala', 13.347335),
     'castle-creek': ('lidar-b757e67b50c8', 'Castle Creek, Arizona', 6.360882),
 }

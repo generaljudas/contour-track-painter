@@ -64,6 +64,8 @@ def fit_world(road,placements):
     if road['station'][-1]>=3041:
         from lidar_walls import course_perimeters
         result['finish_runout_m']=min(120.,road['station'][-1]-16.-3000.)
+        if 'showcase_runout_m' in road:
+            result['finish_runout_m'] = road['showcase_runout_m']
         perimeter = result
         if road.get('contour_ridge'):
             result['finish_runout_m'] = road['event_timing_runout_m']
@@ -399,7 +401,7 @@ def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_
     sequence=None
     if restore_sequence_cells:
         from lidar_startup import restore_sequence_files
-        updates[LEVEL],sequence_files,sequence=restore_sequence_files(game,main,cell)
+        updates[LEVEL],sequence_files,sequence=restore_sequence_files(game,main,cell,road)
         updates.update(sequence_files)
         if not stock_layer_eligibility:
             visibility['reverse_only_cells']-=len(sequence)
