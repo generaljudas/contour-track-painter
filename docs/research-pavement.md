@@ -1,0 +1,79 @@
+# Pavement study · Monte Carlo
+
+**Start with a surveyed road, its crossfall and its edges.** On both Monte Carlo roads, the main asphalt material references cracks, patches and tyre marks. Most of the dirt and debris projectors we sampled sit above smooth tarmac collision. Giving every dark mark a grip penalty would bake an assumption into the driving surface. The first driving test should separate what the driver sees from what the tyres touch.
+
+This is a read-only study of Steam build **26756580**. Contour still builds gravel stages. No stage, texture, mesh, spline or collision package ships with this study. The [official Monte Carlo overview](https://assettocorsa.gg/assetto-corsa-rally-ea-0-3-out-now/) describes the two laser-scanned stages and how conditions affect grip. All numbers below come from local measurements.
+
+## Road shape under the tyres
+
+The survey follows each complete centre spline once from the lower endpoint, including approach and runoff. The [Greece survey](research-greece-fill.md) used a similar approach to avoid counting the same road again through cuts and reverse variants. These lengths differ from timed distances.
+
+| Measured quantity | La Bollène / Turini | Sisteron |
+| --- | ---: | ---: |
+| Centre spline | 18,676.72 m | 13,920.45 m |
+| Stations at 0.5 m steps | 37,354 | 27,841 |
+| Stations with smooth tarmac at both wheel positions | 37,265 | 27,835 |
+| Absolute crossfall, median / p95 | 1.66° / 4.62° | 1.33° / 3.89° |
+| Centre above mean wheel height, median | 5.15 mm | 4.65 mm |
+| Absolute wheel height departure from a 2 m chord, median / p99 | 0.84 / 5.41 mm | 0.97 / 5.66 mm |
+| Individual wheel samples over 20 mm below that chord | 6 of 74,523 | 1 of 55,650 |
+| Tight bend stations, banked inward / outward by more than 1° | 4,164 / 0 of 4,207 | 1,485 / 10 of 1,530 |
+
+For each station, take heights 0.8 m each side of the centre on a horizontal road normal. Crossfall is the angle across that 1.6 m span. Crown uses the centre hit as well. A bend here needs at least 20° between the incoming and outgoing 10 m chords. Inward means the inside wheel is lower. The remaining bend samples lie within ±1°. These are overlapping samples, weighted by length. Gentler bends, individual driving lines and the road outside the wheel pair can bank differently. Preserve the signed survey profile through the entry, apex and exit. Randomly reversing camber on hairpins would poorly match this sample.
+
+For short irregularities, compare each wheel with the mean of its heights 1 m ahead and behind by centreline distance. Require smooth tarmac at all five consecutive samples on that side. At approximately 14.368 km on Turini the left line dips **33 mm** and the other line about **0.1 mm**. Near 15.505 km the pair reads about **32 mm** and **1.5 mm**. These are candidates for closer inspection. Grade changes, interpolation and mesh joins can produce similar readings. A 0.5 m step can miss a small hole. No pothole identification or suspension response is established.
+
+## Paint, loose material and grip
+
+Both main asphalt instances import a cracked macro mask, separate crack textures, tyre marks and `PM_SurfaceTarmacSmooth`. Both contain a `Patches_Enabled` parameter name. Whether a particular patch renders depends on material settings, masks, vertex data and shading. A parameter name alone gives no value or location.
+
+For each selected decal type, cast one vertical probe through each decoded root projector origin. Each entry below lists **tarmac / fine gravel / grass / unresolved** hits.
+
+| Projector material | Turini | Sisteron |
+| --- | ---: | ---: |
+| Dirt on asphalt | 33 / 28 / 0 / 0 | 178 / 0 / 27 / 0 |
+| Dirt and debris | 337 / 48 / 0 / 1 | 0 / 0 / 0 / 0 |
+| Gravel | 17 / 6 / 0 / 0 | 0 / 0 / 0 / 0 |
+| Light rubber | 129 / 0 / 0 / 0 | 80 / 0 / 0 / 2 |
+
+On Turini the median debris origin is 2.60 m from the centre. Dirt-on-asphalt medians are 2.87 m on Turini and 1.94 m on Sisteron. The survey covered 541 and 596 generated cell headers respectively. No selected-cell decal components failed the root and material checks. Counts refer to serialized projectors. A projector can span multiple surfaces, have an offset pivot, overlap another projector or belong to a different visibility layer. The study does not measure painted area, loose objects, runtime grip modifiers or the number visible during a drive.
+
+At 3 m either side, Turini has **36,387 fine-gravel hits** out of 74,708 probes, with 16,133 missing or ambiguous. Sisteron has **47,524 grass hits** out of 55,682, with 4,606 missing or ambiguous. Those offsets can already be beyond the drivable road. Treat the shoulder as its own surface and measure width locally. Contour’s visual gravel extension is unsuitable as a physical shoulder width.
+
+On the centre spline there was no station with one wheel clearly on tarmac and the other on fine gravel. Turini’s two wheels sampled gravel together for the first 41 m. A separate check projected the decoded start sequence roots onto the centre spline. The earliest was around 169 m. This gravel lies in the approach.
+
+The stock **ideal spline** is an independent line through corners. Of 73,702 wheel probes on Turini, 165 hit fine gravel, all in the initial 41.5 m, 73,460 hit tarmac and 77 were unresolved. On Sisteron, 55,080 hit tarmac, 65 grass, one gravel and six were unresolved. A local check at that single gravel sample, 850.5 m along the ideal spline, put the right wheel 2.97 m from the nearest centre station at about 863 m. At the previous half-metre it hit tarmac, then gravel, then grass. **Try a wheel dropping onto a loose edge first.** A mid-lane rubble patch is a separate design experiment.
+
+## Guardrails
+
+The stock collision reader found simple boxes with the following physical materials. Distances are horizontal from box centre to the nearest sampled road centre, restricted to 10 m horizontally and 3 m vertically. All listed boxes met those limits.
+
+| Material | Turini boxes · median distance | Sisteron boxes · median distance |
+| --- | ---: | ---: |
+| `PM_GuardrailMetalHF` | 2,364 · 3.51 m | 1,462 · 3.21 m |
+| `PM_GuardrailWoodHF` | 2,495 · 3.85 m | 0 |
+| `PM_WallMetalGuardrail` | 2 · 7.30 m | 0 |
+
+The boxes count collision primitives. They cannot tell us rail length, visible post spacing, effective face clearance or impact response. A box may belong to a different route arm at a hairpin. The next pass should match spline-deformed rail pieces and end caps to oriented boxes, reject ambiguous arms, then measure gaps along the traffic face. Drive tangential scrapes, end impacts and reverse approaches separately.
+
+## Reproduce the study
+
+From a source checkout on Windows, use the complete extracted [Contour 0.3.0 package](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0) for its isolated interpreter, bundled reader, Node and pinned decoder. The argument is the Steam installation folder. Run the synthetic tests with the [source environment](development.md#run-from-source-and-check-a-change).
+
+```powershell
+& '<package>/runtime/python/python.exe' -I -B build/PavementStudy.py '<ACR root>'
+& .\.venv\Scripts\python.exe -B build/test_pavement_study.py
+```
+
+[The study](../build/PavementStudy.py) prints JSON and uses a temporary profile. It checks both spline directions have matching endpoints, selects the ascending direction and samples the full centre and ideal splines independently. Distances on those lines are distinct. Run intervals use an exclusive upper bound. The menu readback uses each FullForward row independently of the measured direction.
+
+The survey casts vertical rays at 0, ±0.8, ±1.5, ±2 and ±3 m on the centre profiles. It also probes ±0.8 m on the ideal line and the selected projector origins. It checks indexed, always-active `PM_Surface*` triangles within 1 m vertically of each query. It rejects conflicting materials and height disagreements over 2 mm. A miss can reflect the height window, a different collision type or an edge. The median absolute centre spline gap to tarmac was 8.14 mm and 7.69 mm respectively. Keep raw observations local and repeat after a reader or game update.
+
+## First Contour experiments
+
+1. **Plain tarmac control.** Use a short original ground GeoTIFF route with a straight braking zone, a cambered bend and a drop. Keep vegetation independent. The [existing native writer](../app/engine/tools/lidar_native.py) already binds smooth tarmac and a Munster visual material for asphalt. The [editor cook](../app/new_stage_cook.py) explicitly requires fine gravel. The [live menu writer](../app/new_stage_menu.py) clones a Welsh variant. An earlier paved prototype inherited gravel-only tyres. Both stock FullForward rows here read `Tarmac` and `TarmacSnow`. Verify every surface and tyre handle after packing, following the [older multi-course check](../app/engine/tools/lidar_stages.py). Preserve old draft defaults, manual saving and recovery. Include the surface recipe in the immutable world key.
+2. **Loose edge and grip.** Use the same geometry for clean tarmac, dirt artwork alone, a fine-gravel contact strip alone and both together. Group adjacent faces by physical material, with shared seam positions and no overlapping contact sheets. Read back the material on each side of each seam. In offline Free Practice repeat each pass at the same speed, braking marker, car, tyres, setup, temperature and starting wetness. Alternate order, restart between runs and compare stopping distance and yaw against repeat variability. Check a clean line and a one-wheel cut. Repeat wet separately. A braking difference between the two identical-looking runs would support a contact effect.
+3. **Wear and depressions.** Compare the plain road with masked cracks, wheel wear and repairs under low sun and rain. For physical dips, first resample the candidate sites more finely. Then vary the depth of one original tapered depression on a locally refined mesh. Compare a painted mark with identical artwork over the depression. Verify visible and physical heights, triangle winding and clearance before testing steering and suspension. Avoid uniform random bumps or deriving centimetre detail from metre-scale LiDAR.
+4. **Barriers and scenery.** Follow the surveyed edge and terrain drop, protect clearances for both wheels, marshals, escape routes, resets and cameras. Check spline joins and collision in isolation before adding foliage or loose props. Record frame times separately.
+
+These are proposed experiments. The current study changes no editor behavior. Archive evidence, offline driving, driver acceptance and release remain separate checks.
