@@ -522,6 +522,9 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     archive = Container(str(directory/(stem+'.utoc')))
     if set(archive.files) != set(hashes) or any(_digest(archive.read(path)) != sha for path, sha in hashes.items()):
         raise ValueError('Native painting archive binary readback failed.')
+    if dressing and dressing['version'] >= 10:
+        from spectator_contact import verify_contacts
+        verify_contacts(dressing, lambda key: archive.read(prefix + key + '.umap'))
     _copy_base(cache, saved, directory)
     if not legacy:
         from sequence_scenery import verify_sequence

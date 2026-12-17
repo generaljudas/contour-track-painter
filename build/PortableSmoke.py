@@ -27,7 +27,7 @@ if c['review']:
     result=api('survey.create',dict(args,name='Reviewed survey',version=road['version'],scale=1.15,
                first=1,last=len(road['line'])-2,repairs=[item['index'] for item in road['repairs']]))
 else:
-    points=points[list(range(0,len(points),max(1,len(points)//20)))+([len(points)-1] if len(points)>1 else [])]
+    points=points[list(range(0,len(points)-1,max(1,len(points)//20)))+[-1]]
     route=raster.pixels(points).tolist()
     result=api('stage.create',dict(path=c['raster'],name='Portable team smoke test',route_pixels=route,mode='full',width_m=6,lidar_confirmed=True))
 key=result['stage'];state=api('project.get',dict(stage=key));shared=api('collaboration.export',dict(project=state['project'],author='Coordinator'))
@@ -170,7 +170,8 @@ with patch.object(project,'game',return_value=g):
             # A steep, short survey can have no usable banks. Always report
             # omissions and require complete native groups where space allows.
             assert dressing['people']>0 or dressing['skipped'].get('banks')
-            assert sum(dressing['setup'].values())==dressing['people']
+            assert sum(dressing['setup'].values()) == dressing['people'] == dressing['spectator_boxes']
+            assert dressing['escapes'] == dressing['runner_boxes']
             if c.get('starter') == 'hafren-ridge':
                 assert all(dressing[k]>0 for k in ('people','audio','tapes','escapes','added_marshals','signs'))
             assert dressing['tapes']*5==dressing['poles']*4

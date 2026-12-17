@@ -1,7 +1,7 @@
 """Saved stage dressing and deterministic planning in survey metres."""
 import numpy as np
 
-VERSION = 9
+VERSION = 10
 SEED = 20261214
 # Metres between candidate banks and between reaction sites. The dense
 # setting uses the spacing of the driven Hafren Crowd and Dirt Lab study.
@@ -198,8 +198,55 @@ def adapt_layout(track, layout, edits, placed):
     return dict(layout, people=people, relocated=len(displaced))
 
 
+def viewing_exclusions(track, profile):
+    """Mask each bank at 1 m intervals, including the run-wide zone after turn-in."""
+    stations, drops = profile
+    s = np.arange(int(np.ceil(track.station[-1])) + 1)
+    forbidden = np.column_stack([np.interp(s, stations, bank) >= 1.15 for bank in drops.T])
+    # Heading is positive to the right in survey coordinates. Unwrap before
+    # measuring a fast approach so a turn through north isn't a false hairpin.
+    points = np.stack([np.interp(s, track.station, a) for a in track.points[:, :2].T])
+    dx, dy = points[:, 6:] - points[:, :-6]
+    heading = np.pad(np.degrees(np.unwrap(np.arctan2(dy, dx))), (3, 3), mode='edge')
+    if len(s) >= 96:
+        approach = np.lib.stride_tricks.sliding_window_view(heading, 61)
+        bend = heading[95:] - heading[60:-35]
+        fast = np.ptp(approach[:len(bend)], axis=1) <= 14
+        for i in np.flatnonzero(fast & (abs(bend) >= 24)):
+            # Cover the approach, apex and exit, even on the flat side.
+            forbidden[i+48:i+126, int(bend[i] < 0)] = True
+
+    def excluded(station, side):
+        at = np.clip(np.rint(station).astype(int), 0, len(s)-1)
+        return forbidden[at, int(side > 0)]
+
+    return excluded
+
+
+def escape_lane(track, pavement, station, offset):
+    """Sample a strip for horizontal root motion, not just the destination."""
+    _, tangent, xy = survey_frame(track)
+    forward = tangent(station)
+    across = np.array([-forward[1], forward[0]]) * np.sign(offset)
+    begin = xy(station, offset)
+    start = pavement.sample(*begin)
+    if start is None:
+        return None
+    half = np.interp(station, track.station, track.width) / 2
+    distance = max(5., half + 3.6 - abs(offset))
+    depths = np.linspace(0., distance, int(np.ceil(distance / .4)) + 1)
+    # Cover the five-degree skew in the body yaw and a foot on either side.
+    path = begin + depths[:, None] * (across + forward * np.tan(np.radians(5)))
+    strip = path[:, None, :] + np.array([-.42, 0., .42])[:, None] * forward
+    for point in strip.reshape(-1, 2):
+        hit = pavement.sample(*point) or track.ground.sample(*point)
+        if hit is None or abs(hit[0] - start[0]) > .20 or hit[1] > .28:
+            return None
+    return strip.reshape(-1, 2)
+
+
 def banks(start, finish, length, turn, rng, density):
-    """Concentrate viewers near timing lines and favor the outside of bends."""
+    """Concentrate viewers near timing lines and try the inside bank first."""
     step, _ = SPACING[density]
     if finish - start < 180:
         yield (start + finish) / 2, 1
@@ -214,7 +261,7 @@ def banks(start, finish, length, turn, rng, density):
     for lo in np.arange(start+80, finish-74, step):
         s = max(np.arange(lo, lo+39, 3), key=lambda st: abs(turn(st)) + rng.uniform(0, 6))
         bend = turn(s)
-        side = (-1 if bend > 0 else 1) if abs(bend) > 7 else int(rng.choice([-1, 1]))
+        side = (1 if bend > 0 else -1) if abs(bend) > 7 else int(rng.choice([-1, 1]))
         yield s, side
         if density != 'sparse' and (abs(bend) > 19 or rng.random() < .32):
             yield s, -side
