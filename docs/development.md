@@ -70,7 +70,9 @@ Beta.7 exposes guided import in **New Track → Import LiDAR**. Saved starter dr
 
 The importer uses laspy and lazrs for classified point clouds and pyproj for projection and GPX alignment. The package script copies the pinned distributions, native libraries, projection data and notices. The desktop worker preloads scientific and projection modules before its Windows stdin loop blocks. Exercise the desktop WebView with that pipe open as part of package validation.
 
-The offline suite includes `test_survey_review`, `test_horizon` and `test_survey_ui.mjs`. Add `--review` to the portable smoke command below to fit the sample centre points, trim one sample per end, scale to 115%, share the draft, cook View 4 and check installation and recovery. Use a sample long enough for trimming and a continuous survey corridor. Add `--fill` to replace the two test placements with Greece Style Fill. [User workflow and input limits](survey-review.md)
+The offline suite includes `test_survey_review`, `test_horizon`, `test_survey_curve.mjs` and `test_survey_ui.mjs`. Compare the preview with the Python spline before terrain following. Insert a handle on a bend and check that the fit receives identical control points. Drag near a neighbour, inspect the flagged bends, undo the move and check the fit again. Test a smooth hairpin separately from a crossing.
+
+Add `--review` to the portable smoke command below to fit the sample centre points, trim one sample per end, scale to 115%, share the draft, cook View 4 and check installation and recovery. Use a sample long enough for trimming and a continuous survey corridor. Add `--fill` to replace the two test placements with Greece Style Fill. [User workflow and input limits](survey-review.md)
 
 ## Installed-stage management service
 

@@ -203,13 +203,15 @@
   <div class="surveySide">
    <div id="traceOptions">
     <h3>Trace the road</h3>
-    <p>Click along the road in driving order. To refine a bend, choose Insert point, click the line and drag the new point.</p>
+    <p>Click in driving order. Choose <b>Insert point</b> and click the curve to add a handle. Drag it to reshape the bend.</p>
     <button id="readGuide">Use a GPX track…</button>
+    <label>Drag radius <output id="radiusReadout" for="surveyRadius">30 m</output><input id="surveyRadius" type="range" min="5" max="80" step="5" value="30" aria-describedby="dragHint"></label>
+    <p id="dragHint">Move nearby points along the route with a softer pull toward the edge of the radius.</p>
+    <label>Driving width in metres<input type="number" id="surveyWidth" value="4.2" min="2" max="12" step=".1"></label>
     <label class="surveyCheck"><input type="checkbox" id="surveyGround">I confirm this is LiDAR ground with elevations in metres.</label>
     <details><summary>Road fitting</summary>
      <label class="surveyCheck"><input type="checkbox" id="surveyFollow" checked>Follow flatter ground nearby</label>
      <label>Survey and guide credits (optional)<input id="surveyCredit" maxlength="350"></label>
-     <label>Driving width in metres<input type="number" id="surveyWidth" value="4.2" min="2" max="12" step=".1"></label>
     </details>
    </div>
    <div id="reviewOptions" hidden>
@@ -222,6 +224,11 @@
     <button id="surveyWarning" hidden></button>
    </div>
    <div class="surveyBottom">
+    <div id="surveyQuality" hidden>
+     <div class="bendKey"><span>Steady</span><span>Sharp change</span><span>High risk</span></div>
+     <div id="bendReason"></div>
+     <button id="surveyBends" hidden></button>
+    </div>
     <div id="surveyStatus" role="status"></div>
     <strong id="surveyLength"></strong><p id="surveyInfo"></p>
     <button class="orange" id="surveyNext">Review road</button>

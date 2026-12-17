@@ -10,12 +10,17 @@ Desert and Greece-style gravel are the tested styles. Pavement, forests and othe
 
 1. In **New Track**, choose **Import LiDAR**. Open a ground GeoTIFF, matching neighbouring tiles together, or one LAS or LAZ point cloud file. Scroll to zoom and drag to pan across the shaded map. Empty areas have no usable height samples.
 2. Click along a road in driving order. Drag points to refine them. If you have a GPX file for the road, click **Use a GPX track** and open it. Contour takes the route line from the GPX and height from the survey.
-3. Check the box confirming the file shows LiDAR ground with elevations in metres. **Road fitting** lets you add credits, change the 4.2 m starting width, or turn off **Follow flatter ground nearby**. Give Contour about 16 m of surveyed ground on each side of the road.
-4. Choose **Review road**. The orange line shows where you’ll drive. The dashed line shows the original guide. Zoom in at junctions, banks and hairpins to check that Contour followed the right road. Choose **Adjust guide** if it missed a bend or picked the wrong line.
+3. Check the box confirming the file shows LiDAR ground with elevations in metres. Adjust the 4.2 m starting width if needed. Under **Road fitting**, add credits or turn off **Follow flatter ground nearby**. Give Contour about 16 m of surveyed ground on each side of the road.
+4. Choose **Review road**. The solid line shows the fitted road and the dashed line shows the original guide. Fitting can shift the road onto nearby flatter terrain. Zoom in at junctions, banks and hairpins to check the result. Choose **Adjust guide** to make changes.
 
 ### Refine a bend
 
-In builds after beta.7, choose **Insert point** once you have at least two points. Click the line between them, then drag the new point onto the bend. Zoom in if the points are close together. The next ordinary click extends the route again. **Undo point** removes the most recently added point, including one inserted in the middle. This works on both traced and GPX guides. If you’re already reviewing the road, choose **Adjust guide** first.
+Builds after beta.7 show a curved guide as you trace or edit a GPX route. Zoom in to see the driving width. The guide previews the shape before terrain fitting.
+
+- **Insert point** lets you click the curve between two points. The road stays exactly where it was until you drag the new point. The next ordinary click extends the route again.
+- **Drag radius** sets how far along the guide a move pulls nearby points. Start at 30 m. Reduce it to refine a tight bend or increase it to spread a change across more points. The two ends stay fixed unless you drag them directly.
+- **Undo move** restores every point affected by a drag. **Undo point** removes the last added point. You can also press Ctrl+Z.
+- **Inspect bends** zooms to flagged sections. Green marks steady sections, yellow marks abrupt changes in curvature, and red marks possible kinks, tight inside edges or overlaps. Click again to inspect the next area. Check both the guide and the fitted road. A smooth hairpin can stay green. These estimates help you spot problems before a drive.
 
 ### Check the direction of turns
 
