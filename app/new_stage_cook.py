@@ -23,7 +23,7 @@ from project import REMIX, game, track as load_track
 from scene import fingerprint
 
 
-WRITER_VERSION = 4
+WRITER_VERSION = 5
 
 
 def writers():

@@ -103,6 +103,24 @@ class ImportedCookTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '80 measured metres'):
             cooker._inputs({}, track)
 
+    def test_guide_stands_on_the_bank_and_both_child_events_follow_the_approach(self):
+        import numpy as np
+        from lidar_startup import guide_ground, guide_events
+        from procmesh import ORIGIN
+        from native import pose
+        from test_replay_cameras import route
+        t = route(130, grade=.06, bank=.04)
+        location = (ORIGIN + [42., -3.3, 9.]) * 100
+        self.assertAlmostEqual(guide_ground(t.road, location), ORIGIN[2] + t.ground.sample(42., -3.3)[0])
+        for long, start, spawn in [(False, 16., 7.), (True, 40., 5.), (True, 60., 25.)]:
+            road = dict(t.road, contour_long_start=long, event_timing_start_m=start)
+            events = guide_events(road, location, 90.)
+            self.assertEqual(events['Start']['station_m'], spawn)
+            self.assertTrue(spawn < events['ComeCloser']['station_m'] < start - 1.)
+            for event in events.values():
+                x, y, z = event['relative_cm']
+                np.testing.assert_allclose(location + [-y, x, z], pose(road, event['station_m'])[0])
+
     def test_start_approach_needs_physical_road_through_both_start_positions(self):
         import numpy as np
         from lidar_native import verify_start_approach

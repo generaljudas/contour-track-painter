@@ -201,7 +201,7 @@ class PreviewWorld:
         self.updated = {CELL: forward}
         for cell in SEQUENCES:
             path = cell_file(cell)
-            self.updated[path], _ = move_sequence(Package(game.read(path)), cell, source, dest, fields)
+            self.updated[path], _ = move_sequence(Package(game.read(path)), cell, source, dest, fields, road)
 
     def read(self, path):
         from host import SOURCE

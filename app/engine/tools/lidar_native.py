@@ -399,7 +399,7 @@ def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_
     sequence=None
     if restore_sequence_cells:
         from lidar_startup import restore_sequence_files
-        updates[LEVEL],sequence_files,sequence=restore_sequence_files(game,main,cell)
+        updates[LEVEL],sequence_files,sequence=restore_sequence_files(game,main,cell,road)
         updates.update(sequence_files)
         if not stock_layer_eligibility:
             visibility['reverse_only_cells']-=len(sequence)
