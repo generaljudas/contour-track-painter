@@ -1,24 +1,24 @@
 # ACR community stages · Windows public beta
 
-**[Choose a stage and download its installer](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12)
+**[Choose a stage and download its installer](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.1)
 
-Each edition 5 download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
+Each edition 6 download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
 
-Use the public edition 5 installers only. Earlier trials, binary differences, cooked game files and recovery copies must stay private. See the [recipe audit and limitations](AUDIT.md), [notice](NOTICE.md) and [component terms](../docs/licensing.md).
+Use the public edition 6 installers only. Earlier trials, binary differences, cooked game files and recovery copies must stay private. See the [recipe audit and limitations](AUDIT.md), [notice](NOTICE.md) and [component terms](../docs/licensing.md).
 
 | Stage | Forward | Recipe | Windows EXE | Six local files |
 | --- | ---: | ---: | ---: | ---: |
-| El Habal – La Noria | 6.00 km | 39.5 MB | 146.4 MB | 2.47 GB |
-| Pánuco – Copala | 13.35 km | 73.1 MB | 180.4 MB | 2.21 GB |
-| Castle Creek, Arizona | 6.36 km | 32.9 MB | 139.7 MB | 2.08 GB |
+| El Habal – La Noria | 6.07 km | 39.5 MB | 154.4 MB | 2.47 GB |
+| Pánuco – Copala | 13.35 km | 73.1 MB | 188.4 MB | 2.21 GB |
+| Castle Creek, Arizona | 6.36 km | 32.9 MB | 147.8 MB | 2.08 GB |
 
-Sizes are decimal. Allow several minutes for local reconstruction. The three parallel builds on one lab PC took about six to nine minutes each. Verification, copying, menu work, caching and backups take additional time and space.
+Sizes are decimal. Allow several minutes for local reconstruction. Build time depends on the processor, memory and storage. Verification, copying, menu work, caching and backups take additional time and space.
 
 ## Driver experience
 
-Close ACR and open the named stage download. Select **Review installation**. The program locates Steam, checks for conflicts, builds from local game files in a private workspace and verifies the exact output. Expand the summary to review the files. Only **Install stage** applies the approved plan. **Open ACR** starts the game through Steam. Use offline Free Practice and look under Wales. The tool cannot enforce offline use or protect against leaderboard submissions.
+Close ACR and open the named Contour stage download. Keep the Contour prefix. The game-running check treats filenames starting with ACR followed by a hyphen as game processes. Select **Review installation**. The program locates Steam, checks for conflicts, builds from local game files in a private workspace and verifies the exact output. Expand the summary to review the files. Only **Install stage** applies the approved plan. **Open ACR** starts the game through Steam. Use offline Free Practice and look under Wales. The tool cannot enforce offline use or protect against leaderboard submissions.
 
-Open the same download to **Verify and repair** or **Uninstall**. A newer edition offers **Update stage**. An older download cannot downgrade an installed stage. Windows **Settings → Apps → Installed apps** lists each stage under **ACR Stage** and runs its saved maintenance tool even after the original download is deleted. Interrupted operations may require **Recover**. Removing the final managed stage can restore the stock menu when the entire inventory matches. Other removals rebuild the shared menu for the surviving stages. The editor and Quick Drive keep their existing removal defaults.
+Open the same download to **Verify and repair** or **Uninstall**. To upgrade, download edition 6 for each stage and choose **Update stage**. The original download only contains the edition you saved. An older download cannot downgrade an installed stage. Windows **Settings → Apps → Installed apps** lists each stage under **ACR Stage** and runs its saved maintenance tool even after the original download is deleted. Interrupted operations may require **Recover**. Removing the final managed stage can restore the stock menu when the entire inventory matches. Other removals rebuild the shared menu for the surviving stages. The editor and Quick Drive keep their existing removal defaults.
 
 ## Storage and ownership
 
@@ -28,7 +28,7 @@ Open the same download to **Verify and repair** or **Uninstall**. A newer editio
 
 ## Maintainer workflow
 
-Use the public checkout and the verified [Windows beta.6](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.6) extraction. Use private output folders outside Git and a disposable profile. Each source pair consists of the track's `road.json` and the frozen `project.trackpaint.json`. The exporter uses the approved saved photographs for El Habal and Pánuco. Supply the separate Castle Creek PNG as `$castlePhoto`. The exporter and packager need no access to the game. Each recipe includes exactly one checked 1920 × 1080 PNG. The packager verifies the base manifest and uses the Windows x64 .NET Framework compiler. Each stage gets a separate kit and output directory.
+Use the public checkout and the verified [Windows 0.3.0](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0) extraction. Use private output folders outside Git and a disposable profile. Each source pair consists of the track's `road.json` and the frozen `project.trackpaint.json`. The exporter uses the approved saved photographs for El Habal and Pánuco. Supply the separate Castle Creek PNG as `$castlePhoto`. The exporter and packager need no access to the game. Each recipe includes exactly one checked 1920 × 1080 PNG. The packager verifies the base manifest and uses the Windows x64 .NET Framework compiler. Each stage gets a separate kit and output directory.
 
 ```powershell
 $python = Join-Path $base 'runtime/python/python.exe'
@@ -38,7 +38,7 @@ $python = Join-Path $base 'runtime/python/python.exe'
 & $python -I -B driver/package_trial.py $base "$out/installers" "$out/el-habal.source" "$out/panuco-forward.source" "$out/castle-creek.source"
 ```
 
-Use `--verify` on each EXE to unpack and check embedded resources without starting the install worker. To reproduce the package comparison, extract the corresponding `kit.zip` to an empty directory. Use its Python, set `LOCALAPPDATA` to a disposable profile and `CONTOUR_GAME_ROOT` to the supported read-only game source. Give the comparison tool the archive, original approved build directory, new private rebuild directory and new report path.
+Use `--verify` on each EXE to unpack and check embedded resources without starting the install worker. To reproduce the package comparison, extract the corresponding `kit.zip` to an empty directory. Use its Python, set `LOCALAPPDATA` to a disposable profile and `CONTOUR_GAME_ROOT` to the supported read-only game source. Give the comparison tool the archive, approved edition 6 reference build directory, new private rebuild directory and new report path.
 
 ```powershell
 & "$kit/runtime/python/python.exe" -I -B driver/verify_photos.py "$out/el-habal.source" "$out/panuco-forward.source" "$out/castle-creek.source"

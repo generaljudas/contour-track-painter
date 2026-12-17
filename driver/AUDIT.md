@@ -1,6 +1,6 @@
 # Stage recipe audit
 
-**Public beta, edition 5, Steam build 26756580.** Each stage carries its own approved loading photograph alongside the source geometry and placement instructions. The earlier binary difference encoder and literal decoder are gone. The user confirmed distribution of the two existing images with their respective stages and supplied the third image for Castle Creek. This records the intended use of the photographs. The separate game-processing and distribution questions remain open.
+**Public beta, edition 6, Steam build 26756580.** Each stage carries its own approved loading photograph alongside the source geometry and placement instructions. The earlier binary difference encoder and literal decoder are gone. The user confirmed distribution of the two existing images with their respective stages and supplied the third image for Castle Creek. This records the intended use of the photographs. The separate game-processing and distribution questions remain open.
 
 ## Why the old trials were unsafe to share
 
@@ -35,6 +35,14 @@ The two original showcase recipes reconstituted their complete approved drafts, 
 
 All three edition 4 executables passed the embedded file check. The loading table preserved each earlier reference as the stages were added. The visible 1920 × 1080 pixels matched all three approved frames. Independent in-game presentation remains unverified.
 
+## Edition 6 stage details
+
+The updated El Habal source keeps the road and photo. It includes the six revised finish placements. The last camera and timing move with the new layout. Pánuco and Castle Creek reuse their approved edition 5 recipes byte for byte. All three use the Windows 0.3.0 runtime with the world 5 and dressing 10 changes listed in [package_trial.py](package_trial.py). The installer verifies six fresh file digests per stage and assigns paint priority 87. The stage IDs stay the same for updates. Installer filenames start with Contour so the running setup application does not match the ACR process check.
+
+All three EXEs passed the embedded resource check while the game-running guard remained active. Each extracted installer reconstructed its six files independently from Steam build 26756580. All 18 digests matched. The photo checks verified all three frames and the separate menu entries. El Habal had 1,266 standing spectators, eight runners and 12 distance boards. Pánuco had 2,398, 14 and 24. Castle Creek had 1,378, four and 12.
+
+Confirm guide visibility, the full escape animation, contact penalties and stopped resets, braking room on El Habal and performance in offline Free Practice. See the [driving checklist](../docs/beta.md#driving-acceptance).
+
 ## December public beta
 
 Edition 5 retains the three reviewed source archives, loading photographs, local build digests and menu identities. It gives the distributed stage overlays a new priority (86) and the installers public names. Run the executables with `--verify` to check the embedded resources. All three passed. The three packaged runtimes rebuilt all 18 expected files independently against the supported Steam installation in isolated workspaces. The photo and menu check passed for one, two and three stages. These checks establish the contents of the builds. Driving, presentation and hardware performance still require separate testing.
@@ -60,5 +68,5 @@ The Castle Creek kit also rebuilt all six files from its own extracted runtime i
 ## Release questions
 
 - **Game permission.** [ACR's EULA](https://store.steampowered.com//eula/3917090_eula_0) sections 5 and 6 address artwork, modification, adaptation and extraction, including exceptions. The [published modding guidance](https://assettocorsa.gg/assetto-corsa-rally-ea-06-out-now/) describes liveries. We have not established authorization for this stage workflow. The absence of extracted assets in a recipe does not establish permission to modify the local game. This independent beta carries no publisher approval. A review of the local processing workflow remains open.
-- **Sources and notices.** The [stage release](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12) includes the three road databases, the North Wales hillside data, [Welsh survey and map credits](../app/sample-data/showcases/README.md), USGS 3DEP and BRouter credits, the shipped kit sources and matching decoder source. Preserve the [OpenStreetMap terms](https://www.openstreetmap.org/copyright) and [runtime notices](../docs/licensing.md). Stage photos carry no separate license for independent reuse.
+- **Sources and notices.** The [stage release](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.1) includes the three road databases, the North Wales hillside data, [Welsh survey and map credits](../app/sample-data/showcases/README.md), USGS 3DEP and BRouter credits, the shipped kit sources and matching decoder source. Preserve the [OpenStreetMap terms](https://www.openstreetmap.org/copyright) and [runtime notices](../docs/licensing.md). Stage photos carry no separate license for independent reuse.
 - **Acceptance.** The Windows beta is unsigned. Independently test setup, Installed apps, updates, recovery and removal on another PC, then load and drive each stage in offline Free Practice, including timing, pacenotes, replays and performance. No live install or driving acceptance is implied by the comparisons.
