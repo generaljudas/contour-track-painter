@@ -41,7 +41,7 @@ Validate clean-PC setup, upgrades, installation, removal and recovery, frame tim
 
 Expand environment presets, supported assets and performance controls through measured tests. Develop dedicated road physics and appearance for pavement, and improve forest terrain, edge transitions and vegetation before offering those styles. The editor and [Quick Drive](https://github.com/generaljudas/acr-quick-drive) already exchange verified track registrations through versioned catalog and stage-management contracts.
 
-The supported driving workflow uses offline Free Practice. Multiplayer events, reproducible event manifests and result validation are later work. Standalone playable stage downloads still need an installer trial and distribution review. [Playable-stage research](https://github.com/generaljudas/contour-track-painter/pull/11)
+The supported driving workflow uses offline Free Practice. Multiplayer events, reproducible event manifests and result validation are later work. The [community stage beta](../driver/README.md) covers three single-stage Windows downloads. Signing, independent PC testing, driving acceptance and the [remaining distribution questions](../driver/AUDIT.md) are open. [Playable-stage research](https://github.com/generaljudas/contour-track-painter/pull/11)
 
 ## Nature painting chapter
 

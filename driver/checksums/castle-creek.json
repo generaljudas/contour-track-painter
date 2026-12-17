@@ -1,0 +1,44 @@
+{
+  "revision": "529fc801d474ac5d32a65aa3e0e9d63c1df250a08a4783be60f3421569289087",
+  "project_sha256": "6080cc85c1b514828d8d0c88f3b7d9cd3d7fa0428b2ac5acbdff5074cf30dc5a",
+  "photo_sha256": "1944d824969693316512485f44e33fdfc39ac6c174e460d15dd86804cd910522",
+  "texture_sha256": "2092dee86c8aa2d9bc855c8ec58afb7d280f09cb61415b8cf8c5f412eed888f1",
+  "timing_gates_m": [
+    40,
+    2160.2939355250182,
+    4280.5878710500365,
+    6400.881806575055
+  ],
+  "files": {
+    "pakchunk99-ContourLidarWorldb757e67b50c8f8dd0cc1_9_P.pak": {
+      "bytes": 347,
+      "sha256": "75e7144577253917f6da7312ef5e585b12fb728226a22b0938323751a6b555cd",
+      "role": "world"
+    },
+    "pakchunk99-ContourLidarWorldb757e67b50c8f8dd0cc1_9_P.utoc": {
+      "bytes": 71900,
+      "sha256": "6ac5426db6d2215550cecd68d97cce9119217260f18105055d5c79124417b542",
+      "role": "world"
+    },
+    "pakchunk99-ContourLidarWorldb757e67b50c8f8dd0cc1_9_P.ucas": {
+      "bytes": 296889376,
+      "sha256": "1713592e327d99d23de1189ef1acc564ced224815f9a5ebf09007a016b7b24bb",
+      "role": "world"
+    },
+    "pakchunk99-ContourPaintLidarb757e67b50c8_82_P.pak": {
+      "bytes": 347,
+      "sha256": "75e7144577253917f6da7312ef5e585b12fb728226a22b0938323751a6b555cd",
+      "role": "paint"
+    },
+    "pakchunk99-ContourPaintLidarb757e67b50c8_82_P.utoc": {
+      "bytes": 1614013,
+      "sha256": "7156ce85cc3df9fa97032b77c7a61ec73dd6f0d49ff2965d0370e8277f41fe4b",
+      "role": "paint"
+    },
+    "pakchunk99-ContourPaintLidarb757e67b50c8_82_P.ucas": {
+      "bytes": 1777929248,
+      "sha256": "53310f8be21b18d033dd172b43fde6ae72dde8cfac064aedeabf81bfbed36297",
+      "role": "paint"
+    }
+  }
+}

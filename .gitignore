@@ -10,6 +10,8 @@ app/native-tools/
 *.exe
 *.dll
 *.zip
+*.recipe
+*.source
 *.whl
 *.wasm
 *.pak

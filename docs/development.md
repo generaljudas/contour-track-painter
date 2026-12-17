@@ -7,6 +7,7 @@ Use the public repository's `main` as your base. [Contribution workflow](../CONT
 | Start here | What to use |
 | --- | --- |
 | Find the code and understand how projects are stored | [Architecture and workspaces](architecture.md) |
+| Build and test the Windows stage installers | [Community stage installers](../driver/README.md) |
 | Exercise a change from scripts or a development worker | [Automation API](../app/AUTOMATION.md) |
 | Understand geometry, build reuse and recovery | [Stage generation decisions](integration.md) |
 | Review evidence and what remains to test | [Beta guide](beta.md) and [roadmap](roadmap.md) |

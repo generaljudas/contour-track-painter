@@ -388,7 +388,13 @@ def _verify_private_packages(row, mods):
                 raise ValueError('A stage container contains shared or unrelated packages: ' + name)
 
 
-def prepare(stage):
+def _last_owned_set(mods, owner, outgoing):
+    """Only the standalone driver's own, complete last install may return to stock."""
+    return (set(p.name for p in mods.iterdir()) == set(outgoing) and
+            owner.get('files') == {name: item['sha256'] for name, item in outgoing.items()})
+
+
+def prepare(stage, *, return_to_stock=False):
     game_closed()
     from stage_management_menu import remove_stage
     if not KEY.fullmatch(stage):
@@ -442,13 +448,23 @@ def prepare(stage):
         if space.free - needed < max(space.total // 10, 16 * 1024**2):
             raise ValueError('The Contour workspace needs more free space for a recovery copy.')
         try:
-            menu = remove_stage(game, row['level'], directory / 'incoming', stem)
+            last = (return_to_stock and retired and retired == snapshot and
+                    _last_owned_set(mods, owner, outgoing))
+            if last:
+                # Still validate the original links and row removal. No replacement
+                # overlay is needed when all installed data came from this driver.
+                from tempfile import TemporaryDirectory
+                with TemporaryDirectory(dir=directory) as tmp:
+                    menu = remove_stage(game, row['level'], Path(tmp) / 'incoming', stem)
+                menu.update(files=[], variant_worlds={})
+            else:
+                menu = remove_stage(game, row['level'], directory / 'incoming', stem)
             incoming = {name: dict(bytes=(directory / 'incoming' / name).stat().st_size,
                                    sha256=digest(directory / 'incoming' / name)) for name in menu['files']}
             metadata = _ownership_changes(data, mods, owner_path, owner, row['files'], retired, incoming)
             provider = stem + '.utoc'
             metadata += _catalog_changes(game.build, row['level'], retired, provider,
-                                         incoming[provider]['sha256'], menu['variant_worlds'])
+                                         None if last else incoming[provider]['sha256'], menu['variant_worlds'])
             installation = Path(row['source']) / 'installation.json'
             if installation.is_file():
                 regular(installation)
@@ -467,6 +483,8 @@ def prepare(stage):
                         menu_snapshot=snapshot, row_audit=menu['row_audit'], metadata=metadata,
                         preserves_projects=True, bytes_removed=sum(r['bytes'] for r in outgoing.values()),
                         created_at=time.time())
+            if last:
+                plan['return_to_stock'] = True
             identity = hashlib.sha256(packed(plan)).hexdigest()[:24]
             plan['id'] = identity
             atomic(directory / 'plan.json', packed(plan))
@@ -497,7 +515,12 @@ def _plan(identity):
         raise ValueError('Unsupported stage-removal plan.')
     if not KEY.fullmatch(plan.get('stage', '')) or plan.get('level') != 'ContourLidar' + plan['stage'][6:]:
         raise ValueError('Unsupported stage identity.')
-    complete(plan['remove']); complete(plan['install'])
+    complete(plan['remove'])
+    if plan.get('return_to_stock') is True:
+        if plan['install'] or not plan.get('retired_menus') or set(plan['retired_menus']) != set(plan['menu_snapshot']):
+            raise ValueError('The final removal plan must retire the entire managed menu.')
+    else:
+        complete(plan['install'])
     retired = set(plan.get('retired_menus', []))
     if retired:
         complete(retired)
@@ -703,6 +726,10 @@ def apply(identity, approval):
             raise ValueError('The installed stage menu changed. Review a new removal plan.')
         if set(_superseded_menus(mods, snapshot)) != set(plan['retired_menus']):
             raise ValueError('The removals do not match the verified Contour menus.')
+        if plan.get('return_to_stock'):
+            owner = read(regular(Path(plan['workspace']) / 'engine-state/installed.json'))
+            if not _last_owned_set(mods, owner, plan['remove']):
+                raise ValueError('The last installed set changed. Review the removal again.')
         _check_metadata(plan['metadata'])
         for name, record in plan['remove'].items():
             require(mods / name, record)

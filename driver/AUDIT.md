@@ -1,0 +1,64 @@
+# Stage recipe audit
+
+**Public beta, edition 5, Steam build 26756580.** Each stage carries its own approved loading photograph alongside the source geometry and placement instructions. The earlier binary difference encoder and literal decoder are gone. The user confirmed distribution of the two existing images with their respective stages and supplied the third image for Castle Creek. This records the intended use of the photographs. The separate game-processing and distribution questions remain open.
+
+## Why the old trials were unsafe to share
+
+[inspect_literals.py](inspect_literals.py) counts the old copy instructions and literal ranges against each package in the approved build. It accounts for every output byte, including the container index, padding and header. Each column below counts uncompressed bytes stored as literals. Those bytes mix original stage work and data from game templates. They cannot be treated as a measure of copyrighted content.
+
+| Literal region | El Habal | Pánuco Forward | Castle Creek |
+| --- | ---: | ---: | ---: |
+| Scenery groups | 299,982,872 | 435,936,728 | 239,671,269 |
+| World, physics, notes and cells | 86,411,725 | 111,064,199 | 87,583,909 |
+| Map, road overlay and replay | 46,764,858 | 75,088,157 | 48,743,418 |
+| Event dressing and course | 2,895,555 | 6,215,723 | 2,971,449 |
+| Ground artwork | 655,018 | 655,018 | 655,018 |
+| Loading image | 66,355,737 | 66,355,737 | 0 |
+| Container structures and padding | 3,210,604 | 2,479,334 | 2,584,343 |
+| **Total** | **506,276,369** | **697,794,896** | **382,209,406** |
+
+Matching more byte ranges would still leave unclassified data. Keep all prior trial downloads, deltas and reconstructed files private. The inspection tool reads old trials only. It is excluded from the Windows kit.
+
+## What crosses the distribution boundary
+
+1. [export_source.py](export_source.py) checks exact SHA-256 hashes of a survey road document, its saved painting and the corresponding loading image. The three archives were written with the game and engine paths unavailable. The exporter never opens a cooked container or reads its contents into a patch.
+2. Each ZIP has exactly three entries. `road.json` describes the surveyed route, widths, generated terrain and driving geometry, and applicable timing or height data. `painting.json` carries ordered placement IDs, asset references, XY coordinates, scale, angle, radius, environment and event choices, and eight pace-note edits on Pánuco. The geometry is the custom road and terrain. `loading.png` is the only image. It holds the validated 1920 × 1080 RGB frame from the original El Habal or Pánuco project or the owner-supplied Castle Creek screenshot. The painting document omits the redundant base64 version. No extracted object models, texture packages, audio, menu tables, executables or binary patch stream are included in the recipe.
+3. [source_recipe.py](source_recipe.py) pins the entire archive, including ZIP metadata and trailing bytes. The ZIP entries are bounded and read by name. The reviewed pairs and archive hashes are part of the application code. A renamed arbitrary ZIP, modified member, hidden extra field or old delta cannot select a new edition.
+4. [package_trial.py](package_trial.py) includes the verified Windows runtime, notices, source code, one output checksum table and the showcase catalog. El Habal additionally needs its layout. Pánuco needs its approved Forward layout and derived hillside heights. Castle Creek needs neither. Inspection of the compressed layout documents found numeric placements, camera plans, event settings, identifiers and template references. The runtime excludes the general photo collection. Each installer embeds only the PNG for its own stage through the recipe. The sole `.pak` is the 347-byte zero-entry mount stub from the [pinned open-source writer](https://github.com/vale981/acr-remixer/tree/36bb09ed3487b1b52a5954679dfe27072a34e3c9). The kit also contains software for reading and writing the supported formats. File names and reference IDs still identify game content.
+5. The driver's machine supplies the actual game packages. A separate process builds the world, fits props to terrain, reads native templates and creates the scenery, ground, event and replay packages. It checks a fixed internal build priority against six output digests, then assigns the edition's installation priority. The worker verifies imports and generates a separate menu against the other installed stages. Generated game files, backups and the menu stay local.
+
+## Photograph verification
+
+[verify_photos.py](verify_photos.py) builds the local texture from each approved PNG and the supported stock template. It compares the visible pixels with the input, verifies the resulting package digest, then builds an isolated menu and checks that each stage points to its own image after every addition. The installer also checks the project, photo and texture digests before applying a plan.
+
+The two original showcase recipes reconstituted their complete approved drafts, including both photographs. Their generated loading textures matched the original packages byte for byte. Castle Creek gained the supplied Subaru image. Its fresh rebuild matched all 12,454 packages from the original snapshot with exactly one addition, the new loading image. The source PNG and private project remain unchanged.
+
+All three edition 4 executables passed the embedded file check. The loading table preserved each earlier reference as the stages were added. The visible 1920 × 1080 pixels matched all three approved frames. Independent in-game presentation remains unverified.
+
+## December public beta
+
+Edition 5 retains the three reviewed source archives, loading photographs, local build digests and menu identities. It gives the distributed stage overlays a new priority (86) and the installers public names. Run the executables with `--verify` to check the embedded resources. All three passed. The three packaged runtimes rebuilt all 18 expected files independently against the supported Steam installation in isolated workspaces. The photo and menu check passed for one, two and three stages. These checks establish the contents of the builds. Driving, presentation and hardware performance still require separate testing.
+
+## Reconstruction evidence from edition 3
+
+The previous photo-free experiment isolated the game-package data from the original stage instructions. Its results below describe that earlier edition. The current [checksums](checksums) include the photos.
+
+[compare_source.py](compare_source.py) checks the frozen original's per-package digest inventory and hashes the six files on disk after a fresh rebuild. It requires the same identity, revision, writer versions, placement and cell counts, and timing gates. Each original and rebuilt world contained 167 named packages. All counts include the world and painting together. The mutable local menu is checked separately.
+
+| Stage | Authored placements | Asset references, distinct | Matched named packages | Intentional exclusions |
+| --- | ---: | ---: | ---: | --- |
+| El Habal | 698,386 | 47 | 15,566 | One loading photo |
+| Pánuco Forward | 1,338,083 | 38 | 11,847 | One loading photo |
+| Castle Creek | 574,482 | 31 | 12,454 | None |
+
+Castle Creek matched all six original file hashes. On the other stages only the painting index and data container changed, as expected when the image package was removed. Each file set matched its six corresponding checksums at the time. All three EXEs passed `--verify`. See [reproduction steps and measured times](README.md).
+
+### Edition 3 Windows checks
+
+The Castle Creek kit also rebuilt all six files from its own extracted runtime in a separate workspace. The isolated three-stage menu and ownership test reused the fresh, fully rebuilt local files at the child-process boundary. It rechecked file hashes, applied reviewed plans to a disposable Steam fixture, verified all three Forward links and no custom loading images, and repaired one deliberately removed private file. The menu grew from 60 to 63 entries. The fixture simulated a closed game and used a temporary HKCU test key outside Installed apps. It did not repeat the complete multi-minute cook on every repair. Upgrade and interrupted-update results from the earlier binary trial do not establish that the new source edition can upgrade on a driver's machine.
+
+## Release questions
+
+- **Game permission.** [ACR's EULA](https://store.steampowered.com//eula/3917090_eula_0) sections 5 and 6 address artwork, modification, adaptation and extraction, including exceptions. The [published modding guidance](https://assettocorsa.gg/assetto-corsa-rally-ea-06-out-now/) describes liveries. We have not established authorization for this stage workflow. The absence of extracted assets in a recipe does not establish permission to modify the local game. This independent beta carries no publisher approval. A review of the local processing workflow remains open.
+- **Sources and notices.** The [stage release](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12) includes the three road databases, the North Wales hillside data, [Welsh survey and map credits](../app/sample-data/showcases/README.md), USGS 3DEP and BRouter credits, the shipped kit sources and matching decoder source. Preserve the [OpenStreetMap terms](https://www.openstreetmap.org/copyright) and [runtime notices](../docs/licensing.md). Stage photos carry no separate license for independent reuse.
+- **Acceptance.** The Windows beta is unsigned. Independently test setup, Installed apps, updates, recovery and removal on another PC, then load and drive each stage in offline Free Practice, including timing, pacenotes, replays and performance. No live install or driving acceptance is implied by the comparisons.

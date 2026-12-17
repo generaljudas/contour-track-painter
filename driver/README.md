@@ -1,0 +1,54 @@
+# ACR community stages · Windows public beta
+
+**[Choose a stage and download its installer](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12)
+
+Each edition 5 download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
+
+Use the public edition 5 installers only. Earlier trials, binary differences, cooked game files and recovery copies must stay private. See the [recipe audit and limitations](AUDIT.md), [notice](NOTICE.md) and [component terms](../docs/licensing.md).
+
+| Stage | Forward | Recipe | Windows EXE | Six local files |
+| --- | ---: | ---: | ---: | ---: |
+| El Habal – La Noria | 6.00 km | 39.5 MB | 146.4 MB | 2.47 GB |
+| Pánuco – Copala | 13.35 km | 73.1 MB | 180.4 MB | 2.21 GB |
+| Castle Creek, Arizona | 6.36 km | 32.9 MB | 139.7 MB | 2.08 GB |
+
+Sizes are decimal. Allow several minutes for local reconstruction. The three parallel builds on one lab PC took about six to nine minutes each. Verification, copying, menu work, caching and backups take additional time and space.
+
+## Driver experience
+
+Close ACR and open the named stage download. Select **Review installation**. The program locates Steam, checks for conflicts, builds from local game files in a private workspace and verifies the exact output. Expand the summary to review the files. Only **Install stage** applies the approved plan. **Open ACR** starts the game through Steam. Use offline Free Practice and look under Wales. The tool cannot enforce offline use or protect against leaderboard submissions.
+
+Open the same download to **Verify and repair** or **Uninstall**. A newer edition offers **Update stage**. An older download cannot downgrade an installed stage. Windows **Settings → Apps → Installed apps** lists each stage under **ACR Stage** and runs its saved maintenance tool even after the original download is deleted. Interrupted operations may require **Recover**. Removing the final managed stage can restore the stock menu when the entire inventory matches. Other removals rebuild the shared menu for the surviving stages. The editor and Quick Drive keep their existing removal defaults.
+
+## Storage and ownership
+
+- [Setup.cs](Setup.cs) verifies the kit, maintenance executable and recipe against compiled digests. These community builds are unsigned. Windows may show an unknown publisher warning. A checksum alone cannot identify the publisher. Do not disable Windows protections.
+- [worker.py](worker.py) checks files and package dependencies, writes a menu for the local installation and updates the optional Quick Drive catalog. An ambiguous Steam library, unknown mod, redirected folder or editor-owned stage blocks installation. Missing private files can be rebuilt. Changed files are left untouched.
+- Driver state, recovery copies and per-stage maintenance kits need additional space under `%LOCALAPPDATA%\ContourDrivers`. [maintenance.py](maintenance.py) uses the current user's Windows uninstall registry. The planner reserves 10% free space on affected volumes. A missing-file repair builds the entire stage in temporary storage, then restores just the missing files. There is no automatic pruning of recovery copies. A running maintenance stub may remain until Windows releases it.
+
+## Maintainer workflow
+
+Use the public checkout and the verified [Windows beta.6](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.6) extraction. Use private output folders outside Git and a disposable profile. Each source pair consists of the track's `road.json` and the frozen `project.trackpaint.json`. The exporter uses the approved saved photographs for El Habal and Pánuco. Supply the separate Castle Creek PNG as `$castlePhoto`. The exporter and packager need no access to the game. Each recipe includes exactly one checked 1920 × 1080 PNG. The packager verifies the base manifest and uses the Windows x64 .NET Framework compiler. Each stage gets a separate kit and output directory.
+
+```powershell
+$python = Join-Path $base 'runtime/python/python.exe'
+& $python -I -B driver/export_source.py el-habal $habalRoad $habalDraft "$out/el-habal.source"
+& $python -I -B driver/export_source.py panuco-forward $panucoRoad $panucoDraft "$out/panuco-forward.source"
+& $python -I -B driver/export_source.py castle-creek $castleRoad $castleDraft "$out/castle-creek.source" --photo $castlePhoto
+& $python -I -B driver/package_trial.py $base "$out/installers" "$out/el-habal.source" "$out/panuco-forward.source" "$out/castle-creek.source"
+```
+
+Use `--verify` on each EXE to unpack and check embedded resources without starting the install worker. To reproduce the package comparison, extract the corresponding `kit.zip` to an empty directory. Use its Python, set `LOCALAPPDATA` to a disposable profile and `CONTOUR_GAME_ROOT` to the supported read-only game source. Give the comparison tool the archive, original approved build directory, new private rebuild directory and new report path.
+
+```powershell
+& "$kit/runtime/python/python.exe" -I -B driver/verify_photos.py "$out/el-habal.source" "$out/panuco-forward.source" "$out/castle-creek.source"
+& "$kit/runtime/python/python.exe" -I -B driver/compare_source.py "$out/el-habal.source" $habalBuild "$out/check-habal" "$out/habal.json" --cook
+```
+
+The photo check verifies every visible pixel against its recipe and all three menu entries in a temporary directory. Compare the rebuild JSON with the matching [checksums](checksums) as parsed objects. These files contain only hashes, sizes, identifiers, timing and roles. Any new edition requires a fresh provenance review, input and output pins, a new version and a separate install trial. Keep installer archives, generated game files, private output and Windows binaries outside the repository. The public page in [docs](../docs/index.html) uses the three approved frames and route outlines derived from the road data. Publish its companion materials with the versioned stage release, keeping the latest Contour editor release separate.
+
+## Tests
+
+Run `python -I -B driver/test_driver.py` for the driver unit tests and `python -I -B build/OfflineChecks.py` with the [development dependencies](../docs/development.md) for the offline suites.
+
+[smoke.py](smoke.py) is for a fresh, isolated Steam fixture only. Run with an extracted kit’s Python in isolated mode and give the fixture root as its argument. Provide an empty `profile/ContourDrivers`, a disposable `steam/steamapps/appmanifest_3917090.acf` for `ACR Fixture`, and local stock indexes and all required data under `steam/steamapps/common/ACR Fixture/acr/Content/Paks`. No executable or prior mods belong there. Each `kits/<slug>/` must contain its extracted runtime, original `kit.zip`, `Maintain.exe` and matching `stage.recipe`. The fixture simulates a closed game and uses a temporary HKCU key outside Installed apps. Never use a live game or profile for this test. See [the audit](AUDIT.md) for the specific checks and limits of the latest run.

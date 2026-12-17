@@ -70,6 +70,7 @@ def main():
         editor_tests()
         if args.ui_only:
             return
+        subprocess.run([sys.executable, '-I', '-B', str(APP.parent/'driver/test_driver.py')], check=True)
         sys.path.insert(0, str(APP))
         import project  # Configure the bundled engine before loading the tests.
         if project.LAB != APP / 'engine':

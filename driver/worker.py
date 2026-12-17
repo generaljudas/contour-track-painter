@@ -1,0 +1,401 @@
+"""One-stage transaction coordinator. No downloaded scripts, editor or live overrides."""
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import uuid
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import recipe
+import source_recipe
+from recipe import require
+from maintenance import InstalledApps
+
+
+def fingerprint(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def check_space(items):
+    by_drive = {}
+    for path, size in items:
+        volume = path.resolve().anchor
+        by_drive[volume] = by_drive.get(volume, 0)+size
+    for volume, size in by_drive.items():
+        usage = shutil.disk_usage(volume)
+        deficit = size + usage.total//10 + 256*1024**2 - usage.free
+        if deficit > 0:
+            raise ValueError(f'Free at least {deficit/1e9+.05:.1f} GB on {volume} and retry. '
+                             'This keeps 10% free for the game and recovery.')
+
+
+def game_root():
+    from bootstrap import discover, game_info
+    choices = set(Path(p).resolve() for p in discover() if Path(p).is_dir())
+    require(choices, 'ACR was not found. Install it in Steam or reconnect the game drive.')
+    require(len(choices) == 1, 'Multiple ACR copies found. Leave one Steam library connected and retry.')
+    return Path(game_info(choices.pop())['game'])
+
+
+def inventory(game, folder, row):
+    from stagegen.extract.iostore import Container
+    from stagegen.build import container_header
+    from stagegen.build.iostore_write import container_header_chunk_id
+    stock = {int.from_bytes(c.chunk_ids[i][:8], 'little')
+             for path, (c, i) in game.index.items() if path.endswith(('.uasset', '.umap'))}
+    roles = {Path(n).stem: v['role'] for n, v in row['files'].items()}
+    chunks, private, imports = {}, set(), set()
+    base = 'acr/Content/Levels/'+row['level']
+    assets = 'acr/Content/Stagegen/'+row['level']+'/'
+    for stem in roles:
+        container = Container(str(folder/(stem+'.utoc')))
+        require(all(x.startswith((base+'/', assets)) or x in (base+'.umap', base+'.ubulk')
+                    for x in container.files), 'The stage contains unexpected game paths.')
+        header = container_header.parse(container.read_entry(
+            container.chunk_index[container_header_chunk_id(container.container_id)]))
+        private.update(header.entries)
+        imports.update(i for e in header.entries.values() for i in e.imports)
+        chunks[stem] = {x:recipe.digest(container.read(x)) for x in container.files}
+    require(not (private & stock) and not (imports-private-stock),
+            'Missing or conflicting game packages. Verify the game in Steam.')
+    return roles, chunks
+
+
+def make_plan(game, mods, folder, row):
+    import new_stage_install as install
+    import stage_management as sm
+    import new_stage_menu
+    import loading_screens
+    roles, chunks = inventory(game, folder, row)
+    num = max([80]+[int(p.stem.split('_')[-2]) for p in mods.glob('*_P.utoc')])+1
+    stem = f"pakchunk99-ContourMenuLidar{row['stage'][6:]}_{num}_P"
+    loading = loading_screens.menu_patch(game, row['level'], photo=row['photo'], clear=True)
+    menu = new_stage_menu.build_menu(game, None, folder, stem, row['level'], row['title'],
+                                     row['timing_gates_m'], loading=loading, reverse=False)
+    chunks[stem], roles[stem] = menu['chunks'], 'menu'
+    hashes = {n:f['sha256'] for n, f in row['files'].items()}
+    hashes.update({n:sm.digest(folder/n) for n in menu['files']})
+    audit = dict(row, new_stage=True, container_roles=roles, container_chunks=chunks,
+                 files=list(hashes), file_hashes=hashes, providers=menu['providers'],
+                 menu_tables_changed=menu['menu_tables_changed'], menu_row_audit=menu['row_audit'])
+    sm.atomic(folder/'audit.json', sm.packed(audit))
+    sm.atomic(folder/'project.trackpaint.json', sm.packed(dict(stage=row['stage'], added=[])))
+    return install.prepare(folder)
+
+
+class Driver:
+    def __init__(self, kit, home, root, apps, progress):
+        self.kit, self.home, self.apps, self.progress = kit, home, apps, progress
+        require(home == home.resolve() and kit == kit.resolve(), 'A driver folder is redirected.')
+        self.path = kit/'stage.recipe'
+        self.row = source_recipe.inspect(self.path)
+        self.stage = self.row['stage']
+        import project
+        import stage_management as sm
+        import new_stage_install as install
+        self.sm, self.install = sm, install
+        self.game, self.mods = sm.game_context()
+        require(self.game.paks == root/'acr/Content/Paks' and self.mods.resolve() == self.mods
+                and self.game.build == recipe.BUILD and install.RECEIPT.parent.parent == home,
+                'The game or stage folder is redirected. No changes made.')
+        self.journal = home/'pending.json'
+        self.components = {name:sm.digest(sm.regular(kit/name))
+                           for name in ('stage.recipe', 'kit.zip', 'Maintain.exe')}
+        self.record = dict(stage=self.stage, title=self.row['title'], version=self.row['version'],
+                           bundle=fingerprint(self.components), components=self.components,
+                           bytes=sum(x['bytes'] for x in self.row['files'].values()))
+        self.folder = None
+        self.review = None
+
+    def current(self):
+        row = self.sm.registry()['stages'].get(self.stage)
+        if not row or row['state'] == 'uninstalled':
+            return None
+        require(row['state'] == 'installed' and Path(row['workspace']) == self.home and
+                Path(row['destination']) == self.mods and
+                Path(row['source']).resolve().parent == self.home/'builds',
+                'This stage belongs to another installation. Manage it with its original tool.')
+        saved = self.sm.read(self.sm.regular(Path(row['source'])/'driver.json'))
+        require(saved['stage'] == self.stage, 'Stage ownership changed.')
+        return saved
+
+    def check_mods(self, allow_missing=False, check_files=False):
+        receipt = self.install.RECEIPT
+        owned = self.sm.read(self.sm.regular(receipt))['files'] if receipt.exists() else {}
+        for path in self.game.paks.iterdir():
+            if path == self.mods:
+                continue
+            if path.is_dir() or (path.suffix.lower() in self.sm.EXTENSIONS and not re.fullmatch(
+                    r'(?:global|pakchunk\d+(?:optional)?-Windows)\.(?:pak|ucas|utoc)', path.name)):
+                raise ValueError('Unrecognized game overlay. Nothing was changed. '+path.name)
+        if self.mods.exists():
+            for path in self.mods.iterdir():
+                if path.is_dir() or (path.suffix.lower() in self.sm.EXTENSIONS and path.name not in owned):
+                    raise ValueError('Another mod could conflict with this stage. Nothing was changed. '+path.name)
+        for name, sha in owned.items():
+            require(Path(name).name == name and (self.sm.MENU_FILE.fullmatch(name) or
+                    any(self.sm.private_file(key, name) for key, _, _ in recipe.STAGES.values())))
+            file = self.mods/name
+            if allow_missing and self.sm.private_file(self.stage, name) and not os.path.lexists(file):
+                continue
+            require(file.exists(), 'A stage file is missing. Open that stage’s download to repair it.')
+            if check_files:
+                require(self.sm.digest(self.sm.regular(file)) == sha,
+                        'A managed file changed outside this installer. It was left untouched. '+name)
+        return owned
+
+    def status(self):
+        if self.journal.exists():
+            pending = self.sm.read(self.journal)
+            require(pending['new']['stage'] == self.stage, 'Complete recovery for '+pending['new']['title']+' first.')
+            return ['recover']
+        require(not self.sm.pending(), 'Complete the interrupted stage removal before continuing.')
+        old = self.current()
+        self.check_mods(allow_missing=True)
+        entry = self.apps.existing(self.stage)
+        if not old:
+            require(entry is None, 'A previous Windows entry needs recovery.')
+            require(not self.install._catalog_path(self.stage).exists(), 'Another tool owns this stage listing.')
+            return ['install']
+        require(entry is None or entry == self.apps.command(old), 'The Windows uninstall command changed.')
+        if old['version'] < self.record['version']:
+            return ['update', 'uninstall']
+        if old['version'] == self.record['version']:
+            require(old['components']['stage.recipe'] == self.components['stage.recipe'],
+                    'A different release uses this version. Use the original installer.')
+            return ['repair', 'uninstall']
+        return ['uninstall']
+
+    def prepare(self, action):
+        require(action in self.status(), 'The stage changed. Open the installer again.')
+        self.sm.game_closed()
+        if action == 'recover':
+            log = self.sm.read(self.journal)
+            self.review = dict(action=action, id=fingerprint(log), files=[log['action']+' · '+log['id']])
+            return self.review
+        self.progress('Verifying the installed stages…')
+        owned = self.check_mods(action == 'repair', True)
+        old = self.current()
+        if action == 'uninstall':
+            plan = self.sm.prepare(self.stage, return_to_stock=True)
+            self.review = dict(action=action, id=plan['id'], files=changes(plan), old=old)
+            return self.review
+        files = self.row['files']
+        missing = None
+        if action == 'repair':
+            require({n:v['sha256'] for n, v in files.items()} ==
+                    {n:h for n,h in owned.items() if self.sm.private_file(self.stage,n)})
+            missing = [n for n in files if not (self.mods/n).exists()]
+        size = sum(files[n]['bytes'] for n in missing) if missing is not None else self.record['bytes']
+        backup = old['bytes'] if action == 'update' else 0
+        cache = sum((self.kit/name).stat().st_size for name in self.components)
+        # The local cook stages a full world cache alongside the six output files,
+        # even when only one damaged file will eventually be restored.
+        staging = 2*self.record['bytes'] if missing != [] else 0
+        check_space([(self.home, staging+backup+cache), (self.mods, size)])
+        self.progress('Assembling the stage from your game files…')
+        self.folder = self.home/'builds'/uuid.uuid4().hex
+        require(self.folder.resolve() == self.folder)
+        self.folder.mkdir(parents=True)
+        source_recipe.reconstruct(self.path, self.folder, self.game, self.row, self.progress, missing)
+        self.progress('Checking the stage and Free Practice menu…')
+        if action == 'repair':
+            self.review = dict(action=action, id=fingerprint([old, missing]), old=old,
+                               files=['Restore '+n for n in missing], missing=missing)
+        else:
+            plan = make_plan(self.game, self.mods, self.folder, self.row)
+            require(Path(plan['physical_destination']) == self.mods)
+            self.sm.atomic(self.folder/'driver.json', self.sm.packed(self.record))
+            self.review = dict(action=action, id=plan['plan_id'], old=old,
+                               files=changes(plan['actions']))
+        return self.review
+
+    def cleanup(self):
+        if self.folder is None or self.journal.exists():
+            return
+        # Only remove known generated stage files, never project files or user content.
+        if self.folder.parent != self.home/'builds' or self.folder.resolve() != self.folder:
+            return
+        for path in self.folder.iterdir():
+            if path.name in self.row['files'] or self.sm.MENU_FILE.fullmatch(path.name):
+                self.sm.regular(path).unlink()
+
+    def cancel(self):
+        if self.review and self.review['action'] == 'uninstall':
+            self.sm.discard(self.review['id'])
+        if self.review and self.review['action'] == 'update':
+            # Backups from an unapproved review are disposable verified copies.
+            file = self.folder/'install-plan.json'
+            plan, _, _, mods = self.install._approved(file, self.review['id'])
+            for name, record in plan['actions']['remove'].items():
+                self.sm.require(mods/name, record)
+                backup = self.folder/'backup'/name
+                self.sm.require(backup, record)
+                backup.unlink()
+        self.review = None
+        self.cleanup()
+
+    def repair(self, review):
+        with self.sm.management_lock():
+            self.sm.game_closed()
+            require(self.current() == review['old'])
+            self.check_mods(True, True)
+            for name in review['missing']:
+                require(not os.path.lexists(self.mods/name))
+                self.sm.copy_atomic(self.folder/name, self.mods/name, self.row['files'][name])
+            # Recreate a missing maintenance cache from the same immutable download.
+            if self.record == review['old']:
+                self.apps.cache(self.record, self.kit)
+            self.apps.register(review['old'])
+
+    def apply(self, approval):
+        review = self.review
+        require(review and approval == review['id'], 'The installation review changed.')
+        action = review['action']
+        self.sm.game_closed()
+        if action == 'recover':
+            return self.recover(approval)
+        require(self.current() == review['old'] and not self.journal.exists())
+        if action == 'repair':
+            self.repair(review)
+            self.cleanup()
+            return
+        self.check_mods(check_files=True)
+        self.progress('Applying the reviewed changes. Keep ACR closed…')
+        log = dict(action=action, id=approval, old=review['old'], new=self.record,
+                   source=self.folder.name if self.folder else None)
+        if action != 'uninstall':
+            self.apps.cache(self.record, self.kit)
+        self.sm.atomic(self.journal, self.sm.packed(log))
+        try:
+            if action == 'uninstall':
+                self.sm.apply(approval, approval)
+                self.apps.remove(review['old'])
+            else:
+                result = self.install.apply(self.folder/'install-plan.json', approval)
+                require('stage_management_error' not in result, 'Could not register the installed stage.')
+                require(self.current() == self.record)
+                self.apps.register(self.record)
+        except Exception:
+            self.recover(fingerprint(log))
+            raise
+        self.journal.unlink()
+        self.cleanup()
+        if action in ('update', 'uninstall'):
+            self.apps.clear_cache(review['old'])
+
+    def recover(self, approval):
+        """Return to the last reviewed state. Never infer ownership from a filename."""
+        sm = self.sm
+        log = sm.read(sm.regular(self.journal))
+        require(fingerprint(log) == approval and log['new']['stage'] == self.stage)
+        identity = log['id']
+        if log['action'] == 'uninstall':
+            directory, plan = sm._plan(identity)
+            require(plan['stage'] == self.stage)
+            file = directory/'journal.json'
+            if file.exists():
+                state = sm.read(file)['state']
+                if state == 'applying':
+                    sm.recover(identity, identity)
+                elif state == 'complete':
+                    sm.restore(identity, identity)
+                else:
+                    require(state in ('rolled_back', 'restored'))
+        else:
+            require(re.fullmatch('[0-9a-f]{32}', log['source']))
+            folder = self.home/'builds'/log['source']
+            file = folder/'install-plan.json'
+            plan, _, _, mods = self.install._approved(file, identity)
+            require(mods == self.mods and plan['stage'] == self.stage)
+            receipt = self.install.RECEIPT
+            pending = receipt.with_name('menu-swap-pending.json')
+            with sm.management_lock():
+                sm.game_closed()
+                owner = sm.read(receipt)['files'] if receipt.exists() else {}
+                incoming, outgoing = plan['actions']['install'], plan['actions']['remove']
+                prior = {n:r['sha256'] for n,r in (outgoing | plan['retain']).items()}
+                final = {n:r['sha256'] for n,r in (incoming | plan['retain']).items()}
+                require(owner in (prior, final), 'Another installation has changed the game.')
+                if pending.exists():
+                    require(owner == prior and sm.read(pending)['files'] == final)
+                    for name, record in outgoing.items():
+                        if not os.path.lexists(mods/name):
+                            sm.copy_atomic(folder/'backup'/name, mods/name, record)
+                        sm.require(mods/name, record)
+                    for name, record in incoming.items():
+                        if os.path.lexists(mods/name):
+                            sm.require(mods/name, record)
+                            (mods/name).unlink()
+                    pending.unlink()
+            if owner == final:
+                # Restore needs a verified copy of both sides of the swap. Recreate
+                # a missing staged file only from the exact, still-owned game bytes.
+                for name, record in incoming.items():
+                    if not os.path.lexists(folder/name):
+                        sm.require(mods/name, record)
+                        sm.copy_atomic(mods/name, folder/name, record)
+                self.install.restore(file, identity)
+                self.folder = folder
+        if log['old']:
+            self.apps.register(log['old'])
+        else:
+            self.apps.remove(log['new'])
+        self.journal.unlink()
+        self.cleanup()
+
+
+def changes(actions):
+    return [op.title()+' '+name for op in ('remove', 'install') for name in sorted(actions[op])]
+
+
+def send(state, **data):
+    print(json.dumps(dict(state=state, **data)), flush=True)
+
+
+def main():
+    import application
+    home = Path(os.environ['LOCALAPPDATA'])/'ContourDrivers'
+    root = game_root()
+    os.environ['CONTOUR_DATA'] = str(home)
+    os.environ['CONTOUR_GAME_ROOT'] = str(root)
+    os.environ.pop('ACR_STAGE_LAB', None)
+    application.configure()
+    kit = Path(__file__).resolve().parent
+    driver = Driver(kit, home, root, InstalledApps(home), lambda text: send('progress', message=text))
+    send('ready', actions=driver.status(), title=driver.row['title'], version=driver.row['version'],
+         location=str(driver.mods), km=recipe.STAGES[driver.row['slug']][2], size=driver.record['bytes'])
+    command = sys.stdin.readline().strip()
+    if not command or command == 'cancel':
+        return
+    try:
+        review = driver.prepare(command)
+    except Exception:
+        driver.cleanup()
+        raise
+    send('review', action=command, id=review['id'], files=review['files'])
+    approval = sys.stdin.readline().strip()
+    if approval == 'cancel' or not approval:
+        driver.cancel()
+        return
+    # Independent UI processes must not interleave Windows registration and the native swap.
+    import msvcrt
+    with (home/'driver.lock').open('a+b') as lock:
+        lock.seek(0)
+        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        try:
+            driver.apply(approval)
+        finally:
+            driver.cleanup()
+    send('complete', action=command)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as error:
+        send('error', message=str(error) or type(error).__name__)
+        sys.exit(1)

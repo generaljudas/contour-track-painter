@@ -1,0 +1,108 @@
+* { box-sizing: border-box }
+:root {
+  --green: #123c31;
+  --ink: #132e26;
+  --muted: #495e55;
+  --gold: #ffc340;
+  --line: #d7ded6;
+  color: var(--ink);
+  background: #f5f6f0;
+  font: 16px/1.5 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+}
+body, h1, h2, figure, p, ol { margin: 0 }
+h1, h2, .brand { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; line-height: 1.1; letter-spacing: -.038em; font-weight: 750 }
+a { color: inherit; text-underline-offset: .2em }
+a:focus-visible, summary:focus-visible { outline: 3px solid #2587db; outline-offset: 4px }
+a:hover { text-decoration-thickness: 2px }
+.wrap { width: min(1160px, 92%); margin-inline: auto }
+header, .guide, footer { background: var(--green); color: white }
+.bar, .brand, nav, .platform, .stats, .get { display: flex; align-items: center }
+.bar { min-height: 68px; justify-content: space-between }
+.brand { gap: 10px; font-size: 26px; text-decoration: none }
+.brand svg { color: var(--gold) }
+nav { font-size: .95rem; gap: 30px; font-weight: 600 }
+nav a { text-decoration: none }
+nav a:hover { text-decoration: underline }
+.editor { border-left: 1px solid #ffffff52; padding-left: 30px }
+.intro { position: relative; margin: 36px 0 26px }
+.kicker, .number, .platform { font-size: .77rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase }
+.kicker { color: #376b55 }
+.kicker b { color: #ac7100; padding: 0 4px }
+h1 { font-size: clamp(2.35rem, 4vw, 3.55rem); letter-spacing: -.05em; margin: 5px 0 9px }
+.intro > p:last-of-type { font-size: 1.08rem; color: var(--muted) }
+.platform { position: absolute; right: 0; top: 0; color: var(--muted); gap: 10px; letter-spacing: .035em }
+.platform i { width: 4px; height: 4px; border-radius: 50%; background: #688e79 }
+.cards, ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px }
+article { display: flex; flex-direction: column; border-radius: 15px; background: white; box-shadow: 0 4px 16px #10281a0b, 0 0 0 1px #123c311a }
+figure { position: relative }
+.photo { width: 100%; height: auto; display: block; aspect-ratio: 16/9; object-fit: cover; border-radius: 15px 15px 0 0 }
+figure::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at right bottom, #06170fb8, transparent 57%) }
+.route { position: absolute; width: 36%; height: auto; bottom: 6%; right: 4%; filter: drop-shadow(0 1px 2px #0009); z-index: 1 }
+.number { position: absolute; top: 14px; left: 15px; background: #102e26eb; color: white; padding: 4px 9px; border-radius: 5px; font-variant-numeric: tabular-nums }
+.info { padding: 20px; display: flex; flex-direction: column; flex: 1 }
+h2 { font-size: 1.64rem }
+.info h2 { font-size: clamp(1.22rem,2.07vw,1.6rem) }
+.stats { gap: 10px; font-size: .86rem; font-weight: 650; color: #36614f; margin-top: 10px; line-height: 1.15 }
+.stats span { padding: 0 10px; border-inline: 1px solid #c4d1c6 }
+.desc { margin: 16px 0 22px; font-size: .98rem; color: var(--muted); flex: 1 }
+.get { gap: 9px; padding: 14px 16px; text-decoration: none; background: var(--gold); color: #15251b; font-weight: 700; border-radius: 8px }
+.get span { margin-left: auto; font-size: .83rem; font-weight: 600 }
+.get:hover { background: #ffcf68; box-shadow: 0 2px 6px #3924001f }
+.get:active { background: #ffae14 }
+.note { color: var(--muted); text-align: center; font-size: .91rem; margin: 20px 0 38px }
+.note a { color: var(--green); margin-left: 5px }
+.guide, .help { scroll-margin-top: 20px; padding: 34px 36px; border-radius: 15px }
+ol { margin-top: 24px; list-style: none; padding: 0; counter-reset: step; gap: 36px }
+li { counter-increment: step; color: #dbe7df; font-size: .95rem; line-height: 1.55; padding-left: 39px; position: relative }
+li::before { content: counter(step); display: grid; place-items: center; color: var(--gold); background: #285244; width: 28px; height: 28px; font-weight: 700; position: absolute; left: 0; top: 0; border-radius: 50% }
+li strong { display: block; font-size: 1.09rem; color: white; margin-bottom: 6px }
+em { font-style: normal; font-weight: 600; color: white }
+.help { display: grid; grid-template-columns: 1fr 2fr; column-gap: 30px; margin: 18px 0 }
+.help h2 { margin-top: 13px }
+details { border-bottom: 1px solid var(--line); scroll-margin-top: 20px }
+summary { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 15px 0; font-weight: 650; cursor: pointer; list-style: none }
+summary::-webkit-details-marker { display: none }
+summary::after { content: "+"; font-size: 1.4rem; line-height: 1; font-weight: 400 }
+details[open] summary::after { content: "−" }
+details p { color: var(--muted); padding: 0 25px 17px 0 }
+footer { padding: 32px 0; color: #dbe7df; font-size: .86rem }
+footer p + p { margin-top: 12px }
+footer strong { color: white }
+@media (max-width: 1130px) {
+  .cards { gap: 14px }
+  .info { padding: 16px }
+  .stats { font-size: .79rem; gap: 6px }
+  .stats span { padding: 0 6px }
+  .guide, .help { padding: 24px }
+  ol { gap: 18px }
+}
+@media (max-width: 930px) {
+  .wrap { max-width: 590px }
+  .platform { position: static; margin-top: 15px; flex-wrap: wrap; gap: 7px; font-size: .69rem }
+  .intro { margin: 26px 0 20px }
+  .cards, ol, .help { grid-template-columns: 1fr; gap: 24px }
+  .info h2 { font-size: 1.48rem }
+  .info { padding: 19px }
+  .stats { font-size: .85rem; gap: 10px }
+  .stats span { padding: 0 10px }
+  .desc { margin: 12px 0 18px }
+  .help { padding: 6px; gap: 12px }
+  .note { margin-bottom: 26px }
+  nav { gap: 16px; font-size: .9rem }
+  .editor { padding-left: 16px }
+}
+@media (max-width: 540px) {
+  .bar { min-height: 60px }
+  .brand { font-size: 21px; gap: 5px }
+  .brand svg { width: 32px }
+  .editor { display: none }
+  .intro > p:last-of-type { font-size: 1rem }
+  .kicker { font-size: .69rem }
+}
+@media (max-width: 380px) {
+  .info { padding: 14px }
+  .stats { font-size: .76rem; gap: 5px }
+  .stats span { padding: 0 5px }
+  .get { padding: 13px 10px; gap: 6px }
+  .platform { font-size: .63rem; gap: 4px }
+}
