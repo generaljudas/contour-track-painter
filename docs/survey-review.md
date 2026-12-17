@@ -2,7 +2,7 @@
 
 Choose a road you’d like to drive in Assetto Corsa Rally. Bring a LiDAR ground file, which is a map of the ground’s height, and either trace the road on that map or follow a GPX route. Then review the road, dress it with scenery and build a timed gravel stage in Contour.
 
-This workflow is available from **New Track → Import LiDAR** in Contour 0.3.0-beta.7. To try the editor before finding a survey, open an editable showcase or choose **Testing Area**. [Walkthrough for a first stage](getting-started.md)
+This workflow is available from **New Track → Import LiDAR** in Contour 0.3.0. To try the editor before finding a survey, open an editable showcase or choose **Testing Area**. [Walkthrough for a first stage](getting-started.md)
 
 Desert and Greece-style gravel are the tested styles. Pavement, forests and other environments are still rough or planned.
 
@@ -15,7 +15,7 @@ Desert and Greece-style gravel are the tested styles. Pavement, forests and othe
 
 ### Refine a bend
 
-Builds after beta.7 show a curved guide as you trace or edit a GPX route. Zoom in to see the driving width. The guide previews the shape before terrain fitting.
+Contour 0.3.0 shows a curved guide as you trace or edit a GPX route. Zoom in to see the driving width. The guide previews the shape before terrain fitting.
 
 - **Insert point** lets you click the curve between two points. The road stays exactly where it was until you drag the new point. The next ordinary click extends the route again.
 - **Drag radius** sets how far along the guide a move pulls nearby points. Start at 30 m. Reduce it to refine a tight bend or increase it to spread a change across more points. The two ends stay fixed unless you drag them directly.
@@ -24,7 +24,7 @@ Builds after beta.7 show a curved guide as you trace or edit a GPX route. Zoom i
 
 ### Check the direction of turns
 
-Contour rotates the road so the starting straight points right in Plan. A right turn on the survey should still be a right turn when you follow the arrows. Builds after beta.7 correct a reflection that swapped left and right on imported roads. Existing drafts keep their saved geometry and scenery. To correct an affected road, import the original survey again and save the new route separately. **Drive the other way** swaps the start and finish.
+Contour rotates the road so the starting straight points right in Plan. A right turn on the survey should still be a right turn when you follow the arrows. Version 0.3.0 corrects a reflection that swapped left and right on imported roads. Existing drafts keep their saved geometry and scenery. To correct an affected road, import the original survey again and save the new route separately. **Drive the other way** swaps the start and finish.
 
 Thanks to Mxwaxx for reporting the mirrored road and suggesting point insertion.
 

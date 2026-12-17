@@ -10,7 +10,7 @@ Use the public repository's `main` as your base. [Contribution workflow](../CONT
 | Build and test the Windows stage installers | [Community stage installers](../driver/README.md) |
 | Exercise a change from scripts or a development worker | [Automation API](../app/AUTOMATION.md) |
 | Understand geometry, build reuse and recovery | [Stage generation decisions](integration.md) |
-| Review evidence and what remains to test | [Beta guide](beta.md) and [roadmap](roadmap.md) |
+| Review evidence and what remains to test | [Showcase guide](beta.md) and [roadmap](roadmap.md) |
 
 ## Run from source and check a change
 
@@ -66,7 +66,7 @@ materials, in-game performance, collision or an installed custom route.
 
 ## Guided LiDAR import and road review
 
-Beta.7 exposes guided import in **New Track → Import LiDAR**. Saved starter drafts continue to open through **Drafts**. The prepared starter catalog and its automation endpoints remain available for offline and packaged fixtures. [Public releases](https://github.com/generaljudas/contour-track-painter/releases)
+Contour 0.3.0 offers guided import in **New Track → Import LiDAR**. Saved starter drafts continue to open through **Drafts**. The prepared starter catalog and its automation endpoints remain available for offline and packaged fixtures. [Public releases](https://github.com/generaljudas/contour-track-painter/releases)
 
 The importer uses laspy and lazrs for classified point clouds and pyproj for projection and GPX alignment. The package script copies the pinned distributions, native libraries, projection data and notices. The desktop worker preloads scientific and projection modules before its Windows stdin loop blocks. Exercise the desktop WebView with that pipe open as part of package validation.
 
