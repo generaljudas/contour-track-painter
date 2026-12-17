@@ -1,4 +1,4 @@
-"""Write private stage recipes with one approved loading image each from frozen authoring inputs, without ACR."""
+"""Write stage recipes with one approved loading image each from frozen authoring inputs, without ACR."""
 import argparse
 import base64
 import hashlib

@@ -55,7 +55,7 @@ class InstalledApps:
         self.existing(row['stage'])
         command = self.command(row)
         values = dict(ContourStage=row['stage'], DisplayName='ACR Stage – '+row['title']+' (Forward)',
-                      DisplayVersion=str(row['version']), Publisher='Contour · Private trial',
+                      DisplayVersion=str(row['version']), Publisher='Contour Community Stages',
                       UninstallString=command, ModifyPath=command, NoRepair=1,
                       EstimatedSize=row['bytes']//1024)
         with r.CreateKeyEx(r.HKEY_CURRENT_USER, self.path(row['stage']), 0, r.KEY_WRITE) as key:

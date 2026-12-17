@@ -61,8 +61,8 @@ def cook(path, folder, progress):
     return new_stage_cook.build(doc, folder, progress, driver_trial=True)
 
 
-# Use a newer overlay priority than the photo-free edition 3.
-VERSION = 4
+# Keep the public edition above all earlier test installations.
+VERSION = 5
 
 
 def release_name(name, role):

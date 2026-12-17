@@ -1,4 +1,4 @@
-"""Build private self-contained Windows trials from a verified beta. Never publish these."""
+"""Build the self-contained Windows community stage installers from a verified beta."""
 import argparse
 import hashlib
 import json
@@ -72,7 +72,7 @@ def runtime(base, destination, slug):
     print('runtime', destination.stat().st_size, sha(destination), flush=True)
 
 
-def compile_trial(base, payload, root):
+def compile_stage(base, payload, root):
     row = source_recipe.inspect(payload)
     destination = root/row['slug']
     destination.mkdir(parents=True)
@@ -93,7 +93,7 @@ def compile_trial(base, payload, root):
         subprocess.run(command[:-1]+['/out:'+str(target)]+resources+[command[-1], str(source)], check=True)
     build(host, ['/define:MAINTENANCE'])
     pins['Host'] = sha(host)
-    output = destination/(row['title'].replace(' – ', ' - ')+' for ACR - PRIVATE.exe')
+    output = destination/('ACR-'+row['slug'].title()+'-Setup.exe')
     build(output, ['/resource:'+str(path)+','+name for path, name in
                    [(kit, 'kit.zip'), (payload, 'stage.recipe'), (host, 'Maintain.exe')]])
     print(output.name, output.stat().st_size, sha(output), flush=True)
@@ -108,4 +108,4 @@ if __name__ == '__main__':
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     for file in args.recipes:
-        compile_trial(args.base.resolve(strict=True), file.resolve(strict=True), out)
+        compile_stage(args.base.resolve(strict=True), file.resolve(strict=True), out)

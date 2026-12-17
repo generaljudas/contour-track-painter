@@ -82,7 +82,7 @@ class RecipeTests(unittest.TestCase):
             for name, f in row['files'].items():
                 target = source_recipe.release_name(name, f['role'])
                 if f['role'] == 'paint':
-                    self.assertIn('_85_P.', target)
+                    self.assertIn('_86_P.', target)
                 else:
                     self.assertEqual(name, target)
 

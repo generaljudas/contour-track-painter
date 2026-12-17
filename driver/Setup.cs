@@ -1,4 +1,4 @@
-// Native Windows front end for one pinned private stage. No shell or arbitrary import.
+// Native Windows front end for one verified community stage.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -11,6 +11,11 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+
+[assembly: AssemblyTitle("Contour Stage Setup")]
+[assembly: AssemblyProduct("Contour Community Stages")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.5")]
 
 internal sealed class Setup : Form {
     readonly Color green = Color.FromArgb(17, 85, 68);
@@ -75,7 +80,7 @@ internal sealed class Setup : Form {
     }
 
     Setup() {
-        Text = "ACR Stage  /  Private trial";
+        Text = Pins.Title+"  ·  Contour Stage Setup";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
@@ -96,7 +101,7 @@ internal sealed class Setup : Form {
         meta.BackColor = name.BackColor;
         meta.ForeColor = Color.FromArgb(255, 213, 146);
         meta.Padding = new Padding(29, 2, 0, 0);
-        meta.Text = "ASSETTO CORSA RALLY     /     OFFLINE PRACTICE     /     PRIVATE TRIAL";
+        meta.Text = "CONTOUR     /     ASSETTO CORSA RALLY     /     OFFLINE FREE PRACTICE";
         meta.BringToFront();
         SetText(heading, 26, 145, 620, 36, 16, true);
         SetText(message, 28, 192, 616, 88, 11, false);
@@ -152,7 +157,7 @@ internal sealed class Setup : Form {
         primary.Visible = other.Visible = close.Enabled = false;
         heading.Text = text;
         message.Text = "Keep ACR closed until this finishes.";
-        detail.Text = "This private build is for offline testing only. Do not redistribute.";
+        detail.Text = "Preparing "+Pins.Title+" for offline Free Practice. Keep this window open.";
     }
 
     void Idle() {
@@ -237,7 +242,7 @@ internal sealed class Setup : Form {
                                selected == "recover" ? "An interrupted change needs recovery" :
                                selected == "update" ? "An update is available" : "Manage this stage";
                 message.Text = String.Format("{0:0.00} km   ·   Forward   ·   Release {1}   ·   {2:0.00} GB installed\r\n\r\n"+
-                    "Keep ACR closed. Building the stage from your game files can take several minutes. You’ll review changes before installation.", row["km"], row["version"],
+                    "Close ACR first. Preparing this stage can take several minutes. You’ll review changes before installation or removal.", row["km"], row["version"],
                     Convert.ToDouble(row["size"])/1e9);
                 detail.Text = "ACR build 26756580\r\n"+location+"\r\n\r\n"+
                     "Installation adds a maintenance entry in Windows Installed apps. "+
