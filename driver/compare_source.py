@@ -14,7 +14,7 @@ from source_recipe import cook, identity
 
 def compare(path, original, rebuilt):
     with path.open('rb') as stream:
-        slug, showcase = identity(stream)
+        slug, _ = identity(stream)
     stage, _, _ = STAGES[slug]
     before, after = [json.loads((folder/'audit.json').read_bytes()) for folder in (original, rebuilt)]
     require(before['stage'] == after['stage'] == stage and before['game_build'] == after['game_build'] == BUILD)
@@ -23,9 +23,12 @@ def compare(path, original, rebuilt):
     require(after['ground_cache_reused'] is False and not after['omitted_placement_ids'])
     photo = 'acr/Content/Stagegen/'+after['level']+'/T_LoadingPhoto.uasset'
     texture_hash = after['chunks'][photo]
-    if showcase:
-        require(before['project_sha256'] == after['project_sha256'] and
-                before['photo_sha256'] == after['photo_sha256'])
+    require(before['project_sha256'] == after['project_sha256'] and
+            before['photo_sha256'] == after['photo_sha256'])
+    require(before['writers']['world'] == 5 and before['writers']['dressing'] == 10)
+    for audit in (before, after):
+        d = audit['stage_dressing']
+        require(d['people'] == d['spectator_boxes'] > 0 and d['escapes'] == d['runner_boxes'])
     matched, files = 0, {}
     for role in ('world', 'paint'):
         stem, = [s for s,r in before['container_roles'].items() if role == r]
@@ -34,10 +37,6 @@ def compare(path, original, rebuilt):
         actual = after['container_chunks'][stem].copy()
         if role == 'paint':
             require(actual[photo] == texture_hash)
-            if not showcase:
-                # The original Castle Creek snapshot predates the supplied loading photo.
-                require(photo not in expected)
-                actual.pop(photo)
         require(expected == actual, 'A native package changed in '+role)
         matched += len(expected)
         for ext in ('.pak', '.utoc', '.ucas'):
@@ -45,11 +44,10 @@ def compare(path, original, rebuilt):
             with (rebuilt/name).open('rb') as f:
                 result = hashlib.file_digest(f, 'sha256').hexdigest()
             require(after['file_hashes'][name] == result)
-            if showcase or role == 'world' or ext == '.pak':
-                require(before['file_hashes'][name] == result, 'Unexpected change in '+name)
+            require(before['file_hashes'][name] == result, 'Unexpected change in '+name)
             files[name] = dict(bytes=(rebuilt/name).stat().st_size, sha256=result, role=role)
     require(set(after['files']) == files.keys())
-    print(slug, matched, 'matching packages,', int(not showcase), 'added photo(s)', flush=True)
+    print(slug, matched, 'matching packages including the loading photo', flush=True)
     return dict(revision=after['revision'], project_sha256=after['project_sha256'],
                 photo_sha256=after['photo_sha256'], texture_sha256=texture_hash,
                 timing_gates_m=after['timing_gates_m'], files=files)

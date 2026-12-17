@@ -14,7 +14,7 @@ from recipe import BUILD, FORMAT, PHOTOS, STAGES, check_header, digest, require
 # Pin the entire ZIP, including comments, metadata and any bytes outside its entries.
 # The exporter runs without a configured game or engine. See export_source.py.
 SOURCES = {
-    'f6c56c3fe63871f4d2159e2b5c780adb7dac8cdc1c87bfd13de329b46b76eac9': ('el-habal', 'hafren'),
+    'c38f19409ce2e46b5efc6748a2e51cbdcfac1901418961412655c806591e47a6': ('el-habal', 'hafren'),
     '86db6b2f5edb234e120561e9695409824daf61a06eb9fb93d34df9f3416efdbd': ('panuco-forward', 'north-wales'),
     'a7de1f0d3826078f87dec218fb05c849912258af1754104569c72a2b7455037e': ('castle-creek', None),
 }
@@ -57,12 +57,13 @@ def cook(path, folder, progress):
     (track/'stage.json').write_text(json.dumps(metadata), encoding='utf-8')
     import new_stage_cook
     require(new_stage_cook.game().build == BUILD)
-    require(new_stage_cook.writers()['dressing'] == (9 if slug == 'castle-creek' else 6))
+    writers = new_stage_cook.writers()
+    require(writers['world'] == 5 and writers['dressing'] == 10)
     return new_stage_cook.build(doc, folder, progress, driver_trial=True)
 
 
 # Keep the public edition above all earlier test installations.
-VERSION = 5
+VERSION = 6
 
 
 def release_name(name, role):

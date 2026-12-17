@@ -63,10 +63,19 @@ class RecipeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read_pinned(payload)
 
+    def test_installer_process_is_distinct_from_the_running_game(self):
+        from package_trial import installer_name
+        names = {installer_name(slug) for slug in recipe.STAGES}
+        self.assertEqual(len(names), len(recipe.STAGES))
+        for name in names:
+            self.assertNotRegex(Path(name).stem, r'(?i)^(acr($|-)|AssettoCorsaRally)')
+            self.assertTrue(name.endswith('-Setup.exe'))
+
     def test_pinned_files_and_mismatch(self):
         self.assertEqual(set(recipe.STAGES), {s for s, _ in source_recipe.SOURCES.values()})
         for slug in recipe.STAGES:
             row = source_recipe.reference(slug)
+            self.assertEqual(row['version'], 6)
             self.assertTrue(row['photo'])
             self.assertEqual(row['loading_photo'], dict(action='set', name=recipe.PHOTOS[slug][0]))
             texture = 'acr/Content/Stagegen/'+row['level']+'/T_LoadingPhoto.uasset'
@@ -82,7 +91,7 @@ class RecipeTests(unittest.TestCase):
             for name, f in row['files'].items():
                 target = source_recipe.release_name(name, f['role'])
                 if f['role'] == 'paint':
-                    self.assertIn('_86_P.', target)
+                    self.assertIn('_87_P.', target)
                 else:
                     self.assertEqual(name, target)
 

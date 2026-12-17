@@ -15,7 +15,7 @@ from recipe import PHOTOS, STAGES, digest, require
 INPUTS = {
     'el-habal': (
         '38ab5c5348b62197db86a0f822359ced7c417d247535035a2c3f71cdfda17f0d',
-        '77f9e5f8986c4a25e8c609b3ff0bc41e26063cdf424cc553844c9b1a572b3a4c', 698386),
+        '61d0e35e693a189e722290fb3378fd227b74e5e593b6f680322d10e2d35f876e', 698386),
     'panuco-forward': (
         '2b20f3d103fdd48997408fc18cd2ed9e44fd90a307be4d0973da2fe430715edc',
         'db9008a462ae0c3e6660840109fbc113ec72e4e1acafffe30b95a798333192ef', 1338083),
