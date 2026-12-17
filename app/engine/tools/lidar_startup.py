@@ -169,7 +169,8 @@ def event_payload(pk, name, relative):
     return i, data[:at] + struct.pack('<3d', *relative) + data[at+24:]
 
 
-def move_sequence(pk,cell,source,dest,fields,road):
+def move_sequence(pk,cell,source,dest,fields,road=None):
+    # Standalone legacy writers use different start plans and coordinate frames.
     payload={}
     report={}
     for role,anchor in SEQUENCES[cell]:
@@ -185,7 +186,7 @@ def move_sequence(pk,cell,source,dest,fields,road):
         rotated[:2]=[[co,-si],[si,co]]@delta[:2]
         transformed=new.loc+rotated
         rot[1]=(rot[1]+yaw+180)%360-180
-        if role == 'BC_StopMarshalStartSequence':
+        if road is not None and role == 'BC_StopMarshalStartSequence':
             transformed[2] = guide_ground(road, transformed) * 100
             events = guide_events(road, transformed, rot[1])
             for name, event in events.items():
@@ -196,7 +197,7 @@ def move_sequence(pk,cell,source,dest,fields,road):
         payload[i]=data
         report[role]=dict(anchor=anchor,offset_m=float(np.linalg.norm(delta)/100),
                           world_position_m=(transformed/100).tolist(),rotation_deg=rot.tolist())
-        if role == 'BC_StopMarshalStartSequence':
+        if road is not None and role == 'BC_StopMarshalStartSequence':
             report[role]['events'] = events
     links=trigger_links(pk)
     expected={'Start','ComeCloser'} if 'BC_StopMarshalStartSequence' in report else {'ComeCloser'}
