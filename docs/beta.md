@@ -1,8 +1,8 @@
 # Beta guide
 
-Start with a finished stage to try Contour. The published 0.3.0-beta.6 ZIP includes two desert gravel stages and the short FENCING/CONES TEST. You can drive them offline in Assetto Corsa Rally or open a copy to add your own scenery. The two desert stages pay tribute to Sinaloa, Mexico, and follow roads surveyed in Wales. In Assetto Corsa Rally, find the stages under **Wales**.
+Start with a finished stage to try Contour. The Windows beta includes two desert gravel stages and the short FENCING/CONES TEST. You can drive them offline in Assetto Corsa Rally or open a copy to add your own scenery. The two desert stages pay tribute to Sinaloa, Mexico, and follow roads surveyed in Wales. In Assetto Corsa Rally, find the stages under **Wales**.
 
-If your build offers **Import LiDAR** in **New Track**, you can also make and test a stage from your own survey. Desert and Greece-style gravel are the tested styles. Pavement, forests and other landscapes are still rough or planned. [Make a stage from your survey](survey-review.md)
+In beta.7, choose **New Track → Import LiDAR** to make and test a stage from your own survey. Desert and Greece-style gravel are the tested styles. Pavement, forests and other landscape styles are still rough and planned for future development. [Make a stage from your survey](survey-review.md)
 
 ## Get on the road
 
@@ -37,9 +37,11 @@ Use [Driver view](driver-view.md) to place, select and transform assets. Set **S
 
 Save and close the previous preview. Keep a backup of the workspace including drafts, builds and receipts. Extract into a new folder and point setup at the existing workspace. Build the saved draft again if an earlier job is waiting for installation. Old drafts keep dressing off unless enabled. A new cook may replace the road cache or repaint the full scene. Keep earlier experimental stages and their builders separate.
 
+If you painted one of the ready-to-paint roads in beta.6, open the saved project through **Drafts**. In beta.7, **Import LiDAR** takes the place of the prepared-road picker in **New Track**.
+
 If a stage is missing, verify the supported game build, chosen workspace, mods destination and successful install, then reopen Quick Drive. Use **Open setup.cmd** for a changed path. A missing or damaged collection file requires extracting the complete matching ZIP again. Never mix versions by copying individual modules.
 
-Download and verify the optional **Contour-Stage-Manager-1.0.0-preview.7-windows.zip** from the same release. Extract it to a permanent location and run **Register with Quick Drive.cmd**. Close ACR, open **Installed stages** in Quick Drive and review the removal. The review lists the selected stage files and the superseded Contour menus it replaces. Check the remaining stages before deleting the recovery copy. Use the manager's restore option before making further changes. If an operation is interrupted, complete its recovery before another installation. Preserve the project, generated builds and ownership receipts. [Setup and troubleshooting](getting-started.md)
+The optional **Contour Stage Manager 1.0.0-preview.7** and its checksum are available on the [beta.6 release page](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.6). Verify the ZIP, extract it to a permanent location, and run **Register with Quick Drive.cmd**. Close ACR, open **Installed stages** in Quick Drive and review the removal. The review lists the selected stage files and the superseded Contour menus it replaces. Check the remaining stages before deleting the recovery copy. Use the manager's restore option before making further changes. If an operation is interrupted, complete its recovery before another installation. Preserve the project, generated builds and ownership receipts. [Setup and troubleshooting](getting-started.md)
 
 If you installed the official Pánuco in beta.5, select **Pánuco – Copala** in the showcase picker and build it again. Contour keeps the previous official draft recoverable and updates the existing installation when you approve the plan. Existing independent copies stay separate. Use **Installed stages** in Quick Drive to remove any unwanted independent copy or **Copala – Pánuco (Reverse)** from an earlier beta. Rebuilding a saved reverse draft requires a previously retained compatible editor.
 

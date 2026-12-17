@@ -2,7 +2,7 @@
 
 Choose a road you’d like to drive in Assetto Corsa Rally. Bring a LiDAR ground file, which is a map of the ground’s height, and either trace the road on that map or follow a GPX route. Then review the road, dress it with scenery and build a timed gravel stage in Contour.
 
-Use a build with **New Track → Import LiDAR**. The published 0.3.0-beta.6 ZIP includes finished stages and ready-to-paint roads. In a build with survey review, you can practise trimming, scaling and checking dips by choosing **Shape route** beside one of the prepared roads. [Walkthrough for a first stage](getting-started.md)
+This workflow is available from **New Track → Import LiDAR** in Contour 0.3.0-beta.7. To try the editor before finding a survey, open an editable showcase or choose **Testing Area**. [Walkthrough for a first stage](getting-started.md)
 
 Desert and Greece-style gravel are the tested styles. Pavement, forests and other environments are still rough or planned.
 

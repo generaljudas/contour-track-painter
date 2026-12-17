@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {closest,timing,steepest} from './ui/survey.js';
+import {readFile} from 'node:fs/promises';
+import {SurveyReview,closest,timing,steepest} from './ui/survey.js';
 const line=[[0,0,0],[1,0,2],[2,0,3.5],[3,0,5]];
 for(const [metres,i] of [[-1,0],[1.7,1],[3,2],[4.5,3],[9,3]])assert.equal(closest(line,metres),i);
 assert.deepEqual(timing(80),{timed:15,runoff:25});
@@ -10,3 +11,25 @@ const survey=[[0,0,0,0,3],[1,0,1.25,.75,1],[2,0,2.5,.75,18]];
 assert.equal(steepest(survey,[0,.75,.75],0,2).index,1);
 assert.equal(steepest(survey,[0,.75,.75],1,2).index,2);
 assert.equal(steepest(survey,[0,.1,.1],0,1),null);
+
+const html=await readFile(new URL('./ui/index.html',import.meta.url),'utf8');
+const chooser=html.match(/<dialog id="newTrackDialog"[\s\S]*?<\/dialog>/)?.[0];
+assert.ok(chooser,'New Track dialog is present');
+const actions=[...chooser.matchAll(/<button[^>]*\bid="([^"]+)"/g)].map(match=>match[1]);
+assert.deepEqual(actions,['driveShowcase','editShowcase','openSurvey','createSample']);
+assert.doesNotMatch(chooser,/id="starterChoice"/);
+
+const controls=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,{}]));
+const messages=[];
+globalThis.document={getElementById:id=>controls.get(id)};
+globalThis.window={chrome:{webview:{postMessage:message=>messages.push(message)}}};
+globalThis.ResizeObserver=class{observe(){}};
+const editor=new SurveyReview({});
+controls.get('openSurvey').onclick();
+assert.deepEqual(messages,[{type:'pick-lidar'}]);
+const paths=['terrain.tif'];
+let opened;
+editor.start=selected=>{opened=selected};
+window.contourLidarPicked(paths);
+assert.deepEqual(opened,paths);
+console.log('New Track offers one LiDAR import action wired to the desktop picker.');

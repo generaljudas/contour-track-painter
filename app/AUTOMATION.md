@@ -27,6 +27,7 @@ For machine clients, use `--stdio` and send one JSON-RPC 2.0 request per line. T
 | `stage.starters` → `stage.create_starter` | List the four prepared roads, then pass a catalog `id` to create a fresh full-route project. Its new stage key is distinct from the catalog ID |
 | `stage.create_sample` | Create the independent short Gold Hill project |
 | `source.inspect` → `stage.create` | Inspect a ground GeoTIFF, then supply `path`, `name`, `route_pixels` and `lidar_confirmed: true`. Choose `mode: "full"` or `"test"` and optionally `width_m`. Route pixels use full-resolution image coordinates |
+| `stage.browse` | List editable tracks without opening any survey or painting. Returns `id`, `name` and `modified` (painting file modification time in Unix seconds, or null if unavailable). |
 | `stage.list`, `stage.geometry` | Discover local projects and read centreline, right vector, station and width. Geometry uses metres in the survey-local frame. Optional `from_m`, `to_m` and `step` limit returned samples |
 | `asset.search`, `asset.ecosystem` | Search the owner's installed asset catalog, or find references from the Wales ecosystem and tested palette. Asset IDs are exact `/Game/` paths. Search paginates with `offset`, `limit` and `next_offset` |
 

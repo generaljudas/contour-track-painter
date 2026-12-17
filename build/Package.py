@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.3.0-beta.6'
+VERSION = '0.3.0-beta.7'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -156,10 +156,11 @@ def main():
         'Contour makes gravel rally stages you can drive offline in Assetto Corsa Rally. To try a finished stage, '
         'open New Track, select El Habal - La Noria, Pánuco - Copala or FENCING/CONES TEST, then choose Build & Install. '
         'Review the install plan and close ACR before installing.\n\n'
-        'To make your own stage, choose New Track > Import LiDAR, open compatible ground elevation data, '
-        'then trace a road or open a GPX. You can also start with a prepared road. Shape the route, add scenery, '
+        'To make your own stage, choose New Track > Import LiDAR. LiDAR supplies the terrain. '
+        'Trace the road yourself or use a GPX file as an optional route guide. Shape the route, add scenery, '
         'save your draft and choose Build & Install. The creator workflow has been tested with desert and Greece-style '
-        'gravel. See docs/getting-started.md for setup or docs/survey-review.md for the full import walkthrough.\n\n'
+        'gravel. Pavement and forest workflows are still rough. See docs/getting-started.md for setup or '
+        'docs/survey-review.md for the full import walkthrough.\n\n'
         'To update, save your draft, close Contour and extract the new ZIP into a separate folder. Open the '
         'new Contour.exe with your existing workspace. See First run and updates in docs/getting-started.md.\n\n'
         'Use Open setup.cmd to change setup. Use Share & Combine '
