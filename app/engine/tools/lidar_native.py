@@ -64,6 +64,8 @@ def fit_world(road,placements):
     if road['station'][-1]>=3041:
         from lidar_walls import course_perimeters
         result['finish_runout_m']=min(120.,road['station'][-1]-16.-3000.)
+        if 'showcase_runout_m' in road:
+            result['finish_runout_m'] = road['showcase_runout_m']
         perimeter = result
         if road.get('contour_ridge'):
             result['finish_runout_m'] = road['event_timing_runout_m']

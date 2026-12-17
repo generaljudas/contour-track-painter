@@ -172,6 +172,14 @@ Use the [beta checklist](beta.md) for clean-PC setup, driving and performance ch
 
 ## Automatic stage dressing
 
+World writer 5 and dressing writer 10 require a fresh world and painting. The immutable key includes the edition’s finish runoff. Keep approved installer recipes pinned to their release sources. The editor’s updated cooks have different checksums.
+
+The viewing mask uses heading change as a speed proxy. After 60 m within a 14° heading range, a change of at least 24° over 35 m excludes the outside bank from 12 m before turn-in through 65 m beyond it. A measured drop of at least 1.15 m also excludes a bank. Inspect both turn directions and check the final actor positions after slot retries.
+
+For a runner, sample the lane and bank every 40 cm or less across a strip 84 cm wide, allowing for the five-degree yaw. Cover at least 5 m of travel and at least 3.6 m past the road edge. Reject missing ground, slopes over 28% or elevation changes over 20 cm relative to the start. The strip estimates the path of the native animation. Inspect actual root travel in replay.
+
+[spectator_contact.py](../app/spectator_contact.py) attaches a native respawn box to each baked member in group-local centimetres. Check the actor component list, dependencies, class, default object, box extents, world centres and active child triggers in the paint archive. Verify the counts with dressing enabled and the absence of active spectators with dressing off. Follow the [offline driving checks](beta.md#driving-acceptance) before release.
+
 [course_markings.py](../app/course_markings.py) fits visible markers to the first and last timing stations of a full import independently of spectator density. The timing triggers alone have no visible mesh. Fit both feet to measured ground, check clearance over the lane and require an arch or a pair of boards at each end. Courses with authored event poses retain their layout. Generated fixtures have their own native cell inventory separate from the saved painting. Preview and cook use the same poses. A change that moves these fixtures requires a full repaint.
 
 Automatic crowd placement samples the ground from the road edge to 0.6 m beyond each spot. It rejects outward drops steeper than 38% grade, blocked views and feet more than 1.1 m below the lane or shoulder. This leaves 0.5 m of eye height above the road for a 1.6 m eye level. Check candidate groups and tape against the actual replay spline before committing a site, then verify the completed layout again.

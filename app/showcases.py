@@ -119,12 +119,15 @@ def layout_edits(row, placed, recipe=None):
     return list(changed.values())
 
 
+def previous_copy(row, track):
+    return (row.get('previous') is not None and track.key != row['key']
+            and track.metadata['source'].get('showcase_edition') != row['scene_sha256'])
+
+
 def edition_layout(row, track):
     """Keep older editable copies on the layout on which they were painted."""
-    previous = row.get('previous')
-    source = track.metadata['source']
-    if previous and track.key != row['key'] and source.get('showcase_edition') != row['scene_sha256']:
-        return _read(previous['layout'])
+    if previous_copy(row, track):
+        return _read(row['previous']['layout'])
     return layout(row['id'])
 
 

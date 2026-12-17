@@ -18,6 +18,8 @@ Each stage has its own layout. It includes the selected surroundings and road wi
 
 The approved Forward Pánuco edition retains the public survey and installation ID. Its layout records the final hairpin foliage, eight updated spectator poses and saved pace-note edits. The previous recipe remains available for existing editable copies and verification when advancing an official draft.
 
+The revised El Habal layout keeps the original survey and uses six ordered placement overrides for the flying finish, advance boards and sponsor board. It refits the final camera without changing the cut. The previous layout and timing remain available for older editable copies. For both full stages the catalog distinguishes the authored candidate totals from the active spectator and runner counts after the bank and escape checks. No driving acceptance has been recorded for these changes.
+
 ## FENCING/CONES TEST
 
 This short stage uses the USGS CO DRCOG 3 2020 public-domain survey excerpt and OpenStreetMap Gold Hill Road way 944673384. Retain the OpenStreetMap ODbL credit above. The release carries the prepared survey, timed route and 24 placement references. See the [Gold Hill data notice](../README.md) for the full source and derivation.

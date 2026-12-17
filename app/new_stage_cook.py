@@ -125,8 +125,14 @@ def world_road(track):
     """Use the same timing and approach for a preview and the immutable world."""
     from showcases import identify
     row = identify(track)
+    overrides = {}
+    if row and 'timing' in row.get('previous', {}):
+        from showcases import previous_copy
+        if previous_copy(row, track):
+            row = dict(row, timing=row['previous']['timing'])
+        overrides['showcase_runout_m'] = track.road['station'][-1] - row['timing'][-1]
     ridge = ('reverse' if row['reverse'] else 'forward') if row and 'hillside' in row else None
-    return {**track.road, 'contour_long_start': not (row and row.get('practice')), 'contour_ridge': ridge}, row
+    return {**track.road, **overrides, 'contour_long_start': not (row and row.get('practice')), 'contour_ridge': ridge}, row
 
 
 def _base_world(track, fs, progress, *, pace_note_edits=None):
@@ -135,6 +141,8 @@ def _base_world(track, fs, progress, *, pace_note_edits=None):
     road, row = world_road(track)
     inputs = dict(writer=WRITER_VERSION, road=track.road, ridge=road['contour_ridge'], game_build=fs.build,
                   level=track.level, palette=PALETTE, restored_sequences=True, stock_scenery_eligible=False)
+    if 'showcase_runout_m' in road:
+        inputs['showcase_runout_m'] = road['showcase_runout_m']
     if not road['contour_long_start']:
         inputs['contour_long_start'] = False
     note_options = {'pace_note_edits': pace_note_edits} if pace_note_edits else {}

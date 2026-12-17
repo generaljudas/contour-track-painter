@@ -3,7 +3,7 @@
     "id": "hafren",
     "title": "El Habal – La Noria",
     "reverse": false,
-    "distance_km": 6.0017002278162925,
+    "distance_km": 6.067700227816292,
     "road_sha256": "00aca50f68f76e786b049f58c9722b33c7befd4f83b01ae18feaece8060c7236",
     "survey": {
       "file": "hafren.survey.json.gz",
@@ -16,27 +16,44 @@
       "sha256": "89c3804f0b3dd407ff02f0c4b6356c64ebc7ac5ec9bbb3f1fca0d0ad01458c54"
     },
     "layout": {
-      "file": "hafren.layout.json.gz",
-      "bytes": 173949,
-      "sha256": "07786223a039f63a55de8f7c5561dc0672f09f93f07cdf80faa03c84c6f8b54d"
+      "file": "hafren.finish.layout.json.gz",
+      "bytes": 174988,
+      "sha256": "d5cbce47ce1c08ad0092784de0c157c28a3a97e1faef63012ec8c29593de1e0b"
     },
     "authored": 698386,
     "photo": "hafren",
-    "scene_sha256": "1fa82ba4e79d51815f44eeafe1c404c6ee0334f13d4a99c92b18660b26f711a0",
+    "scene_sha256": "d18f00e75906f0a1308013713b3d88a81eccc228b5e54d738ceaffa511d4c06f",
     "photo_sha256": "3d00f29f2563ab8030ba8bf11a05152e77490663a2a98d5eb9c26140980e7a10",
     "key": "lidar-83d59aac2cc7",
     "timing": [
       40.0,
-      2040.5667426054308,
-      4041.1334852108616,
-      6041.700227816293
+      2062.5667426054306,
+      4085.1334852108616,
+      6107.700227816293
     ],
     "validation": {
       "cells": 15076,
       "spectators": 2212,
+      "active_spectators": 1266,
+      "active_runners": 8,
       "runners": 40,
       "tape_spans": 352,
       "cameras": 34
+    },
+    "previous": {
+      "layout": {
+        "file": "hafren.layout.json.gz",
+        "bytes": 173949,
+        "sha256": "07786223a039f63a55de8f7c5561dc0672f09f93f07cdf80faa03c84c6f8b54d"
+      },
+      "scene_sha256": "1fa82ba4e79d51815f44eeafe1c404c6ee0334f13d4a99c92b18660b26f711a0",
+      "timing": [
+        40.0,
+        2040.5667426054308,
+        4041.1334852108616,
+        6041.700227816293
+      ],
+      "distance_km": 6.0017002278162925
     }
   },
   {
@@ -75,6 +92,8 @@
     "validation": {
       "cells": 10998,
       "spectators": 4843,
+      "active_spectators": 2398,
+      "active_runners": 14,
       "runners": 84,
       "tape_spans": 736,
       "cameras": 81

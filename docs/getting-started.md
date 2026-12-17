@@ -108,6 +108,8 @@ Use **Skyline** on an imported survey to compare the original view and seven alt
 
 On imported routes with standard timing, Contour automatically marks the timed start and flying finish. Check the approach to both in **Driver view** with **Show dressing** on. Look for an arch or a pair of roadside boards where the arch cannot fit. These markers stay in the build even with spectators turned off. A rebuild picks up marker changes on older drafts.
 
+Rebuild a saved stage to pick up the new start guide and crowd placements. Contour keeps spectators away from steep drops and the outside of sharp bends after straights. Runners need a nearly level escape route. Some banks will have fewer people. Check the result with **Show dressing** and drive the stage offline to verify the animations and contact penalties.
+
 On a new full LiDAR route with standard timing, leave **Stage dressing** on **Automatic**. Contour fits spectators and sound to the roadside and adds reactions, rally tape, extra marshals and distance signs where they fit.
 
 1. In the Inspector, turn on **Show dressing**. You can keep painting while Contour checks the layout. The preview includes unsaved edits and leaves the draft and installation alone.
