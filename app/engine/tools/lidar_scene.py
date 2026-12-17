@@ -37,6 +37,12 @@ def available_verge(line, normals, side, outer):
     return np.asarray(limits)
 
 
+def projected_basis(direction):
+    """Local forward and driver-right axes in projected east/north coordinates."""
+    east, north = direction
+    return np.array([direction, [north, -east]])
+
+
 def build_scene(sample,*,decorate=True):
     centre = np.asarray(sample['center'], dtype=float)
     heights = np.asarray(sample['heights'], dtype=float)
@@ -53,15 +59,20 @@ def build_scene(sample,*,decorate=True):
     half = widths / 2
     if np.max(half) + 0.25 >= min(-offsets[0], offsets[-1]):
         raise ValueError('Survey must extend beyond both road edges')
-    # Align the first approach with the host's local X axis. This is a rigid
-    # transform of the survey and keeps its original handedness and crossfall.
+    # Align the first approach with the host's local X axis.
     origin = centre[0].copy()
     delta = centre - origin
     first = delta[1, :2]
     if np.linalg.norm(first) < 0.05:
         raise ValueError('Duplicate start sample')
     direction = first / np.linalg.norm(first)
-    basis = np.array([direction, [-direction[1], direction[0]]])
+    if sample.get('source', {}).get('sample_axes') == 'east-north':
+        basis = projected_basis(direction)
+        # Raster samplers measure positive offsets to the left. Local +Y is right.
+        offsets, heights = -offsets[::-1], heights[:, ::-1]
+    else:
+        # Keep the original frame of prepared roads and unmarked legacy samples.
+        basis = np.array([direction, [-direction[1], direction[0]]])
     xy = delta[:, :2] @ basis.T
     stations_xy = np.r_[0, np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
     if np.any(np.diff(stations_xy) < 0.05):

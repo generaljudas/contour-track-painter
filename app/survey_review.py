@@ -198,8 +198,8 @@ def review(sample, terrain):
 
 def hills(terrain, road, source, scale):
     """Retain nearby survey elevations for visual interpolation without retaining the tile."""
-    direction = np.array(road['survey_forward'])
-    basis = np.array([direction, [-direction[1], direction[0]]])
+    from lidar_scene import projected_basis
+    basis = projected_basis(road['survey_forward'])
     xy = np.array(road['centre'])[:, :2]
     # Visit only occupied neighbourhoods even for diagonal or long, narrow stages.
     step = max(14, math.ceil(road['station'][-1]/1100))

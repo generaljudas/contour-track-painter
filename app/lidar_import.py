@@ -108,7 +108,8 @@ class TerrainRaster:
     def metadata(self):
         return dict(filename=self.path.name, sha256=self.sha256, width=self.width,
                     height=self.height, resolution_m=self.scale.tolist(), crs_epsg=self.epsg,
-                    format='lidar-dtm-geotiff/1', pixel_coordinates='full raster columns and rows, at pixel centres',
+                    format='lidar-dtm-geotiff/1', sample_axes='east-north',
+                    pixel_coordinates='full raster columns and rows, at pixel centres',
                     requires_lidar_confirmation=True)
 
 

@@ -63,6 +63,39 @@ class SurveyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dispatch('survey.create', create)
 
+    def test_right_bend_and_sloping_ground_follow_the_guide_in_both_directions(self):
+        from stagegen.pacenotes import generate
+
+        # Pixel rows increase southwards. The fixture rises 2% east and 1% south.
+        points = [[40, 40], [140, 40], [225, 55], [310, 105]]
+        for reverse in (False, True):
+            with self.subTest(reverse=reverse):
+                token = self.open()['token']
+                route = dispatch('survey.fit', dict(token=token, route_pixels=points,
+                                 follow=False, lidar_confirmed=True))
+                pixels = np.array(route['line'])[4:-5, :2]
+                if reverse:
+                    pixels = pixels[::-1]
+                scale = 1.25
+                result = dispatch('survey.create', dict(token=token, version=route['version'],
+                                  first=4, last=len(pixels)+3, reverse=reverse, scale=scale, name='Bend'))
+                road = result['road']
+                centre = np.array(road['centre'])
+                turn, = generate(centre)
+                self.assertTrue(turn.text.startswith('Left' if reverse else 'Right'))
+                # Rotate the road back onto the map using only the reviewed start bearing.
+                forward = pixels[1]-pixels[0]
+                x, y = forward / np.linalg.norm(forward)
+                rotation = np.array([[x, y], [-y, x]])
+                np.testing.assert_allclose(centre[:, :2] @ rotation, (pixels-pixels[0])*scale, atol=.03)
+                for mesh in [road['driving_mesh'], *road['terrain'].values()]:
+                    vertices = np.array(mesh['vertices'])
+                    expected = vertices[:, :2] @ rotation @ [.02, .01]
+                    np.testing.assert_allclose(vertices[:, 2], expected, atol=.001)
+                hills = np.array(road['survey_hills'])
+                self.assertGreater(len(hills), 0)
+                np.testing.assert_allclose(hills[:, 2], hills[:, :2] @ rotation @ [.02, .01], atol=.002)
+
     def test_gpx_and_missing_coverage(self):
         token = self.open()['token']
         inverse = Transformer.from_crs(32612, 4326, always_xy=True)
