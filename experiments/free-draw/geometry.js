@@ -27,6 +27,8 @@ const FreeDraw = (() => {
   function validate(doc) {
     const invalid = () => { throw Error('Open a valid Contour sketch.'); };
     if (doc?.format !== format || !Array.isArray(doc.path) || doc.path.length > 2000) invalid();
+    if ('heightLength' in doc && !(Number.isFinite(doc.heightLength) && doc.heightLength>=.5 && doc.heightLength<=29000)) invalid();
+    if ('keepGrade' in doc && typeof doc.keepGrade!=='boolean') invalid();
     const pair = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
     doc.path.forEach((p,i) => {
       if (Array.isArray(p)) {
@@ -41,7 +43,13 @@ const FreeDraw = (() => {
       if (!Array.isArray(a) || a.length<2 || a.length>maxKeys || a[0]?.[0]!==0 || a.at(-1)?.[0]!==1) invalid();
       a.forEach((p,i) => {
         const tangent=key==='elevation' && Array.isArray(p) && p.length===3 && p.every(Number.isFinite);
-        if ((!pair(p) && !tangent) || (i && p[0]-a[i-1][0]<1e-6) || p[1]<lo || p[1]>hi) invalid();
+        if ((!pair(p) && !tangent) || (i && p[0]-a[i-1][0]<1e-6)) invalid();
+        // On a short mountain road the absolute height in metres per km
+        // can be large even when the driving surface is completely flat.
+        if (key==='elevation' && doc.heightLength) {
+          if (Math.abs(p[1]*doc.heightLength/1000)>10000.000001)
+            throw Error('Keep the whole profile between −10,000 and 10,000 m.');
+        } else if (p[1]<lo || p[1]>hi) invalid();
       });
     }
     return doc;
@@ -168,11 +176,48 @@ const FreeDraw = (() => {
     return {line,handles,length};
   }
 
+  // Tilt the reference line through the two ends. Each existing hill key
+  // keeps its vertical distance from that line, including keys from 3D.
+  function setHeights(doc,length,start,finish) {
+    if (!(length>0) || ![start,finish].every(Number.isFinite))
+      throw Error('Draw a road and enter both heights in metres.');
+    const keys=doc.elevation, first=keys[0][1], last=keys.at(-1)[1];
+    const a=start*1000/length, b=finish*1000/length;
+    const tilt=(b-a)-(last-first);
+    const elevation=keys.map(([t,z,slope])=>{
+      const y=t===0?a:t===1?b:a+(z-first)+t*tilt;
+      return slope===undefined?[t,y]:[t,y,slope+tilt];
+    });
+    return {...doc,elevation,heightLength:length,keepGrade:false};
+  }
+
+  function fullSlope(doc,grade) {
+    const start=doc.elevation[0][1];
+    const elevation=[[0,start],[1,start+10*grade]];
+    return doc.heightLength?{...doc,elevation,keepGrade:true}:{...doc,elevation};
+  }
+
+  // Ordinary sketches preserve grade as the plan changes. After an explicit
+  // height edit, preserve metres instead. Keep the reference length even if
+  // the path is briefly reduced to one point.
+  function resizeProfile(doc,length) {
+    const ratio=doc.heightLength/length;
+    const offset=doc.keepGrade?doc.elevation[0][1]*(ratio-1):0;
+    const scale=doc.keepGrade?1:ratio;
+    const elevation=doc.elevation.map(([t,z,m])=>{
+      const value=z*scale+offset;
+      return m===undefined?[t,value]:[t,value,m*scale];
+    });
+    return {...doc,elevation,heightLength:length};
+  }
+
   // Elevations in the saved recipe are metres per km of plan distance.
   // All layers share the same fraction of true sampled horizontal length.
   function build(doc) {
     validate(doc);
     const layout=plan(doc.path), {line,length}=layout;
+    if (length && doc.heightLength && doc.heightLength!==length)
+      doc=validate(resizeProfile(doc,length));
     const curves=Object.fromEntries(Object.keys(fields).map(k => [k,profile(doc[k])]));
     for (const p of line) {
       p.t=length ? p.s/length : 0;
@@ -206,7 +251,7 @@ const FreeDraw = (() => {
       cells.get(id).push(p);
       if (p.issue && !warning) warning=p.issue+' near '+Math.round(p.s)+' m';
     });
-    return {...layout, curves, peak, warning};
+    return {...layout, curves, peak, warning, doc};
   }
   function height(p, offset) {
     const edge=p.width/2, d=Math.abs(offset);
@@ -214,6 +259,6 @@ const FreeDraw = (() => {
     return p.z+Math.min(d,edge)*Math.sign(offset)*p.camber/100
       + Math.max(0,d-edge-.9)*slope/100;
   }
-  return {blank,example,fields,constant,profile,build,height,lift};
+  return {blank,example,fields,constant,profile,build,height,lift,setHeights,fullSlope};
 })();
 if (typeof module!=='undefined') module.exports=FreeDraw;

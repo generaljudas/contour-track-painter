@@ -85,6 +85,7 @@ function drawMini(p) {
 }
 function drawRide() {
   if ($('ride').hidden || !route.length || !drive.clientWidth) return;
+  syncHeights(true);
   travel.s=clamp(travel.s,0,route.length);
   const grade=tool==='elevation';
   let scene=route;
@@ -133,6 +134,7 @@ function tick(time) {
 }
 window.addEventListener('keydown',e=>{
   if ($('ride').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.type==='number') return;
   if (e.code==='KeyE' || e.code==='KeyB') {
     if (!e.repeat) setTool(e.code==='KeyE'?'elevation':'camber');
     return;

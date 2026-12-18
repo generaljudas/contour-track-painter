@@ -49,6 +49,24 @@ output,#values b {font:var(--mono); font-weight:700}
 #status {color:#9d452a; font-size:13px; margin-top:6px}
 #profiles {grid-column:1/-1; border-top:1px solid var(--line)}
 #profiles .bar {border:none}
+#heightControls {display:flex; flex-wrap:wrap; align-items:center; gap:7px 14px;
+  padding:7px 16px; background:#e8efe5; border-block:1px solid var(--line)}
+#heightControls label {font-weight:600; white-space:nowrap}
+#heightControls input {width:100px; text-align:right; font-variant-numeric:tabular-nums}
+#heightControls input:focus {outline:2px solid #25735d; outline-offset:1px}
+#heightControls input:user-invalid {outline:2px solid #a13f22}
+#setHeights {background:var(--green); color:white}
+#setHeights:hover:enabled {background:#265946}
+#heightChange {margin:0; font:600 13px "Segoe UI",sans-serif; font-variant-numeric:tabular-nums}
+#heightHint {margin-left:auto; font-size:13px; color:#425e4d}
+@media (max-width:1000px) {
+  #heightControls {padding:6px 9px; gap:6px 10px}
+  #heightHint {display:none}
+}
+@media (max-width:790px) {
+  #profiles:has(#heightControls:not([hidden])) {min-height:410px}
+  #heightControls input {width:86px}
+}
 #graph {flex:1; min-height:0}
 #hint {padding:4px 16px 11px; font-size:13px; color:#495e55}
 [hidden] {display:none!important}

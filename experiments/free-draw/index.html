@@ -53,6 +53,13 @@
         <button id="apply">Set full slope</button></div>
       <button id="reset">Reset layer</button>
     </div>
+    <form id="heightControls" aria-label="Stage elevations">
+      <label>Start <input id="startHeight" type="number" min="-10000" max="10000" required step="any" aria-label="Start elevation in metres"> m</label>
+      <label>Finish <input id="finishHeight" type="number" min="-10000" max="10000" required step="any" aria-label="Finish elevation in metres"> m</label>
+      <button type="submit" id="setHeights">Set heights</button>
+      <output for="startHeight finishHeight" id="heightChange"></output>
+      <span id="heightHint">Keeps your hills and dips</span>
+    </form>
     <canvas id="graph" aria-label="Draw a profile along the route"></canvas>
     <div id="hint"></div>
   </section>

@@ -67,6 +67,65 @@ test('flag crossings and reject invalid sketches',()=>{
   ]) assert.throws(()=>g.build({...g.blank(),...patch}));
 });
 
+test('setting both ends keeps each hill and dip relative to the new slope',()=>{
+  const doc={...g.example(),elevation:[[0,0],[.25,10],[.65,-130,-90],[1,-120]]};
+  const original=JSON.stringify(doc), base=g.build(doc);
+  const set=g.setHeights(doc,base.length,1372.5,1156.125);
+  const result=g.build(JSON.parse(JSON.stringify(set)));
+  assert.equal(JSON.stringify(doc),original);
+  for (const k of ['path','width','camber','left','right']) assert.deepEqual(set[k],doc[k]);
+  near(result.line[0].z,1372.5);
+  near(result.line.at(-1).z,1156.125);
+  for (const [t,z] of doc.elevation) {
+    const aboveLine=(z+120*t)*base.length/1000;
+    near(bank.sample(result,t*result.length).z,1372.5+(1156.125-1372.5)*t+aboveLine);
+  }
+  const back=g.setHeights(set,result.length,0,base.line.at(-1).z);
+  for (const [i,key] of back.elevation.entries())
+    key.forEach((v,j)=>near(v,doc.elevation[i][j]));
+});
+
+test('translating a sculpted 3D pass changes no grades, even on a short high road',()=>{
+  const doc=gradePass(sketch([[0,0],[120,0]]),[[10,5],[65,25],[90,-12]]);
+  const old=g.build(doc);
+  const next=g.setHeights(doc,old.length,2350,2350+old.line.at(-1).z);
+  const result=g.build(JSON.parse(JSON.stringify(next)));
+  for (const [i,p] of result.line.entries()) {
+    near(p.z,old.line[i].z+2350);
+    near(p.grade,old.line[i].grade);
+  }
+});
+
+test('reshaping a plan keeps explicit heights while full slope keeps the grade',()=>{
+  const doc={...sketch([[0,0],[500,0]]),elevation:[[0,0],[.5,40,14],[1,20]]};
+  const set=g.setHeights(doc,500,600,540);
+  const short=g.build({...set,path:[[0,0]]}).doc;
+  const long=g.build({...short,path:[[0,0],[1000,0]]});
+  for (let t=0;t<=1;t+=.01)
+    near(bank.sample(long,t*1000).z,g.profile(set.elevation)(t)*.5);
+  near(long.doc.heightLength,1000);
+  const down=g.fullSlope(long.doc,-12);
+  const longer=g.build({...down,path:[[0,0],[2000,0]]});
+  near(longer.line[0].z,600);near(longer.line.at(-1).z,360);
+  near(longer.peak,12);
+  const free=g.build({...g.example(),path:[[0,0],[2000,0]]});
+  near(free.line.at(-1).z,-240);
+});
+
+test('level, descending and below-zero ends work and malformed heights fail',()=>{
+  const doc=sketch([[0,0],[700,0]]);
+  for (const [a,b] of [[-20,-20],[10,-15],[-15,10],[0,0]]) {
+    const {line}=g.build(g.setHeights(doc,700,a,b));
+    for (const p of line) near(p.z,a+p.t*(b-a));
+  }
+  assert.throws(()=>g.setHeights(doc,0,0,100));
+  assert.throws(()=>g.setHeights(doc,700,NaN,100));
+  assert.throws(()=>g.build(g.setHeights(doc,700,0,-10001)));
+  assert.throws(()=>g.build({...doc,heightLength:0}));
+  assert.throws(()=>g.build({...doc,heightLength:'700'}));
+  assert.throws(()=>g.build({...doc,keepGrade:1}));
+});
+
 test('cruise, accelerate, boost, brake through zero and stop at either end',()=>{
   let state={s:50,speed:0};
   const step=(...keys)=>state=bank.advance(state,new Set(keys),.05,100);

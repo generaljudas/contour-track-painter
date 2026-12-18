@@ -16,7 +16,7 @@ function remember(before) {
 function change(next) {
   try {
     const result=build(next);
-    doc=next; route=result; message='';
+    doc=result.doc; route=result; message='';
     return true;
   } catch(e) {
     message=e.message;
@@ -43,10 +43,62 @@ $('undo').onclick=()=>historyStep(past,future);
 $('redo').onclick=()=>historyStep(future,past);
 $('new').onclick=()=>edit(blank(),true);
 $('demo').onclick=()=>edit(example(),true);
-$('reset').onclick=()=>edit({...doc,[layer]:blank()[layer]});
+$('reset').onclick=()=>{
+  const next={...doc,[layer]:blank()[layer]};
+  if (layer==='elevation') {delete next.heightLength;delete next.keepGrade;}
+  edit(next);
+};
 $('apply').onclick=()=>{
   if ($('grade').reportValidity() && $('grade').value!=='')
-    edit({...doc,elevation:[[0,0],[1,10*Number($('grade').value)]]});
+    edit(FreeDraw.fullSlope(doc,Number($('grade').value)));
+};
+
+// One pair of fields follows the profile between Plan and Elevation in 3D.
+// An untouched field keeps its exact height, even when displayed rounded.
+const heights=$('heightControls'), ends=[$('startHeight'),$('finishHeight')];
+let shownProfile;
+function endValues() {
+  return ends.map((input,i)=>input.value===input.defaultValue
+    ? route.line.at(-i).z : input.valueAsNumber);
+}
+function describeHeights() {
+  const output=$('heightChange');
+  if (!route.length) {output.textContent='Draw at least two points';return;}
+  const [a,b]=endValues();
+  const delta=b-a, grade=100*delta/route.length;
+  output.textContent=ends.every(el=>el.validity.valid)
+    ? signed(delta)+' m · '+signed(grade)+'% average grade'
+    : 'Enter two heights from −10,000 to 10,000 m';
+}
+function syncHeights(inRide=false) {
+  heights.hidden=inRide?tool!=='elevation':layer!=='elevation';
+  if (heights.hidden) return;
+  const anchor=inRide?$('transport'):$('graph');
+  if (heights.nextElementSibling!==anchor) anchor.before(heights);
+  if (shownProfile===route) return;
+  shownProfile=route;
+  $('setHeights').disabled=!route.length;
+  ends.forEach((el,i)=>{
+    el.disabled=!route.length;
+    el.defaultValue=el.value=route.length?String(+route.line.at(-i).z.toFixed(3)):'';
+  });
+  describeHeights();
+}
+heights.oninput=describeHeights;
+heights.onfocusin=()=>{if (!$('ride').hidden) stopRide();};
+for (const input of ends) input.onfocus=()=>input.select();
+heights.onkeydown=e=>{
+  if (e.key==='Escape') {
+    e.stopPropagation();shownProfile=null;syncHeights(!$('ride').hidden);
+    e.target.blur();
+  }
+};
+heights.onsubmit=e=>{
+  e.preventDefault();
+  if (!route.length || action) return;
+  if (!$('ride').hidden) stopRide();
+  edit(FreeDraw.setHeights(doc,route.length,...endValues()));
+  if (message) $('heightChange').textContent=message;
 };
 for (const [side,turn] of [['left',-1],['right',1]]) {
   $(side).onclick=()=>{
@@ -178,12 +230,15 @@ for (const [key,[title]] of Object.entries(fields)) {
 }
 function drawGraph(at) {
   const {ctx,w,h}=surface('graph');
-  const [,unit,min,max]=fields[layer];
+  let [,unit,min,max]=fields[layer];
   const a=doc[layer], scale=layer==='elevation'?route.length/1000:1;
   let lo=min,hi=max;
   if (layer==='elevation') {
-    lo=Math.max(min,Math.min(-50,...a.map(p=>p[1]))-30);
-    hi=Math.min(max,Math.max(50,...a.map(p=>p[1]))+30);
+    if (doc.heightLength && scale) {max=10000/scale;min=-max;}
+    const low=Math.min(...a.map(p=>p[1])), high=Math.max(...a.map(p=>p[1]));
+    const margin=Math.max(30,(high-low)*.15);
+    lo=Math.max(min,low-margin);
+    hi=Math.min(max,high+margin);
   }
   if (action?.type==='graph') ({lo,hi}=action.graph);
   const x=t=>66+t*(w-98), y=v=>13+(hi-v)/(hi-lo)*(h-42);
@@ -202,7 +257,8 @@ function drawGraph(at) {
   for (let i=0;i<=4;i++) {
     const v=lo+(hi-lo)*i/4;
     stroke(ctx,[[x(0),y(v)],[x(1),y(v)]],'#d8ddcf');
-    ctx.fillText((v*scale).toFixed(layer==='width'?1:0)+unit,56,y(v)+4);
+    const decimals=layer==='width'||(layer==='elevation' && (hi-lo)*scale<10)?1:0;
+    ctx.fillText((v*scale).toFixed(decimals)+unit,60,y(v)+4);
   }
   const ticks=Math.max(2,Math.floor(w/130));
   for (let i=0;i<=ticks;i++) {
@@ -231,6 +287,7 @@ function paint() {
   const at=length?Banking.sample(route,length*Number($('seek').value)/1000):
     line[0]||{t:0,s:0,width:5.5,camber:0,left:0,right:0,z:0,grade:0};
   $('gradeBox').hidden=layer!=='elevation';
+  syncHeights();
   for (const button of $('tabs').children)
     button.setAttribute('aria-pressed',String(button.dataset.layer===layer));
   $('hint').textContent=hints[layer]+' Click to add points, drag to shape, right-click to remove.';
@@ -377,6 +434,10 @@ $('file').onchange=async e=>{
   }
 };
 $('save').onclick=()=>{
+  if (!heights.hidden && route.length && ends.some(el=>el.value!==el.defaultValue || el.validity.badInput)) {
+    heights.requestSubmit();
+    if (ends.some(el=>el.value!==el.defaultValue || !el.validity.valid)) return;
+  }
   const data=JSON.stringify(doc);
   const a=document.createElement('a');
   a.download='Contour-sketch.json';
