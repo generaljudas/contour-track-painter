@@ -29,6 +29,8 @@ LAYOUTS = {
 }
 # All three editions use the same reviewed world and crowd writers.
 WRITERS = {
+    'stage_management.py', 'stage_management_menu.py', 'new_stage_menu.py',
+    'new_stage_install.py', 'loading_screens.py',
     'dressing_cells.py', 'dressing_layout.py', 'dressing_native.py', 'hafren_dressing.py',
     'new_stage_cook.py', 'sequence_scenery.py', 'showcases.py', 'spectator_contact.py',
     'stage_dressing.py', 'engine/tools/lidar_native.py', 'engine/tools/lidar_startup.py',
@@ -64,7 +66,7 @@ def runtime(base, destination, slug):
             kit.write(file, rel.as_posix())
         for name in sorted(overrides):
             kit.write(HERE.parent/'app'/name, name)
-        for name in ('worker.py', 'stage_doctor.py', 'recipe.py', 'source_recipe.py', 'crowd_banks.py',
+        for name in ('worker.py', 'stage_doctor.py', 'launcher_compat.py', 'recipe.py', 'source_recipe.py', 'crowd_banks.py',
                      'maintenance.py', 'checksums/'+slug+'.json'):
             kit.write(HERE/name, name)
         kit.write(HERE.parent/'LICENSE', 'LICENSE')

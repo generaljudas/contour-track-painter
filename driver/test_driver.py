@@ -18,7 +18,9 @@ import package_trial
 import recipe
 import worker
 import stage_doctor
+import launcher_compat
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'app'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'app/engine/remixer'))
 import stage_management as management
 
 
@@ -577,6 +579,119 @@ class DriverTests(unittest.TestCase):
         with patch('stage_doctor.shutil.disk_usage', return_value=SimpleNamespace(
                 total=10**10, free=2*10**9)), self.assertRaises(ValueError):
             worker.check_space([('cache', self.driver.home, 500000000), ('game', self.driver.mods, 500000000)])
+
+
+
+class LauncherTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.base = Path(temp.name).resolve()
+        self.game = SimpleNamespace(paks=self.base/'acr/Content/Paks', contour_launcher=True)
+        self.root = self.game.paks/'~mods'
+        for name in launcher_compat.CATEGORIES:
+            (self.root/name).mkdir(parents=True)
+        self.dest = management.stage_directory(self.game)
+        self.merge = self.root/launcher_compat.TABLES/'AcrLauncherTables_9_P'
+        self.table = 'acr/Content/Data/Database/Main/TrackSelection/DT_Tracks.uasset'
+        self.write(self.merge, self.table)
+
+    @staticmethod
+    def write(stem, path):
+        from stagegen.build.iostore_write import ChunkIn, write_container
+        stem.parent.mkdir(parents=True, exist_ok=True)
+        write_container(str(stem), 42, [ChunkIn(bytes(12), b'fixture', path)], b'fixture')
+
+    def findings(self):
+        report = stage_doctor.Report()
+        launcher_compat.scan(self.game, self.dest, report)
+        return report.result()
+
+    def test_launcher_exact_report_layout_and_nested_packages_are_read_only(self):
+        self.assertTrue(launcher_compat.active(self.root, self.dest, self.base/'receipt', management))
+        self.assertEqual(self.findings()['issues'], 0)
+        self.write(self.root/'Cars/PRIVATE/Custom_3_P', 'acr/Content/Data/Vehicles/PRIVATE.uasset')
+        self.write(self.root/'Stages/PRIVATE/Track_2_P', self.table)
+        def snapshot():
+            return {f: f.read_bytes() for f in self.root.rglob('*') if f.is_file()}
+        before = snapshot()
+        result = self.findings()
+        self.assertEqual(result['issues'], 0)
+        self.assertIn('3 indexed', result['report'])
+        self.assertIn('1 of 5', result['report'])
+        self.assertIn('launcher package detected', result['report'])
+        self.assertNotIn('PRIVATE', result['report'])
+        self.assertNotIn(str(self.root), result['report'])
+        self.assertFalse(self.dest.exists())
+        self.assertEqual(before, snapshot())
+
+    def test_launcher_destination_is_pinned_and_editor_is_unchanged(self):
+        self.assertEqual(self.dest, self.root/'Stages/Contour Community Stages')
+        receipt = self.base/'receipt'
+        for path, expected in [(self.root, False), (self.dest, True)]:
+            receipt.write_text(json.dumps(dict(destination=str(path), files={})))
+            self.assertEqual(launcher_compat.active(self.root, self.dest, receipt, management), expected)
+        self.game.contour_launcher = False
+        self.assertEqual(management.stage_directory(self.game), self.root)
+
+    def test_launcher_blocks_unsupported_entries_independently(self):
+        (self.root/'Misc/PRIVATE.pak').write_bytes(b'legacy')
+        (self.root/'Cars/incomplete.ucas').write_bytes(b'bad')
+        self.write(self.root/'Stages/PRIVATE_9_P', self.table)
+        self.write(self.root/'Co-drivers/Another', 'acr/Content/Levels/ContourLidar50fc9107d53d.umap')
+        (self.root/'Unknown').mkdir()
+        labels = self.findings()['labels']
+        for code in ('LAUNCHER-PAK', 'LAUNCHER-INCOMPLETE', 'LAUNCHER-DUPLICATE', 'LAUNCHER-PRIORITY', 'MOD-FOLDER'):
+            self.assertIn(code+'-OPEN', labels)
+        with self.assertRaises(stage_doctor.Issue):
+            launcher_compat.scan(self.game, self.dest)
+
+    def test_launcher_folder_name_is_insufficient(self):
+        for name in launcher_compat.CATEGORIES:
+            (self.root/name).rmdir()
+        self.assertTrue(launcher_compat.active(self.root, self.dest, self.base/'receipt', management))
+        self.write(self.merge, 'acr/Content/Levels/Other.umap')
+        self.assertEqual(self.findings()['code'], 'LAUNCHER-MERGE')
+        self.write(self.merge, self.table)
+        file = self.merge.with_suffix('.utoc')
+        raw = bytearray(file.read_bytes())
+        raw[80] |= 2
+        file.write_bytes(raw)
+        self.assertEqual(self.findings()['code'], 'LAUNCHER-INDEX')
+        file.write_bytes(b'bad')
+        self.assertEqual(self.findings()['code'], 'LAUNCHER-INDEX')
+        for ext in launcher_compat.PARTS:
+            self.merge.with_suffix(ext).unlink()
+        self.assertFalse(launcher_compat.active(self.root, self.dest, self.base/'receipt', management))
+
+    def test_launcher_prevents_duplicate_after_disable_or_move(self):
+        disabled = self.base/'ACR-Disabled-Mods/Stages'
+        disabled.mkdir(parents=True)
+        (disabled/'pakchunk99-ContourMenuLidar50fc9107d53d_1_P.pak').touch()
+        self.write(self.root/'Misc/pakchunk99-ContourPaintLidar50fc9107d53d_88_P', 'acr/Content/Other.uasset')
+        self.assertEqual(set(self.findings()['labels']), {'LAUNCHER-MOVED-OPEN', 'LAUNCHER-DISABLED-OPEN'})
+
+    def test_rescan_stops_if_mod_changed_after_review(self):
+        d = worker.Driver.__new__(worker.Driver)
+        d.game, d.mods, d.launcher, d.sm = self.game, self.dest, True, management
+        d.install = SimpleNamespace(RECEIPT=self.base/'receipt')
+        with patch.object(launcher_compat, 'process_closed'):
+            d.check_mods()
+            self.write(self.root/'Cars/PRIVATE', 'acr/Content/Data/Vehicles/Test.uasset')
+            with self.assertRaises(stage_doctor.Issue) as raised:
+                d.check_mods()
+            self.assertEqual(raised.exception.code, 'LAUNCHER-CHANGED')
+        self.assertFalse(self.dest.exists())
+
+    def test_launcher_check_does_not_expose_process_output(self):
+        with patch.dict('os.environ', SystemRoot='Windows'), patch.object(
+                launcher_compat.subprocess, 'CREATE_NO_WINDOW', 0, create=True), patch.object(
+                launcher_compat.subprocess, 'run', return_value=SimpleNamespace(
+                    returncode=0, stdout=b'"AcrLauncher.exe","PRIVATE"')):
+            with self.assertRaises(stage_doctor.Issue) as error:
+                launcher_compat.process_closed()
+            self.assertEqual(error.exception.code, 'LAUNCHER-RUNNING')
+            self.assertNotIn('PRIVATE', str(error.exception))
 
 
 if __name__ == '__main__':

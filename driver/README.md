@@ -16,6 +16,14 @@ Sizes are decimal. Allow several minutes for local reconstruction. Build time de
 
 ## Driver experience
 
+### ACR Launcher compatibility in Setup 1.0.3.7 (candidate)
+
+The public 1.0.2.7 downloads predate this feature. If you use VictorLab75’s ACR Launcher, close the game and the launcher before opening the new installer. Setup recognizes the launcher’s layout and keeps the three Contour stages in their own group. Leave your other mods where they are.
+
+After installation, repair or removal, reopen **ACR Launcher**, choose **Launch** and allow the menu refresh to finish. If prompted, accept the launcher’s table merge. Starting directly from Steam skips that step. Check offline **Free Practice → Wales**. If Setup stops, choose **Copy report**. See [the compatibility notes](STAGE-DOCTOR.md#acr-launcher-compatibility) for supported layouts and limits.
+
+### Standard installation
+
 Close ACR and open the named Contour stage download. Keep the Contour prefix. The game-running check treats filenames starting with ACR followed by a hyphen as game processes. Select **Review installation**. The program locates Steam, checks for conflicts, builds from local game files in a private workspace and verifies the exact output. Expand the summary to review the files. Only **Install stage** applies the approved plan. **Open ACR** starts the game through Steam. Use offline Free Practice and look under Wales. The tool cannot enforce offline use or protect against leaderboard submissions.
 
 Open the same download to **Verify and repair** or **Uninstall**. To upgrade, download edition 7 for each stage and choose **Update stage**. The original download only contains the edition you saved. An older download cannot downgrade an installed stage. Windows **Settings → Apps → Installed apps** lists each stage under **ACR Stage** and runs its saved maintenance tool even after the original download is deleted. Interrupted operations may require **Recover**. Removing the final managed stage can restore the stock menu when the entire inventory matches. Other removals rebuild the shared menu for the surviving stages. The editor and Quick Drive keep their existing removal defaults.

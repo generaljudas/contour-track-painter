@@ -121,7 +121,8 @@ def _menu_sources(game, explicit, level):
             item['input_source'] = Path(explicit.utoc).name
             item['input_sha256'] = _sha(payloads[item['path']])
         return {path:(explicit,explicit.files[path]) for path in TABLE_PATHS},payloads,providers
-    mods = game.paks / '~mods'
+    from stage_management import stage_directory
+    mods = stage_directory(game)
     owner = read(RECEIPT) if RECEIPT.exists() else None
     owned = set()
     if owner:

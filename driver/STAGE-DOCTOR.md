@@ -26,8 +26,13 @@ In 1.0.2.7, an intact editor installation can offer **Review update**. Ask the d
 
 Use the phase suffix as above. These are starting points for support. Only offer an action the tool actually shows. When evidence is insufficient, the next step belongs to the maintainer.
 
-| Code in 1.0.2.7 | Next action |
+| Code | Next action |
 | --- | --- |
+| `LAUNCHER-RUNNING`, `LAUNCHER-CHECK`, `LAUNCHER-CHANGED` | Close ACR Launcher, reopen Setup and review again. After the change, reopen ACR Launcher and use Launch to let the tables refresh. |
+| `LAUNCHER-PAK` | A standalone PAK has no IoStore directory. Preserve it. Its contents cannot be checked by this compatibility path. |
+| `LAUNCHER-INDEX`, `LAUNCHER-INCOMPLETE`, `LAUNCHER-ACCESS`, `LAUNCHER-LINK` | Preserve the mod folders. Check the package counts and reproduce an unsupported index, missing part, denied access or redirected entry. |
+| `LAUNCHER-MERGE`, `LAUNCHER-PRIORITY`, `LAUNCHER-DUPLICATE` | Check the merged table format, whether another table can outrank it or whether a second stage package uses a Contour level. Keep existing files. |
+| `LAUNCHER-DISABLED`, `LAUNCHER-MOVED` | An existing Contour package may have been moved or switched off. Avoid creating a duplicate. Reproduce the ownership state before recommending a change. |
 | `STEAM-NONE`, `STEAM-MULTIPLE`, `STEAM-MANIFEST` | Confirm Steam can see one usable installation. Reconnect the library or verify ACR in Steam as indicated. Stop if more than one remains. |
 | `STEAM-BUILD`, `OLD-BUILD` | Compare the detected game or saved listing with the supported build. Supply a compatible edition if available. Never force the check. |
 | `RUNNING`, `GAME-CHECK` | Close ACR, wait for Steam to show Play, then reopen Setup. Investigate process detection if the check still fails. |
@@ -54,6 +59,17 @@ Use the phase suffix as above. These are starting points for support. Only offer
 ## What can be shared
 
 The report preview shows the exact clipboard text. It can include the three known stage listing categories, tool and game versions, operation, process status, package counts, estimated space shortfall, recovery status, an allowlisted source location, exception category and Windows error number. No automatic submission. It excludes private paths, arbitrary filenames, file contents, raw exception text and logs. A screenshot of the normal review screen can show a local path. Prefer **Copy report**. Avoid posting reports publicly without consent.
+
+## ACR Launcher compatibility
+
+Starting with the 1.0.3.7 candidate, a new installation in a recognized ACR Launcher layout uses the fixed group `~mods/Stages/Contour Community Stages`. Existing receipts stay tied to their original destination. Setup does not relocate or take over earlier loose installations. It checks for moved and disabled Contour packages to avoid duplicates. Do not advise disabling mods or moving files.
+
+The [0.1.0 launcher guide](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/docs/README.md#merged-tables) describes automatic merging when starting through ACR Launcher. Setup builds the Contour menu from the stock tables and this group's verified providers. It leaves the external merge and category folders under launcher control. Start through the launcher after every change, including removal. If the launcher offers a merge, let it finish before driving. The standalone Steam shortcut is hidden for this path.
+
+- Recognition uses the known merged index, the four category folders together, a launcher-specific fixes or pacenotes folder, or the existing Contour group. These are layout indicators. They cannot establish which application or version is installed.
+- The scan looks inside the launcher categories and counts package sets and the five shared table types. It verifies directory structure and reads bounded unencrypted IoStore indexes. It does not decode external assets, audit the contents of companion PAKs, or validate the final merged rows. Unreadable indexes, incomplete or standalone PAKs, redirects, competing high-priority stage menus, private stage collisions and unrecognized top-level folders still stop Setup. Changing the package list during review requires a fresh review.
+- The launcher's [table priority rules](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/src/AcrLauncher.Core/TableMods.cs) give its combined menu priority 9. The dedicated group uses slots 1 through 8 for its menus. Stage removal retires old Contour menus before reusing available slots in subsequent operations. The world and paint files retain their release hashes.
+- For validation, use disposable profiles and the three release kits. Simulate an external car, stage and launcher merge. Check the external file hashes after every reviewed action. Exercise install, repair, removal, disabled packages and a changed review. Verify the menu, photo entries and launcher scanner separately. A real launcher refresh, actual driving and independent driver acceptance are separate checks.
 
 ## Before the next release
 

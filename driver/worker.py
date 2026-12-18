@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import recipe
 import source_recipe
 import stage_doctor
+import launcher_compat
 from stage_doctor import check, Issue
 from recipe import require
 from maintenance import InstalledApps
@@ -111,7 +112,11 @@ def make_plan(game, mods, folder, row):
     import new_stage_menu
     import loading_screens
     roles, chunks = inventory(game, folder, row)
-    num = max([80]+[int(p.stem.split('_')[-2]) for p in mods.glob('*_P.utoc')])+1
+    if getattr(game, 'contour_launcher', False) is True:
+        num = max([0]+[int(p.stem.split('_')[-2]) for p in mods.glob('pakchunk99-ContourMenuLidar*_P.utoc')])+1
+        check(num < 9, 'LAUNCHER-PRIORITY')
+    else:
+        num = max([80]+[int(p.stem.split('_')[-2]) for p in mods.glob('*_P.utoc')])+1
     stem = f"pakchunk99-ContourMenuLidar{row['stage'][6:]}_{num}_P"
     loading = loading_screens.menu_patch(game, row['level'], photo=row['photo'], clear=True)
     menu = new_stage_menu.build_menu(game, None, folder, stem, row['level'], row['title'],
@@ -175,7 +180,17 @@ class Driver:
         import stage_management as sm
         import new_stage_install as install
         self.sm, self.install = sm, install
-        self.game, self.mods = sm.game_context()
+        game = project.game()
+        game.contour_launcher = False
+        root_mods = game.paks/'~mods'
+        check(root_mods.resolve() == root_mods, 'REDIRECT')
+        group = root_mods.joinpath(*sm.LAUNCHER_DIRECTORY)
+        self.launcher = launcher_compat.active(root_mods, group, install.RECEIPT, sm)
+        game.contour_launcher = self.launcher
+        try:
+            self.game, self.mods = sm.game_context()
+        except sm.StageDirectoryError as error:
+            raise Issue('LAUNCHER-LINK') from error
         check(self.game.paks == root/'acr/Content/Paks' and self.mods.resolve() == self.mods
                 and self.game.build == recipe.BUILD and install.RECEIPT.parent.parent == home,
                 'REDIRECT')
@@ -358,15 +373,25 @@ class Driver:
         owned = ownership() if report is None else report.probe('File receipt', ownership, 'RECEIPT')
         folders = packages = missing = 0
         tables = 'absent'
+        launcher = getattr(self, 'launcher', False)
         for path in self.game.paks.iterdir():
-            if path == self.mods:
+            if path == self.game.paks/'~mods':
                 continue
             if path.is_dir() or (path.suffix.lower() in self.sm.EXTENSIONS and not re.fullmatch(
                     r'(?:global|pakchunk\d+(?:optional)?-Windows)\.(?:pak|ucas|utoc)', path.name)):
                 conflict('OVERLAY')
+        if launcher:
+            if report is not None:
+                report.probe('ACR Launcher process', launcher_compat.process_closed, 'LAUNCHER-CHECK')
+            else:
+                launcher_compat.process_closed()
+            snapshot = launcher_compat.scan(self.game, self.mods, report)
+            if report is None:
+                check(snapshot == getattr(self, 'external_snapshot', snapshot), 'LAUNCHER-CHANGED')
+                self.external_snapshot = snapshot
         if self.mods.exists():
             for path in self.mods.iterdir():
-                if path.name.casefold() == 'acrlauncher merged tables':
+                if not launcher and path.name.casefold() == 'acrlauncher merged tables':
                     try:
                         check_merged_tables(path, report)
                         tables = 'empty or notes only'
@@ -381,8 +406,10 @@ class Driver:
                     packages += 1
                     conflict('MOD-PACKAGE')
         if report is not None:
-            report.facts.append('AcrLauncher Merged Tables — '+tables)
-            report.facts.append(f'Other mod folders — {folders}. Unrecognized packages — '+
+            if not launcher:
+                report.facts.append('AcrLauncher Merged Tables — '+tables)
+            report.facts.append(('Inside Contour group. ' if launcher else '')+
+                                f'Other mod folders — {folders}. Unrecognized packages — '+
                                 (str(packages) if owned is not None else 'not checked'))
             if owned is None:
                 return None
@@ -534,6 +561,9 @@ class Driver:
         check(review and approval == review['id'], 'STALE')
         action = review['action']
         self.sm.game_closed()
+        if getattr(self, 'launcher', False):
+            launcher_compat.process_closed()
+            check(self.sm.stage_directory(self.game) == self.mods, 'REDIRECT')
         if action == 'recover':
             self.step = 'recovery'
             return self.recover(approval)
@@ -671,7 +701,7 @@ def session(report):
     report.scan(driver)
     # The normal status check is authoritative, even when a diagnostic probe failed.
     actions = driver.status()
-    send('ready', actions=actions, title=driver.row['title'], version=driver.row['version'],
+    send('ready', actions=actions, title=driver.row['title'], version=driver.row['version'], launcher=driver.launcher,
          location=str(driver.mods), size=driver.record['bytes'], doctor=report.result())
     try:
         transaction(driver, report)

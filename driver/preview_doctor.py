@@ -34,6 +34,16 @@ def preview(root, destination, slug):
         state='ready', actions=['install'], title=title, version=edition, location='Fixture / PRIVATE',
         size=sum(v['bytes'] for v in row['files'].values()), doctor=report.result()))
     report.step = 'opening checks'
+    launcher = Report()
+    launcher.facts = report.facts + ['ACR Launcher layout — separate Contour stage group',
+                                    'Merged tables — launcher package detected']
+    example('launcher', 'OPEN', ['ACR Launcher layout'], dict(
+        state='ready', launcher=True, actions=['install'], title=title, version=edition,
+        location='Fixture / PRIVATE', size=sum(v['bytes'] for v in row['files'].values()),
+        doctor=launcher.result()))
+    launcher.phase, launcher.action = 'APPLY', 'install'
+    example('launcher-done', 'APPLY', ['ACR Launcher layout'], dict(
+        state='complete', action='install', doctor=launcher.result(step='complete')))
     report.issue('TABLES-PACKAGES')
     report.facts += [slug+' — other workspace', 'Merged table entries — 1 PAK, 1 UTOC, 1 UCAS, 0 other',
                      'AcrLauncher Merged Tables — review needed']
