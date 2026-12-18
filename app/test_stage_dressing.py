@@ -44,6 +44,35 @@ class DressingTests(unittest.TestCase):
             self.assertTrue(blocked(45., 55., side))
         self.assertIsNone(installed_layout(None, {}, [rail]))
 
+    def test_automatic_cell_planner_checks_all_five_poles_before_sampling_terrain(self):
+        from unittest.mock import Mock
+        import dressing_cells as cells
+
+        track = self.rail_track()
+        track.level = 'test'
+        track.road = dict(widths=np.full(len(track.station), 5.), driving_mesh={})
+        track.ground = Mock()
+        world = Mock()
+        world.read.side_effect = cells.NoSpace()
+        info = dict(build=cells.BUILD, level=track.level, origin_ue_m=[0., 0., 0.],
+                    sector_stations_m=[10., 90.])
+        blocked = Mock(return_value=True)
+
+        def plan(start, finish, turn, density, groups, fit, profile):
+            track.ground.reset_mock()
+            self.assertFalse(fit(50., -1, 5.5))
+            blocked.assert_called_once_with(39., 61., -1)
+            track.ground.sample.assert_not_called()
+            return 0
+
+        with patch.object(cells, 'Ground'), patch.object(cells, 'bank_profile'), \
+                patch.object(cells, 'viewing_exclusions'), patch.object(cells, 'viewing_banks', return_value=[]), \
+                patch.object(cells, 'reactions', return_value=[]), patch.object(cells, 'plan_tape', plan):
+            result = cells.generate(track, world, info, defaults(), np.empty((0, 3)),
+                                    lambda _: None, rail_blocked=blocked)
+        self.assertEqual(result[1]['tapes'], 0)
+        blocked.assert_called_once()
+
     def test_tape_guides_bends_without_a_crowd_and_retries_the_other_bank(self):
         from tape_planner import plan_tape
         sites = []

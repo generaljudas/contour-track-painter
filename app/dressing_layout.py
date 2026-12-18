@@ -25,8 +25,8 @@ def plan_dressing(track, doc, placed, base, info, progress):
             edition = recipe
         else:
             edition = adapt_layout(track, recipe, layout_edits(row, placed, recipe), placed)
-    reserved = rail_exclusions(track, placed)
-    if edition is not None and any(reserved(s-2*5.23, s+2*5.23, side) for s, side, _ in edition['tape']):
+    rail_blocked = rail_exclusions(track, placed)
+    if edition is not None and any(rail_blocked(s-2*5.23, s+2*5.23, side) for s, side, _ in edition['tape']):
         edition = None
     adapted = edition is not None and 'relocated' in edition
     shots = (authored_shots(edition) if edition else
@@ -36,7 +36,7 @@ def plan_dressing(track, doc, placed, base, info, progress):
     sampled = spline_views(pk, track, shots)
     extras, dressing, volumes, ribbons = generate(
         track, base, info, doc['stage_dressing'],
-        obstacles(placed, []), progress, layout=edition, shots=shots, views=sampled[0], reserved=reserved)
+        obstacles(placed, []), progress, layout=edition, shots=shots, views=sampled[0], rail_blocked=rail_blocked)
     progress('Checking replay views against the final spectators, officials and tape.')
     shots, visibility = verify(pk, track, placed, shots, volumes, ribbons, sampled=sampled,
                                authored=edition is not None and not adapted)

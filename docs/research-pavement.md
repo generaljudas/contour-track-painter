@@ -188,7 +188,7 @@ The new transverse median falls slightly below the measured 0.300–0.383 m rang
 
 ### Tape and rain
 
-The R3 survey found 49 out of 300 automatic spans sharing a bank interval with a guardrail or touching its terminal buffer. An ordinary prop clearance can allow a parallel ribbon behind the rail. Dressing version 11 reserves the projected rail bounds plus 3 m at either end for the whole five-pole run. A new or moved guardrail requires a new plan. Keep the opposite bank eligible.
+The R3 survey found 49 out of 300 automatic spans sharing a bank interval with a guardrail or touching its terminal buffer. An ordinary prop clearance can allow a parallel ribbon behind the rail. Dressing version 12 reserves the projected rail bounds plus 3 m at either end for the whole five-pole run. A new or moved guardrail requires a new plan. Keep the opposite bank eligible. A first trial found that a local runner-clearance index could shadow the guardrail predicate. A regression test now calls the automatic five-pole fit after runner setup. Check the decoded spans as well as the planned intervals.
 
 Both reference environments use dedicated weather controls in asphalt materials. The Gates Pass texture layout uses a simpler material. Preserve the custom maps and their UVs at the original vertices. The local R4 experiment changes the material's rain response, with a second setting on low spots selected by local elevation residual and grade. They cover about 2.16% of the asphalt area. It adds no standing water simulation, extra grip penalty or always-visible puddle artwork. Test with matched illumination at 0% and 100% wetness and watch for overly sharp boundaries. Material parameter readback cannot confirm a visible wet effect.
 
