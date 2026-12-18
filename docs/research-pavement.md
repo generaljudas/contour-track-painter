@@ -1,6 +1,43 @@
-# Pavement study · Monte Carlo
+# Pavement study · Monte Carlo and Alsace
 
-**Start with a surveyed road, its crossfall and its edges.** On both Monte Carlo roads, the main asphalt material references cracks, patches and tyre marks. Most of the dirt and debris projectors we sampled sit above smooth tarmac collision. Giving every dark mark a grip penalty would bake an assumption into the driving surface. The first driving test should separate what the driver sees from what the tyres touch.
+## What failed on the first drive
+
+The Moulinet trial used an original road and a local experimental worker. The driver reported longitudinal streaks over the whole road, cracks without convincing repairs or potholes, a smooth driving surface and an abrupt shoulder. The wheel and surface readback had passed. That check answered whether contact followed the visible mesh. It said nothing about texture distortion or whether the mesh had enough local relief.
+
+Keep **Greece Style Fill and Desert Dunes Fill** for the next drives. Use the alpine stages to study pavement, transitions and barriers. The trial selected the Wales ground path and missed the [continuous ground treatment](continuous-ground.md). Preserve the shared soil inputs, welded edge normals, variable transition and rim checks. Start the gravel transition at the paved edge. The default 5.5 m visual extension on a gravel stage would push pavement too far into the landscape.
+
+### Why a plausible road material can still streak
+
+The trial gave the fourth UV pair a constant second component. This collapsed the pair to a line everywhere. The second pair also spanned the full 0–1 width. In the four sampled splits, that span is close to half a repeat. All four stock meshes have **five** UV pairs. Contour’s procedural road section has **four**. A material reference alone cannot establish which UVs a compiled shader actually samples. These are measured differences and possible causes. A controlled in-game comparison is still needed.
+
+| Split on build 26756580 | Lane triangles | Second U span | Fourth pair collapsed | Inner strip p90 | Outer strip p90 |
+|---|---:|---:|---:|---:|---:|
+| La Bollène 0214 | 16,416 | 0.5054 | 0 | 0.406 m | 0.959 m |
+| Sisteron 0102 | 12,356 | 0.4898 | 0 | 0.403 m | 1.303 m |
+| Munster 0201 | 12,748 | 0.4937 | 2 | 0.402 m | 1.602 m |
+| Saverne 0115 | 11,420 | 0.4674 | 3 | 0.400 m | 1.586 m |
+
+These are individual road splits. Each contains an outer strip, an inner strip and a lane. The p90 values measure the distance of strip vertices to their nearest vertex on the next section inward. They describe a distribution, not a design width. All four inner joins matched lighting normals within the matched records. The Sisteron outer join had 251 different normals. Split vertices can have multiple candidates at the same position. Keep that difference visible in the report.
+
+Run [PavementJoins.py](../build/PavementJoins.py) with the package and game paths described below. It measures the change in every UV pair across each triangle in 3D. A smaller singular value below 0.000001 per metre indicates that one independent direction is effectively missing. This also catches a pair where both numbers change together along one line. Positions are matched within 0.1 mm. The Alsace observations here use visual geometry only. The Munster collision container has additional fields and was excluded from the collision comparison.
+
+```powershell
+& '<package>/runtime/python/python.exe' -I -B build/PavementJoins.py '<ACR root>'
+& .\.venv\Scripts\python.exe -B build/test_pavement_joins.py
+```
+
+### Desert driving trial
+
+The separate Gates Pass experiment uses original, metre-scaled pavement sections, with colour, normal and roughness variation, worn wheel paths, tar repairs, branching cracks and an irregular dusty edge. Keep the following checks together for the next cook.
+
+1. Read the winning painted map. Compare the full driving triangle set to the immutable road, including winding. Check the two independent UV rates on every mapped face, particularly where a texture repeats. Inspect repeats at low sun and at speed.
+2. Check the 2 m transition, road-to-shoulder normals, terrain masks and dune boundary. Check appearance, physical gravel contact and actual braking response independently.
+3. Label synthetic imperfections separately from LiDAR measurements. Align each mark and depression by station **and wheel side**. The projected sampler measures positive left and the local road measures positive right. One early pass had them mirrored. Check both wheel paths at every marked centre and a metre before and after.
+4. Fit metal rail spans to the exposed side of the road. Read back oriented collision boxes and their always-active group. Test joins, terminal pieces, tangential contact and resets in offline Free Practice. Record any visual or driving failures before promoting this experiment into the editor.
+
+## Monte Carlo contact survey
+
+On both Monte Carlo roads, the main asphalt material references cracks, patches and tyre marks. Most of the dirt and debris projectors we sampled sit above smooth tarmac collision. Giving every dark mark a grip penalty would bake an assumption into the driving surface. Test what the driver sees and what the tyres touch independently.
 
 This is a read-only study of Steam build **26756580**. Contour still builds gravel stages. No stage, texture, mesh, spline or collision package ships with this study. The [official Monte Carlo overview](https://assettocorsa.gg/assetto-corsa-rally-ea-0-3-out-now/) describes the two laser-scanned stages and how conditions affect grip. All numbers below come from local measurements.
 
