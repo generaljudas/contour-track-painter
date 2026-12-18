@@ -110,6 +110,12 @@ Set environment overrides before launching the host or importing worker modules.
 
 The host resolves its packaged worker at `runtime/python/python.exe`. User setup lives outside the application under Local AppData. Projects, logs, WebView2 profile, exports and builds use the selected workspace. Preserve manual Save and Save As, and resolve unsaved work before changing a live runtime.
 
+## Contour logo
+
+The editor header in [app/ui/index.html](../app/ui/index.html) uses the gold mountain from the [stage download page](index.html). Keep their SVG paths and the green header backgrounds in sync. The Windows host embeds [Contour.ico](../app/Contour.ico) for the executable, shortcut and windows.
+
+After changing the mark, install the optional SVG renderer in your development environment with `python -m pip install resvg-py==0.5.0` and run `python -B build/CreateIcon.py`. Check the nine sizes from 16 to 256 pixels and commit the regenerated icon. Normal builds use the checked-in icon.
+
 ## Assemble the portable ZIP
 
 Prepare these build inputs separately:
