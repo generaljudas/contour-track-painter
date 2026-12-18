@@ -15,6 +15,22 @@ from recipe import require
 from maintenance import InstalledApps
 
 
+class OwnershipError(ValueError):
+    """A support code identifies the failed check without exposing local paths."""
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def exists(path):
+    """Access denied and disconnected locations cannot prove a file is absent."""
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return False
+    return True
+
+
 def fingerprint(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
@@ -110,15 +126,77 @@ class Driver:
         self.folder = None
         self.review = None
 
+    def abandoned(self, row, workspace, source):
+        """Allow only a leftover index entry at this exact game, never a transfer."""
+        sm = self.sm
+        owner = workspace/'engine-state/installed.json'
+        try:
+            if (row.get('stage') != self.stage or row.get('level') != self.row['level']
+                    or row.get('build') != self.game.build
+                    or Path(row['physical_destination']) != self.mods or Path(row['owner']) != owner
+                    or not isinstance(row['files'], dict) or not row['files']
+                    or not all(sm.private_file(self.stage, name) for name in row['files'])):
+                return False
+            sm.complete(row['files'])
+            # The default editor workspace can itself be gone. A missing
+            # custom workspace could be an unplugged drive. Never probe it.
+            if (not workspace.is_absolute() or workspace.drive.startswith('\\\\')
+                    or workspace.resolve() != workspace or source.resolve() != source
+                    or owner.parent.resolve() != owner.parent):
+                return False
+            if workspace != sm.profile()/'Workspace' and (not workspace.is_dir() or not exists(owner)):
+                return False
+            if (exists(source/'driver.json') or exists(self.install._catalog_path(self.stage))
+                    or self.apps.existing(self.stage) is not None):
+                return False
+            if exists(self.mods) and any(sm.private_file(self.stage, p.name) for p in self.mods.iterdir()):
+                return False
+            for receipt in (owner, self.install.RECEIPT):
+                if exists(receipt.parent/'menu-swap-pending.json'):
+                    return False
+                if not exists(receipt):
+                    continue
+                data = sm.read(sm.regular(receipt))
+                if (Path(data['destination']) != self.mods or not isinstance(data['files'], dict)
+                        or any(sm.private_file(self.stage, n) for n in data['files'])):
+                    return False
+            if exists(source):
+                record = sm.read(sm.regular(source/'installation.json'))
+                return (record['state'] == 'uninstalled' and record['stage'] == self.stage
+                        and Path(record['source']) == source and Path(record['destination']) == self.mods)
+            return True
+        except (KeyError, TypeError, ValueError, OSError, RuntimeError):
+            return False
+
     def current(self):
+        self.stale = None
         row = self.sm.registry()['stages'].get(self.stage)
-        if not row or row['state'] == 'uninstalled':
+        self.registration = row
+        if row is None or (isinstance(row, dict) and row.get('state') == 'uninstalled'):
             return None
-        require(row['state'] == 'installed' and Path(row['workspace']) == self.home and
-                Path(row['destination']) == self.mods and
-                Path(row['source']).resolve().parent == self.home/'builds',
-                'This stage belongs to another installation. Manage it with its original tool.')
-        saved = self.sm.read(self.sm.regular(Path(row['source'])/'driver.json'))
+        if (not isinstance(row, dict) or row.get('state') != 'installed' or row.get('stage') != self.stage
+                or not isinstance(row.get('physical_destination', ''), str)
+                or not all(isinstance(row.get(k), str) and row[k] for k in ('workspace','destination','source'))):
+            raise OwnershipError('RECORD', 'The saved stage record is incomplete. Keep your files and report this code.')
+        if (Path(row['destination']) != self.mods or
+                Path(row.get('physical_destination', row['destination'])) != self.mods):
+            raise OwnershipError('GAME', 'This stage was registered in a different ACR folder. '
+                                 'Check the Steam library or reconnect the original game drive. Do not move files by hand.')
+        workspace, source = Path(row['workspace']), Path(row['source'])
+        if not workspace.is_absolute() or source.parent != workspace/'builds' or source.name in ('.', '..'):
+            raise OwnershipError('SOURCE', 'The saved build location does not match its workspace. '
+                                 'Keep your files and report this code.')
+        if workspace != self.home:
+            if self.abandoned(row, workspace, source):
+                self.stale = row
+                return None
+            raise OwnershipError('WORKSPACE', 'Contour has a record for this stage in another workspace. '
+                                 'Use the original tool to manage an existing copy. If this is your first install, '
+                                 'send the support code to the stage creator. Leave your files in place.')
+        if source.resolve() != source or not (source/'driver.json').is_file():
+            raise OwnershipError('SOURCE', 'The original setup record is missing or redirected. '
+                                 'Check that you are using the same Windows account. Keep your files and report this code.')
+        saved = self.sm.read(self.sm.regular(source/'driver.json'))
         require(saved['stage'] == self.stage, 'Stage ownership changed.')
         return saved
 
@@ -208,9 +286,11 @@ class Driver:
         else:
             plan = make_plan(self.game, self.mods, self.folder, self.row)
             require(Path(plan['physical_destination']) == self.mods)
+            require(plan['previous_metadata']['registration'] == self.registration,
+                    'The stage listing changed. Reopen setup.')
             self.sm.atomic(self.folder/'driver.json', self.sm.packed(self.record))
             self.review = dict(action=action, id=plan['plan_id'], old=old,
-                               files=changes(plan['actions']))
+                               files=changes(plan['actions']), stale=self.stale)
         return self.review
 
     def cleanup(self):
@@ -259,6 +339,7 @@ class Driver:
         if action == 'recover':
             return self.recover(approval)
         require(self.current() == review['old'] and not self.journal.exists())
+        require(self.stale == review.get('stale'), 'The stage listing changed. Reopen setup.')
         if action == 'repair':
             self.repair(review)
             self.cleanup()
@@ -376,7 +457,8 @@ def main():
     except Exception:
         driver.cleanup()
         raise
-    send('review', action=command, id=review['id'], files=review['files'])
+    send('review', action=command, id=review['id'], files=review['files'],
+         replace_listing=review.get('stale') is not None)
     approval = sys.stdin.readline().strip()
     if approval == 'cancel' or not approval:
         driver.cancel()
@@ -396,6 +478,9 @@ def main():
 if __name__ == '__main__':
     try:
         main()
+    except OwnershipError as error:
+        send('error', message=str(error), ownership=error.code)
+        sys.exit(1)
     except Exception as error:
         send('error', message=str(error) or type(error).__name__)
         sys.exit(1)
