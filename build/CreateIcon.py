@@ -1,16 +1,32 @@
-"""Draw Contour's multi-resolution Windows icon using the app's brand colors."""
-import math
+"""Render the editor's inline logo as a multi-resolution Windows icon."""
+from io import BytesIO
 from pathlib import Path
-from PIL import Image, ImageDraw
+import re
+from xml.etree import ElementTree
 
-size = 1024
-image = Image.new('RGBA', (size, size))
-draw = ImageDraw.Draw(image)
-draw.rounded_rectangle((24, 24, 1000, 1000), radius=230, fill='#203b32')
-draw.rounded_rectangle((125, 125, 899, 899), radius=160, fill='#ec9b63')
-for center in (350, 512, 674):
-    points = [(x, center + 58 * math.sin((x - 220) * math.pi / 292)) for x in range(220, 805, 2)]
-    draw.line(points, fill='#203b32', width=62, joint='curve')
-    for x, y in (points[0], points[-1]):
-        draw.ellipse((x-31, y-31, x+31, y+31), fill='#203b32')
-image.save(Path(__file__).resolve().parents[1] / 'app/Contour.ico', sizes=[(n,n) for n in (16,20,24,32,40,48,64,128,256)])
+from PIL import Image
+from resvg_py import svg_to_bytes
+
+ROOT = Path(__file__).resolve().parents[1]
+SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
+
+
+def main():
+    editor = (ROOT / 'app/ui/index.html').read_text(encoding='utf-8')
+    mark = re.search(r'<svg class="mark".*?</svg>', editor, re.DOTALL)
+    if not mark:
+        raise ValueError('Missing Contour logo in the editor header')
+    # Set the icon layout independently of the header's display size.
+    logo = ElementTree.fromstring(mark[0])
+    logo.attrib.update(x='4', y='6.5', width='36', height='33')
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
+        <rect width="44" height="44" rx="10" fill="#123c31"/>
+        {ElementTree.tostring(logo, encoding='unicode')}
+    </svg>"""
+    png = svg_to_bytes(svg_string=svg, width=1024, height=1024)
+    with Image.open(BytesIO(png)) as image:
+        image.save(ROOT / 'app/Contour.ico', sizes=[(n, n) for n in SIZES])
+
+
+if __name__ == '__main__':
+    main()
