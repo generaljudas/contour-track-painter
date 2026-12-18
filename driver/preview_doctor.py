@@ -41,6 +41,16 @@ def preview(root, destination, slug):
         state='ready', launcher=True, actions=['install'], title=title, version=edition,
         location='Fixture / PRIVATE', size=sum(v['bytes'] for v in row['files'].values()),
         doctor=launcher.result()))
+    launcher.menu_state = 'pending'
+    launcher.menu = [slug+' — menu absent, files present, Contour menu linked']
+    launcher.menu_risk = True
+    example('launcher-pending', 'OPEN', [slug, 'MENU-WARNING'], dict(
+        state='ready', launcher=True, actions=['repair', 'uninstall'], title=title, version=edition,
+        location='Fixture / PRIVATE', size=sum(v['bytes'] for v in row['files'].values()),
+        doctor=launcher.result()))
+    launcher.menu_risk = False
+    launcher.menu_state = 'waiting'
+    launcher.menu = ['Installed menu matches the reviewed links.']
     launcher.phase, launcher.action = 'APPLY', 'install'
     example('launcher-done', 'APPLY', ['ACR Launcher layout'], dict(
         state='complete', action='install', doctor=launcher.result(step='complete')))

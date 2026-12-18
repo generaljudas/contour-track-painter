@@ -41,6 +41,9 @@ internal static class DoctorScreens {
                         && label.Text.Contains(Setup.ToolVersion())))
                     throw new Exception("Screenshot would omit a conflict or the installer version");
                 var buttons = form.Controls.OfType<Button>().Where(b => b.Visible).ToList();
+                if (name == "launcher-done" && !form.Controls.OfType<Label>().Any(label =>
+                        label.Text.Contains("Waiting for ACR Launcher")))
+                    throw new Exception("Setup reported success before the external refresh");
                 if (name.StartsWith("launcher") && (!form.Controls.OfType<Label>().Any(label =>
                         label.Text.Contains("ACR Launcher")) || buttons.Any(b => b.Text == "Open ACR")))
                     throw new Exception("Launcher instructions missing or Steam shortcut still offered");

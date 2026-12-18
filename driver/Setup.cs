@@ -16,7 +16,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Contour Stage Setup")]
 [assembly: AssemblyProduct("Contour Community Stages")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.5.7")]
+[assembly: AssemblyFileVersion("1.0.6.7")]
 
 internal sealed class Setup : Form {
     // Shared with the editor header and the stage cards in docs/stages.css.
@@ -32,7 +32,7 @@ internal sealed class Setup : Form {
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
     readonly string folder = Path.Combine(Path.GetTempPath(), "Contour-"+Guid.NewGuid().ToString("N"));
     Process process;
-    bool busy, canLaunch, launcher, menuRisk;
+    bool busy, canLaunch, launcher;
     string location, approval, selected, summary, exact;
     string report, phase = "OPEN", step = "EXTRACT";
 
@@ -410,6 +410,7 @@ internal sealed class Setup : Form {
             var result = (Dictionary<string, object>)row["doctor"];
             if ((string)result["phase"] != phase) throw new InvalidDataException("Unexpected setup phase.");
             report = ReportHeader()+((string)result["report"]).Replace("\n", "\r\n");
+            string menu = result.ContainsKey("menu_state") ? (string)result["menu_state"] : "unverified";
             int issues = Convert.ToInt32(result["issues"]);
             if (state == "error") {
                 string[] labels = json.ConvertToType<string[]>(result["labels"]);
@@ -418,7 +419,6 @@ internal sealed class Setup : Form {
             }
             Idle();
             if (state == "ready") {
-                menuRisk = row.ContainsKey("menu_risk") && (bool)row["menu_risk"];
                 launcher = row.ContainsKey("launcher") && (bool)row["launcher"];
                 if ((string)row["title"] != Pins.Title || row["version"].ToString() != Pins.Version)
                     throw new InvalidDataException("A different stage was supplied.");
@@ -442,13 +442,17 @@ internal sealed class Setup : Form {
                     detail.Text = "You can update this stage without reinstalling the editor. " +
                         "Setup will check the existing files before you decide. Your saved projects stay in place.";
                 }
+                if (menu == "checked" && selected == "repair")
+                    heading.Text = "Stage menu checked";
                 if (launcher && selected != "recover") {
                     heading.Text = "ACR Launcher compatibility";
                     detail.Text = "Keep ACR Launcher closed until Setup finishes. Your stage files stay in a separate Contour folder. " +
                         "Afterwards, reopen ACR Launcher and choose Launch. Wait for the game to start.";
-                    if (menuRisk && selected != "uninstall")
-                        detail.Text = "Another mod may hide the stage in Free Practice. Setup leaves your mods alone. " +
-                            "Keep ACR Launcher closed until Setup finishes. Then reopen it and choose Launch.";
+                    if (menu == "pending")
+                        detail.Text = "The combined list differs from your stage files. Open Stage Doctor for the missing links. " +
+                            "Keep your mods in place. Reinstalling alone may not fix the list.";
+                    else if (menu == "checked" && selected == "repair")
+                        detail.Text = "Stage Doctor checked the menu links and loading photo. Keep ACR Launcher closed during changes.";
                 }
                 if (issues > 0 && selected != "recover") {
                     heading.Text = "Check Stage Doctor before continuing";
@@ -482,15 +486,15 @@ internal sealed class Setup : Form {
                         "Setup keeps a recovery copy and adds the stage to Windows Installed apps.";
                     exact = "Replace editor copy of " + Pins.Title + "\r\n" + exact;
                 }
-                if (launcher && menuRisk && selected != "uninstall" && selected != "recover")
-                    summary = "Another mod may hide the stage under Wales. Continue only if you accept this risk. " +
-                        "Your other mods will stay in place. After Setup, open ACR Launcher and choose Launch.";
-                else if (launcher) summary += "\r\n\r\nKeep ACR Launcher closed. After Setup, reopen it and choose Launch.";
+                if (launcher && selected != "recover")
+                    summary += "\r\n\r\nACR Launcher must update the list after Setup. Reopen this download afterward to check the menu.";
+                else if (menu == "reviewed")
+                    summary += "\r\n\r\nStage Doctor checked the proposed menu and found no loss of existing links.";
                 detail.Text = summary;
                 showFiles.Visible = true;
                 primary.Text = Caption(selected);
             } else if (state == "complete") {
-                canLaunch = selected != "uninstall" && selected != "recover";
+                canLaunch = menu == "verified" && selected != "uninstall" && selected != "recover";
                 heading.Text = canLaunch ? "Ready for Free Practice" :
                                selected == "recover" ? "Recovered" : "Stage removed";
                 message.Text = canLaunch ? "Open ACR through Steam, then choose\r\nFree Practice  →  Change Rally Stage  →  Wales\r\n"+Pins.Title+" (Forward)" :
@@ -500,15 +504,13 @@ internal sealed class Setup : Form {
                     "You can reopen this download to check the installed version.";
                 primary.Visible = canLaunch;
                 primary.Text = "Open ACR";
-                if (launcher) {
+                if (launcher && selected != "recover") {
                     canLaunch = primary.Visible = false;
-                    heading.Text = selected == "uninstall" ? "Stage removed" : selected == "recover" ? "Recovered" : "Stage installed";
-                    message.Text = "Choose Done, then reopen ACR Launcher. Choose Launch and wait for the game to start.";
-                    detail.Text = "Use ACR Launcher for the first start after any stage change. Starting directly from Steam skips the menu update.\r\n\r\n" +
-                        "For custom stages use offline Free Practice. Look under Wales.";
-                    if (menuRisk && selected != "uninstall")
-                        detail.Text = "Look under Free Practice → Wales. If the stage is missing, reopen Setup, choose Stage Doctor " +
-                            "and send the report. Leave your other mods in place.";
+                    heading.Text = "Waiting for ACR Launcher";
+                    message.Text = (selected == "uninstall" ? "Stage files removed." : "Stage files installed.") +
+                        " Choose Done, reopen ACR Launcher and choose Launch to update the stage list.";
+                    detail.Text = "Check offline Free Practice → Wales. To verify the menu, close the game and ACR Launcher, " +
+                        "then reopen this download. If a stage is missing, choose Stage Doctor and send the report.";
                 }
                 close.Text = "Done";
             } else throw new InvalidDataException("Unknown installation result.");

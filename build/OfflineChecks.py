@@ -78,7 +78,8 @@ def main():
         import project  # Configure the bundled engine before loading the tests.
         if project.LAB != APP / 'engine':
             raise RuntimeError('Expected the bundled engine.')
-        suite = unittest.defaultTestLoader.loadTestsFromNames(SUITES)
+        suites = SUITES + (('test_stage_management',) if os.name == 'nt' else ())
+        suite = unittest.defaultTestLoader.loadTestsFromNames(suites)
         if not unittest.TextTestRunner().run(suite).wasSuccessful():
             raise SystemExit(1)
         if args.survey:

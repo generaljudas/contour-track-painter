@@ -226,7 +226,7 @@ class DriverTests(unittest.TestCase):
             self.driver.prepare('install')
         self.assertFalse((self.driver.home/'builds').exists())
 
-    def test_refuse_unrelated_mod_and_nested_folder(self):
+    def test_refuse_incomplete_packages_and_allow_empty_folder(self):
         for path in (self.driver.mods/'foreign.utoc', self.driver.game.paks/'foreign.pak'):
             path.write_bytes(b'private')
             with self.assertRaises(ValueError):
@@ -234,8 +234,7 @@ class DriverTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), b'private')
             path.unlink()
         (self.driver.mods/'another-mod').mkdir()
-        with self.assertRaises(ValueError):
-            self.driver.check_mods()
+        self.driver.check_mods()
 
     def registration(self, slug='panuco-forward'):
         d = self.driver
@@ -332,7 +331,7 @@ class DriverTests(unittest.TestCase):
         report.scan(d)
         self.assertEqual(d.status(), ['recover'])
         result = report.result()['report']
-        for item in ('RECORD-OPEN','REMOVAL-OPEN','MOD-PACKAGE-OPEN','pending for panuco-forward','deferred'):
+        for item in ('RECORD-OPEN','REMOVAL-OPEN','LAUNCHER-INCOMPLETE-OPEN','pending for panuco-forward','deferred'):
             self.assertIn(item, result)
         self.assertNotIn('PRIVATE', result)
 
@@ -643,7 +642,7 @@ class LauncherTests(unittest.TestCase):
         self.write(self.root/'Co-drivers/Another', 'acr/Content/Levels/ContourLidar50fc9107d53d.umap')
         (self.root/'Unknown').mkdir()
         labels = self.findings()['labels']
-        for code in ('LAUNCHER-PAK', 'LAUNCHER-INCOMPLETE', 'LAUNCHER-DUPLICATE', 'LAUNCHER-PRIORITY', 'MOD-FOLDER'):
+        for code in ('LAUNCHER-PAK', 'LAUNCHER-INCOMPLETE', 'LAUNCHER-DUPLICATE', 'LAUNCHER-PRIORITY'):
             self.assertIn(code+'-OPEN', labels)
         with self.assertRaises(stage_doctor.Issue):
             launcher_compat.scan(self.game, self.dest)
@@ -782,6 +781,171 @@ class LauncherTests(unittest.TestCase):
                 launcher_compat.process_closed()
             self.assertEqual(error.exception.code, 'LAUNCHER-RUNNING')
             self.assertNotIn('PRIVATE', str(error.exception))
+
+
+
+class MenuAuditTests(unittest.TestCase):
+    # Small synthetic Zen exports, complete IoStore indexes, no game data.
+    def setUp(self):
+        import menu_audit
+        self.audit = menu_audit
+        self.levels = list(menu_audit.LEVELS.values())
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.base = Path(temp.name).resolve()
+        self.paths = menu_audit.PATHS
+        stock = self.write('stock', [])
+        from stagegen.extract.iostore import Container
+        archive = Container(str(stock))
+        self.game = SimpleNamespace(index={p:(archive, i) for p,i in archive.files.items()}, read=archive.read)
+
+    def export(self, number, stages, broken):
+        import struct
+        names = ['/Game/'+self.paths[number][len('acr/Content/'):-7]]
+        def fname(key):
+            if key not in names:
+                names.append(key)
+            return struct.pack('<II', names.index(key), 0)
+        def ref(field, key):
+            return b'\x00\x05'+fname(field)+fname(key)
+        rows = []
+        for stage in ['TestStock']+stages:
+            key = fname(stage)
+            variant = stage+'FullForward'
+            fault = broken if stage == self.levels[0] else ''
+            if number == 0:
+                rows.append(key+b'\x00\x03'+fname('/Game/Levels/'+stage)+key+bytes(4))
+            if number == 1:
+                rows.append(key+b'\x00\x03'+ref('Levels', stage)+ref('TracksVariants', variant)
+                            +ref('TracksLocations', 'Wales'))
+            if number == 2:
+                rows.append(fname(variant)+b'\x00\x03'+ref('Tracks', 'Wrong' if fault == 'variant' else stage))
+            if number == 4:
+                photo = 'Wrong' if fault == 'photo' else '/Game/Stagegen/'+stage+'/T_LoadingPhoto'
+                rows.append(key+b'\x00\x05'+key+fname(photo)+fname('T_LoadingPhoto')+bytes(4))
+        if number == 3:
+            rows.append(fname('Wales')+b'\x00\x03'+b''.join(ref('Tracks', stage)
+                        for stage in ['TestStock']+stages if broken != 'wales' or stage != self.levels[0]))
+        body = b'\x00\x01'+struct.pack('<I', len(rows))+b''.join(rows)
+        batch = (struct.pack('<I', len(names))+bytes(12+8*len(names))
+                 +b''.join(struct.pack('>H', len(name)) for name in names)+''.join(names).encode())
+        header = 60+len(batch)
+        return (struct.pack('<15I', 0, header+72, 0, 0, 0, 0, 0, header, header, header+72, 0, 0, 0, 0, 0)
+                +batch+struct.pack('<QQ', 0, len(body))+bytes(56)+body)
+
+    def write(self, stem, stages, broken='', indexes=range(5), compression=None, assets=False):
+        from stagegen.build.iostore_write import ChunkIn, write_container
+        chunks = [ChunkIn(bytes([i])*12, self.export(i, stages, broken), self.paths[i]) for i in indexes]
+        if assets:
+            for stage in stages:
+                for asset in ('Levels/'+stage+'.umap', 'Stagegen/'+stage+'/T_LoadingPhoto.uasset'):
+                    if broken != 'texture' or not asset.endswith('.uasset'):
+                        chunks.append(ChunkIn(bytes([len(chunks)])*12, b'asset', 'acr/Content/'+asset))
+        write_container(str(self.base/stem), 42, chunks, b'fixture', compression=compression)
+        return self.base/(stem+'.utoc')
+
+    def source(self, file, kind='launcher'):
+        return self.audit.provider(file, kind, launcher_compat._index(file))
+
+    def expect(self, code, call, *args):
+        with self.assertRaises(stage_doctor.Issue) as raised:
+            call(*args)
+        self.assertEqual(raised.exception.code, code)
+
+    def test_same_index_coverage_different_combined_menus(self):
+        owned = self.write('Local_1_P', self.levels, assets=True)
+        for count, expected, method in ((3, 'checked', None), (1, 'pending', 'gzip'), (3, 'checked', 'zlib')):
+            source = self.source(self.write('PRIVATE_9_P', self.levels[:count], compression=method))
+            audit = self.audit.Audit(self.game, [source], True)
+            audit.inspect([owned])
+            self.assertEqual(audit.state, expected)
+            self.assertEqual(audit.effective.status(self.levels[1]), 'absent' if count == 1 else 'linked')
+            self.assertNotIn('PRIVATE', str(audit.notes))
+
+    def test_standalone_vehicles_and_unrelated_basename_are_read_only(self):
+        self.game.paks = self.base/'acr/Content/Paks'
+        mods = self.game.paks/'~mods'
+        mods.mkdir(parents=True)
+        d = worker.Driver.__new__(worker.Driver)
+        d.mods, d.game, d.sm, d.launcher = mods, self.game, management, False
+        d.install = SimpleNamespace(RECEIPT=self.base/'receipt')
+        for stem in (mods/'Vehicle_P', mods/'Team/Vehicle_P', self.game.paks/'Outside_999_P'):
+            LauncherTests.write(stem, 'acr/Content/Vehicles/DT_Tracks.uasset')
+        before = {p:p.read_bytes() for p in self.game.paks.rglob('*') if p.is_file()}
+        report = stage_doctor.Report()
+        d.check_mods(report=report)
+        self.assertFalse(report.findings)
+        self.assertEqual(report.menu_state, 'checked')
+        self.assertEqual(before, {p:p.read_bytes() for p in self.game.paks.rglob('*') if p.is_file()})
+        d.check_mods()
+        LauncherTests.write(mods/'Team/Other_P', 'acr/Content/Other.uasset')
+        self.expect('LAUNCHER-CHANGED', d.check_mods)
+
+    def test_recheck_and_readback_compare_identities_instead_of_counts(self):
+        original = self.audit.Audit(self.game, [], False)
+        original.inspect([])
+        changed = self.audit.Audit(self.game, [], False)
+        changed.inspect([])
+        changed.effective.links = {(kind, 'Other', value) for kind, key, value in changed.effective.links}
+        driver = worker.Driver.__new__(worker.Driver)
+        driver.check_mods = Mock()
+        driver.menu = changed
+        driver.expected_menu = driver.original_menu = (original.local.links, original.effective.links)
+        self.expect('LAUNCHER-CHANGED', driver.recheck_menu)
+        self.expect('MENU-LOSS', driver.verify_menu)
+
+    def test_separate_location_winner_and_tie(self):
+        local = self.write('Local_1_P', self.levels, assets=True)
+        wales = self.source(self.write('Wales_9_P', [], indexes=[3]))
+        audit = self.audit.Audit(self.game, [wales], True)
+        audit.inspect([local])
+        self.assertEqual(audit.effective.status(self.levels[0]), 'Wales link broken')
+        self.expect('MENU-TIE', self.audit.resolve, [wales, self.source(self.write('Tie_9_P', []))])
+
+    def test_bad_links_or_missing_texture_cannot_be_approved(self):
+        audit = self.audit.Audit(self.game, [], False)
+        audit.inspect([])
+        for fault in ('variant', 'photo', 'wales', 'texture'):
+            with self.subTest(fault=fault):
+                file = self.write(fault+'_2_P', self.levels, broken=fault, assets=True)
+                self.expect('MENU-CONTENT' if fault == 'texture' else 'MENU-LINK',
+                            audit.validate, [file], self.levels[0], False)
+
+    def test_external_owner_and_unreadable_candidate(self):
+        file = self.write('Private_9_P', self.levels)
+        for kind, code in [('unknown','MENU-OWNER'), ('mod','MENU-EXTERNAL')]:
+            audit = self.audit.Audit(self.game, [self.source(file, kind)], False)
+            self.expect(code, audit.inspect, [])
+        audit = self.audit.Audit(self.game, [self.source(file)], True)
+        file.with_suffix('.ucas').write_bytes(b'bad')
+        self.expect('MENU-READ', audit.inspect, [])
+
+    def test_missing_creator_contribution_and_retained_reference_loss(self):
+        original = self.source(self.write('Creator_2_P', ['Independent']), 'mod')
+        stale = self.source(self.write('Out_9_P', []))
+        audit = self.audit.Audit(self.game, [original, stale], True)
+        audit.inspect([])
+        self.assertEqual(audit.state, 'pending')
+        self.assertIn('missing from predicted menu', str(audit.notes))
+        audit = self.audit.Audit(self.game, [original], True)
+        audit.inspect([])
+        proposed = self.write('New_3_P', self.levels, assets=True)
+        self.expect('MENU-LOSS', audit.validate, [proposed], self.levels[0], False)
+
+    def test_complete_install_and_removal_with_stale_launcher_output(self):
+        owned = self.write('Local_1_P', self.levels, assets=True)
+        audit = self.audit.Audit(self.game, [], False)
+        audit.inspect([])
+        audit.validate([owned], self.levels[0], False)
+        self.assertEqual(audit.state, 'reviewed')
+        after = self.write('New_2_P', self.levels[1:], assets=True)
+        merged = self.source(self.write('Launch_9_P', self.levels))
+        audit = self.audit.Audit(self.game, [merged], True)
+        audit.inspect([owned])
+        audit.validate([after], self.levels[0], True)
+        self.assertEqual(audit.state, 'reviewed')
+        audit.inspect([after])
+        self.assertEqual(audit.state, 'pending')
 
 
 if __name__ == '__main__':

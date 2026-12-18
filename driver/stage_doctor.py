@@ -11,6 +11,13 @@ import recipe
 
 # One source of driver instructions for both the first error and the full report.
 HELP = {
+    'MENU-READ': 'Setup could not read the actual stage list. Leave your files in place and send this report.',
+    'MENU-TIE': 'Two packages have equal priority for the same stage table. Leave both in place and send this report.',
+    'MENU-OWNER': 'Setup cannot identify who manages the combined stage list. Do not force a refresh. Send this report.',
+    'MENU-EXTERNAL': 'Another mod supplies the stage list without a supported merge. Setup will keep it intact. Send this report.',
+    'MENU-LOSS': 'This change could hide existing stages. Leave your mods in place and send this report.',
+    'MENU-CONTENT': 'A stage is missing its world, loading photo or local menu entry. Choose Verify and repair if offered, or send this report.',
+    'MENU-LINK': 'Setup could not verify the stage links in the new menu. Keep your files and send this report.',
     'LAUNCHER-RUNNING': 'Close ACR Launcher and reopen this download. Start ACR Launcher again after Setup finishes.',
     'LAUNCHER-CHECK': 'Setup could not check whether ACR Launcher is closed. Close it and try again.',
     'LAUNCHER-INDEX': 'Setup could not read a mod’s package index. Leave your files in place and send this report.',
@@ -111,7 +118,7 @@ def error_code(error):
     return 'UNKNOWN'
 
 
-SITES = ('worker.py', 'stage_doctor.py', 'launcher_compat.py', 'recipe.py', 'maintenance.py', 'source_recipe.py',
+SITES = ('worker.py', 'stage_doctor.py', 'launcher_compat.py', 'menu_audit.py', 'recipe.py', 'maintenance.py', 'source_recipe.py',
          'bootstrap.py', 'stage_management.py', 'new_stage_install.py', 'new_stage_menu.py',
          'application.py', 'deployment.py', 'loading_screens.py', 'new_stage_cook.py',
          'crowd_banks.py', 'dressing_cells.py', 'dressing_layout.py', 'stage_dressing.py')
@@ -175,6 +182,8 @@ class Report:
         self.facts = []
         self.findings = {}
         self.menu_risk = False
+        self.menu = []
+        self.menu_state = 'unverified'
         self.phase = 'OPEN'
         self.action = 'open'
 
@@ -310,11 +319,13 @@ class Report:
             lines.append(labels[-1]+(' ('+evidence+')' if evidence else ''))
             lines.append(HELP[finding])
         if self.menu_risk:
-            lines.append('MENU-WARNING — Another mod may hide the stage under Wales. Start through ACR Launcher.')
+            lines.append('MENU-WARNING — The stage list may be incomplete. Leave your mods in place and send this report.')
         elif not issues:
             lines.append('No issues detected in the checks performed.')
         lines += ['', 'Opening checks']+self.facts
         if not self.facts:
             lines.append('Checks unavailable. Setup stopped before inspection.')
-        return dict(report='\n'.join(lines), issues=len(issues), phase=self.phase, labels=labels,
+        if self.menu:
+            lines += ['', 'Menu check — '+self.menu_state]+self.menu
+        return dict(menu_state=self.menu_state, report='\n'.join(lines), issues=len(issues), phase=self.phase, labels=labels,
                     code=first, advice=HELP[next(iter(issues))] if issues else '')

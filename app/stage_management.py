@@ -409,9 +409,11 @@ def _verify_private_packages(row, mods):
                 raise ValueError('A stage container contains shared or unrelated packages: ' + name)
 
 
-def _last_owned_set(mods, owner, outgoing):
+def _last_owned_set(mods, owner, outgoing, game=None):
     """Only the standalone driver's own, complete last install may return to stock."""
-    return (set(p.name for p in mods.iterdir()) == set(outgoing) and
+    # The standalone worker rechecks external non-menu packages at review and apply.
+    unrelated = getattr(game, 'contour_unrelated', set())
+    return (set(p.name for p in mods.iterdir()) == set(outgoing) | unrelated and
             owner.get('files') == {name: item['sha256'] for name, item in outgoing.items()})
 
 
@@ -485,7 +487,7 @@ def prepare(stage, *, return_to_stock=False):
             raise ValueError('The Contour workspace needs more free space for a recovery copy.')
         try:
             last = (return_to_stock and retired and retired == snapshot and
-                    _last_owned_set(mods, owner, outgoing))
+                    _last_owned_set(mods, owner, outgoing, game))
             if last:
                 # Still validate the original links and row removal. No replacement
                 # overlay is needed when all installed data came from this driver.
@@ -764,7 +766,7 @@ def apply(identity, approval):
             raise ValueError('The removals do not match the verified Contour menus.')
         if plan.get('return_to_stock'):
             owner = read(regular(Path(plan['workspace']) / 'engine-state/installed.json'))
-            if not _last_owned_set(mods, owner, plan['remove']):
+            if not _last_owned_set(mods, owner, plan['remove'], game):
                 raise ValueError('The last installed set changed. Review the removal again.')
         _check_metadata(plan['metadata'])
         for name, record in plan['remove'].items():

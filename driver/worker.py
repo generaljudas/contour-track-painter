@@ -12,6 +12,7 @@ import recipe
 import source_recipe
 import stage_doctor
 import launcher_compat
+import menu_audit
 from stage_doctor import check, Issue
 from recipe import require
 from maintenance import InstalledApps
@@ -116,7 +117,7 @@ def make_plan(game, mods, folder, row):
         num = max([0]+[int(p.stem.split('_')[-2]) for p in mods.glob('pakchunk99-ContourMenuLidar*_P.utoc')])+1
         check(num < 9, 'LAUNCHER-PRIORITY')
     else:
-        num = max([80]+[int(p.stem.split('_')[-2]) for p in mods.glob('*_P.utoc')])+1
+        num = max([80]+[int(p.stem.split('_')[-2]) for p in mods.glob('pakchunk99-ContourMenuLidar*_P.utoc')])+1
     stem = f"pakchunk99-ContourMenuLidar{row['stage'][6:]}_{num}_P"
     loading = loading_screens.menu_patch(game, row['level'], photo=row['photo'], clear=True)
     menu = new_stage_menu.build_menu(game, None, folder, stem, row['level'], row['title'],
@@ -181,6 +182,7 @@ class Driver:
         import new_stage_install as install
         self.sm, self.install = sm, install
         game = project.game()
+        check(all(path in game.index for path in menu_audit.PATHS), 'MENU-READ')
         game.contour_launcher = False
         root_mods = game.paks/'~mods'
         check(root_mods.resolve() == root_mods, 'REDIRECT')
@@ -374,21 +376,16 @@ class Driver:
         folders = packages = missing = 0
         tables = 'absent'
         launcher = getattr(self, 'launcher', False)
-        for path in (() if launcher else self.game.paks.iterdir()):
-            if path == self.game.paks/'~mods':
-                continue
-            if path.is_dir() or (path.suffix.lower() in self.sm.EXTENSIONS and not re.fullmatch(
-                    r'(?:global|pakchunk\d+(?:optional)?-Windows)\.(?:pak|ucas|utoc)', path.name)):
-                conflict('OVERLAY')
         if launcher:
             if report is not None:
                 report.probe('ACR Launcher process', launcher_compat.process_closed, 'LAUNCHER-CHECK')
             else:
                 launcher_compat.process_closed()
-            snapshot = launcher_compat.scan(self.game, self.mods, report)
-            if report is None:
-                check(snapshot == getattr(self, 'external_snapshot', snapshot), 'LAUNCHER-CHANGED')
-                self.external_snapshot = snapshot
+        sources = []
+        snapshot = launcher_compat.scan(self.game, self.mods, report, owned=owned or (), sources=sources)
+        if report is None:
+            check(snapshot == getattr(self, 'external_snapshot', snapshot), 'LAUNCHER-CHANGED')
+            self.external_snapshot = snapshot
         if self.mods.exists():
             for path in self.mods.iterdir():
                 if not launcher and path.name.casefold() == 'acrlauncher merged tables':
@@ -399,6 +396,8 @@ class Driver:
                         tables = 'review needed'
                         conflict(error.code)
                     continue
+                if not launcher:
+                    continue
                 if path.is_dir():
                     folders += 1
                     conflict('MOD-FOLDER')
@@ -408,9 +407,9 @@ class Driver:
         if report is not None:
             if not launcher:
                 report.facts.append('AcrLauncher Merged Tables — '+tables)
-            report.facts.append(('Inside Contour group. ' if launcher else '')+
-                                f'Other mod folders — {folders}. Unrecognized packages — '+
-                                (str(packages) if owned is not None else 'not checked'))
+            else:
+                report.facts.append(f'Inside Contour group. Other mod folders — {folders}. Unrecognized packages — '+
+                                    (str(packages) if owned is not None else 'not checked'))
             if owned is None:
                 return None
         for name, sha in owned.items():
@@ -429,7 +428,55 @@ class Driver:
                 check(self.sm.digest(self.sm.regular(file)) == sha, 'CHANGED')
         if report is not None and missing:
             report.facts.append(f'Missing files for this stage — {missing}. Check Verify and repair.')
+        if not launcher and report is None:
+            self.game.contour_unrelated = {p.name for p in self.mods.iterdir() if p.name not in owned} if self.mods.exists() else set()
+        if hasattr(self.game, 'index'):
+            audit = self.menu = menu_audit.Audit(self.game, sources, launcher)
+            try:
+                if report is not None and any(code.startswith(('LAUNCHER-', 'TABLES-', 'MOD-', 'MANAGED-', 'MISSING'))
+                                              for code in report.findings):
+                    audit.notes.append('Package inspection incomplete. No menu verification.')
+                else:
+                    editor = self.editor.get('level') if getattr(self, 'editor', None) else None
+                    audit.inspect((self.mods/name for name in owned), editor=editor)
+            except Exception as error:
+                code = error.code if isinstance(error, Issue) else 'MENU-READ'
+                if report is not None:
+                    report.issue(code)
+                elif code != 'MENU-CONTENT' or not allow_missing:
+                    raise Issue(code) from error
+            if report is not None:
+                self.describe_menu(report)
         return owned
+
+    def describe_menu(self, report):
+        report.menu = list(self.menu.notes)
+        report.menu_state = self.menu.state
+        report.menu_risk = self.menu.state in ('pending', 'unverified')
+
+    def preview_menu(self, owned, remove, install, folder):
+        self.step = 'checking proposed menu'
+        paths = {name:self.mods/name for name in owned if name not in remove}
+        paths.update({name:folder/name for name in install})
+        try:
+            self.menu.validate(paths.values(), self.row['level'], self.review['action'] == 'uninstall')
+            self.original_menu = self.menu.local.links, self.menu.effective.links
+            self.expected_menu = self.menu.expected
+        except Issue:
+            raise
+        except Exception as error:
+            raise Issue('MENU-READ') from error
+
+    def recheck_menu(self, repair=False):
+        self.check_mods(allow_missing=repair, check_files=True)
+        check((self.menu.local.links, self.menu.effective.links) == self.original_menu, 'LAUNCHER-CHANGED')
+
+    def verify_menu(self):
+        self.step = 'installed menu readback'
+        self.check_mods()
+        check((self.menu.local.links, self.menu.effective.links) == self.expected_menu, 'MENU-LOSS')
+        self.menu.state = 'waiting' if self.launcher else 'verified'
+        self.menu.notes.append('Installed menu matches the reviewed links.')
 
     def status(self):
         if self.journal.exists():
@@ -478,6 +525,12 @@ class Driver:
         if action == 'uninstall':
             plan = self.sm.prepare(self.stage, return_to_stock=True)
             self.review = dict(action=action, id=plan['id'], files=changes(plan), old=old)
+            directory, _ = self.sm._plan(plan['id'])
+            try:
+                self.preview_menu(owned, plan['remove'], plan['install'], directory/'incoming')
+            except Exception:
+                self.cancel()
+                raise
             return self.review
         files = self.row['files']
         missing = None
@@ -515,6 +568,14 @@ class Driver:
             self.review = dict(action=action, id=plan['plan_id'], old=old,
                                files=changes(plan['actions']), stale=self.stale, catalog=self.stale_catalog,
                                editor=self.editor)
+        try:
+            if action == 'repair':
+                self.preview_menu(owned, (), missing, self.folder)
+            else:
+                self.preview_menu(owned, plan['actions']['remove'], plan['actions']['install'], self.folder)
+        except Exception:
+            self.cancel()
+            raise
         return self.review
 
     def cleanup(self):
@@ -546,10 +607,11 @@ class Driver:
         with self.sm.management_lock():
             self.sm.game_closed()
             require(self.current() == review['old'])
-            self.check_mods(True, True)
+            self.recheck_menu(repair=True)
             for name in review['missing']:
                 require(not os.path.lexists(self.mods/name))
                 self.sm.copy_atomic(self.folder/name, self.mods/name, self.row['files'][name])
+            self.verify_menu()
             # Recreate a missing maintenance cache from the same immutable download.
             if self.record == review['old']:
                 self.apps.cache(self.record, self.kit)
@@ -575,7 +637,7 @@ class Driver:
             self.repair(review)
             self.cleanup()
             return
-        self.check_mods(check_files=True)
+        self.recheck_menu()
         self.progress('Applying the reviewed changes. Keep ACR closed…')
         log = dict(action=action, id=approval, old=review['old'], new=self.record,
                    workspace=str(self.home),
@@ -589,6 +651,7 @@ class Driver:
             if action == 'uninstall':
                 self.step = 'removal'
                 self.sm.apply(approval, approval)
+                self.verify_menu()
                 self.step = 'Windows removal'
                 self.apps.remove(review['old'])
             else:
@@ -596,6 +659,7 @@ class Driver:
                 result = self.install.apply(self.folder/'install-plan.json', approval)
                 self.step = 'stage registration'
                 check('stage_management_error' not in result and self.current() == self.record, 'STAGE-ENTRY')
+                self.verify_menu()
                 self.step = 'Windows registration'
                 self.apps.register(self.record)
         except Exception:
@@ -707,6 +771,8 @@ def session(report):
     try:
         transaction(driver, report)
     except Exception:
+        if hasattr(driver, 'menu'):
+            driver.describe_menu(report)
         report.step = getattr(driver, 'step', report.step)
         raise
 
@@ -723,6 +789,8 @@ def transaction(driver, report):
     except Exception:
         driver.cleanup()
         raise
+    if command != 'recover':
+        driver.describe_menu(report)
     send('review', action=command, id=review['id'], files=review['files'],
          replace_listing=review.get('stale') is not None, doctor=report.result(step='review ready'))
     approval = sys.stdin.readline().strip()
@@ -742,6 +810,8 @@ def transaction(driver, report):
             driver.apply(approval)
         finally:
             driver.cleanup()
+    if command != 'recover':
+        driver.describe_menu(report)
     send('complete', action=command, doctor=report.result(step='complete'))
 
 
