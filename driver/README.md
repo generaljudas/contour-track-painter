@@ -24,7 +24,9 @@ Open the same download to **Verify and repair** or **Uninstall**. To upgrade, do
 
 Keep ACR closed. If Setup finds a verified editor copy, choose **Review update** and read the changes. **Update editor copy** replaces the playable copy with edition 7 and preserves your drafts and projects. You do not need to reinstall the editor.
 
-For a first install, download your stage again and open the new file with the gold mountain logo. If Setup stops, choose **Copy support code** and paste it into your reply, or send a screenshot.
+If Setup stops, click **Copy report** and paste it into your reply. Click **Stage Doctor** to see the report first. Nothing is sent automatically. Older downloads with **Copy support code** can still share that code.
+
+Stage Doctor is built into the 1.0.2.7 candidate and its Windows maintenance tool. The linked 1.0.1.7 release predates it. See the [support guide](STAGE-DOCTOR.md) for the checks, sample reply, code reference and Windows screen previews.
 
 ## Storage and ownership
 

@@ -16,7 +16,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Contour Stage Setup")]
 [assembly: AssemblyProduct("Contour Community Stages")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.1.7")]
+[assembly: AssemblyFileVersion("1.0.2.7")]
 
 internal sealed class Setup : Form {
     // Shared with the editor header and the stage cards in docs/stages.css.
@@ -25,6 +25,7 @@ internal sealed class Setup : Form {
     static readonly Color muted = Color.FromArgb(73, 94, 85), line = Color.FromArgb(215, 222, 214);
     readonly Label heading = new Label(), message = new Label();
     readonly Button primary = new Button(), other = new Button(), close = new Button(), copy = new Button();
+    readonly Button doctor = new Button();
     readonly LinkLabel showFiles = new LinkLabel();
     readonly TextBox detail = new TextBox();
     readonly ProgressBar progress = new ProgressBar();
@@ -32,7 +33,8 @@ internal sealed class Setup : Form {
     readonly string folder = Path.Combine(Path.GetTempPath(), "Contour-"+Guid.NewGuid().ToString("N"));
     Process process;
     bool busy, canLaunch;
-    string location, approval, selected, summary, exact, supportCode;
+    string location, approval, selected, summary, exact;
+    string report, phase = "OPEN", step = "EXTRACT";
 
     static string Hash(string path) {
         using (var sha = SHA256.Create())
@@ -41,6 +43,7 @@ internal sealed class Setup : Form {
     }
 
     void Extract(string name, string expected) {
+        step = name == "kit.zip" ? "KIT" : name == "stage.recipe" ? "RECIPE" : "MAINTENANCE";
         var path = Path.Combine(folder, name);
 #if MAINTENANCE
         File.Copy(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name), path);
@@ -62,6 +65,7 @@ internal sealed class Setup : Form {
 #else
         Extract("Maintain.exe", Pins.Host);
 #endif
+        step = "UNPACK";
         ZipFile.ExtractToDirectory(Path.Combine(folder, "kit.zip"), folder);
     }
 
@@ -147,7 +151,7 @@ internal sealed class Setup : Form {
         Controls.Add(button);
     }
 
-    Setup() {
+    internal Setup() {
         Text = Pins.Title+"  ·  Contour Stage Setup";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -203,12 +207,14 @@ internal sealed class Setup : Form {
         AddButton(close, "Cancel", 24, 112);
         AddButton(other, "Uninstall", 284, 150);
         AddButton(primary, "Continue", 446, 210);
-        AddButton(copy, "Copy support code", 446, 210);
+        AddButton(copy, "Copy report", 446, 210);
+        AddButton(doctor, "Stage Doctor", 148, 124);
         copy.Visible = false;
         close.TabIndex = 0;
-        other.TabIndex = 1;
-        primary.TabIndex = copy.TabIndex = 2;
-        showFiles.TabIndex = 3;
+        doctor.TabIndex = 1;
+        other.TabIndex = 2;
+        primary.TabIndex = copy.TabIndex = 3;
+        showFiles.TabIndex = 4;
         foreach (Button action in new[] { primary, copy }) {
             action.BackColor = gold;
             action.FlatAppearance.MouseOverBackColor = Color.FromArgb(255, 207, 104);
@@ -216,13 +222,9 @@ internal sealed class Setup : Form {
             action.ForeColor = ink;
             action.Font = new Font("Segoe UI", 11, FontStyle.Bold);
         }
-        copy.Click += delegate {
-            try {
-                Clipboard.SetText(supportCode);
-                copy.Text = "Code copied";
-            } catch (System.Runtime.InteropServices.ExternalException) {
-                copy.Text = "Try copying again";
-            }
+        copy.Click += delegate { CopyReport(copy); };
+        doctor.Click += delegate {
+            using (var window = ReportWindow()) window.ShowDialog(this);
         };
         close.Click += delegate { Close(); };
         primary.Click += async delegate { await Advance(false); };
@@ -240,7 +242,7 @@ internal sealed class Setup : Form {
     void Busy(string text) {
         busy = true;
         progress.Visible = true;
-        showFiles.Visible = false;
+        showFiles.Visible = doctor.Visible = copy.Visible = false;
         primary.Visible = other.Visible = close.Enabled = false;
         heading.Text = text;
         message.Text = "Keep ACR closed until this finishes.";
@@ -251,34 +253,105 @@ internal sealed class Setup : Form {
         busy = false;
         progress.Visible = false;
         close.Enabled = true;
+        doctor.Visible = !String.IsNullOrEmpty(report);
         primary.Visible = true;
         close.Select();
     }
 
-    void Fail(Exception error, string ownership = null) {
+    internal static string ToolVersion() {
+        var fileVersion = (AssemblyFileVersionAttribute)Attribute.GetCustomAttribute(
+            typeof(Setup).Assembly, typeof(AssemblyFileVersionAttribute));
+        return fileVersion.Version;
+    }
+
+    string ReportHeader() {
+#if MAINTENANCE
+        const string mode = "Windows maintenance";
+#else
+        const string mode = "Stage Setup";
+#endif
+        return "Contour " + mode + " " + ToolVersion() + "\r\n" + Pins.Title +
+               " / Edition " + Pins.Version + "\r\n";
+    }
+
+    void CopyReport(Button sender) {
+        try {
+            Clipboard.SetText(report);
+            sender.Text = "Report copied";
+        } catch (System.Runtime.InteropServices.ExternalException) {
+            sender.Text = "Try copying again";
+        }
+    }
+
+    internal Form ReportWindow() {
+        var window = new Form {
+            Text = "Contour  ·  Stage Doctor", Icon = Icon, StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            Font = Font, BackColor = paper, ForeColor = ink, ShowInTaskbar = false,
+            AutoScaleMode = AutoScaleMode.Dpi, AutoScaleDimensions = new SizeF(96,96),
+            ClientSize = new Size(646, 530)
+        };
+        var title = new Label { Text = "Stage Doctor", Font = new Font("Segoe UI", 17, FontStyle.Bold),
+            BackColor = green, ForeColor = Color.White, TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(20,0,0,0), Bounds = new Rectangle(0,0,646,58) };
+        var note = new Label { Text = "This is exactly what Copy report puts on your clipboard. No personal paths, file contents or automatic uploads. Paste it into your support reply.",
+            ForeColor = muted, Bounds = new Rectangle(21,74,601,49) };
+        var preview = new TextBox {
+            AccessibleName = "Support report", Multiline = true, ReadOnly = true, WordWrap = true,
+            ScrollBars = ScrollBars.Vertical, BackColor = Color.White, ForeColor = ink,
+            Font = new Font("Consolas", 10), Bounds = new Rectangle(24,128,598,316), Text = report,
+            TabIndex = 2, BorderStyle = BorderStyle.FixedSingle
+        };
+        var back = new Button { Text = "Back", DialogResult = DialogResult.Cancel, FlatStyle = FlatStyle.Flat,
+            BackColor = Color.White, Bounds = new Rectangle(24,462,112,44), TabIndex = 1 };
+        var share = new Button { Text = "Copy report", BackColor = gold, FlatStyle = FlatStyle.Flat,
+            Font = primary.Font, Bounds = new Rectangle(412,462,210,44), TabIndex = 0 };
+        back.FlatAppearance.BorderColor = line;
+        share.FlatAppearance.BorderSize = 0;
+        share.Click += delegate { CopyReport(share); };
+        window.Controls.AddRange(new Control[] {title, note, preview, back, share});
+        window.CancelButton = back;
+        return window;
+    }
+
+    void Failure(string code, string advice, int count, string second = "") {
         Idle();
         primary.Visible = other.Visible = false;
-        heading.Text = ownership == null ? "Unable to continue" : "Check this stage’s installation";
+        showFiles.Visible = false;
+        copy.Visible = true;
+        heading.Text = count > 1 ? "Stage Doctor found "+count+" issues" : "Stage Doctor needs your attention";
         heading.ForeColor = Color.FromArgb(142, 57, 28);
         detail.Parent.BackColor = detail.BackColor = Color.FromArgb(250, 239, 229);
         detail.ForeColor = ink;
-        message.Text = "Keep ACR closed if a change was interrupted. Reopen this download to check recovery.";
-        if (ownership != null) {
-            if (ownership.StartsWith("TABLES-")) heading.Text = "Setup found other game files";
-            string phase = selected == null ? "OPEN" : approval == null ? "REVIEW" : "APPLY";
-            supportCode = ownership + "-" + phase;
-            copy.Visible = true;
-            message.Text = "Support code  " + supportCode + "\r\n\r\n" +
-                (approval == null ? "No game files were changed." :
-                 "Keep ACR closed. Reopen this download and check for Recover.");
-        }
-        detail.Text = error.Message;
+        // A driver may only have a screenshot. Include both stops and the tool version.
+        message.Text = code+"-"+phase+(count > 1 ? "    ·    "+second : "")+
+            "    ·    v"+ToolVersion()+"\r\n\r\n"+advice;
+        detail.Text = (phase == "APPLY" ? "Keep ACR closed. Reopen this download and check for Recover." :
+                       phase == "LAUNCH" ? "Your installation is complete." : "Setup made no changes to game files.")+
+            "\r\n\r\nChoose Stage Doctor to see "+(count > 1 ? "all findings" : "the checks")+
+            ". For help, copy the report and paste it into your reply. Nothing is sent automatically.";
         close.Text = "Close";
+    }
+
+    internal void Fail(Exception error) {
+        // Even extraction and worker failures need a shareable report. Do not copy
+        // exception text, the command line, stdout or the private on-screen location.
+        string code = "HOST-"+step;
+        string advice = step == "LAUNCH" ? "Open ACR from your Steam library." :
+            error is UnauthorizedAccessException ? "Windows denied access. Close other setup windows and retry. Keep Windows protections on." :
+            (error.HResult & 0xffff) == 112 ? "Free space on the Windows drive and reopen this download." :
+            step == "WORKER" || step == "REPLY" ? "Setup lost contact with the stage worker. Send this report before retrying." :
+            "Setup could not open this package. Download the stage again from the Contour page.";
+        report = ReportHeader()+"Stage Doctor / 1\r\n"+code+"-"+phase+" / Windows 0x"+
+            error.HResult.ToString("X8")+"\r\n"+advice+
+            (String.IsNullOrEmpty(report) ? "\r\nStage checks unavailable." : "\r\n\r\nLast check\r\n"+report);
+        Failure(code, advice, 1);
     }
 
     async Task StartWorker() {
         try {
             await Task.Run((Action)Unpack);
+            step = "WORKER";
             var info = new ProcessStartInfo(Path.Combine(folder, @"runtime\python\python.exe"),
                                             "-I -B worker.py");
             info.WorkingDirectory = folder;
@@ -289,7 +362,7 @@ internal sealed class Setup : Form {
             info.EnvironmentVariables["PATH"] = Path.Combine(folder, @"runtime\node")+";"+
                 Environment.SystemDirectory+";"+Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0");
             process = Process.Start(info);
-            await Receive();
+            await Receive(process.StandardOutput, phase);
         } catch (Exception error) { Fail(error); }
     }
 
@@ -309,31 +382,39 @@ internal sealed class Setup : Form {
         if (busy) return;
         try {
             if (canLaunch) {
+                phase = step = "LAUNCH";
                 Process.Start(new ProcessStartInfo("steam://rungameid/3917090") { UseShellExecute = true });
                 return;
             }
             if (remove) selected = "uninstall";
+            phase = approval == null ? "REVIEW" : "APPLY";
             Busy(approval == null ? "Preparing the review…" : "Applying changes…");
             process.StandardInput.WriteLine(approval ?? selected);
-            await Receive();
+            await Receive(process.StandardOutput, phase);
         } catch (Exception error) { Fail(error); }
     }
 
-    async Task Receive() {
+    internal async Task Receive(TextReader replies, string expectedPhase) {
+        phase = expectedPhase;
         while (true) {
-            string line = await process.StandardOutput.ReadLineAsync();
+            step = "REPLY";
+            string line = await replies.ReadLineAsync();
             if (line == null) throw new IOException("The stage worker stopped unexpectedly.");
             var row = json.Deserialize<Dictionary<string, object>>(line);
             string state = (string)row["state"];
-            if (state == "error") {
-                Fail(new InvalidDataException((string)row["message"]),
-                     row.ContainsKey("ownership") ? (string)row["ownership"] : null);
-                return;
-            }
             if (state == "progress") {
                 heading.Text = "Preparing your stage…";
                 detail.Text = (string)row["message"];
                 continue;
+            }
+            var result = (Dictionary<string, object>)row["doctor"];
+            if ((string)result["phase"] != phase) throw new InvalidDataException("Unexpected setup phase.");
+            report = ReportHeader()+((string)result["report"]).Replace("\n", "\r\n");
+            int issues = Convert.ToInt32(result["issues"]);
+            if (state == "error") {
+                string[] labels = json.ConvertToType<string[]>(result["labels"]);
+                Failure((string)result["code"], (string)result["advice"], issues, issues > 1 ? labels[1] : "");
+                return;
             }
             Idle();
             if (state == "ready") {
@@ -358,6 +439,10 @@ internal sealed class Setup : Form {
                     primary.Text = "Review update";
                     detail.Text = "You can update this stage without reinstalling the editor. " +
                         "Setup will check the existing files before you decide. Your saved projects stay in place.";
+                }
+                if (issues > 0 && selected != "recover") {
+                    heading.Text = "Check Stage Doctor before continuing";
+                    message.Text = (string)result["advice"]+"\r\n\r\nChoose Stage Doctor for details.";
                 }
             } else if (state == "review") {
                 approval = (string)row["id"];

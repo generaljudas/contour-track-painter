@@ -64,7 +64,7 @@ def runtime(base, destination, slug):
             kit.write(file, rel.as_posix())
         for name in sorted(overrides):
             kit.write(HERE.parent/'app'/name, name)
-        for name in ('worker.py', 'recipe.py', 'source_recipe.py', 'crowd_banks.py',
+        for name in ('worker.py', 'stage_doctor.py', 'recipe.py', 'source_recipe.py', 'crowd_banks.py',
                      'maintenance.py', 'checksums/'+slug+'.json'):
             kit.write(HERE/name, name)
         kit.write(HERE.parent/'LICENSE', 'LICENSE')
@@ -89,6 +89,14 @@ def route_points(slug):
     return points
 
 
+def write_pins(source, slug, pins):
+    route = ','.join(f'new System.Drawing.PointF({x}f,{y}f)' for x, y in route_points(slug))
+    source.write_text('internal static class Pins {\n'+''.join(
+        'public const string '+key+' = '+json.dumps(value)+';\n'
+        for key,value in pins.items())+
+        'public static readonly System.Drawing.PointF[] Route = {'+route+'};\n}\n', encoding='utf-8')
+
+
 def compile_stage(base, payload, root):
     row = source_recipe.inspect(payload)
     destination = root/row['slug']
@@ -104,12 +112,8 @@ def compile_stage(base, payload, root):
     source = destination/'Pins.cs'
     pins = dict(Kit=sha(kit), Recipe=sha(payload), Title=row['title'], Version=str(row['version']),
                 Distance=f"{recipe.STAGES[row['slug']][2]:.2f} km")
-    route = ','.join(f'new System.Drawing.PointF({x}f,{y}f)' for x, y in route_points(row['slug']))
     def build(target, resources):
-        source.write_text('internal static class Pins {\n'+''.join(
-            'public const string '+key+' = '+json.dumps(value)+';\n'
-            for key,value in pins.items())+
-            'public static readonly System.Drawing.PointF[] Route = {'+route+'};\n}\n', encoding='utf-8')
+        write_pins(source, row['slug'], pins)
         subprocess.run(command[:-1]+['/out:'+str(target)]+resources+[command[-1], str(source)], check=True)
     build(host, ['/define:MAINTENANCE'])
     pins['Host'] = sha(host)
