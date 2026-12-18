@@ -20,11 +20,19 @@ Close ACR and open the named Contour stage download. Keep the Contour prefix. Th
 
 Open the same download to **Verify and repair** or **Uninstall**. To upgrade, download edition 6 for each stage and choose **Update stage**. The original download only contains the edition you saved. An older download cannot downgrade an installed stage. Windows **Settings → Apps → Installed apps** lists each stage under **ACR Stage** and runs its saved maintenance tool even after the original download is deleted. Interrupted operations may require **Recover**. Removing the final managed stage can restore the stock menu when the entire inventory matches. Other removals rebuild the shared menu for the surviving stages. The editor and Quick Drive keep their existing removal defaults.
 
+## When Setup says another installation owns the stage
+
+Keep ACR closed. Leave the stage files, Contour folders and Windows entries in place. If you installed this stage with the editor or in another Steam library, manage that copy with its original tool.
+
+For a first install, report the stage name and use **Copy support code** if available. On older downloads, tell us whether you saw the message when opening Setup, preparing a review or applying it. Press **Win + R**, enter `%LOCALAPPDATA%\ContourTrackPainter` and report only whether `stage-installations.json` exists. Keep the file and your folder paths private.
+
 ## Storage and ownership
 
 - [Setup.cs](Setup.cs) verifies the kit, maintenance executable and recipe against compiled digests. These community builds are unsigned. Windows may show an unknown publisher warning. A checksum alone cannot identify the publisher. Do not disable Windows protections.
 - [worker.py](worker.py) checks files and package dependencies, writes a menu for the local installation and updates the optional Quick Drive catalog. An ambiguous Steam library, unknown mod, redirected folder or editor-owned stage blocks installation. Missing private files can be rebuilt. Changed files are left untouched.
 - Driver state, recovery copies and per-stage maintenance kits need additional space under `%LOCALAPPDATA%\ContourDrivers`. [maintenance.py](maintenance.py) uses the current user's Windows uninstall registry. The planner reserves 10% free space on affected volumes. A missing-file repair builds the entire stage in temporary storage, then restores just the missing files. There is no automatic pruning of recovery copies. A running maintenance stub may remain until Windows releases it.
+
+Setup 1.0.1.6 is a test build for edition 6. The codes identify a different game folder (`GAME`), another workspace (`WORKSPACE`), an unexpected build location or missing setup record (`SOURCE`), or an invalid stage entry (`RECORD`). The suffix identifies when Setup stopped (`OPEN`, `REVIEW` or `APPLY`). Setup can offer to replace a verified leftover listing during review. Cancel leaves the listing in place. The public edition 6 installers predate these changes.
 
 ## Maintainer workflow
 
