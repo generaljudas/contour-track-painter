@@ -321,7 +321,7 @@ def _verify_dressing(main, rows):
             raise ValueError('A stage dressing cell is missing from the Forward layer.')
 
 
-def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=False):
+def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=False, crowd_plan=None):
     """Cook one frozen imported-stage draft locally; return an install audit."""
     from placement_workers import export_for_cook
     from ground_contact import apply_ground_contact
@@ -396,7 +396,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from dressing_layout import plan_dressing
         phase = time.perf_counter()
         extras, dressing, shots, visibility = plan_dressing(
-            track, doc, placed, base, saved['native_world'], progress)
+            track, doc, placed, base, saved['native_world'], progress, crowd_plan=crowd_plan)
         for row in dressing['cells']:
             source = prefix+row['source']+'.umap'
             pid = headers.package_id(Package(base.read(source)).name)

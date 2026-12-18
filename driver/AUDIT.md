@@ -1,6 +1,6 @@
 # Stage recipe audit
 
-**Public beta, edition 6, Steam build 26756580.** Each stage carries its own approved loading photograph alongside the source geometry and placement instructions. The earlier binary difference encoder and literal decoder are gone. The user confirmed distribution of the two existing images with their respective stages and supplied the third image for Castle Creek. This records the intended use of the photographs. The separate game-processing and distribution questions remain open.
+**Public beta, edition 7, Steam build 26756580.** Each stage carries its own approved loading photograph alongside the source geometry and placement instructions. The earlier binary difference encoder and literal decoder are gone. The user confirmed distribution of the two existing images with their respective stages and supplied the third image for Castle Creek. This records the intended use of the photographs. The separate game-processing and distribution questions remain open.
 
 ## Setup 1.0.1.6 test build for edition 6
 
@@ -42,6 +42,26 @@ Matching more byte ranges would still leave unclassified data. Keep all prior tr
 The two original showcase recipes reconstituted their complete approved drafts, including both photographs. Their generated loading textures matched the original packages byte for byte. Castle Creek gained the supplied Subaru image. Its fresh rebuild matched all 12,454 packages from the original snapshot with exactly one addition, the new loading image. The source PNG and private project remain unchanged.
 
 All three edition 4 executables passed the embedded file check. The loading table preserved each earlier reference as the stages were added. The visible 1920 × 1080 pixels matched all three approved frames. Independent in-game presentation remains unverified.
+
+## Edition 7 spectator and installer checks
+
+Setup 1.0.1.7 can update a verified playable editor copy in its original workspace after an explicit review. It checks the original stage and installation records, game identity, file sizes, hashes and private package paths before allowing the change. Windows maintenance and the recovery journal stay in the driver profile. Isolated tests use stand-in containers and simulated Windows registration. Real game checks of the upgrade on a driver's PC remain open.
+
+An empty `AcrLauncher Merged Tables` folder or one containing only ordinary text, log or JSON files does not supply a mounted game package. Setup leaves it in place. Packages, redirected folders and unrecognized contents block installation with a support code. The folder name alone cannot identify the application responsible.
+
+Edition 6 can leave a whole viewing group out when part of it would stand in a run-out. Edition 7 keeps those exclusions and looks for room nearby after placing all original groups. Each of the three unchanged source archives was rebuilt with the installer runtime and Steam build 26756580 in a separate workspace. Edition 7 uses paint priority 88. It leaves the editor defaults and the public edition 6 downloads unchanged.
+
+| Stage | Standing spectators | Sharp bends | Spectators near those bends | Longest gap | Crowd audio sources |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| El Habal | 1,266 → 1,896 | 12 | 302 → 435 | 390 → 132 m | 283 → 424 |
+| Pánuco Forward | 2,398 → 3,824 | 28 | 649 → 1,043 | 468 → 424 m | 546 → 872 |
+| Castle Creek | 1,378 → 2,159 | 15 | 334 → 666 | 118 → 107 m | 311 → 489 |
+
+These are positions read from the finished files. Project standing spectators onto the road centreline and measure along the route. Sample heading over a 6 m chord every metre from the green light. Rank absolute heading changes of at least 35° over 44 m and keep peaks more than 70 m apart. Count people within 35 m on either side of each peak along the route. Seven of the 55 bends had no spectators in that interval. Three remain clear at 2.129 and 3.390 km on El Habal and 4.711 km on Pánuco. The banks and run-outs also limit placement along Pánuco from 10.468 to 10.892 km.
+
+All 18 file hashes and the native package dependencies passed verification. The original dressing cells retained their digests in order. The only changed existing package in each stage was the level map linking the new cells. The world, timing, original people, 26 runners, tape, signs and 154 replay cameras were retained. Every standing spectator has a matching contact box. The three photo pixel and menu checks passed. Static checks matched each installer's embedded runtime, maintenance tool and recipe against their build hashes.
+
+Before release, test a driver-owned update and recovery in isolation. Drive the three courses in offline Free Practice. Check crowd visibility, sound, replay views, contact and escape behavior, and compare frame times around the busiest bends. The file checks cannot establish those results.
 
 ## Edition 6 stage details
 
