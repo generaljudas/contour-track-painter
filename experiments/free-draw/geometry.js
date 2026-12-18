@@ -1,0 +1,166 @@
+// Metres in plan, x right and y down. Cross-section offsets are driver-right.
+// Classic script for double-click/file: use. The Node probe runs this same code.
+const FreeDraw = (() => {
+  const format = 'contour-sketch/1';
+  const fields = {
+    elevation: ['Elevation', 'm', -500, 500],
+    left: ['Left bank', '%', -100, 100],
+    right: ['Right bank', '%', -100, 100],
+    camber: ['Camber', '%', -15, 15],
+    width: ['Width', 'm', 3, 12]
+  };
+  const constant = v => [[0, v], [1, v]];
+  function blank() {
+    return {format, path: [], elevation: constant(0), left: constant(0),
+      right: constant(0), camber: constant(0), width: constant(5.5)};
+  }
+  function example() {
+    return {...blank(),
+      path: [[0,80],[78,80],[140,22],[223,82],[300,16],[375,78],[444,48],[510,48],
+        {turn:1, radius:24},[438,106],[384,157],[311,123],[228,182],
+        [160,132],[91,180],[0,180]],
+      elevation: [[0,0],[1,-120]], left: [[0,12],[.4,50],[.62,-20],[1,10]],
+      right: [[0,-24],[.4,-32],[.58,50],[.8,-35],[1,8]],
+      width: [[0,5.5],[.43,5.5],[.51,8],[.59,5.5],[1,5.5]],
+      camber: [[0,0],[.42,0],[.51,-8],[.61,0],[1,0]]};
+  }
+  function validate(doc) {
+    const invalid = () => { throw Error('Open a valid Contour sketch.'); };
+    if (doc?.format !== format || !Array.isArray(doc.path) || doc.path.length > 2000) invalid();
+    const pair = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+    doc.path.forEach((p,i) => {
+      if (Array.isArray(p)) {
+        if (!pair(p) || p.some(x => Math.abs(x)>50000)) invalid();
+      } else if (i<2 || ![1,-1].includes(p?.turn) || !Number.isFinite(p.radius)
+          || p.radius<8 || p.radius>100) invalid();
+    });
+    for (const [key,[,,lo,hi]] of Object.entries(fields)) {
+      const a = doc[key];
+      if (!Array.isArray(a) || a.length<2 || a.length>500 || a[0]?.[0]!==0 || a.at(-1)?.[0]!==1) invalid();
+      a.forEach((p,i) => {
+        if (!pair(p) || (i && p[0]-a[i-1][0]<1e-6) || p[1]<lo || p[1]>hi) invalid();
+      });
+    }
+    return doc;
+  }
+
+  // Shape-preserving cubic slopes flatten at local extrema. A straight line
+  // between endpoints stays exactly straight, including a constant descent.
+  function profile(keys) {
+    const slopes = keys.slice(1).map(([x,y],i) => (y-keys[i][1])/(x-keys[i][0]));
+    const tangent = keys.map((_,i) => {
+      const a = slopes[i-1], b = slopes[i];
+      if (!i) return b;
+      if (i===slopes.length) return a;
+      return a*b>0 ? 2*a*b/(a+b) : 0;
+    });
+    return t => {
+      let l=0, r=keys.length-1;
+      while (l+1<r) {
+        const m=(l+r)>>1;
+        if (keys[m][0] <= t) l=m; else r=m;
+      }
+      const h=keys[r][0]-keys[l][0], u=(t-keys[l][0])/h;
+      return cubic(keys[l][1], keys[r][1], h*tangent[l], h*tangent[r], u);
+    };
+  }
+  function cubic(a,b,da,db,t) {
+    return a+(b-a)*t*t*(3-2*t)+t*(1-t)*((1-t)*da-t*db);
+  }
+
+  function plan(path) {
+    const line=[], handles=[];
+    let length=0, heading;
+    function push(x,y) {
+      const last=line.at(-1);
+      if (last) {
+        const gap=Math.hypot(x-last.x,y-last.y);
+        if (gap<.05) throw Error('Separate overlapping points or ease the reversal.');
+        length+=gap;
+        if (length>29000) throw Error('This sketch exceeds 29 km.');
+      }
+      line.push({x,y,s:length});
+    }
+    for (let i=0;i<path.length;i++) {
+      const p=path[i], start=line.at(-1);
+      if (!i) push(...p);
+      else if (p.turn) {
+        // Analytic semicircle with fixed radius and tangent entry and exit.
+        const r=p.radius, sign=p.turn, n=2*Math.ceil(Math.PI*r/3);
+        for (let k=1;k<=n;k++) {
+          const theta=heading+sign*Math.PI*k/n;
+          push(start.x+sign*r*(Math.sin(theta)-Math.sin(heading)),
+               start.y+sign*r*(Math.cos(heading)-Math.cos(theta)));
+        }
+        heading+=sign*Math.PI;
+      } else {
+        const dx=p[0]-start.x, dy=p[1]-start.y, d=Math.hypot(dx,dy);
+        if (d<.5) throw Error('Leave at least half a metre between points.');
+        const dir=Math.atan2(dy,dx), next=path[i+1];
+        if (i===1) heading=dir;
+        let end=dir;
+        if (Array.isArray(next)) {
+          const out=Math.atan2(next[1]-p[1],next[0]-p[0]);
+          end=dir+Math.atan2(Math.sin(out-dir),Math.cos(out-dir))/2;
+        }
+        const count=Math.ceil(d/1.4);
+        for (let k=1;k<=count;k++) {
+          push(cubic(start.x,p[0],d*Math.cos(heading),d*Math.cos(end),k/count),
+               cubic(start.y,p[1],d*Math.sin(heading),d*Math.sin(end),k/count));
+        }
+        heading=end;
+      }
+      handles.push(line.at(-1));
+    }
+    return {line,handles,length};
+  }
+
+  // Elevations in the saved recipe are metres per km of plan distance.
+  // All layers share the same fraction of true sampled horizontal length.
+  function build(doc) {
+    validate(doc);
+    const layout=plan(doc.path), {line,length}=layout;
+    const curves=Object.fromEntries(Object.keys(fields).map(k => [k,profile(doc[k])]));
+    for (const p of line) {
+      p.t=length ? p.s/length : 0;
+      for (const k of Object.keys(fields)) p[k]=curves[k](p.t);
+      p.z=p.elevation*length/1000;
+    }
+    const cells=new Map();
+    let warning='', peak=0;
+    line.forEach((p,i) => {
+      const a=line[i-1] || p, b=line[i+1] || p;
+      const dx=b.x-a.x, dy=b.y-a.y;
+      p.heading=Math.atan2(dy,dx);
+      p.grade=(b.z-a.z)*100/(b.s-a.s || 1);
+      peak=Math.max(peak,Math.abs(p.grade));
+      if (i && i<line.length-1) {
+        const area=(p.x-a.x)*(b.y-p.y)-(p.y-a.y)*(b.x-p.x);
+        const k=2*area/((p.s-a.s)*(b.s-p.s)*Math.hypot(dx,dy));
+        if (!Number.isFinite(k) || Math.abs(k)*(p.width/2+.3)>.9)
+          p.issue='Tight inside edge';
+      }
+      const x=Math.floor(p.x/13), y=Math.floor(p.y/13);
+      for (let u=x-1;u<=x+1;u++) for (let v=y-1;v<=y+1;v++) {
+        for (const q of cells.get(u+','+v) || []) {
+          const gap=(p.width+q.width)/2;
+          if (p.s-q.s>gap*1.6 && Math.hypot(p.x-q.x,p.y-q.y)<gap+.5)
+            p.issue=q.issue='Possible overlap';
+        }
+      }
+      const id=x+','+y;
+      if (!cells.has(id)) cells.set(id,[]);
+      cells.get(id).push(p);
+      if (p.issue && !warning) warning=p.issue+' near '+Math.round(p.s)+' m';
+    });
+    return {...layout, curves, peak, warning};
+  }
+  function height(p, offset) {
+    const edge=p.width/2, d=Math.abs(offset);
+    const slope=offset<0 ? p.left : p.right;
+    return p.z+Math.min(d,edge)*Math.sign(offset)*p.camber/100
+      + Math.max(0,d-edge-.9)*slope/100;
+  }
+  return {blank,example,fields,constant,profile,build,height};
+})();
+if (typeof module!=='undefined') module.exports=FreeDraw;

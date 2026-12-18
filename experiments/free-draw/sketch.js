@@ -1,0 +1,378 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const {blank,example,fields,build,height} = FreeDraw;
+const clamp = (n,l,h) => Math.max(l,Math.min(h,n));
+const signed = n => (n>0?'+':'')+n.toFixed(1);
+let doc=example(), route=build(doc), saved=JSON.stringify(doc), layer='elevation';
+let view, graph, action, message='';
+const past=[], future=[];
+
+function remember(before) {
+  if (JSON.stringify(before)===JSON.stringify(doc)) return;
+  past.push(before);
+  if (past.length>80) past.shift();
+  future.length=0;
+}
+function change(next) {
+  try {
+    const result=build(next);
+    doc=next; route=result; message='';
+    return true;
+  } catch(e) {
+    message=e.message;
+    return false;
+  }
+}
+function edit(next,fit=false) {
+  const before=doc;
+  if (change(next)) {
+    remember(before);
+    if (fit) fitView();
+  }
+  paint();
+}
+function historyStep(from,to) {
+  if (!from.length || action) return;
+  to.push(doc);
+  change(from.pop());
+  fitView(); paint();
+}
+$('undo').onclick=()=>historyStep(past,future);
+$('redo').onclick=()=>historyStep(future,past);
+$('new').onclick=()=>edit(blank(),true);
+$('demo').onclick=()=>edit(example(),true);
+$('reset').onclick=()=>edit({...doc,[layer]:blank()[layer]});
+$('apply').onclick=()=>{
+  if ($('grade').reportValidity() && $('grade').value!=='')
+    edit({...doc,elevation:[[0,0],[1,10*Number($('grade').value)]]});
+};
+for (const [side,turn] of [['left',-1],['right',1]]) {
+  $(side).onclick=()=>{
+    if ($('radius').reportValidity() && $('radius').value!=='')
+      edit({...doc,path:[...doc.path,{turn,radius:Number($('radius').value)}]},true);
+  };
+}
+$('fit').onclick=()=>{fitView(); paint();};
+$('seek').oninput=()=>paint();
+
+function surface(id) {
+  const c=$(id), w=c.clientWidth,h=c.clientHeight,r=devicePixelRatio;
+  const ctx=c.getContext('2d');
+  c.width=Math.round(w*r); c.height=Math.round(h*r);
+  ctx.scale(r,r);
+  ctx.font='12px Consolas, monospace';
+  ctx.lineJoin=ctx.lineCap='round';
+  return {ctx,w,h};
+}
+function stroke(ctx,points,color,width=1,fill=false) {
+  if (!points.length) return;
+  ctx.beginPath(); ctx.moveTo(...points[0]);
+  for (let i=1;i<points.length;i++) ctx.lineTo(...points[i]);
+  if (fill) {ctx.fillStyle=color;ctx.fill();}
+  else {ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();}
+}
+function dot(ctx,x,y,r,fill='#fffef4',border='#174f43') {
+  ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);
+  ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=border;ctx.lineWidth=2;ctx.stroke();
+}
+function fitView() {
+  const {line}=route;
+  const xs=line.map(p=>p.x), ys=line.map(p=>p.y);
+  const l=line.length?Math.min(...xs):0, r=line.length?Math.max(...xs):500;
+  const t=line.length?Math.min(...ys):0, b=line.length?Math.max(...ys):240;
+  const w=$('map').clientWidth, h=$('map').clientHeight;
+  const k=Math.min((w-96)/Math.max(80,r-l),Math.max(50,h-115)/Math.max(60,b-t));
+  view={x:w/2-(l+r)*k/2,y:h/2-10-(t+b)*k/2,k};
+}
+function xy(p,d=0) {
+  return [view.x+(p.x-Math.sin(p.heading)*d)*view.k,view.y+(p.y+Math.cos(p.heading)*d)*view.k];
+}
+function drawMap(at) {
+  const {ctx,w,h}=surface('map'), {line,handles}=route;
+  const unit=[1,2,5,10,20,50,100,200,500,1000,2000,5000].find(n=>n*view.k>=50)||10000;
+  const step=unit*view.k;
+  for (let x=view.x%step;x<w;x+=step) stroke(ctx,[[x,0],[x,h]],'#d9d6c5');
+  for (let y=view.y%step;y<h;y+=step) stroke(ctx,[[0,y],[w,y]],'#d9d6c5');
+  ctx.fillStyle='#425847';
+  ctx.fillText(unit+' m',16,22);
+  stroke(ctx,[[16,26],[16,30],[16+step,30],[16+step,26]],'#425847',1.5);
+  if (!line.length) {
+    ctx.textAlign='center';ctx.font='600 20px Segoe UI';
+    ctx.fillText('Draw your first turns',w/2,h/2);
+    return;
+  }
+  const centre=line.map(p=>xy(p));
+  stroke(ctx,centre,'#c4985628',Math.max(13,view.k*28));
+  for (let i=0;i<line.length;i+=Math.max(1,Math.round(4/view.k))) {
+    const p=line[i];
+    for (const side of [-1,1]) {
+      const bank=side<0?p.left:p.right;
+      stroke(ctx,[xy(p,side*(p.width/2+1)),xy(p,side*(p.width/2+2+Math.abs(bank)*.19))],
+        bank>0?'#b3774388':'#6c938788',1.4);
+    }
+  }
+  const edges=[...line.map(p=>xy(p,p.width/2)),...line.map(p=>xy(p,-p.width/2)).reverse()];
+  stroke(ctx,edges,'#225747',1,true);
+  stroke(ctx,centre,'#225747',3);
+  ctx.setLineDash([6,6]);stroke(ctx,centre,'#fff8d8',1.3);ctx.setLineDash([]);
+  line.forEach((p,i)=>{
+    if (p.issue) stroke(ctx,[centre[i-1]||centre[i],centre[i]],'#ba432c',6);
+  });
+  handles.forEach((p,i)=>{
+    const [x,y]=xy(p);
+    if (doc.path[i].turn) {
+      dot(ctx,x,y,5,'#ffcf68');
+      ctx.fillStyle='#804617';ctx.fillText('R'+doc.path[i].radius,x+7,y+19);
+    } else dot(ctx,x,y,4);
+  });
+  for (const [p,label] of [[line[0],'START'],[line.at(-1),'END']]) {
+    if (p===line[0] && label==='END') continue;
+    const [x,y]=xy(p), by=y>34?y-30:y+10;
+    ctx.fillStyle='#123c31';ctx.fillRect(x-23,by,46,18);
+    ctx.textAlign='center';ctx.fillStyle='white';ctx.fillText(label,x,by+13);
+    dot(ctx,x,y,5,'#ffc340');
+  }
+  const [x,y]=xy(at);
+  ctx.translate(x,y);ctx.rotate(at.heading);
+  stroke(ctx,[[-9,-8],[12,0],[-9,8],[-6,0],[-9,-8]],'#123c31',4);
+  stroke(ctx,[[-9,-8],[12,0],[-9,8],[-6,0]],'#ffc340',1,true);
+}
+
+function drawSection(p) {
+  const {ctx,w,h}=surface('section');
+  const sky=ctx.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,'#a9cace');sky.addColorStop(.62,'#f9e6bc');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  dot(ctx,.73*w,h*.25,h*.105,'#fff3cc','#fff3cc');
+  for (let i=0;i<3;i++) {
+    const ridge=[];
+    for (let x=0;x<=w;x++) ridge.push([x,h*(.39+i*.09+.065*Math.sin(x/47+i*2)+.027*Math.cos(x/21+i))]);
+    stroke(ctx,[[0,h],...ridge,[w,h]],['#dbc193','#d7a36f','#bf8051'][i],1,true);
+  }
+  const scale=Math.min(w/30,h/21), half=p.width/2;
+  const pt=d=>[w/2+d*scale,h*.58-(height(p,d)-p.z)*scale];
+  const bank=[-w/scale/2,-half-.9,-half,half,half+.9,w/scale/2].map(pt);
+  stroke(ctx,[[0,h],...bank,[w,h]],'#a96540',1,true);
+  stroke(ctx,bank,'#f6cc89',4);
+  stroke(ctx,[pt(-half),pt(half)],'#28473c',6);
+  stroke(ctx,[pt(-half),pt(half)],'#f9edcf',2);
+  ctx.fillStyle='#18392f';ctx.fillText('L',10,17);ctx.fillText('R',w-18,17);
+  ctx.fillStyle='#fff6dc';ctx.fillText(p.width.toFixed(1)+' m',w/2-18,h*.58+21);
+}
+const hints={
+  elevation:'Height in metres. Set a steady descent, then add crests and dips.',
+  left:'Ground beyond the left shoulder. Positive rises uphill, negative drops away.',
+  right:'Ground beyond the right shoulder. Positive rises uphill, negative drops away.',
+  camber:'Positive raises the right edge. Negative banks into a right turn.',
+  width:'Physical driving width in metres. Widen a hairpin or squeeze an exit.'
+};
+for (const [key,[title]] of Object.entries(fields)) {
+  const button=document.createElement('button');
+  button.textContent=title;
+  button.onclick=()=>{layer=key;paint();};
+  $('tabs').append(button);
+}
+function drawGraph(at) {
+  const {ctx,w,h}=surface('graph');
+  const [,unit,min,max]=fields[layer];
+  const a=doc[layer], scale=layer==='elevation'?route.length/1000:1;
+  let lo=min,hi=max;
+  if (layer==='elevation') {
+    lo=Math.max(min,Math.min(-50,...a.map(p=>p[1]))-30);
+    hi=Math.min(max,Math.max(50,...a.map(p=>p[1]))+30);
+  }
+  if (action?.type==='graph') ({lo,hi}=action.graph);
+  const x=t=>66+t*(w-98), y=v=>13+(hi-v)/(hi-lo)*(h-42);
+  graph={x,y,lo,hi,t:px=>clamp((px-66)/(w-98),0,1),
+         value:py=>clamp(hi-(py-13)*(hi-lo)/(h-42),lo,hi)};
+  ctx.fillStyle='#506859';ctx.textAlign='right';
+  for (let i=0;i<=4;i++) {
+    const v=lo+(hi-lo)*i/4;
+    stroke(ctx,[[x(0),y(v)],[x(1),y(v)]],'#d8ddcf');
+    ctx.fillText((v*scale).toFixed(layer==='width'?1:0)+unit,56,y(v)+4);
+  }
+  const ticks=Math.max(2,Math.floor(w/130));
+  for (let i=0;i<=ticks;i++) {
+    const t=i/ticks;
+    stroke(ctx,[[x(t),y(lo)],[x(t),y(hi)]],'#d8ddcf');
+    ctx.textAlign='center';ctx.fillText(Math.round(t*route.length)+' m',x(t),h-9);
+  }
+  if (!route.length) return;
+  if (lo<0 && hi>0) stroke(ctx,[[x(0),y(0)],[x(1),y(0)]],'#849d8a');
+  const points=Array.from({length:501},(_,i)=>[x(i/500),y(route.curves[layer](i/500))]);
+  stroke(ctx,[[x(0),y(lo)],...points,[x(1),y(lo)]],'#63947740',1,true);
+  stroke(ctx,points,'#21614d',2.5);
+  for (const [t,v] of a) dot(ctx,x(t),y(v),5);
+  stroke(ctx,[[x(at.t),y(lo)],[x(at.t),y(hi)]],'#b96828',1.5);
+  dot(ctx,x(at.t),y(at[layer]),5,'#ffc340');
+}
+function paint() {
+  const {line,length,warning}=route;
+  const at=line.reduce((best,p)=>Math.abs(p.t-Number($('seek').value)/1000)<Math.abs(best.t-Number($('seek').value)/1000)?p:best,
+    line[0]||{t:0,s:0,width:5.5,camber:0,left:0,right:0,z:0,grade:0});
+  $('gradeBox').hidden=layer!=='elevation';
+  [...$('tabs').children].forEach((button,i)=>button.setAttribute('aria-pressed',String(Object.keys(fields)[i]===layer)));
+  $('hint').textContent=hints[layer]+' Click to add points, drag to shape, right-click to remove.';
+  $('undo').disabled=!past.length;$('redo').disabled=!future.length;
+  $('left').disabled=$('right').disabled=$('seek').disabled=!length;
+  $('station').textContent=Math.round(at.s)+' m';
+  const steep=route.peak>30?'Peak grade '+route.peak.toFixed(1)+'%. Check for abrupt height changes.':'';
+  $('status').textContent=message||warning||steep||(length && length<80?'Draw at least 80 m for a geometry check.':'');
+  $('saved').textContent=saved===JSON.stringify(doc)?'Free Draw · Sketch ready':'Unsaved changes';
+  $('stats').textContent=(length/1000).toFixed(2)+' km in plan · '+signed(length?line.at(-1).z-line[0].z:0)+' m overall';
+  const rows=[['Height',at.z,'m'],['Grade',at.grade,'%'],['Left',at.left,'%'],['Right',at.right,'%'],['Camber',at.camber,'%'],['Width',at.width,'m']];
+  $('values').replaceChildren(...rows.map(([name,v,u])=>{
+    const span=document.createElement('span'), b=document.createElement('b');
+    span.textContent=name;b.textContent=(name==='Width'?v.toFixed(1):signed(v))+u;
+    span.append(b);return span;
+  }));
+  drawMap(at);drawGraph(at);drawSection(at);
+}
+
+function mapInput(e, first) {
+  const {offsetX:x,offsetY:y}=e;
+  if (first) {
+    const index=route.handles.findIndex(p=>{
+      const [u,v]=xy(p);
+      return Math.hypot(u-x,v-y)<10;
+    });
+    if (e.shiftKey || e.button===1) {
+      action={type:'pan', x,y,view};
+      return;
+    }
+    if (e.button===2) {
+      if (index!==-1) edit({...doc,path:doc.path.filter((_,i)=>i!==index)});
+      return;
+    }
+    action={type:'map', before:doc,index};
+    if (index>=0 && doc.path[index].turn) {
+      const entry=route.handles[index-1], exit=route.handles[index];
+      const diameter=2*doc.path[index].radius;
+      action.arc={entry,dx:(exit.x-entry.x)/diameter,dy:(exit.y-entry.y)/diameter};
+      $('radius').value=doc.path[index].radius;
+      $('seek').value=Math.round(500*(entry.t+exit.t));
+      paint();return;
+    }
+    if (index>=0) return;
+  }
+  if (action.type==='pan') {
+    view={...view,x:action.view.x+x-action.x,y:action.view.y+y-action.y};
+    paint(); return;
+  }
+  const p=[(x-view.x)/view.k,(y-view.y)/view.k], path=doc.path.slice();
+  if (action.arc) {
+    const {entry,dx,dy}=action.arc;
+    const radius=clamp(Math.round(((p[0]-entry.x)*dx+(p[1]-entry.y)*dy)/2),8,100);
+    path[action.index]={...path[action.index],radius};
+    $('radius').value=radius;
+  } else if (action.index>=0) path[action.index]=p;
+  else {
+    const last=route.line.at(-1);
+    if (!first && last && Math.hypot(last.x-p[0],last.y-p[1])<Math.max(7,20/view.k)) return;
+    path.push(p);
+  }
+  if (change({...doc,path})) {
+    const point=route.handles.at(action.index);
+    $('seek').value=action.arc?Math.round(500*(route.handles[action.index-1].t+point.t)):Math.round(1000*point.t);
+  }
+  paint();
+}
+function graphInput(e,first) {
+  if (!route.length) return;
+  const {offsetX:x,offsetY:y}=e;
+  const keys=doc[layer].slice();
+  if (first) {
+    const index=keys.findIndex(([t,v])=>Math.hypot(x-graph.x(t),y-graph.y(v))<11);
+    if (e.button===2) {
+      if (index>0 && index<keys.length-1) edit({...doc,[layer]:keys.filter((_,i)=>i!==index)});
+      return;
+    }
+    action={type:'graph',before:doc,index,graph};
+    if (index>=0) {
+      $('seek').value=Math.round(1000*keys[index][0]);paint();return;
+    }
+  }
+  const {index}=action;
+  let t=graph.t(x);
+  const value=graph.value(y);
+  if (index>=0) {
+    t=index===0?0:index===keys.length-1?1:clamp(t,keys[index-1][0]+.00001,keys[index+1][0]-.00001);
+    keys[index]=[t,value];
+  } else {
+    // A stroke replaces only the interval traversed, with sparse editable knots.
+    const last=action.last;
+    if (last!=null && Math.abs(t-last)<.018 && t>.01 && t<.99) return;
+    if (t<.01) t=0;
+    if (t>.99) t=1;
+    const a=Math.min(t,last??t), b=Math.max(t,last??t);
+    const keep=keys.filter(([u])=>u!==t && (u===0 || u===1 || u===last ||
+      ((u<a || u>b) && Math.abs(u-t)>.009)));
+    keep.push([t,value]);
+    keys.splice(0,keys.length,...keep.sort((a,b)=>a[0]-b[0]));
+    action.last=t;
+  }
+  change({...doc,[layer]:keys});
+  $('seek').value=Math.round(1000*t);
+  paint();
+}
+for (const [id,input] of [['map',mapInput],['graph',graphInput]]) {
+  const canvas=$(id);
+  canvas.oncontextmenu=e=>e.preventDefault();
+  canvas.onpointerdown=e=>{
+    if (action) return;
+    input(e,true);
+    if (action) canvas.setPointerCapture(e.pointerId);
+  };
+  canvas.onpointermove=e=>{
+    if (action && canvas.hasPointerCapture(e.pointerId)) input(e,false);
+  };
+  canvas.onlostpointercapture=()=>{
+    if (action?.before) remember(action.before);
+    action=null;paint();
+  };
+}
+$('map').onwheel=e=>{
+  e.preventDefault();
+  const {offsetX:x,offsetY:y}=e;
+  const k=clamp(view.k*Math.exp(-e.deltaY*.0015),.01,15);
+  view={k,x:x-(x-view.x)*k/view.k,y:y-(y-view.y)*k/view.k};
+  paint();
+};
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const file=e.target.files[0];
+  if (!file) return;
+  e.target.value='';
+  try {
+    if (file.size>1000000) throw Error('Open a sketch under 1 MB.');
+    const next=JSON.parse(await file.text());
+    build(next);
+    saved=JSON.stringify(next);
+    edit(next,true);
+  } catch (err) {
+    message='Could not open sketch. '+err.message;
+    paint();
+  }
+};
+$('save').onclick=()=>{
+  const data=JSON.stringify(doc);
+  const a=document.createElement('a');
+  a.download='Contour-sketch.json';
+  a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  saved=data;paint();
+  $('saved').textContent='Download requested · Check your downloads';
+};
+window.onbeforeunload=e=>{
+  if (JSON.stringify(doc)!==saved) {e.preventDefault();e.returnValue=true;}
+};
+window.onkeydown=e=>{
+  if (!(e.ctrlKey || e.metaKey) || action) return;
+  const key=e.key.toLowerCase();
+  if (!['z','y','s'].includes(key)) return;
+  if (key!=='s' && e.target.type==='number') return;
+  e.preventDefault();
+  $(key==='s'?'save':key==='y'||e.shiftKey?'redo':'undo').click();
+};
+new ResizeObserver(()=>{fitView();paint();}).observe($('map'));
+fitView();paint();
