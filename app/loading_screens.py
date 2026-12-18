@@ -222,7 +222,8 @@ def table_source(g, mods, *, allow_foreign=False):
 
 def menu_patch(g, level, *, photo=False, clear=False):
     """Replace one loading row and keep all other tracks' artwork references."""
-    active = table_source(g, g.paks/'~mods', allow_foreign=not (photo or clear))
+    from stage_management import stage_directory
+    active = table_source(g, stage_directory(g), allow_foreign=not (photo or clear))
     if active is None:
         return None
     src, raw, provider = active

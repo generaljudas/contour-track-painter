@@ -66,7 +66,8 @@ def remove_stage(game, level, destination, stem):
         raise ValueError('A removed stage location link remains.')
     # The current loading table may live in one of the menus being retired,
     # even if the selected track has never had its own photo.
-    source, raw, provider = table_source(game, game.paks / '~mods')
+    from stage_management import stage_directory
+    source, raw, provider = table_source(game, stage_directory(game))
     payloads[LOADING_TABLE], rows = loading_table(raw, {level: None})
     sources[LOADING_TABLE] = source
     providers.append(provider)

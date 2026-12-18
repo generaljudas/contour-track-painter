@@ -28,16 +28,24 @@ internal static class DoctorScreens {
             using (var form = new Setup()) {
                 if (name == "host")
                     form.Fail(new InvalidDataException(@"C:\Users\PRIVATE\secret"));
-                else
+                else {
+                    if (name == "launcher-done") {
+                        var initial = File.ReadAllLines(Path.Combine(args[0], "launcher.fixture"));
+                        form.Receive(new StringReader(initial[2]), "OPEN").GetAwaiter().GetResult();
+                    }
                     form.Receive(new StringReader(data[2]), data[0]).GetAwaiter().GetResult();
+                }
                 Render(form, target);
                 if (name == "conflicts" && !form.Controls.OfType<Label>().Any(label =>
                         label.Text.Contains("FILES-OPEN") && label.Text.Contains("TABLES-PACKAGES-OPEN")
                         && label.Text.Contains(Setup.ToolVersion())))
                     throw new Exception("Screenshot would omit a conflict or the installer version");
                 var buttons = form.Controls.OfType<Button>().Where(b => b.Visible).ToList();
+                if (name.StartsWith("launcher") && (!form.Controls.OfType<Label>().Any(label =>
+                        label.Text.Contains("ACR Launcher")) || buttons.Any(b => b.Text == "Open ACR")))
+                    throw new Exception("Launcher instructions missing or Steam shortcut still offered");
                 if (!buttons.Any(b => b.Text == "Stage Doctor") ||
-                    (name != "ready" && (!buttons.Any(b => b.Text == "Copy report") ||
+                    (name != "ready" && !name.StartsWith("launcher") && (!buttons.Any(b => b.Text == "Copy report") ||
                      buttons.Any(b => b.Text != "Copy report" && b.Text != "Stage Doctor" && b.Text != "Close"))))
                     throw new Exception("Missing diagnostics or unsafe action on "+name);
                 using (var dialog = form.ReportWindow()) {

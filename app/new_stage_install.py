@@ -35,6 +35,10 @@ def _stem_role(stage, stem, role):
         'menu': r'pakchunk99-ContourMenuLidar'+identity+r'_(\d+)_P',
     }
     match = re.fullmatch(patterns.get(role, r'(?!)'), stem)
+    if match and role == 'menu' and getattr(game(), 'contour_launcher', False) is True:
+        if 1 <= int(match[1]) <= 8:
+            return
+        raise ValueError('The stage menu must load before ACR Launcher.')
     if not match or role != 'world' and not 80 <= int(match[1]) <= 2147483647:
         raise ValueError('Unexpected imported stage container: '+stem)
 
@@ -301,7 +305,7 @@ def prepare(folder):
     snapshot = read(source/'project.trackpaint.json')
     records, chunks = _audit(source, audit)
     g = game()
-    mods = validate_root(g.paks/'~mods')
+    mods = management.stage_directory(g, validate_root(g.paks/'~mods'))
     if audit['game_build'] != g.build or snapshot['stage'] != audit['stage']:
         raise ValueError('The game or imported stage changed.')
     owner_exists = RECEIPT.exists()
@@ -423,7 +427,7 @@ def _approved(file, approval):
         stem = Path(name).stem
         _stem_role(plan['stage'], stem, plan['container_roles'].get(stem))
     g = game()
-    mods = validate_root(g.paks/'~mods')
+    mods = management.stage_directory(g, validate_root(g.paks/'~mods'))
     if g.build != plan['build'] or mods != Path(plan['destination']) or str(mods.resolve()) != plan['physical_destination']:
         raise ValueError('Game installation changed since approval.')
     return plan,source,g,mods
@@ -462,6 +466,10 @@ def _apply_locked(plan, source, g, mods, approval):
         with RECEIPT.open('xb') as handle:
             handle.write(packed(owner))
     try:
+        if getattr(g, 'contour_launcher', False) is True:
+            mods.parent.mkdir(exist_ok=True)
+            if management.stage_directory(g) != mods:
+                raise ValueError('Stage folder changed after review.')
         mods.mkdir(exist_ok=True)
         switch(mods,outgoing,incoming,Path(plan['backup']),source,RECEIPT,False,plan['retain'],fast_retained=True)
     except BaseException:

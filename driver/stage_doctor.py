@@ -11,6 +11,19 @@ import recipe
 
 # One source of driver instructions for both the first error and the full report.
 HELP = {
+    'LAUNCHER-RUNNING': 'Close ACR Launcher and reopen this download. Start ACR Launcher again after Setup finishes.',
+    'LAUNCHER-CHECK': 'Setup could not check whether ACR Launcher is closed. Close it and try again.',
+    'LAUNCHER-INDEX': 'Setup could not read a mod’s package index. Leave your files in place and send this report.',
+    'LAUNCHER-PAK': 'Setup found a standalone PAK without a readable game index. Keep it in place and send this report.',
+    'LAUNCHER-INCOMPLETE': 'Setup found an incomplete or unsupported mod package. Leave it in place and send this report.',
+    'LAUNCHER-MERGE': 'Setup could not verify the combined menu from ACR Launcher. Leave it in place and send this report.',
+    'LAUNCHER-DUPLICATE': 'Another package contains files for a Contour stage. Leave it in place and send this report.',
+    'LAUNCHER-PRIORITY': 'Another stage menu could override ACR Launcher’s combined menu. Leave your files in place and send this report.',
+    'LAUNCHER-LINK': 'Setup cannot safely check a linked mod folder or file. Leave it in place and send this report.',
+    'LAUNCHER-ACCESS': 'Windows could not read a mod folder. Close ACR Launcher and retry. Keep your files in place.',
+    'LAUNCHER-DISABLED': 'ACR Launcher has a disabled Contour package. Setup stopped to avoid a duplicate. Send this report.',
+    'LAUNCHER-MOVED': 'A Contour package was found outside its managed group. Keep your files in place and send this report.',
+    'LAUNCHER-CHANGED': 'The mod list changed during review. Close ACR Launcher and reopen Setup to review the changes again.',
     'STEAM-NONE': 'ACR was not found. Open Steam, reconnect the game drive and run ACR once. Close it and try again.',
     'STEAM-MULTIPLE': 'Steam found more than one ACR installation. Connect only the library you want to use and retry.',
     'STEAM-MANIFEST': 'Steam could not confirm the ACR installation. Check the game files in Steam and try again.',
@@ -94,7 +107,7 @@ def error_code(error):
     return 'UNKNOWN'
 
 
-SITES = ('worker.py', 'stage_doctor.py', 'recipe.py', 'maintenance.py', 'source_recipe.py',
+SITES = ('worker.py', 'stage_doctor.py', 'launcher_compat.py', 'recipe.py', 'maintenance.py', 'source_recipe.py',
          'bootstrap.py', 'stage_management.py', 'new_stage_install.py', 'new_stage_menu.py',
          'application.py', 'deployment.py', 'loading_screens.py', 'new_stage_cook.py',
          'crowd_banks.py', 'dressing_cells.py', 'dressing_layout.py', 'stage_dressing.py')
