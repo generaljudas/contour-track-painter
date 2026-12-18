@@ -8,6 +8,7 @@ import struct
 import subprocess
 
 import recipe
+import menu_audit
 from stage_doctor import Issue, check
 
 CATEGORIES = ('Cars', 'Stages', 'Co-drivers', 'Misc')
@@ -55,6 +56,8 @@ def _index(file):
         extra = struct.unpack_from('<I', head, 96)[0]
         offset = header + 22*entries + blocks*block_size + methods*method_size + 4*(seeds+extra)
         length = os.fstat(stream.fileno()).st_size
+        check(entries <= 500000 and blocks <= 1000000 and block_size == 12 and methods <= 16
+              and method_size <= 256 and length <= 128*1024**2, 'LAUNCHER-INDEX')
         check(100 <= header <= offset < length and 0 < size <= 16*1024**2, 'LAUNCHER-INDEX')
         if head[80] & 4:
             stream.seek(offset)
@@ -169,7 +172,7 @@ def _pak_names(file):
         return names.replace(b'\0', b'').lower()
 
 
-def inspect_set(stem, parts, merged, counts):
+def inspect_set(stem, parts, merged, counts, sources=None):
     if set(parts) == {'.pak'} and not merged:
         try:
             names = _pak_names(parts['.pak'])
@@ -182,8 +185,8 @@ def inspect_set(stem, parts, merged, counts):
         return set()
     check(set(parts) == PARTS, 'LAUNCHER-INCOMPLETE')
     check(all(p.stat().st_size for p in parts.values()), 'LAUNCHER-INCOMPLETE')
-    match = re.search(r'_(\d+)_p$', stem)
-    priority = int(match[1]) if match and len(match[1]) <= 9 else (10 if match else 0)
+    priority = max(0, menu_audit.priority(parts['.utoc']))
+    paths = []
     tables = set()
     assets = 0
     for path in _index(parts['.utoc']):
@@ -197,7 +200,8 @@ def inspect_set(stem, parts, merged, counts):
                 assets += 1
             elif merged and stem not in (MERGED, 'zz_'+MERGED):
                 raise Issue('LAUNCHER-MERGE-MIXED')
-            if name in MENU:
+            if menu_audit.canonical(path) in menu_audit.CANONICAL:
+                paths.append(path)
                 tables.add(name)
     check(not merged or assets, 'LAUNCHER-MERGE-EMPTY')
     if merged:
@@ -206,6 +210,9 @@ def inspect_set(stem, parts, merged, counts):
         counts['merge_priority'] = priority
         counts['merge_tables'] = len(tables)
         counts['alternate'] = stem not in (MERGED, 'zz_'+MERGED)
+    if sources is not None and (paths or merged and counts['alternate']):
+        kind = ('unknown' if counts['alternate'] else 'launcher') if merged else 'mod'
+        sources.append(menu_audit.provider(parts['.utoc'], kind, paths))
     # ACR Launcher itself reports ties and higher priorities but still merges.
     # Never stop mid-index: a later entry may be a private stage collision.
     if tables and not merged:
@@ -213,11 +220,12 @@ def inspect_set(stem, parts, merged, counts):
     return tables
 
 
-def scan(game, destination, report=None):
+def scan(game, destination, report=None, *, owned=(), sources=None):
     """Return an in-memory snapshot only. Never emit user filenames or follow reparse points."""
     from stage_management import stage_directory
     root = game.paks/'~mods'
     check(stage_directory(game) == destination, 'REDIRECT')
+    launcher = destination != root
     snapshot = []
     issues = {}
     details = {}
@@ -235,7 +243,10 @@ def scan(game, destination, report=None):
         for file in path.iterdir():
             budget -= 1
             check(budget >= 0, 'LAUNCHER-INDEX')
-            if file == destination or file == root:
+            if file == destination or file == root or (path == destination and file.name in owned):
+                continue
+            if not launcher and path == root and file == root/TABLES:
+                # The standalone worker separately rejects any populated merge folder.
                 continue
             info = file.lstat()
             check(not getattr(info, 'st_file_attributes', 0) & 0x400 and not stat.S_ISLNK(info.st_mode),
@@ -249,8 +260,6 @@ def scan(game, destination, report=None):
             if stat.S_ISDIR(info.st_mode):
                 if path == root/TABLES:
                     issues['TABLES-NESTED'] = None
-                elif path == root and file.name.casefold() not in allowed:
-                    issues['MOD-FOLDER'] = None
                 else:
                     nested.append(file)
                 continue
@@ -279,7 +288,7 @@ def scan(game, destination, report=None):
         for stem, parts in sorted(groups.items()):
             try:
                 check(path != root/TABLES or not merged, 'LAUNCHER-MERGE-MULTIPLE')
-                tables.update(inspect_set(stem, parts, path == root/TABLES, counts))
+                tables.update(inspect_set(stem, parts, path == root/TABLES, counts, sources))
                 counts['sets'] += 1
                 if path == root/TABLES:
                     merged = True
@@ -318,12 +327,16 @@ def scan(game, destination, report=None):
     counts['tie'] = priorities.count(9)
     counts['higher'] = sum(p > 9 for p in priorities)
     counts['competing'] = sum(p >= counts['merge_priority'] for p in priorities)
-    if counts['tie'] or counts['higher'] or counts['alternate']:
+    if launcher and (counts['tie'] or counts['higher'] or counts['alternate']):
         if not merged and not any(code.startswith('LAUNCHER-MERGE') for code in issues):
             issues['LAUNCHER-PRIORITY'] = None
         elif merged and report is not None:
             report.menu_risk = True
-    if report is not None:
+    if report is not None and not launcher:
+        report.facts.append('External packages — {sets} indexed, {incomplete} incomplete, {pak} standalone PAKs verified'.format(**counts))
+        for code in issues:
+            report.issue(code, details.get(code, ''))
+    elif report is not None:
         report.facts += [
             'ACR Launcher layout — separate Contour stage group',
             'Launcher folders — {folders} checked, {empty} without packages'.format(**counts),
@@ -331,13 +344,13 @@ def scan(game, destination, report=None):
             'Outside mods — {overlays} extra entries checked. Standalone PAKs verified — {pak}'.format(**counts),
             'Stage menu priority — {tie} tied with launcher default (9), {higher} higher'.format(**counts),
             'Merged tables — '+('launcher package detected' if merged else 'no verified merge'),
-            'Shared stage tables — '+str(len(tables))+' of 5. Use ACR Launcher to refresh after changes.']
+            'Shared stage tables — '+str(len(tables))+' of 5. Index check only.']
         if merged:
             report.facts.append('Combined index — '+('alternate' if counts['alternate'] else 'standard')+
                                 ' name, patch {merge_priority}, {merge_tables} of 5 stage tables, '
                                 '{competing} other menus at or above this priority'.format(**counts))
         if report.menu_risk:
-            report.facts.append('Menu warning — Launch through ACR Launcher. If a stage is missing under Wales, send this report.')
+            report.facts.append('Menu warning — Combined menu ownership or priority needs review. Leave your files in place.')
         for code in issues:
             report.issue(code, details.get(code, ''))
     elif issues:

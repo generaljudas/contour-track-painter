@@ -22,6 +22,19 @@ In 1.0.2.7, an intact editor installation can offer **Review update**. Ask the d
 
 > Setup found an incomplete record from an earlier installation and game files that may affect the same menu. It stopped before changing the game. Please keep everything where it is. We have the report we need to test that combination. You can close Setup now.
 
+## Reading the menu in Setup 1.0.6.7
+
+Setup checks each of the five cooked assets by full path and stock chunk ID. The report predicts a provider per table using numeric patch priority. It compares the world, Forward variant, track, Wales membership and loading texture with the owned files. It checks links on opening, previews the proposed change and reads back the installed menu before completing registration. A checked menu describes the on-disk records. Actual mounting and driving still need a game test.
+
+- `MENU-READ` means the table could not be decoded. Reproduce the named table with the same build. Raw, gzip and zlib tables are supported. Other compression and unknown layouts stop review.
+- `MENU-TIE` means two providers share first place. Leave both in place and compare their outputs in an isolated fixture.
+- `MENU-OWNER` means the launcher output name is unfamiliar. Do not request a forced merge or cleanup. Establish which manager owns the output before suggesting a refresh.
+- `MENU-EXTERNAL` means an independent stage menu needs a compatible importer. Preserve it and request the report.
+- `MENU-LOSS` means a retained reference would disappear or the installed result differs from the plan. Check recovery status and compare the five providers.
+- `MENU-LINK` means the requested stage did not pass the proposed link check. Reproduce the recipe and inspect the identified rows.
+- `MENU-CONTENT` means a managed world, texture or entry is missing. Verify and repair can restore missing owned files. A damaged table needs investigation.
+- Waiting means Contour verified its own input and ACR Launcher still needs to update the combined list. After an ordinary launch with the supported output, close both apps and reopen this download. Pending means the predicted list differs from the files. Check the individual rows in the report before attempting another change.
+
 ## Support decisions
 
 Use the phase suffix as above. These are starting points for support. Only offer an action the tool actually shows. When evidence is insufficient, the next step belongs to the maintainer.
@@ -34,8 +47,8 @@ Use the phase suffix as above. These are starting points for support. Only offer
 | `LAUNCHER-MERGE`, `LAUNCHER-MERGE-EMPTY` | A map in the launcher merge or no recognizable tables. Preserve the files and review the package layout. |
 | `LAUNCHER-MERGE-MIXED`, `LAUNCHER-MERGE-MULTIPLE` | An unfamiliar package also includes non-table assets, or the folder holds multiple packages. Leave them in place and check the launcher layout. |
 | `LAUNCHER-MERGE-NAME` | Earlier builds stopped on a name mismatch before reading the index. Retry with Setup 1.0.5.7 or later. |
-| `LAUNCHER-PRIORITY`, `LAUNCHER-DUPLICATE` | A competing menu has no verified launcher merge or another package contains a private Contour level. Check priority counts or duplicate ownership. |
-| `MENU-WARNING` | Another mod ties or outranks the launcher. With a recognized merge, Setup warns before installation. Start through ACR Launcher and wait for the game. If a stage is missing under Wales, request the report. Reinstalling cannot change external priorities. |
+| `LAUNCHER-PRIORITY`, `LAUNCHER-DUPLICATE` | A competing menu could override the launcher or another package contains a private Contour level. Check priority counts or duplicate ownership. |
+| `MENU-WARNING` | Check the individual stage links. A pending listing can reflect an old merge, missing inputs or a removed stage. Do not force a refresh on unidentified output. Equal or higher competing menu packages stop changes in 1.0.6.7. |
 | `LAUNCHER-DISABLED`, `LAUNCHER-MOVED` | An existing Contour package may have been moved or switched off. Avoid creating a duplicate. Reproduce the ownership state before recommending a change. |
 | `STEAM-NONE`, `STEAM-MULTIPLE`, `STEAM-MANIFEST` | Confirm Steam can see one usable installation. Reconnect the library or verify ACR in Steam as indicated. Stop if more than one remains. |
 | `STEAM-BUILD`, `OLD-BUILD` | Compare the detected game or saved listing with the supported build. Supply a compatible edition if available. Never force the check. |
@@ -68,11 +81,11 @@ The report preview shows the exact clipboard text. It can include the three know
 
 Starting with 1.0.3.7, a new installation in a recognized ACR Launcher layout uses the fixed group `~mods/Stages/Contour Community Stages`. Existing receipts stay tied to their original destination. Setup does not relocate or take over earlier loose installations. It checks for moved and disabled Contour packages to avoid duplicates. Do not advise disabling mods or moving files.
 
-The [0.1.0 launcher guide](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/docs/README.md#merged-tables) describes automatic merging when starting through ACR Launcher. Setup builds the Contour menu from the stock tables and this group's verified providers. It leaves the external merge and category folders under launcher control. Start through the launcher after every change, including removal. If the launcher offers a merge, let it finish before driving. The standalone Steam shortcut is hidden for this path.
+The [0.1.0 launcher guide](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/docs/README.md#merged-tables) describes automatic merging when starting through ACR Launcher. Setup builds the Contour menu from the stock tables and this group's verified providers. It leaves the external merge and category folders under launcher control. Use the launcher after a supported change, including removal. Never force a refresh for unidentified output. If the launcher offers a merge, let it finish before driving. The standalone Steam shortcut is hidden for this path.
 
 - Recognition uses the known merged index, the four category folders together, a launcher-specific fixes or pacenotes folder, or the existing Contour group. These are layout indicators. They cannot establish which application or version is installed.
 - Setup 1.0.4.7 checks launcher categories and packages elsewhere in Paks. Reconstruction uses stock containers only. Setup reads bounded unencrypted IoStore and standalone PAK indexes, including the full filename directory in modern PAKs. It does not decode external assets, audit companion PAKs or validate final merged rows. Unreadable indexes, incomplete sets, redirects, private collisions, standalone stage tables and unknown top-level folders under ~mods stop Setup. Changing packages during review requires a fresh review.
-- Setup 1.0.5.7 also accepts a single differently named package with a complete set and a readable table-only asset index in the launcher merge folder. Setup never takes ownership of it. Compare the observed patch number and competing menus against the launcher default of 9. Priorities can change on refresh. If the stage is missing, ask for a fresh report after launch. The scan cannot confirm which rows the game will display.
+- The previous 1.0.5.7 index check accepted a single differently named package with a complete set and a readable table-only asset index in the launcher merge folder. Setup never takes ownership of it. Compare the observed patch number and competing menus against the launcher default of 9. Priorities can change on refresh. If the stage is missing, ask for a fresh report after launch. The scan cannot confirm which rows the game will display.
 - Setup leaves external packages and priorities untouched. The reserve is 10% capped at 5 GiB per volume plus 256 MiB of headroom. Staging, backups, maintenance and game files are budgeted separately.
 - The launcher's [table priority rules](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/src/AcrLauncher.Core/TableMods.cs) give its combined menu priority 9. The dedicated group uses slots 1 through 8 for its menus. Stage removal retires old Contour menus before reusing available slots in subsequent operations. The world and paint files retain their release hashes.
 - For validation, use disposable profiles and the three release kits. Simulate an external car, stage and launcher merge. Check the external file hashes after every reviewed action. Exercise install, repair, removal, disabled packages and a changed review. Verify the menu, photo entries and launcher scanner separately. A real launcher refresh, actual driving and independent driver acceptance are separate checks.

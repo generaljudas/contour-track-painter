@@ -16,7 +16,15 @@ Sizes are decimal. Allow several minutes for local reconstruction. Build time de
 
 ## Driver experience
 
-### ACR Launcher compatibility in Setup 1.0.5.7
+### Stage Doctor in the 1.0.6.7 candidate
+
+[Stage maker integration and release checks](MENU-COMPATIBILITY.md)
+
+Open the same installer after a change to check the menu. Stage Doctor shows whether each Contour stage has the correct level, Forward entry, Wales listing and loading photo. It reports the likely provider of each table and any missing references. Unrelated indexed mods can stay in place. Unsupported menu writers, unreadable packages, priority conflicts and uncertain ownership stop review. Keep all files in place and use **Copy report**. See [support decisions](STAGE-DOCTOR.md#support-decisions).
+
+The installer verifies its own changes. If ACR Launcher manages the final list, Setup reports that it is waiting. After an ordinary launcher start, close ACR and the launcher, then reopen Setup for the read-only check. Do not force a merge for an unidentified combined menu.
+
+### ACR Launcher compatibility in the published Setup 1.0.5.7
 
 If you use VictorLab75’s ACR Launcher, close the game and the launcher before opening the new installer. Setup recognizes the launcher’s layout and keeps the three Contour stages in their own group. Leave your other mods where they are.
 
@@ -39,7 +47,7 @@ Stage Doctor is built into Setup 1.0.5.7 and the Windows maintenance tool it ins
 ## Storage and ownership
 
 - [Setup.cs](Setup.cs) verifies the kit, maintenance executable and recipe against compiled digests. These community builds are unsigned. Windows may show an unknown publisher warning. A checksum alone cannot identify the publisher. Do not disable Windows protections.
-- [worker.py](worker.py) checks files and package dependencies, writes a menu for the local installation and updates the optional Quick Drive catalog. An ambiguous Steam library, unknown mod, redirected folder or unverifiable installation blocks installation. Missing driver files can be rebuilt. Changed files are left untouched.
+- [worker.py](worker.py) checks files and package dependencies, writes a menu for the local installation and updates the optional Quick Drive catalog. An ambiguous Steam library, incompatible menu, redirected folder or unverifiable installation blocks installation. Missing driver files can be rebuilt. Changed files are left untouched.
 - Driver state, recovery copies and per-stage maintenance kits need additional space under `%LOCALAPPDATA%\ContourDrivers`. [maintenance.py](maintenance.py) uses the current user's Windows uninstall registry. Setup budgets for actual files plus 10% of each affected volume capped at 5 GiB, with another 256 MiB of headroom. A missing-file repair builds the entire stage in temporary storage, then restores just the missing files. There is no automatic pruning of recovery copies. A running maintenance stub may remain until Windows releases it.
 
 Setup 1.0.5.7 shows the first two findings on the error screen and includes the full set of findings in the report. Each code includes the phase (`OPEN`, `REVIEW` or `APPLY`). Setup can offer to replace a verified leftover listing during review. Cancel leaves the listing in place.

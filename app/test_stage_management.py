@@ -130,6 +130,22 @@ class StageManagementTests(unittest.TestCase):
         manager.restore(last['id'], last['id'])
         self.assertEqual(self._snapshot(), before)
 
+    def test_driver_retains_checked_unrelated_files_on_final_removal(self):
+        first = manager.prepare(self.a, return_to_stock=True)
+        manager.apply(first['id'], first['id'])
+        for name in self.standalone:
+            (self.mods/name).unlink()
+        car = self.mods/'vehicle.pak'
+        car.write_bytes(b'unchanged')
+        self.game.contour_unrelated = {car.name}
+        last = manager.prepare(self.b, return_to_stock=True)
+        self.assertEqual(last['install'], [])
+        manager.apply(last['id'], last['id'])
+        self.assertEqual(list(self.mods.iterdir()), [car])
+        self.assertEqual(car.read_bytes(), b'unchanged')
+        manager.restore(last['id'], last['id'])
+        self.assertEqual(car.read_bytes(), b'unchanged')
+
     def test_uninstall_preserves_other_stage_drafts_and_other_catalog_entries(self):
         before=self._snapshot(); owner=self.owner.read_bytes(); registry=self.registry.read_bytes()
         plan=self.plan()
