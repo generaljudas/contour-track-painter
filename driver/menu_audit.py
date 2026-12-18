@@ -67,7 +67,22 @@ def decode(raw, path):
     check(package.name.casefold() == expected.casefold(), 'MENU-READ')
     data = package.export_bytes(package.exports[0])
     check(any(word & 256 for word, in struct.iter_unpack('<H', data[:min(64, len(data)//2*2)])), 'MENU-READ')
-    table = Table(package)
+    if path == PATHS[2]:
+        # Some cooked variants omit the trailing property (21 instead of 22).
+        # Accept only the observed single-fragment header in this read-only
+        # decoder. Leave the stock writer and its row boundary rules untouched.
+        class Variants(Table):
+            @staticmethod
+            def _covered(data, offset):
+                if data[offset:offset+2] == b'\x00\x2b':
+                    return 22
+                return Table._covered(data, offset)
+        table = Variants(package)
+        for _, row in table.rows:
+            if row[8:10] == b'\x00\x2b':
+                check(len(table.handles(row, 'Tracks')) == 1, 'MENU-READ')
+    else:
+        table = Table(package)
     check(len(table.rows) <= 4096 and len({k.casefold() for k, _ in table.rows}) == len(table.rows),
           'MENU-READ')
     return table
@@ -274,8 +289,12 @@ class Audit:
             raise Issue('MENU-OWNER')
         if self.external and not self.launcher:
             raise Issue('MENU-EXTERNAL')
-        if any(p.kind == 'mod' and p.rank >= 9 for p in self.external):
-            raise Issue('LAUNCHER-PRIORITY')
+        # The published launcher raises its patch above competing inputs.
+        # Require that it actually wins every contested table, not just that
+        # its filename contains a larger number.
+        for path, winner in zip(PATHS, resolve(combined)):
+            if any(p.kind == 'mod' and p.rank >= 9 and path in p.paths for p in self.external):
+                check(winner.kind == 'launcher', 'LAUNCHER-PRIORITY')
         # A launcher output may be complete for Contour but omit another creator.
         # Compare each input's non-stock references with the predicted winners.
         inputs = [p for p in self.external if p.kind == 'mod']
