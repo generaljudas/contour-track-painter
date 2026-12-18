@@ -477,7 +477,11 @@ def prepare(stage, *, return_to_stock=False):
             raise ValueError('Keep recovery files outside the game folders.')
         space = shutil.disk_usage(directory)
         needed = sum(r['bytes'] for r in outgoing.values()) + 16 * 1024**2
-        if space.free - needed < max(space.total // 10, 16 * 1024**2):
+        reserve = space.total // 10
+        if return_to_stock:
+            # The standalone stage installer caps its safety margin on large drives.
+            reserve = min(reserve, 5 * 1024**3)
+        if space.free - needed < max(reserve, 16 * 1024**2):
             raise ValueError('The Contour workspace needs more free space for a recovery copy.')
         try:
             last = (return_to_stock and retired and retired == snapshot and

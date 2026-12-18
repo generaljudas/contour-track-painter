@@ -29,6 +29,7 @@ LAYOUTS = {
 }
 # All three editions use the same reviewed world and crowd writers.
 WRITERS = {
+    'engine/remixer/stagegen/extract/iostore.py',
     'stage_management.py', 'stage_management_menu.py', 'new_stage_menu.py',
     'new_stage_install.py', 'loading_screens.py',
     'dressing_cells.py', 'dressing_layout.py', 'dressing_native.py', 'hafren_dressing.py',

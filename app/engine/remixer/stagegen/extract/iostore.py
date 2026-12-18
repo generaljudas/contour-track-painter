@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ctypes
 import glob
+import re
 import os
 import struct
 import zlib
@@ -232,7 +233,12 @@ class GameFS:
 
     def __init__(self, paks_dir: str, include_mods: bool = False):
         paths = sorted(glob.glob(os.path.join(paks_dir, "*.utoc")))
-        if include_mods:
+        if os.environ.get("CONTOUR_SETUP_STOCK_ONLY") == "1":
+            # ACR Launcher also manages non-stock containers directly in Paks.
+            # Never use these as source data for stage reconstruction.
+            paths = [p for p in paths if re.fullmatch(
+                r"(?:global|pakchunk\d+(?:optional)?-Windows)\.utoc", os.path.basename(p), re.I)]
+        elif include_mods:
             # never read our own generated containers back as source data
             paths += sorted(
                 p

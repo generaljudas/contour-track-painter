@@ -37,7 +37,8 @@ def active(root, destination, receipt, sm):
         prior = sm.read(sm.regular(receipt))
         # Even an empty existing receipt is tied to its original destination.
         return Path(prior['destination']) == destination
-    return (os.path.lexists(root/TABLES/'AcrLauncherTables_9_P.utoc') or os.path.lexists(destination)
+    return (os.path.lexists(root/TABLES/'AcrLauncherTables_9_P.utoc')
+            or os.path.lexists(root/TABLES/'zz_AcrLauncherTables_9_P.utoc') or os.path.lexists(destination)
             or all(os.path.lexists(root/name) for name in CATEGORIES)
             or any(os.path.lexists(root/name) for name in EXTRAS))
 
@@ -109,12 +110,80 @@ def _index(file):
     check(files and len(seen_files) == len(files) and len(seen_dirs) == len(dirs), 'LAUNCHER-INDEX')
 
 
-def inspect_set(stem, parts, merged):
-    check(set(parts) != {'.pak'}, 'LAUNCHER-PAK')
+def _pak_names(file):
+    """Bounded, read-only PAK index inspection. No extraction or mod code."""
+    def index(offset, size, digest):
+        check(0 < size <= 16*1024**2 and offset + size <= end, 'LAUNCHER-PAK')
+        stream.seek(offset)
+        data = stream.read(size)
+        check(len(data) == size and hashlib.sha1(data, usedforsecurity=False).digest() == digest,
+              'LAUNCHER-PAK')
+        return data
+
+    with file.open('rb') as stream:
+        length = os.fstat(stream.fileno()).st_size
+        stream.seek(max(0, length - 222))
+        tail = stream.read()
+        # FPakInfo has 0, 4 or 5 compression method names and v9 adds a frozen flag.
+        for span, versions in ((204, (8, 10, 11)), (172, (8,)), (205, (9,)), (44, range(1, 8))):
+            if len(tail) < span or tail[-span:][:4] != b'\xe1\x12\x6f\x5a':
+                continue
+            version, offset, size, digest = struct.unpack_from('<IQQ20s', tail, len(tail)-span+4)
+            if version in versions:
+                break
+        else:
+            raise Issue('LAUNCHER-PAK')
+        end = length - span - (17 if version >= 7 else 1 if version >= 4 else 0)
+        check(end >= 0 and (version < 4 or tail[-span-1] == 0), 'LAUNCHER-PAK')
+        primary = index(offset, size, digest)
+        # Older indexes include the filenames. Modern PAKs store them separately.
+        names = primary
+        if version >= 10:
+            n, = struct.unpack_from('<i', primary)
+            pos = 4 + (n if n >= 0 else -2*n)
+            count, _, hashed = struct.unpack_from('<IQI', primary, pos)
+            pos += 16 + (36 if hashed else 0)
+            full, = struct.unpack_from('<I', primary, pos)
+            check(full == 1, 'LAUNCHER-PAK')
+            directory = index(*struct.unpack_from('<QQ20s', primary, pos+4))
+            # Require a complete directory, including for PAKs with a path hash index.
+            def string_end(start):
+                n, = struct.unpack_from('<i', directory, start)
+                stop = start+4+(n if n >= 0 else -2*n)
+                check(stop <= len(directory) and abs(n) <= 4096, 'LAUNCHER-PAK')
+                return stop
+            folders, = struct.unpack_from('<I', directory)
+            check(folders <= 200000 and count <= 200000, 'LAUNCHER-PAK')
+            pos = 4
+            for _ in range(folders):
+                pos = string_end(pos)
+                number, = struct.unpack_from('<I', directory, pos)
+                pos += 4
+                count -= number
+                check(count >= 0, 'LAUNCHER-PAK')
+                for _ in range(number):
+                    pos = string_end(pos)+4
+            check(count == 0 and pos == len(directory), 'LAUNCHER-PAK')
+            names += directory
+        # Also match ASCII identifiers in UTF-16 names. Never log the index.
+        return names.replace(b'\0', b'').lower()
+
+
+def inspect_set(stem, parts, merged, counts):
+    if set(parts) == {'.pak'} and not merged:
+        try:
+            names = _pak_names(parts['.pak'])
+        except (struct.error, IndexError) as error:
+            raise Issue('LAUNCHER-PAK') from error
+        check(not any(level.encode() in names for level in LEVELS), 'LAUNCHER-DUPLICATE')
+        # The launcher only combines IoStore tables. Legacy overrides are different.
+        check(not any(t.encode()+b'.uasset' in names for t in MENU), 'LAUNCHER-PAK-TABLE')
+        counts['pak'] += 1
+        return set()
     check(set(parts) == PARTS, 'LAUNCHER-INCOMPLETE')
     check(all(p.stat().st_size for p in parts.values()), 'LAUNCHER-INCOMPLETE')
     if merged:
-        check(stem == MERGED, 'LAUNCHER-MERGE')
+        check(stem in (MERGED, 'zz_'+MERGED), 'LAUNCHER-MERGE-NAME')
     match = re.search(r'_(\d+)_p$', stem)
     priority = int(match[1]) if match and len(match[1]) <= 9 else (10 if match else 0)
     tables = set()
@@ -123,14 +192,18 @@ def inspect_set(stem, parts, merged):
         if any(level in path for level in LEVELS):
             raise Issue('LAUNCHER-DUPLICATE')
         if path.endswith(('.uasset', '.umap')):
-            assets += 1
             name = path.rsplit('/', 1)[-1].rsplit('.', 1)[0]
             if merged:
-                check(name.startswith(('dt_', 'fmbl_')), 'LAUNCHER-MERGE')
+                check(not path.endswith('.umap'), 'LAUNCHER-MERGE')
+            if name.startswith(('dt_', 'fmbl_')):
+                assets += 1
             if name in MENU:
-                check(merged or priority < 9, 'LAUNCHER-PRIORITY')
                 tables.add(name)
-    check(not merged or assets, 'LAUNCHER-MERGE')
+    check(not merged or assets, 'LAUNCHER-MERGE-EMPTY')
+    # ACR Launcher itself reports ties and higher priorities but still merges.
+    # Never stop mid-index: a later entry may be a private stage collision.
+    if tables and not merged and priority >= 9:
+        counts['tie' if priority == 9 else 'higher'] += 1
     return tables
 
 
@@ -141,7 +214,8 @@ def scan(game, destination, report=None):
     check(stage_directory(game) == destination, 'REDIRECT')
     snapshot = []
     issues = {}
-    counts = dict(folders=0, sets=0, empty=0, incomplete=0, unreadable=0, legacy=0)
+    details = {}
+    counts = dict(folders=0, sets=0, empty=0, incomplete=0, unreadable=0, legacy=0, pak=0, tie=0, higher=0, overlays=0)
     tables = set()
     merged = False
     budget = 25000
@@ -154,11 +228,17 @@ def scan(game, destination, report=None):
         for file in path.iterdir():
             budget -= 1
             check(budget >= 0, 'LAUNCHER-INDEX')
-            if file == destination:
+            if file == destination or file == root:
                 continue
             info = file.lstat()
             check(not getattr(info, 'st_file_attributes', 0) & 0x400 and not stat.S_ISLNK(info.st_mode),
                   'LAUNCHER-LINK')
+            if path == game.paks:
+                if stat.S_ISREG(info.st_mode) and re.fullmatch(
+                        r'(?:global|pakchunk\d+(?:optional)?-Windows)\.(?:pak|ucas|utoc)', file.name, re.I):
+                    continue
+                if stat.S_ISDIR(info.st_mode) or file.suffix.casefold() in PARTS:
+                    counts['overlays'] += 1
             if stat.S_ISDIR(info.st_mode):
                 if path == root/TABLES:
                     issues['TABLES-NESTED'] = None
@@ -191,12 +271,15 @@ def scan(game, destination, report=None):
                 counts['empty'] += 1
         for stem, parts in sorted(groups.items()):
             try:
-                tables.update(inspect_set(stem, parts, path == root/TABLES))
+                tables.update(inspect_set(stem, parts, path == root/TABLES, counts))
                 counts['sets'] += 1
                 if path == root/TABLES:
                     merged = True
             except Issue as error:
                 issues[error.code] = None
+                area = ('launcher merge' if path == root/TABLES else 'mod library' if root in path.parents or path == root
+                        else 'game packages')
+                details.setdefault(error.code, area+' / '+str(len(parts))+' parts')
                 if set(parts) == {'.pak'}:
                     counts['legacy'] += 1
                 elif error.code == 'LAUNCHER-INCOMPLETE':
@@ -211,7 +294,7 @@ def scan(game, destination, report=None):
 
     allowed = {s.casefold() for s in (*CATEGORIES, *EXTRAS, TABLES)}
     disabled = game.paks.parents[2]/'ACR-Disabled-Mods'
-    for path in (root, disabled):
+    for path in (root, game.paks, disabled):
         try:
             if os.path.lexists(path):
                 check(path.resolve() == path and not getattr(path.lstat(), 'st_file_attributes', 0) & 0x400,
@@ -221,15 +304,24 @@ def scan(game, destination, report=None):
             issues[error.code] = None
         except OSError:
             issues['LAUNCHER-ACCESS'] = None
+    if counts['tie'] or counts['higher']:
+        if not merged:
+            issues['LAUNCHER-PRIORITY'] = None
+        elif report is not None:
+            report.menu_risk = True
     if report is not None:
         report.facts += [
             'ACR Launcher layout — separate Contour stage group',
             'Launcher folders — {folders} checked, {empty} without packages'.format(**counts),
             'External packages — {sets} indexed, {incomplete} incomplete, {legacy} PAK only, {unreadable} need review'.format(**counts),
+            'Outside mods — {overlays} extra entries checked. Standalone PAKs verified — {pak}'.format(**counts),
+            'Stage menu priority — {tie} tied with launcher, {higher} higher'.format(**counts),
             'Merged tables — '+('launcher package detected' if merged else 'no verified merge'),
             'Shared stage tables — '+str(len(tables))+' of 5. Use ACR Launcher to refresh after changes.']
+        if report.menu_risk:
+            report.facts.append('Menu warning — Launch through ACR Launcher. If a stage is missing under Wales, send this report.')
         for code in issues:
-            report.issue(code)
+            report.issue(code, details.get(code, ''))
     elif issues:
         raise Issue(next(iter(issues)))
     return hashlib.sha256(repr(sorted(snapshot)).encode()).digest()

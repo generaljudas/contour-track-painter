@@ -635,6 +635,8 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(management.stage_directory(self.game), self.root)
 
     def test_launcher_blocks_unsupported_entries_independently(self):
+        for ext in launcher_compat.PARTS:
+            self.merge.with_suffix(ext).unlink()
         (self.root/'Misc/PRIVATE.pak').write_bytes(b'legacy')
         (self.root/'Cars/incomplete.ucas').write_bytes(b'bad')
         self.write(self.root/'Stages/PRIVATE_9_P', self.table)
@@ -645,6 +647,57 @@ class LauncherTests(unittest.TestCase):
             self.assertIn(code+'-OPEN', labels)
         with self.assertRaises(stage_doctor.Issue):
             launcher_compat.scan(self.game, self.dest)
+
+    def test_reported_launcher_layout_and_stock_isolation(self):
+        from stagegen.extract.iostore import GameFS
+        old = self.merge.with_name('zz_'+self.merge.name)
+        for ext in launcher_compat.PARTS:
+            self.merge.with_suffix(ext).rename(old.with_suffix(ext))
+        self.write(self.game.paks/'PRIVATE', self.table)
+        self.write(self.game.paks/'Outside/Extra', 'acr/Content/Other.uasset')
+        for i in range(10):
+            self.write(self.root/'Stages'/f'PRIVATE{i}_9_P', self.table)
+        self.write(self.root/'Stages/Other_12_P', self.table)
+        result = self.findings()
+        self.assertEqual(result['issues'], 0)
+        self.assertIn('MENU-WARNING', result['report'])
+        self.assertIn('10 tied with launcher, 1 higher', result['report'])
+        self.assertNotIn('PRIVATE', result['report'])
+        with patch.dict('os.environ', CONTOUR_SETUP_STOCK_ONLY='1'):
+            self.assertEqual(GameFS(str(self.game.paks)).containers, [])
+        self.write(self.game.paks/'Outside/Extra', 'acr/Content/Levels/ContourLidar50fc9107d53d.umap')
+        self.assertIn('LAUNCHER-DUPLICATE-OPEN', self.findings()['labels'])
+
+    def test_standalone_pak_checks_directory_and_integrity(self):
+        import hashlib
+        import struct
+        file = self.root/'Misc/PRIVATE.pak'
+        def pak(name):
+            def string(raw):
+                return struct.pack('<I', len(raw)+1)+raw+bytes(1)
+            def pointer(offset, raw):
+                return struct.pack('<QQ', offset, len(raw))+hashlib.sha1(raw).digest()
+            directory = struct.pack('<I', 1)+string(b'/')+struct.pack('<I', 1)+string(name)+bytes(4)
+            primary = string(b'../../../')+struct.pack('<IQII', 1, 0, 0, 1)+pointer(0, directory)
+            footer = bytes(17)+struct.pack('<II', 0x5a6f12e1, 11)+pointer(len(directory), primary)+bytes(160)
+            file.write_bytes(directory+primary+footer)
+        pak(b'Other.uasset')
+        self.assertEqual(self.findings()['issues'], 0)
+        file.write_bytes(b'X'+file.read_bytes()[1:])
+        self.assertEqual(self.findings()['code'], 'LAUNCHER-PAK')
+        pak(b'DT_Tracks.uasset')
+        self.assertEqual(self.findings()['code'], 'LAUNCHER-PAK-TABLE')
+        pak(b'ContourLidar50fc9107d53d.umap')
+        self.assertEqual(self.findings()['code'], 'LAUNCHER-DUPLICATE')
+
+    def test_large_volume_caps_reserve_and_still_enforces_actual_shortage(self):
+        items = [('workspace', self.base, 6*10**9), ('maintenance', self.base, 200000000)]
+        space = SimpleNamespace(total=500*10**9, free=40568435456)
+        with patch('stage_doctor.shutil.disk_usage', return_value=space):
+            worker.check_space(items)
+            space.free = 10**10
+            with self.assertRaises(stage_doctor.Issue):
+                worker.check_space(items)
 
     def test_launcher_folder_name_is_insufficient(self):
         for name in launcher_compat.CATEGORIES:

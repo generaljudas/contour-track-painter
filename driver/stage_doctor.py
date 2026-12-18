@@ -15,8 +15,11 @@ HELP = {
     'LAUNCHER-CHECK': 'Setup could not check whether ACR Launcher is closed. Close it and try again.',
     'LAUNCHER-INDEX': 'Setup could not read a mod’s package index. Leave your files in place and send this report.',
     'LAUNCHER-PAK': 'Setup found a standalone PAK without a readable game index. Keep it in place and send this report.',
+    'LAUNCHER-PAK-TABLE': 'A standalone PAK contains a stage menu ACR Launcher cannot combine. Keep it in place and send this report.',
+    'LAUNCHER-MERGE-NAME': 'The merged tables folder contains a package with an unexpected name. Leave it in place and send this report.',
     'LAUNCHER-INCOMPLETE': 'Setup found an incomplete or unsupported mod package. Leave it in place and send this report.',
-    'LAUNCHER-MERGE': 'Setup could not verify the combined menu from ACR Launcher. Leave it in place and send this report.',
+    'LAUNCHER-MERGE': 'Setup found a map in the launcher’s combined menu. Leave it in place and send this report.',
+    'LAUNCHER-MERGE-EMPTY': 'The launcher package has no recognized tables. Leave it in place and send this report.',
     'LAUNCHER-DUPLICATE': 'Another package contains files for a Contour stage. Leave it in place and send this report.',
     'LAUNCHER-PRIORITY': 'Another stage menu could override ACR Launcher’s combined menu. Leave your files in place and send this report.',
     'LAUNCHER-LINK': 'Setup cannot safely check a linked mod folder or file. Leave it in place and send this report.',
@@ -156,7 +159,7 @@ def capacity(items):
         volumes[drive] = (names+[label], total+count)
     for drive, (names, total) in volumes.items():
         space = shutil.disk_usage(drive)
-        required = total + space.total//10 + 256*1024**2
+        required = total + min(space.total//10, 5*1024**3) + 256*1024**2
         yield ' + '.join(names), required, space.free
 
 
@@ -170,6 +173,7 @@ class Report:
         self.step = 'startup'
         self.facts = []
         self.findings = {}
+        self.menu_risk = False
         self.phase = 'OPEN'
         self.action = 'open'
 
@@ -265,7 +269,8 @@ class Report:
             for label, needed, free in capacity(driver.space_items(size, backup)):
                 short = max(0, needed-free)
                 self.facts.append('Space for '+action+' ('+label+') — '+
-                                  ('free another '+gb(short) if short else 'enough including reserve'))
+                                  ('free another '+gb(short)+' (need '+gb(needed)+' including reserve, have '+gb(free)+')'
+                                   if short else 'enough including reserve'))
                 if short:
                     self.issue('SPACE')
         self.probe('Space estimate', space)
@@ -303,7 +308,9 @@ class Report:
             labels.append(label+'-'+phase)
             lines.append(labels[-1]+(' ('+evidence+')' if evidence else ''))
             lines.append(HELP[finding])
-        if not issues:
+        if self.menu_risk:
+            lines.append('MENU-WARNING — Another mod may hide the stage under Wales. Start through ACR Launcher.')
+        elif not issues:
             lines.append('No issues detected in the checks performed.')
         lines += ['', 'Opening checks']+self.facts
         if not self.facts:
