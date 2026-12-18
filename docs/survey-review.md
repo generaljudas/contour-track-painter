@@ -21,9 +21,9 @@ The curved guide previews the road before terrain fitting. Zoom in to see the dr
 
 | Tool | Shortcut | What to do |
 | --- | --- | --- |
-| Create | **C** or **Esc** | Click to extend the end of the road. |
-| Insert | **I** | Click the curve between points. Drag the new point to reshape the bend. Inserting alone keeps the curve unchanged. |
-| Delete | **D** | Hover over a point until it turns red, then click it. The curve updates immediately. Drag to pan safely. |
+| Create | **1** or **Esc** | Click to extend the end of the road. |
+| Insert | **2** | Click the curve between points. Drag the new point to reshape the bend. Inserting alone keeps the curve unchanged. |
+| Delete | **3** | Hover over a point until it turns red, then click it. The curve updates immediately. Drag to pan safely. |
 | Undo | **Ctrl+Z** or **Backspace** | Restore a deleted point and the previous curve, undo a move or remove the last added point. |
 
 In **0.3.0**, choose **Insert point** for each insertion. The next click extends the route. You can undo the last edit, but deleting an arbitrary point requires the newer tools.

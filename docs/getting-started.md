@@ -80,14 +80,17 @@ The **In-game check** filter offers **All assets**, **Tested assets**, and **Unt
 
 The **Asset size** filter hides measured **Fine details** by default. These meshes have a longest dimension of 50 cm or less at their original scale. Choose **Fine details only** to browse them, or **All sizes** to include them alongside other assets. Detail cards and the inspector show the classification; the inspector also shows approximate original size. Assets whose geometry could not be measured remain available in the normal view. Your brush scale can make any placement larger or smaller.
 
+In the next editor build, use **1–4** above WASD to switch tools while keeping your mouse over the road. The 0.3.0 letter shortcuts still work.
+
 | Control | How to use it |
 | --- | --- |
-| **Paint** (B) | Select an asset and drag over measured ground beside the road. Radius, density or coverage, randomness, scale and seed adjust placement. Scale is for objects. Fences follow a drawn line and terrain materials use strokes. Brush settings carry over when you switch assets. |
+| **Paint** (1 or B) | Select an asset and drag over measured ground beside the road. Radius, density or coverage, randomness, scale and seed adjust placement. Scale is for objects. Fences follow a drawn line and terrain materials use strokes. Brush settings carry over when you switch assets. |
+| **Brush settings** | Over the canvas, use **Ctrl+wheel** for Paint or Erase radius and **Alt+wheel** for Paint density or coverage. These shortcuts adjust the available sliders between strokes. |
 | **Single placement** | Set **Radius** and **Density** or **Coverage** to 1, then click for one item. Shift-click also places one item at other brush settings. |
-| **Erase** (E) | Choose **Selected asset**, **All painted items** or **All scenery** under **Erase scope**, then drag over the placements to remove. |
-| **Dropper** (I) | Click visible scenery in Plan view to select its asset and return to your previous painting or erasing tool. |
-| **Pan** (H or Space) | Use the pan tool or hold Space and drag. |
-| **Undo** and **Redo** | Use the toolbar or Ctrl+Z and Ctrl+Y. |
+| **Dropper** (2 or I) | Click visible scenery to select its asset and return to your previous painting or erasing tool. |
+| **Erase** (3 or E in Plan, 3 or X in Driver view) | Choose **Selected asset**, **All painted items** or **All scenery** under **Erase scope**, then drag over the placements to remove. |
+| **Pan** (4 or H) | Use the pan tool or hold Space and drag. |
+| **Undo** and **Redo** | Use Ctrl+Z to undo and Ctrl+Shift+Z or Ctrl+Y to redo. |
 | **Map layers** | Toggle existing scenery, painted edits or elevation contours to see the terrain and your changes more clearly. |
 
 Painting needs measured ground beside the road. The editor keeps placements clear of the driving surface and constrains painting on existing **Quick test patch** projects to the marked test area. Painted meshes are visual instances. An asset's collision and animation need separate in-game checks.

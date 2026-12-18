@@ -1,5 +1,6 @@
 // All edits live here until the author opens a new route. The worker keeps one immutable survey.
 import {guideCurve,insertHandle,deletePoint,movePoint,bendWarnings} from './survey_curve.js';
+import {toolKey} from './shortcuts.js';
 const $=id=>document.getElementById(id);
 const tools={create:'surveyCreate',insert:'surveyInsert',delete:'surveyDelete'};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -93,10 +94,11 @@ export class SurveyReview {
    if(!this.editable||e.isComposing||e.altKey||e.metaKey||e.shiftKey)return;
    const key=e.key.toLowerCase();
    if(key==='escape'){e.preventDefault();this.chooseTool('create');return}
-   if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)||e.target.isContentEditable)return;
+   if(e.target.isContentEditable||/^(SELECT|TEXTAREA)$/.test(e.target.tagName)||
+      (e.target.tagName==='INPUT'&&!['range','checkbox'].includes(e.target.type)))return;
    if(e.ctrlKey?key==='z':key==='backspace'){e.preventDefault();this.undo();return}
-   const tool={c:'create',i:'insert',d:'delete'}[key];
-   if(!e.ctrlKey&&tool){e.preventDefault();this.chooseTool(tool)}
+   const tool={1:'create',2:'insert',3:'delete',c:'create',i:'insert',d:'delete'}[toolKey(e)];
+   if(tool){e.preventDefault();this.chooseTool(tool)}
   };
   $('surveyUndo').onclick=()=>this.undo();
   for(const [tool,id] of Object.entries(tools))$(id).onclick=()=>this.chooseTool(tool);
