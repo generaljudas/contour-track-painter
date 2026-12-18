@@ -99,7 +99,7 @@ footer {background:#e8ebdf; border-top:1px solid var(--line); padding:6px 16px; 
 .profileTools nav {gap:3px}
 .profileTools button {padding:5px 10px}
 .profileTools label {white-space:nowrap; font-weight:600}
-.profileTools select {padding:4px 6px; margin-left:4px; font:inherit; color:inherit;
+.profileTools select, #profileSpan {padding:4px 6px; margin-left:4px; font:inherit; color:inherit;
   background:#fffef9; border:1px solid #bfcbbd; border-radius:5px; cursor:pointer}
 #profileHint {font-size:13px; color:#395c4e}
 #relief {flex:1; min-height:0; cursor:crosshair; user-select:none}

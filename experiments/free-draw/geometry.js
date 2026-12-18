@@ -133,7 +133,8 @@ const FreeDraw = (() => {
   // cells on fast drags and let the last pass win when the pen doubles back.
   function drawElevation(route,span) {
     const {length,curves:{elevation},doc}=route;
-    const count=Math.ceil(length/Math.max(2,span/240));
+    const detailSpacing=Math.min(2,Math.max(.1,span/80));
+    const count=Math.ceil(length/Math.max(detailSpacing,span/240));
     const step=length/count, samples=[];
     let first=count,last=0,previous;
     function add(station,metres) {
@@ -163,7 +164,10 @@ const FreeDraw = (() => {
       // Ease back to the old road on both sides. A big vertical gap needs
       // more room than a small correction. Keep untouched endpoints fixed.
       const delta=i=>value(i)-elevation(i/count);
-      const blend=i=>Math.max(4,Math.ceil(Math.max(20,Math.abs(delta(i))*length*.003)/step));
+      const blend=i=>{
+        const distance=Math.max(Math.min(20,span/8),Math.abs(delta(i))*length*.003);
+        return Math.max(4,Math.ceil(Math.min(distance,Math.max(span,20))/step));
+      };
       const a=Math.max(0,first-blend(first)), b=Math.min(count,last+blend(last));
       const keys=doc.elevation.filter(([t])=>t<a/count-1e-6);
       const anchor=t=>[t,elevation(t),elevation.derivative(t)];

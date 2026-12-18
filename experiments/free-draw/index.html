@@ -57,6 +57,15 @@
       <label>Start <input id="startHeight" type="number" min="-10000" max="10000" required step="any" aria-label="Start elevation in metres"> m</label>
       <label>Finish <input id="finishHeight" type="number" min="-10000" max="10000" required step="any" aria-label="Finish elevation in metres"> m</label>
       <button type="submit" id="setHeights">Set heights</button>
+      <label title="Scroll over the elevation graph to zoom around the mouse">View
+        <select id="profileSpan" aria-label="Elevation view distance">
+          <option value="2">2 m</option><option value="5">5 m</option>
+          <option value="10">10 m</option><option value="20">20 m</option>
+          <option value="40">40 m</option><option value="80">80 m</option>
+          <option value="160">160 m</option><option value="500">500 m</option>
+          <option value="0" selected>Full stage</option>
+        </select>
+      </label>
       <output for="startHeight finishHeight" id="heightChange"></output>
       <span id="heightHint">Keeps your hills and dips</span>
     </form>
@@ -88,18 +97,12 @@
         <button id="drawLine" aria-pressed="true">Draw line</button>
         <button id="sculpt" aria-pressed="false">Sculpt</button>
       </nav>
-      <span id="profileHint">Draw left to right. The camera follows your line. Click to jump.</span>
+      <span id="profileHint">Draw left to right. Click to jump. Scroll to zoom.</span>
       <div class="spacer"></div>
       <label id="brushTools" hidden>Brush width
         <select id="brushWidth">
           <option value="30">30 m</option><option value="80" selected>80 m</option>
           <option value="160">160 m</option><option value="320">320 m</option>
-        </select>
-      </label>
-      <label>View
-        <select id="profileSpan">
-          <option value="160">160 m</option><option value="500">500 m</option>
-          <option value="0" selected>Full stage</option>
         </select>
       </label>
     </div>

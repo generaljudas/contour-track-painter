@@ -371,3 +371,13 @@ test('long freehand strokes tolerate uneven mouse samples and both edge directio
   near(result.line.at(-1).z,100*Math.sin(29000/1300));
   assert.ok(result.peak<8);
 });
+
+test('a 2 m view preserves a five-centimetre crest within one metre of road',()=>{
+  const doc=sketch([[0,0],[1000,0]]);
+  const pen=g.drawElevation(g.build(doc),2);
+  for (const [s,z] of [[499.5,0],[500,.05],[500.5,0]]) pen.add(s,z);
+  const edited=g.build({...doc,elevation:pen.finish()});
+  assert.ok(bank.sample(edited,500).z>.04);
+  near(bank.sample(edited,499.5).z,0);
+  near(bank.sample(edited,500.5).z,0);
+});

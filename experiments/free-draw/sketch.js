@@ -6,6 +6,33 @@ const signed = n => (n>0?'+':'')+n.toFixed(1);
 let doc=example(), route=build(doc), saved=JSON.stringify(doc), layer='elevation';
 let view, graph, action, message='';
 const past=[], future=[];
+let profileStart=null;
+
+function elevationWindow(length,station) {
+  const span=Math.min(Number($('profileSpan').value)||length,length);
+  const start=clamp(profileStart??(station-span*.4),0,length-span);
+  return {start,span};
+}
+
+function visibleHeights(scene,start,span) {
+  const end=start+span;
+  const heightAt=s=>scene.curves.elevation(s/scene.length)*scene.length/1000;
+  let low=Math.min(heightAt(start),heightAt(end)), high=Math.max(heightAt(start),heightAt(end));
+  // Include narrow peaks even when they lie between display samples.
+  for (const [t,height] of scene.doc.elevation) {
+    const station=t*scene.length;
+    if (station<start || station>end) continue;
+    const z=height*scene.length/1000;
+    low=Math.min(low,z); high=Math.max(high,z);
+  }
+  for (let i=1;i<100;i++) {
+    const z=heightAt(start+span*i/100);
+    low=Math.min(low,z); high=Math.max(high,z);
+  }
+  const range=Math.max(.1,span*.012,(high-low)*1.45);
+  const top=(high+low+range)/2;
+  return {top,range};
+}
 
 function remember(before) {
   if (JSON.stringify(before)===JSON.stringify(doc)) return;
@@ -28,7 +55,7 @@ function edit(next,fit=false) {
   const before=doc;
   if (change(next)) {
     remember(before);
-    if (fit) fitView();
+    if (fit) {fitView();profileStart=null;}
   }
   paint();
 }
@@ -113,7 +140,7 @@ for (const [side,turn] of [['left',-1],['right',1]]) {
   };
 }
 $('fit').onclick=()=>{fitView(); paint();};
-$('seek').oninput=()=>paint();
+$('seek').oninput=()=>{profileStart=null;paint();};
 
 function surface(id) {
   const c=$(id), w=c.clientWidth,h=c.clientHeight,r=devicePixelRatio;
@@ -239,45 +266,59 @@ function drawGraph(at) {
   let [,unit,min,max]=fields[layer];
   const a=doc[layer], scale=layer==='elevation'?route.length/1000:1;
   let lo=min,hi=max;
+  let begin=0,end=1;
   if (layer==='elevation') {
     if (doc.heightLength && scale) {max=10000/scale;min=-max;}
     const low=Math.min(...a.map(p=>p[1])), high=Math.max(...a.map(p=>p[1]));
     const margin=Math.max(30,(high-low)*.15,80-(high-low)/2);
     lo=Math.max(min,low-margin);
     hi=Math.min(max,high+margin);
+    if (scale && Number($('profileSpan').value)) {
+      const {start,span}=elevationWindow(route.length,at.s);
+      begin=start/route.length;
+      end=(start+span)/route.length;
+      const {top,range}=visibleHeights(route,start,span);
+      hi=Math.min(max,top/scale);
+      lo=Math.max(min,(top-range)/scale);
+    }
   }
-  if (action?.type==='graph') ({lo,hi}=action.graph);
-  const x=t=>66+t*(w-98), y=v=>13+(hi-v)/(hi-lo)*(h-42);
+  if (action?.type==='graph') ({lo,hi,begin,end}=action.graph);
+  const x=t=>66+(t-begin)/(end-begin)*(w-98), y=v=>13+(hi-v)/(hi-lo)*(h-42);
   // Dense 3D passes can have thousands of samples. Draw and hit-test
   // the same subset of handles, retaining every sample in the curve.
   const handles=[];
   for (let i=0;i<a.length-1;i++) {
+    if (a[i][0]<begin || a[i][0]>end) continue;
     if (handles.length && x(a[i][0])-x(a[handles.at(-1)][0])<14) continue;
     if (i && x(1)-x(a[i][0])<14) continue;
     handles.push(i);
   }
-  handles.push(a.length-1);
-  graph={x,y,lo,hi,handles,t:px=>clamp((px-66)/(w-98),0,1),
+  if (end>=1) handles.push(a.length-1);
+  graph={x,y,lo,hi,begin,end,handles,t:px=>begin+(end-begin)*clamp((px-66)/(w-98),0,1),
          value:py=>clamp(hi-(py-13)*(hi-lo)/(h-42),lo,hi)};
   ctx.fillStyle='#506859';ctx.textAlign='right';
   for (let i=0;i<=4;i++) {
     const v=lo+(hi-lo)*i/4;
-    stroke(ctx,[[x(0),y(v)],[x(1),y(v)]],'#d8ddcf');
+    stroke(ctx,[[x(begin),y(v)],[x(end),y(v)]],'#d8ddcf');
     const decimals=layer==='width'||(layer==='elevation' && (hi-lo)*scale<10)?1:0;
-    ctx.fillText((v*scale).toFixed(decimals)+unit,60,y(v)+4);
+    ctx.fillText((v*scale).toFixed(layer==='elevation' && (hi-lo)*scale<1?2:decimals)+unit,60,y(v)+4);
   }
   const ticks=Math.max(2,Math.floor(w/130));
   for (let i=0;i<=ticks;i++) {
-    const t=i/ticks;
+    const t=begin+(end-begin)*i/ticks;
     stroke(ctx,[[x(t),y(lo)],[x(t),y(hi)]],'#d8ddcf');
-    ctx.textAlign='center';ctx.fillText(Math.round(t*route.length)+' m',x(t),h-9);
+    ctx.textAlign='center';ctx.fillText((t*route.length).toFixed((end-begin)*route.length<10?1:0)+' m',x(t),h-9);
   }
   if (!route.length) return;
-  if (lo<0 && hi>0) stroke(ctx,[[x(0),y(0)],[x(1),y(0)]],'#849d8a');
-  const points=Array.from({length:501},(_,i)=>[x(i/500),y(route.curves[layer](i/500))]);
-  stroke(ctx,[[x(0),y(lo)],...points,[x(1),y(lo)]],'#63947740',1,true);
+  if (lo<0 && hi>0) stroke(ctx,[[x(begin),y(0)],[x(end),y(0)]],'#849d8a');
+  const points=Array.from({length:501},(_,i)=>{
+    const t=begin+(end-begin)*i/500;
+    return [x(t),y(route.curves[layer](t))];
+  });
+  stroke(ctx,[[x(begin),y(lo)],...points,[x(end),y(lo)]],'#63947740',1,true);
   stroke(ctx,points,'#21614d',2.5);
   for (const i of handles) dot(ctx,x(a[i][0]),y(a[i][1]),5);
+  if (at.t<begin || at.t>end) return;
   stroke(ctx,[[x(at.t),y(lo)],[x(at.t),y(hi)]],'#b96828',1.5);
   dot(ctx,x(at.t),y(at[layer]),5,'#ffc340');
 }
@@ -296,7 +337,8 @@ function paint() {
   syncHeights();
   for (const button of $('tabs').children)
     button.setAttribute('aria-pressed',String(button.dataset.layer===layer));
-  $('hint').textContent=hints[layer]+' Click to add points, drag to shape, right-click to remove.';
+  $('hint').textContent=hints[layer]+' Click to add points, drag to shape, right-click to remove.'+
+    (layer==='elevation'?' Scroll to zoom.':'');
   $('undo').disabled=!past.length;$('redo').disabled=!future.length;
   $('left').disabled=$('right').disabled=$('seek').disabled=!length;
   $('station').textContent=Math.round(at.s)+' m';
@@ -373,6 +415,7 @@ function graphInput(e,first) {
       return;
     }
     action={type:'graph',before:doc,index,graph};
+    if (layer==='elevation') profileStart=graph.begin*route.length;
     if (index>=0) {
       $('seek').value=Math.round(1000*keys[index][0]);paint();return;
     }
@@ -381,17 +424,23 @@ function graphInput(e,first) {
   let t=graph.t(x);
   const value=graph.value(y);
   if (index>=0) {
-    t=index===0?0:index===keys.length-1?1:clamp(t,keys[index-1][0]+.00001,keys[index+1][0]-.00001);
+    if (index===0) t=0;
+    else if (index===keys.length-1) t=1;
+    else {
+      const gap=Math.min(.00001,(keys[index+1][0]-keys[index-1][0])/2);
+      t=clamp(t,keys[index-1][0]+gap,keys[index+1][0]-gap);
+    }
     keys[index]=[t,value];
   } else {
     // A stroke replaces only the interval traversed, with sparse editable knots.
     const last=action.last;
-    if (last!=null && Math.abs(t-last)<.018 && t>.01 && t<.99) return;
-    if (t<.01) t=0;
-    if (t>.99) t=1;
+    const span=graph.end-graph.begin, snap=Math.max(.01*span,1e-6);
+    if (last!=null && Math.abs(t-last)<Math.max(.018*span,1e-6) && t>snap && t<1-snap) return;
+    if (t<snap) t=0;
+    if (t>1-snap) t=1;
     const a=Math.min(t,last??t), b=Math.max(t,last??t);
     const keep=keys.filter(([u])=>u!==t && (u===0 || u===1 || u===last ||
-      ((u<a || u>b) && Math.abs(u-t)>.009)));
+      ((u<a || u>b) && Math.abs(u-t)>Math.max(.009*span,1e-6))));
     keep.push([t,value]);
     keys.splice(0,keys.length,...keep.sort((a,b)=>a[0]-b[0]));
     action.last=t;

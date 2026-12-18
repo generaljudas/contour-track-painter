@@ -46,7 +46,7 @@ function stopRide() {
   if (!$('ride').hidden && route.length) drawRide();
 }
 function seekRide(s) {
-  stopRide();chart=null;hover=null;travel.s=s;drawRide();
+  stopRide();chart=null;hover=null;profileStart=null;travel.s=s;drawRide();
 }
 $('enterRide').onclick=()=>enterRide('camber');
 $('enterElevation').onclick=()=>enterRide('elevation');
@@ -90,8 +90,9 @@ function drawRide() {
   const grade=tool==='elevation';
   let scene=route;
   if (grab && grade) {
-    const elevation=FreeDraw.profile(grab.sideView?grab.keys:grab.pass.finish(doc.elevation));
-    scene={...route,curves:{...route.curves,elevation}};
+    const keys=grab.sideView?grab.keys:grab.pass.finish(doc.elevation);
+    const elevation=FreeDraw.profile(keys);
+    scene={...route,doc:{...doc,elevation:keys},curves:{...route.curves,elevation}};
   }
   const bank=grab && !grade?grab.pass.preview:route.curves.camber;
   // Look down the last few metres of fresh road, with the pen at the end
@@ -156,6 +157,7 @@ window.addEventListener('keydown',e=>{
   e.preventDefault();
   if (grab?.sideView || e.repeat || held.has(e.code)) return;
   hover=null;
+  profileStart=null;
   held.add(e.code);
   if (e.code==='KeyW' || e.code==='KeyS')
     travel.speed=Banking.adjust(travel.speed,(e.code==='KeyW'?1:-1)*5/3.6);

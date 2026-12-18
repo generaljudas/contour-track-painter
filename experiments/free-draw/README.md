@@ -27,7 +27,7 @@ Reshaping or extending the plan now keeps those heights. You can still change th
 Choose **Edit elevation · 2D + 3D** beside the grade controls. **Draw line** opens with the full stage in view. Hold the mouse down anywhere on the graph and draw from left to right. Go up for a climb and down for a descent. The forward view follows just behind the pen so you can see the stretch you just drew. The gold dot, distance and height track your pen. The dashed line shows the previous profile.
 
 - Draw back over a section to correct it. Fast strokes fill in the gaps. The editor softens small mouse movements and blends the two ends into the surrounding road. Drawing over the start or finish changes that height. Use **Set heights** afterwards to fit the hills to exact endpoints.
-- Release for one undoable change. **Esc** during a stroke restores the road and camera. Click without dragging to jump to a bend. Use **View** to zoom in to 500 m or 160 m for detail.
+- Release for one undoable change. **Esc** during a stroke restores the road and camera. Click without dragging to jump to a bend. Scroll up over either elevation graph to zoom around the pointer, or select a distance in **View**. At **2 m** you can inspect a short bump. The vertical axis fits the visible road heights. Scroll down or choose **Full stage** to zoom out.
 - Choose **Sculpt** to hold the camera still. Pull the green line up or down to make a local crest or dip. **Brush width** sets the length of the gold band. Outside that band the road stays at its original height. Drag in empty space to move the camera.
 
 ## Draw slope or banking while moving
