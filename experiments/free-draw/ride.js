@@ -94,8 +94,12 @@ function drawRide() {
     scene={...route,curves:{...route.curves,elevation}};
   }
   const bank=grab && !grade?grab.pass.preview:route.curves.camber;
-  const view=driveView(drive,scene,travel.s,bank,!!grab,grade);
-  const p=view.at;
+  // Look down the last few metres of fresh road, with the pen at the end
+  // of the gold guide. The readouts and map track the pen itself.
+  const tracing=grab?.pen && grab.axis;
+  const eye=tracing?Math.max(0,travel.s-12):travel.s;
+  const view=driveView(drive,scene,eye,bank,!!grab,grade);
+  const p=tracing?Banking.sample(scene,travel.s):view.at;
   halfSpan=view.halfSpan;
   drawMini(p);
   const degrees=Math.atan(Math.abs(p.camber)/100)*180/Math.PI;
@@ -111,7 +115,8 @@ function drawRide() {
   $('rideUndo').disabled=!past.length || !!grab;
   $('rideRedo').disabled=!future.length || !!grab;
   $('speed').textContent=travel.velocity?Math.max(1,Math.round(Math.abs(travel.velocity)*3.6)):0;
-  $('direction').textContent=travel.velocity<0?'Reverse':travel.velocity>0?'Forward':
+  $('direction').textContent=tracing?'Drawing':
+    travel.velocity<0?'Reverse':travel.velocity>0?'Forward':
     travel.s===route.length?'Finish':travel.s===0?'Start':'Stopped';
   const help=grade?'Drag up to climb or down to descend · Hold as you travel':bankHelp;
   $('dragHelp').textContent=grab?'Release to finish this pass · Esc to cancel':message||help;
@@ -191,8 +196,9 @@ function finishGrab(cancel=false) {
   grab=null;action=null;
   const canvas=old.sideView?relief:drive;
   if (canvas.hasPointerCapture(old.id)) canvas.releasePointerCapture(old.id);
+  if (cancel && old.sideView) travel.s=old.camera;
   if (!cancel && old.sideView && old.lifting && !old.axis) travel.s=old.s;
-  if (!cancel && old.sideView && old.axis) {
+  if (!cancel && old.lifting && old.axis) {
     // Leave room for another pull if the edited point hit the graph edge.
     const y=old.axes.y(old.z+old.delta);
     if (y<20 || y>old.axes.h-34) chart=null;

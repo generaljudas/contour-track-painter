@@ -129,6 +129,62 @@ const FreeDraw = (() => {
     return [...before,...changed,...after];
   }
 
+  // Record absolute mouse heights on a distance grid. Interpolate skipped
+  // cells on fast drags and let the last pass win when the pen doubles back.
+  function drawElevation(route,span) {
+    const {length,curves:{elevation},doc}=route;
+    const count=Math.ceil(length/Math.max(2,span/240));
+    const step=length/count, samples=[];
+    let first=count,last=0,previous;
+    function add(station,metres) {
+      const x=Math.max(0,Math.min(count,station/step));
+      const i=Math.round(x), z=metres*1000/length;
+      if (previous && previous.x!==x) {
+        const a=Math.ceil(Math.min(x,previous.x)), b=Math.floor(Math.max(x,previous.x));
+        for (let k=a;k<=b;k++)
+          samples[k]=previous.z+(z-previous.z)*(k-previous.x)/(x-previous.x);
+      }
+      // Store a grid crossing once. Several events can fall in the same
+      // cell, especially on a full-stage view. Keep the live tip separate.
+      if (samples[i]===undefined || x===i) samples[i]=z;
+      first=Math.min(first,i);last=Math.max(last,i);
+      previous={x,z,i};
+    }
+    const value=i=>i===previous.i?previous.z:samples[i];
+    function smooth(i) {
+      // A symmetric filter softens hand jitter without shifting the ends.
+      const r=Math.min(i-first,last-i,2);
+      if (!r || i===previous.i) return value(i);
+      if (r===1) return (value(i-1)+2*value(i)+value(i+1))/4;
+      return (value(i-2)+4*value(i-1)+6*value(i)+4*value(i+1)+value(i+2))/16;
+    }
+    function finish() {
+      if (first>last) return doc.elevation;
+      // Ease back to the old road on both sides. A big vertical gap needs
+      // more room than a small correction. Keep untouched endpoints fixed.
+      const delta=i=>value(i)-elevation(i/count);
+      const blend=i=>Math.max(4,Math.ceil(Math.max(20,Math.abs(delta(i))*length*.003)/step));
+      const a=Math.max(0,first-blend(first)), b=Math.min(count,last+blend(last));
+      const keys=doc.elevation.filter(([t])=>t<a/count-1e-6);
+      const anchor=t=>[t,elevation(t),elevation.derivative(t)];
+      if (keys.length) keys[keys.length-1]=anchor(keys.at(-1)[0]);
+      for (let i=a;i<=b;i++) {
+        const t=i/count;
+        if (i>=first && i<=last) keys.push([t,smooth(i)]);
+        else if (i===a || i===b) keys.push(anchor(t));
+        else {
+          const edge=i<first?first:last;
+          const u=i<first?(i-a)/(first-a):(b-i)/(b-last);
+          keys.push([t,elevation(t)+delta(edge)*u*u*(3-2*u)]);
+        }
+      }
+      const after=doc.elevation.filter(([t])=>t>b/count+1e-6);
+      if (after.length) after[0]=anchor(after[0][0]);
+      return [...keys,...after];
+    }
+    return {add,finish};
+  }
+
   function plan(path) {
     const line=[], handles=[];
     let length=0, heading;
@@ -259,6 +315,6 @@ const FreeDraw = (() => {
     return p.z+Math.min(d,edge)*Math.sign(offset)*p.camber/100
       + Math.max(0,d-edge-.9)*slope/100;
   }
-  return {blank,example,fields,constant,profile,build,height,lift,setHeights,fullSlope};
+  return {blank,example,fields,constant,profile,build,height,lift,drawElevation,setHeights,fullSlope};
 })();
 if (typeof module!=='undefined') module.exports=FreeDraw;

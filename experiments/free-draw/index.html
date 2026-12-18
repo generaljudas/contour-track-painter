@@ -84,10 +84,13 @@
   </div>
   <section id="sideEditor" hidden aria-label="Side view">
     <div class="profileTools">
-      <strong>Elevation</strong>
-      <span id="profileHint">Drag the green line up or down. Click the graph to move the camera.</span>
+      <nav aria-label="Elevation tools">
+        <button id="drawLine" aria-pressed="true">Draw line</button>
+        <button id="sculpt" aria-pressed="false">Sculpt</button>
+      </nav>
+      <span id="profileHint">Draw left to right. The camera follows your line. Click to jump.</span>
       <div class="spacer"></div>
-      <label>Brush width
+      <label id="brushTools" hidden>Brush width
         <select id="brushWidth">
           <option value="30">30 m</option><option value="80" selected>80 m</option>
           <option value="160">160 m</option><option value="320">320 m</option>
@@ -96,11 +99,11 @@
       <label>View
         <select id="profileSpan">
           <option value="160">160 m</option><option value="500">500 m</option>
-          <option value="0">Full stage</option>
+          <option value="0" selected>Full stage</option>
         </select>
       </label>
     </div>
-    <canvas id="relief" aria-label="Editable side profile. Drag the road up or down to change its height." aria-describedby="profileHint"></canvas>
+    <canvas id="relief" aria-label="Editable elevation profile" aria-describedby="profileHint"></canvas>
   </section>
   <div id="transport">
     <button id="startRide">Start</button>

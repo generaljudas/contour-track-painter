@@ -22,13 +22,13 @@ On a road from 500 m to 400 m, a hill 12 m above the halfway baseline sits at 46
 
 Reshaping or extending the plan now keeps those heights. You can still change them with the profile and 3D tools. **Set full slope** replaces the hills with a steady grade from the starting height and keeps that grade when the length changes. **Reset layer** on Elevation returns the road to zero height. These are sketch heights. The terrain check uses heights relative to the start.
 
-## Shape a hill while looking down the road
+## Draw elevation while looking down the road
 
-Choose **Edit elevation · 2D + 3D** beside the grade controls. On the example, find the gold camera line at the hairpin. Pull the green line up a little about 16 m to the right of the camera. Watch the road rise in the view above. Pull down to make a dip.
+Choose **Edit elevation · 2D + 3D** beside the grade controls. **Draw line** opens with the full stage in view. Hold the mouse down anywhere on the graph and draw from left to right. Go up for a climb and down for a descent. The forward view follows just behind the pen so you can see the stretch you just drew. The gold dot, distance and height track your pen. The dashed line shows the previous profile.
 
-- The graph shows distance from the start across the bottom and height in metres on the left. Click to place the camera. Drag in empty space to travel along the profile.
-- Dragging the green line pauses travel and holds the camera at the same distance. The gold band shows the affected stretch. The dashed line shows the old height. Release to keep the change, or press **Esc** to cancel.
-- Choose **Brush width** for a short bump or a broad hill. The change fades to zero at either edge and the rest of the stage stays at its original height. **View** zooms out to 500 m or the full stage. Use 160 m for fine adjustments.
+- Draw back over a section to correct it. Fast strokes fill in the gaps. The editor softens small mouse movements and blends the two ends into the surrounding road. Drawing over the start or finish changes that height. Use **Set heights** afterwards to fit the hills to exact endpoints.
+- Release for one undoable change. **Esc** during a stroke restores the road and camera. Click without dragging to jump to a bend. Use **View** to zoom in to 500 m or 160 m for detail.
+- Choose **Sculpt** to hold the camera still. Pull the green line up or down to make a local crest or dip. **Brush width** sets the length of the gold band. Outside that band the road stays at its original height. Drag in empty space to move the camera.
 
 ## Draw slope or banking while moving
 

@@ -4,7 +4,19 @@
 // a drag, even when the new crest becomes the highest point in view.
 const relief=$('relief');
 const profileHint=$('profileHint').textContent;
-let chart, hover;
+let chart, hover, drawing=true;
+function selectProfileTool(draw) {
+  if (grab) return;
+  drawing=draw;
+  hover=null;
+  $('drawLine').setAttribute('aria-pressed',String(draw));
+  $('sculpt').setAttribute('aria-pressed',String(!draw));
+  $('brushTools').hidden=draw;
+  relief.style.cursor=draw?'crosshair':'ew-resize';
+  drawRide();
+}
+$('drawLine').onclick=()=>selectProfileTool(true);
+$('sculpt').onclick=()=>selectProfileTool(false);
 function profileAxes(scene,p,w,h) {
   const span=Math.min(Number($('profileSpan').value)||scene.length,scene.length);
   const start=clamp(p.s-span*.4,0,scene.length-span);
@@ -36,7 +48,9 @@ function drawRelief(scene,p) {
   const z=s=>scene.curves.elevation(s/scene.length)*scene.length/1000;
   const brush=drag?.lifting?drag.s:hover;
   const hint=$('profileHint');
-  hint.textContent=message||profileHint;
+  hint.textContent=message||(drawing?profileHint:'Drag the green line up or down. Click to move the camera.');
+  if (drag?.pen && drag.axis)
+    hint.textContent=Math.round(p.s)+' m along  ·  '+p.z.toFixed(1)+' m elevation  ·  Esc to cancel';
   if (drag?.lifting) hint.textContent='Release to keep this change. Esc cancels it.';
   else if (grab && !drag) hint.textContent='Drawing the grade in 3D. Release to finish or press Esc to cancel.';
   ctx.fillStyle='#526c5e';
@@ -72,7 +86,7 @@ function drawRelief(scene,p) {
   }
   const line=curve(scene.curves.elevation);
   stroke(ctx,[[x(start),floor],...line,[x(end),floor]],'#50957430',1,true);
-  if (drag?.lifting) {
+  if (drag?.lifting || drag?.pen && drag.axis) {
     ctx.setLineDash([6,5]);
     stroke(ctx,curve(route.curves.elevation),'#77644f',1.8);
     ctx.setLineDash([]);
@@ -83,7 +97,7 @@ function drawRelief(scene,p) {
   dot(ctx,x(p.s),clamp(y(p.z),9,floor),7,'#ffc340');
   ctx.fillStyle='#874c0a';
   const camX=x(p.s);
-  ctx.fillText('Camera',camX>w-100?camX-29:camX+29,y(p.z)<38?floor-7:16);
+  if (!drag?.pen) ctx.fillText('Camera',camX>w-100?camX-29:camX+29,y(p.z)<38?floor-7:16);
   if (brush==null) return;
   const pointY=clamp(y(z(brush)),9,floor);
   dot(ctx,x(brush),pointY,7,'#fff8d5');
@@ -102,20 +116,41 @@ function pickProfile(e) {
 }
 relief.onpointerdown=e=>{
   if (!chart || grab || action || e.button!==0 || !route.length) return;
+  if (pendingHeights()) {
+    heights.requestSubmit();
+    return;
+  }
   const {s,z,near}=pickProfile(e);
   stopRide();
   message='';hover=null;
-  // Keep the chosen viewpoint when sculpting the road ahead.
-  if (!near) travel.s=s;
-  grab={sideView:true,lifting:near,axis:false,id:e.pointerId,s,z,delta:0,
-    y:e.offsetY,keys:doc.elevation,axes:chart,radius:brushRadius()};
+  grab={sideView:true,lifting:!drawing && near,axis:false,id:e.pointerId,s,z,delta:0,
+    x:e.offsetX,y:e.offsetY,keys:doc.elevation,axes:chart,radius:brushRadius(),camera:travel.s};
+  if (!grab.lifting) travel.s=s;
+  if (drawing) {
+    grab.pen=FreeDraw.drawElevation(route,chart.span);
+    grab.pen.add(s,penHeight(chart,e.offsetY));
+  }
   action={type:'ride'};
   relief.setPointerCapture(e.pointerId);
   drawRide();
 };
+function penHeight(axes,y) {
+  const limit=doc.heightLength?10000:5*route.length;
+  return clamp(axes.z(clamp(y,14,axes.h-28)),-limit,limit);
+}
+function traceProfile(e) {
+  const {axes,pen}=grab;
+  travel.s=axes.station(e.offsetX);
+  // A click places the camera. Start painting only on a deliberate stroke.
+  if (!grab.axis && Math.hypot(e.offsetX-grab.x,e.offsetY-grab.y)<3) return;
+  grab.axis=true;
+  pen.add(travel.s,penHeight(axes,e.offsetY));
+  grab.keys=pen.finish();
+}
 relief.onpointermove=e=>{
   if (!chart || !route.length || $('sideEditor').hidden) return;
   if (!grab) {
+    if (drawing) return;
     const {s,near}=pickProfile(e);
     hover=near?s:null;
     relief.style.cursor=near?'ns-resize':'ew-resize';
@@ -124,7 +159,8 @@ relief.onpointermove=e=>{
   }
   if (!grab.sideView || e.pointerId!==grab.id) return;
   const {axes,s,z,radius}=grab;
-  if (grab.lifting) {
+  if (grab.pen) traceProfile(e);
+  else if (grab.lifting) {
     const dy=e.offsetY-grab.y;
     if (Math.abs(dy)>=2) grab.axis=true;
     const position=clamp(axes.y(z)+dy,9,axes.h-28);
@@ -137,7 +173,11 @@ relief.onpointerleave=()=>{
   hover=null;
   if (!grab && route.length && !$('sideEditor').hidden) drawRelief(route,Banking.sample(route,travel.s));
 };
-relief.onpointerup=e=>{if (grab?.sideView && grab.id===e.pointerId) finishGrab();};
+relief.onpointerup=e=>{
+  if (!grab?.sideView || grab.id!==e.pointerId) return;
+  if (grab.pen) traceProfile(e);
+  finishGrab();
+};
 relief.onpointercancel=e=>{if (grab?.sideView && grab.id===e.pointerId) finishGrab(true);};
 relief.onlostpointercapture=relief.onpointercancel;
 $('profileSpan').onchange=()=>{chart=null;hover=null;drawRide();};

@@ -321,3 +321,53 @@ test('a brush edge just inside an endpoint retains a valid full profile',()=>{
     near(bank.sample(g.build({...doc,elevation}),s).z,2);
   }
 });
+
+test('a freehand descent fills fast strokes and previews the saved line in metres',()=>{
+  const doc=g.setHeights(sketch([[0,0],[480,0]]),480,950,900);
+  const route=g.build(doc), before=JSON.stringify(doc);
+  const pen=g.drawElevation(route,480);
+  assert.equal(pen.finish(),doc.elevation);
+  pen.add(0,956);
+  pen.add(200,936);
+  const preview=g.profile(pen.finish());
+  near(preview(200/480)*.48,936);
+  near(preview(1)*.48,900);
+  pen.add(480,908);
+  const saved=JSON.stringify({...doc,elevation:pen.finish()});
+  const result=g.build(JSON.parse(saved));
+  for (const p of result.line) {
+    near(p.z,956-p.s*.1);
+    near(p.grade,-10);
+  }
+  assert.equal(JSON.stringify(doc),before);
+});
+
+test('the camera can sample a live crest, dip and correction with untouched ends',()=>{
+  const doc={...sketch([[0,0],[1000,0]]),camber:g.constant(-90)};
+  const original=g.build(doc), pen=g.drawElevation(original,160);
+  for (const [s,z] of [[402,0],[450,6],[500,-5],[550,0],[500,-2]]) {
+    pen.add(s,z);
+    const scene={...original,curves:{...original.curves,elevation:g.profile(pen.finish())}};
+    near(bank.sample(scene,s).z,z);
+  }
+  const edited=g.build({...doc,elevation:pen.finish()});
+  assert.ok(bank.sample(edited,450).z>5.5);
+  near(bank.sample(edited,500).z,-2);
+  for (const s of [0,380,572,1000]) near(bank.sample(edited,s).z,0);
+  near(bank.sample(edited,500).camber,-90);
+  const tilted=g.build(g.setHeights(edited.doc,1000,250,200));
+  near(bank.sample(tilted,500).z,223);
+});
+
+test('long freehand strokes tolerate uneven mouse samples and both edge directions',()=>{
+  const doc=sketch([[0,0],[29000,0]]), route=g.build(doc);
+  const pen=g.drawElevation(route,route.length);
+  for (let s=29000;s>0;s-=3.7) pen.add(s,100*Math.sin(s/1300));
+  pen.add(0,0);
+  const elevation=pen.finish();
+  assert.ok(elevation.length<500);
+  const result=g.build({...doc,elevation});
+  near(result.line[0].z,0);
+  near(result.line.at(-1).z,100*Math.sin(29000/1300));
+  assert.ok(result.peak<8);
+});

@@ -24,7 +24,7 @@ header button {background:transparent; border-color:#668679}
 #save {background:#ffc340; color:#15251b; border-color:#ffc340}
 #save:hover {background:#ffcf68}
 button[aria-pressed=true], #apply {background:var(--green); color:white}
-#apply:hover, button[aria-pressed=true]:hover {background:#265946}
+#apply:hover, button[aria-pressed=true]:hover {background:#265946; color:white}
 main {flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 310px; grid-template-rows:1fr clamp(236px,32vh,365px)}
 section, aside {display:flex; flex-direction:column; min-height:0; min-width:0}
 aside {border-left:1px solid var(--line); overflow:auto}
@@ -96,7 +96,8 @@ footer {background:#e8ebdf; border-top:1px solid var(--line); padding:6px 16px; 
 #mini {right:18px; top:16px; width:min(23%,220px); height:106px}
 #sideEditor {height:clamp(202px,31vh,340px); flex:none; border-top:1px solid #b6b69c}
 .profileTools {display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:9px 17px 4px}
-.profileTools strong {margin:0}
+.profileTools nav {gap:3px}
+.profileTools button {padding:5px 10px}
 .profileTools label {white-space:nowrap; font-weight:600}
 .profileTools select {padding:4px 6px; margin-left:4px; font:inherit; color:inherit;
   background:#fffef9; border:1px solid #bfcbbd; border-radius:5px; cursor:pointer}
@@ -116,11 +117,13 @@ footer {background:#e8ebdf; border-top:1px solid var(--line); padding:6px 16px; 
 #keys {justify-content:center; gap:24px; flex-wrap:wrap; font-size:13px}
 kbd {display:inline-block; font:600 13px Consolas,monospace; padding:3px 7px;
   background:#fff; border:1px solid var(--line); border-bottom-width:3px; border-radius:5px}
+@media(max-width:960px) {
+  #profileHint {order:5; width:100%; font-size:12px}
+  .profileTools {gap:6px; padding:6px 10px}
+}
 @media(max-width:790px) {
   #keys, #transport {gap:8px; padding:7px}
   #mini {height:75px}
-  .profileTools {gap:6px; padding:6px 10px}
-  #profileHint {order:5; width:100%; font-size:12px}
   #sideEditor {height:240px}
   #ride:has(#sideEditor:not([hidden])) .viewport {min-height:200px}
   #ride:has(#sideEditor:not([hidden])) #mini {width:110px; height:58px}
