@@ -266,3 +266,11 @@ body:not(.at-start) :is(#startScreen,#startImport),
 #assetBrowser .card .art{height:95px}
 #assetBrowser .card strong{font-size:12px;padding:8px}
 #assetBrowser .library-foot{display:none}
+
+#pacePanel summary{cursor:pointer;font-weight:650}
+#pacePanel[open] summary{margin-bottom:10px}
+#paceControls label{display:block;margin:9px 0 4px;font-size:12px}
+#paceControls select{width:100%;min-width:0}
+.pace-navigation,.pace-timing{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px;align-items:center}
+.pace-timing{margin:9px 0;text-align:center;font-size:12px}
+#paceReset{width:100%}

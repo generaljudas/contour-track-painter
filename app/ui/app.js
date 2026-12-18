@@ -14,6 +14,7 @@ import {startNotice,startScreen} from "./start.js";
 import {draftUpdateBody} from "./draft_save.js";
 import {singlePlacement} from "./placement.js";
 import {fenceBounds,fenceLength,fencePlacement} from "./fence_spacing.js";
+import {PaceNotesUI} from "./pace_notes.js";
 import {LayersUI} from "./layers_ui.js";
 import {FirstTrackGuide, installToolTips} from "./guide.js";
 let workUI,lastEditTool="paint";
@@ -29,6 +30,17 @@ const layersUI=new LayersUI({
  select:asset=>{if(loading)return;if(gesture)finish(null,false);pick(asset);tool(lastEditTool);},
  remove:removeLayerPlacements,
  note,
+});
+const paceNotes = new PaceNotesUI({
+ current:()=>({doc,stage,loading,station:view.station}),
+ preview:stage=>rpc('pacenotes.preview',{stage}),
+ jump,
+ change(edits){
+  const before=snapshot();
+  if(edits.length)doc.pace_note_edits=edits;
+  else delete doc.pace_note_edits;
+  record(before);
+ }
 });
 async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:body instanceof Blob?body:JSON.stringify(body)});if(!r.ok){let t=await r.text();try{t=JSON.parse(t).error}catch{}throw Error(t)}return r}
 const json=async(u,d)=>(await api(u,d)).json();
@@ -348,10 +360,10 @@ const syncDressingPreview=dressingPreview(
  project=>rpc('dressing.preview',{stage:project.stage,project},draftUpdateBody),
  layout=>{ctx.dressing=layout;redraw()}
 );
-function refresh(){if(selected&&!doc.added.includes(selected)){selectObject(null);hint()}ctx.buildIssue=null;ctx.doc=doc;ctx.removed=new Set(doc.removed);$("changes").textContent=doc.added.length+" painted  ·  "+doc.removed.length+" removed";$("undo").disabled=!history.length;$("redo").disabled=!future.length;layersUI.refresh();syncDressingPreview();redraw()}
+function refresh(){if(selected&&!doc.added.includes(selected)){selectObject(null);hint()}ctx.buildIssue=null;ctx.doc=doc;ctx.removed=new Set(doc.removed);$("changes").textContent=doc.added.length+" painted  ·  "+doc.removed.length+" removed";$("undo").disabled=!history.length;$("redo").disabled=!future.length;layersUI.refresh();paceNotes.sync();syncDressingPreview();redraw()}
 function clone(x){return JSON.parse(JSON.stringify(x))}
 function snapshot(replacing=false){
- const saved={stage_dressing:doc.stage_dressing,loading_photo:doc.loading_photo,added:replacing?doc.added:[...doc.added],removed:[...doc.removed],far_away:doc.far_away?{...doc.far_away}:null,road_texture_width_m:doc.road_texture_width_m??null};
+ const saved={pace_note_edits:doc.pace_note_edits,stage_dressing:doc.stage_dressing,loading_photo:doc.loading_photo,added:replacing?doc.added:[...doc.added],removed:[...doc.removed],far_away:doc.far_away?{...doc.far_away}:null,road_texture_width_m:doc.road_texture_width_m??null};
  // UI state follows undo but must never enter the saved painting.
  Object.defineProperty(saved,'selection',{value:{ids:new Set([...selection].map(p=>p.id)),pose:groupPose}});
  return saved;
@@ -481,6 +493,7 @@ function changeFar(){
 for(const id of ['farPreset','farSide','farDistance','farSize','farStation','farHeight'])$(id).onchange=changeFar;
 Object.assign($('farDistance'),{value:600});Object.assign($('farSize'),{value:25});Object.assign($('farStation'),{value:50});Object.assign($('farHeight'),{value:0});
 function hist(undo){const a=undo?history:future,b=undo?future:history;if(!a.length||gesture)return;b.push(snapshot());const saved=a.pop();Object.assign(doc,saved);
+ if(!saved.pace_note_edits)delete doc.pace_note_edits;
  if(live){
   copies=copyPose=null;
   selection=new Set(doc.added.filter(p=>saved.selection?.ids.has(p.id)));
@@ -858,7 +871,7 @@ canvas.onwheel=e=>{
  if(view.mode==="driver"){jump(Math.max(0,Math.min(stage.length,view.station+Math.sign(e.deltaY)*8)));return}
  zoom(Math.exp(-Math.sign(e.deltaY)*.16),coords(e));
 };
-$("plus").onclick=()=>zoom(1.3);$("minus").onclick=()=>zoom(1/1.3);$("fit").onclick=()=>{mode("plan");view.fit();redraw()};$("station").oninput=e=>jump(+e.target.value);$("undo").onclick=()=>hist(true);$("redo").onclick=()=>hist(false);
+$("plus").onclick=()=>zoom(1.3);$("minus").onclick=()=>zoom(1/1.3);$("fit").onclick=()=>{mode("plan");view.fit();redraw()};$("station").oninput=e=>{jump(+e.target.value);paceNotes.nearest()};$("undo").onclick=()=>hist(true);$("redo").onclick=()=>hist(false);
 $("routeStart").onclick=()=>{if(stage)jump(0)};$("routeFinish").onclick=()=>{if(stage)jump(stage.length)};
 $("stage").onchange=e=>load(e.target.value).catch(()=>{});$("planMode").onclick=()=>mode("plan");$("driverMode").onclick=()=>mode("driver");
 for(let [id,key] of [["showPlants","base"],["showEdits","edits"],["showContour","contour"]])$(id).onchange=e=>{ctx[key]=e.target.checked;if(!ctx.edits)selectObject(null);hint();redraw()};

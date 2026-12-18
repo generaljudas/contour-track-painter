@@ -41,6 +41,35 @@ class PaceNoteTests(unittest.TestCase):
         self.assertIs(expected[-1], self.notes[-1])
         self.assertEqual(self.notes[0].tokens, ['Into', 'Right5'])
 
+    def test_retime_and_regrade_preserve_native_identity_and_modifiers(self):
+        self.notes[1].tokens = ['Into', 'Left6', 'VeryLong']
+        self.notes[0].length = self.notes[1].distance - self.notes[0].distance
+        edit = dict(station_m=148, expected=self.notes[1].tokens, cue='RightHP', offset_m=-5)
+        overrides, result = apply(self.notes, [edit], 100, 300)
+        self.assertEqual((result[1].distance, result[1].tokens), (143, ['Into', 'RightHP', 'VeryLong']))
+        self.assertAlmostEqual(result[0].length, 143 - self.notes[0].distance)
+        self.assertIs(result[2], self.notes[2])
+        empty = SimpleNamespace(d=_hdr(1) + struct.pack('<iii', 0, 0, 0), names=[])
+        empty.exports = [SimpleNamespace(data_offset=0, serial_size=len(empty.d))]
+        payload, names = pacenote_payload(empty, self.notes, overrides=overrides)
+        rows = read_pacenote_table(SimpleNamespace(d=payload, names=names, exports=[
+            SimpleNamespace(data_offset=0, serial_size=len(payload))]))
+        self.assertEqual((rows[1].row, rows[1].distance, rows[1].tokens),
+                         ('R0001', 143, result[1].tokens))
+        self.assertEqual((rows[2].flag, rows[2].line_id), (1, 'ExitCue'))
+
+    def test_keep_adjacent_timing_edits_independently_reversible(self):
+        edit = dict(station_m=148, expected=['Left6'], cue='Left6', offset_m=22)
+        after = dict(station_m=193.5, expected=['Into', 'Right2'], cue='Right2', offset_m=-22)
+        for edits in ([edit, after], [edit], [after]):
+            _, notes = apply(self.notes, edits, 100, 300)
+            self.assertLessEqual(notes[1].distance + notes[1].length, notes[2].distance)
+        for offset in (-14, 23, 1.5, True):
+            with self.assertRaises(ValueError):
+                apply(self.notes, [dict(edit, offset_m=offset)], 100, 300)
+        with self.assertRaises(ValueError):
+            apply(self.notes, [dict(edit, cue=None)], 100, 300)
+
     def test_rejects_a_shifted_or_different_baseline_cue(self):
         for changes in ({'station_m': 121.25}, {'expected': ['Right4']}):
             with self.assertRaisesRegex(ValueError, 'no longer matches'):

@@ -81,7 +81,9 @@ Call `dressing.preview` with the complete `project` object and dressing enabled.
 
 Call `loading_photo.import` with a local `path` to a PNG, JPEG or WebP. Save the response as the LiDAR project's `loading_photo` field using `draft.create` or `draft.replace`. That field carries the filename and a base64 PNG of the fitted 1920×1080 photo. Set it to `null` to clear the installed photo on the next build and install. Omission leaves an earlier standalone overlay available. The install plan reports any photo action under `loading_photo`.
 
-An editable full LiDAR draft can carry `pace_note_edits`. Each edit supplies `station_m` from the generated pace-note table, its `expected` list of original turn tokens, and a `cue` of `KinksStartingLeft`, `KinksStartingRight` or `null` to remove the matched call. Use the table's survey station, which includes the approach, and retain the stored precision. Save the list on the project with `draft.create` or `draft.replace`. Contour checks the original calls before applying edits. Deleting the field restores automatic calls on a full rebuild. The desktop preserves this field when saving.
+Call `pacenotes.preview` with the stage ID for the generated timed calls. Each entry has its exact survey `station_m`, original `expected` tokens and inclusive `limits` for a whole-metre timing offset. Subtract the response's `start_m` to display distance from the timing line.
+
+An editable full LiDAR draft can carry up to 256 `pace_note_edits`. Copy the original station and tokens for each edit and set `cue` to a numbered left/right turn (1–6), hairpin (`LeftHP` or `RightHP`), `Crest`, `KinksStartingLeft`, `KinksStartingRight` or `null` to skip it. For a spoken call, optional `offset_m` moves it earlier (negative) or later (positive). A turn-to-turn change preserves the original connection and length tokens. Save with `draft.create` or `draft.replace`. Removing one edit restores that generated call. Omit the field when the last edit is removed. The cook verifies the original cue before applying each edit.
 
 ## Generate Greece Style Fill
 

@@ -350,6 +350,25 @@ def verify_world(c,paths,game,road,visual_index,sections,palette,old_count,seque
                 baked_sha256=hashlib.sha256(bp.d).hexdigest())
 
 
+def generated_notes(road, timings, tpk):
+    line=np.asarray(road['centre'])
+    note_report=None
+    if road.get('contour_long_start') and 'event_timing_start_m' not in road:
+        from lidar_notes import long_notes
+        notes, note_report = long_notes(line, road['station'], timings[-1], read_pacenote_table(tpk),
+                                        start=timings[0])
+    elif 'finish_runout_m' in road:
+        from lidar_notes import long_notes
+        notes,note_report=long_notes(line,road['station'],timings[-1],read_pacenote_table(tpk))
+        if road.get('contour_ridge'):
+            from ridge_route import group_calls
+            notes, note_report = group_calls(notes, note_report, line, road['station'], timings[0],
+                                             road['contour_ridge'] == 'reverse')
+    else:
+        notes=[W.NoteOut(float(n.s),30,n.text.split()) for n in generate(line)]
+    return notes, note_report
+
+
 def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_sequence_cells=False,
                 stock_layer_eligibility=False,pace_note_edits=None):
     """Write world files to an isolated build directory. The caller owns shared menu integration."""
@@ -371,21 +390,7 @@ def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_
     cell,walls=reset_walls(cell,road)
     baked,old_count,collision_changes=baked_world(game,road)
     tpk=Package(game.read(NOTES))
-    line=np.asarray(road['centre'])
-    note_report=None
-    if start_approach and 'event_timing_start_m' not in road:
-        from lidar_notes import long_notes
-        notes, note_report = long_notes(line, road['station'], timings[-1], read_pacenote_table(tpk),
-                                        start=timings[0])
-    elif 'finish_runout_m' in road:
-        from lidar_notes import long_notes
-        notes,note_report=long_notes(line,road['station'],timings[-1],read_pacenote_table(tpk))
-        if road.get('contour_ridge'):
-            from ridge_route import group_calls
-            notes, note_report = group_calls(notes, note_report, line, road['station'], timings[0],
-                                             road['contour_ridge'] == 'reverse')
-    else:
-        notes=[W.NoteOut(float(n.s),30,n.text.split()) for n in generate(line)]
+    notes, note_report = generated_notes(road, timings, tpk)
     overrides, expected_notes = {}, notes
     if pace_note_edits is not None:
         from pace_note_edits import apply
