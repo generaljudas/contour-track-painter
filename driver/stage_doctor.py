@@ -16,7 +16,8 @@ HELP = {
     'LAUNCHER-INDEX': 'Setup could not read a mod’s package index. Leave your files in place and send this report.',
     'LAUNCHER-PAK': 'Setup found a standalone PAK without a readable game index. Keep it in place and send this report.',
     'LAUNCHER-PAK-TABLE': 'A standalone PAK contains a stage menu ACR Launcher cannot combine. Keep it in place and send this report.',
-    'LAUNCHER-MERGE-NAME': 'The merged tables folder contains a package with an unexpected name. Leave it in place and send this report.',
+    'LAUNCHER-MERGE-MIXED': 'An unfamiliar package in the launcher’s combined menu contains non-table assets. Leave it in place and send this report.',
+    'LAUNCHER-MERGE-MULTIPLE': 'Setup found multiple packages in the combined menu folder. Leave them in place and send this report.',
     'LAUNCHER-INCOMPLETE': 'Setup found an incomplete or unsupported mod package. Leave it in place and send this report.',
     'LAUNCHER-MERGE': 'Setup found a map in the launcher’s combined menu. Leave it in place and send this report.',
     'LAUNCHER-MERGE-EMPTY': 'The launcher package has no recognized tables. Leave it in place and send this report.',
@@ -288,8 +289,8 @@ class Report:
                 elif self.step == 'installation lock':
                     code = 'BUSY'
             failure = origin(error)
-            issues.pop(code, None)
-            issues = {code: '', **issues}
+            evidence = issues.pop(code, '')
+            issues = {code: evidence, **issues}
         lines = ['Stage Doctor / 1', 'Step — '+(step or self.step)+' / '+self.phase+
                  (' / '+self.action if self.action != 'open' else '')]
         if failure and failure != 'Issue':
