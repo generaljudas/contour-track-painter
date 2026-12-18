@@ -17,6 +17,7 @@ import maintenance
 import package_trial
 import recipe
 import worker
+import stage_doctor
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'app'))
 import stage_management as management
 
@@ -185,6 +186,16 @@ class CrowdTests(unittest.TestCase):
 
 
 class DriverTests(unittest.TestCase):
+    def test_doctor_every_code_has_support_guidance(self):
+        guide = Path(__file__).with_name('STAGE-DOCTOR.md').read_text(encoding='utf8')
+        host = {'HOST-'+step for step in ('EXTRACT', 'KIT', 'RECIPE', 'MAINTENANCE',
+                                          'UNPACK', 'WORKER', 'REPLY', 'LAUNCH')}
+        for code in set(stage_doctor.HELP) | host:
+            with self.subTest(code=code):
+                self.assertIn('`'+code+'`', guide)
+                if code in stage_doctor.HELP:
+                    self.assertTrue(stage_doctor.HELP[code].strip())
+
     def setUp(self):
         self.driver = worker.Driver.__new__(worker.Driver)
         self.tmp = tempfile.TemporaryDirectory()
@@ -244,6 +255,133 @@ class DriverTests(unittest.TestCase):
                    destination=str(d.mods), physical_destination=str(d.mods))
         d.sm.registry.return_value = dict(stages={d.stage:row})
         return row
+
+    def doctor_fixture(self):
+        d = self.driver
+        row = self.registration()
+        d.sm.MENU_FILE = management.MENU_FILE
+        d.kit = d.home/'kit'
+        d.kit.mkdir()
+        (d.kit/'stage.recipe').write_bytes(b'fixture')
+        d.record['bytes'] = 1024
+        return d, row
+
+    def test_doctor_reports_both_conflicts_in_one_read_only_pass(self):
+        d, row = self.doctor_fixture()
+        row['title'] = 'PRIVATE_PROJECT'
+        row['files'] = {}
+        folder = d.mods/'AcrLauncher Merged Tables'
+        folder.mkdir()
+        for ext in ('utoc', 'ucas', 'pak'):
+            (folder/('PRIVATE_MOD.'+ext)).write_bytes(b'PRIVATE_DATA')
+        before = {p: p.read_bytes() for p in d.home.rglob('*') if p.is_file()}
+        report = stage_doctor.Report()
+        report.profile(d.sm, d.base)
+        report.scan(d)
+        with self.assertRaises(worker.OwnershipError) as caught:
+            d.status()
+        result = report.result(caught.exception)
+        self.assertEqual(result['issues'], 2)
+        self.assertEqual(result['code'], 'LIST-EMPTY')
+        self.assertEqual(result['labels'], ['LIST-EMPTY-OPEN', 'TABLES-PACKAGES-OPEN'])
+        for item in ('LIST-EMPTY-OPEN', 'TABLES-PACKAGES-OPEN', '1 PAK, 1 UTOC, 1 UCAS',
+                     'default editor', 'Space for install'):
+            self.assertIn(item, result['report'])
+        for private in (str(d.home), 'PRIVATE', row['source'], row['owner']):
+            self.assertNotIn(private, json.dumps(result))
+            self.assertNotIn(private, result['report'])
+        self.assertEqual(before, {p: p.read_bytes() for p in d.home.rglob('*') if p.is_file()})
+        d.install.apply.assert_not_called()
+        d.sm.atomic.assert_not_called()
+        d.apps.reg.CreateKeyEx.assert_not_called()
+
+    def test_doctor_root_causes_do_not_collapse_to_workspace(self):
+        d = self.driver
+        for patch_row, code in [(dict(build='earlier'), 'OLD-BUILD'), (dict(level='wrong'), 'WORLD'),
+                                (dict(owner='elsewhere'), 'OWNER-PATH'), (dict(owner=None), 'OWNER-PATH'),
+                                (dict(files=None), 'LIST-INVALID'), (dict(files={'other':{}}), 'FILE-SET')]:
+            self.registration().update(patch_row)
+            with self.assertRaises(worker.OwnershipError) as caught:
+                d.current()
+            self.assertEqual(stage_doctor.error_code(caught.exception), code)
+
+    def test_doctor_space_running_game_and_changed_windows_entry(self):
+        d, _ = self.doctor_fixture()
+        d.sm.registry.return_value = dict(stages={})
+        d.apps.existing.return_value = 'PRIVATE_COMMAND'
+        d.sm.game_closed.side_effect = RuntimeError('Close ACR before changing installed mod files')
+        report = stage_doctor.Report()
+        with patch('stage_doctor.shutil.disk_usage', return_value=SimpleNamespace(total=10**10, free=1)):
+            report.scan(d)
+        result = report.result()
+        self.assertEqual(set(report.findings), {'RUNNING', 'WINDOWS-ENTRY', 'SPACE'})
+        self.assertNotIn('PRIVATE_COMMAND', result['report'])
+        self.assertIn('workspace + maintenance + game', result['report'])
+        self.assertIn('free another', result['report'])
+
+    def test_doctor_partial_scan_and_recovery_have_priority_over_normal_actions(self):
+        d, _ = self.doctor_fixture()
+        d.journal.write_text(json.dumps(dict(new=dict(stage=d.stage, title='PRIVATE_TITLE'))))
+        d.sm.registry.side_effect = ValueError('PRIVATE_PROFILE')
+        d.sm.pending.return_value = ['PRIVATE_OPERATION']
+        (d.mods/'PRIVATE_MOD.utoc').write_bytes(b'')
+        report = stage_doctor.Report()
+        report.profile(d.sm, d.base)
+        report.scan(d)
+        self.assertEqual(d.status(), ['recover'])
+        result = report.result()['report']
+        for item in ('RECORD-OPEN','REMOVAL-OPEN','MOD-PACKAGE-OPEN','pending for panuco-forward','deferred'):
+            self.assertIn(item, result)
+        self.assertNotIn('PRIVATE', result)
+
+    def test_unknown_report_is_repeatable_and_never_copies_arbitrary_text(self):
+        report = stage_doctor.Report()
+        report.phase, report.action = 'APPLY', 'update'
+        report.step = 'game files'
+        a = report.result(RuntimeError(r'C:\Users\PRIVATE\file'), journal=True)
+        b = report.result(RuntimeError('PRIVATE_OTHER'), journal=True)
+        self.assertEqual(a,b)
+        self.assertRegex(a['code'], r'^UNKNOWN-[A-F0-9]{8}$')
+        self.assertIn('pending', a['report'])
+        self.assertNotIn('PRIVATE', json.dumps(a))
+        report.step = 'Windows registration (rolled back)'
+        self.assertEqual(report.result(RuntimeError('message'))['code'], 'REGISTER')
+        report.step = 'rollback after Windows registration'
+        self.assertEqual(report.result(RuntimeError('message'))['code'], 'RECOVERY')
+
+    def test_doctor_child_log_and_private_fields_stay_local(self):
+        error = stage_doctor.BuildFailure('doctor-site new_stage_cook.py 123')
+        self.assertIn('new_stage_cook.py line 123',stage_doctor.origin(error))
+        for tail in ('PRIVATE', 'doctor-site PRIVATE.py 123', 'doctor-site recipe.py 2\nPRIVATE'):
+            error = stage_doctor.BuildFailure(tail)
+            self.assertNotIn('PRIVATE', json.dumps(stage_doctor.Report().result(error)))
+
+    def test_doctor_game_detection_and_error_protocol(self):
+        for choices, why in [([], 'STEAM-NONE'), (['.','..'], 'STEAM-MULTIPLE'),
+                             (['.'], 'STEAM-BUILD')]:
+            bootstrap = SimpleNamespace(discover=lambda: choices, game_info=Mock(
+                side_effect=ValueError('This preview supports ACR. Found 12345.')))
+            report = stage_doctor.Report()
+            with patch.dict(sys.modules, bootstrap=bootstrap), self.assertRaises(stage_doctor.Issue) as error:
+                worker.game_root(report)
+            self.assertEqual(error.exception.code, why)
+            if why == 'STEAM-BUILD':
+                self.assertIn('ACR build — 12345', report.facts)
+        with patch.object(worker, 'session', side_effect=PermissionError('PRIVATE')), \
+                patch('sys.stdout', new_callable=io.StringIO) as stream:
+            self.assertEqual(worker.main(), 1)
+        response = json.loads(stream.getvalue())
+        self.assertEqual(response['doctor']['code'], 'ACCESS')
+        self.assertNotIn('PRIVATE', stream.getvalue())
+
+    def test_diagnostic_phase_does_not_relabel_opening_findings(self):
+        report = stage_doctor.Report()
+        report.issue('SPACE')
+        report.phase, report.action = 'REVIEW', 'repair'
+        result = report.result(stage_doctor.Issue('CHANGED'))
+        self.assertIn('CHANGED-REVIEW', result['report'])
+        self.assertIn('SPACE-OPEN', result['report'])
+        self.assertEqual(result['issues'], 2)
 
     def test_clean_first_install_and_independent_stage_records(self):
         d = self.driver
@@ -336,7 +474,7 @@ class DriverTests(unittest.TestCase):
         row = self.registration()
         file = d.mods/next(iter(row['files']))
         file.write_bytes(b'edited stage')
-        with self.assertRaisesRegex(worker.OwnershipError, 'original tool'):
+        with self.assertRaisesRegex(worker.OwnershipError, 'Another Contour workspace'):
             d.status()
         self.assertEqual(file.read_bytes(), b'edited stage')
         file.unlink()
@@ -384,7 +522,7 @@ class DriverTests(unittest.TestCase):
         d = self.driver
         for code, patch_row in [('RECORD',dict(state='incomplete')), ('GAME',dict(destination='elsewhere')),
                                 ('RECORD',dict(physical_destination=42)), ('RECORD',dict(stage='different')),
-                                ('SOURCE',dict(source=str(d.home/'private'))),('WORKSPACE',dict(files={}))]:
+                                ('SOURCE',dict(source=str(d.home/'private'))),('LIST-EMPTY',dict(files={}))]:
             self.registration().update(patch_row)
             with self.assertRaises(worker.OwnershipError) as error:
                 d.status()
@@ -436,9 +574,9 @@ class DriverTests(unittest.TestCase):
         apps.reg.DeleteKey.assert_not_called()
 
     def test_space_combines_cache_and_game(self):
-        with patch('worker.shutil.disk_usage', return_value=SimpleNamespace(
+        with patch('stage_doctor.shutil.disk_usage', return_value=SimpleNamespace(
                 total=10**10, free=2*10**9)), self.assertRaises(ValueError):
-            worker.check_space([(self.driver.home, 500000000), (self.driver.mods, 500000000)])
+            worker.check_space([('cache', self.driver.home, 500000000), ('game', self.driver.mods, 500000000)])
 
 
 if __name__ == '__main__':

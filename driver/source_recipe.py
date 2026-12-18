@@ -134,24 +134,38 @@ def reconstruct(path, folder, game, row, progress, only=None):
                 last = line.strip()
                 if last.startswith('progress '):
                     progress(last[9:])
-            require(process.wait() == 0, 'Local stage build failed. '+last[:240])
+            if process.wait() != 0:
+                from stage_doctor import BuildFailure
+                raise BuildFailure(last)
         for name, info in reference(row['slug'])['files'].items():
             target = release_name(name, info['role'])
             if only is not None and target not in only:
                 continue
             file = root/'output'/name
             with file.open('rb') as stream:
-                require(file.stat().st_size == info['bytes'] and
-                        hashlib.file_digest(stream, 'sha256').hexdigest() == info['sha256'],
-                        'Local file verification failed. Nothing installed.')
+                if (file.stat().st_size != info['bytes'] or
+                        hashlib.file_digest(stream, 'sha256').hexdigest() != info['sha256']):
+                    from stage_doctor import Issue
+                    raise Issue('LOCAL-VERIFY')
             require(not os.path.lexists(folder/target))
             file.rename(folder/target)
 
 
-if __name__ == '__main__':
+def main():
     import application
     application.configure()
     path, temp = map(Path, sys.argv[1:])
     require(Path(os.environ['CONTOUR_DATA']) == temp)
     result = cook(path, temp/'output', lambda s: print('progress', s, flush=True))
     verify(result, reference(inspect(path)['slug']))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as error:
+        from stage_doctor import source_location
+        site = source_location(error)
+        if site:
+            print('doctor-site', *site, flush=True)
+        sys.exit(1)

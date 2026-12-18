@@ -33,6 +33,8 @@ python3.12 -m venv .venv
 
 The offline suite runs the editor tests and selected Python checks for survey input, road review, scenery, replays, install validation and recovery. It creates a disposable workspace and profile. Add `--survey north-wales-run` to measure replay planning on a prepared survey, or use `--ui-only` to run just the editor suites.
 
+On Windows the full suite also exercises the stage installer and maintenance screens with simulated failures. Follow the [Stage Doctor support guide](../driver/STAGE-DOCTOR.md) to keep the previews for visual review. Every new installer failure needs an actionable message, a support decision and an isolated reproduction test. Include combined failures so one problem cannot hide another.
+
 Windows CI runs the offline suite and `build/TestDesktopUpdate.ps1`. Use Windows and an extracted package for stock-asset decoding, native cooks, installer fixtures and in-game checks. Record the results separately from offline tests.
 
 ### Offline foliage studies
