@@ -4,10 +4,32 @@ import unittest
 
 import numpy as np
 
-from PavementStudy import ASPHALT, OFFSETS, contacts, lateral_probes, metrics, runs, stations
+from PavementStudy import ASPHALT, OFFSETS, contacts, lateral_probes, metrics, refine_cross_sections, runs, stations
 
 
 class PavementStudyTest(unittest.TestCase):
+    def test_lateral_refinement_preserves_anchors_potholes_and_uneven_banks(self):
+        rows = np.zeros((5, 7, 3))
+        rows[:, :, 0] = np.arange(5)[:, None]
+        rows[:, :, 1] = [-2.8, -1.8, -.85, 0., .85, 1.8, 2.6]
+        rows[:, :, 2] = .025 * rows[:, :, 1]
+        rows[2, 2, 2] -= .05
+        rows[3, 4, 2] += .03
+        dense = refine_cross_sections(rows)
+        self.assertEqual(dense.shape, (5, 19, 3))
+        np.testing.assert_array_equal(dense[:, ::3], rows)
+        for j in (1, 2):
+            left, right = rows[:, :-1, 2], rows[:, 1:, 2]
+            z = dense[:, j::3, 2]
+            self.assertTrue(np.all(z >= np.minimum(left, right)))
+            self.assertTrue(np.all(z <= np.maximum(left, right)))
+            linear = left + j/3.*(right-left)
+            self.assertLessEqual(np.max(abs(z-linear)), .003000001)
+            np.testing.assert_allclose(z[:2], linear[:2], atol=1.e-12)
+        rows[1, 3] = rows[1, 2]
+        with self.assertRaisesRegex(ValueError, 'Collapsed'):
+            refine_cross_sections(rows)
+
     def test_plane_seam_stacked_faces_and_misses(self):
         plane = np.array([[[0, 0, 4], [1, 0, 4], [0, 1, 4.2]],
                           [[1, 0, 4], [1, 1, 4.2], [0, 1, 4.2]]])

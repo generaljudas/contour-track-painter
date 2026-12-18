@@ -21,6 +21,41 @@ DECALS = ('MI_DirtDecal_MontecarloDirtOnAsphalt', 'MI_AsphaltDirtDecalDirtDebree
           'MI_AsphaltDirtDecalGravel', 'MI_AsphaltDecal_LightRubber')
 
 
+def refine_cross_sections(rows):
+    """Gates Pass trial. Split each lateral interval into thirds in survey metres.
+
+    Return the grid for both render and contact. Keep every original station,
+    anchor and local extremum. Triangulate and check winding after this step.
+    """
+    source = np.asarray(rows, dtype=float)
+    if (source.ndim != 3 or source.shape[1:] != (7, 3) or len(source) < 2
+            or not np.isfinite(source).all()):
+        raise ValueError('Expected finite seven-point cross-sections')
+    spacing = np.linalg.norm(np.diff(source[:, :, :2], axis=1), axis=2)
+    if np.any(spacing <= .01):
+        raise ValueError('Collapsed lateral interval')
+    # Shape-preserving Hermite slopes. Use the adjacent secant at each
+    # outer edge and flatten the derivative where the grade changes sign.
+    grade = np.diff(source[:, :, 2], axis=1) / spacing
+    slope = np.zeros(source.shape[:2])
+    left, right = grade[:, :-1], grade[:, 1:]
+    first = 2*spacing[:, 1:] + spacing[:, :-1]
+    second = spacing[:, 1:] + 2*spacing[:, :-1]
+    np.divide((first+second)*left*right, first*right + second*left,
+              out=slope[:, 1:-1], where=left*right > 0.)
+    slope[:, 0], slope[:, -1] = grade[:, 0], grade[:, -1]
+
+    result = np.empty((len(source), 19, 3))
+    result[:, ::3] = source
+    for j in (1, 2):
+        f = j/3.
+        point = (1-f)*source[:, :-1] + f*source[:, 1:]
+        correction = spacing*f*(1-f)*((1-f)*(slope[:, :-1]-grade) - f*(slope[:, 1:]-grade))
+        point[:, :, 2] += np.clip(correction, -.003, .003)
+        result[:, j::3] = point
+    return result
+
+
 def stations(curve):
     """Regular 3D chainage, with horizontal normals pointing right in Unreal XY."""
     distance = np.r_[0., np.cumsum(np.linalg.norm(np.diff(curve, axis=0), axis=1))]

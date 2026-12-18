@@ -166,3 +166,30 @@ For triangle size, measure the projected extent of each active tarmac triangle w
 The [developer notes for update 0.7](https://store.steampowered.com/news/app/3917090/view/692025835039753454) describe car-dependent steering, per-car gain in Car Setup → Tyres, and separate slip haptics. Keep car, tyre, wheelbase profile, gain, conditions and speed fixed. Compare one stock run to runs over and beside a known depression. Inspect time-aligned suspension travel, load, acceleration and the reported final_ff channel if populated. Check for gaps, flat channels and saturation. This telemetry cannot measure torque delivered to hardware. An archive comparison cannot confirm which collisions the running car uses.
 
 The R3 appearance trial retains the existing pavement sheets. It varies the outer mask independently on each side over several distance scales. Previously the lower bound on blend width erased all the intended drift when width was unset. Reverse each barrier around its centreline with the post setback accounted for, exchange the start and end caps, and verify the cooked transforms against the original metal boxes. The stage-specific pavement and rail writers remain local research. See [Greece fill](research-greece-fill.md) for the optional editor change.
+
+## R4 transverse refinement experiment
+
+The driver confirmed feeling bumps on R3 and found it more engaging. Keep it as the comparison. Two remaining observations were automatic ribbon alongside a guardrail and an apparently dry road in a storm at 100% wetness.
+
+### Holding the existing bumps fixed
+
+Use `refine_cross_sections` in [PavementStudy.py](../build/PavementStudy.py) on the seven-point rows in survey metres. Retain every third vertex exactly. At the two intermediate lateral positions use shape-preserving cubic slopes, capped to 3 mm from linear, with no new elevation extrema. Keep the existing stations, shoulder vertices, wheel lines, timing, textures and contact materials. Rebuild both meshes from the result. The private prototype and study function produced identical coordinates for all 430,806 road vertices. No extra random relief is added.
+
+| Cooked measurement | R3 | R4 |
+| --- | ---: | ---: |
+| Points per asphalt row | 7 | 19 |
+| Asphalt triangles | 272,076 | 816,228 |
+| Median transverse span | 0.900 m | 0.284 m |
+| Median longitudinal span | 0.333 m | 0.333 m |
+| Median absolute midpoint residual at 0.5 m | 0.500 mm | 0.503 mm |
+| Median absolute midpoint residual at 2 m | 3.554 mm | 3.579 mm |
+
+The new transverse median falls slightly below the measured 0.300–0.383 m range. Equal thirds keep both wheel lines in place. On the same ±0.8 m traces the median absolute change in height was 0.095 mm and the largest was 0.936 mm. All previous collision vertices survived exactly in the cooked world. The 17 authored depressions retained their individual depths. A difference in steering response remains a driving question. Check performance and chatter as well as bump feedback.
+
+### Tape and rain
+
+The R3 survey found 49 out of 300 automatic spans sharing a bank interval with a guardrail or touching its terminal buffer. An ordinary prop clearance can allow a parallel ribbon behind the rail. Dressing version 11 reserves the projected rail bounds plus 3 m at either end for the whole five-pole run. A new or moved guardrail requires a new plan. Keep the opposite bank eligible.
+
+Both reference environments use dedicated weather controls in asphalt materials. The Gates Pass texture layout uses a simpler material. Preserve the custom maps and their UVs at the original vertices. The local R4 experiment changes the material's rain response, with a second setting on low spots selected by local elevation residual and grade. They cover about 2.16% of the asphalt area. It adds no standing water simulation, extra grip penalty or always-visible puddle artwork. Test with matched illumination at 0% and 100% wetness and watch for overly sharp boundaries. Material parameter readback cannot confirm a visible wet effect.
+
+The stage-specific material and cook changes remain local. The editor change applies to automatic dressing. General pavement authoring stays experimental.
