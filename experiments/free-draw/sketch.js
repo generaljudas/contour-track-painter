@@ -159,7 +159,7 @@ function drawSection(p) {
   stroke(ctx,[pt(-half),pt(half)],'#28473c',6);
   stroke(ctx,[pt(-half),pt(half)],'#f9edcf',2);
   ctx.fillStyle='#18392f';ctx.fillText('L',10,17);ctx.fillText('R',w-18,17);
-  ctx.fillStyle='#fff6dc';ctx.fillText(p.width.toFixed(1)+' m',w/2-18,h*.58+21);
+  ctx.fillStyle='#fff6dc';ctx.fillText(p.width.toFixed(1)+' m',w/2-18,h-10);
 }
 const hints={
   elevation:'Height in metres. Set a steady descent, then add crests and dips.',
@@ -186,7 +186,16 @@ function drawGraph(at) {
   }
   if (action?.type==='graph') ({lo,hi}=action.graph);
   const x=t=>66+t*(w-98), y=v=>13+(hi-v)/(hi-lo)*(h-42);
-  graph={x,y,lo,hi,t:px=>clamp((px-66)/(w-98),0,1),
+  // Dense 3D passes can have thousands of samples. Draw and hit-test
+  // the same subset of handles, retaining every sample in the curve.
+  const handles=[];
+  for (let i=0;i<a.length-1;i++) {
+    if (handles.length && x(a[i][0])-x(a[handles.at(-1)][0])<14) continue;
+    if (i && x(1)-x(a[i][0])<14) continue;
+    handles.push(i);
+  }
+  handles.push(a.length-1);
+  graph={x,y,lo,hi,handles,t:px=>clamp((px-66)/(w-98),0,1),
          value:py=>clamp(hi-(py-13)*(hi-lo)/(h-42),lo,hi)};
   ctx.fillStyle='#506859';ctx.textAlign='right';
   for (let i=0;i<=4;i++) {
@@ -205,7 +214,7 @@ function drawGraph(at) {
   const points=Array.from({length:501},(_,i)=>[x(i/500),y(route.curves[layer](i/500))]);
   stroke(ctx,[[x(0),y(lo)],...points,[x(1),y(lo)]],'#63947740',1,true);
   stroke(ctx,points,'#21614d',2.5);
-  for (const [t,v] of a) dot(ctx,x(t),y(v),5);
+  for (const i of handles) dot(ctx,x(a[i][0]),y(a[i][1]),5);
   stroke(ctx,[[x(at.t),y(lo)],[x(at.t),y(hi)]],'#b96828',1.5);
   dot(ctx,x(at.t),y(at[layer]),5,'#ffc340');
 }
@@ -217,7 +226,7 @@ function paint() {
     else drawRide();
     return;
   }
-  $('enterRide').disabled=!length;
+  $('enterRide').disabled=$('enterElevation').disabled=!length;
   const at=length?Banking.sample(route,length*Number($('seek').value)/1000):
     line[0]||{t:0,s:0,width:5.5,camber:0,left:0,right:0,z:0,grade:0};
   $('gradeBox').hidden=layer!=='elevation';
@@ -294,7 +303,7 @@ function graphInput(e,first) {
   const {offsetX:x,offsetY:y}=e;
   const keys=doc[layer].slice();
   if (first) {
-    const index=keys.findIndex(([t,v])=>Math.hypot(x-graph.x(t),y-graph.y(v))<11);
+    const index=graph.handles.find(i=>Math.hypot(x-graph.x(keys[i][0]),y-graph.y(keys[i][1]))<11)??-1;
     if (e.button===2) {
       if (index>0 && index<keys.length-1) edit({...doc,[layer]:keys.filter((_,i)=>i!==index)});
       return;
@@ -356,7 +365,7 @@ $('file').onchange=async e=>{
   if (!file) return;
   e.target.value='';
   try {
-    if (file.size>1000000) throw Error('Open a sketch under 1 MB.');
+    if (file.size>2000000) throw Error('Open a sketch under 2 MB.');
     const next=JSON.parse(await file.text());
     build(next);
     saved=JSON.stringify(next);

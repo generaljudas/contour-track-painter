@@ -93,7 +93,9 @@ test('grab either edge or drag sideways with the same handedness',()=>{
   near(bank.tilt(grip(-1),0,-20),-10);
   near(bank.tilt(grip(1),100,0),-10);
   near(bank.tilt(grip(-1),-100,0),10);
-  near(bank.tilt(grip(1),0,-300),15);
+  near(bank.tilt(grip(1),0,-300),100);
+  near(bank.tilt(grip(1),400,0),-100);
+  near(bank.tilt(grip(-1),-400,0),100);
   const lock=grip(-1);
   bank.tilt(lock,10,0);
   near(bank.tilt(lock,20,200),-2);
@@ -137,4 +139,75 @@ test('camera follows the short rotation across the heading wrap',()=>{
   near(Math.cos(mid.heading),-1);
   near(mid.x,100);
   near(mid.y,1);
+});
+
+test('up and down drags change the existing grade, with precision around level',()=>{
+  const grab={start:-12};
+  near(bank.incline(grab,1),-12);
+  near(bank.incline(grab,-48),0);
+  near(bank.incline(grab,-100),13);
+  near(bank.incline(grab,40),-22);
+  near(bank.incline(grab,-400),50);
+  near(bank.incline(grab,400),-50);
+});
+
+function gradePass(doc,commands) {
+  const pass=bank.stroke(g.build(doc),'elevation');
+  for (const [s,v] of commands) pass.add(s,v);
+  return {...doc,elevation:pass.finish(doc.elevation)};
+}
+
+test('grade integrates to height and preserves hard banking and turns in either direction',()=>{
+  const doc={...g.example(),camber:g.constant(100)};
+  const base=g.build(doc);
+  for (const commands of [[[0,20],[base.length,20]],[[base.length,20],[0,20]]]) {
+    const saved=gradePass(doc,commands);
+    const edited=g.build(JSON.parse(JSON.stringify(saved)));
+    for (const [i,p] of edited.line.entries()) {
+      near(p.z,p.s*.2);near(p.grade,20);
+      near(p.x,base.line[i].x);near(p.y,base.line[i].y);
+      near(p.width,base.line[i].width);near(p.camber,100);
+      near(g.height(p,.85)-g.height(p,-.85),1.7);
+    }
+    assert.throws(()=>g.build({...doc,camber:g.constant(101)}));
+  }
+});
+
+test('a local edit does not reshape a distant hill or break continuity at the joins',()=>{
+  const doc={...sketch([[0,0],[1300,0]]),elevation:[[0,0],[.45,100],[1,-140]]};
+  const original=g.build(doc), first=gradePass(doc,[[900,-10]]);
+  const edited=g.build(JSON.parse(JSON.stringify(first)));
+  near(bank.sample(edited,900).grade,-10);
+  const shift=edited.line.at(-1).z-original.line.at(-1).z;
+  assert.ok(shift>0);
+  for (let s=0;s<=1300;s+=2) {
+    if (Math.abs(s-900)<20) continue;
+    const a=bank.sample(original,s), b=bank.sample(edited,s);
+    near(b.z-a.z,s<900?0:shift);near(b.grade,a.grade);
+  }
+  const again=g.build(gradePass(first,[[320,0]]));
+  near(bank.sample(again,900).grade,-10);
+  near(bank.sample(again,320).grade,0);
+});
+
+test('a reverse pass repaints only the traversed grades and blends to the original road',()=>{
+  const doc=sketch([[0,0],[500,0]]);
+  const edited=g.build(gradePass(doc,[[60,20],[400,20],[320,-25],[190,-25]]));
+  near(bank.sample(edited,100).grade,20);
+  near(bank.sample(edited,250).grade,-25);
+  near(bank.sample(edited,440).grade,0);
+  near(bank.sample(edited,10).grade,0);
+  assert.ok(bank.sample(edited,50).grade>0 && bank.sample(edited,50).grade<20);
+});
+
+test('both long passes fit in the sketch size limit and reopen together',()=>{
+  const doc=sketch([[0,0],[29000,0]]);
+  const pass=bank.stroke(g.build(doc));
+  pass.add(0,-100);pass.add(29000,100);
+  doc.camber=pass.finish(doc.camber);
+  const saved=JSON.stringify(gradePass(doc,[[0,-30],[29000,30]]));
+  assert.ok(saved.length<2000000);
+  const route=g.build(JSON.parse(saved));
+  near(bank.sample(route,14500).grade,0);
+  near(bank.sample(route,14500).camber,0);
 });

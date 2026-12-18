@@ -14,15 +14,21 @@ Open [index.html](index.html) in a desktop browser from a local checkout. Keep t
 6. Move the slider along the route. The arrow, profile cursor and section show the same location. Red on the map suggests an overlap or a tight inside edge. The section illustrates the requested slopes. The actual terrain generator can shorten the inside verge.
 7. **Save sketch** or Ctrl+S requests a JSON download. Check that it finished before closing. **Open** reads that file locally. Undo and redo include changing sketches during this session. No autosave, Contour draft, installation or game assets are involved.
 
-## Bank in 3D
+## Shape elevation and banking in 3D
 
-Start with the example at the hairpin. The gold bar spans the road at your current position. Drag either end up or down. You can also drag horizontally anywhere in the view to lean toward the mouse. The dashed line stays level. **Level here** returns the current section to flat.
+Start with the example at the hairpin. Choose **Elevation in 3D** beside the grade controls or **Bank in 3D** above the map. In the 3D view, release the mouse and press **E** or **B** to switch tools at your current speed.
+
+- **Elevation (E)** draws the slope along the road. Drag up to climb or down to descend. A 48-pixel upward drag takes the example from 12% downhill to level. Hold the mouse at the new position to continue the slope. Ease the mouse back through level to draw a crest. Use the live side view to check the result. The target range is 50% downhill to 50% uphill.
+- **Banking (B)** tilts the road across its width. Drag either end of the gold bar up or down, or drag horizontally anywhere in the view to lean toward the mouse. The dashed line stays level. The limit is 45° each way. Long sideways drags increase sensitivity.
+- **Level here** flattens the selected slope or bank around the current point. Both tools blend into the surrounding road. Adding a climb raises the rest of the route by the height gained. Descents lower it. The start height stays fixed even when you edit in reverse.
 
 Tap **W** to go faster or hold it to accelerate. Release to cruise. **S** slows you down and continues into reverse. Hold **Shift** to travel five times faster in either direction. **Space** stops instantly. The slider lets you jump to a bend. The camera keeps looking toward the finish when you reverse.
 
-Keep the mouse down while moving to draw a continuous lean. Ease it back to level as you exit the corner. Release to finish one undoable pass. **Esc** during a drag cancels that pass and stops travel. **Plan** returns to the map. Use **Save sketch** to keep your changes.
+Keep the mouse down while moving to draw continuously. Release to finish one undoable pass. **Esc** during a drag cancels that pass and stops travel. **Plan** returns to the map. Use **Save sketch** to keep your changes.
 
-The view follows the drawn road with a level camera roll. The displayed angle describes the road surface. There is no suspension or car physics simulation. Shoulder shapes, wheel tracks, markers and sky are illustrative. The speed readout uses horizontal distance. Banking samples are spaced at most 2 m apart with an eased transition over roughly 18 m on each side. The original ±15% cross slope limit is about 8.5° each way. Long passes can exceed the old prototype's 500-key limit. Use this version to reopen those files.
+The camera follows part of the road pitch and keeps a level roll. The angle describes the road surface. There is no suspension or car physics simulation. Shoulder shapes, wheel tracks, markers and sky are illustrative. Speed uses horizontal distance. Extreme banking and slope transitions need driving tests.
+
+Both tools sample at most 2 m apart with a blend of roughly 18 m on each side. Elevation passes integrate the change in grade with distance. The optional third number on an elevation point stores the derivative with respect to route fraction, preserving the existing curves at a split. Earlier sketches open unchanged. Use this version to reopen new passes, stronger banks and sketches up to 2 MB.
 
 ## How the experiment works
 

@@ -47,7 +47,8 @@
   </aside>
   <section id="profiles">
     <div class="bar"><nav id="tabs"></nav><div class="spacer"></div>
-      <div id="gradeBox"><label>Grade <input id="grade" type="number" min="-50" max="50" value="-12" step="0.5"> %</label>
+      <div id="gradeBox"><button id="enterElevation">Elevation in 3D</button>
+        <label>Grade <input id="grade" type="number" min="-50" max="50" value="-12" step="0.5"> %</label>
         <button id="apply">Set full slope</button></div>
       <button id="reset">Reset layer</button>
     </div>
@@ -55,18 +56,23 @@
     <div id="hint"></div>
   </section>
 </main>
-<section id="ride" hidden aria-label="Road banking">
+<section id="ride" hidden aria-label="3D road editor">
   <div class="bar">
-    <button id="exitRide">← Plan</button><strong>Banking</strong>
+    <button id="exitRide">← Plan</button>
+    <nav aria-label="3D tool">
+      <button id="gradeMode" title="Shape the incline (E)">Elevation</button>
+      <button id="bankMode" title="Tilt the road (B)">Banking</button>
+    </nav>
     <button id="rideUndo">Undo</button><button id="rideRedo">Redo</button>
     <button id="level">Level here</button>
     <div class="spacer"></div>
-    <span id="tiltLabel"></span>
+    <span id="heightLabel"></span><span id="tiltLabel"></span>
   </div>
   <div class="viewport">
     <canvas id="drive" tabindex="0" aria-label="Drag left or right to lean the road. Pull either edge up or down."></canvas>
     <div id="pace"><b id="speed">0</b> km/h <span id="direction"></span></div>
     <canvas id="mini" aria-label="Position on the stage"></canvas>
+    <canvas id="relief" aria-label="Elevation near the current position"></canvas>
     <div id="dragHelp">Drag left or right to lean · Pull either end up or down</div>
   </div>
   <div id="transport">
@@ -78,7 +84,7 @@
   </div>
   <div id="keys"><span><kbd>W</kbd> Faster</span><span><kbd>S</kbd> Slower → reverse</span>
     <span><kbd>Shift</kbd> 5× speed</span><span><kbd>Space</kbd> Stop</span>
-    <span>Hold the mouse button to bank as you travel.</span></div>
+    <span><kbd>E</kbd> Elevation</span><span><kbd>B</kbd> Banking</span></div>
 </section>
 <footer><span id="saved">Example sketch</span><span>Sketch files only · No game installation</span></footer>
 </body>

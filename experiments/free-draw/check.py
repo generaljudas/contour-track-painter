@@ -16,8 +16,8 @@ HERE = Path(__file__).resolve().parent
 def sketch(path):
     data = ''
     if path:
-        if path.stat().st_size > 1_000_000:
-            raise ValueError('Use a sketch under 1 MB.')
+        if path.stat().st_size > 2_000_000:
+            raise ValueError('Use a sketch under 2 MB.')
         data = path.read_text(encoding='utf-8')
         json.loads(data)
     # Evaluate only the checked-in geometry code. Recipes are data on stdin.

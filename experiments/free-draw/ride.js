@@ -4,9 +4,22 @@ const drive=$('drive');
 let travel={s:0,speed:0,velocity:0};
 let previousRoute;
 let grab=null, frame=0, clock=0, halfSpan=1;
-const idleHelp=$('dragHelp').textContent;
+const bankHelp=$('dragHelp').textContent;
+let tool='camber';
 
-function enterRide() {
+function setTool(field) {
+  if (grab) return;
+  tool=field;
+  const grade=tool==='elevation';
+  $('bankMode').setAttribute('aria-pressed',String(!grade));
+  $('gradeMode').setAttribute('aria-pressed',String(grade));
+  $('relief').hidden=!grade;
+  drive.classList.toggle('grade',grade);
+  drive.setAttribute('aria-label',grade?'Drag up to climb or down to descend':bankHelp);
+  drive.focus({preventScroll:true});
+  drawRide();
+}
+function enterRide(field) {
   if (!route.length || action) return;
   const fraction=Number($('seek').value)/1000;
   const restart=fraction===1 && previousRoute!==route;
@@ -14,8 +27,7 @@ function enterRide() {
   message='';
   document.querySelector('main').hidden=true;
   $('ride').hidden=false;
-  drive.focus({preventScroll:true});
-  drawRide();
+  setTool(field);
 }
 function leaveRide() {
   stopRide();
@@ -35,7 +47,10 @@ function stopRide() {
 function seekRide(s) {
   stopRide();travel.s=s;drawRide();
 }
-$('enterRide').onclick=enterRide;
+$('enterRide').onclick=()=>enterRide('camber');
+$('enterElevation').onclick=()=>enterRide('elevation');
+$('bankMode').onclick=()=>setTool('camber');
+$('gradeMode').onclick=()=>setTool('elevation');
 $('exitRide').onclick=leaveRide;
 $('startRide').onclick=()=>seekRide(0);
 $('rideSeek').oninput=e=>seekRide(Number(e.target.value));
@@ -43,10 +58,30 @@ $('stopRide').onclick=stopRide;
 $('rideUndo').onclick=()=>{stopRide();historyStep(past,future);};
 $('rideRedo').onclick=()=>{stopRide();historyStep(future,past);};
 $('level').onclick=()=>{
-  const pass=Banking.stroke(route);
+  const pass=Banking.stroke(route,tool);
   pass.add(travel.s,0);
-  edit({...doc,camber:pass.finish(doc.camber)});
+  edit({...doc,[tool]:pass.finish(doc[tool])});
 };
+
+// Draw the local side view at a fixed scale so small changes of slope are
+// visible. The cursor remains at the same station as the forward view.
+function drawRelief(scene,p) {
+  const {ctx,w,h}=surface('relief');
+  const span=Math.min(120,scene.length), start=clamp(p.s-span*.4,0,scene.length-span);
+  const x=s=>10+(w-20)*(s-start)/span;
+  const ground=[];
+  for (let i=0;i<=100;i++) {
+    const s=start+span*i/100;
+    ground.push([x(s),scene.curves.elevation(s/scene.length)*scene.length/1000]);
+  }
+  const heights=ground.map(q=>q[1]);
+  const lo=Math.min(...heights),hi=Math.max(...heights);
+  const y=z=>h/2-(z-(hi+lo)/2)*(h-20)/Math.max(hi-lo,span*.22);
+  stroke(ctx,[[10,y(p.z)],[w-10,y(p.z)]],'#ffffff66');
+  stroke(ctx,ground.map(([u,z])=>[u,y(z)]),'#fff6dc',2);
+  stroke(ctx,[[x(p.s),6],[x(p.s),h-6]],'#ffc340');
+  dot(ctx,x(p.s),y(p.z),4,'#ffc340');
+}
 
 function drawMini(p) {
   const {ctx,w,h}=surface('mini');
@@ -70,12 +105,24 @@ function drawMini(p) {
 function drawRide() {
   if ($('ride').hidden || !route.length || !drive.clientWidth) return;
   travel.s=clamp(travel.s,0,route.length);
-  const view=driveView(drive,route,travel.s,grab?.pass.preview??route.curves.camber,!!grab);
+  const grade=tool==='elevation';
+  let scene=route;
+  if (grab && grade) {
+    // Preview the same integrated height profile that mouse-up commits.
+    const elevation=FreeDraw.profile(grab.pass.finish(doc.elevation));
+    scene={...route,curves:{...route.curves,elevation}};
+  }
+  const bank=grab && !grade?grab.pass.preview:route.curves.camber;
+  const view=driveView(drive,scene,travel.s,bank,!!grab,grade);
   const p=view.at;
   halfSpan=view.halfSpan;
   drawMini(p);
   const degrees=Math.atan(Math.abs(p.camber)/100)*180/Math.PI;
-  $('tiltLabel').textContent=degrees<.05?'Level':degrees.toFixed(1)+'° '+(p.camber>0?'left':'right');
+  if (grade) drawRelief(scene,p);
+  const tilt=degrees<.05?'Level':degrees.toFixed(1)+'° '+(p.camber>0?'left':'right');
+  const incline=Math.abs(p.grade)<.05?'Flat':Math.abs(p.grade).toFixed(1)+'% '+(p.grade>0?'uphill':'downhill');
+  $('heightLabel').textContent=grade?signed(p.z)+' m height':incline;
+  $('tiltLabel').textContent=grade?incline:tilt;
   $('metres').textContent=Math.round(p.s)+' m';
   $('total').textContent=Math.round(route.length)+' m';
   $('rideSeek').max=route.length;
@@ -85,7 +132,8 @@ function drawRide() {
   $('speed').textContent=travel.velocity?Math.max(1,Math.round(Math.abs(travel.velocity)*3.6)):0;
   $('direction').textContent=travel.velocity<0?'Reverse':travel.velocity>0?'Forward':
     travel.s===route.length?'Finish':travel.s===0?'Start':'Stopped';
-  $('dragHelp').textContent=grab?'Banking · Release to finish this pass':message||idleHelp;
+  const help=grade?'Drag up to climb or down to descend · Hold as you travel':bankHelp;
+  $('dragHelp').textContent=grab?'Release to finish this pass · Esc to cancel':message||help;
 }
 
 function tick(time) {
@@ -105,6 +153,10 @@ function tick(time) {
 }
 window.addEventListener('keydown',e=>{
   if ($('ride').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code==='KeyE' || e.code==='KeyB') {
+    if (!e.repeat) setTool(e.code==='KeyE'?'elevation':'camber');
+    return;
+  }
   if (e.code==='Escape') {
     if (grab) {stopRide();finishGrab(true);}
     else leaveRide();
@@ -133,16 +185,18 @@ drive.onpointerdown=e=>{
   if (grab || e.button!==0) return;
   drive.focus({preventScroll:true});
   drive.setPointerCapture(e.pointerId);
-  const start=route.curves.camber(travel.s/route.length);
+  const p=Banking.sample(route,travel.s);
+  const start=tool==='elevation'?p.grade:p.camber;
   grab={x:e.clientX,y:e.clientY,id:e.pointerId,side:e.offsetX<drive.clientWidth/2?-1:1,
-    halfSpan,start,value:start,pass:Banking.stroke(route)};
+    halfSpan,start,value:start,pass:Banking.stroke(route,tool)};
   action={type:'ride'};
   grab.pass.add(travel.s,start);
   drawRide();
 };
 drive.onpointermove=e=>{
   if (!grab || e.pointerId!==grab.id) return;
-  const next=Banking.tilt(grab,e.clientX-grab.x,e.clientY-grab.y);
+  const dy=e.clientY-grab.y;
+  const next=tool==='elevation'?Banking.incline(grab,dy):Banking.tilt(grab,e.clientX-grab.x,dy);
   if (next===grab.value) return;
   grab.value=next;
   grab.pass.add(travel.s,next);
@@ -153,7 +207,7 @@ function finishGrab(cancel=false) {
   const old=grab;
   grab=null;action=null;
   if (drive.hasPointerCapture(old.id)) drive.releasePointerCapture(old.id);
-  if (!cancel && (old.axis || old.moved)) edit({...doc,camber:old.pass.finish(doc.camber)});
+  if (!cancel && (old.axis || old.moved)) edit({...doc,[tool]:old.pass.finish(doc[tool])});
   else drawRide();
 }
 drive.onpointerup=e=>{if (grab?.id===e.pointerId) finishGrab();};

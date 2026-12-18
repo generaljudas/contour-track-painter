@@ -3,10 +3,10 @@
 const FreeDraw = (() => {
   const format = 'contour-sketch/1';
   const fields = {
-    elevation: ['Elevation', 'm', -500, 500],
+    elevation: ['Elevation', 'm', -5000, 5000],
     left: ['Left bank', '%', -100, 100],
     right: ['Right bank', '%', -100, 100],
-    camber: ['Camber', '%', -15, 15],
+    camber: ['Camber', '%', -100, 100],
     width: ['Width', 'm', 3, 12]
   };
   const constant = v => [[0, v], [1, v]];
@@ -36,11 +36,12 @@ const FreeDraw = (() => {
     });
     for (const [key,[,,lo,hi]] of Object.entries(fields)) {
       const a = doc[key];
-      // Banking passes may record one key every two metres along a 29 km route.
-      const maxKeys=key==='camber'?16000:500;
+      // Both 3D tools may record one key every two metres along a 29 km route.
+      const maxKeys=key==='camber'||key==='elevation'?16000:500;
       if (!Array.isArray(a) || a.length<2 || a.length>maxKeys || a[0]?.[0]!==0 || a.at(-1)?.[0]!==1) invalid();
       a.forEach((p,i) => {
-        if (!pair(p) || (i && p[0]-a[i-1][0]<1e-6) || p[1]<lo || p[1]>hi) invalid();
+        const tangent=key==='elevation' && Array.isArray(p) && p.length===3 && p.every(Number.isFinite);
+        if ((!pair(p) && !tangent) || (i && p[0]-a[i-1][0]<1e-6) || p[1]<lo || p[1]>hi) invalid();
       });
     }
     return doc;
@@ -50,21 +51,33 @@ const FreeDraw = (() => {
   // between endpoints stays exactly straight, including a constant descent.
   function profile(keys) {
     const slopes = keys.slice(1).map(([x,y],i) => (y-keys[i][1])/(x-keys[i][0]));
-    const tangent = keys.map((_,i) => {
+    const tangent = keys.map((key,i) => {
       const a = slopes[i-1], b = slopes[i];
+      // Splitting an existing hill must retain its derivative at both
+      // ends of each untouched span. Limit stored tangents if a later
+      // graph edit changes a neighbour or introduces a new extremum.
+      if (key.length===3) {
+        const left=a??b, right=b??a;
+        if (left*right<=0 || key[2]*left<=0) return 0;
+        return Math.sign(left)*Math.min(Math.abs(key[2]),3*Math.min(Math.abs(left),Math.abs(right)));
+      }
       if (!i) return b;
       if (i===slopes.length) return a;
       return a*b>0 ? 2*a*b/(a+b) : 0;
     });
-    return t => {
+    function evaluate(t,derivative) {
       let l=0, r=keys.length-1;
       while (l+1<r) {
         const m=(l+r)>>1;
         if (keys[m][0] <= t) l=m; else r=m;
       }
       const h=keys[r][0]-keys[l][0], u=(t-keys[l][0])/h;
+      if (derivative) return 6*u*(1-u)*slopes[l]+(1-u)*(1-3*u)*tangent[l]+u*(3*u-2)*tangent[r];
       return cubic(keys[l][1], keys[r][1], h*tangent[l], h*tangent[r], u);
-    };
+    }
+    const value=t=>evaluate(t,false);
+    value.derivative=t=>evaluate(t,true);
+    return value;
   }
   function cubic(a,b,da,db,t) {
     return a+(b-a)*t*t*(3-2*t)+t*(1-t)*((1-t)*da-t*db);

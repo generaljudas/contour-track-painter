@@ -53,19 +53,22 @@ output,#values b {font:var(--mono); font-weight:700}
 #hint {padding:4px 16px 11px; font-size:13px; color:#495e55}
 [hidden] {display:none!important}
 footer {background:#e8ebdf; border-top:1px solid var(--line); padding:6px 16px; font:var(--mono); justify-content:space-between}
-#enterRide, #exitRide {background:var(--green); color:white}
-#enterRide:hover, #exitRide:hover {background:#265946}
+#enterRide, #enterElevation, #exitRide {background:var(--green); color:white}
+#enterRide:hover, #enterElevation:hover, #exitRide:hover {background:#265946}
 #ride {flex:1; min-height:510px}
 #ride .viewport {background:#dfb376; user-select:none}
 #drive {position:absolute; height:100%; cursor:grab; outline:none}
 #drive:active {cursor:grabbing}
 #tiltLabel {font-size:16px; font-weight:650; font-variant-numeric:tabular-nums}
-#pace, #mini, #dragHelp {position:absolute; pointer-events:none; color:white;
+#heightLabel {font:var(--mono); margin-right:6px}
+#pace, #mini, #relief, #dragHelp {position:absolute; pointer-events:none; color:white;
   background:#102f29e8; border-radius:9px; box-shadow:0 2px 6px #15251b20}
 #pace {left:18px; top:16px; padding:10px 15px; font-size:14px}
 #speed {font:600 29px Consolas,monospace}
 #direction {margin-left:8px; color:#ffcf68; font-weight:600}
 #mini {right:18px; top:16px; width:min(23%,220px); height:106px}
+#relief {left:18px; top:79px; width:min(24%,220px); height:78px}
+#drive.grade {cursor:ns-resize}
 #dragHelp {bottom:16px; left:50%; transform:translateX(-50%); padding:8px 14px;
   width:max-content; max-width:95%; font-size:14px; text-align:center}
 #transport, #keys {display:flex; align-items:center; gap:14px; padding:10px 20px}
@@ -79,6 +82,7 @@ kbd {display:inline-block; font:600 13px Consolas,monospace; padding:3px 7px;
 @media(max-width:790px) {
   #keys, #transport {gap:8px; padding:7px}
   #mini {height:75px}
+  #relief {width:140px; height:60px}
   #dragHelp {font-size:12px}
   #ride {min-height:max(580px,80dvh)}
 }
@@ -87,7 +91,7 @@ kbd {display:inline-block; font:600 13px Consolas,monospace; padding:3px 7px;
   main {grid-template-columns:minmax(0,1fr) 264px}
   .details {padding:10px}
   .bar {gap:4px; padding:6px 9px}
-  #tabs {flex-wrap:wrap; gap:4px}
+  #tabs, #gradeBox {flex-wrap:wrap; gap:4px}
 }
 @media(max-width:790px) {
   body {min-height:100dvh; height:auto}

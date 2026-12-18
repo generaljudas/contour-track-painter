@@ -1,6 +1,6 @@
 // Project the actual sampled centreline, wheel tracks, edges and shoulders
 // into a forward-facing camera. No assets, libraries or server required.
-function driveView(canvas,route,station,bank,painting) {
+function driveView(canvas,route,station,bank,painting,gradeMode) {
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,2);
   const ctx=canvas.getContext('2d');
   if (canvas.width!==Math.round(w*dpr) || canvas.height!==Math.round(h*dpr)) {
@@ -10,10 +10,12 @@ function driveView(canvas,route,station,bank,painting) {
   ctx.lineJoin=ctx.lineCap='round';
   const at=Banking.sample(route,station,bank);
   const co=Math.cos(at.heading), si=Math.sin(at.heading);
-  const slope=Math.atan(at.grade/100), cos=Math.cos(slope), sin=Math.sin(slope);
+  // Follow part of the pitch. A camera exactly parallel to the road hides
+  // a sustained incline. Leave room for both handles at full banking.
+  const slope=.6*Math.atan(at.grade/100), cos=Math.cos(slope), sin=Math.sin(slope);
   const focal=Math.min(w*.94,h*1.12);
-  const back=Math.max(6.5,focal*at.width/(w*.60));
-  const horizon=h*.35, eye=back*(.68*h-horizon)/focal;
+  const back=Math.max(6.5,focal*at.width/Math.min(w*.60,h*.62));
+  const cy=h*.51, horizon=h*.27, eye=back*(cy-horizon)/focal;
   function project(p,d,rise=0) {
     const x=p.x-at.x-Math.sin(p.heading)*d, y=p.y-at.y+Math.cos(p.heading)*d;
     const z=FreeDraw.height(p,d)-at.z+rise;
@@ -50,6 +52,7 @@ function driveView(canvas,route,station,bank,painting) {
   for (let s=station-back+.6;s<station+190;s+=s<station+42 ? .95 : 2.5) {
     const p=Banking.sample(route,s,bank);
     const centre=project(p,0);
+    if (s<station && centre[2]<.5) continue;
     if (centre[2]<.5 || (s>station+8 && Math.cos(p.heading-at.heading)<-.35)) break;
     const half=p.width/2;
     const row={p,centre,edges:[],verge:[],outer:[],tracks:[]};
@@ -110,15 +113,26 @@ function driveView(canvas,route,station,bank,painting) {
       stroke(ctx,[project(post,offset,.62),project(post,offset,.76)],'#954023',size);
     }
   }
-  // The level guide stays fixed while the road rotates around its centre.
+  // In elevation mode the gold line runs along the road. Its dashed
+  // counterpart shows where the same path would lie at constant height.
   const left=project(at,-at.width/2), right=project(at,at.width/2);
-  const halfSpan=(right[0]-left[0])/2, cy=h*.68;
+  const halfSpan=(right[0]-left[0])/2;
+  const active=painting?'#fff4b3':'#ffc340';
+  let guide=[left,right], reference=[[left[0]-28,cy],[right[0]+28,cy]];
+  if (gradeMode) {
+    guide=[];reference=[];
+    for (let i=0;i<=24;i++) {
+      const p=Banking.sample(route,station+i*.5,bank);
+      guide.push(project(p,0));
+      reference.push(project(p,0,at.z-p.z));
+    }
+  }
   ctx.setLineDash([6,6]);
-  stroke(ctx,[[left[0]-28,cy],[right[0]+28,cy]],'#fff8decc',2);
+  stroke(ctx,reference,'#fff8decc',2);
   ctx.setLineDash([]);
-  stroke(ctx,[left,right],'#193c32',8);
-  stroke(ctx,[left,right],painting?'#fff4b3':'#ffc340',4);
-  for (const [x,y] of [left,right]) {
+  stroke(ctx,guide,'#193c32',8);
+  stroke(ctx,guide,active,4);
+  for (const [x,y] of gradeMode?[guide.at(-1)]:[left,right]) {
     dot(ctx,x,y,13,'#123c31','#fffbe6');
     for (const k of [-1,1]) stroke(ctx,[[x-4,y+3*k],[x,y+7*k],[x+4,y+3*k]],'#ffc340',2.3);
   }
