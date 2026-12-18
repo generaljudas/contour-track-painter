@@ -14,11 +14,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import export_source
 import source_recipe
 import maintenance
+import package_trial
 import recipe
 import worker
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'app'))
+import stage_management as management
 
 
 class RecipeTests(unittest.TestCase):
+    def test_setup_uses_each_download_page_route(self):
+        routes = [tuple(package_trial.route_points(slug)) for slug in recipe.STAGES]
+        self.assertEqual(len(set(routes)), len(recipe.STAGES))
+        for points in routes:
+            self.assertNotEqual(points[0], points[-1])
+
     def test_painting_has_no_embedded_photo_or_other_opaque_payload(self):
         placed = dict(asset='/Game/Test', x=0, y=0, scale=1, angle=0, radius=1, id='plant')
         doc = dict(stage='test', format='elatia-painter/1', revision='rev', added=[placed],
@@ -214,11 +223,121 @@ class DriverTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.driver.check_mods()
 
+    def registration(self, slug='panuco-forward'):
+        d = self.driver
+        d.row = source_recipe.reference(slug)
+        d.stage = d.row['stage']
+        d.game.build = d.row['game_build']
+        d.apps.existing = Mock(return_value=None)
+        d.install._catalog_path.return_value = d.home/'catalog.json'
+        d.sm.profile.return_value = d.home/'ContourTrackPainter'
+        d.sm.private_file = management.private_file
+        d.sm.complete = management.complete
+        d.sm.read = management.read
+        d.sm.regular = lambda p: p
+        workspace = d.sm.profile()/'Workspace'
+        source = workspace/'builds'/'project'
+        row = dict(stage=d.stage, state='installed', level=d.row['level'], build=d.game.build,
+                   workspace=str(workspace), source=str(source), files=d.row['files'],
+                   owner=str(workspace/'engine-state/installed.json'),
+                   destination=str(d.mods), physical_destination=str(d.mods))
+        d.sm.registry.return_value = dict(stages={d.stage:row})
+        return row
+
+    def test_clean_first_install_and_independent_stage_records(self):
+        d = self.driver
+        for slug in recipe.STAGES:
+            self.registration(slug)
+            d.sm.registry.return_value = dict(stages={'lidar-123456789abc':dict(state='installed')})
+            self.assertEqual(d.status(), ['install'])
+            self.assertIsNone(d.stale)
+
+    def test_only_an_abandoned_listing_can_be_replaced(self):
+        d = self.driver
+        for slug in recipe.STAGES:
+            row = self.registration(slug)
+            before = json.dumps(row)
+            self.assertEqual(d.status(), ['install'])
+            self.assertEqual(d.stale, row)
+            self.assertEqual(json.dumps(row), before)
+            self.assertFalse(Path(row['workspace']).exists())
+            self.assertFalse(d.journal.exists())
+            self.assertEqual(list(d.mods.iterdir()), [])
+
     def test_never_claim_an_editor_install(self):
-        self.driver.sm.registry.return_value = dict(stages={self.driver.stage:dict(
-            state='installed', workspace=str(self.driver.home/'editor'))})
-        with self.assertRaisesRegex(ValueError, 'original tool'):
-            self.driver.current()
+        d = self.driver
+        row = self.registration()
+        file = d.mods/next(iter(row['files']))
+        file.write_bytes(b'edited stage')
+        with self.assertRaisesRegex(worker.OwnershipError, 'original tool'):
+            d.status()
+        self.assertEqual(file.read_bytes(), b'edited stage')
+        file.unlink()
+        owner = Path(row['owner'])
+        owner.parent.mkdir(parents=True)
+        owner.write_text(json.dumps(dict(destination=str(d.mods), files=row['files'])))
+        with self.assertRaises(worker.OwnershipError):
+            d.status()
+        owner.write_text(json.dumps(dict(destination=str(d.mods), files={})))
+        source = Path(row['source'])
+        source.mkdir(parents=True)
+        for state in ('installed', 'uninstalled'):
+            (source/'installation.json').write_text(json.dumps(dict(state=state, stage=d.stage,
+                source=str(source), destination=str(d.mods))))
+            if state == 'installed':
+                with self.assertRaises(worker.OwnershipError):
+                    d.status()
+            else:
+                self.assertEqual(d.status(), ['install'])
+
+    def test_unavailable_or_ambiguous_evidence_stays_blocked(self):
+        d = self.driver
+        row = self.registration()
+        for file in (Path(row['owner']), Path(row['owner']).parent/'menu-swap-pending.json',
+                     d.install.RECEIPT.parent/'menu-swap-pending.json',
+                     Path(row['source'])/'driver.json', d.install._catalog_path(d.stage)):
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(b'invalid')
+            with self.assertRaises(worker.OwnershipError):
+                d.status()
+            self.assertEqual(file.read_bytes(), b'invalid')
+            file.unlink()
+        row = self.registration()
+        d.apps.existing.return_value = 'managed by Windows'
+        with self.assertRaises(worker.OwnershipError):
+            d.status()
+        other = d.home/'missing'
+        row.update(workspace=str(other), source=str(other/'builds/project'),
+                   owner=str(other/'engine-state/installed.json'))
+        d.apps.existing.return_value = None
+        with self.assertRaises(worker.OwnershipError):
+            d.status()
+
+    def test_conflict_codes_are_specific_and_do_not_leak_paths(self):
+        d = self.driver
+        for code, patch_row in [('RECORD',dict(state='incomplete')), ('GAME',dict(destination='elsewhere')),
+                                ('RECORD',dict(physical_destination=42)), ('RECORD',dict(stage='different')),
+                                ('SOURCE',dict(source=str(d.home/'private'))),('WORKSPACE',dict(files={}))]:
+            self.registration().update(patch_row)
+            with self.assertRaises(worker.OwnershipError) as error:
+                d.status()
+            self.assertEqual(error.exception.code, code)
+            self.assertNotIn(str(d.home), str(error.exception))
+
+    def test_newly_claimed_listing_blocks_approval_before_writes(self):
+        d = self.driver
+        row = self.registration()
+        self.assertEqual(d.status(), ['install'])
+        d.review = dict(action='install', id='test', old=None, stale=d.stale)
+        d.sm.registry.return_value = dict(stages={})
+        with self.assertRaisesRegex(ValueError, 'listing changed'):
+            d.apply('test')
+        d.sm.registry.return_value = dict(stages={d.stage:row})
+        (d.mods/next(iter(row['files']))).write_bytes(b'now owned')
+        with self.assertRaises(worker.OwnershipError):
+            d.apply('test')
+        d.install.apply.assert_not_called()
+        self.assertFalse(d.journal.exists())
 
     def test_version_order_and_immutable_release(self):
         for version, expected in [(1, 'update'), (2, 'repair'), (3, 'uninstall')]:

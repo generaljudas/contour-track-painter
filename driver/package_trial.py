@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from xml.etree import ElementTree
 from zipfile import ZipFile, ZIP_DEFLATED
 
 HERE = Path(__file__).resolve().parent
@@ -77,6 +78,17 @@ def installer_name(slug):
     return 'Contour-'+slug.title()+'-Setup.exe'
 
 
+def route_points(slug):
+    """Use the download page's existing polyline. Never accept markup from a recipe."""
+    recipe.require(slug in recipe.STAGES)
+    svg = ElementTree.parse(HERE.parent/'docs/images'/(slug+'.svg')).getroot()
+    path = svg.find('{http://www.w3.org/2000/svg}path').get('d')
+    recipe.require(svg.get('viewBox') == '0 0 136 74' and path.startswith('M'))
+    points = [tuple(map(float, pair.split(','))) for pair in path[1:].split()]
+    recipe.require(len(points) >= 2 and all(0 <= x <= 136 and 0 <= y <= 74 for x, y in points))
+    return points
+
+
 def compile_stage(base, payload, root):
     row = source_recipe.inspect(payload)
     destination = root/row['slug']
@@ -90,11 +102,14 @@ def compile_stage(base, payload, root):
                str(HERE/'Setup.cs')]
     host = destination/'Maintain.exe'
     source = destination/'Pins.cs'
-    pins = dict(Kit=sha(kit), Recipe=sha(payload), Title=row['title'], Version=str(row['version']))
+    pins = dict(Kit=sha(kit), Recipe=sha(payload), Title=row['title'], Version=str(row['version']),
+                Distance=f"{recipe.STAGES[row['slug']][2]:.2f} km")
+    route = ','.join(f'new System.Drawing.PointF({x}f,{y}f)' for x, y in route_points(row['slug']))
     def build(target, resources):
         source.write_text('internal static class Pins {\n'+''.join(
             'public const string '+key+' = '+json.dumps(value)+';\n'
-            for key,value in pins.items())+'}\n', encoding='utf-8')
+            for key,value in pins.items())+
+            'public static readonly System.Drawing.PointF[] Route = {'+route+'};\n}\n', encoding='utf-8')
         subprocess.run(command[:-1]+['/out:'+str(target)]+resources+[command[-1], str(source)], check=True)
     build(host, ['/define:MAINTENANCE'])
     pins['Host'] = sha(host)

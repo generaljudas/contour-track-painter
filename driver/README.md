@@ -1,6 +1,6 @@
 # ACR community stages · Windows public beta
 
-**[Choose a stage and download its installer](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.1)
+**[Choose a stage and download its installer](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.2)
 
 Each edition 6 download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
 
@@ -20,15 +20,23 @@ Close ACR and open the named Contour stage download. Keep the Contour prefix. Th
 
 Open the same download to **Verify and repair** or **Uninstall**. To upgrade, download edition 6 for each stage and choose **Update stage**. The original download only contains the edition you saved. An older download cannot downgrade an installed stage. Windows **Settings → Apps → Installed apps** lists each stage under **ACR Stage** and runs its saved maintenance tool even after the original download is deleted. Interrupted operations may require **Recover**. Removing the final managed stage can restore the stock menu when the entire inventory matches. Other removals rebuild the shared menu for the surviving stages. The editor and Quick Drive keep their existing removal defaults.
 
+## When Setup says another installation owns the stage
+
+Keep ACR closed. Leave the stage files, Contour folders and Windows entries in place. If you installed this stage with the editor or in another Steam library, manage that copy with its original tool.
+
+For a first install, download your stage again and open the new file with the gold mountain logo. If Setup stops, choose **Copy support code** and paste it into your reply, or send a screenshot.
+
 ## Storage and ownership
 
 - [Setup.cs](Setup.cs) verifies the kit, maintenance executable and recipe against compiled digests. These community builds are unsigned. Windows may show an unknown publisher warning. A checksum alone cannot identify the publisher. Do not disable Windows protections.
 - [worker.py](worker.py) checks files and package dependencies, writes a menu for the local installation and updates the optional Quick Drive catalog. An ambiguous Steam library, unknown mod, redirected folder or editor-owned stage blocks installation. Missing private files can be rebuilt. Changed files are left untouched.
 - Driver state, recovery copies and per-stage maintenance kits need additional space under `%LOCALAPPDATA%\ContourDrivers`. [maintenance.py](maintenance.py) uses the current user's Windows uninstall registry. The planner reserves 10% free space on affected volumes. A missing-file repair builds the entire stage in temporary storage, then restores just the missing files. There is no automatic pruning of recovery copies. A running maintenance stub may remain until Windows releases it.
 
-## Edition 7 crowd test
+Setup 1.0.1.7 reports which check stopped the installation and when it happened (`OPEN`, `REVIEW` or `APPLY`). Setup can offer to replace a verified leftover listing during review. Cancel leaves the listing in place.
 
-This branch prepares new Windows installers for the same three stage IDs. The public links above still serve edition 6. Keep tests separate from editor-owned installations. A newer installer can update a driver-owned stage through **Update stage**.
+## Edition 7 spectators
+
+All three routes keep their stage IDs. To get the extra spectators on an earlier standalone installation, download the stage again and choose **Update stage**.
 
 The [crowd planner](crowd_banks.py) adds standing groups after the base layout is complete. It ranks bends, crests and dips along the timed road, prefers the inside bank and tries the approach and exit if the turn itself has little safe ground. It then looks for longer gaps. Existing people, runner paths, boards, tape, painted objects and replay sightlines take priority. The stage-wide budget is 340 standing spectators per timed kilometre, including the original crowd. An unsuitable site stays empty. The default editor preview and new projects keep their original plans.
 

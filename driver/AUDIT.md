@@ -2,6 +2,14 @@
 
 **Public beta, edition 6, Steam build 26756580.** Each stage carries its own approved loading photograph alongside the source geometry and placement instructions. The earlier binary difference encoder and literal decoder are gone. The user confirmed distribution of the two existing images with their respective stages and supplied the third image for Castle Creek. This records the intended use of the photographs. The separate game-processing and distribution questions remain open.
 
+## Setup 1.0.1.6 test build for edition 6
+
+The old “belongs to another installation” message covers several different checks. A Pánuco fixture reproduced it with an empty mods folder and a leftover editor entry in the shared stage registry. A different game location and a real editor claim produced the same message. The screenshot alone cannot identify which check failed on the reporting PC.
+
+The new worker offers a replacement only for a matching stage, level, Steam build and game location. It checks the recorded workspace, build, ownership receipts, pending changes, menu catalog, Windows entry and on-disk files. A missing custom workspace stays blocked. Review identifies the replacement. The worker rechecks before applying, and the existing installation plan records the previous listing for rollback. An isolated Windows test forced registration to fail after the swap and verified restoration of the original listing and empty mods folder. This test used small stand-in containers and simulated Windows registration.
+
+All three test executables contain the same recipe bytes as their respective public edition 6 downloads. The five shared source and catalog files that changed in Pánuco and Castle Creek match the public extended El Habal kit. The remaining kit change is the installer worker. The front end and maintenance host use the editor mark, current icon and the website's route coordinates. These checks do not establish a full game installation or acceptance on an independent PC.
+
 ## Why the old trials were unsafe to share
 
 [inspect_literals.py](inspect_literals.py) counts the old copy instructions and literal ranges against each package in the approved build. It accounts for every output byte, including the container index, padding and header. Each column below counts uncompressed bytes stored as literals. Those bytes mix original stage work and data from game templates. They cannot be treated as a measure of copyrighted content.

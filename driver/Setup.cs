@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
@@ -15,12 +16,15 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Contour Stage Setup")]
 [assembly: AssemblyProduct("Contour Community Stages")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.7")]
+[assembly: AssemblyFileVersion("1.0.1.7")]
 
 internal sealed class Setup : Form {
-    readonly Color green = Color.FromArgb(17, 85, 68);
-    readonly Label heading = new Label(), message = new Label(), meta = new Label();
-    readonly Button primary = new Button(), other = new Button(), close = new Button();
+    // Shared with the editor header and the stage cards in docs/stages.css.
+    static readonly Color green = Color.FromArgb(18, 60, 49), gold = Color.FromArgb(255, 195, 64);
+    static readonly Color paper = Color.FromArgb(245, 246, 240), ink = Color.FromArgb(19, 46, 38);
+    static readonly Color muted = Color.FromArgb(73, 94, 85), line = Color.FromArgb(215, 222, 214);
+    readonly Label heading = new Label(), message = new Label();
+    readonly Button primary = new Button(), other = new Button(), close = new Button(), copy = new Button();
     readonly LinkLabel showFiles = new LinkLabel();
     readonly TextBox detail = new TextBox();
     readonly ProgressBar progress = new ProgressBar();
@@ -28,7 +32,7 @@ internal sealed class Setup : Form {
     readonly string folder = Path.Combine(Path.GetTempPath(), "Contour-"+Guid.NewGuid().ToString("N"));
     Process process;
     bool busy, canLaunch;
-    string location, approval, selected, summary, exact;
+    string location, approval, selected, summary, exact, supportCode;
 
     static string Hash(string path) {
         using (var sha = SHA256.Create())
@@ -65,17 +69,81 @@ internal sealed class Setup : Form {
         field.SetBounds(x, y, w, h);
         field.Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular);
         field.BackColor = Color.Transparent;
+        field.UseMnemonic = false;
         Controls.Add(field);
+    }
+
+    static GraphicsPath RoundedBox(int x, int y, int w, int h, int radius) {
+        int d = 2 * radius;
+        var path = new GraphicsPath();
+        path.AddArc(x, y, d, d, 180, 90);
+        path.AddArc(x+w-d, y, d, d, 270, 90);
+        path.AddArc(x+w-d, y+h-d, d, d, 0, 90);
+        path.AddArc(x, y+h-d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e) {
+        base.OnPaintBackground(e);
+        var g = e.Graphics;
+        var state = g.Save();
+        g.ScaleTransform(ClientSize.Width / 680f, ClientSize.Height / 560f);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var bar = new SolidBrush(green))
+        using (var mark = new Pen(gold, 3.5f))
+        using (var route = new Pen(green, 3))
+        using (var accent = new SolidBrush(gold))
+        using (var border = new Pen(line))
+        using (var card = RoundedBox(24, 166, 632, 296, 12)) {
+            g.FillPath(Brushes.White, card);
+            g.DrawPath(border, card);
+            g.FillRectangle(bar, 0, 0, 680, 66);
+            g.DrawLine(Pens.DarkSeaGreen, 188, 23, 188, 43);
+            // Gold mountain from app/ui/index.html, in the same 42 by 38 view box.
+            mark.StartCap = mark.EndCap = LineCap.Round;
+            mark.LineJoin = route.LineJoin = LineJoin.Round;
+            g.TranslateTransform(26, 14);
+            g.DrawLine(mark, 3, 31, 16, 8);
+            g.DrawBezier(mark, 16, 8, 19, 3, 24, 3, 27, 8);
+            g.DrawLine(mark, 27, 8, 39, 31);
+            g.DrawLine(mark, 10, 31, 20, 14);
+            g.DrawBezier(mark, 20, 14, 21, 12, 22, 12, 23, 14);
+            g.DrawLine(mark, 23, 14, 33, 31);
+            g.DrawLines(mark, new[] { new PointF(17,31), new PointF(21.5f,23), new PointF(26,31) });
+            g.TranslateTransform(488, 65);
+            g.DrawLines(route, Pins.Route);
+            var start = Pins.Route[0];
+            var finish = Pins.Route[Pins.Route.Length-1];
+            g.FillEllipse(bar, start.X-6, start.Y-6, 12, 12);
+            g.FillEllipse(accent, start.X-4, start.Y-4, 8, 8);
+            g.FillEllipse(Brushes.White, finish.X-6, finish.Y-6, 12, 12);
+            g.FillEllipse(bar, finish.X-4, finish.Y-4, 8, 8);
+        }
+        g.Restore(state);
     }
 
     void AddButton(Button button, string text, int x, int width) {
         button.Text = text;
-        button.SetBounds(x, 476, width, 43);
+        button.SetBounds(x, 492, width, 44);
         button.FlatStyle = FlatStyle.Flat;
-        button.FlatAppearance.BorderColor = Color.FromArgb(179, 201, 194);
+        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(231, 238, 227);
         button.BackColor = Color.White;
         button.ForeColor = green;
         button.Cursor = Cursors.Hand;
+        button.Paint += delegate(object sender, PaintEventArgs e) {
+            var rect = button.ClientRectangle;
+            using (var box = RoundedBox(0, 0, rect.Width-1, rect.Height-1, rect.Height/6))
+            using (var mask = (GraphicsPath)box.Clone())
+            using (var outside = new SolidBrush(paper))
+            using (var border = new Pen(line)) {
+                mask.AddRectangle(Rectangle.Inflate(rect, 1, 1));
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                e.Graphics.FillPath(outside, mask);
+                if (button.BackColor != gold) e.Graphics.DrawPath(border, box);
+            }
+        };
         Controls.Add(button);
     }
 
@@ -85,58 +153,77 @@ internal sealed class Setup : Form {
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
         Font = new Font("Segoe UI", 10);
-        ClientSize = new Size(670, 544);
+        ClientSize = new Size(680, 560);
+        DoubleBuffered = true;
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
-        BackColor = Color.White;
-        ForeColor = Color.FromArgb(21, 49, 42);
-        Label name = new Label();
-        SetText(name, 0, 0, 670, 81, 22, true);
-        name.Padding = new Padding(26, 19, 0, 0);
-        name.Text = Pins.Title;
-        name.BackColor = Color.FromArgb(19, 59, 51);
-        name.ForeColor = Color.White;
-        SetText(meta, 0, 81, 670, 40, 10, true);
-        meta.BackColor = name.BackColor;
-        meta.ForeColor = Color.FromArgb(255, 213, 146);
-        meta.Padding = new Padding(29, 2, 0, 0);
-        meta.Text = "CONTOUR     /     ASSETTO CORSA RALLY     /     OFFLINE FREE PRACTICE";
-        meta.BringToFront();
-        SetText(heading, 26, 145, 620, 36, 16, true);
-        SetText(message, 28, 192, 616, 88, 11, false);
+        BackColor = paper;
+        ForeColor = ink;
+        SetText(new Label { Text = "Contour", ForeColor = Color.White }, 73, 14, 104, 40, 18, true);
+        SetText(new Label { Text = "Stage Setup", ForeColor = Color.FromArgb(213, 221, 205) },
+                204, 23, 160, 24, 10, false);
+        SetText(new Label { Text = "Offline Free Practice", ForeColor = Color.White,
+                TextAlign = ContentAlignment.MiddleRight }, 410, 17, 244, 32, 10, true);
+        SetText(new Label { Text = Pins.Title }, 23, 78, 484, 49, 24, true);
+        SetText(new Label { Text = "Assetto Corsa Rally    ·    "+Pins.Distance+"    ·    Forward    ·    Edition "+Pins.Version,
+                ForeColor = muted }, 26, 129, 480, 28, 10, true);
+        SetText(heading, 42, 183, 595, 34, 15, true);
+        SetText(message, 44, 224, 590, 86, 10.5f, false);
+        message.ForeColor = muted;
         var panel = new Panel();
-        panel.SetBounds(30, 284, 610, 137);
-        panel.BackColor = Color.FromArgb(241, 246, 243);
-        panel.Padding = new Padding(12, 10, 10, 10);
+        panel.SetBounds(44, 314, 592, 128);
+        panel.BackColor = Color.FromArgb(241, 245, 239);
+        panel.Padding = new Padding(14, 11, 14, 11);
         Controls.Add(panel);
         detail.Dock = DockStyle.Fill;
         detail.ReadOnly = true;
         detail.Multiline = true;
-        detail.ScrollBars = ScrollBars.None;
-        detail.BackColor = Color.FromArgb(241, 246, 243);
+        panel.TabIndex = 5;
+        detail.TextChanged += delegate {
+            bool longText = detail.GetLineFromCharIndex(detail.TextLength) >= detail.ClientSize.Height / detail.Font.Height;
+            detail.ScrollBars = longText ? ScrollBars.Vertical : ScrollBars.None;
+        };
+        detail.BackColor = panel.BackColor;
         detail.BorderStyle = BorderStyle.None;
         detail.ForeColor = green;
-        detail.Font = new Font("Segoe UI", 9);
+        detail.Font = new Font("Segoe UI", 10);
         panel.Controls.Add(detail);
-        SetText(showFiles, 29, 426, 560, 28, 9, false);
+        SetText(showFiles, 25, 465, 560, 24, 9, false);
         showFiles.LinkColor = green;
         showFiles.Text = "Show exact file changes";
         showFiles.LinkClicked += delegate {
             bool expand = detail.Text == summary;
-            detail.ScrollBars = expand ? ScrollBars.Vertical : ScrollBars.None;
             detail.Text = expand ? exact : summary;
             showFiles.Text = expand ? "Show summary" : "Show exact file changes";
         };
-        progress.SetBounds(30, 445, 610, 6);
+        progress.SetBounds(26, 474, 628, 6);
         progress.Style = ProgressBarStyle.Marquee;
         Controls.Add(progress);
-        AddButton(close, "Cancel", 30, 105);
-        AddButton(other, "Uninstall", 271, 150);
-        AddButton(primary, "Continue", 433, 207);
-        primary.BackColor = green;
-        primary.ForeColor = Color.White;
-        primary.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+        AddButton(close, "Cancel", 24, 112);
+        AddButton(other, "Uninstall", 284, 150);
+        AddButton(primary, "Continue", 446, 210);
+        AddButton(copy, "Copy support code", 446, 210);
+        copy.Visible = false;
+        close.TabIndex = 0;
+        other.TabIndex = 1;
+        primary.TabIndex = copy.TabIndex = 2;
+        showFiles.TabIndex = 3;
+        foreach (Button action in new[] { primary, copy }) {
+            action.BackColor = gold;
+            action.FlatAppearance.MouseOverBackColor = Color.FromArgb(255, 207, 104);
+            action.FlatAppearance.MouseDownBackColor = Color.FromArgb(255, 174, 20);
+            action.ForeColor = ink;
+            action.Font = new Font("Segoe UI", 11, FontStyle.Bold);
+        }
+        copy.Click += delegate {
+            try {
+                Clipboard.SetText(supportCode);
+                copy.Text = "Code copied";
+            } catch (System.Runtime.InteropServices.ExternalException) {
+                copy.Text = "Try copying again";
+            }
+        };
         close.Click += delegate { Close(); };
         primary.Click += async delegate { await Advance(false); };
         other.Click += async delegate { await Advance(true); };
@@ -165,14 +252,25 @@ internal sealed class Setup : Form {
         progress.Visible = false;
         close.Enabled = true;
         primary.Visible = true;
+        close.Select();
     }
 
-    void Fail(Exception error) {
+    void Fail(Exception error, string ownership = null) {
         Idle();
         primary.Visible = other.Visible = false;
-        heading.Text = "Unable to continue";
-        detail.ScrollBars = ScrollBars.Vertical;
+        heading.Text = ownership == null ? "Unable to continue" : "Check this stage’s installation";
+        heading.ForeColor = Color.FromArgb(142, 57, 28);
+        detail.Parent.BackColor = detail.BackColor = Color.FromArgb(250, 239, 229);
+        detail.ForeColor = ink;
         message.Text = "Keep ACR closed if a change was interrupted. Reopen this download to check recovery.";
+        if (ownership != null) {
+            string phase = selected == null ? "OPEN" : approval == null ? "REVIEW" : "APPLY";
+            supportCode = ownership + "-" + phase;
+            copy.Visible = true;
+            message.Text = "Support code  " + supportCode + "\r\n\r\n" +
+                (approval == null ? "No game files were changed." :
+                 "Keep ACR closed. Reopen this download and check for Recover.");
+        }
         detail.Text = error.Message;
         close.Text = "Close";
     }
@@ -225,7 +323,11 @@ internal sealed class Setup : Form {
             if (line == null) throw new IOException("The stage worker stopped unexpectedly.");
             var row = json.Deserialize<Dictionary<string, object>>(line);
             string state = (string)row["state"];
-            if (state == "error") throw new InvalidDataException((string)row["message"]);
+            if (state == "error") {
+                Fail(new InvalidDataException((string)row["message"]),
+                     row.ContainsKey("ownership") ? (string)row["ownership"] : null);
+                return;
+            }
             if (state == "progress") {
                 heading.Text = "Preparing your stage…";
                 detail.Text = (string)row["message"];
@@ -241,12 +343,11 @@ internal sealed class Setup : Form {
                 heading.Text = selected == "install" ? "Your Steam game is compatible" :
                                selected == "recover" ? "An interrupted change needs recovery" :
                                selected == "update" ? "An update is available" : "Manage this stage";
-                message.Text = String.Format("{0:0.00} km   ·   Forward   ·   Release {1}   ·   {2:0.00} GB installed\r\n\r\n"+
-                    "Close ACR first. Preparing this stage can take several minutes. You’ll review changes before installation or removal.", row["km"], row["version"],
+                message.Text = String.Format("{0:0.00} GB installed   ·   Steam build 26756580\r\n\r\n"+
+                    "Close ACR first. Preparation can take several minutes. You’ll review changes before installation or removal.",
                     Convert.ToDouble(row["size"])/1e9);
-                detail.Text = "ACR build 26756580\r\n"+location+"\r\n\r\n"+
-                    "Installation adds a maintenance entry in Windows Installed apps. "+
-                    "You can also reopen this download to remove the stage.";
+                detail.Text = location+"\r\n\r\n"+
+                    "Reopen this download to repair or remove the stage. You can also remove it from Windows Settings → Apps → Installed apps.";
                 other.Visible = actions.Length > 1;
                 primary.Text = selected == "install" ? "Review installation" :
                                selected == "uninstall" ? "Review removal" : Caption(selected);
@@ -265,9 +366,14 @@ internal sealed class Setup : Form {
                     selected == "repair" ? (files.Length == 0 ? "All stage files match the original download." :
                     "Restore "+files.Length+" missing stage files. Existing files will be preserved.") :
                     "We’ll add the stage to Free Practice under Wales. You can delete your download afterward and manage the stage from Windows Installed apps.";
-                detail.Text = summary;
                 exact = (files.Length == 0 ? "Stage files already match." : String.Join("\r\n", files))+
                     "\r\nReview "+approval;
+                if (row.ContainsKey("replace_listing") && (bool)row["replace_listing"]) {
+                    summary = "Only an old listing remains for this stage. Choose Install stage to replace it " +
+                              "and add the stage to Free Practice. Your Contour projects are preserved.";
+                    exact = "Replace old listing for " + Pins.Title + "\r\n" + exact;
+                }
+                detail.Text = summary;
                 showFiles.Visible = true;
                 primary.Text = Caption(selected);
             } else if (state == "complete") {

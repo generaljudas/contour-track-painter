@@ -112,6 +112,8 @@ The host resolves its packaged worker at `runtime/python/python.exe`. User setup
 
 ## Contour logo
 
+The Windows stage installer and its maintenance window draw the same mark in [Setup.cs](../driver/Setup.cs). Check both when changing the header. The [packager](../driver/package_trial.py) reads each stage outline from the download page's checked-in SVG at build time. Keep the 136 × 74 view box and single absolute polyline path, or update the parser and driver tests together.
+
 The editor header in [app/ui/index.html](../app/ui/index.html) uses the gold mountain from the [stage download page](index.html). Keep their SVG paths and the green header backgrounds in sync. The Windows host embeds [Contour.ico](../app/Contour.ico) for the executable, shortcut and windows.
 
 After changing the mark, install the optional SVG renderer in your development environment with `python -m pip install resvg-py==0.5.0` and run `python -B build/CreateIcon.py`. Check the nine sizes from 16 to 256 pixels and commit the regenerated icon. Normal builds use the checked-in icon.
