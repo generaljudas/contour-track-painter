@@ -36,7 +36,9 @@ const FreeDraw = (() => {
     });
     for (const [key,[,,lo,hi]] of Object.entries(fields)) {
       const a = doc[key];
-      if (!Array.isArray(a) || a.length<2 || a.length>500 || a[0]?.[0]!==0 || a.at(-1)?.[0]!==1) invalid();
+      // Banking passes may record one key every two metres along a 29 km route.
+      const maxKeys=key==='camber'?16000:500;
+      if (!Array.isArray(a) || a.length<2 || a.length>maxKeys || a[0]?.[0]!==0 || a.at(-1)?.[0]!==1) invalid();
       a.forEach((p,i) => {
         if (!pair(p) || (i && p[0]-a[i-1][0]<1e-6) || p[1]<lo || p[1]>hi) invalid();
       });

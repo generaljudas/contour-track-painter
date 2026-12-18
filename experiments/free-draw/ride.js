@@ -1,0 +1,162 @@
+'use strict';
+const held=new Set();
+const drive=$('drive');
+let travel={s:0,speed:0,velocity:0};
+let previousRoute;
+let grab=null, frame=0, clock=0, halfSpan=1;
+const idleHelp=$('dragHelp').textContent;
+
+function enterRide() {
+  if (!route.length || action) return;
+  const fraction=Number($('seek').value)/1000;
+  const restart=fraction===1 && previousRoute!==route;
+  travel={s:restart?0:fraction*route.length,speed:0,velocity:0};
+  message='';
+  document.querySelector('main').hidden=true;
+  $('ride').hidden=false;
+  drive.focus({preventScroll:true});
+  drawRide();
+}
+function leaveRide() {
+  stopRide();
+  finishGrab();
+  $('ride').hidden=true;
+  document.querySelector('main').hidden=false;
+  previousRoute=route;
+  $('seek').value=route.length?travel.s/route.length*1000:0;
+  fitView();paint();
+}
+function stopRide() {
+  held.clear();
+  travel.speed=travel.velocity=clock=0;
+  cancelAnimationFrame(frame);frame=0;
+  if (!$('ride').hidden && route.length) drawRide();
+}
+function seekRide(s) {
+  stopRide();travel.s=s;drawRide();
+}
+$('enterRide').onclick=enterRide;
+$('exitRide').onclick=leaveRide;
+$('startRide').onclick=()=>seekRide(0);
+$('rideSeek').oninput=e=>seekRide(Number(e.target.value));
+$('stopRide').onclick=stopRide;
+$('rideUndo').onclick=()=>{stopRide();historyStep(past,future);};
+$('rideRedo').onclick=()=>{stopRide();historyStep(future,past);};
+$('level').onclick=()=>{
+  const pass=Banking.stroke(route);
+  pass.add(travel.s,0);
+  edit({...doc,camber:pass.finish(doc.camber)});
+};
+
+function drawMini(p) {
+  const {ctx,w,h}=surface('mini');
+  const line=route.line;
+  let l=Infinity,r=-Infinity,top=Infinity,bottom=-Infinity;
+  for (const q of line) {
+    l=Math.min(l,q.x);r=Math.max(r,q.x);
+    top=Math.min(top,q.y);bottom=Math.max(bottom,q.y);
+  }
+  const k=Math.min((w-32)/Math.max(r-l,1),(h-32)/Math.max(bottom-top,1));
+  const map=q=>[w/2+(q.x-(l+r)/2)*k,h/2+(q.y-(top+bottom)/2)*k];
+  const path=[];
+  for (let i=0;i<line.length;i+=Math.ceil(line.length/700)) path.push(map(line[i]));
+  path.push(map(line.at(-1)));
+  stroke(ctx,path,'#ecedda',2);
+  dot(ctx,...path[0],3,'#fff');
+  ctx.translate(...map(p));ctx.rotate(p.heading);
+  const arrow=[[-7,-6],[9,0],[-7,6],[-4,0],[-7,-6]];
+  stroke(ctx,arrow,'#173e32',4);stroke(ctx,arrow,'#ffc340',1,true);
+}
+function drawRide() {
+  if ($('ride').hidden || !route.length || !drive.clientWidth) return;
+  travel.s=clamp(travel.s,0,route.length);
+  const view=driveView(drive,route,travel.s,grab?.pass.preview??route.curves.camber,!!grab);
+  const p=view.at;
+  halfSpan=view.halfSpan;
+  drawMini(p);
+  const degrees=Math.atan(Math.abs(p.camber)/100)*180/Math.PI;
+  $('tiltLabel').textContent=degrees<.05?'Level':degrees.toFixed(1)+'° '+(p.camber>0?'left':'right');
+  $('metres').textContent=Math.round(p.s)+' m';
+  $('total').textContent=Math.round(route.length)+' m';
+  $('rideSeek').max=route.length;
+  $('rideSeek').value=p.s;
+  $('rideUndo').disabled=!past.length || !!grab;
+  $('rideRedo').disabled=!future.length || !!grab;
+  $('speed').textContent=travel.velocity?Math.max(1,Math.round(Math.abs(travel.velocity)*3.6)):0;
+  $('direction').textContent=travel.velocity<0?'Reverse':travel.velocity>0?'Forward':
+    travel.s===route.length?'Finish':travel.s===0?'Start':'Stopped';
+  $('dragHelp').textContent=grab?'Banking · Release to finish this pass':message||idleHelp;
+}
+
+function tick(time) {
+  frame=0;
+  if ($('ride').hidden) return;
+  const dt=clock?clamp((time-clock)/1000,0,.08):0;
+  clock=time;
+  const prev=travel.s;
+  travel=Banking.advance(travel,held,dt,route.length);
+  if (grab && prev!==travel.s) {
+    grab.moved=true;
+    grab.pass.add(travel.s,grab.value);
+  }
+  drawRide();
+  if (travel.speed || held.has('KeyW') || held.has('KeyS')) frame=requestAnimationFrame(tick);
+  else clock=0;
+}
+window.addEventListener('keydown',e=>{
+  if ($('ride').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code==='Escape') {
+    if (grab) {stopRide();finishGrab(true);}
+    else leaveRide();
+    return;
+  }
+  if (e.code==='Space') {
+    e.preventDefault();stopRide();return;
+  }
+  if (!['KeyW','KeyS','ShiftLeft','ShiftRight'].includes(e.code)) return;
+  e.preventDefault();
+  if (e.repeat || held.has(e.code)) return;
+  held.add(e.code);
+  if (e.code==='KeyW' || e.code==='KeyS')
+    travel.speed=Banking.adjust(travel.speed,(e.code==='KeyW'?1:-1)*5/3.6);
+  if (!frame) frame=requestAnimationFrame(tick);
+});
+window.addEventListener('keyup',e=>held.delete(e.code));
+window.addEventListener('blur',()=>{
+  if (!$('ride').hidden) {stopRide();finishGrab();}
+});
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden && !$('ride').hidden) {stopRide();finishGrab();}
+});
+
+drive.onpointerdown=e=>{
+  if (grab || e.button!==0) return;
+  drive.focus({preventScroll:true});
+  drive.setPointerCapture(e.pointerId);
+  const start=route.curves.camber(travel.s/route.length);
+  grab={x:e.clientX,y:e.clientY,id:e.pointerId,side:e.offsetX<drive.clientWidth/2?-1:1,
+    halfSpan,start,value:start,pass:Banking.stroke(route)};
+  action={type:'ride'};
+  grab.pass.add(travel.s,start);
+  drawRide();
+};
+drive.onpointermove=e=>{
+  if (!grab || e.pointerId!==grab.id) return;
+  const next=Banking.tilt(grab,e.clientX-grab.x,e.clientY-grab.y);
+  if (next===grab.value) return;
+  grab.value=next;
+  grab.pass.add(travel.s,next);
+  drawRide();
+};
+function finishGrab(cancel=false) {
+  if (!grab) return;
+  const old=grab;
+  grab=null;action=null;
+  if (drive.hasPointerCapture(old.id)) drive.releasePointerCapture(old.id);
+  if (!cancel && (old.axis || old.moved)) edit({...doc,camber:old.pass.finish(doc.camber)});
+  else drawRide();
+}
+drive.onpointerup=e=>{if (grab?.id===e.pointerId) finishGrab();};
+drive.onpointercancel=e=>{if (grab?.id===e.pointerId) finishGrab(true);};
+drive.onlostpointercapture=e=>{if (grab?.id===e.pointerId) finishGrab();};
+new ResizeObserver(drawRide).observe(drive);

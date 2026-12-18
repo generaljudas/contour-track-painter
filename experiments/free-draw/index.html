@@ -6,7 +6,10 @@
 <title>Free Draw · Contour</title>
 <link rel="stylesheet" href="sketch.css">
 <script defer src="geometry.js"></script>
+<script defer src="banking.js"></script>
+<script defer src="drive-view.js"></script>
 <script defer src="sketch.js"></script>
+<script defer src="ride.js"></script>
 </head>
 <body>
 <header>
@@ -25,6 +28,7 @@
       <label>Add hairpin <input type="number" id="radius" min="8" max="100" value="24"> m</label>
       <button id="left" title="Append a left hairpin">↶ Left</button><button id="right" title="Append a right hairpin">↷ Right</button>
       <button id="fit">Fit</button>
+      <button id="enterRide">Bank in 3D</button>
     </div>
     <div class="viewport"><canvas id="map" aria-label="Plan view. Click or draw to extend the route."></canvas>
       <span id="tip">Click or draw to extend · Drag dots to reshape or change radius · Right-click to remove · Shift-drag to pan · Scroll to zoom</span>
@@ -35,7 +39,7 @@
     <canvas id="section" aria-label="Cross section facing forwards"></canvas>
     <div class="details">
       <label for="seek">Move along the road</label>
-      <input type="range" id="seek" min="0" max="1000" value="510">
+      <input type="range" id="seek" min="0" max="1000" value="510" step="any">
       <div id="values"></div>
       <div id="stats"></div>
       <div id="status" role="status"></div>
@@ -51,6 +55,31 @@
     <div id="hint"></div>
   </section>
 </main>
+<section id="ride" hidden aria-label="Road banking">
+  <div class="bar">
+    <button id="exitRide">← Plan</button><strong>Banking</strong>
+    <button id="rideUndo">Undo</button><button id="rideRedo">Redo</button>
+    <button id="level">Level here</button>
+    <div class="spacer"></div>
+    <span id="tiltLabel"></span>
+  </div>
+  <div class="viewport">
+    <canvas id="drive" tabindex="0" aria-label="Drag left or right to lean the road. Pull either edge up or down."></canvas>
+    <div id="pace"><b id="speed">0</b> km/h <span id="direction"></span></div>
+    <canvas id="mini" aria-label="Position on the stage"></canvas>
+    <div id="dragHelp">Drag left or right to lean · Pull either end up or down</div>
+  </div>
+  <div id="transport">
+    <button id="startRide">Start</button>
+    <output id="metres"></output>
+    <input id="rideSeek" aria-label="Position along the road" type="range" min="0" step="any">
+    <span id="total"></span>
+    <button id="stopRide">Stop</button>
+  </div>
+  <div id="keys"><span><kbd>W</kbd> Faster</span><span><kbd>S</kbd> Slower → reverse</span>
+    <span><kbd>Shift</kbd> 5× speed</span><span><kbd>Space</kbd> Stop</span>
+    <span>Hold the mouse button to bank as you travel.</span></div>
+</section>
 <footer><span id="saved">Example sketch</span><span>Sketch files only · No game installation</span></footer>
 </body>
 </html>

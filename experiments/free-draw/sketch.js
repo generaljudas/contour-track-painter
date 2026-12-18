@@ -24,6 +24,7 @@ function change(next) {
   }
 }
 function edit(next,fit=false) {
+  if (!$('ride').hidden && fit) leaveRide();
   const before=doc;
   if (change(next)) {
     remember(before);
@@ -76,6 +77,7 @@ function dot(ctx,x,y,r,fill='#fffef4',border='#174f43') {
   ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=border;ctx.lineWidth=2;ctx.stroke();
 }
 function fitView() {
+  if (!$('ride').hidden) return;
   const {line}=route;
   const xs=line.map(p=>p.x), ys=line.map(p=>p.y);
   const l=line.length?Math.min(...xs):0, r=line.length?Math.max(...xs):500;
@@ -163,12 +165,13 @@ const hints={
   elevation:'Height in metres. Set a steady descent, then add crests and dips.',
   left:'Ground beyond the left shoulder. Positive rises uphill, negative drops away.',
   right:'Ground beyond the right shoulder. Positive rises uphill, negative drops away.',
-  camber:'Positive raises the right edge. Negative banks into a right turn.',
   width:'Physical driving width in metres. Widen a hairpin or squeeze an exit.'
 };
 for (const [key,[title]] of Object.entries(fields)) {
+  if (key==='camber') continue;
   const button=document.createElement('button');
   button.textContent=title;
+  button.dataset.layer=key;
   button.onclick=()=>{layer=key;paint();};
   $('tabs').append(button);
 }
@@ -208,22 +211,31 @@ function drawGraph(at) {
 }
 function paint() {
   const {line,length,warning}=route;
-  const at=line.reduce((best,p)=>Math.abs(p.t-Number($('seek').value)/1000)<Math.abs(best.t-Number($('seek').value)/1000)?p:best,
-    line[0]||{t:0,s:0,width:5.5,camber:0,left:0,right:0,z:0,grade:0});
+  $('saved').textContent=saved===JSON.stringify(doc)?'Free Draw · Sketch ready':'Unsaved changes';
+  if (!$('ride').hidden) {
+    if (!length) leaveRide();
+    else drawRide();
+    return;
+  }
+  $('enterRide').disabled=!length;
+  const at=length?Banking.sample(route,length*Number($('seek').value)/1000):
+    line[0]||{t:0,s:0,width:5.5,camber:0,left:0,right:0,z:0,grade:0};
   $('gradeBox').hidden=layer!=='elevation';
-  [...$('tabs').children].forEach((button,i)=>button.setAttribute('aria-pressed',String(Object.keys(fields)[i]===layer)));
+  for (const button of $('tabs').children)
+    button.setAttribute('aria-pressed',String(button.dataset.layer===layer));
   $('hint').textContent=hints[layer]+' Click to add points, drag to shape, right-click to remove.';
   $('undo').disabled=!past.length;$('redo').disabled=!future.length;
   $('left').disabled=$('right').disabled=$('seek').disabled=!length;
   $('station').textContent=Math.round(at.s)+' m';
   const steep=route.peak>30?'Peak grade '+route.peak.toFixed(1)+'%. Check for abrupt height changes.':'';
   $('status').textContent=message||warning||steep||(length && length<80?'Draw at least 80 m for a geometry check.':'');
-  $('saved').textContent=saved===JSON.stringify(doc)?'Free Draw · Sketch ready':'Unsaved changes';
   $('stats').textContent=(length/1000).toFixed(2)+' km in plan · '+signed(length?line.at(-1).z-line[0].z:0)+' m overall';
-  const rows=[['Height',at.z,'m'],['Grade',at.grade,'%'],['Left',at.left,'%'],['Right',at.right,'%'],['Camber',at.camber,'%'],['Width',at.width,'m']];
+  const tilt=Math.atan(Math.abs(at.camber)/100)*180/Math.PI;
+  const rows=[['Height',at.z,'m'],['Grade',at.grade,'%'],['Left',at.left,'%'],['Right',at.right,'%'],
+    ['Tilt',tilt,tilt<.05?'°':at.camber>0?'° L':'° R'],['Width',at.width,'m']];
   $('values').replaceChildren(...rows.map(([name,v,u])=>{
     const span=document.createElement('span'), b=document.createElement('b');
-    span.textContent=name;b.textContent=(name==='Width'?v.toFixed(1):signed(v))+u;
+    span.textContent=name;b.textContent=(name==='Width'||name==='Tilt'?v.toFixed(1):signed(v))+u;
     span.append(b);return span;
   }));
   drawMap(at);drawGraph(at);drawSection(at);
@@ -367,11 +379,16 @@ window.onbeforeunload=e=>{
   if (JSON.stringify(doc)!==saved) {e.preventDefault();e.returnValue=true;}
 };
 window.onkeydown=e=>{
-  if (!(e.ctrlKey || e.metaKey) || action) return;
+  if (!(e.ctrlKey || e.metaKey)) return;
   const key=e.key.toLowerCase();
   if (!['z','y','s'].includes(key)) return;
   if (key!=='s' && e.target.type==='number') return;
   e.preventDefault();
+  if (!$('ride').hidden) {
+    stopRide();
+    if (key==='s') finishGrab();
+  }
+  if (action) return;
   $(key==='s'?'save':key==='y'||e.shiftKey?'redo':'undo').click();
 };
 new ResizeObserver(()=>{fitView();paint();}).observe($('map'));

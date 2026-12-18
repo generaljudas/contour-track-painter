@@ -4,15 +4,25 @@ Can someone invent a sequence of corners, change how it feels on a descent and g
 
 ## Try it
 
-Open [index.html](index.html) in a desktop browser from a local checkout. Keep the CSS and both JavaScript files beside it. No server, game or survey is required.
+Open [index.html](index.html) in a desktop browser from a local checkout. Keep the CSS and JavaScript files beside it. No server, game or survey is required.
 
 1. Start with the example. Drag the gold dot at the hairpin exit toward the entry. The radius shrinks and the slope stays at −12%. Undo restores the bend.
 2. Choose **New sketch**. Click points for a smooth series of bends or draw a stroke. Drag white points to move them. Right-click a point to remove it. Zoom with the wheel, pan with Shift and drag, or use **Fit**.
 3. After at least two points, set a radius and append a **Left** or **Right** hairpin. It turns 180° from the incoming direction. Continue from the exit by clicking the next point. Leave room for both lanes, shoulders and the run out of the corner.
 4. In **Elevation**, set the grade to −12% and choose **Set full slope**. This replaces just the height profile. Click to add a crest or draw over part of the line. Drag a dot to change it. Right-click an interior dot to remove it.
-5. Use **Left bank** and **Right bank** to cut into a hill or create a drop. **Camber** tilts the driving surface across the car. Try −8% at a right hairpin, then ease back to zero. In **Width**, give the apex 8 m of gravel and narrow the exit to 5 m.
+5. Use **Left bank** and **Right bank** to cut into a hill or create a drop. In **Width**, give the apex 8 m of gravel and narrow the exit to 5 m. Choose **Bank in 3D** above the map to lean the driving surface itself.
 6. Move the slider along the route. The arrow, profile cursor and section show the same location. Red on the map suggests an overlap or a tight inside edge. The section illustrates the requested slopes. The actual terrain generator can shorten the inside verge.
 7. **Save sketch** or Ctrl+S requests a JSON download. Check that it finished before closing. **Open** reads that file locally. Undo and redo include changing sketches during this session. No autosave, Contour draft, installation or game assets are involved.
+
+## Bank in 3D
+
+Start with the example at the hairpin. The gold bar spans the road at your current position. Drag either end up or down. You can also drag horizontally anywhere in the view to lean toward the mouse. The dashed line stays level. **Level here** returns the current section to flat.
+
+Tap **W** to go faster or hold it to accelerate. Release to cruise. **S** slows you down and continues into reverse. Hold **Shift** to travel five times faster in either direction. **Space** stops instantly. The slider lets you jump to a bend. The camera keeps looking toward the finish when you reverse.
+
+Keep the mouse down while moving to draw a continuous lean. Ease it back to level as you exit the corner. Release to finish one undoable pass. **Esc** during a drag cancels that pass and stops travel. **Plan** returns to the map. Use **Save sketch** to keep your changes.
+
+The view follows the drawn road with a level camera roll. The displayed angle describes the road surface. There is no suspension or car physics simulation. Shoulder shapes, wheel tracks, markers and sky are illustrative. The speed readout uses horizontal distance. Banking samples are spaced at most 2 m apart with an eased transition over roughly 18 m on each side. The original ±15% cross slope limit is about 8.5° each way. Long passes can exceed the old prototype's 500-key limit. Use this version to reopen those files.
 
 ## How the experiment works
 

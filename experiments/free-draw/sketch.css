@@ -53,6 +53,35 @@ output,#values b {font:var(--mono); font-weight:700}
 #hint {padding:4px 16px 11px; font-size:13px; color:#495e55}
 [hidden] {display:none!important}
 footer {background:#e8ebdf; border-top:1px solid var(--line); padding:6px 16px; font:var(--mono); justify-content:space-between}
+#enterRide, #exitRide {background:var(--green); color:white}
+#enterRide:hover, #exitRide:hover {background:#265946}
+#ride {flex:1; min-height:510px}
+#ride .viewport {background:#dfb376; user-select:none}
+#drive {position:absolute; height:100%; cursor:grab; outline:none}
+#drive:active {cursor:grabbing}
+#tiltLabel {font-size:16px; font-weight:650; font-variant-numeric:tabular-nums}
+#pace, #mini, #dragHelp {position:absolute; pointer-events:none; color:white;
+  background:#102f29e8; border-radius:9px; box-shadow:0 2px 6px #15251b20}
+#pace {left:18px; top:16px; padding:10px 15px; font-size:14px}
+#speed {font:600 29px Consolas,monospace}
+#direction {margin-left:8px; color:#ffcf68; font-weight:600}
+#mini {right:18px; top:16px; width:min(23%,220px); height:106px}
+#dragHelp {bottom:16px; left:50%; transform:translateX(-50%); padding:8px 14px;
+  width:max-content; max-width:95%; font-size:14px; text-align:center}
+#transport, #keys {display:flex; align-items:center; gap:14px; padding:10px 20px}
+#transport {font:var(--mono); background:#eeefe6}
+#transport button {font-family:"Segoe UI", sans-serif}
+#metres {min-width:58px; margin:0; text-align:right}
+#rideSeek {flex:1; min-width:25px}
+#keys {justify-content:center; gap:24px; flex-wrap:wrap; font-size:13px}
+kbd {display:inline-block; font:600 13px Consolas,monospace; padding:3px 7px;
+  background:#fff; border:1px solid var(--line); border-bottom-width:3px; border-radius:5px}
+@media(max-width:790px) {
+  #keys, #transport {gap:8px; padding:7px}
+  #mini {height:75px}
+  #dragHelp {font-size:12px}
+  #ride {min-height:max(580px,80dvh)}
+}
 @media(max-width:1000px) {
   button {padding:6px 8px}
   main {grid-template-columns:minmax(0,1fr) 264px}
