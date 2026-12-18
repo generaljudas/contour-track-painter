@@ -7,12 +7,14 @@ _lock = threading.Lock()
 _job = None
 
 
-def start(stage, revision):
+def start(stage, revision, *, sections=True):
     from imported_track import is_imported
     from project import track
 
     if not isinstance(stage, str) or not is_imported(stage):
         raise ValueError('Greece Style Fill requires a full LiDAR track.')
+    if not isinstance(sections, bool):
+        raise ValueError('Invalid Greece fill selection.')
     route = track(stage)
     if route.info.get('test_window'):
         raise ValueError('Greece Style Fill requires a full LiDAR track.')
@@ -24,7 +26,7 @@ def start(stage, revision):
         if _job and _job['status'] == 'running':
             raise ValueError('Greece Style Fill is already running. Wait for it to finish.')
         job = dict(id=uuid.uuid4().hex, stage=stage, revision=revision, status='running',
-                   message='Preparing Greece Style Fill…', abandoned=False)
+                   message='Preparing Greece Style Fill…', abandoned=False, sections=sections)
         _job = job
         worker = threading.Thread(target=_generate, args=(route, job), daemon=True)
         try:
@@ -48,7 +50,7 @@ def _generate(route, job):
 
     try:
         from greece_soft_fill import generate
-        result = generate(route, progress=progress)
+        result = generate(route, progress=progress, sections=job['sections'])
         placements = result['placements']
         update = dict(status='ready', message='Greece Style Fill is ready.', placements=placements,
                       total=len(placements), summary=result['stats'])

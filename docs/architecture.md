@@ -70,3 +70,7 @@ Except for `setup.json`, these paths are relative to the workspace. The app inst
 When a draft includes a loading photo, its normalized PNG is frozen in the snapshot. The cooker emits an uncompressed UI texture under the stage's private `/Game/Stagegen/` path in the painting archive. The shared menu includes `DT_LoadingScreen` when this stage needs its row added, changed or removed. It uses the active loading table as input and preserves other rows. Installation and rollback use the regular transaction for the painting and menu. [Loading photo guide](loading-screens.md)
 
 `app/engine/` holds the vendored tools and reader/writer for the portable LiDAR path. The older Ajo and Switzerland workflows use explicitly selected prepared stages. Their reports describe those specific builds. [Source provenance](source-provenance.md) · [Foliage packaging](../app/FOLIAGE-PACKAGING.md) · [Performance notes](../app/PERFORMANCE.md)
+
+### Desert foliage sections
+
+Greece Style Fill runs the original seeded placement and smoothing steps, then balances debris and grass before checking surveyed slopes for gaps. Each pass uses its own seed. Classic (`sections=false`) stops after smoothing. Reuse surveyed ground checks, the installed asset catalogue, the generated placement ID prefix, pagination and the existing undo transaction. Save the resulting placements in the existing format. No new project field or build dependency is needed. See the [survey and acceptance criteria](research-greece-fill.md#desert-sections-17-december-2026).

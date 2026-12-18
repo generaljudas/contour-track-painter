@@ -51,7 +51,7 @@ METHODS={
  "dressing.preview":"Preview the installed or planned stage dressing for a project without saving or building. Required project.",
  "project.patch":"Atomically update a painting. Required stage and expected_revision. Optional add, remove, delete_added, road_texture_width_m, stage_dressing (density, tape and officials, or null to turn off).",
  "project.paint":"Generate a deterministic brush stroke. Required stage, asset, points, expected_revision. Optional radius, density, randomness, scale, seed, commit (default false).",
- "greece_fill.start":"Generate Greece Soft Fill for a full LiDAR track. Required stage and surveyed revision. Use a persistent API session.",
+ "greece_fill.start":"Generate desert foliage on a full LiDAR track. Optional sections=false selects Classic. Required stage and surveyed revision. Use a persistent API session.",
  "greece_fill.status":"Read progress or the finished placement count. Required id.",
  "greece_fill.page":"Fetch a page of generated placements. Required id and offset. Does not save.",
  "greece_fill.close":"Release an autofill job and its placement data. Required id.",
@@ -179,7 +179,7 @@ def dispatch(method,p=None):
     if method.startswith('greece_fill.'):
         import greece_fill_jobs
         action=method.split('.',1)[1]
-        if action=='start':return greece_fill_jobs.start(p['stage'],p['revision'])
+        if action=='start':return greece_fill_jobs.start(p['stage'],p['revision'],sections=p.get('sections',True))
         if action=='status':return greece_fill_jobs.status(p['id'])
         if action=='page':return greece_fill_jobs.page(p['id'],p['offset'])
         if action=='close':return greece_fill_jobs.close(p['id'])

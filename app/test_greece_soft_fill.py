@@ -51,5 +51,66 @@ class SurveyScaleTests(unittest.TestCase):
                 np.testing.assert_allclose(distance, 60. * scale)
 
 
+class SectionTests(unittest.TestCase):
+    def test_balance_keeps_identity_and_does_not_thin_scrub_or_trees(self):
+        from greece_sections import balance
+        names = ['Debri01', 'FieldGrass', 'DryStraw', 'Boxthorn', 'Tree']
+        rows = [dict(asset='/Grass/SM_' + name, id=(i, name), scale=1.2)
+                for i in range(1000) for name in names]
+        kept = balance(rows)
+        self.assertEqual(kept, balance(rows))
+        counts = [sum(p['asset'].endswith(name) for p in kept) for name in names]
+        self.assertTrue(200 < counts[0] < 280)
+        self.assertTrue(all(710 < count < 810 for count in counts[1:3]))
+        self.assertEqual(counts[3:], [1000, 1000])
+        ids = {p['id'] for p in kept}
+        self.assertEqual(kept, [p for p in rows if p['id'] in ids])
+        self.assertEqual(balance(rows[:1]), rows[:1])
+
+    def test_automation_defaults_to_sections_and_requires_a_boolean(self):
+        from automation import dispatch
+        from unittest.mock import patch
+        params = dict(stage='lidar-0123456789ab', revision='test')
+        with patch('greece_fill_jobs.start') as start:
+            dispatch('greece_fill.start', params)
+            start.assert_called_once_with(params['stage'], 'test', sections=True)
+            dispatch('greece_fill.start', dict(params, sections=False))
+            start.assert_called_with(params['stage'], 'test', sections=False)
+        for invalid in (0, 1, None, 'false'):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, 'selection'):
+                dispatch('greece_fill.start', dict(params, sections=invalid))
+
+    def test_independent_continuous_slopes(self):
+        from greece_sections import section_fields
+        station = np.arange(0., 2000., 2.)
+        left, right = [section_fields(station, np.full(len(station), side), 0., 2000., 88)
+                       for side in (-1, 1)]
+        self.assertLess(abs(np.corrcoef(left[0], right[0])[0, 1]), .8)
+        self.assertGreater(np.ptp(left[0]), .4)
+        self.assertLess(np.max(abs(np.diff(left))), .03)
+        np.testing.assert_array_equal(left, section_fields(station, -np.ones(len(station)), 0., 2000., 88))
+
+    def test_enrichment_rejects_voids_crowding_and_large_footprints(self):
+        from greece_sections import enrich
+        def positions(s, side, d):
+            return np.c_[s, side*d], np.where(s > 220, -np.inf, d-3)
+        road = SimpleNamespace(start=0., end=400., scale=1., positions=positions)
+        asset = '/Trees/SM_Boxthorn03'
+        eligible = {asset: dict(scale_proxy=dict(median=1.))}
+        initial = [dict(x=22., y=40.)]
+        rows = enrich(road, initial, eligible, {asset: 3.})
+        self.assertTrue(rows)
+        self.assertEqual(rows, enrich(road, initial, eligible, {asset: 3.}))
+        self.assertEqual(initial, [dict(x=22., y=40.)])
+        self.assertEqual(len({p['id'] for p in rows}), len(rows))
+        xy = np.array([[p['x'], p['y']] for p in rows])
+        self.assertTrue(np.all(xy[:, 0] <= 220))
+        self.assertTrue(np.all(abs(xy[:, 1]) >= 20))
+        self.assertGreaterEqual(np.linalg.norm(xy-[22., 40.], axis=1).min(), 3.)
+        self.assertGreaterEqual(cKDTree(xy).query(xy, k=2)[0][:, 1].min(), 1.65)
+        self.assertEqual(enrich(road, initial, eligible, {asset: 90.}), [])
+        self.assertEqual(enrich(road, initial, {}, {}), [])
+
+
 if __name__ == '__main__':
     unittest.main()
