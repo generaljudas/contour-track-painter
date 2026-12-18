@@ -2,10 +2,30 @@ import unittest
 
 import numpy as np
 
-from PavementJoins import gradients, join
+from PavementJoins import gradients, join, width_sample
 
 
 class PavementJoins(unittest.TestCase):
+    def test_fixed_and_tapered_edges(self):
+        x = np.arange(120.)
+        y = np.zeros_like(x)
+        left = np.column_stack((x, y, y))
+        inner = left - [0, .4, 0]
+        outer = inner - [0, 1.6, 0]
+        u = np.repeat([0., 1., 0., 0., 0., 0.], len(x))
+        lane, shoulder, verge = np.arange(len(u)).reshape(3, -1)
+        for taper in (0., .02):
+            right = np.column_stack((x, 4. + taper*x, y))
+            points = np.vstack([left, right, left, inner, inner, outer])
+            report = width_sample(points, u, verge, shoulder, lane)
+            self.assertEqual(report['change_m'], [10*taper]*3)
+            self.assertEqual(report['inner_p90_m'], .4)
+            self.assertEqual(report['outer_p90_m'], 1.6)
+        with self.assertRaisesRegex(ValueError, 'disconnected'):
+            width_sample(points, u, verge[-120:], shoulder, lane)
+        with self.assertRaisesRegex(ValueError, 'insufficient edge'):
+            width_sample(points, u*0, verge, shoulder, lane)
+
     def test_detects_a_collapsed_coordinate_pair_on_a_banked_road(self):
         points = np.array([[0., 0., 0.], [0., 3., 4.], [2., 0., 0.]])
         uv = np.array([[0., 0., 0., 0.], [0., 5., 0., 0.], [2., 0., 2., 0.]])

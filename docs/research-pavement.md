@@ -26,7 +26,35 @@ Run [PavementJoins.py](../build/PavementJoins.py) with the package and game path
 & .\.venv\Scripts\python.exe -B build/test_pavement_joins.py
 ```
 
-### Desert driving trial
+### Width changes in the reference roads
+
+Run the same command with `--widths` to scan the available `Road_0` splits. Of 156 candidates, 85 passed the geometry checks, with 45,387 usable edge records. The most useful comparison with the first Gates Pass drive was **how much the visible span changes over a short distance**. The asphalt could vary by almost a metre overall and still appear ruler-straight in the driver's view.
+
+| Reference | Included splits | Median visible span | Typical change over about 10 m | 95th percentile change |
+|---|---:|---:|---:|---:|
+| La Bollène | 28/49 | 4.58 m | 14.7 cm | 75.4 cm |
+| Sisteron | 23/47 | 3.64 m | 17.2 cm | 60.4 cm |
+| Munster | 20/33 | 3.60 m | 6.4 cm | 17.4 cm |
+| Saverne | 14/27 | 3.84 m | 11.9 cm | 32.9 cm |
+
+Each value is the median of the per-split statistics, giving each split equal weight. In the lane section the reader takes vertices with U near 0 and finds the nearest opposite record with U near 1. It compares spans at same-side vertices about 10 m apart in 3D. The report lists exclusions including incomplete edges and unsupported mesh layouts. Tight bends, nearby branches, duplicated UV records and split ends can bias nearest-neighbour estimates. This measures a visible mesh section. Use separate contact probes to locate a change of grip.
+
+### Gates Pass drive and second trial
+
+The driver liked the first asphalt texture. The screenshot still showed a sharp line separating gravel from pavement. The wheel felt smooth and the wear marks were difficult to see. Matching edge normals did not hide an abrupt switch between materials. The first local build also clamped the nominal 2 m blend to a fixed start at zero extension. That setting left no lateral variation in the join itself.
+
+The revised local test keeps the same road alignment, timing and desert fill. Each edge retreats independently inside the original envelope. The road and first gravel strip now share vertices, UVs, shading and one continuous surface treatment at their physical boundary. A broken gravel pattern can cross that boundary. The separate soil transition starts farther out. The outer material join still needs inspection in direct and grazing light.
+
+| Timed route measurement | First build | Second trial |
+|---|---:|---:|
+| Physical asphalt width, 5th to 95th percentile | 5.62–6.39 m | 4.81–6.04 m |
+| Median absolute width change over 10 m | 1.15 cm | 16.57 cm |
+| Median absolute wheel departure from a 2 m chord | 1.00 mm | 3.93 mm |
+| 95th percentile absolute difference between left and right departures | 3.84 mm | 15.94 mm |
+
+The local comparison uses half-metre stations and the two authored wheel paths. Width uses corresponding cross-sections along the route. For the roughness comparison, exclude the gate areas and 3 m around each marked depression. The second trial deliberately exaggerates short relief relative to the stock survey to test what reaches the steering wheel. Neither a geometric change nor a large peak proves a force-feedback response. Compare the same car, tyres, speed, line and wheel settings before tuning. Check paired rubber marks under braking, dust across the edge, and repetition on consecutive curves separately.
+
+### Checks to keep
 
 The separate Gates Pass experiment uses original, metre-scaled pavement sections, with colour, normal and roughness variation, worn wheel paths, tar repairs, branching cracks and an irregular dusty edge. Keep the following checks together for the next cook.
 

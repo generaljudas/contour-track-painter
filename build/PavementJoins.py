@@ -1,6 +1,7 @@
 """Measure pavement UV gradients and both edge strips in four stock mesh splits."""
 
 import argparse
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -71,9 +72,67 @@ def audit(world, tile):
                 outer=join(points, uv, data['normals'], outer, inner))
 
 
+def width_sample(points, u, outer, inner, lane):
+    """Approximate span of a split's visible lane and its change over roughly 10 m."""
+    side_a, side_b = (lane[abs(u[lane] - k) < .002] for k in (0, 1))
+    if min(len(side_a), len(side_b)) < 100:
+        raise ValueError('insufficient edge records')
+    span, _ = cKDTree(points[side_b]).query(points[side_a])
+    good = (span > 2.25) & (span < 10.)
+    if good.mean() < .95:
+        raise ValueError('implausible edge separation')
+    edge = points[side_a[good]]
+    width = span[good]
+    distance, indices = cKDTree(edge).query(edge, k=min(80, len(edge)))
+    row, col = np.nonzero(abs(distance - 10.) < .55)
+    if len(row) < 30:
+        raise ValueError('insufficient intervals')
+
+    def strip(a, b):
+        gap, _ = cKDTree(points[b]).query(points[a])
+        if (gap < .0001).sum() < 50:
+            raise ValueError('disconnected strip')
+        return round(float(np.percentile(gap, 90)), 4)
+
+    change = abs(width[row] - width[indices[row, col]])
+    return dict(records=len(width), width_m=np.percentile(width, [5, 50, 95]).round(4).tolist(),
+                change_m=np.percentile(change, [5, 50, 95]).round(4).tolist(),
+                inner_p90_m=strip(inner, lane), outer_p90_m=strip(outer, inner))
+
+
+def widths(game, world):
+    from assets import native_mesh
+
+    prefix = f'acr/Content/Environments/{world}/GeneratedSplits/'
+    candidates = sorted(p for p in game.index if p.startswith(prefix) and p.endswith('_Road_0.uasset'))
+    samples = []
+    skipped = Counter()
+    for path in candidates:
+        try:
+            data = native_mesh('/Game/' + path.removeprefix('acr/Content/').removesuffix('.uasset'))
+        except ValueError:
+            skipped['unsupported mesh layout'] += 1
+            continue
+        if len(data['sections']) != 3:
+            skipped['other section count'] += 1
+            continue
+        parts = [np.unique(section['faces']) for section in data['sections']]
+        try:
+            samples.append(width_sample(data['vertices']/100, data['uv'][:, 0, 0], *parts))
+        except ValueError as error:
+            skipped[str(error)] += 1
+    if not samples:
+        raise ValueError(f'No measurable splits for {world}')
+    medians = {k: np.median([s[k] for s in samples], axis=0).round(4).tolist()
+               for k in ('width_m', 'change_m', 'inner_p90_m', 'outer_p90_m')}
+    return dict(candidates=len(candidates), included=len(samples), skipped=skipped,
+                records=sum(s['records'] for s in samples), split_medians=medians)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('game', type=Path, help='ACR Steam installation folder')
+    parser.add_argument('--widths', action='store_true', help='Survey all supported three-section road splits')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='contour-joins-') as scratch:
         for name in list(os.environ):
@@ -87,7 +146,8 @@ def main():
         game = project.game()
         if game.build != '26756580' or game.paks.resolve() != (args.game/'acr/Content/Paks').resolve():
             raise ValueError('Expected the supported stock installation')
-        print(json.dumps({world: audit(world, tile) for world, tile in SAMPLES}, indent=2, allow_nan=False))
+        report = {world: widths(game, world) if args.widths else audit(world, tile) for world, tile in SAMPLES}
+        print(json.dumps(report, indent=2, allow_nan=False))
 
 
 if __name__ == '__main__':
