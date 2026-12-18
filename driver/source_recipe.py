@@ -123,7 +123,7 @@ def reconstruct(path, folder, game, row, progress, only=None):
     # outside the live workspace. No game writes happen during this step.
     with tempfile.TemporaryDirectory(prefix='assembly-', dir=folder) as tmp:
         root = Path(tmp)
-        env = dict(os.environ, CONTOUR_DATA=tmp, CONTOUR_GAME_ROOT=str(game.paks.parents[2]),
+        env = dict(os.environ, CONTOUR_SETUP_STOCK_ONLY='1', CONTOUR_DATA=tmp, CONTOUR_GAME_ROOT=str(game.paks.parents[2]),
                    OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
         command = [sys.executable, '-I', '-B', str(Path(__file__).resolve()), str(path), tmp]
         with subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

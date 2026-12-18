@@ -16,7 +16,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Contour Stage Setup")]
 [assembly: AssemblyProduct("Contour Community Stages")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.3.7")]
+[assembly: AssemblyFileVersion("1.0.4.7")]
 
 internal sealed class Setup : Form {
     // Shared with the editor header and the stage cards in docs/stages.css.
@@ -32,7 +32,7 @@ internal sealed class Setup : Form {
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
     readonly string folder = Path.Combine(Path.GetTempPath(), "Contour-"+Guid.NewGuid().ToString("N"));
     Process process;
-    bool busy, canLaunch, launcher;
+    bool busy, canLaunch, launcher, menuRisk;
     string location, approval, selected, summary, exact;
     string report, phase = "OPEN", step = "EXTRACT";
 
@@ -418,6 +418,7 @@ internal sealed class Setup : Form {
             }
             Idle();
             if (state == "ready") {
+                menuRisk = row.ContainsKey("menu_risk") && (bool)row["menu_risk"];
                 launcher = row.ContainsKey("launcher") && (bool)row["launcher"];
                 if ((string)row["title"] != Pins.Title || row["version"].ToString() != Pins.Version)
                     throw new InvalidDataException("A different stage was supplied.");
@@ -444,7 +445,10 @@ internal sealed class Setup : Form {
                 if (launcher && selected != "recover") {
                     heading.Text = "ACR Launcher compatibility";
                     detail.Text = "Keep ACR Launcher closed until Setup finishes. Your stage files stay in a separate Contour folder. " +
-                        "Afterwards, reopen ACR Launcher and use Launch so it can refresh the menu.";
+                        "Afterwards, reopen ACR Launcher and choose Launch. Wait for the game to start.";
+                    if (menuRisk && selected != "uninstall")
+                        detail.Text = "Another mod may hide the stage in Free Practice. Setup leaves your mods alone. " +
+                            "Keep ACR Launcher closed until Setup finishes. Then reopen it and choose Launch.";
                 }
                 if (issues > 0 && selected != "recover") {
                     heading.Text = "Check Stage Doctor before continuing";
@@ -478,7 +482,10 @@ internal sealed class Setup : Form {
                         "Setup keeps a recovery copy and adds the stage to Windows Installed apps.";
                     exact = "Replace editor copy of " + Pins.Title + "\r\n" + exact;
                 }
-                if (launcher) summary += "\r\n\r\nKeep ACR Launcher closed. Reopen it after Setup and use Launch to refresh the menu.";
+                if (launcher && menuRisk && selected != "uninstall" && selected != "recover")
+                    summary = "Another mod may hide the stage under Wales. Continue only if you accept this risk. " +
+                        "Your other mods will stay in place. After Setup, open ACR Launcher and choose Launch.";
+                else if (launcher) summary += "\r\n\r\nKeep ACR Launcher closed. After Setup, reopen it and choose Launch.";
                 detail.Text = summary;
                 showFiles.Visible = true;
                 primary.Text = Caption(selected);
@@ -495,10 +502,13 @@ internal sealed class Setup : Form {
                 primary.Text = "Open ACR";
                 if (launcher) {
                     canLaunch = primary.Visible = false;
-                    heading.Text = selected == "uninstall" ? "Stage removed" : selected == "recover" ? "Recovered" : "Stage ready for ACR Launcher";
-                    message.Text = "Choose Done, then reopen ACR Launcher. Use Launch and let the menu update finish before driving.";
+                    heading.Text = selected == "uninstall" ? "Stage removed" : selected == "recover" ? "Recovered" : "Stage installed";
+                    message.Text = "Choose Done, then reopen ACR Launcher. Choose Launch and wait for the game to start.";
                     detail.Text = "Use ACR Launcher for the first start after any stage change. Starting directly from Steam skips the menu update.\r\n\r\n" +
                         "For custom stages use offline Free Practice. Look under Wales.";
+                    if (menuRisk && selected != "uninstall")
+                        detail.Text = "Look under Free Practice → Wales. If the stage is missing, reopen Setup, choose Stage Doctor " +
+                            "and send the report. Leave your other mods in place.";
                 }
                 close.Text = "Done";
             } else throw new InvalidDataException("Unknown installation result.");

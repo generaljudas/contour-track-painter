@@ -16,11 +16,11 @@ Sizes are decimal. Allow several minutes for local reconstruction. Build time de
 
 ## Driver experience
 
-### ACR Launcher compatibility in Setup 1.0.3.7
+### ACR Launcher compatibility in Setup 1.0.4.7
 
 If you use VictorLab75’s ACR Launcher, close the game and the launcher before opening the new installer. Setup recognizes the launcher’s layout and keeps the three Contour stages in their own group. Leave your other mods where they are.
 
-After installation, repair or removal, reopen **ACR Launcher**, choose **Launch** and allow the menu refresh to finish. If prompted, accept the launcher’s table merge. Starting directly from Steam skips that step. Check offline **Free Practice → Wales**. If Setup stops, choose **Copy report**. See [the compatibility notes](STAGE-DOCTOR.md#acr-launcher-compatibility) for supported layouts and limits.
+After installation, repair or removal, reopen **ACR Launcher**, choose **Launch** and allow the menu refresh to finish. Wait for the game to start. Another mod can still hide a stage. If Setup warns about this, check under Wales and send the Stage Doctor report if the stage is missing. Starting directly from Steam skips that step. Check offline **Free Practice → Wales**. If Setup stops, choose **Copy report**. See [the compatibility notes](STAGE-DOCTOR.md#acr-launcher-compatibility) for supported layouts and limits.
 
 ### Standard installation
 
@@ -34,15 +34,15 @@ Keep ACR closed. If Setup finds a verified editor copy, choose **Review update**
 
 If Setup stops, click **Copy report** and paste it into your reply. Click **Stage Doctor** to see the report first. Nothing is sent automatically. Older downloads with **Copy support code** can still share that code.
 
-Stage Doctor is built into Setup 1.0.3.7 and the Windows maintenance tool it installs. If you already have edition 7, open the new download for checks without reinstalling. Older downloads and previously saved maintenance tools keep their original screens. See the [support guide](STAGE-DOCTOR.md) for the checks, sample reply, code reference and Windows screen previews.
+Stage Doctor is built into Setup 1.0.4.7 and the Windows maintenance tool it installs. If you already have edition 7, open the new download for checks without reinstalling. Older downloads and previously saved maintenance tools keep their original screens. See the [support guide](STAGE-DOCTOR.md) for the checks, sample reply, code reference and Windows screen previews.
 
 ## Storage and ownership
 
 - [Setup.cs](Setup.cs) verifies the kit, maintenance executable and recipe against compiled digests. These community builds are unsigned. Windows may show an unknown publisher warning. A checksum alone cannot identify the publisher. Do not disable Windows protections.
 - [worker.py](worker.py) checks files and package dependencies, writes a menu for the local installation and updates the optional Quick Drive catalog. An ambiguous Steam library, unknown mod, redirected folder or unverifiable installation blocks installation. Missing driver files can be rebuilt. Changed files are left untouched.
-- Driver state, recovery copies and per-stage maintenance kits need additional space under `%LOCALAPPDATA%\ContourDrivers`. [maintenance.py](maintenance.py) uses the current user's Windows uninstall registry. The planner reserves 10% free space on affected volumes. A missing-file repair builds the entire stage in temporary storage, then restores just the missing files. There is no automatic pruning of recovery copies. A running maintenance stub may remain until Windows releases it.
+- Driver state, recovery copies and per-stage maintenance kits need additional space under `%LOCALAPPDATA%\ContourDrivers`. [maintenance.py](maintenance.py) uses the current user's Windows uninstall registry. Setup budgets for actual files plus 10% of each affected volume capped at 5 GiB, with another 256 MiB of headroom. A missing-file repair builds the entire stage in temporary storage, then restores just the missing files. There is no automatic pruning of recovery copies. A running maintenance stub may remain until Windows releases it.
 
-Setup 1.0.3.7 shows the first two findings on the error screen and includes the full set of findings in the report. Each code includes the phase (`OPEN`, `REVIEW` or `APPLY`). Setup can offer to replace a verified leftover listing during review. Cancel leaves the listing in place.
+Setup 1.0.4.7 shows the first two findings on the error screen and includes the full set of findings in the report. Each code includes the phase (`OPEN`, `REVIEW` or `APPLY`). Setup can offer to replace a verified leftover listing during review. Cancel leaves the listing in place.
 
 ## Edition 7 spectators
 

@@ -374,7 +374,7 @@ class Driver:
         folders = packages = missing = 0
         tables = 'absent'
         launcher = getattr(self, 'launcher', False)
-        for path in self.game.paks.iterdir():
+        for path in (() if launcher else self.game.paks.iterdir()):
             if path == self.game.paks/'~mods':
                 continue
             if path.is_dir() or (path.suffix.lower() in self.sm.EXTENSIONS and not re.fullmatch(
@@ -680,6 +680,7 @@ def send(state, **data):
 
 
 def session(report):
+    os.environ['CONTOUR_SETUP_STOCK_ONLY'] = '1'
     import application
     import stage_management as sm
     base = Path(os.environ['LOCALAPPDATA'])/'ContourDrivers'
@@ -702,7 +703,7 @@ def session(report):
     # The normal status check is authoritative, even when a diagnostic probe failed.
     actions = driver.status()
     send('ready', actions=actions, title=driver.row['title'], version=driver.row['version'], launcher=driver.launcher,
-         location=str(driver.mods), size=driver.record['bytes'], doctor=report.result())
+         menu_risk=report.menu_risk, location=str(driver.mods), size=driver.record['bytes'], doctor=report.result())
     try:
         transaction(driver, report)
     except Exception:
