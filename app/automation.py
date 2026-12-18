@@ -179,7 +179,7 @@ def dispatch(method,p=None):
     if method.startswith('greece_fill.'):
         import greece_fill_jobs
         action=method.split('.',1)[1]
-        if action=='start':return greece_fill_jobs.start(p['stage'],p['revision'])
+        if action=='start':return greece_fill_jobs.start(p['stage'],p['revision'],sections=p.get('sections',False))
         if action=='status':return greece_fill_jobs.status(p['id'])
         if action=='page':return greece_fill_jobs.page(p['id'],p['offset'])
         if action=='close':return greece_fill_jobs.close(p['id'])
