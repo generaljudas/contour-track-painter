@@ -264,6 +264,7 @@ internal sealed class Setup : Form {
         detail.ForeColor = ink;
         message.Text = "Keep ACR closed if a change was interrupted. Reopen this download to check recovery.";
         if (ownership != null) {
+            if (ownership.StartsWith("TABLES-")) heading.Text = "Setup found other game files";
             string phase = selected == null ? "OPEN" : approval == null ? "REVIEW" : "APPLY";
             supportCode = ownership + "-" + phase;
             copy.Visible = true;
@@ -297,6 +298,7 @@ internal sealed class Setup : Form {
         case "install": return "Install stage";
         case "uninstall": return "Uninstall stage";
         case "update": return "Update stage";
+        case "replace": return "Update editor copy";
         case "repair": return "Verify and repair";
         case "recover": return "Recover";
         default: throw new InvalidDataException("Unknown stage action.");
@@ -351,6 +353,12 @@ internal sealed class Setup : Form {
                 other.Visible = actions.Length > 1;
                 primary.Text = selected == "install" ? "Review installation" :
                                selected == "uninstall" ? "Review removal" : Caption(selected);
+                if (selected == "replace") {
+                    heading.Text = "Found a copy installed by Contour";
+                    primary.Text = "Review update";
+                    detail.Text = "You can update this stage without reinstalling the editor. " +
+                        "Setup will check the existing files before you decide. Your saved projects stay in place.";
+                }
             } else if (state == "review") {
                 approval = (string)row["id"];
                 heading.Text = "Review changes";
@@ -372,6 +380,12 @@ internal sealed class Setup : Form {
                     summary = "Only an old listing remains for this stage. Choose Install stage to replace it " +
                               "and add the stage to Free Practice. Your Contour projects are preserved.";
                     exact = "Replace old listing for " + Pins.Title + "\r\n" + exact;
+                }
+                if (selected == "replace") {
+                    summary = "This will replace the playable editor copy with edition "+Pins.Version+
+                        ", including any local changes in that copy. Drafts and projects stay in place. " +
+                        "Setup keeps a recovery copy and adds the stage to Windows Installed apps.";
+                    exact = "Replace editor copy of " + Pins.Title + "\r\n" + exact;
                 }
                 detail.Text = summary;
                 showFiles.Visible = true;

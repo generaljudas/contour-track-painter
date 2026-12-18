@@ -1,10 +1,10 @@
 # ACR community stages · Windows public beta
 
-**[Choose a stage and download its installer](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.2)
+**[Choose a stage and download its installer](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.3)
 
-Each edition 6 download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
+Each edition 7 download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
 
-Use the public edition 6 installers only. Earlier trials, binary differences, cooked game files and recovery copies must stay private. See the [recipe audit and limitations](AUDIT.md), [notice](NOTICE.md) and [component terms](../docs/licensing.md).
+Use the public edition 7 installers only. Earlier trials, binary differences, cooked game files and recovery copies must stay private. See the [recipe audit and limitations](AUDIT.md), [notice](NOTICE.md) and [component terms](../docs/licensing.md).
 
 | Stage | Forward | Recipe | Windows EXE | Six local files |
 | --- | ---: | ---: | ---: | ---: |
@@ -18,18 +18,18 @@ Sizes are decimal. Allow several minutes for local reconstruction. Build time de
 
 Close ACR and open the named Contour stage download. Keep the Contour prefix. The game-running check treats filenames starting with ACR followed by a hyphen as game processes. Select **Review installation**. The program locates Steam, checks for conflicts, builds from local game files in a private workspace and verifies the exact output. Expand the summary to review the files. Only **Install stage** applies the approved plan. **Open ACR** starts the game through Steam. Use offline Free Practice and look under Wales. The tool cannot enforce offline use or protect against leaderboard submissions.
 
-Open the same download to **Verify and repair** or **Uninstall**. To upgrade, download edition 6 for each stage and choose **Update stage**. The original download only contains the edition you saved. An older download cannot downgrade an installed stage. Windows **Settings → Apps → Installed apps** lists each stage under **ACR Stage** and runs its saved maintenance tool even after the original download is deleted. Interrupted operations may require **Recover**. Removing the final managed stage can restore the stock menu when the entire inventory matches. Other removals rebuild the shared menu for the surviving stages. The editor and Quick Drive keep their existing removal defaults.
+Open the same download to **Verify and repair** or **Uninstall**. To upgrade, download edition 7 for each stage and choose **Update stage**. The original download only contains the edition you saved. An older download cannot downgrade an installed stage. Windows **Settings → Apps → Installed apps** lists each stage under **ACR Stage** and runs its saved maintenance tool even after the original download is deleted. Interrupted operations may require **Recover**. Removing the final managed stage can restore the stock menu when the entire inventory matches. Other removals rebuild the shared menu for the surviving stages. The editor and Quick Drive keep their existing removal defaults.
 
 ## When Setup says another installation owns the stage
 
-Keep ACR closed. Leave the stage files, Contour folders and Windows entries in place. If you installed this stage with the editor or in another Steam library, manage that copy with its original tool.
+Keep ACR closed. If Setup finds a verified editor copy, choose **Review update** and read the changes. **Update editor copy** replaces the playable copy with edition 7 and preserves your drafts and projects. You do not need to reinstall the editor.
 
 For a first install, download your stage again and open the new file with the gold mountain logo. If Setup stops, choose **Copy support code** and paste it into your reply, or send a screenshot.
 
 ## Storage and ownership
 
 - [Setup.cs](Setup.cs) verifies the kit, maintenance executable and recipe against compiled digests. These community builds are unsigned. Windows may show an unknown publisher warning. A checksum alone cannot identify the publisher. Do not disable Windows protections.
-- [worker.py](worker.py) checks files and package dependencies, writes a menu for the local installation and updates the optional Quick Drive catalog. An ambiguous Steam library, unknown mod, redirected folder or editor-owned stage blocks installation. Missing private files can be rebuilt. Changed files are left untouched.
+- [worker.py](worker.py) checks files and package dependencies, writes a menu for the local installation and updates the optional Quick Drive catalog. An ambiguous Steam library, unknown mod, redirected folder or unverifiable installation blocks installation. Missing driver files can be rebuilt. Changed files are left untouched.
 - Driver state, recovery copies and per-stage maintenance kits need additional space under `%LOCALAPPDATA%\ContourDrivers`. [maintenance.py](maintenance.py) uses the current user's Windows uninstall registry. The planner reserves 10% free space on affected volumes. A missing-file repair builds the entire stage in temporary storage, then restores just the missing files. There is no automatic pruning of recovery copies. A running maintenance stub may remain until Windows releases it.
 
 Setup 1.0.1.7 reports which check stopped the installation and when it happened (`OPEN`, `REVIEW` or `APPLY`). Setup can offer to replace a verified leftover listing during review. Cancel leaves the listing in place.

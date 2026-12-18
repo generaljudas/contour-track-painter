@@ -1,6 +1,6 @@
 # Stage recipe audit
 
-**Public beta, edition 6, Steam build 26756580.** Each stage carries its own approved loading photograph alongside the source geometry and placement instructions. The earlier binary difference encoder and literal decoder are gone. The user confirmed distribution of the two existing images with their respective stages and supplied the third image for Castle Creek. This records the intended use of the photographs. The separate game-processing and distribution questions remain open.
+**Public beta, edition 7, Steam build 26756580.** Each stage carries its own approved loading photograph alongside the source geometry and placement instructions. The earlier binary difference encoder and literal decoder are gone. The user confirmed distribution of the two existing images with their respective stages and supplied the third image for Castle Creek. This records the intended use of the photographs. The separate game-processing and distribution questions remain open.
 
 ## Setup 1.0.1.6 test build for edition 6
 
@@ -43,9 +43,13 @@ The two original showcase recipes reconstituted their complete approved drafts, 
 
 All three edition 4 executables passed the embedded file check. The loading table preserved each earlier reference as the stages were added. The visible 1920 × 1080 pixels matched all three approved frames. Independent in-game presentation remains unverified.
 
-## Edition 7 crowd test
+## Edition 7 spectator and installer checks
 
-Edition 6 can leave a whole viewing group out when part of it would stand in a run-out. The test keeps those exclusions and looks for room nearby after placing all original groups. Each of the three unchanged source archives was rebuilt with the installer runtime and Steam build 26756580 in a separate workspace. Edition 7 uses paint priority 88. It leaves the editor defaults and the public edition 6 downloads unchanged.
+Setup 1.0.1.7 can update a verified playable editor copy in its original workspace after an explicit review. It checks the original stage and installation records, game identity, file sizes, hashes and private package paths before allowing the change. Windows maintenance and the recovery journal stay in the driver profile. Isolated tests use stand-in containers and simulated Windows registration. Real game checks of the upgrade on a driver's PC remain open.
+
+An empty `AcrLauncher Merged Tables` folder or one containing only ordinary text, log or JSON files does not supply a mounted game package. Setup leaves it in place. Packages, redirected folders and unrecognized contents block installation with a support code. The folder name alone cannot identify the application responsible.
+
+Edition 6 can leave a whole viewing group out when part of it would stand in a run-out. Edition 7 keeps those exclusions and looks for room nearby after placing all original groups. Each of the three unchanged source archives was rebuilt with the installer runtime and Steam build 26756580 in a separate workspace. Edition 7 uses paint priority 88. It leaves the editor defaults and the public edition 6 downloads unchanged.
 
 | Stage | Standing spectators | Sharp bends | Spectators near those bends | Longest gap | Crowd audio sources |
 | --- | ---: | ---: | ---: | ---: | ---: |

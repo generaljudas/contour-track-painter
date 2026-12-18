@@ -31,6 +31,27 @@ def exists(path):
     return True
 
 
+def check_merged_tables(path):
+    """An empty directory or loose notes cannot provide a mounted game table."""
+    code = 'TABLES-UNKNOWN'
+    try:
+        if not path.lstat().st_file_attributes & 0x400 and path.is_dir():
+            files = list(path.iterdir())
+            if all(not f.lstat().st_file_attributes & 0x400 and f.is_file()
+                   and f.suffix.lower() in ('.txt', '.log', '.json') for f in files):
+                return
+            extensions = {f.suffix.lower() for f in files}
+            if extensions.intersection(('.pak', '.utoc', '.ucas')):
+                code = 'TABLES-PACKAGES'
+            elif any(f.is_dir() for f in files):
+                code = 'TABLES-NESTED'
+    except OSError:
+        code = 'TABLES-ACCESS'
+    raise OwnershipError(code, 'Setup found existing files in “AcrLauncher Merged Tables” that it cannot '
+                         'safely combine with this stage. Leave them in place. Choose Copy support code '
+                         'and send it to the stage creator.')
+
+
 def fingerprint(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
@@ -102,8 +123,46 @@ def make_plan(game, mods, folder, row):
     return install.prepare(folder)
 
 
+def installation_home(base, root, sm, configured):
+    """Reuse a verified editor receipt in place. Never follow a registry path into arbitrary storage."""
+    mods = root/'acr/Content/Paks/~mods'
+    default = sm.profile()/'Workspace'
+    allowed = {default}
+    if configured:
+        allowed.add(Path(configured))
+    allowed = {p for p in allowed if p.is_absolute() and not p.drive.startswith('\\\\')
+               and p != base and root not in p.parents and p != root}
+    journal = base/'pending.json'
+    if exists(journal):
+        path = Path(sm.read(sm.regular(journal)).get('workspace', str(base)))
+        require(path == base or (path in allowed and path.is_dir() and path.resolve() == path),
+                'Reconnect the original Contour workspace to recover this installation.')
+        return path
+    if exists(base/'engine-state/installed.json'):
+        return base
+    stages = sm.registry()['stages']
+    found = set()
+    for key, _, _ in recipe.STAGES.values():
+        row = stages.get(key)
+        if not isinstance(row, dict) or row.get('state') != 'installed' or row.get('stage') != key:
+            continue
+        if not isinstance(row.get('workspace'), str) or not isinstance(row.get('destination'), str):
+            continue
+        path = Path(row['workspace'])
+        if path not in allowed or Path(row['destination']) != mods or path.resolve() != path:
+            continue
+        receipt = path/'engine-state/installed.json'
+        if not exists(receipt) or receipt.parent.resolve() != receipt.parent:
+            continue
+        data = sm.read(sm.regular(receipt))
+        if (Path(data['destination']) == mods and isinstance(data.get('files'), dict)
+                and any(sm.private_file(key, n) for n in data['files'])):
+            found.add(path)
+    return next(iter(found)) if len(found) == 1 else base
+
+
 class Driver:
-    def __init__(self, kit, home, root, apps, progress):
+    def __init__(self, kit, home, root, apps, progress, base=None):
         self.kit, self.home, self.apps, self.progress = kit, home, apps, progress
         require(home == home.resolve() and kit == kit.resolve(), 'A driver folder is redirected.')
         self.path = kit/'stage.recipe'
@@ -117,7 +176,8 @@ class Driver:
         require(self.game.paks == root/'acr/Content/Paks' and self.mods.resolve() == self.mods
                 and self.game.build == recipe.BUILD and install.RECEIPT.parent.parent == home,
                 'The game or stage folder is redirected. No changes made.')
-        self.journal = home/'pending.json'
+        self.base = base or home
+        self.journal = self.base/'pending.json'
         self.components = {name:sm.digest(sm.regular(kit/name))
                            for name in ('stage.recipe', 'kit.zip', 'Maintain.exe')}
         self.record = dict(stage=self.stage, title=self.row['title'], version=self.row['version'],
@@ -126,50 +186,113 @@ class Driver:
         self.folder = None
         self.review = None
 
-    def abandoned(self, row, workspace, source):
-        """Allow only a leftover index entry at this exact game, never a transfer."""
+    def orphan_catalog(self, path, row):
+        """Recognize only our single forward entry whose menu no longer exists."""
+        menu = self.sm.read(self.sm.regular(path))
+        name = menu['provider']
+        level = row['level']
+        if (not re.fullmatch(r'pakchunk99-ContourMenuLidar'+re.escape(self.stage[6:])+r'_\d+_P\.utoc', name)
+                or any(exists((self.mods/name).with_suffix(ext)) for ext in self.sm.EXTENSIONS)
+                or set(menu) != {'schema', 'build', 'provider', 'sha256', 'stages'}
+                or menu['schema'] != 1 or menu['build'] != self.game.build
+                or not re.fullmatch('[0-9a-f]{64}', menu['sha256'])
+                or len(menu['stages']) != 1):
+            return None
+        stage = menu['stages'][0]
+        if (stage['id'] != level+'FullForward' or stage['world'] != level
+                or stage['name'] != row['title']+' (Forward)' or stage['region'] != 'Local stages'
+                or set(stage) - {'id', 'world', 'name', 'region', 'length_km'}):
+            return None
+        return menu
+
+    def workspace_conflict(self, row, workspace, source):
+        """Return the first blocker, or None for a verified abandoned listing."""
         sm = self.sm
         owner = workspace/'engine-state/installed.json'
+        check = 'WORKSPACE'
         try:
             if (row.get('stage') != self.stage or row.get('level') != self.row['level']
                     or row.get('build') != self.game.build
                     or Path(row['physical_destination']) != self.mods or Path(row['owner']) != owner
                     or not isinstance(row['files'], dict) or not row['files']
                     or not all(sm.private_file(self.stage, name) for name in row['files'])):
-                return False
+                return check
             sm.complete(row['files'])
+            check = 'LOCATION'
             # The default editor workspace can itself be gone. A missing
             # custom workspace could be an unplugged drive. Never probe it.
             if (not workspace.is_absolute() or workspace.drive.startswith('\\\\')
                     or workspace.resolve() != workspace or source.resolve() != source
                     or owner.parent.resolve() != owner.parent):
-                return False
+                return check
             if workspace != sm.profile()/'Workspace' and (not workspace.is_dir() or not exists(owner)):
-                return False
-            if (exists(source/'driver.json') or exists(self.install._catalog_path(self.stage))
-                    or self.apps.existing(self.stage) is not None):
-                return False
+                return 'OFFLINE'
+            check = 'SETUP'
+            if exists(source/'driver.json') or self.apps.existing(self.stage) is not None:
+                return check
+            check = 'FILES'
             if exists(self.mods) and any(sm.private_file(self.stage, p.name) for p in self.mods.iterdir()):
-                return False
+                return check
+            check = 'CATALOG'
+            path = self.install._catalog_path(self.stage)
+            catalog = None
+            if exists(path):
+                catalog = self.orphan_catalog(path, row)
+                if catalog is None:
+                    return check
             for receipt in (owner, self.install.RECEIPT):
+                check = 'RECEIPT'
                 if exists(receipt.parent/'menu-swap-pending.json'):
-                    return False
+                    return 'PENDING'
                 if not exists(receipt):
                     continue
                 data = sm.read(sm.regular(receipt))
                 if (Path(data['destination']) != self.mods or not isinstance(data['files'], dict)
-                        or any(sm.private_file(self.stage, n) for n in data['files'])):
-                    return False
+                        or any(sm.private_file(self.stage, n) for n in data['files'])
+                        or (catalog and any(Path(n).stem == Path(catalog['provider']).stem for n in data['files']))):
+                    return check
+            check = 'BUILD'
             if exists(source):
                 record = sm.read(sm.regular(source/'installation.json'))
-                return (record['state'] == 'uninstalled' and record['stage'] == self.stage
-                        and Path(record['source']) == source and Path(record['destination']) == self.mods)
-            return True
+                if (record['state'] != 'uninstalled' or record['stage'] != self.stage
+                        or Path(record['source']) != source or Path(record['destination']) != self.mods):
+                    return check
+            self.stale_catalog = catalog
+            return None
         except (KeyError, TypeError, ValueError, OSError, RuntimeError):
+            return check
+
+    def editor_copy(self, row, source):
+        """Allow a reviewed upgrade only when the editor and game agree on the entire private set."""
+        try:
+            receipt = self.install.RECEIPT
+            if (Path(row['owner']) != receipt or receipt.parent.resolve() != receipt.parent
+                    or exists(receipt.parent/'menu-swap-pending.json') or self.apps.existing(self.stage) is not None
+                    or row['build'] != self.game.build or row['level'] != self.row['level']
+                    or Path(row['physical_destination']) != self.mods or source.resolve() != source):
+                return False
+            owner = self.sm.read(self.sm.regular(receipt))
+            record = self.sm.read(self.sm.regular(source/'installation.json'))
+            if (record['state'] != 'installed' or record['stage'] != self.stage or record['level'] != row['level']
+                    or Path(record['source']) != source or Path(record['destination']) != self.mods
+                    or Path(owner['destination']) != self.mods or not isinstance(row['files'], dict)):
+                return False
+            self.sm.complete(row['files'])
+            private = {n:h for n,h in owner['files'].items() if self.sm.private_file(self.stage, n)}
+            if set(private) != set(row['files']):
+                return False
+            for name, info in row['files'].items():
+                file = self.sm.regular(self.mods/name)
+                if info['sha256'] != private[name] or file.stat().st_size != info['bytes']:
+                    return False
+            return True
+        except (KeyError, TypeError, ValueError, OSError, RuntimeError, AttributeError):
             return False
 
     def current(self):
         self.stale = None
+        self.stale_catalog = None
+        self.editor = None
         row = self.sm.registry()['stages'].get(self.stage)
         self.registration = row
         if row is None or (isinstance(row, dict) and row.get('state') == 'uninstalled'):
@@ -187,12 +310,28 @@ class Driver:
             raise OwnershipError('SOURCE', 'The saved build location does not match its workspace. '
                                  'Keep your files and report this code.')
         if workspace != self.home:
-            if self.abandoned(row, workspace, source):
+            code = self.workspace_conflict(row, workspace, source)
+            if code is None:
                 self.stale = row
                 return None
-            raise OwnershipError('WORKSPACE', 'Contour has a record for this stage in another workspace. '
-                                 'Use the original tool to manage an existing copy. If this is your first install, '
-                                 'send the support code to the stage creator. Leave your files in place.')
+            reason = {
+                'FILES': 'ACR already has files for this stage. Use the original tool to manage that copy.',
+                'OFFLINE': 'Reconnect the drive you used for Contour, then reopen this download.',
+                'LOCATION': 'Setup could not verify the original Contour folder.',
+                'SETUP': 'Another setup has a record for this stage. Check Windows Installed apps.',
+                'RECEIPT': 'An existing Contour installation still has a claim on this stage.',
+                'CATALOG': 'Setup could not verify an existing menu entry for this stage.',
+                'BUILD': 'Contour still has a saved installation for this stage.',
+                'PENDING': 'Finish the interrupted change in the original tool first.',
+            }.get(code, 'Setup could not verify the old stage listing.')
+            raise OwnershipError(code, reason+' If you need help, choose Copy support code and send it '
+                                 'to the stage creator. Leave your files in place.')
+        if self.home != self.base and not exists(source/'driver.json'):
+            if not self.editor_copy(row, source):
+                raise OwnershipError('EDITOR', 'Setup could not verify the old Contour copy. '
+                                     'Leave it in place and send the support code to the stage creator.')
+            self.editor = row
+            return None
         if source.resolve() != source or not (source/'driver.json').is_file():
             raise OwnershipError('SOURCE', 'The original setup record is missing or redirected. '
                                  'Check that you are using the same Windows account. Keep your files and report this code.')
@@ -211,6 +350,9 @@ class Driver:
                 raise ValueError('Unrecognized game overlay. Nothing was changed. '+path.name)
         if self.mods.exists():
             for path in self.mods.iterdir():
+                if path.name.casefold() == 'acrlauncher merged tables':
+                    check_merged_tables(path)
+                    continue
                 if path.is_dir() or (path.suffix.lower() in self.sm.EXTENSIONS and path.name not in owned):
                     raise ValueError('Another mod could conflict with this stage. Nothing was changed. '+path.name)
         for name, sha in owned.items():
@@ -236,7 +378,10 @@ class Driver:
         entry = self.apps.existing(self.stage)
         if not old:
             require(entry is None, 'A previous Windows entry needs recovery.')
-            require(not self.install._catalog_path(self.stage).exists(), 'Another tool owns this stage listing.')
+            if self.editor:
+                return ['replace']
+            require(self.stale_catalog is not None or not self.install._catalog_path(self.stage).exists(),
+                    'Another tool owns this stage listing.')
             return ['install']
         require(entry is None or entry == self.apps.command(old), 'The Windows uninstall command changed.')
         if old['version'] < self.record['version']:
@@ -257,6 +402,9 @@ class Driver:
         self.progress('Verifying the installed stages…')
         owned = self.check_mods(action == 'repair', True)
         old = self.current()
+        require((action == 'replace') == (self.editor is not None), 'The stage changed. Reopen setup.')
+        if self.editor:
+            self.sm._verify_private_packages(self.editor, self.mods)
         if action == 'uninstall':
             plan = self.sm.prepare(self.stage, return_to_stock=True)
             self.review = dict(action=action, id=plan['id'], files=changes(plan), old=old)
@@ -273,7 +421,9 @@ class Driver:
         # The local cook stages a full world cache alongside the six output files,
         # even when only one damaged file will eventually be restored.
         staging = 2*self.record['bytes'] if missing != [] else 0
-        check_space([(self.home, staging+backup+cache), (self.mods, size)])
+        if self.editor:
+            backup = sum(info['bytes'] for info in self.editor['files'].values())
+        check_space([(self.home, staging+backup), (self.base, cache), (self.mods, size)])
         self.progress('Assembling the stage from your game files…')
         self.folder = self.home/'builds'/uuid.uuid4().hex
         require(self.folder.resolve() == self.folder)
@@ -288,9 +438,16 @@ class Driver:
             require(Path(plan['physical_destination']) == self.mods)
             require(plan['previous_metadata']['registration'] == self.registration,
                     'The stage listing changed. Reopen setup.')
+            if action == 'install':
+                require(plan['previous_metadata']['catalog'] == self.stale_catalog,
+                        'The stage menu changed. Reopen setup.')
+            if self.editor:
+                require(set(plan['actions']['remove']) <= set(self.editor['files']),
+                        'This update would remove unrelated files.')
             self.sm.atomic(self.folder/'driver.json', self.sm.packed(self.record))
             self.review = dict(action=action, id=plan['plan_id'], old=old,
-                               files=changes(plan['actions']), stale=self.stale)
+                               files=changes(plan['actions']), stale=self.stale, catalog=self.stale_catalog,
+                               editor=self.editor)
         return self.review
 
     def cleanup(self):
@@ -306,7 +463,7 @@ class Driver:
     def cancel(self):
         if self.review and self.review['action'] == 'uninstall':
             self.sm.discard(self.review['id'])
-        if self.review and self.review['action'] == 'update':
+        if self.review and self.review['action'] in ('update', 'replace'):
             # Backups from an unapproved review are disposable verified copies.
             file = self.folder/'install-plan.json'
             plan, _, _, mods = self.install._approved(file, self.review['id'])
@@ -340,6 +497,8 @@ class Driver:
             return self.recover(approval)
         require(self.current() == review['old'] and not self.journal.exists())
         require(self.stale == review.get('stale'), 'The stage listing changed. Reopen setup.')
+        require(self.stale_catalog == review.get('catalog'), 'The stage menu changed. Reopen setup.')
+        require(self.editor == review.get('editor'), 'The editor installation changed. Reopen setup.')
         if action == 'repair':
             self.repair(review)
             self.cleanup()
@@ -347,6 +506,7 @@ class Driver:
         self.check_mods(check_files=True)
         self.progress('Applying the reviewed changes. Keep ACR closed…')
         log = dict(action=action, id=approval, old=review['old'], new=self.record,
+                   workspace=str(self.home),
                    source=self.folder.name if self.folder else None)
         if action != 'uninstall':
             self.apps.cache(self.record, self.kit)
@@ -439,14 +599,17 @@ def send(state, **data):
 
 def main():
     import application
-    home = Path(os.environ['LOCALAPPDATA'])/'ContourDrivers'
+    import stage_management as sm
+    base = Path(os.environ['LOCALAPPDATA'])/'ContourDrivers'
     root = game_root()
+    require(base.resolve() == base, 'A driver folder is redirected.')
+    home = installation_home(base, root, sm, application.settings().get('workspace'))
     os.environ['CONTOUR_DATA'] = str(home)
     os.environ['CONTOUR_GAME_ROOT'] = str(root)
     os.environ.pop('ACR_STAGE_LAB', None)
     application.configure()
     kit = Path(__file__).resolve().parent
-    driver = Driver(kit, home, root, InstalledApps(home), lambda text: send('progress', message=text))
+    driver = Driver(kit, home, root, InstalledApps(base), lambda text: send('progress', message=text), base)
     send('ready', actions=driver.status(), title=driver.row['title'], version=driver.row['version'],
          location=str(driver.mods), km=recipe.STAGES[driver.row['slug']][2], size=driver.record['bytes'])
     command = sys.stdin.readline().strip()
@@ -465,7 +628,8 @@ def main():
         return
     # Independent UI processes must not interleave Windows registration and the native swap.
     import msvcrt
-    with (home/'driver.lock').open('a+b') as lock:
+    base.mkdir(parents=True, exist_ok=True)
+    with (base/'driver.lock').open('a+b') as lock:
         lock.seek(0)
         msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
         try:

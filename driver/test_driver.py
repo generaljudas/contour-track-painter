@@ -191,6 +191,7 @@ class DriverTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         home = Path(self.tmp.name).resolve()
         self.driver.home = home
+        self.driver.base = home
         self.driver.stage = recipe.STAGES['el-habal'][0]
         self.driver.journal = home/'pending.json'
         self.driver.sm = Mock(EXTENSIONS=('.pak', '.ucas', '.utoc'))
@@ -251,6 +252,72 @@ class DriverTests(unittest.TestCase):
             d.sm.registry.return_value = dict(stages={'lidar-123456789abc':dict(state='installed')})
             self.assertEqual(d.status(), ['install'])
             self.assertIsNone(d.stale)
+
+    def test_merged_tables_only_ignores_empty_folder_and_inert_notes(self):
+        d = self.driver
+        folder = d.mods/'AcrLauncher Merged Tables'
+        folder.mkdir()
+        d.check_mods()
+        (folder/'details.json').write_text('{}')
+        d.check_mods()
+        for name in ('menu.pak', 'nested', 'menu.utoc'):
+            path = folder/name
+            path.write_bytes(b'launcher')
+            with self.assertRaises(worker.OwnershipError) as error:
+                d.check_mods()
+            self.assertEqual(error.exception.code, 'TABLES-UNKNOWN' if name == 'nested' else 'TABLES-PACKAGES')
+            self.assertEqual(path.read_bytes(), b'launcher')
+            path.unlink()
+
+    def test_orphan_catalog_requires_same_stage_and_missing_menu(self):
+        d = self.driver
+        row = self.registration()
+        row['title'] = 'Test'
+        menu = 'pakchunk99-ContourMenuLidar'+d.stage[6:]+'_81_P.utoc'
+        stage = dict(id=row['level']+'FullForward', name='Test (Forward)', world=row['level'], region='Local stages')
+        catalog = dict(schema=1, build=row['build'], provider=menu, sha256='a'*64, stages=[stage])
+        path = d.install._catalog_path(d.stage)
+        path.write_text(json.dumps(catalog))
+        self.assertEqual(d.status(), ['install'])
+        self.assertEqual(d.stale_catalog, catalog)
+        (d.mods/menu).write_bytes(b'active')
+        with self.assertRaises(worker.OwnershipError):
+            d.status()
+        (d.mods/menu).unlink()
+        stage['world'] = 'unrelated'
+        path.write_text(json.dumps(catalog))
+        with self.assertRaises(worker.OwnershipError):
+            d.status()
+
+    def test_editor_copy_requires_explicit_review_and_matching_receipts(self):
+        d = self.driver
+        d.game.paks = d.home/'game/acr/Content/Paks'
+        d.mods = d.game.paks/'~mods'
+        d.mods.mkdir(parents=True)
+        row = self.registration()
+        workspace = Path(row['workspace'])
+        source = Path(row['source'])
+        source.mkdir(parents=True)
+        (source/'installation.json').write_text(json.dumps(row))
+        d.install.RECEIPT = Path(row['owner'])
+        d.install.RECEIPT.parent.mkdir(parents=True)
+        hashes = {n:management.digest(self.make_file(n)) for n in row['files']}
+        row['files'] = {n:dict(bytes=3, sha256=h) for n,h in hashes.items()}
+        d.install.RECEIPT.write_text(json.dumps(dict(destination=str(d.mods), files=hashes)))
+        d.home = worker.installation_home(d.base, d.game.paks.parents[2], d.sm, None)
+        self.assertEqual(d.home, workspace)
+        self.assertEqual(worker.installation_home(d.base, d.base/'other-game', d.sm, None), d.base)
+        self.assertEqual(d.status(), ['replace'])
+        self.assertRaises(ValueError, d.prepare, 'install')
+        d.install.apply.assert_not_called()
+        (d.mods/next(iter(hashes))).write_bytes(b'changed')
+        with self.assertRaises(worker.OwnershipError):
+            d.status()
+
+    def make_file(self, name):
+        path = self.driver.mods/name
+        path.write_bytes(b'old')
+        return path
 
     def test_only_an_abandoned_listing_can_be_replaced(self):
         d = self.driver
