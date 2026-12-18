@@ -698,6 +698,21 @@ class LauncherTests(unittest.TestCase):
             with self.assertRaises(stage_doctor.Issue):
                 worker.check_space(items)
 
+    def test_published_launcher_raises_output_above_active_inputs(self):
+        for name in launcher_compat.CATEGORIES:
+            (self.root/name).rmdir()
+        target = self.merge.with_name('AcrLauncherTables_1000_P')
+        for ext in launcher_compat.PARTS:
+            self.merge.with_suffix(ext).rename(target.with_suffix(ext))
+        self.write(self.root/'Independent_999_P', self.table)
+        self.assertTrue(launcher_compat.active(self.root, self.dest, self.base/'receipt', management))
+        result = self.findings()
+        self.assertIn('dynamic name, patch 1000', result['report'])
+        self.assertNotIn('MENU-WARNING', result['report'])
+        self.assertFalse(result['issues'])
+        for stem in ('another_1000_P', 'AcrLauncherTables_extra_1000_P', 'AcrLauncherTables_1000_P.bak'):
+            self.assertIsNone(launcher_compat.OUTPUT.fullmatch(stem))
+
     def test_alternate_merge_priority_from_real_inventory_shape(self):
         alt = self.merge.with_name('PRIVATE_100_P')
         for ext in launcher_compat.PARTS:
@@ -819,7 +834,10 @@ class MenuAuditTests(unittest.TestCase):
                 rows.append(key+b'\x00\x03'+ref('Levels', stage)+ref('TracksVariants', variant)
                             +ref('TracksLocations', 'Wales'))
             if number == 2:
-                rows.append(fname(variant)+b'\x00\x03'+ref('Tracks', 'Wrong' if fault == 'variant' else stage))
+                header = b'\x00\x03'
+                if broken == 'short-header':
+                    header = b'\x00\x2d' if stage == 'TestStock' else b'\x00\x2b'
+                rows.append(fname(variant)+header+ref('Tracks', 'Wrong' if fault == 'variant' else stage))
             if number == 4:
                 photo = 'Wrong' if fault == 'photo' else '/Game/Stagegen/'+stage+'/T_LoadingPhoto'
                 rows.append(key+b'\x00\x05'+key+fname(photo)+fname('T_LoadingPhoto')+bytes(4))
@@ -919,6 +937,22 @@ class MenuAuditTests(unittest.TestCase):
         audit = self.audit.Audit(self.game, [self.source(file)], True)
         file.with_suffix('.ucas').write_bytes(b'bad')
         self.expect('MENU-READ', audit.inspect, [])
+
+    def test_dynamic_output_must_win_every_contested_table(self):
+        creator = self.source(self.write('Independent_999_P', ['TestRoad'], 'short-header'), 'mod')
+        output = self.source(self.write('AcrLauncherTables_1000_P', ['TestRoad'], 'short-header'))
+        audit = self.audit.Audit(self.game, [creator, output], True)
+        audit.inspect([])
+        self.assertEqual(audit.state, 'checked')
+        self.assertFalse(audit.effective.broken_tracks())
+        self.assertIn('TestRoadFullForward', audit.effective.variants)
+        for missing in range(5):
+            partial = self.source(self.write('Partial_1000_P', ['TestRoad'], indexes=set(range(5))-{missing}))
+            self.expect('LAUNCHER-PRIORITY', self.audit.Audit(self.game, [creator, partial], True).inspect, [])
+        tie = self.source(self.write('Tie_999_P', ['TestRoad']))
+        self.expect('MENU-TIE', self.audit.Audit(self.game, [creator, tie], True).inspect, [])
+        low = self.source(self.write('Low_9_P', ['TestRoad']))
+        self.expect('LAUNCHER-PRIORITY', self.audit.Audit(self.game, [creator, low], True).inspect, [])
 
     def test_missing_creator_contribution_and_retained_reference_loss(self):
         original = self.source(self.write('Creator_2_P', ['Independent']), 'mod')

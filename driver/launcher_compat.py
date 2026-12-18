@@ -15,6 +15,9 @@ CATEGORIES = ('Cars', 'Stages', 'Co-drivers', 'Misc')
 TABLES = 'AcrLauncher Merged Tables'
 EXTRAS = ('AcrLauncher Mod Fixes', 'AcrLauncher Pacenotes')
 MERGED = 'acrlaunchertables_9_p'
+# The distributed 0.1.0 binary implements TableMods.StemAfter. Its source tag
+# only documents the old fixed name. Match the two observed prefixes exactly.
+OUTPUT = re.compile(r'(?:zz_)?acrlaunchertables_([1-9][0-9]{0,8})_p', re.I)
 PARTS = {'.utoc', '.ucas', '.pak'}
 LEVELS = tuple('contourlidar'+key[6:] for key, _, _ in recipe.STAGES.values())
 MENU = {'dt_tracks', 'dt_trackslocations', 'dt_tracksvariants', 'dt_levels', 'dt_loadingscreen'}
@@ -38,8 +41,13 @@ def active(root, destination, receipt, sm):
         prior = sm.read(sm.regular(receipt))
         # Even an empty existing receipt is tied to its original destination.
         return Path(prior['destination']) == destination
-    return (os.path.lexists(root/TABLES/'AcrLauncherTables_9_P.utoc')
-            or os.path.lexists(root/TABLES/'zz_AcrLauncherTables_9_P.utoc') or os.path.lexists(destination)
+    directory = root/TABLES
+    if os.path.lexists(directory):
+        check(directory.resolve() == directory and not getattr(directory.lstat(), 'st_file_attributes', 0) & 0x400,
+              'LAUNCHER-LINK')
+        if directory.is_dir() and any(OUTPUT.fullmatch(f.stem) for f in directory.glob('*.utoc')):
+            return True
+    return (os.path.lexists(destination)
             or all(os.path.lexists(root/name) for name in CATEGORIES)
             or any(os.path.lexists(root/name) for name in EXTRAS))
 
@@ -209,7 +217,8 @@ def inspect_set(stem, parts, merged, counts, sources=None):
         # proof of ownership. Accept a table-only index for read-only coexistence.
         counts['merge_priority'] = priority
         counts['merge_tables'] = len(tables)
-        counts['alternate'] = stem not in (MERGED, 'zz_'+MERGED)
+        match = OUTPUT.fullmatch(stem)
+        counts['alternate'] = not match or priority < 9
     if sources is not None and (paths or merged and counts['alternate']):
         kind = ('unknown' if counts['alternate'] else 'launcher') if merged else 'mod'
         sources.append(menu_audit.provider(parts['.utoc'], kind, paths))
@@ -331,7 +340,7 @@ def scan(game, destination, report=None, *, owned=(), sources=None):
         if not merged and not any(code.startswith('LAUNCHER-MERGE') for code in issues):
             issues['LAUNCHER-PRIORITY'] = None
         elif merged and report is not None:
-            report.menu_risk = True
+            report.menu_risk = bool(counts['alternate'] or counts['competing'])
     if report is not None and not launcher:
         report.facts.append('External packages — {sets} indexed, {incomplete} incomplete, {pak} standalone PAKs verified'.format(**counts))
         for code in issues:
@@ -346,7 +355,8 @@ def scan(game, destination, report=None, *, owned=(), sources=None):
             'Merged tables — '+('launcher package detected' if merged else 'no verified merge'),
             'Shared stage tables — '+str(len(tables))+' of 5. Index check only.']
         if merged:
-            report.facts.append('Combined index — '+('alternate' if counts['alternate'] else 'standard')+
+            report.facts.append('Combined index — '+('alternate' if counts['alternate'] else
+                                 'dynamic' if counts['merge_priority'] > 9 else 'standard')+
                                 ' name, patch {merge_priority}, {merge_tables} of 5 stage tables, '
                                 '{competing} other menus at or above this priority'.format(**counts))
         if report.menu_risk:

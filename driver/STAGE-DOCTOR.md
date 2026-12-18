@@ -22,6 +22,12 @@ In 1.0.2.7, an intact editor installation can offer **Review update**. Ask the d
 
 > Setup found an incomplete record from an earlier installation and game files that may affect the same menu. It stopped before changing the game. Please keep everything where it is. We have the report we need to test that combination. You can close Setup now.
 
+## ACR Launcher output priority in Setup 1.0.7.7
+
+The published Windows build of [ACR Launcher 0.1.0](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/releases/tag/v0.1.0) chooses a combined patch above enabled inputs. Its distributed TableMods.StemAfter produced patch 1000 with a patch 999 stage menu. The tagged source shows the earlier fixed patch 9. Check the observed patch and the predicted provider for each table. A higher input than 9 alone no longer stops Setup.
+
+Stage Doctor recognizes the standard numeric output and the earlier zz prefix only in the merge directory. Dynamic packages must be table-only. It reads the winning rows, supports the shorter variant header found in the Worldlaps menu, and checks the contributions separately. Unknown names still stop with MENU-OWNER. Tied winners or a high input still winning a contested table need review. Keep all packages in place.
+
 ## Reading the menu in Setup 1.0.6.7
 
 Setup checks each of the five cooked assets by full path and stock chunk ID. The report predicts a provider per table using numeric patch priority. It compares the world, Forward variant, track, Wales membership and loading texture with the owned files. It checks links on opening, previews the proposed change and reads back the installed menu before completing registration. A checked menu describes the on-disk records. Actual mounting and driving still need a game test.

@@ -1,6 +1,6 @@
 # Stage menu compatibility
 
-Setup 1.0.6.7 candidate · Edition 7 · ACR Steam build 26756580 · offline Free Practice
+Setup 1.0.7.7 · Edition 7 · ACR Steam build 26756580 · offline Free Practice
 
 ## For stage makers
 
@@ -30,6 +30,10 @@ When a launcher controls the final result, the worker cannot predict a future me
 3. Include a second creator’s independent contribution. Check its links after each external refresh and confirm that a stale combined list is diagnosed. Exercise the other creator adding, updating, disabling, enabling and removing content in their own manager.
 4. Check both provider locations in Quick Drive. Each descriptor needs its exact index digest and a sibling payload. A duplicate basename is ambiguous.
 5. Before claiming compatibility with a specific manager release, record the version, output ownership, actual enabled inputs, refresh behavior, menu results and game acceptance. Check all existing stages in Free Practice, their photos and pace notes, including after removal. Preserve the driver’s original profile.
+
+## Published launcher test
+
+In an isolated copy of build 26756580 the Windows release of ACR Launcher 0.1.0 combined Contour’s three menu inputs and the [Worldlaps five-stage menu](https://worldlaps.com/en/assetto-corsa-rally/). The released merge engine chose patch 1000 above 999 and reported eleven tables without errors. Stage Doctor found 19 tracks, 68 variants, all 20 custom Worldlaps references and all three Contour registrations. This is a menu test. Driving, rendering and pace notes need separate confirmation.
 
 ## Remaining integrations
 
