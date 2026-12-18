@@ -16,7 +16,7 @@ Sizes are decimal. Allow several minutes for local reconstruction. Build time de
 
 ## Driver experience
 
-### ACR Launcher compatibility in Setup 1.0.4.7
+### ACR Launcher compatibility in Setup 1.0.5.7
 
 If you use VictorLab75’s ACR Launcher, close the game and the launcher before opening the new installer. Setup recognizes the launcher’s layout and keeps the three Contour stages in their own group. Leave your other mods where they are.
 
@@ -34,7 +34,7 @@ Keep ACR closed. If Setup finds a verified editor copy, choose **Review update**
 
 If Setup stops, click **Copy report** and paste it into your reply. Click **Stage Doctor** to see the report first. Nothing is sent automatically. Older downloads with **Copy support code** can still share that code.
 
-Stage Doctor is built into Setup 1.0.4.7 and the Windows maintenance tool it installs. If you already have edition 7, open the new download for checks without reinstalling. Older downloads and previously saved maintenance tools keep their original screens. See the [support guide](STAGE-DOCTOR.md) for the checks, sample reply, code reference and Windows screen previews.
+Stage Doctor is built into Setup 1.0.5.7 and the Windows maintenance tool it installs. If you already have edition 7, open the new download for checks without reinstalling. Older downloads and previously saved maintenance tools keep their original screens. See the [support guide](STAGE-DOCTOR.md) for the checks, sample reply, code reference and Windows screen previews.
 
 ## Storage and ownership
 
@@ -42,7 +42,7 @@ Stage Doctor is built into Setup 1.0.4.7 and the Windows maintenance tool it ins
 - [worker.py](worker.py) checks files and package dependencies, writes a menu for the local installation and updates the optional Quick Drive catalog. An ambiguous Steam library, unknown mod, redirected folder or unverifiable installation blocks installation. Missing driver files can be rebuilt. Changed files are left untouched.
 - Driver state, recovery copies and per-stage maintenance kits need additional space under `%LOCALAPPDATA%\ContourDrivers`. [maintenance.py](maintenance.py) uses the current user's Windows uninstall registry. Setup budgets for actual files plus 10% of each affected volume capped at 5 GiB, with another 256 MiB of headroom. A missing-file repair builds the entire stage in temporary storage, then restores just the missing files. There is no automatic pruning of recovery copies. A running maintenance stub may remain until Windows releases it.
 
-Setup 1.0.4.7 shows the first two findings on the error screen and includes the full set of findings in the report. Each code includes the phase (`OPEN`, `REVIEW` or `APPLY`). Setup can offer to replace a verified leftover listing during review. Cancel leaves the listing in place.
+Setup 1.0.5.7 shows the first two findings on the error screen and includes the full set of findings in the report. Each code includes the phase (`OPEN`, `REVIEW` or `APPLY`). Setup can offer to replace a verified leftover listing during review. Cancel leaves the listing in place.
 
 ## Edition 7 spectators
 

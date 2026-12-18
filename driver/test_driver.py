@@ -661,7 +661,7 @@ class LauncherTests(unittest.TestCase):
         result = self.findings()
         self.assertEqual(result['issues'], 0)
         self.assertIn('MENU-WARNING', result['report'])
-        self.assertIn('10 tied with launcher, 1 higher', result['report'])
+        self.assertIn('10 tied with launcher default (9), 1 higher', result['report'])
         self.assertNotIn('PRIVATE', result['report'])
         with patch.dict('os.environ', CONTOUR_SETUP_STOCK_ONLY='1'):
             self.assertEqual(GameFS(str(self.game.paks)).containers, [])
@@ -698,6 +698,43 @@ class LauncherTests(unittest.TestCase):
             space.free = 10**10
             with self.assertRaises(stage_doctor.Issue):
                 worker.check_space(items)
+
+    def test_alternate_merge_priority_from_real_inventory_shape(self):
+        alt = self.merge.with_name('PRIVATE_100_P')
+        for ext in launcher_compat.PARTS:
+            self.merge.with_suffix(ext).rename(alt.with_suffix(ext))
+        for i in range(10):
+            self.write(self.root/'Stages'/f'Test_{9+i}_P', self.table)
+        result = self.findings()
+        self.assertEqual(result['issues'], 0)
+        self.assertIn('MENU-WARNING', result['report'])
+        self.assertIn('1 tied with launcher default (9), 9 higher', result['report'])
+        self.assertIn('alternate name, patch 100, 1 of 5 stage tables, 0 other menus', result['report'])
+        self.assertNotIn('PRIVATE', result['report'])
+        launcher_compat.scan(self.game, self.dest)
+        self.write(alt, 'acr/Content/Levels/ContourLidar50fc9107d53d.umap')
+        self.assertIn('LAUNCHER-DUPLICATE-OPEN', self.findings()['labels'])
+        self.write(alt, 'acr/Content/Levels/Other.umap')
+        self.assertEqual(self.findings()['labels'], ['LAUNCHER-MERGE-OPEN'])
+        self.write(alt, 'acr/Content/Other.uasset')
+        self.assertEqual(self.findings()['labels'], ['LAUNCHER-MERGE-MIXED-OPEN'])
+        self.write(alt, self.table)
+        self.write(self.merge, self.table)
+        self.assertIn('LAUNCHER-MERGE-MULTIPLE-OPEN', self.findings()['labels'])
+
+    def test_alternate_merge_index_rechecked_before_changes(self):
+        for ext in launcher_compat.PARTS:
+            self.merge.with_suffix(ext).unlink()
+        package = self.merge.with_name('PRIVATE')
+        self.write(package, self.table)
+        self.write(self.root/'Stages/Other_42_P', self.table)
+        self.assertIn('patch 0, 1 of 5 stage tables, 1 other menus', self.findings()['report'])
+        package.with_suffix('.utoc').write_bytes(b'bad')
+        with self.assertRaises(stage_doctor.Issue) as stopped:
+            launcher_compat.scan(self.game, self.dest)
+        self.assertEqual(stopped.exception.code, 'LAUNCHER-INDEX')
+        package.with_suffix('.ucas').unlink()
+        self.assertIn('LAUNCHER-INCOMPLETE-OPEN', self.findings()['labels'])
 
     def test_launcher_folder_name_is_insufficient(self):
         for name in launcher_compat.CATEGORIES:

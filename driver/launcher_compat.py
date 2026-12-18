@@ -182,8 +182,6 @@ def inspect_set(stem, parts, merged, counts):
         return set()
     check(set(parts) == PARTS, 'LAUNCHER-INCOMPLETE')
     check(all(p.stat().st_size for p in parts.values()), 'LAUNCHER-INCOMPLETE')
-    if merged:
-        check(stem in (MERGED, 'zz_'+MERGED), 'LAUNCHER-MERGE-NAME')
     match = re.search(r'_(\d+)_p$', stem)
     priority = int(match[1]) if match and len(match[1]) <= 9 else (10 if match else 0)
     tables = set()
@@ -197,13 +195,21 @@ def inspect_set(stem, parts, merged, counts):
                 check(not path.endswith('.umap'), 'LAUNCHER-MERGE')
             if name.startswith(('dt_', 'fmbl_')):
                 assets += 1
+            elif merged and stem not in (MERGED, 'zz_'+MERGED):
+                raise Issue('LAUNCHER-MERGE-MIXED')
             if name in MENU:
                 tables.add(name)
     check(not merged or assets, 'LAUNCHER-MERGE-EMPTY')
+    if merged:
+        # The launcher can regenerate its output. A different filename is not
+        # proof of ownership. Accept a table-only index for read-only coexistence.
+        counts['merge_priority'] = priority
+        counts['merge_tables'] = len(tables)
+        counts['alternate'] = stem not in (MERGED, 'zz_'+MERGED)
     # ACR Launcher itself reports ties and higher priorities but still merges.
     # Never stop mid-index: a later entry may be a private stage collision.
-    if tables and not merged and priority >= 9:
-        counts['tie' if priority == 9 else 'higher'] += 1
+    if tables and not merged:
+        counts['priorities'].append(priority)
     return tables
 
 
@@ -215,7 +221,8 @@ def scan(game, destination, report=None):
     snapshot = []
     issues = {}
     details = {}
-    counts = dict(folders=0, sets=0, empty=0, incomplete=0, unreadable=0, legacy=0, pak=0, tie=0, higher=0, overlays=0)
+    counts = dict(folders=0, sets=0, empty=0, incomplete=0, unreadable=0, legacy=0, pak=0,
+                  priorities=[], overlays=0, alternate=False, merge_priority=9, merge_tables=0)
     tables = set()
     merged = False
     budget = 25000
@@ -271,6 +278,7 @@ def scan(game, destination, report=None):
                 counts['empty'] += 1
         for stem, parts in sorted(groups.items()):
             try:
+                check(path != root/TABLES or not merged, 'LAUNCHER-MERGE-MULTIPLE')
                 tables.update(inspect_set(stem, parts, path == root/TABLES, counts))
                 counts['sets'] += 1
                 if path == root/TABLES:
@@ -304,10 +312,16 @@ def scan(game, destination, report=None):
             issues[error.code] = None
         except OSError:
             issues['LAUNCHER-ACCESS'] = None
-    if counts['tie'] or counts['higher']:
-        if not merged:
+    # Compare with the installed package and keep the launcher's standard
+    # priority in the report. A future refresh can change the output name.
+    priorities = counts['priorities']
+    counts['tie'] = priorities.count(9)
+    counts['higher'] = sum(p > 9 for p in priorities)
+    counts['competing'] = sum(p >= counts['merge_priority'] for p in priorities)
+    if counts['tie'] or counts['higher'] or counts['alternate']:
+        if not merged and not any(code.startswith('LAUNCHER-MERGE') for code in issues):
             issues['LAUNCHER-PRIORITY'] = None
-        elif report is not None:
+        elif merged and report is not None:
             report.menu_risk = True
     if report is not None:
         report.facts += [
@@ -315,9 +329,13 @@ def scan(game, destination, report=None):
             'Launcher folders — {folders} checked, {empty} without packages'.format(**counts),
             'External packages — {sets} indexed, {incomplete} incomplete, {legacy} PAK only, {unreadable} need review'.format(**counts),
             'Outside mods — {overlays} extra entries checked. Standalone PAKs verified — {pak}'.format(**counts),
-            'Stage menu priority — {tie} tied with launcher, {higher} higher'.format(**counts),
+            'Stage menu priority — {tie} tied with launcher default (9), {higher} higher'.format(**counts),
             'Merged tables — '+('launcher package detected' if merged else 'no verified merge'),
             'Shared stage tables — '+str(len(tables))+' of 5. Use ACR Launcher to refresh after changes.']
+        if merged:
+            report.facts.append('Combined index — '+('alternate' if counts['alternate'] else 'standard')+
+                                ' name, patch {merge_priority}, {merge_tables} of 5 stage tables, '
+                                '{competing} other menus at or above this priority'.format(**counts))
         if report.menu_risk:
             report.facts.append('Menu warning — Launch through ACR Launcher. If a stage is missing under Wales, send this report.')
         for code in issues:
