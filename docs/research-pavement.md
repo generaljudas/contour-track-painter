@@ -142,3 +142,27 @@ The survey casts vertical rays at 0, ±0.8, ±1.5, ±2 and ±3 m on the centre p
 4. **Barriers and scenery.** Follow the surveyed edge and terrain drop, protect clearances for both wheels, marshals, escape routes, resets and cameras. Check spline joins and collision in isolation before adding foliage or loose props. Record frame times separately.
 
 These are proposed experiments. The current study changes no editor behavior. Archive evidence, offline driving, driver acceptance and release remain separate checks.
+
+## Gates Pass, third drive candidate and wheel feedback study
+
+The R2 drive confirmed much improved asphalt and transitions. The far boundary still stood out, the guardrails faced away from the road and the driver could not feel the bumps through the wheel. Freeze the physical surface for R3.
+
+### Collision comparison on ACR build 26756580
+
+Survey both Monte Carlo and both Alsace worlds. Read the active ungrouped tarmac triangles in BakedData. The Munster container has two extra top-level fields. Read its mesh list and coverage table without rewriting it or assuming the tail layout. Check the Full Forward menu rows. All four roads and Gates Pass use PM_SurfaceTarmacSmooth, Tarmac and TarmacSnow as the tyre-set family. This establishes a common material and menu selection. It does not establish identical tyre setups, weather, steering response or runtime contacts.
+
+Use the centre spline at 0.125 m intervals in 3D chainage. Probe in the horizontal normal direction at ±0.8 m for the nominal wheel pair, also at the centre and ±1.5 m for context. Apply the vertical ray and ambiguity filters in PavementStudy. Over 99.7% of paired stations had a valid tarmac sample on each road. For each span, subtract the mean of the two endpoint heights from the midpoint on each track. Report median absolute residual across the two tracks, plus the p90 absolute difference between their signed residuals. These are point samples in millimetres. The metric includes grade changes, camber changes and triangulation.
+
+| Road | 0.5 m span | 2 m span | Left/right difference p90 at 2 m | Median transverse triangle span |
+| --- | ---: | ---: | ---: | ---: |
+| Bollène | 0.207 | 0.842 | 2.889 | 0.383 m |
+| Sisteron | 0.166 | 0.971 | 3.151 | 0.305 m |
+| Munster | 0.066 | 0.836 | 2.516 | 0.300 m |
+| Saverne | 0.273 | 1.051 | 4.166 | 0.338 m |
+| Gates Pass R2 | 0.500 | 3.554 | 11.457 | 0.900 m |
+
+For triangle size, measure the projected extent of each active tarmac triangle with centroid within 1.65 m of the centreline horizontally and 1 m vertically. Median longitudinal span is about 0.33 m on all five roads. The stock triangles are considerably narrower across the wheel paths. Increasing amplitude again is poorly supported. First measure suspension and steering on matched passes. If a contact issue is confirmed, test lateral refinement and actual cross-wheel variation at fixed heights and materials on one short area. Subdivision alone preserves the same planes.
+
+The [developer notes for update 0.7](https://store.steampowered.com/news/app/3917090/view/692025835039753454) describe car-dependent steering, per-car gain in Car Setup → Tyres, and separate slip haptics. Keep car, tyre, wheelbase profile, gain, conditions and speed fixed. Compare one stock run to runs over and beside a known depression. Inspect time-aligned suspension travel, load, acceleration and the reported final_ff channel if populated. Check for gaps, flat channels and saturation. This telemetry cannot measure torque delivered to hardware. An archive comparison cannot confirm which collisions the running car uses.
+
+The R3 appearance trial retains the existing pavement sheets. It varies the outer mask independently on each side over several distance scales. Previously the lower bound on blend width erased all the intended drift when width was unset. Reverse each barrier around its centreline with the post setback accounted for, exchange the start and end caps, and verify the cooked transforms against the original metal boxes. The stage-specific pavement and rail writers remain local research. See [Greece fill](research-greece-fill.md) for the optional editor change.
