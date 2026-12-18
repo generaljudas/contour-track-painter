@@ -26,6 +26,14 @@ Open the same download to **Verify and repair** or **Uninstall**. To upgrade, do
 - [worker.py](worker.py) checks files and package dependencies, writes a menu for the local installation and updates the optional Quick Drive catalog. An ambiguous Steam library, unknown mod, redirected folder or editor-owned stage blocks installation. Missing private files can be rebuilt. Changed files are left untouched.
 - Driver state, recovery copies and per-stage maintenance kits need additional space under `%LOCALAPPDATA%\ContourDrivers`. [maintenance.py](maintenance.py) uses the current user's Windows uninstall registry. The planner reserves 10% free space on affected volumes. A missing-file repair builds the entire stage in temporary storage, then restores just the missing files. There is no automatic pruning of recovery copies. A running maintenance stub may remain until Windows releases it.
 
+## Edition 7 crowd test
+
+This branch prepares new Windows installers for the same three stage IDs. The public links above still serve edition 6. Keep tests separate from editor-owned installations. A newer installer can update a driver-owned stage through **Update stage**.
+
+The [crowd planner](crowd_banks.py) adds standing groups after the base layout is complete. It ranks bends, crests and dips along the timed road, prefers the inside bank and tries the approach and exit if the turn itself has little safe ground. It then looks for longer gaps. Existing people, runner paths, boards, tape, painted objects and replay sightlines take priority. The stage-wide budget is 340 standing spectators per timed kilometre, including the original crowd. An unsuitable site stays empty. The default editor preview and new projects keep their original plans.
+
+For comparisons with edition 6, preserve the previous release's audit before rebuilding. Compare the original dressing cell hashes in order. Every original package must retain its digest except the painting's level map, which links the extra cells. The additions must be complete groups with crowd audio and matching contact boxes. Check each previous replay camera, photo, gate, runner and tape run. See [the verification notes](AUDIT.md) for the driving checks that still need a person.
+
 ## Maintainer workflow
 
 Use the public checkout and the verified [Windows 0.3.0](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0) extraction. Use private output folders outside Git and a disposable profile. Each source pair consists of the track's `road.json` and the frozen `project.trackpaint.json`. The exporter uses the approved saved photographs for El Habal and Pánuco. Supply the separate Castle Creek PNG as `$castlePhoto`. The exporter and packager need no access to the game. Each recipe includes exactly one checked 1920 × 1080 PNG. The packager verifies the base manifest and uses the Windows x64 .NET Framework compiler. Each stage gets a separate kit and output directory.
@@ -38,7 +46,7 @@ $python = Join-Path $base 'runtime/python/python.exe'
 & $python -I -B driver/package_trial.py $base "$out/installers" "$out/el-habal.source" "$out/panuco-forward.source" "$out/castle-creek.source"
 ```
 
-Use `--verify` on each EXE to unpack and check embedded resources without starting the install worker. To reproduce the package comparison, extract the corresponding `kit.zip` to an empty directory. Use its Python, set `LOCALAPPDATA` to a disposable profile and `CONTOUR_GAME_ROOT` to the supported read-only game source. Give the comparison tool the archive, approved edition 6 reference build directory, new private rebuild directory and new report path.
+Use `--verify` on each EXE to unpack and check embedded resources without starting the install worker. To reproduce the package comparison, extract the corresponding `kit.zip` to an empty directory. Use its Python, set `LOCALAPPDATA` to a disposable profile and `CONTOUR_GAME_ROOT` to the supported read-only game source. Give the comparison tool the archive, reference build directory for the same edition, new private rebuild directory and new report path.
 
 ```powershell
 & "$kit/runtime/python/python.exe" -I -B driver/verify_photos.py "$out/el-habal.source" "$out/panuco-forward.source" "$out/castle-creek.source"

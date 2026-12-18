@@ -15,7 +15,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Contour Stage Setup")]
 [assembly: AssemblyProduct("Contour Community Stages")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.6")]
+[assembly: AssemblyFileVersion("1.0.0.7")]
 
 internal sealed class Setup : Form {
     readonly Color green = Color.FromArgb(17, 85, 68);

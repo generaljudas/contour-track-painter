@@ -63,7 +63,8 @@ def runtime(base, destination, slug):
             kit.write(file, rel.as_posix())
         for name in sorted(overrides):
             kit.write(HERE.parent/'app'/name, name)
-        for name in ('worker.py', 'recipe.py', 'source_recipe.py', 'maintenance.py', 'checksums/'+slug+'.json'):
+        for name in ('worker.py', 'recipe.py', 'source_recipe.py', 'crowd_banks.py',
+                     'maintenance.py', 'checksums/'+slug+'.json'):
             kit.write(HERE/name, name)
         kit.write(HERE.parent/'LICENSE', 'LICENSE')
         kit.write(HERE/'NOTICE.md', 'STAGE-NOTICE.md')

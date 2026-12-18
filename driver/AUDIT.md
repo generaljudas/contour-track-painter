@@ -35,6 +35,22 @@ The two original showcase recipes reconstituted their complete approved drafts, 
 
 All three edition 4 executables passed the embedded file check. The loading table preserved each earlier reference as the stages were added. The visible 1920 × 1080 pixels matched all three approved frames. Independent in-game presentation remains unverified.
 
+## Edition 7 crowd test
+
+Edition 6 can leave a whole viewing group out when part of it would stand in a run-out. The test keeps those exclusions and looks for room nearby after placing all original groups. Each of the three unchanged source archives was rebuilt with the installer runtime and Steam build 26756580 in a separate workspace. Edition 7 uses paint priority 88. It leaves the editor defaults and the public edition 6 downloads unchanged.
+
+| Stage | Standing spectators | Sharp bends | Spectators near those bends | Longest gap | Crowd audio sources |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| El Habal | 1,266 → 1,896 | 12 | 302 → 435 | 390 → 132 m | 283 → 424 |
+| Pánuco Forward | 2,398 → 3,824 | 28 | 649 → 1,043 | 468 → 424 m | 546 → 872 |
+| Castle Creek | 1,378 → 2,159 | 15 | 334 → 666 | 118 → 107 m | 311 → 489 |
+
+These are positions read from the finished files. Project standing spectators onto the road centreline and measure along the route. Sample heading over a 6 m chord every metre from the green light. Rank absolute heading changes of at least 35° over 44 m and keep peaks more than 70 m apart. Count people within 35 m on either side of each peak along the route. Seven of the 55 bends had no spectators in that interval. Three remain clear at 2.129 and 3.390 km on El Habal and 4.711 km on Pánuco. The banks and run-outs also limit placement along Pánuco from 10.468 to 10.892 km.
+
+All 18 file hashes and the native package dependencies passed verification. The original dressing cells retained their digests in order. The only changed existing package in each stage was the level map linking the new cells. The world, timing, original people, 26 runners, tape, signs and 154 replay cameras were retained. Every standing spectator has a matching contact box. The three photo pixel and menu checks passed. Static checks matched each installer's embedded runtime, maintenance tool and recipe against their build hashes.
+
+Before release, test a driver-owned update and recovery in isolation. Drive the three courses in offline Free Practice. Check crowd visibility, sound, replay views, contact and escape behavior, and compare frame times around the busiest bends. The file checks cannot establish those results.
+
 ## Edition 6 stage details
 
 El Habal keeps its photo and adds 368 m of gravel across the original elevation survey. The layout includes nine moved fixtures, 31,097 additional scenery placements, a relocated finish crowd and two more replay cameras. The flying finish at station 6,240 m leaves 283 m to stop control. Pánuco and Castle Creek reuse their approved edition 5 recipes byte for byte. All three use the Windows 0.3.0 runtime with the world 5 and dressing 10 changes listed in [package_trial.py](package_trial.py). The installer verifies six fresh file digests per stage and assigns paint priority 87. The stage IDs stay the same for updates. Installer filenames start with Contour so the running setup application does not match the ACR process check.

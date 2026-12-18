@@ -75,7 +75,7 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(set(recipe.STAGES), {s for s, _ in source_recipe.SOURCES.values()})
         for slug in recipe.STAGES:
             row = source_recipe.reference(slug)
-            self.assertEqual(row['version'], 6)
+            self.assertEqual(row['version'], 7)
             self.assertTrue(row['photo'])
             self.assertEqual(row['loading_photo'], dict(action='set', name=recipe.PHOTOS[slug][0]))
             texture = 'acr/Content/Stagegen/'+row['level']+'/T_LoadingPhoto.uasset'
@@ -91,7 +91,7 @@ class RecipeTests(unittest.TestCase):
             for name, f in row['files'].items():
                 target = source_recipe.release_name(name, f['role'])
                 if f['role'] == 'paint':
-                    self.assertIn('_87_P.', target)
+                    self.assertIn('_88_P.', target)
                 else:
                     self.assertEqual(name, target)
 
@@ -106,6 +106,73 @@ class RecipeTests(unittest.TestCase):
                            dict(version=0), dict(timing_gates_m=[1, 3, 2, 4])):
                 with self.assertRaises(ValueError):
                     recipe.check_header(row | change)
+
+
+class CrowdTests(unittest.TestCase):
+    def test_turn_direction_wrap_and_crest(self):
+        import numpy as np
+        from crowd_banks import highlights
+        station = np.arange(321.)
+        for sign in (1, -1):
+            heading = np.radians(175 + sign*np.clip(4*(station-90), 0, 90))
+            points = np.c_[np.cumsum(np.cos(heading)), np.cumsum(np.sin(heading)),
+                           -.08*abs(station-230)]
+            sites = list(highlights(SimpleNamespace(station=station, points=points), 0, 320))
+            self.assertEqual(len(sites), 2)
+            self.assertLess(abs(sites[0][0]-101), 12)
+            self.assertEqual(sites[0][1], sign)
+            self.assertAlmostEqual(sites[1][0], 230)
+
+    def test_gap_targets_stay_inside_timing_lines(self):
+        from crowd_banks import quiet_stretches
+        targets = list(quiet_stretches(40, 440, [8, 90, 380, 500]))
+        self.assertEqual(targets, [148, 206, 264, 322])
+
+    def test_fixed_actors_barriers_and_escape_strips(self):
+        import numpy as np
+        from crowd_banks import fixed_sites
+        with patch('crowd_banks.escape_lane', return_value=np.array([[8., 9.], [8., 10.]])):
+            tree = fixed_sites(None, None, [[3., 1., 0., .5, 2.]],
+                               [([0., 2., 0.], [6., 2., 0.])], [dict(s=2., offset=1.)])
+        self.assertLess(tree.query([[3., 1.], [3., 2.], [8., 10.]])[0].max(), .25)
+
+    def test_replay_checks_every_visible_leg_of_a_switchback(self):
+        import numpy as np
+        from crowd_banks import replay_clear
+        views = [(np.array([0., 0., 2.]), np.array([[10., 0., 1.]]))]
+        self.assertFalse(replay_clear([5., 0., 0.], views))
+        self.assertTrue(replay_clear([5., 4., 0.], views))
+
+    def test_repeated_group_plan_preserves_exclusions_and_budget(self):
+        import numpy as np
+        from crowd_banks import supplement
+        from scipy.spatial.distance import pdist
+        s = np.arange(321.)
+        track = SimpleNamespace(station=s, width=np.full_like(s, 6.), points=np.c_[s, s*0, s*0],
+                                ground=SimpleNamespace(sample=lambda x, y: (0., 0.)),
+                                anchor=lambda x, y: (x, y, abs(y)-3, (0., 0.)))
+        sizes = [12, 10, 4]
+
+        def plan(block):
+            return list(supplement(track, 0, 320, sizes, [], [], [[64, 1, 6.]],
+                                   [[60, 8, 0, .5, 2]], [], [], lambda pts: np.ones(len(pts)),
+                                   lambda at, side: np.full(np.shape(at), block or side < 0), None))
+
+        self.assertFalse(plan(True))
+        groups = plan(False)
+        for index, poses in groups:
+            self.assertEqual(len(poses), sizes[index])
+
+        def positions(groups):
+            return np.array([pt for _, poses in groups for _, _, pt, _ in poses])
+
+        pts = positions(groups)
+        self.assertGreater(len(pts), 12)
+        self.assertLessEqual(len(pts), 320*.34)
+        np.testing.assert_array_equal(pts, positions(plan(False)))
+        self.assertGreaterEqual(pdist(pts).min(), 1.)
+        self.assertTrue(np.all(pts[:, 1] > 0))
+        self.assertTrue(np.all(pts[abs(pts[:, 0]-64) < 11, 1] >= 7))
 
 
 class DriverTests(unittest.TestCase):
