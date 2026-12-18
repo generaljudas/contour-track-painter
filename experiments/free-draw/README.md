@@ -9,10 +9,18 @@ Open [index.html](index.html) in a desktop browser from a local checkout. Keep t
 1. Start with the example. Drag the gold dot at the hairpin exit toward the entry. The radius shrinks and the slope stays at −12%. Undo restores the bend.
 2. Choose **New sketch**. Click points for a smooth series of bends or draw a stroke. Drag white points to move them. Right-click a point to remove it. Zoom with the wheel, pan with Shift and drag, or use **Fit**.
 3. After at least two points, set a radius and append a **Left** or **Right** hairpin. It turns 180° from the incoming direction. Continue from the exit by clicking the next point. Leave room for both lanes, shoulders and the run out of the corner.
-4. In **Elevation**, set the grade to −12% and choose **Set full slope**. This replaces just the height profile. Click to add a crest or draw over part of the line. Drag a dot to change it. Right-click an interior dot to remove it.
+4. In **Elevation**, type the **Start** and **Finish** heights in metres and choose **Set heights**. Click to add a crest or draw over part of the line. Drag a dot to change it. Right-click an interior dot to remove it.
 5. Use **Left bank** and **Right bank** to cut into a hill or create a drop. In **Width**, give the apex 8 m of gravel and narrow the exit to 5 m. Choose **Bank in 3D** above the map to lean the driving surface itself.
 6. Move the slider along the route. The arrow, profile cursor and section show the same location. Red on the map suggests an overlap or a tight inside edge. The section illustrates the requested slopes. The actual terrain generator can shorten the inside verge.
 7. **Save sketch** or Ctrl+S requests a JSON download. Check that it finished before closing. **Open** reads that file locally. Undo and redo include changing sketches during this session. No autosave, Contour draft, installation or game assets are involved.
+
+## Choose start and finish heights
+
+Draw at least two points. In **Elevation** on the plan or **Edit elevation · 2D + 3D**, enter one or both heights in metres. You can use decimals and negative values. The difference and average grade update as you type. Choose **Set heights** or press **Enter**. **Esc** cancels the numbers you are typing. **Undo** restores both heights together. **Save sketch** includes a valid pending height edit.
+
+On a road from 500 m to 400 m, a hill 12 m above the halfway baseline sits at 462 m. Set the finish to 450 m and that same hill sits at 487 m, still 12 m above the line. Each existing elevation point retains its rise or dip relative to the new line. Check the peak grade after a large change.
+
+Reshaping or extending the plan now keeps those heights. You can still change them with the profile and 3D tools. **Set full slope** replaces the hills with a steady grade from the starting height and keeps that grade when the length changes. **Reset layer** on Elevation returns the road to zero height. These are sketch heights. The terrain check uses heights relative to the start.
 
 ## Shape a hill while looking down the road
 
@@ -43,7 +51,7 @@ Both tools sample at most 2 m apart with a blend of roughly 18 m on each side. E
 The source is a local metre drawing with no geographic claim. A fabricated GeoTIFF would require a false survey declaration and introduce another terrain fit that could change the drawn line. Instead, the probe meets the existing builder at [build_scene](../../app/engine/tools/lidar_scene.py). It accepts centre points, physical widths and ordered lateral heights. The guided LiDAR workflow and its validation remain unchanged.
 
 - Plan coordinates increase right and down. Ordinary segments use cubic Hermite interpolation with a shared tangent direction. A hairpin stores its side and radius. Its samples lie on a semicircle with tangent entry and exit. The mesh connects these with short chords.
-- Layers use fractions of cumulative plan distance. Elevation is stored in metres per kilometre, so a constant grade survives changes in route length. Width is in metres. Camber is percentage rise toward driver right. The two roadside slopes rise outward independently after a nominal 0.9 m shoulder. Profile curves flatten at extrema.
+- Layers use fractions of cumulative plan distance. Elevation keys use metres per kilometre. By default a constant grade survives changes in route length. **Set heights** records the reference length in `heightLength` so the sketch can rescale the keys and their tangents when the plan changes. **Set full slope** after this sets `keepGrade` and anchors only the starting height. Older sketches retain their original behavior. Reopen height-adjusted sketches with this version. Width is in metres. Camber is percentage rise toward driver right. The two roadside slopes rise outward independently after a nominal 0.9 m shoulder. Profile curves flatten at extrema.
 - This choice stretches every profile when extending the route. A widening can move off its intended corner. Try pinning local keys to a bend in a later experiment while keeping a full-route grade independent. Another useful layer would control shoulder width and the distance to the bank, allowing a narrow ledge or a broad escape area with the same driving width.
 - The geometry check samples across ±16 m every 25 cm. The engine uses seven road columns and limits each verge near other bends. [Desert Dunes Fill](../../app/dune_surround.py) triangulates the exterior from that boundary. The browser illustration is schematic. The real 360° mesh is generated by the Python check.
 

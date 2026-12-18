@@ -57,18 +57,24 @@ $('apply').onclick=()=>{
 // An untouched field keeps its exact height, even when displayed rounded.
 const heights=$('heightControls'), ends=[$('startHeight'),$('finishHeight')];
 let shownProfile;
+const endpointZ=i=>route.line.at(i===0?0:-1).z;
 function endValues() {
   return ends.map((input,i)=>input.value===input.defaultValue
-    ? route.line.at(-i).z : input.valueAsNumber);
+    ? endpointZ(i) : input.valueAsNumber);
+}
+function pendingHeights() {
+  return shownProfile===route && route.length && ends.some(el=>el.value!==el.defaultValue || el.validity.badInput);
 }
 function describeHeights() {
   const output=$('heightChange');
   if (!route.length) {output.textContent='Draw at least two points';return;}
   const [a,b]=endValues();
   const delta=b-a, grade=100*delta/route.length;
+  const metres=Number(delta.toFixed(3));
   output.textContent=ends.every(el=>el.validity.valid)
-    ? signed(delta)+' m · '+signed(grade)+'% average grade'
+    ? (metres>0?'+':'')+metres+' m · '+signed(grade)+'% average grade'
     : 'Enter two heights from −10,000 to 10,000 m';
+  $('heightHint').textContent=pendingHeights()?'Enter to apply · Esc to cancel':'Keeps your hills and dips';
 }
 function syncHeights(inRide=false) {
   heights.hidden=inRide?tool!=='elevation':layer!=='elevation';
@@ -80,7 +86,7 @@ function syncHeights(inRide=false) {
   $('setHeights').disabled=!route.length;
   ends.forEach((el,i)=>{
     el.disabled=!route.length;
-    el.defaultValue=el.value=route.length?String(+route.line.at(-i).z.toFixed(3)):'';
+    el.defaultValue=el.value=route.length?String(+endpointZ(i).toFixed(3)):'';
   });
   describeHeights();
 }
@@ -96,7 +102,7 @@ heights.onkeydown=e=>{
 heights.onsubmit=e=>{
   e.preventDefault();
   if (!route.length || action) return;
-  if (!$('ride').hidden) stopRide();
+  if (!$('ride').hidden) {stopRide();chart=null;hover=null;}
   edit(FreeDraw.setHeights(doc,route.length,...endValues()));
   if (message) $('heightChange').textContent=message;
 };
@@ -236,7 +242,7 @@ function drawGraph(at) {
   if (layer==='elevation') {
     if (doc.heightLength && scale) {max=10000/scale;min=-max;}
     const low=Math.min(...a.map(p=>p[1])), high=Math.max(...a.map(p=>p[1]));
-    const margin=Math.max(30,(high-low)*.15);
+    const margin=Math.max(30,(high-low)*.15,80-(high-low)/2);
     lo=Math.max(min,low-margin);
     hi=Math.min(max,high+margin);
   }
@@ -434,9 +440,13 @@ $('file').onchange=async e=>{
   }
 };
 $('save').onclick=()=>{
-  if (!heights.hidden && route.length && ends.some(el=>el.value!==el.defaultValue || el.validity.badInput)) {
+  if (pendingHeights()) {
+    if (heights.hidden) {
+      if ($('ride').hidden) {layer='elevation';paint();}
+      else setTool('elevation');
+    }
     heights.requestSubmit();
-    if (ends.some(el=>el.value!==el.defaultValue || !el.validity.valid)) return;
+    if (pendingHeights()) return;
   }
   const data=JSON.stringify(doc);
   const a=document.createElement('a');
@@ -447,7 +457,7 @@ $('save').onclick=()=>{
   $('saved').textContent='Download requested · Check your downloads';
 };
 window.onbeforeunload=e=>{
-  if (JSON.stringify(doc)!==saved) {e.preventDefault();e.returnValue=true;}
+  if (pendingHeights() || JSON.stringify(doc)!==saved) {e.preventDefault();e.returnValue=true;}
 };
 window.onkeydown=e=>{
   if (!(e.ctrlKey || e.metaKey)) return;

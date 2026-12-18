@@ -96,6 +96,19 @@ test('translating a sculpted 3D pass changes no grades, even on a short high roa
   }
 });
 
+test('the 2D hill brush survives an endpoint change and a second pass',()=>{
+  const doc=sketch([[0,0],[1000,0]]);
+  const hill={...doc,elevation:g.lift(doc.elevation,g.build(doc),500,50,12)};
+  const set=g.setHeights(hill,1000,500,450);
+  const route=g.build(set);
+  near(bank.sample(route,500).z,487);
+  const dip=g.lift(set.elevation,route,750,40,-5);
+  const result=g.build({...set,elevation:dip});
+  near(bank.sample(result,500).z,487);
+  near(bank.sample(result,750).z,457.5);
+  near(result.line[0].z,500);near(result.line.at(-1).z,450);
+});
+
 test('reshaping a plan keeps explicit heights while full slope keeps the grade',()=>{
   const doc={...sketch([[0,0],[500,0]]),elevation:[[0,0],[.5,40,14],[1,20]]};
   const set=g.setHeights(doc,500,600,540);

@@ -59,6 +59,15 @@ output,#values b {font:var(--mono); font-weight:700}
 #setHeights:hover:enabled {background:#265946}
 #heightChange {margin:0; font:600 13px "Segoe UI",sans-serif; font-variant-numeric:tabular-nums}
 #heightHint {margin-left:auto; font-size:13px; color:#425e4d}
+@media (min-width:791px) {
+  main:has(#heightControls:not([hidden])) {grid-template-rows:1fr clamp(275px,calc(32vh + 45px),410px)}
+}
+@media (min-width:791px) and (max-height:790px) {
+  #section {height:100px}
+  .details {padding:9px 15px}
+  #values {gap:6px 12px}
+  #stats {margin-top:9px; padding-top:8px}
+}
 @media (max-width:1000px) {
   #heightControls {padding:6px 9px; gap:6px 10px}
   #heightHint {display:none}
