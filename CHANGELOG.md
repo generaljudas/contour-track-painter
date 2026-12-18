@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.2
+
+- The editor header, Windows executable and app windows now use the gold mountain from the stage download page. Shortcuts that use the app icon pick up the new design.
+- From 0.3.1, 0.3.0 or beta.7, save your draft, reopen Contour and click **Update available**. You can keep working in the same workspace. No stage rebuild is needed.
+
 ## 0.3.1
 
 - In **Import LiDAR**, press **1** to create points, **2** to insert and **3** to delete. Click a highlighted point on a trace or GPX guide to remove it. **Ctrl+Z** restores the previous curve. **Esc** returns to Create.
