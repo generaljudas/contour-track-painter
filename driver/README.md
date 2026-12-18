@@ -1,6 +1,6 @@
 # ACR community stages · Windows public beta
 
-**[Choose a stage and download its installer](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.1)
+**[Choose a stage and download its installer](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.2)
 
 Each edition 6 download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
 
@@ -24,7 +24,7 @@ Open the same download to **Verify and repair** or **Uninstall**. To upgrade, do
 
 Keep ACR closed. Leave the stage files, Contour folders and Windows entries in place. If you installed this stage with the editor or in another Steam library, manage that copy with its original tool.
 
-For a first install, report the stage name and use **Copy support code** if available. On older downloads, tell us whether you saw the message when opening Setup, preparing a review or applying it. Press **Win + R**, enter `%LOCALAPPDATA%\ContourTrackPainter` and report only whether `stage-installations.json` exists. Keep the file and your folder paths private.
+For a first install, download your stage again and open the new file with the gold mountain logo. If Setup stops, choose **Copy support code** and paste it into your reply, or send a screenshot.
 
 ## Storage and ownership
 
@@ -32,7 +32,7 @@ For a first install, report the stage name and use **Copy support code** if avai
 - [worker.py](worker.py) checks files and package dependencies, writes a menu for the local installation and updates the optional Quick Drive catalog. An ambiguous Steam library, unknown mod, redirected folder or editor-owned stage blocks installation. Missing private files can be rebuilt. Changed files are left untouched.
 - Driver state, recovery copies and per-stage maintenance kits need additional space under `%LOCALAPPDATA%\ContourDrivers`. [maintenance.py](maintenance.py) uses the current user's Windows uninstall registry. The planner reserves 10% free space on affected volumes. A missing-file repair builds the entire stage in temporary storage, then restores just the missing files. There is no automatic pruning of recovery copies. A running maintenance stub may remain until Windows releases it.
 
-Setup 1.0.1.6 is a test build for edition 6. The codes identify a different game folder (`GAME`), another workspace (`WORKSPACE`), an unexpected build location or missing setup record (`SOURCE`), or an invalid stage entry (`RECORD`). The suffix identifies when Setup stopped (`OPEN`, `REVIEW` or `APPLY`). Setup can offer to replace a verified leftover listing during review. Cancel leaves the listing in place. The public edition 6 installers predate these changes.
+Setup 1.0.1.6 keeps the edition 6 stage data unchanged. The codes identify a different game folder (`GAME`), another workspace (`WORKSPACE`), an unexpected build location or missing setup record (`SOURCE`), or an invalid stage entry (`RECORD`). The suffix identifies when Setup stopped (`OPEN`, `REVIEW` or `APPLY`). Setup can offer to replace a verified leftover listing during review. Cancel leaves the listing in place. People already driving edition 6 can keep using their installed stages.
 
 ## Maintainer workflow
 
