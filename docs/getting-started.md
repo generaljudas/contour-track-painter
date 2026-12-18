@@ -113,7 +113,7 @@ Rebuild a saved stage to pick up the new start guide and crowd placements. Conto
 On a new full LiDAR route with standard timing, leave **Stage dressing** on **Automatic**. Contour fits spectators and sound to the roadside and adds reactions, rally tape, extra marshals and distance signs where they fit.
 
 1. In the Inspector, turn on **Show dressing**. You can keep painting while Contour checks the layout. The preview includes unsaved edits and leaves the draft and installation alone.
-2. Zoom in on **Plan** or switch to **Driver view**. Blue marks spectators, purple marks reactions, orange marks marshals, yellow marks signs and red lines show tape. Tape can separate crowds from the road and mark exposed verges and bends. The preview shows positions. Check clothing, motion and sound in the game.
+2. Zoom in on **Plan** or switch to **Driver view**. Blue marks spectators, purple marks reactions, orange marks marshals, yellow marks signs and red lines show tape. Tape can separate crowds from the road and mark exposed verges and bends. Contour leaves the bank alongside a painted guardrail clear of automatic tape, including a 3 m gap at each end. Adding or moving a guardrail triggers a new dressing plan. The preview shows positions. Check clothing, motion and sound in the game.
 3. **Installed layout** means the last build can supply the positions for this preview. **Planned layout** shows a fresh calculation. Click **Refresh** when the layout is marked as earlier. Changing density or options turns the preview off until you request it again.
 4. Save your draft, then use **Build & Install**. Check the counts, skipped sites and any scenery reuse in the review. The build checks the saved painting and installed files again.
 

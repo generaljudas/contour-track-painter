@@ -43,7 +43,7 @@ def clearance_index(obs):
     return clearance
 
 
-def generate(track, world, info, options, props, progress, *, layout=None, shots=(), views=()):
+def generate(track, world, info, options, props, progress, *, layout=None, shots=(), views=(), reserved=None):
     from replay_clearance import blocks_dressing_view, runner_blocks_view
     validate(options)
     require(info['build'] == BUILD and info['level'] == track.level, 'game or world version')
@@ -611,6 +611,8 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         # Retain the native five-pole attachment chain and rebuild all four sagging ribbons in pole space.
         ss = s + np.arange(-2, 3) * spacing
         nonlocal tape_metres
+        if reserved is not None and reserved(ss[0], ss[-1], side):
+            return False
         if min(ss) < 1 or max(ss) > length-1:
             return False
         if authored is None:
