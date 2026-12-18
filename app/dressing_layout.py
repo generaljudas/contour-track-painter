@@ -8,7 +8,7 @@ from host import FORWARD
 from stagegen.extract.zen import Package
 
 
-def plan_dressing(track, doc, placed, base, info, progress):
+def plan_dressing(track, doc, placed, base, info, progress, *, crowd_plan=None):
     """Use the same obstacles, authored layouts and final camera checks in both paths."""
     from replay_cameras import plan
     from stage_dressing import adapt_layout, obstacles
@@ -33,14 +33,15 @@ def plan_dressing(track, doc, placed, base, info, progress):
     sampled = spline_views(pk, track, shots)
     extras, dressing, volumes, ribbons = generate(
         track, base, info, doc['stage_dressing'],
-        obstacles(placed, []), progress, layout=edition, shots=shots, views=sampled[0])
+        obstacles(placed, []), progress, layout=edition, shots=shots, views=sampled[0],
+        crowd_plan=crowd_plan)
     progress('Checking replay views against the final spectators, officials and tape.')
     shots, visibility = verify(pk, track, placed, shots, volumes, ribbons, sampled=sampled,
                                authored=edition is not None and not adapted)
     if edition:
         expected = edition['counts']
         skipped = dressing['skipped']
-        actual = (dressing['people'] + skipped.get('spectators', 0),
+        actual = (dressing['people'] - dressing.get('added_spectators', 0) + skipped.get('spectators', 0),
                   dressing['escapes'] + skipped.get('runners', 0), dressing['tapes'], len(shots))
         if actual != tuple(expected[k] for k in ('spectators','runners','tape_spans','cameras')):
             raise ValueError('Showcase dressing or replay count changed.')
