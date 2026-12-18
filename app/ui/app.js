@@ -1,6 +1,7 @@
 import {TransformBar,changeTransform,stepTransform,dragTransform,nudge,samePoint,selectionPose,transformSelection} from "./driver_controls.js";
 import {Driver} from "./driver.js";
 import {navigationDelta} from "./navigation.js";
+import {paintingTool,brushWheel} from "./shortcuts.js";
 import {assetAdvisory} from "./asset_advisory.js";
 import {matchesTestingFilter,testingDescription} from "./asset_testing.js";
 import {fineDetailSize,matchesSizeFilter} from "./asset_size.js";
@@ -92,8 +93,7 @@ function setLive(value){
  if(!live)expandCamera(false);
  $('viewport').classList.toggle('live',live);
  const erase=document.querySelector('[data-tool="erase"]');
- erase.textContent=live?'Erase (X)':'Erase (E)';
- erase.setAttribute('aria-keyshortcuts',live?'X':'E');
+ erase.setAttribute('aria-keyshortcuts',live?'3 X':'3 E');
  for(const id of ['perspective','driverHUD','selectObject','stamp'])$(id).hidden=!live;
  selectObject(null);
 }
@@ -837,13 +837,27 @@ function finish(e,cancel=false){
 }
 canvas.onpointerup=e=>finish(e);canvas.onpointercancel=e=>finish(e,true);canvas.onpointerleave=()=>{if(!placing()&&!moving){ctx.cursor=null;redraw(false)}};canvas.oncontextmenu=e=>e.preventDefault();
 function zoom(delta,xy=[view.w/2,view.h/2]){if(view.mode!=="plan")return;let a=view.world(...xy);view.z=Math.min(24,Math.max(.025,view.z*delta));let b=view.world(...xy);view.x+=a[0]-b[0];view.y+=a[1]-b[1];redraw()}
-canvas.onwheel=e=>{e.preventDefault();if(live){
- if(editable()&&(e.shiftKey||e.ctrlKey)){
-  adjust(e.ctrlKey?'scale':'angle',-Math.sign(e.deltaY||e.deltaX)*(e.altKey?1:5));
+canvas.onwheel=e=>{
+ e.preventDefault();
+ const field=brushWheel(e,ctx.tool);
+ if(field){
+  const slider=$('ctl-'+field);
+  if(slider&&!gesture&&!loading){
+   slider.stepUp(-Math.sign(e.deltaY));
+   slider.dispatchEvent(new Event('input'));
+  }
   return;
  }
- fly(-Math.sign(e.deltaY),0,0,1.4*navigationSpeed);return;
-}if(view.mode==="driver"){jump(Math.max(0,Math.min(stage.length,view.station+Math.sign(e.deltaY)*8)));return}zoom(Math.exp(-Math.sign(e.deltaY)*.16),coords(e))};
+ if(live){
+  if(editable()&&(e.shiftKey||e.ctrlKey)){
+   adjust(e.ctrlKey?'scale':'angle',-Math.sign(e.deltaY||e.deltaX)*(e.altKey?1:5));
+   return;
+  }
+  fly(-Math.sign(e.deltaY),0,0,1.4*navigationSpeed);return;
+ }
+ if(view.mode==="driver"){jump(Math.max(0,Math.min(stage.length,view.station+Math.sign(e.deltaY)*8)));return}
+ zoom(Math.exp(-Math.sign(e.deltaY)*.16),coords(e));
+};
 $("plus").onclick=()=>zoom(1.3);$("minus").onclick=()=>zoom(1/1.3);$("fit").onclick=()=>{mode("plan");view.fit();redraw()};$("station").oninput=e=>jump(+e.target.value);$("undo").onclick=()=>hist(true);$("redo").onclick=()=>hist(false);
 $("routeStart").onclick=()=>{if(stage)jump(0)};$("routeFinish").onclick=()=>{if(stage)jump(stage.length)};
 $("stage").onchange=e=>load(e.target.value).catch(()=>{});$("planMode").onclick=()=>mode("plan");$("driverMode").onclick=()=>mode("driver");
@@ -852,7 +866,19 @@ for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>tool(b.datas
 for(let id of ["search","group","collection"])$(id).oninput=()=>{limit=36;$("assetList").scrollTop=0;library()};
 $('testingFilter').onchange=()=>{const filter=$('testingFilter').value;$('testingHint').textContent=testingDescription(filter);if(filter!=='all')$('collection').value='local';limit=36;$('assetList').scrollTop=0;library()};
 $('sizeFilter').onchange=()=>{if($('sizeFilter').value==='details')$('collection').value='local';limit=36;$('assetList').scrollTop=0;library()};
-document.onkeydown=e=>{const k=e.key.toLowerCase();if($('appUpdateDialog').open||$('assetBrowser').open||$('newTrackDialog').open||$('collabDialog').open||$('previewDialog').open||$('greeceFillDialog').open)return;if(workUI?.handleSaveShortcut(e)||!doc)return;if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('buildDialog').open||$('draftDialog').open||$('saveAsDialog').open)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return;}if(live&&document.querySelector('dialog[open]'))return;
+document.onkeydown=e=>{
+ const k=e.key.toLowerCase();
+ if(e.isComposing||$('appUpdateDialog').open||$('assetBrowser').open||$('newTrackDialog').open||
+    $('collabDialog').open||$('previewDialog').open||$('greeceFillDialog').open)return;
+ if(workUI?.handleSaveShortcut(e)||!doc||navigationBlocked())return;
+ const nextTool=paintingTool(e,live);
+ if(nextTool){
+  e.preventDefault();
+  if(!gesture&&!loading&&!e.repeat)tool(nextTool);
+  return;
+ }
+ if(e.target.tagName==='INPUT')return;
+ if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return}
  if(live&&(e.ctrlKey||e.metaKey)&&k==='d'){
   e.preventDefault();if(!e.repeat)duplicateObject();return;
  }
@@ -862,7 +888,7 @@ document.onkeydown=e=>{const k=e.key.toLowerCase();if($('appUpdateDialog').open|
   if(!gesture){
    if(k==='delete'){e.preventDefault();if(!moving)editObject(null);return}
    if(editable()){
-    if(k==='m'&&selected&&!e.repeat){$('moveObject').click();return}
+    if((k==='g'||k==='m')&&selected&&!e.repeat){$('moveObject').click();return}
     if(selected&&!moving&&k.startsWith('arrow')){
      e.preventDefault();editObject(nudge(groupPose,driver.camera.yaw,k,e.shiftKey));return;
     }
@@ -874,15 +900,14 @@ document.onkeydown=e=>{const k=e.key.toLowerCase();if($('appUpdateDialog').open|
      return;
     }
    }
-   if(k==='v')tool('select');
-   if(k==='p')tool('stamp');
    if(k==='r')jump(view.station);
    if(k==='f'&&!e.repeat)$('wideCamera').click();
-   if(k==='x')tool('erase');
   }
  }
  if(live&&gesture&&k!=='escape')return;
- if(k===' '){space=true;e.preventDefault();}if(k==='b')tool('paint');if(k==='e')tool('erase');if(k==='h')tool('pan');if(k==='i')tool('dropper');if(k==='escape'&&gesture)finish(null,true);};
+ if(k===' '){space=true;e.preventDefault();}
+ if(k==='escape'&&gesture)finish(null,true);
+};
 document.onkeyup=e=>{if(e.code==="Space")space=false};window.onblur=()=>{stopNavigation();space=false;if(gesture)finish(null,true)};window.onbeforeunload=e=>{if(pendingChanges&&!installingAppUpdate){e.preventDefault();e.returnValue=""}};
 $("projectMenu").onclick=e=>{e.stopPropagation();$("menu").hidden=!$("menu").hidden;$("projectMenu").setAttribute("aria-expanded",String(!$("menu").hidden))};document.addEventListener("click",()=>{$("menu").hidden=true;$("projectMenu").setAttribute("aria-expanded","false")});
 $("save").onclick=()=>workUI.saveCurrent().catch(e=>note(e.message));$('saveAsMenu').onclick=()=>workUI.openSaveAs();$("download").onclick=()=>download(doc.stage+".trackpaint.json",JSON.stringify(doc));$("open").onclick=()=>$("file").click();$("file").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());await json("/api/validate",d);await load(d.stage,d);note("Opened "+f.name)}catch(e){if(!doc)startNotice('Could not import this painting. '+e.message);note(e.message)}finally{$("file").value=""}};

@@ -8,25 +8,25 @@ Use [**Show dressing**](getting-started.md#stage-dressing) to check clearance ar
 
 ## Controls
 
-The painting toolbar shows each tool's keyboard shortcut beside its name. Erase uses **X** in Driver view, where **E** raises the camera. In Plan, Erase uses **E**.
+The next editor build puts the same four tools above WASD in Plan and Driver view. Use **1** to paint, **2** to sample, **3** to erase and **4** to pan. In 0.3.0 use **B**, **I**, **X** and **H** in Driver view. Plan uses **E** for Erase. These older shortcuts still work.
 
 | Action | Control |
 | --- | --- |
-| Look around | Hold the right mouse button and drag. With Pan (**H**), drag with the left button. |
+| Look around | Hold the right mouse button and drag. With Pan (**4**), drag with the left button. |
 | Fly | **W/S** forward and back, **A/D** sideways, **Q/E** down and up. Hold **Shift** for speed. The mouse wheel moves along the view direction. |
 | Return to the road | **R** or **Road level** resets at the nearest station. Drag **Route position** to jump to another bend. |
 | Hide or restore both side panels | **F** or **Expand** |
-| Place an object | Choose a library asset and **Place** (**P**). Point at surveyed ground. Adjust rotation and size before clicking. Mint means ready and red means blocked. Click to place and select. Check **Keep placing** to repeat with the same settings. |
+| Place an object | Choose a library asset and **Place** (**C** or **P**). Point at surveyed ground. Adjust rotation and size before clicking. Mint means ready and red means blocked. Click to place and select. Check **Keep placing** to repeat with the same settings. |
 | Select | Use **Select** (**V**) and click a visible painted object. Hold **Shift** and click other objects to add them. **Shift-click** a selected object to remove it from the selection. The amber outline follows every selected object. Click empty ground or press **Esc** to clear the selection. A blocked edit turns red. |
-| Move | Drag the object, or press **M** and click the new spot. While moving with **M**, you can rotate and resize before clicking. Arrow keys move a selection 10 cm relative to the camera, or 1 cm with **Shift**. |
+| Move | Drag the object, or press **G** or **M** and click the new spot. You can rotate and resize before clicking. Arrow keys move a selection 10 cm relative to the camera, or 1 cm with **Shift**. |
 | Rotate | **Shift** + left-drag horizontally on an already selected object, **Shift** + wheel, or **[** and **]**. A Shift-click without dragging toggles selection. |
 | Resize | **Ctrl** + left-drag vertically, **Ctrl** + wheel, or **−** and **+**. Drag up to enlarge. Uniform scale runs from 5% to 1,000%. |
 | Fine tune | Use the sliders or enter degrees and percentages directly, then press **Enter**. Keys, buttons and wheel steps change 5° or 5 percentage points. Hold **Shift** with the keys or buttons, or add **Alt** to a wheel gesture, for steps of 1. **Reset** restores 0° and 100%. |
 | Duplicate | **Ctrl+D** copies the selected rotation and scale. Click to place the copy. |
 | Cancel | **Esc** cancels an active drag, typed value, move or placement. With an idle selection it deselects. |
 | Remove just that instance | **Remove** or **Delete** |
-| Brush, erase or sample | **B** paints, **X** erases and **I** samples a visible object. Brushes act on surveyed ground. Use Select for precise removal. |
-| Undo or redo | **Ctrl+Z** or **Ctrl+Y** |
+| Adjust the brush | Point at the canvas. **Ctrl+wheel** changes the Paint or Erase radius. **Alt+wheel** changes Paint density or coverage when available. |
+| Undo or redo | **Ctrl+Z** to undo. **Ctrl+Shift+Z** or **Ctrl+Y** to redo. |
 
 Keep **Painted edits** checked. Multiple selections share the same move, rotate, scale, duplicate and remove controls. Rotation and scale act around the centre of the group, preserving its arrangement and the members' relative sizes and angles. Group rotation starts at 0° and scale at 100% when membership changes. A completed group edit takes one undo and undo restores the selection. If any member is blocked, the entire edit is cancelled. Groups containing a fixed event object have disabled transform controls until that member is deselected. Terrain materials use the ground brush. The original schematic remains available as a fallback on legacy routes or if WebGL 2 cannot start.
 
