@@ -4,7 +4,7 @@
 
 Start with a finished stage to try Contour. The Windows release includes two desert gravel stages and the short FENCING/CONES TEST. You can drive them offline in Assetto Corsa Rally or open a copy to add your own scenery. The two desert stages pay tribute to Sinaloa, Mexico, and follow roads surveyed in Wales. In Assetto Corsa Rally, find the stages under **Wales**.
 
-In 0.3.0, choose **New Track → Import LiDAR** to make and test a stage from your own survey. Desert and Greece-style gravel are the tested styles. Pavement, forests and other landscape styles are still rough and planned for future development. [Make a stage from your survey](survey-review.md)
+In 0.3.1, choose **New Track → Import LiDAR** to make and test a stage from your own survey. Desert and Greece-style gravel are the tested styles. Pavement, forests and other landscape styles are still rough and planned for future development. [Make a stage from your survey](survey-review.md)
 
 ## Get on the road
 
