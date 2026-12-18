@@ -4,7 +4,7 @@ To drive El Habal, Pánuco Forward or Castle Creek without the editor, [pick a W
 
 Contour lets you make or decorate a rally stage and drive it offline in Assetto Corsa Rally. Try a finished stage first to see what Contour builds. Then open a copy to decorate or bring your own elevation map. You build the stage in Contour and drive it in Assetto Corsa Rally.
 
-Download the complete **0.3.1 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST and a short practice area. Choose **New Track → Import LiDAR** to load your own ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.1) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
+Download the complete **0.3.2 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST and a short practice area. Choose **New Track → Import LiDAR** to load your own ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.2) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
 
 ## First run and updates
 
@@ -25,7 +25,7 @@ In builds with the welcome screen, Contour opens with **No track open**. Choose 
 
 ### Update Contour
 
-**From 0.3.0 or beta.7**, save your draft and click **Update available** to install 0.3.1. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
+**From 0.3.1, 0.3.0 or beta.7**, save your draft and click **Update available** to install 0.3.2. If Contour was already running when the update came out, reopen it to check again. Look for the gold mountain at the top left after the restart. If a Windows shortcut still shows the old icon, open its properties, choose **Change Icon** and select the updated **Contour.exe**. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
 
 Contour checks for releases in the background. When **Update available** appears next to the Contour logo and name at the top left, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
 
@@ -80,7 +80,7 @@ The **In-game check** filter offers **All assets**, **Tested assets**, and **Unt
 
 The **Asset size** filter hides measured **Fine details** by default. These meshes have a longest dimension of 50 cm or less at their original scale. Choose **Fine details only** to browse them, or **All sizes** to include them alongside other assets. Detail cards and the inspector show the classification; the inspector also shows approximate original size. Assets whose geometry could not be measured remain available in the normal view. Your brush scale can make any placement larger or smaller.
 
-In 0.3.1, use **1–4** above WASD to switch tools while keeping your mouse over the road. The 0.3.0 letter shortcuts still work.
+In 0.3.1 and later, use **1–4** above WASD to switch tools while keeping your mouse over the road. The 0.3.0 letter shortcuts still work.
 
 | Control | How to use it |
 | --- | --- |
@@ -172,7 +172,7 @@ With a separately registered Contour stage-management service, **Installed stage
 
 - **Unsupported game build.** Check the Steam ACR build against the supported build above. Run **Open setup.cmd** if you selected the wrong installation.
 - **Contour won't open.** Extract the complete ZIP again and start **Contour.exe** from the extracted folder. If setup asks for WebView2, install it from the link Contour provides.
-- **I don’t see Import LiDAR.** Check the app version. The guided importer is available under **New Track** in 0.3.1. [Update Contour](#update-contour) · [Survey walkthrough](survey-review.md)
+- **I don’t see Import LiDAR.** Check the app version. The guided importer is available under **New Track** in 0.3.2. [Update Contour](#update-contour) · [Survey walkthrough](survey-review.md)
 - **Contour opens my survey but can’t build a road.** Check for missing ground on either side, a guide that leaves the survey, or a point cloud with no usable ground classification. [Supported inputs](survey-review.md#what-opens)
 - **Build or installation stops.** Keep the error message, the workspace's `native-errors.log` if present, the build report and the reviewed plan. Check available space and whether ACR is closed. Directory-linked game mods require ownership and location checks. Use the managed recovery tools for Contour builds and the original installer for other mods.
 - **A stage is missing in Quick Drive.** Confirm the build says **Installed** in Contour, then reopen Quick Drive with the same supported game installation. Its picker uses verified installed catalog entries. Contour's **Drafts** list includes paintings that have not been installed.

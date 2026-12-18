@@ -8,7 +8,7 @@ Use [**Show dressing**](getting-started.md#stage-dressing) to check clearance ar
 
 ## Controls
 
-Contour 0.3.1 puts the same four tools above WASD in Plan and Driver view. Use **1** to paint, **2** to sample, **3** to erase and **4** to pan. In 0.3.0 use **B**, **I**, **X** and **H** in Driver view. Plan uses **E** for Erase. These older shortcuts still work.
+Since 0.3.1, Contour puts the same four tools above WASD in Plan and Driver view. Use **1** to paint, **2** to sample, **3** to erase and **4** to pan. In 0.3.0 use **B**, **I**, **X** and **H** in Driver view. Plan uses **E** for Erase. These older shortcuts still work.
 
 | Action | Control |
 | --- | --- |
