@@ -61,13 +61,23 @@ footer {background:#e8ebdf; border-top:1px solid var(--line); padding:6px 16px; 
 #drive:active {cursor:grabbing}
 #tiltLabel {font-size:16px; font-weight:650; font-variant-numeric:tabular-nums}
 #heightLabel {font:var(--mono); margin-right:6px}
-#pace, #mini, #relief, #dragHelp {position:absolute; pointer-events:none; color:white;
+#pace, #mini, #dragHelp {position:absolute; pointer-events:none; color:white;
   background:#102f29e8; border-radius:9px; box-shadow:0 2px 6px #15251b20}
 #pace {left:18px; top:16px; padding:10px 15px; font-size:14px}
 #speed {font:600 29px Consolas,monospace}
 #direction {margin-left:8px; color:#ffcf68; font-weight:600}
 #mini {right:18px; top:16px; width:min(23%,220px); height:106px}
-#relief {left:18px; top:79px; width:min(24%,220px); height:78px}
+#sideEditor {height:clamp(202px,31vh,340px); flex:none; border-top:1px solid #b6b69c}
+.profileTools {display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:9px 17px 4px}
+.profileTools strong {margin:0}
+.profileTools label {white-space:nowrap; font-weight:600}
+.profileTools select {padding:4px 6px; margin-left:4px; font:inherit; color:inherit;
+  background:#fffef9; border:1px solid #bfcbbd; border-radius:5px; cursor:pointer}
+#profileHint {font-size:13px; color:#395c4e}
+#relief {flex:1; min-height:0; cursor:crosshair; user-select:none}
+#ride:has(#sideEditor:not([hidden])) #dragHelp {display:none}
+#ride:has(#sideEditor:not([hidden])) #mini {height:74px; width:160px}
+#ride:has(#sideEditor:not([hidden])) #pace {padding:6px 12px}
 #drive.grade {cursor:ns-resize}
 #dragHelp {bottom:16px; left:50%; transform:translateX(-50%); padding:8px 14px;
   width:max-content; max-width:95%; font-size:14px; text-align:center}
@@ -82,7 +92,13 @@ kbd {display:inline-block; font:600 13px Consolas,monospace; padding:3px 7px;
 @media(max-width:790px) {
   #keys, #transport {gap:8px; padding:7px}
   #mini {height:75px}
-  #relief {width:140px; height:60px}
+  .profileTools {gap:6px; padding:6px 10px}
+  #profileHint {order:5; width:100%; font-size:12px}
+  #sideEditor {height:240px}
+  #ride:has(#sideEditor:not([hidden])) .viewport {min-height:200px}
+  #ride:has(#sideEditor:not([hidden])) #mini {width:110px; height:58px}
+  #ride:has(#sideEditor:not([hidden])) #pace {font-size:12px; left:8px}
+  #ride:has(#sideEditor:not([hidden])) #speed {font-size:20px}
   #dragHelp {font-size:12px}
   #ride {min-height:max(580px,80dvh)}
 }

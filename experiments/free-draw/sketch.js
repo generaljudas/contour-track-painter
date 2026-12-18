@@ -36,6 +36,7 @@ function historyStep(from,to) {
   if (!from.length || action) return;
   to.push(doc);
   change(from.pop());
+  if (!$('ride').hidden) {chart=null;hover=null;}
   fitView(); paint();
 }
 $('undo').onclick=()=>historyStep(past,future);

@@ -14,13 +14,21 @@ Open [index.html](index.html) in a desktop browser from a local checkout. Keep t
 6. Move the slider along the route. The arrow, profile cursor and section show the same location. Red on the map suggests an overlap or a tight inside edge. The section illustrates the requested slopes. The actual terrain generator can shorten the inside verge.
 7. **Save sketch** or Ctrl+S requests a JSON download. Check that it finished before closing. **Open** reads that file locally. Undo and redo include changing sketches during this session. No autosave, Contour draft, installation or game assets are involved.
 
-## Shape elevation and banking in 3D
+## Shape a hill while looking down the road
 
-Start with the example at the hairpin. Choose **Elevation in 3D** beside the grade controls or **Bank in 3D** above the map. In the 3D view, release the mouse and press **E** or **B** to switch tools at your current speed.
+Choose **Edit elevation · 2D + 3D** beside the grade controls. On the example, find the gold camera line at the hairpin. Pull the green line up a little about 16 m to the right of the camera. Watch the road rise in the view above. Pull down to make a dip.
 
-- **Elevation (E)** draws the slope along the road. Drag up to climb or down to descend. A 48-pixel upward drag takes the example from 12% downhill to level. Hold the mouse at the new position to continue the slope. Ease the mouse back through level to draw a crest. Use the live side view to check the result. The target range is 50% downhill to 50% uphill.
+- The graph shows distance from the start across the bottom and height in metres on the left. Click to place the camera. Drag in empty space to travel along the profile.
+- Dragging the green line pauses travel and holds the camera at the same distance. The gold band shows the affected stretch. The dashed line shows the old height. Release to keep the change, or press **Esc** to cancel.
+- Choose **Brush width** for a short bump or a broad hill. The change fades to zero at either edge and the rest of the stage stays at its original height. **View** zooms out to 500 m or the full stage. Use 160 m for fine adjustments.
+
+## Draw slope or banking while moving
+
+Choose **Bank in 3D** above the map or enter the split view. Release the mouse and press **E** or **B** to switch tools at your current speed.
+
+- **Elevation (E)** also lets you draw the slope by dragging in the upper 3D view. Drag up to climb or down to descend. A 48-pixel upward drag takes the example from 12% downhill to level. Hold the mouse at the new position to continue the slope. Ease the mouse back through level to draw a crest. Use the live side view to check the result. The target range is 50% downhill to 50% uphill.
 - **Banking (B)** tilts the road across its width. Drag either end of the gold bar up or down, or drag horizontally anywhere in the view to lean toward the mouse. The dashed line stays level. The limit is 45° each way. Long sideways drags increase sensitivity.
-- **Level here** flattens the selected slope or bank around the current point. Both tools blend into the surrounding road. Adding a climb raises the rest of the route by the height gained. Descents lower it. The start height stays fixed even when you edit in reverse.
+- **Level here** flattens the selected slope or bank around the camera. Both 3D tools blend into the surrounding road. Drawing a climb in 3D raises the rest of the route by the height gained. Descents lower it. These passes keep the start height fixed even in reverse.
 
 Tap **W** to go faster or hold it to accelerate. Release to cruise. **S** slows you down and continues into reverse. Hold **Shift** to travel five times faster in either direction. **Space** stops instantly. The slider lets you jump to a bend. The camera keeps looking toward the finish when you reverse.
 

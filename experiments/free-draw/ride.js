@@ -13,7 +13,8 @@ function setTool(field) {
   const grade=tool==='elevation';
   $('bankMode').setAttribute('aria-pressed',String(!grade));
   $('gradeMode').setAttribute('aria-pressed',String(grade));
-  $('relief').hidden=!grade;
+  $('sideEditor').hidden=!grade;
+  chart=null;hover=null;
   drive.classList.toggle('grade',grade);
   drive.setAttribute('aria-label',grade?'Drag up to climb or down to descend':bankHelp);
   drive.focus({preventScroll:true});
@@ -45,7 +46,7 @@ function stopRide() {
   if (!$('ride').hidden && route.length) drawRide();
 }
 function seekRide(s) {
-  stopRide();travel.s=s;drawRide();
+  stopRide();chart=null;hover=null;travel.s=s;drawRide();
 }
 $('enterRide').onclick=()=>enterRide('camber');
 $('enterElevation').onclick=()=>enterRide('elevation');
@@ -62,26 +63,6 @@ $('level').onclick=()=>{
   pass.add(travel.s,0);
   edit({...doc,[tool]:pass.finish(doc[tool])});
 };
-
-// Draw the local side view at a fixed scale so small changes of slope are
-// visible. The cursor remains at the same station as the forward view.
-function drawRelief(scene,p) {
-  const {ctx,w,h}=surface('relief');
-  const span=Math.min(120,scene.length), start=clamp(p.s-span*.4,0,scene.length-span);
-  const x=s=>10+(w-20)*(s-start)/span;
-  const ground=[];
-  for (let i=0;i<=100;i++) {
-    const s=start+span*i/100;
-    ground.push([x(s),scene.curves.elevation(s/scene.length)*scene.length/1000]);
-  }
-  const heights=ground.map(q=>q[1]);
-  const lo=Math.min(...heights),hi=Math.max(...heights);
-  const y=z=>h/2-(z-(hi+lo)/2)*(h-20)/Math.max(hi-lo,span*.22);
-  stroke(ctx,[[10,y(p.z)],[w-10,y(p.z)]],'#ffffff66');
-  stroke(ctx,ground.map(([u,z])=>[u,y(z)]),'#fff6dc',2);
-  stroke(ctx,[[x(p.s),6],[x(p.s),h-6]],'#ffc340');
-  dot(ctx,x(p.s),y(p.z),4,'#ffc340');
-}
 
 function drawMini(p) {
   const {ctx,w,h}=surface('mini');
@@ -108,8 +89,7 @@ function drawRide() {
   const grade=tool==='elevation';
   let scene=route;
   if (grab && grade) {
-    // Preview the same integrated height profile that mouse-up commits.
-    const elevation=FreeDraw.profile(grab.pass.finish(doc.elevation));
+    const elevation=FreeDraw.profile(grab.sideView?grab.keys:grab.pass.finish(doc.elevation));
     scene={...route,curves:{...route.curves,elevation}};
   }
   const bank=grab && !grade?grab.pass.preview:route.curves.camber;
@@ -143,7 +123,7 @@ function tick(time) {
   clock=time;
   const prev=travel.s;
   travel=Banking.advance(travel,held,dt,route.length);
-  if (grab && prev!==travel.s) {
+  if (grab && !grab.sideView && prev!==travel.s) {
     grab.moved=true;
     grab.pass.add(travel.s,grab.value);
   }
@@ -167,7 +147,8 @@ window.addEventListener('keydown',e=>{
   }
   if (!['KeyW','KeyS','ShiftLeft','ShiftRight'].includes(e.code)) return;
   e.preventDefault();
-  if (e.repeat || held.has(e.code)) return;
+  if (grab?.sideView || e.repeat || held.has(e.code)) return;
+  hover=null;
   held.add(e.code);
   if (e.code==='KeyW' || e.code==='KeyS')
     travel.speed=Banking.adjust(travel.speed,(e.code==='KeyW'?1:-1)*5/3.6);
@@ -194,7 +175,7 @@ drive.onpointerdown=e=>{
   drawRide();
 };
 drive.onpointermove=e=>{
-  if (!grab || e.pointerId!==grab.id) return;
+  if (!grab || grab.sideView || e.pointerId!==grab.id) return;
   const dy=e.clientY-grab.y;
   const next=tool==='elevation'?Banking.incline(grab,dy):Banking.tilt(grab,e.clientX-grab.x,dy);
   if (next===grab.value) return;
@@ -206,11 +187,19 @@ function finishGrab(cancel=false) {
   if (!grab) return;
   const old=grab;
   grab=null;action=null;
-  if (drive.hasPointerCapture(old.id)) drive.releasePointerCapture(old.id);
-  if (!cancel && (old.axis || old.moved)) edit({...doc,[tool]:old.pass.finish(doc[tool])});
+  const canvas=old.sideView?relief:drive;
+  if (canvas.hasPointerCapture(old.id)) canvas.releasePointerCapture(old.id);
+  if (!cancel && old.sideView && old.lifting && !old.axis) travel.s=old.s;
+  if (!cancel && old.sideView && old.axis) {
+    // Leave room for another pull if the edited point hit the graph edge.
+    const y=old.axes.y(old.z+old.delta);
+    if (y<20 || y>old.axes.h-34) chart=null;
+  }
+  if (!cancel && (old.axis || old.moved))
+    edit({...doc,[tool]:old.sideView?old.keys:old.pass.finish(doc[tool])});
   else drawRide();
 }
-drive.onpointerup=e=>{if (grab?.id===e.pointerId) finishGrab();};
-drive.onpointercancel=e=>{if (grab?.id===e.pointerId) finishGrab(true);};
-drive.onlostpointercapture=e=>{if (grab?.id===e.pointerId) finishGrab();};
+drive.onpointerup=e=>{if (!grab?.sideView && grab?.id===e.pointerId) finishGrab();};
+drive.onpointercancel=e=>{if (!grab?.sideView && grab?.id===e.pointerId) finishGrab(true);};
+drive.onlostpointercapture=drive.onpointerup;
 new ResizeObserver(drawRide).observe(drive);

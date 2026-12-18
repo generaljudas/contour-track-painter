@@ -211,3 +211,41 @@ test('both long passes fit in the sketch size limit and reopen together',()=>{
   near(bank.sample(route,14500).grade,0);
   near(bank.sample(route,14500).camber,0);
 });
+
+test('a side drag lifts a local crest or dip and leaves both approaches intact',()=>{
+  const doc={...sketch([[0,0],[1000,0]]),elevation:[[0,0],[.35,50],[.8,31],[1,10]]};
+  const original=g.build(doc), before=JSON.stringify(doc);
+  for (const rise of [5,-8]) {
+    const elevation=g.lift(doc.elevation,original,523,40,rise);
+    const result=g.build(JSON.parse(JSON.stringify({...doc,elevation})));
+    near(bank.sample(result,523).z,bank.sample(original,523).z+rise);
+    for (let s=0;s<=1000;s++) {
+      if (Math.abs(s-523)<40) continue;
+      const a=bank.sample(original,s), b=bank.sample(result,s);
+      near(a.z,b.z);near(a.grade,b.grade);
+    }
+  }
+  assert.equal(JSON.stringify(doc),before);
+  assert.equal(g.lift(doc.elevation,original,523,40,0),doc.elevation);
+});
+
+test('repeated side edits after a moving grade pass preserve banking and route ends',()=>{
+  let doc=gradePass({...g.example(),camber:g.constant(-100)},[[0,20],[1000,-25]]);
+  const original=g.build(doc);
+  for (const [s,delta] of [[421,2],[421,1],[0,-1],[original.length,3]]) {
+    doc={...doc,elevation:g.lift(doc.elevation,g.build(doc),s,15,delta)};
+  }
+  const edited=g.build(JSON.parse(JSON.stringify(doc)));
+  for (const [s,change] of [[0,-1],[200,0],[421,3],[850,0],[edited.length,3]]) {
+    near(bank.sample(edited,s).z,bank.sample(original,s).z+change);
+    near(bank.sample(edited,s).camber,-100);
+  }
+});
+
+test('a brush edge just inside an endpoint retains a valid full profile',()=>{
+  const doc=sketch([[0,0],[1000,0]]), route=g.build(doc);
+  for (const s of [40.0001,959.9999]) {
+    const elevation=g.lift(doc.elevation,route,s,40,2);
+    near(bank.sample(g.build({...doc,elevation}),s).z,2);
+  }
+});

@@ -83,6 +83,44 @@ const FreeDraw = (() => {
     return a+(b-a)*t*t*(3-2*t)+t*(1-t)*((1-t)*da-t*db);
   }
 
+  // A side-view drag displaces height, not grade. Add a smooth bump with
+  // zero displacement and zero slope at both ends. Work from the original
+  // curve on every move so event rate has no effect on the finished hill.
+  function lift(keys,route,station,radius,metres) {
+    const {length,curves:{elevation}}=route;
+    if (!length || !metres || radius<=0) return keys;
+    const centre=station/length, span=radius/length;
+    const lo=centre-span<1e-6?0:centre-span;
+    const hi=centre+span>1-1e-6?1:centre+span;
+    // Leave a short unmodified interval at either edge. Otherwise the
+    // monotonicity limiter at a sharp crest can flatten an approach too.
+    const reach=span-Math.max(span*.01,2e-6);
+    const delta=metres*1000/length;
+    const before=keys.filter(([t])=>t<lo-1e-6);
+    const after=keys.filter(([t])=>t>hi+1e-6);
+    // Freeze the old tangents on both sides of the splice, including the
+    // nearest untouched controls. A new crest must not move a distant one.
+    const original=t=>[t,elevation(t),elevation.derivative(t)];
+    if (before.length) before[before.length-1]=original(before.at(-1)[0]);
+    if (after.length) after[0]=original(after[0][0]);
+    const positions=[lo,hi,centre];
+    for (let i=-4;i<=4;i++) {
+      const t=centre+i*reach/4;
+      if (lo<t && t<hi) positions.push(t);
+    }
+    for (const [t] of keys) if (lo<t && t<hi) positions.push(t);
+    const changed=[];
+    for (let t of positions.sort((a,b)=>a-b)) {
+      if (hi-t<1e-6) t=hi;
+      if (changed.length && t-changed.at(-1)[0]<1e-6) continue;
+      const u=(t-centre)/reach, d=Math.min(1,Math.abs(u));
+      const z=elevation(t)+delta*(1-d)*(1-d)*(1+2*d);
+      const tangent=elevation.derivative(t)-delta*6*u*(1-d)/reach;
+      changed.push([t,z,tangent]);
+    }
+    return [...before,...changed,...after];
+  }
+
   function plan(path) {
     const line=[], handles=[];
     let length=0, heading;
@@ -176,6 +214,6 @@ const FreeDraw = (() => {
     return p.z+Math.min(d,edge)*Math.sign(offset)*p.camber/100
       + Math.max(0,d-edge-.9)*slope/100;
   }
-  return {blank,example,fields,constant,profile,build,height};
+  return {blank,example,fields,constant,profile,build,height,lift};
 })();
 if (typeof module!=='undefined') module.exports=FreeDraw;
