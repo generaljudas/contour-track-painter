@@ -153,15 +153,15 @@ Before building a texture test, use **Copy asset list** to capture the current p
 
 Use **Share & Combine** to share your route and painting. Blending is additive. Choose a target to keep its existing placements and track settings, then add missing placements from the source in one action. The review counts different versions and keeps the target's version automatically. Make final removals after blending and save the result. The **Project** menu's **Export painting file** and **Import painting file** work with painting data for a route already available on the machine. **Export builder scene** saves a scene description for the build tools. [Team files and blending](collaboration.md)
 
-## Build, install and drive
-
-### Adjust a co-driver call
+## Adjust a co-driver call
 
 Open **Co-driver pacenotes** in the inspector on an editable full LiDAR stage. For an official showcase, choose **Open editable copy** first.
 
 1. Pick the call by its distance from the start line. The map or Driver view jumps to its trigger. You can also scrub the route position slider to find the nearest call.
 2. Choose the **Spoken call**, or choose **Skip call** to silence it. Changing a turn keeps its generated “into” and length cues. Use **Earlier** or **Later** to move the trigger by up to five metres per click. The controls stop before the next call or timing line.
 3. **Restore original call** returns its wording and timing to the generated values. Edits also support Undo and Redo. **Save** the draft, then **Build & Install** to hear your changes in ACR.
+
+## Build, install and drive
 
 Contour generates pace notes and places replay cameras beside the surveyed road. Cameras hold longer views on open sections and switch sooner on tight bends or where the view is blocked. The car’s speed determines how long each view lasts. To pick up new camera placement on an existing stage, rebuild the saved draft and install that new build. The first update from an older editor can take a full build.
 

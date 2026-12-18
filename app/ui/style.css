@@ -272,5 +272,8 @@ body:not(.at-start) :is(#startScreen,#startImport),
 #paceControls label{display:block;margin:9px 0 4px;font-size:12px}
 #paceControls select{width:100%;min-width:0}
 .pace-navigation,.pace-timing{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px;align-items:center}
+.pace-navigation{grid-template-columns:minmax(0,1fr) auto auto;margin-bottom:4px}
+#paceControls .pace-navigation label{margin:0}
+.pace-navigation button{padding:3px 8px}
 .pace-timing{margin:9px 0;text-align:center;font-size:12px}
 #paceReset{width:100%}

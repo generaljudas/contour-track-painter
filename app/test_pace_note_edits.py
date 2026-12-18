@@ -77,6 +77,14 @@ class PaceNoteTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'no longer matches'):
             apply(self.notes, self.edits, 130, 300)
 
+    def test_duplicate_approach_stations_do_not_block_a_unique_timed_call(self):
+        approach = [NoteOut(0., 30., ['Left4']), NoteOut(0., 30., ['Crest'])]
+        _, edited = apply(approach + self.notes, self.edits, 100, 300)
+        self.assertEqual(edited[:2], approach)
+        self.assertEqual(edited[2].tokens, ['KinksStartingRight'])
+        with self.assertRaisesRegex(ValueError, 'share the selected station'):
+            apply([self.notes[0], *self.notes], self.edits, 100, 300)
+
     def test_legacy_and_protected_projects(self):
         track = SimpleNamespace(key='lidar-0123456789ab', info={'supports_dressing': True})
         self.assertIsNone(for_project({}, track))

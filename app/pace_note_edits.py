@@ -1,5 +1,6 @@
 """Saved edits to generated co-driver calls on an editable LiDAR route."""
 
+from collections import Counter
 from dataclasses import replace
 import math
 import re
@@ -84,22 +85,25 @@ def preview(track):
     timings = sector_stations(road)
     notes, _ = generated_notes(road, timings, Package(game().read(NOTES)))
     start, finish = timings[0], timings[-1]
+    counts = Counter(_station_key(n.distance) for n in notes)
     return dict(start_m=start, calls=[
         dict(station_m=n.distance, expected=n.tokens, limits=timing_limits(notes, i, start, finish))
-        for i, n in enumerate(notes) if start <= n.distance < finish])
+        for i, n in enumerate(notes) if start <= n.distance < finish and counts[_station_key(n.distance)] == 1])
 
 
 def apply(notes, edits, start, finish):
     """Resolve each edit against its exact original cue before encoding."""
     validate(edits)
     by_station = {_station_key(note.distance): i for i, note in enumerate(notes)}
-    if len(by_station) != len(notes):
-        raise ValueError('Generated pace notes share a station.')
+    counts = Counter(_station_key(n.distance) for n in notes)
     selected = {}
     moved = set()
     for edit in edits:
         station = edit['station_m']
-        index = by_station.get(_station_key(station))
+        key = _station_key(station)
+        if counts[key] > 1:
+            raise ValueError(f'Multiple generated calls share the selected station at {station:.2f} m.')
+        index = by_station.get(key)
         note = notes[index] if index is not None else None
         if note is None or not start <= note.distance < finish or note.tokens != edit['expected']:
             raise ValueError(f'The saved pace note no longer matches at survey station {station:.2f} m.')
