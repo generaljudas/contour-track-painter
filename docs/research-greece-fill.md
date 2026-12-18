@@ -42,3 +42,30 @@ When a route records a uniform survey scale, the same fill button scales the lat
 The driver liked the 115% Hafren experiment with 698,330 freshly generated foliage placements and a custom dune surround. That experiment matched the original Hafren count per unit area explicitly. The general fill uses the expected population per section, so it works from the scaled survey alone. For a GeoTIFF resized outside Contour, enter its multiplier when creating the project through the [automation API](../app/AUTOMATION.md).
 
 Contour preview 31 integrated the Greece gravel atlas, pebble material substitutions and smoothed distant surround into the build. Those steps use the player's supported ACR installation. The shared Hafren painting includes the fitted route and editable placements. The survey and profile preparation remain research and developer tasks. Driving checks on additional routes are still open.
+
+## Fuller sections experiment, 17 December 2026
+
+Choose **Autofill → Greece · Fuller sections** for the optional second pass. The original preset stays available. Review the preview before saving. Reapplying either preset replaces generated Greece plants and keeps manual placements. Use Undo to compare. The second pass uses the same installed desert palette and does not extend the survey, change the background or add pine forest.
+
+### Both Greek worlds
+
+Build 26756580 has 12 Greek selections. Elatia and Loutraki each have Full, Cut 1 and Cut 2 in both directions. Read both main maps and all 522 and 443 generated map packages respectively, including the cut and reverse areas. Check both direction splines, then use one full spline per world to count shared ground once. The 12 selections share these two landscapes. The 12.22 km and 10.77 km spline lengths include non-timed areas.
+
+Use active transforms from grass containers, PCG partition actors and instanced foliage actors. Resolve component mesh imports and add owner translations. Exclude event actors, stamp inputs and the distant-tree layer. Of 212,859 distant-tree entries, 212,858 coincide with a primary placement within 1 cm in XYZ. Counting them separately would strongly overstate brush density. The primary populations include rocks and litter. The occupancy measure below only counts grass, flowering ground cover, boxthorn and trees.
+
+Assign each centre to the nearest horizontal spline sample at 0.5 m spacing. Split by side, 25 m station intervals and offset bands. Within each full interval at 40–70 m, count occupied 5 × 5 m cells in station and lateral distance, out of 30 per side. This is a placement proxy. Bends, overlapping road arms, missing ground, plant size and camera visibility affect interpretation.
+
+| Survey | Primary records | Occupancy p10 / median / p90 | Correlation 100 m apart | Opposite sides | p90 length above own median |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Elatia | 1,567,315 | 27 / 60 / 100% | 0.52 | 0.20 | 293 m |
+| Loutraki | 1,092,113 | 0 / 70 / 97% | 0.31 | 0.16 | 225 m |
+| Gates Pass R2 | 401,636 | 37 / 60 / 80% | 0.20 | 0.34 | 200 m |
+| Gates Pass R3 | 416,524 | 57 / 83 / 97% | 0.39 | −0.11 | 280 m |
+
+Local context matters. Between the two middle start targets in Elatia the opposing flanks have medians of 43% and 20%. Earlier in survey order they reach 77% and 73%. Loutraki changes from 80% on both sides to 50% and 40% after the second middle target. Target positions locate areas of interest, without assuming exact timing boundaries. At 20–40 m both reference medians are already 100%. Loutraki contains many more pines and a different boxthorn distribution, so the experiment transfers the duration and independence of dense areas while retaining the dry Elatia palette.
+
+### Implementation and limits
+
+Keep the original turn-conditioned 25 m pass, wide grass replacement and 22 m softening. Generate separate random control points for each side every 95–295 m. Interpolate three values for patch density, grass mix and scrub likelihood. Sample 20–71 m of scaled ground distance, enforce the existing terrain, clearance and neighbouring-turn checks, and prefer gaps with at least 1.65 m centre separation. These choices are experimental. Crown overlap is possible. The extra pass fills gaps and cannot thin an overfull patch or supply scenery beyond the measured ground.
+
+The Gates Pass comparison applied the pass to the retained, hand-filtered R2 planting. It added 14,888 placements from 11 existing assets. The editor applies the pass to the unfiltered base fill and will give different counts. The trial deliberately pushes density higher than stock. Check that long clearings, sight lines and rendering performance survive before adopting it as a default. The shared menu, package counts and occupancy measurements do not establish what is rendered at distance.

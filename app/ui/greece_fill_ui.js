@@ -1,4 +1,5 @@
 const $=id=>document.getElementById(id);
+const supportedFill=value=>['greece','greece-sections'].includes(value);
 const isLegacyFill=id=>/^elatia-ground-\d+$|^refill-elatia-ground-\d+-\d+$/.test(id);
 export const isGreeceFill=id=>id.startsWith('greece-soft-fill-');
 
@@ -24,7 +25,7 @@ export class GreeceFillUI {
   $('greeceFillPanel').hidden=!available;
   const busy=!available||loading||!!this.job;
   this.fillType.disabled=busy;
-  $('greeceFill').disabled=busy||this.fillType.value!=='greece';
+  $('greeceFill').disabled=busy||!supportedFill(this.fillType.value);
  }
  cancel(){
   if(this.job){
@@ -42,7 +43,7 @@ export class GreeceFillUI {
  }
  async start(){
   const {loading,testWindow}=this.current();
-  if(this.job||loading||testWindow||this.fillType.value!=='greece')return;
+  if(this.job||loading||testWindow||!supportedFill(this.fillType.value))return;
   this.finishStroke();
   const {doc,serial}=this.current();
   if(!doc?.stage.startsWith('lidar-'))return;
@@ -62,7 +63,7 @@ export class GreeceFillUI {
   this.cancelButton.textContent='Cancel';
   this.dialog.showModal();
   try{
-   let status=await this.rpc('greece_fill.start',{stage:doc.stage,revision:doc.revision});
+   let status=await this.rpc('greece_fill.start',{stage:doc.stage,revision:doc.revision,sections:this.fillType.value==='greece-sections'});
    job.id=status.id;
    while(status.status==='running'&&!job.cancelled){
     this.message.textContent=status.message||'Calculating the foliage layout…';

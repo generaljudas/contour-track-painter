@@ -116,7 +116,7 @@ Rebuild a saved stage to pick up the new start guide and crowd placements. Conto
 On a new full LiDAR route with standard timing, leave **Stage dressing** on **Automatic**. Contour fits spectators and sound to the roadside and adds reactions, rally tape, extra marshals and distance signs where they fit.
 
 1. In the Inspector, turn on **Show dressing**. You can keep painting while Contour checks the layout. The preview includes unsaved edits and leaves the draft and installation alone.
-2. Zoom in on **Plan** or switch to **Driver view**. Blue marks spectators, purple marks reactions, orange marks marshals, yellow marks signs and red lines show tape. Tape can separate crowds from the road and mark exposed verges and bends. The preview shows positions. Check clothing, motion and sound in the game.
+2. Zoom in on **Plan** or switch to **Driver view**. Blue marks spectators, purple marks reactions, orange marks marshals, yellow marks signs and red lines show tape. Tape can separate crowds from the road and mark exposed verges and bends. Contour leaves the bank alongside a painted guardrail clear of automatic tape, including a 3 m gap at each end. Adding or moving a guardrail triggers a new dressing plan. The preview shows positions. Check clothing, motion and sound in the game.
 3. **Installed layout** means the last build can supply the positions for this preview. **Planned layout** shows a fresh calculation. Click **Refresh** when the layout is marked as earlier. Changing density or options turns the preview off until you request it again.
 4. Save your draft, then use **Build & Install**. Check the counts, skipped sites and any scenery reuse in the review. The build checks the saved painting and installed files again.
 
@@ -135,6 +135,8 @@ Under **Loading photo**, click **Choose photo…** and select a PNG, JPEG or Web
 ## Autofill
 
 Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour paints foliage across the survey and softens changes in vegetation between sections. It keeps your background and road width. Longer tracks and wider surveys can take more time to generate and build.
+
+For denser grass and scrub on the slopes, choose **Greece · Fuller sections**. This experimental option fills gaps in longer groups on each side of the road within surveyed ground. Expect extra placements and potentially higher rendering cost. Compare in Driver view, use Undo to revert, and save manually when ready.
 
 Review the result in **Plan** or **Driver** view. **Undo** restores the previous foliage. Save the draft and use **Build & Install** when you're ready to drive. If you run the button again, Contour asks before replacing the earlier generated placements and keeps your hand-painted additions. To try it on an already dense route, start from a fresh copy of the starter or open a matching empty shared track.
 

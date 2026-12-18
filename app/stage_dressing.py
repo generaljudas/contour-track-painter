@@ -1,7 +1,7 @@
 """Saved stage dressing and deterministic planning in survey metres."""
 import numpy as np
 
-VERSION = 10
+VERSION = 12
 SEED = 20261214
 # Metres between candidate banks and between reaction sites. The dense
 # setting uses the spacing of the driven Hafren Crowd and Dirt Lab study.
@@ -62,6 +62,45 @@ def obstacles(placements, cameras):
             count = int(np.ceil(np.linalg.norm(end - eye)))
             positions.extend((*p, 1.55) for p in np.linspace(eye, end, count + 1)[1:])
     return np.asarray(positions, dtype=float).reshape(-1, 3)
+
+
+def is_guardrail(item):
+    return 'guardrail' in item['asset'].lower()
+
+
+def rail_exclusions(track, placements):
+    """Reserve the whole bank beside each guardrail, including the ends."""
+    from native_foliage import mesh_corners
+    from scipy.spatial import cKDTree
+
+    rails = [item for item in placements if is_guardrail(item)]
+    if not rails:
+        return lambda first, last, side: False
+    # Use mesh bounds rather than the brush pivot. Some pivots sit at one
+    # end, and the road can run in either direction relative to the mesh.
+    bounds = np.asarray([mesh_corners(p['asset'])[:, :2] for p in rails], dtype=float)
+    bounds *= np.array([p['scale'] for p in rails])[:, None, None] / 100.
+    angles = np.array([p['angle'] for p in rails])
+    c, s = np.cos(angles), np.sin(angles)
+    corners = bounds @ np.stack((c, s, -s, c), axis=1).reshape(-1, 2, 2)
+    corners += np.array([[p['x'], p['y']] for p in rails])[:, None, :]
+    line = np.asarray(track.points)[:, :2]
+    mid = corners.mean(axis=1)
+    index = cKDTree(line).query(mid)[1]
+    tangent = line[np.minimum(index+1, len(line)-1)] - line[np.maximum(index-1, 0)]
+    tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1.e-9)
+    delta = corners - line[index, None, :]
+    along = np.asarray(track.station)[index, None] + (delta * tangent[:, None]).sum(axis=2)
+    lateral = (delta * (tangent[:, ::-1] * [-1, 1])[:, None]).sum(axis=2)
+    # Allow a gap at the terminal before the first or last pole. Reserve
+    # both banks for a rail straddling the centreline.
+    start, end = along.min(axis=1) - 3., along.max(axis=1) + 3.
+    sides = {-1: lateral.min(axis=1) <= 0., 1: lateral.max(axis=1) >= 0.}
+
+    def blocked(first, last, side):
+        return bool(np.any(sides[side] & (start <= last) & (end >= first)))
+
+    return blocked
 
 
 def survey_frame(track):

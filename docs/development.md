@@ -35,6 +35,10 @@ The offline suite runs the editor tests and selected Python checks for survey in
 
 Windows CI runs the offline suite and `build/TestDesktopUpdate.ps1`. Use Windows and an extracted package for stock-asset decoding, native cooks, installer fixtures and in-game checks. Record the results separately from offline tests.
 
+### Pavement research
+
+Use the [Monte Carlo survey](research-pavement.md#reproduce-the-study) to compare surface materials and road profiles with a supported local installation. The offline suite exercises the geometry on synthetic roads. The stock survey runs separately.
+
 ### Offline foliage studies
 
 To study the Greece placement algorithm, measure catalog availability and tree

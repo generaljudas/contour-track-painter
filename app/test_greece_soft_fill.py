@@ -51,5 +51,38 @@ class SurveyScaleTests(unittest.TestCase):
                 np.testing.assert_allclose(distance, 60. * scale)
 
 
+class SectionTests(unittest.TestCase):
+    def test_independent_continuous_slopes(self):
+        from greece_sections import section_fields
+        station = np.arange(0., 2000., 2.)
+        left, right = [section_fields(station, np.full(len(station), side), 0., 2000., 88)
+                       for side in (-1, 1)]
+        self.assertLess(abs(np.corrcoef(left[0], right[0])[0, 1]), .8)
+        self.assertGreater(np.ptp(left[0]), .4)
+        self.assertLess(np.max(abs(np.diff(left))), .03)
+        np.testing.assert_array_equal(left, section_fields(station, -np.ones(len(station)), 0., 2000., 88))
+
+    def test_enrichment_rejects_voids_crowding_and_large_footprints(self):
+        from greece_sections import enrich
+        def positions(s, side, d):
+            return np.c_[s, side*d], np.where(s > 220, -np.inf, d-3)
+        road = SimpleNamespace(start=0., end=400., scale=1., positions=positions)
+        asset = '/Trees/SM_Boxthorn03'
+        eligible = {asset: dict(scale_proxy=dict(median=1.))}
+        initial = [dict(x=22., y=40.)]
+        rows = enrich(road, initial, eligible, {asset: 3.})
+        self.assertTrue(rows)
+        self.assertEqual(rows, enrich(road, initial, eligible, {asset: 3.}))
+        self.assertEqual(initial, [dict(x=22., y=40.)])
+        self.assertEqual(len({p['id'] for p in rows}), len(rows))
+        xy = np.array([[p['x'], p['y']] for p in rows])
+        self.assertTrue(np.all(xy[:, 0] <= 220))
+        self.assertTrue(np.all(abs(xy[:, 1]) >= 20))
+        self.assertGreaterEqual(np.linalg.norm(xy-[22., 40.], axis=1).min(), 3.)
+        self.assertGreaterEqual(cKDTree(xy).query(xy, k=2)[0][:, 1].min(), 1.65)
+        self.assertEqual(enrich(road, initial, eligible, {asset: 90.}), [])
+        self.assertEqual(enrich(road, initial, {}, {}), [])
+
+
 if __name__ == '__main__':
     unittest.main()

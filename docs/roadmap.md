@@ -6,6 +6,10 @@ Contour 0.3.2 includes three showcase choices with independent editable copies, 
 
 Validate clean-PC setup, upgrades, installation, removal and recovery, frame times and full drives as separate checks. [Driving checklist](beta.md#driving-acceptance) · [Contribution workflow](../CONTRIBUTING.md)
 
+## Pavement research
+
+The [Monte Carlo study](research-pavement.md) compares two full roads, including wheel contact, crown, camber, cracks, debris, short dips and guardrail collision. The first proposed test uses a surveyed tarmac bend with a loose edge. Vary the painted dirt and the physical gravel independently to measure grip. Pavement authoring remains experimental and unavailable in the editor.
+
 ## Earlier milestones and outstanding work
 
 ### First community preview

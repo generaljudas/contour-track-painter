@@ -11,7 +11,7 @@ from stagegen.extract.zen import Package
 def plan_dressing(track, doc, placed, base, info, progress):
     """Use the same obstacles, authored layouts and final camera checks in both paths."""
     from replay_cameras import plan
-    from stage_dressing import adapt_layout, obstacles
+    from stage_dressing import adapt_layout, obstacles, rail_exclusions
     from dressing_cells import generate
     from showcases import DENSE, curated, edition_layout, identify, layout_edits
     from replay_clearance import authored_shots, spline_views, verify
@@ -25,6 +25,9 @@ def plan_dressing(track, doc, placed, base, info, progress):
             edition = recipe
         else:
             edition = adapt_layout(track, recipe, layout_edits(row, placed, recipe), placed)
+    rail_blocked = rail_exclusions(track, placed)
+    if edition is not None and any(rail_blocked(s-2*5.23, s+2*5.23, side) for s, side, _ in edition['tape']):
+        edition = None
     adapted = edition is not None and 'relocated' in edition
     shots = (authored_shots(edition) if edition else
              plan(track, placed, timing=info['sector_stations_m']))
@@ -33,7 +36,7 @@ def plan_dressing(track, doc, placed, base, info, progress):
     sampled = spline_views(pk, track, shots)
     extras, dressing, volumes, ribbons = generate(
         track, base, info, doc['stage_dressing'],
-        obstacles(placed, []), progress, layout=edition, shots=shots, views=sampled[0])
+        obstacles(placed, []), progress, layout=edition, shots=shots, views=sampled[0], rail_blocked=rail_blocked)
     progress('Checking replay views against the final spectators, officials and tape.')
     shots, visibility = verify(pk, track, placed, shots, volumes, ribbons, sampled=sampled,
                                authored=edition is not None and not adapted)
@@ -145,10 +148,14 @@ def installed_layout(prior, audit, edits):
     from native_foliage import mesh_corners
     from replay_cameras import _obstacles
     from replay_native import camera_views
-    from stage_dressing import obstacles
+    from stage_dressing import is_guardrail, obstacles
     from stagegen.extract.iostore import Container
     from stagegen.extract.splines import read_spline_curve, sample_spline
 
+    if any(is_guardrail(item) for item in edits):
+        # A new or moved rail reserves its entire station interval even
+        # when it is metres away from the existing ribbon on the same bank.
+        return None
     stem, = (k for k, role in audit['container_roles'].items() if role == 'paint')
     archive = Container(str(prior / (stem + '.utoc')))
     prefix = 'acr/Content/Levels/' + audit['level'] + '/_Generated_/'

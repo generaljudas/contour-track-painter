@@ -14,7 +14,7 @@ const state={doc:{stage:'lidar-0123456789ab',revision:'road',added:[]},serial:1}
 const placements=[{id:'greece-soft-fill-0'},{id:'greece-soft-fill-1'}];
 for(const preset of [null,'elatia_360','continuous_dunes','wales_360','future_forest']){
  const manual={id:'hand-placed'};
- const doc={added:[manual,{id:'greece-soft-fill-older'}],far_away:preset?{preset}:null,road_texture_width_m:12};
+ const doc={added:[manual,{id:'greece-soft-fill-older'},{id:'greece-soft-fill-section-0000000'}],far_away:preset?{preset}:null,road_texture_width_m:12};
  const expected=structuredClone(doc);
  expected.added=[manual,...placements];
  applyGreeceFill(doc,placements);
@@ -60,6 +60,12 @@ assert.equal(applied.length,1);
 assert.match(elements.get('greeceFillProgress').textContent,/painting changed/);
 ui.cancel();
 
+assert.equal(calls[0].params.sections,false);
+elements.get('autofillType').value='greece-sections';
+ui.rpc=rpc;
+await ui.start();
+assert.equal(calls.at(-4).params.sections,true);
+assert.deepEqual(applied,[placements,placements]);
 const requestCount=calls.length;
 state.doc.added=[{id:'elatia-ground-0000010'}];
 await ui.start();
