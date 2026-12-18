@@ -1,5 +1,15 @@
 # Changes
 
+## 0.3.1
+
+- In **Import LiDAR**, press **1** to create points, **2** to insert and **3** to delete. Click a highlighted point on a trace or GPX guide to remove it. **Ctrl+Z** restores the previous curve. **Esc** returns to Create.
+- In Plan and Driver view, press **1** to paint, **2** to sample, **3** to erase or **4** to pan. Use **Ctrl+wheel** for brush radius and **Alt+wheel** for density or coverage. Previous letter shortcuts still work.
+- In Driver view, use **C** to place, **V** to select and **G** to move objects. **Ctrl+Shift+Z** redoes an edit in either painting view.
+- El Habal now has a 6.20 km timed route with 283 m to slow down after the finish. The official showcases include updated spectator and tape layouts. Existing editable copies keep their original roads.
+- From 0.3.0 or beta.7, save your draft, reopen Contour and click **Update available**.
+
+Thanks to Mxwaxx for suggesting individual point deletion and keyboard shortcuts.
+
 ## 0.3.0
 
 - Imported roads now keep the survey’s left and right turns, including cross slopes and nearby hills. Existing projects retain their saved geometry. Reimport an affected survey as a separate route to correct it.
