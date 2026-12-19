@@ -109,3 +109,12 @@ footer strong { color: white }
   .get { padding: 13px 10px; gap: 6px }
   .platform { font-size: .63rem; gap: 4px }
 }
+
+.choice { margin: 0 0 9px; font-size: .94rem; line-height: 1.45 }
+.get + .choice { margin-top: 20px }
+.get.standard { background: var(--green); color: white }
+.get.standard:hover { background: #245946 }
+@media (max-width: 380px) {
+  .get { font-size: .91rem }
+  .get svg { display: none }
+}
