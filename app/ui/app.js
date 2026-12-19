@@ -651,6 +651,7 @@ async function load(key,imported=null){
   window.chrome?.webview?.postMessage({type:'stage-title',name:s.name || key});
   if(imported)changed();
   await workUI.stageLoaded(key);
+  guideReady.then(assistant.welcome);
   return true;
  }catch(e){
   if(stage){$('stage').value=stage.key;workUI.render();}
@@ -974,8 +975,8 @@ const greeceFillUI=new GreeceFillUI({
  },
 });
 workUI.render();
+const guideReady=guide.start();
 startScreen({list:refreshStageList,open:load,requested:new URLSearchParams(location.search).get('stage')});
-guide.start();
 
 
 let previewAsset,previewTimer;

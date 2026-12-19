@@ -2,6 +2,7 @@ import {defaults,describe,localChange,shareLayout,validate,zoomFactor} from './h
 import {routeStrip} from './helper_strip.js';
 import {presets} from './helper_presets.js';
 import {wizard} from './wizard.js';
+import {wizardWelcome} from './wizard_welcome.js';
 
 const storage='contour.helper.v1';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -9,13 +10,14 @@ export function helper(editor){
  const $=id=>document.getElementById(id);
  const strip=routeStrip(editor);
  const open=document.createElement('button');
- open.id='askContour';open.textContent='✦  Ask Contour';
+ open.id='contourWizard';open.textContent='✦  Contour Wizard';
  open.setAttribute('aria-controls','helper');open.setAttribute('aria-expanded','false');
  document.querySelector('footer').append(open);
+ const welcome=wizardWelcome(open);
  const root=document.createElement('aside');
- root.hidden=true;root.id='helper';root.setAttribute('aria-label','Ask Contour');
+ root.hidden=true;root.id='helper';root.setAttribute('aria-label','Contour Wizard');
  root.innerHTML=`
-  <div class="helper-head"><strong>✦ &nbsp;Ask Contour</strong><button id="helperClose" aria-label="Minimize helper">×</button></div>
+  <div class="helper-head"><strong>✦ &nbsp;Contour Wizard</strong><button id="helperClose" aria-label="Minimize Contour Wizard">×</button></div>
   <div class="helper-row" id="helperModes" hidden><button id="featureMode">New feature</button><button id="layoutMode">Quick tweaks</button></div>
   <div id="featurePage" hidden></div>
   <div id="layoutPage">
@@ -76,7 +78,7 @@ export function helper(editor){
   $('helperAI').hidden=!config.ai;
   $('helperReset').hidden=same(saved,defaults)||changed;
   $('helperPrivacy').textContent=config.ai?'Try it works locally. Ask AI sends your text and layout to the host and OpenAI.':'Local preview · No changes to your track.';
-  open.textContent=changed?'✦  Review preview':'✦  Ask Contour';
+  open.title=changed?'Review your Contour Wizard preview':'Type an idea for Contour';
   prompt.placeholder=changed?(preview.step?'Refine it, e.g. “Make that 100 m”':'What else would you like to try?'):'Give me buttons to jump 50 m at a time';
  }
  function change(next,message=''){
@@ -123,11 +125,12 @@ export function helper(editor){
  $('layoutMode').onclick=()=>mode(false);
  function toggle(show){
   if(show){
-   editor.request('status',{}).then(result=>{config=result;render();studio?.connect(config)}).catch(()=>{});
-   engine??=import('./feature_engine.js').then(({default:bundle})=>{
+   welcome.hide();
+   const status=editor.request('status',{}).then(result=>{config=result;render();studio?.connect(config)}).catch(()=>{});
+   engine??=Promise.all([import('./feature_engine.js'),status]).then(([{default:bundle}])=>{
     studio=wizard($('featurePage'),editor,bundle);studio.connect(config);
     $('helperModes').hidden=false;
-    mode(!prompt.value&&same(preview,saved));
+    mode(!!config.coding&&!prompt.value&&same(preview,saved));
    }).catch(()=>{}); // Standard builds can run the layout helper alone.
   }
   root.hidden=!show;open.setAttribute('aria-expanded',String(show));
@@ -159,12 +162,12 @@ export function helper(editor){
   const code=shareLayout(preview),start=revision;
   try{
    await navigator.clipboard.writeText(code);
-   if(start===revision)note('Layout copied. A friend can paste it into Ask Contour and choose Try it.');
+   if(start===revision)note('Layout copied. A friend can paste it into Contour Wizard and choose Try it.');
   }catch{
    if(start!==revision||compare)return;
    const field=$('helperCode');
    field.value=code;field.hidden=false;field.select();
-   note('Press Ctrl+C. Paste the layout into Ask Contour to try it.');
+   note('Press Ctrl+C. Paste the layout into Contour Wizard to try it.');
   }
  };
  $('helperPropose').onclick=()=>{$('helperConfirm').hidden=false;$('helperConfirm').scrollIntoView({block:'nearest'})};
@@ -191,6 +194,6 @@ export function helper(editor){
   note(number?'Sent for review. Reference #'+number+'.':'Rehearsal complete. Nothing was published.');
  });
  render();
- return {refresh(){strip.refresh();studio?.refresh()},draw(view){studio?.draw(view)},
+ return {welcome:welcome.show,refresh(){strip.refresh();studio?.refresh()},draw(view){studio?.draw(view)},
   zoom:delta=>zoomFactor(delta,(compare?saved:preview).zoom)};
 }

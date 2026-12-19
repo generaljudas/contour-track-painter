@@ -1,8 +1,10 @@
-# Ask Contour
+# Contour Wizard
+
+When you open your first painting after installing the version that introduces Contour Wizard, a short note appears in the first-track guide or above the bottom-right **Contour Wizard** button. Choose **Open Wizard** to type your idea. The note appears once per local profile, including for people who turned off the guide. You can always reopen the Wizard from the footer. Without a connected Codex host, the Wizard starts on **Quick tweaks** for local previews.
 
 ## New feature
 
-Open a painting and choose **Ask Contour → New feature** in a wizard build. Describe what the new tool should do. **Build my idea** sends up to 480 characters to Codex. Try “Make a hill climbing game. Find three separate 200 m climbs, mark their summits, and award points for each one I check off.” After generation and a sample road test the feature runs in your open editor. Ask for another change to revise its code. **Previous version** switches between the two latest versions. **Start over** clears the local preview. It does not refund or stop a generation already in progress.
+Open a painting and choose **Contour Wizard → New feature** in a wizard build. Describe what the new tool should do. **Build my idea** sends up to 480 characters to Codex. Try “Make a hill climbing game. Find three separate 200 m climbs, mark their summits, and award points for each one I check off.” After generation and a sample road test the feature runs in your open editor. Ask for another change to revise its code. **Previous version** switches between the two latest versions. **Start over** clears the local preview. It does not refund or stop a generation already in progress.
 
 **Send for review** opens a second screen. Inspect the proposed title and source, which can include details you typed. Confirming publishes the exact generated feature as a public GitHub draft pull request on its own branch. It does not publish the track or a separate prompt transcript. This button needs an enabled publisher. Previews are temporary. Send a version you like before closing or reloading the app, or before its one-hour review window ends.
 
@@ -34,7 +36,7 @@ The publisher checks the invitation, job ID and content hash before adding a sin
 
 ## Quick tweaks
 
-Open a painting and choose **Ask Contour** in the bottom right. Try “Give me jump buttons every 50 m and show elevation”. Use the new buttons or click the chart to navigate, then type “Make that 75 m”. The chart shows the whole survey from the same origin as the route slider. The height and grade readout follows the slider, including approach and runoff. The profile uses 301 samples and grade uses up to 10 m on each side.
+Open a painting and choose **Contour Wizard** in the bottom right. Try “Give me jump buttons every 50 m and show elevation”. Use the new buttons or click the chart to navigate, then type “Make that 75 m”. The chart shows the whole survey from the same origin as the route slider. The height and grade readout follows the slider, including approach and runoff. The profile uses 301 samples and grade uses up to 10 m on each side.
 
 **Try it** matches common phrases locally. It can change jump spacing (1–1000 whole metres), the elevation profile, toolbar size, selection contrast, asset names, thumbnails and Plan wheel zoom. Check the list after each request because the parser may understand only part of a sentence. Try an example if the wording is ambiguous. Quick tweaks cannot run arbitrary programs, change scenery, save a draft or start a build.
 

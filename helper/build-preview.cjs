@@ -58,7 +58,6 @@ window.demoArt=group=>'data:image/svg+xml,'+encodeURIComponent('<svg viewBox="0 
 window.demoReady=()=>{
  document.getElementById('saveStatus').textContent='Personal preview · sample scenery';
  document.getElementById('fit').click();
- document.getElementById('askContour').click();
 };
 </script>
 <script type="importmap">${JSON.stringify({imports})}</script>

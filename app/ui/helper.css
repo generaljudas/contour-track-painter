@@ -13,8 +13,20 @@ body[data-helperlabels=large] #assetList .card strong{font-size:14px;white-space
 #helperSteps{display:flex;gap:6px}
 #helperHeight{font:13px var(--mono);color:#fff8e3}
 #helperPlot{height:41px;min-width:105px;width:0;flex:1;cursor:crosshair}
-#askContour{background:#194636;color:#ffdb81;border:0;border-radius:6px;padding:5px 12px;font:600 13px "Segoe UI",sans-serif;white-space:nowrap}
-#askContour:hover,#askContour[aria-expanded=true]{color:#163728;background:#ffca57}
+#contourWizard{background:#194636;color:#ffdb81;border:0;border-radius:6px;padding:5px 12px;font:600 13px "Segoe UI",sans-serif;white-space:nowrap}
+#contourWizard:hover,#contourWizard[aria-expanded=true]{color:#163728;background:#ffca57}
+#wizardWelcome[hidden],.at-start #wizardWelcome,dialog #wizardWelcome{display:none}
+#wizardWelcome{position:relative;background:#194636;color:#fffdf3;border-radius:11px;padding:14px 16px;margin:12px 0;font:14px/1.4 "Segoe UI",sans-serif}
+body>#wizardWelcome{position:fixed;right:14px;bottom:52px;margin:0;z-index:21;width:min(322px,94vw);box-shadow:0 8px 28px #15382b36}
+body>#wizardWelcome::after{content:"";position:absolute;right:47px;bottom:-7px;width:15px;height:15px;background:#194636;transform:rotate(45deg)}
+#wizardTitle{display:block;font-size:16px;margin-right:17px;color:#ffdc85}
+#wizardTitle span{margin-right:4px}
+#wizardWelcome p{color:#f3f7ed;font-size:14px;line-height:1.45;margin:6px 0 11px}
+#wizardWelcome button{font:600 13px "Segoe UI",sans-serif;border:0;border-radius:6px}
+#wizardWelcome #wizardTry{padding:7px 12px;color:#153d30;background:#ffca57}
+#wizardWelcome #wizardTry:hover{background:#ffe29c}
+#wizardWelcome #wizardDismiss{position:absolute;top:5px;right:5px;font-size:21px;color:white;background:none;padding:4px 8px}
+#wizardWelcome button:focus-visible{outline:2px solid white;outline-offset:2px}
 #helper{position:fixed;z-index:75;right:14px;bottom:46px;width:min(348px,94vw);max-height:calc(100vh - 132px);overflow:auto;background:#fdfcf6;color:#1b3c30;border-radius:15px;border:1px solid #c0cdbf;box-shadow:0 10px 34px #162e2738;font:14px/1.45 "Segoe UI",sans-serif;padding:0 16px 14px}
 #helper .helper-head,#helper .helper-row{display:flex;align-items:center;gap:7px}
 #helper .helper-head{justify-content:space-between;background:#194636;color:#ffda85;margin:0 -16px 15px;padding:10px 14px;font-size:15px}

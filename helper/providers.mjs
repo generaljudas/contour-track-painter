@@ -47,7 +47,7 @@ export async function publish(settings,token,fetcher=fetch){
   throw Error('No new layout or missing authorization.');
  const source=list=>'export const presets = '+JSON.stringify(list)+';\n';
  return publishFile(file,source(presets),source([...presets,checked]),'Add an optional Contour layout',
-  items.join(', '),'Adds a layout under Ask Contour. Verify preview, comparison, local retention and restore on multiple screen sizes. Existing defaults stay unchanged.',token,fetcher);
+  items.join(', '),'Adds a layout under Contour Wizard. Verify preview, comparison, local retention and restore on multiple screen sizes. Existing defaults stay unchanged.',token,fetcher);
 }
 
 export async function publishFeature(value,token,fetcher=fetch){
@@ -61,8 +61,8 @@ export async function publishFeature(value,token,fetcher=fetch){
  await api('/git/refs','POST',{ref:'refs/heads/'+branch,sha:base});
  await api('/contents/'+file,'PUT',{branch,message:'Add optional Contour feature',
   content:Buffer.from(JSON.stringify(feature,null,2)+'\n').toString('base64')});
- const pr=await api('/pulls','POST',{head:branch,base:'main',draft:true,title:'Ask Contour · '+feature.title,
-  body:'Review this generated extension as untrusted code. It passed a synthetic road check. Inspect the source and test interactions on multiple roads in the wizard runtime before merging. Requires Ask Contour with feature support. No automatic installation or release.\n\nPreview fingerprint '+hash});
+ const pr=await api('/pulls','POST',{head:branch,base:'main',draft:true,title:'Contour Wizard · '+feature.title,
+  body:'Review this generated extension as untrusted code. It passed a synthetic road check. Inspect the source and test interactions on multiple roads in the wizard runtime before merging. Requires Contour Wizard with feature support. No automatic installation or release.\n\nPreview fingerprint '+hash});
  return pr.number;
 }
 
