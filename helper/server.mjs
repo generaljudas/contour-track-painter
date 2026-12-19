@@ -7,10 +7,12 @@ import {publish,suggest} from './providers.mjs';
 import {describe,validate} from '../app/ui/helper_model.js';
 import {presets} from '../app/ui/helper_presets.js';
 import {featureJobs} from './features.mjs';
+import {guardrails,clientIp} from './guardrails.mjs';
 
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const day=86400000;
 export function pilot(config,db,providers={publish,suggest}){
+ db.exec('PRAGMA busy_timeout=5000');
  const invites=new Set((config.HELPER_INVITES||'').split(',').filter(Boolean));
  if([...invites].some(s=>!/^([a-f0-9]{64})$/.test(s)))throw Error('Use SHA-256 invitation digests.');
  const budget=Number(config.HELPER_BUDGET_CENTS||0);
@@ -25,16 +27,18 @@ export function pilot(config,db,providers={publish,suggest}){
  // Reserve before I/O. A failed request still counts. One owner process per database.
  function reserve(member,action,fingerprint){
   const since=Date.now()-day;
-  if(action==='idea'||action==='code'){
-   const spent=2*count(null,'idea',0)+15*count(null,'code',0);
-   if(spent+(action==='code'?15:2)>budget||
-      count(member,'idea',since)+count(member,'code',since)>=20)return false;
+  if(['screen','idea','code'].includes(action)){
+   const spent=count(null,'screen',0)+2*count(null,'idea',0)+15*count(null,'code',0);
+   const cost={screen:1,idea:2,code:15}[action];
+   if(spent+cost>budget)return false;
   }else if(!submit || count(member,action,since)>=2 || count(null,action,since)>=6 ||
     db.prepare('SELECT 1 FROM usage WHERE fingerprint=? AND at>=?').get(fingerprint,since))return false;
   db.prepare('INSERT INTO usage VALUES (?,?,?,?)').run(member,action,Date.now(),fingerprint);
   return true;
  }
- const features=featureJobs(config,providers,reserve);
+ const guard=guardrails(config,db,providers,reserve);
+ const features=featureJobs(config,providers,reserve,guard);
+ const trustProxy=config.HELPER_TRUST_PROXY==='1';
  return createServer(async(req,res)=>{
   const reply=(n,obj)=>{res.writeHead(n,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(obj))};
   const reject=(n,error)=>reply(n,{error});
@@ -42,6 +46,7 @@ export function pilot(config,db,providers={publish,suggest}){
   if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return reject(415,'Expected JSON.');
   const member=hash(req.headers.authorization?.match(/^Bearer ([a-zA-Z0-9_-]{32,128})$/)?.[1]||'');
   if((member===hash('')||!invites.has(member)))return reject(401,'Invalid invitation.');
+  let admitted=false;
   try{
    let size=0;
    const chunks=[];
@@ -53,10 +58,24 @@ export function pilot(config,db,providers={publish,suggest}){
    const raw=Buffer.concat(chunks);
    const data=JSON.parse(raw.toString());
    if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true}:{})});
+   if((coding&&data.action==='create')||(ai&&data.action==='idea')){
+    const max=data.action==='create'?480:240;
+    if(typeof data.text!=='string'||!data.text.trim()||data.text.length>max)return reject(400,'Describe a change in at most '+max+' characters.');
+    const address=clientIp(req,trustProxy);
+    if(!address)return reject(400,'The Wizard could not identify the network. Contact the Contour team.');
+    const denied=guard.begin(member,address);
+    if(denied)return reject(denied.status,denied.message);
+    admitted=true;
+   }
+   if(['submit','review'].includes(data.action)){
+    const denied=guard.blocked(member);
+    if(denied)return reject(denied.status,denied.message);
+   }
    if(coding&&['create','result','review'].includes(data.action))return await features(member,data,reply,reject,submit);
    if(data.action==='idea'&&ai){
-    if(typeof data.text!=='string'||!data.text.trim()||data.text.length>240)return reject(400,'Describe a change in at most 240 characters.');
     const settings=validate(data.settings);
+    const denied=await guard.screen(member,data.text,{mode:'layout'});
+    if(denied)return reject(denied.status,denied.message);
     if(!reserve(member,'idea',null))return reject(429,'Preview budget or daily limit reached.');
     try{return reply(200,{patch:validate(await providers.suggest(data.text,settings,config.OPENAI_API_KEY),true)})}
     catch{return reject(422,'No supported change. Try the local examples.')}
@@ -70,7 +89,8 @@ export function pilot(config,db,providers={publish,suggest}){
     catch{return reject(502,'Check GitHub before retrying. The host must match the gallery on main.')}
    }
    reject(403,'Action disabled.');
-  }catch{reject(400,'Invalid request.')}
+  }catch{if(!res.headersSent)reject(400,'Invalid request.')}
+  finally{if(admitted)guard.end(member)}
  });
 }
 

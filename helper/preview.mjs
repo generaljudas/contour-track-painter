@@ -5,7 +5,7 @@ import {randomBytes,createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {pilot} from './server.mjs';
-import {localCodex} from './local-codex.mjs';
+import {localCodex,localScope} from './local-codex.mjs';
 
 const origin='http://127.0.0.1:4185';
 const token=randomBytes(32).toString('hex');
@@ -14,7 +14,7 @@ const host=pilot({
  HELPER_INVITES:createHash('sha256').update(token).digest('hex'),
  HELPER_CODE:'enabled',HELPER_BUDGET_CENTS:'300',HELPER_PUBLISH:'drafts',HELPER_GITHUB_TOKEN:'rehearsal'
 },new DatabaseSync(':memory:'),{
- generate:localCodex,publish:async()=>null,publishFeature:async()=>null
+ generate:localCodex,classify:localScope,publish:async()=>null,publishFeature:async()=>null
 });
 const server=createServer((req,res)=>{
  const deny=()=>{res.writeHead(403);res.end()};

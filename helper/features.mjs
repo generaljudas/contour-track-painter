@@ -31,8 +31,8 @@ export function verifyFeature(feature){
 
 // Source remains in memory for one hour. Publication never accepts replacement
 // code from the browser. A ticket belongs to the same invitation that made it.
-export function featureJobs(config,providers,reserve){
- const jobs=new Map(),busy=new Set();
+export function featureJobs(config,providers,reserve,guard){
+ const jobs=new Map();
  let examples;
  const run=providers.generate||generate;
  const publish=providers.publishFeature||publishFeature;
@@ -51,17 +51,17 @@ export function featureJobs(config,providers,reserve){
     prior=examples.get(data.parent);
    }
    if(data.parent&&!prior)return reject(410,'This preview expired. Start a new idea.');
-   if(busy.has(member)||busy.size>=3)return reject(429,'Codex is busy. Try again shortly.');
+   const denied=await guard.screen(member,data.text,{mode:'feature',previousTitle:prior?.title});
+   if(denied)return reject(denied.status,denied.message);
    if(!reserve(member,'code',null))return reject(429,'The shared allowance or daily limit has been reached.');
    const id=randomUUID(),job={member,created:Date.now()};
-   jobs.set(id,job);busy.add(member);
+   jobs.set(id,job);
    reply(200,{id});
    try{
     const feature=checkFeature(await run(data.text,prior,config.OPENAI_API_KEY));
     await verifyFeature(feature);
     job.feature=feature;job.digest=digest(feature);
    }catch{job.failed=true}
-   finally{busy.delete(member)}
    return;
   }
   const job=mine(data.id);

@@ -71,9 +71,9 @@ assert.equal(calls[4].data.base,'main');
 const token=randomBytes(32).toString('hex');
 const db=new DatabaseSync(':memory:');
 const server=pilot({
- HELPER_INVITES:createHash('sha256').update(token).digest('hex'),HELPER_BUDGET_CENTS:'2',
+ HELPER_INVITES:createHash('sha256').update(token).digest('hex'),HELPER_BUDGET_CENTS:'3',
  OPENAI_API_KEY:'fixture',HELPER_GITHUB_TOKEN:'fixture',HELPER_PUBLISH:'drafts'
-},db,{suggest:async()=>({step:75}),publish:async()=>12});
+},db,{classify:async()=> 'allow',suggest:async()=>({step:75}),publish:async()=>12});
 server.listen(0,'127.0.0.1');
 await once(server,'listening');
 try{

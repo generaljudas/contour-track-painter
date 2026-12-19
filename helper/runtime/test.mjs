@@ -61,10 +61,11 @@ const fakeGithub=async(url,req)=>{
 const tokens=[0,1].map(()=>randomBytes(32).toString('hex'));
 const db=new DatabaseSync(':memory:');
 const server=pilot({
- HELPER_CODE:'enabled',HELPER_BUDGET_CENTS:'30',OPENAI_API_KEY:'fixture',
+ HELPER_CODE:'enabled',HELPER_BUDGET_CENTS:'32',OPENAI_API_KEY:'fixture',
  HELPER_PUBLISH:'drafts',HELPER_GITHUB_TOKEN:'fixture',
  HELPER_INVITES:tokens.map(s=>createHash('sha256').update(s).digest('hex')).join(',')
 },db,{
+ classify:async()=> 'allow',
  generate:async(text,prior)=>{
   if(text==='counter'){assert.deepEqual(prior,scout);return feature}
   assert.deepEqual(prior,feature);return revise;
