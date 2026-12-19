@@ -1,0 +1,104 @@
+body[data-wstools=large] .viewport .tools button:is([data-tool],#undo,#redo){font-size:15px;height:40px;padding:0 10px}
+body[data-wscontrast=strong] .viewport .tools button.on,
+body[data-wscontrast=strong] #assetList .card.selected strong {background:#ffcb4a;color:#16251d;box-shadow:inset 0 0 0 2px #152e23}
+body[data-wsassets=large] #assetList{grid-template-columns:1fr}
+body[data-wsassets=large] #assetList .card .art{height:105px}
+body[data-wsassets=compact] #assetList{grid-template-columns:repeat(3,minmax(0,1fr))}
+body[data-wsassets=compact] #assetList .card .art{height:40px}
+body[data-wslabels=large] #assetList .card strong{font-size:14px;white-space:normal;overflow-wrap:anywhere}
+#workshop {position:fixed;z-index:90;bottom:38px;left:50%;transform:translateX(-50%);width:min(375px,95vw);max-height:75vh;overflow:auto;background:#fcfbf6;color:#203b32;border:1px solid #bdc8b7;border-radius:14px;padding:17px;box-shadow:0 14px 48px #152a2852;font:14px/1.4 "Segoe UI",sans-serif}
+#workshop[hidden],#workshop [hidden]{display:none}
+#workshop h2{margin:0;font-size:21px}
+#workshop small{font:600 10px var(--mono);letter-spacing:1.6px;color:#547567}
+#workshop :is(.ws-head,.ws-tabs,.ws-row,.ws-options){display:flex;gap:6px;align-items:center;margin:9px 0}
+#workshop .ws-head{justify-content:space-between;margin:0}
+#workshop .ws-tabs{border-bottom:1px solid #ced8c8;padding-bottom:12px;margin-bottom:14px}
+#workshop .ws-options{flex-wrap:wrap}
+#workshop :is(.ws-row,.ws-tabs) button{flex:auto}
+#workshop .ws-options button{padding:6px 9px;border-radius:16px}
+#workshop label{font-weight:600;display:block}
+#workshop input{border-radius:6px;padding:9px;background:white;color:#233b31;border:1px solid #a5b4a4;min-width:0;flex:1}
+#wsCode{width:100%;margin-top:6px}
+#workshop button{font-size:13px;padding:8px 10px}
+#workshop button:is([aria-pressed=true],[type=submit],#wsAdd){background:#20483a;color:white;border-color:#20483a}
+#workshop #wsSubmit{background:#ffc340;color:#172c22;font-weight:600}
+#workshop p{font-size:12px;margin:8px 0;color:#475c50}
+#workshop #wsChanges{font-weight:600;margin:14px 0 7px}
+#wsStatus:not(:empty){background:#edf1df;padding:9px;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
+#workshop #wsList button{display:block;width:100%;margin:5px 0;text-align:left}
+#workshop.ws-stage{left:12px;transform:none;width:min(320px,42vw)}
+@media(max-height:820px),(max-width:1200px){
+ #workshop:not(.ws-stage){left:auto;right:12px;transform:none;width:min(300px,35vw)}
+}
+@media(max-width:1090px){
+ #workshop:not(.ws-stage){max-height:max(220px,calc(100vh - 320px))}
+}
+#workshop.ws-stage #wsList{min-height:40px}
+#workshop.ws-stage #wsList:empty{display:none}
+#workshop .ws-row button[type=submit]{flex:0 0 auto;padding-inline:20px}
+#workshop button:disabled{opacity:.55}
+#workshop #wsList{max-height:155px;overflow:auto}
+#workshop.ws-lab{left:12px;right:auto;transform:none;width:min(334px,38vw);max-height:calc(100vh - 122px);padding:14px 16px;overflow:auto}
+#workshop.ws-lab>*{flex-shrink:0}
+#workshop.ws-lab .ws-head{align-items:flex-start}
+#workshop.ws-lab .ws-tabs{margin:6px 0 12px;padding-bottom:8px}
+#workshop .ws-tabs button{padding-inline:6px}
+#wsLab textarea,#wsLab select{border:1px solid #b2bda9;font:13px "Segoe UI",sans-serif;border-radius:6px;background:white;color:#18392c;padding:7px;min-width:0}
+#wsLab textarea{display:block;width:100%;margin-top:5px;resize:vertical}
+#wsLab .lab-actions,#wsLab .lab-picker,#wsLab .lab-slider,#wsLab .lab-details,#wsLab .lab-head{display:flex;align-items:center;gap:7px}
+#wsLab .lab-actions,#wsLab .lab-picker{margin:8px 0}
+#wsLab .lab-actions>*,#wsLab .lab-picker select{flex:1}
+#wsLab .lab-head{justify-content:space-between}
+#wsLab .lab-card{background:#193f32;border-radius:10px;padding:12px;color:#fffbee;margin:12px 0}
+#labTitle{font-size:15px;overflow-wrap:anywhere}
+#labCount{color:#ffd16b;white-space:nowrap;font:12px var(--mono)}
+#labProfile{display:block;width:100%;height:62px;margin:4px 0 8px}
+#labPoint{flex:1;font:12px var(--mono);text-align:center}
+#workshop #wsLab button{padding:7px 9px}
+#workshop #wsLab .lab-details button{background:#315748;border:0;color:#fffbee;font-weight:600;min-width:28px}
+#workshop #wsLab :is(#labAI,#labSend){background:#ffc24c;color:#1b382b;font-weight:600}
+#workshop #labUse{background:#214d39;color:white}
+#workshop #wsLab .lab-slider{font-size:13px;font-weight:500}
+#workshop #wsLab .lab-slider input{accent-color:#307153;padding:4px;min-width:0;background:none}
+#workshop #wsLab output{font:12px var(--mono);width:42px;text-align:right}
+#wsLab summary{font-size:13px;padding:5px 0;cursor:pointer}
+#wsLab #labRule{font-family:var(--mono)}
+#wsLab #labName{width:100%}
+#labNotice{font-size:12px;color:#445e4e;line-height:1.4}
+body:has(#workshop.ws-lab:not([hidden])) .viewport:not(.live) .tools{left:124px;max-width:calc(100% - 180px)}
+#workshop.ws-lab .lab-actions select{width:0;flex:1 1 auto}
+#workshop.ws-lab .lab-actions select:disabled{opacity:.65}
+#labProfile{cursor:crosshair}
+#workshop #wsLab #labUse{flex:2}
+#workshop #wsLab .lab-actions button{padding-inline:7px}
+#workshop #labShare{font:12px var(--mono);margin-bottom:8px}
+#labMetrics{margin-top:8px;color:#cce5c9;font:12px/1.4 "Segoe UI",sans-serif}
+#workshop:has(#wsDev:not([hidden])){width:min(354px,40vw)}
+#workshop .ws-tabs{flex-wrap:wrap}
+#wsDev select,#csSource{border:1px solid #afbfac;border-radius:6px;background:white;color:#1d4033;padding:7px;min-width:0}
+#wsDev select{flex:1;font:600 14px "Segoe UI",sans-serif}
+#wsDev .cs-card{padding:14px;border-radius:10px;background:#183d31;color:#fffdf5;overflow-wrap:anywhere}
+#wsDev .cs-card small{color:#a8cdb3}
+#wsDev h3{font-size:20px;margin:1px 0 6px}
+#csPlot{display:block;width:100%;margin-bottom:9px}
+#csStats{display:flex;gap:8px;font-size:12px;color:#d2e1d7}
+#csStats div{flex:1;min-width:0}
+#csStats strong{display:block;font:600 15px var(--mono);color:#ffda8a}
+#workshop #csSummary{margin-bottom:0;color:#e1eae1}
+#workshop #csSliders label{display:flex;align-items:center;gap:6px;margin:10px 0;font-size:13px;overflow-wrap:anywhere}
+#workshop #csSliders input{padding:0;accent-color:#246848;min-width:50px}
+#csSliders output{font:13px var(--mono);min-width:28px;text-align:right}
+#csMarkers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#workshop #csMarkers button{padding:7px 2px;white-space:normal;overflow-wrap:anywhere;font:12px var(--mono)}
+#csPrompt{margin-top:12px}
+#csIdea,#csSource{width:100%;display:block;margin:6px 0}
+#csSource{resize:vertical;font:12px/1.5 var(--mono)}
+#wsDev summary{font-size:13px;cursor:pointer;margin:10px 0}
+#csCredits{white-space:pre-wrap;font-size:12px}
+#csStatus:not(:empty){padding:8px;border-radius:6px;background:#e4ebd6;font-size:13px;overflow-wrap:anywhere}
+#workshop #wsDev :is(#csSubmit,#csGenerate){background:#ffc54a;color:#153425;font-weight:600}
+#workshop #csRun{background:#214a38;color:white}
+#workshop #csRain{margin-top:9px;width:100%;background:#e1efd9;color:#1d4835;border-color:#acc8a6;font-weight:600}
+#workshop #csFit{flex:0 0 auto}
+#workshop:has(#wsDev:not([hidden])) .ws-tabs{margin-bottom:8px}
+#wsDev #csGallery{width:0}

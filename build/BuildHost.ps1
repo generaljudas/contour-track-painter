@@ -1,9 +1,14 @@
 param(
     [Parameter(Mandatory=$true)][string]$WebView2Sdk,
-    [Parameter(Mandatory=$true)][string]$OutputDirectory
+    [Parameter(Mandatory=$true)][string]$OutputDirectory,
+    [switch]$WorkshopStudio
 )
 $ErrorActionPreference = 'Stop'
 $appSource = Join-Path (Split-Path -Parent $PSScriptRoot) 'app'
+$studioEngine = Join-Path (Split-Path -Parent $PSScriptRoot) '.local\studio_engine.js'
+if ($WorkshopStudio -and !(Test-Path -LiteralPath $studioEngine -PathType Leaf)) {
+    throw 'Build community/studio first.'
+}
 $sdk = [IO.Path]::GetFullPath($WebView2Sdk)
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 if ([IO.Directory]::Exists($output)) { throw 'Choose a new output directory; existing files are never replaced.' }
@@ -30,4 +35,5 @@ Get-ChildItem -LiteralPath $appSource -File | Where-Object { $_.Extension -in '.
     Copy-Item -LiteralPath $_.FullName -Destination $output
 }
 Copy-Item -LiteralPath (Join-Path $appSource 'ui') -Destination $output -Recurse
+if ($WorkshopStudio) { Copy-Item -LiteralPath $studioEngine -Destination (Join-Path $output 'ui') }
 Write-Output "Compiled host and copied source to $output. External worker/Stage Lab dependencies are still required."

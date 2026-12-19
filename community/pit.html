@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stage Party • El Habal</title>
+<style>
+*{box-sizing:border-box}
+body{background:#10241f;margin:0;color:#fcf9ea;font:15px/1.35 "Segoe UI",system-ui,sans-serif}
+main{width:min(100%,480px);margin:auto;padding:18px 16px 28px}
+header,.strip,.row,.switch{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{font-size:17px;font-weight:800;letter-spacing:-.3px}
+.logo{display:flex;gap:9px;align-items:center}
+.badge{color:#c1ddbf;font-size:12px;font-weight:600;padding:5px 10px;border-radius:24px;background:#214037;letter-spacing:0}
+h1{font-size:clamp(23px,6vw,29px);line-height:1.15;letter-spacing:-1px;margin:19px 0 6px}
+p{margin:0;color:#c0d1c4;font-size:14px}
+button{font:inherit;font-weight:650;cursor:pointer;touch-action:manipulation;border:0;color:inherit;background:#264439;border-radius:12px;min-height:44px}
+button:focus-visible,canvas:focus-visible{outline:3px solid white}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.65;cursor:default}
+.scene{margin:15px 0 12px;border-radius:21px;overflow:hidden;background:#224237}
+canvas{display:block;width:100%;aspect-ratio:1.2;outline-offset:-4px;cursor:crosshair;touch-action:manipulation}
+.strip{padding:6px 9px;text-align:center;font-size:14px}
+.strip small{font:12px ui-monospace,monospace;color:#c4d6c1}
+.strip button{height:44px;width:44px;font-size:22px;line-height:1;background:#345648}
+.row button{flex:1;background:#1d382f;padding:8px 1px;font-size:13px;border:2px solid transparent;min-width:0}
+.row button[aria-pressed=true]{border-color:#ffcd60;background:#354536;color:#ffdc89}
+.row svg{width:36px;height:34px;display:block;margin:auto auto 3px}
+.switch{margin:13px 0;font-size:14px}
+#location{font-variant-numeric:tabular-nums;color:#d1e4cf}
+#flip{font-size:13px;padding:0 13px}
+#share{background:#ffca55;color:#192d23;font-weight:800;font-size:16px;width:100%;height:52px}
+#notice{margin:8px 0 14px;text-align:center;min-height:34px;font-size:13px}
+#feed{border-top:1px solid #345345;padding-top:14px}
+#feed button{display:block;width:100%;font-size:14px;text-align:left;padding:7px 12px;margin-top:6px;background:#1b362e;color:#fffaea}
+#feed span{float:right;color:#bdd4bf}
+footer,footer a{color:#a4beb0;font-size:11px;margin-top:14px}
+@media(max-height:750px){main{padding-top:10px}h1{margin-top:10px}.scene{margin:9px 0}.switch{margin:7px 0}}
+</style>
+<main>
+<header><div class="logo"><svg width="34" height="28" viewBox="0 0 34 28" aria-hidden="true"><path fill="none" stroke="#ffca55" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.2" d="M2 25 14 4Q17-1 20 4L32 25M9 25 17 11 25 25M16 25l1-2 1 2"/></svg>Stage Party</div><span class="badge" id="mode">El Habal</span></header>
+<h1>What’s missing here?</h1>
+<p>Pick an idea. Tap either side of the road.</p>
+<div class="scene">
+<canvas width="864" height="720" tabindex="0" aria-label="El Habal road. Tap beside it, or use the left and right arrow keys to move by 5 metres."></canvas>
+<div class="strip"><button id="prev" aria-label="Previous section">‹</button><div><b>El Habal</b><br><small id="range"></small></div><button id="next" aria-label="Next section">›</button></div>
+</div>
+<div class="row" id="ideas"></div>
+<div class="switch"><b id="location"></b><button id="flip">Swap side ⇄</button></div>
+<button id="share">Share with crew</button>
+<p id="notice" role="status"></p>
+<div id="feed"></div>
+<footer>Illustrated preview · Road © OpenStreetMap contributors (ODbL) · Welsh Government LiDAR (OGL v3). <a href="https://github.com/generaljudas/contour-track-painter/tree/main/app/sample-data/showcases" target="_blank" rel="noreferrer">Data &amp; credits</a></footer>
+</main>
+<script>
+'use strict';
+const demo=false;
+const road=/*ROAD*/[];
+const $=id=>document.getElementById(id);
+const token=location.hash.slice(1);
+if(!demo)history.replaceState(null,'','/pit');
+const canvas=document.querySelector('canvas'),c=canvas.getContext('2d');
+const pictures={
+ tree:['Tree','<path fill="#976441" d="M15 33h6l-1-17h-4z"/><g fill="#438449"><circle cx="11" cy="18" r="9"/><circle cx="24" cy="18" r="10"/><circle cx="17" cy="10" r="10"/></g><g fill="#a6cd53"><circle cx="10" cy="15" r="7"/><circle cx="18" cy="9" r="8"/><circle cx="25" cy="15" r="5"/></g>'],
+ stones:['Rocks','<path fill="#81766b" d="m2 27 5-14 14-7 10 11 4 11-13 3H9z"/><path fill="#dfd3bc" d="m2 27 5-14 14-7 3 9-11 2-4 10z"/><path fill="#ac9980" d="m9 27 4-10 11-2-2 16z"/><path fill="#ebd8b5" d="m17 30 6-8 6-2 6 8-6 4z"/>'],
+ spectators:['Fans','<path fill="#ffb044" d="M1 30v-9q7-9 14 0v9zM21 30v-9q7-9 14 0v9z"/><circle cx="8" cy="13" r="5" fill="#d99365"/><circle cx="28" cy="13" r="5" fill="#ffe0ac"/><path fill="#64bfd0" d="M9 33V20q9-11 18 0v13Z"/><circle fill="#ffc591" cx="18" cy="9" r="7"/><path fill="#da5434" d="M11 9Q12-2 23 4l4 4Z"/>'],
+ turn:['Turn','<path d="M10 32V16Q10 11 16 11h8" fill="none" stroke="#ffcf5b" stroke-width="7"/><path fill="#ffcf5b" d="m20 1 13 10-13 10z"/>'],
+ finish:['Finish','<path fill="#ffeaba" d="M5 2h3v32H5z"/><path fill="#fff" d="M8 3h24v18H8z"/><path fill="#172b25" d="M8 3h6v6H8zm12 0h6v6h-6zm-6 6h6v6h-6zm12 0h6v6h-6zM8 15h6v6H8zm12 0h6v6h-6z"/>']
+};
+const art={};
+let kind='tree',metres=4150,side='R',section=16,pins=[],sending=false,version=0,expired=!demo&&!token;
+const km=m=>(m/1000).toFixed(2);
+const code=()=>'EH1 '+metres+' '+side+' '+kind;
+function pin(str){const [,m,s,k]=str.split(' ');return {m:+m,s,k}}
+function label(k){return {tree:'Tree',stones:'Rocks',spectators:'Fans',finish:'Finish review',turn:'Turn review'}[k]}
+for(const [id,[title,svg]] of Object.entries(pictures)){
+ const b=document.createElement('button');
+ b.innerHTML='<svg aria-hidden="true" viewBox="0 0 36 36">'+svg+'</svg>'+title;
+ b.dataset.kind=id;b.onclick=()=>{kind=id;update()};
+ $('ideas').append(b);
+ const img=art[id]=new Image();
+ img.onload=draw;
+ img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 36 36">'+svg+'</svg>');
+}
+function at(m){
+ const s=40+m;
+ const j=Math.max(1,road.findIndex(p=>p[2]>=s)),a=road[j-1],b=road[j];
+ const t=(s-a[2])/(b[2]-a[2]);
+ const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
+ return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,angle];
+}
+const start=()=>section*250,end=()=>Math.min(start()+250,6200);
+let project;
+function dot(x,y,r,color){
+ c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+}
+function tag(x,y,text,bg,ink){
+ c.font='bold 12px Segoe UI, sans-serif';const w=c.measureText(text).width+18;
+ x=Math.max(6,Math.min(426-w,x-w/2));y=Math.max(4,Math.min(330,y));
+ c.fillStyle=bg;c.beginPath();c.roundRect(x,y,w,24,12);c.fill();
+ c.fillStyle=ink;c.textAlign='center';c.fillText(text,x+w/2,y+16);
+}
+function draw(){
+ c.setTransform(2,0,0,2,0,0);
+ c.fillStyle='#e6c999';c.fillRect(0,0,432,360);
+ let seed=900+section;
+ const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+ const segment=road.filter(p=>p[2]>=start()+40&&p[2]<=end()+40);
+ const xs=segment.map(p=>p[0]),ys=segment.map(p=>p[1]);
+ const minX=Math.min(...xs),minY=Math.min(...ys),maxX=Math.max(...xs),maxY=Math.max(...ys);
+ const scale=Math.min(295/(maxX-minX),218/(maxY-minY),2.1);
+ project=([x,y])=>[216+scale*(x-(minX+maxX)/2),180+scale*(y-(minY+maxY)/2)];
+ const nearby=road.filter(p=>p[2]>start()-460&&p[2]<end()+540).map(project);
+ for(let i=0;i<22;i++){
+  const x=rand()*462,y=rand()*390;
+  c.save();c.translate(x,y);c.rotate(rand()*3);
+  c.fillStyle=['#efd9aa','#dabc86','#c5c582','#d9ca8e'][i%4];
+  c.beginPath();c.ellipse(0,0,30+rand()*85,15+rand()*45,0,0,Math.PI*2);c.fill();c.restore();
+ }
+ for(let i=0;i<32;i++){
+  c.beginPath();c.moveTo(-10,i*17-110);c.bezierCurveTo(186,110+i*11,234,i*18-142,452,i*17-35);
+  c.strokeStyle='#86683e30';c.lineWidth=1;c.stroke();
+ }
+ for(let i=0;i<650;i++)dot(rand()*432,rand()*360,rand()*1.6,'#906e4138');
+ for(let i=0;i<105;i++){
+  const x=rand()*432,y=rand()*360,r=3+rand()*9;
+  if(nearby.some(([u,v])=>Math.hypot(u-x,v-y)<24+r))continue;
+  dot(x+3,y+4,r,'#64452a38');dot(x,y,r,'#708448');dot(x-r*.22,y-r*.22,r*.78,'#99a855');dot(x-r*.4,y-r*.4,r*.44,'#b6be66');
+ }
+ c.beginPath();for(const [x,y] of nearby)c.lineTo(x,y);
+ c.lineJoin='round';
+ for(const [width,color] of [[30,'#7f502d38'],[25,'#9d784c'],[23,'#ffebbd'],[16,'#c19460'],[12,'#d8aa75']]){
+  c.strokeStyle=color;c.lineWidth=width;c.stroke();
+ }
+ c.setLineDash([4,8]);c.lineWidth=1.5;c.strokeStyle='#fff0c6';c.stroke();c.setLineDash([]);
+ for(let i=start()+20;i<end();i+=63){
+  const p=at(i),[x,y]=project(p);
+  c.save();c.translate(x,y);c.rotate(p[2]);c.beginPath();c.moveTo(-3,-5);c.lineTo(3,0);c.lineTo(-3,5);c.strokeStyle='#fff7da';c.lineWidth=3;c.stroke();c.restore();
+ }
+ function sticker({m,k,s},mine,ghost){
+  const p=at(m),[x,y]=project(p),d=(s==='R'?1:-1);
+  const u=x-d*Math.sin(p[2])*32,v=y+d*Math.cos(p[2])*32;
+  const r=ghost?23:16,ink='#18342d',color=ghost?'#ffca55':mine?'#94eab5':'#f9f8e8';
+  c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=ink;c.lineWidth=2;c.stroke();
+  dot(x,y,4,ink);dot(x,y,2,color);
+  dot(u+2,v+3,r+2,'#533f3244');dot(u,v,r+2,ink);dot(u,v,r,color);
+  if(k==='turn')dot(u,v,r*.83,ink);
+  if(art[k]?.naturalWidth)c.drawImage(art[k],u-r*.8,v-r*.8,r*1.6,r*1.6);
+  if(ghost)tag(u,v<62?v+26:v-49,'Your idea',ink,'#fff8d7');
+ }
+ const shared=pins.filter(p=>{const {m}=pin(p.code);return m>=start()&&(m<end()||m===6200)});
+ for(const item of shared)if(item.code!==code())sticker(pin(item.code),item.mine,false);
+ sticker(pin(code()),true,true);
+ tag(65,12,shared.length+' crew pin'+(shared.length===1?'':'s'),'#18342d','#fffaec');
+}
+function refresh(){
+ draw();
+ $('range').textContent=km(start())+' – '+km(end())+' km';
+ $('location').textContent=(metres/1000).toFixed(3)+' km · '+(side==='R'?'Right':'Left');
+ for(const b of $('ideas').children)b.setAttribute('aria-pressed',b.dataset.kind===kind);
+ const shared=pins.some(p=>p.code===code());
+ $('share').disabled=expired||shared||sending;
+ $('share').textContent=sending?'Sharing…':shared?'On the map ✓':demo?'Try sharing this idea':'Share with crew';
+ $('feed').replaceChildren();
+ const head=document.createElement('b');head.textContent=demo?'Example crew ideas':'Recent crew ideas';
+ $('feed').append(head);
+ for(const item of pins.slice(0,6)){
+  const {m,k,s}=pin(item.code);
+  const button=document.createElement('button'),info=document.createElement('span');
+  info.textContent=km(m)+' km  ›';button.append(info,(item.mine?'You':'Crew')+' · '+label(k));
+  button.onclick=()=>{metres=m;section=Math.min(24,Math.floor(m/250));kind=k;side=s;update();canvas.scrollIntoView({block:'center'})};
+  $('feed').append(button);
+ }
+}
+function update(){
+ $('notice').textContent=demo?'Private demo · Nothing leaves this screen.':'Shares your idea for review. Your Discord name stays off this map.';
+ if(expired)$('notice').textContent='Open the bend again from Discord to share.';
+ refresh();
+}
+function move(n){section=(section+n+25)%25;metres=Math.round((start()+end())/2);update()}
+$('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1);
+$('flip').onclick=()=>{side=side==='R'?'L':'R';update()};
+canvas.onclick=e=>{
+ const box=canvas.getBoundingClientRect(),x=(e.clientX-box.left)*432/box.width,y=(e.clientY-box.top)*360/box.height;
+ let best=Infinity;
+ for(let i=start();i<=end();i++){
+  const p=at(i),[u,v]=project(p),dist=Math.hypot(x-u,y-v);
+  if(dist<best){metres=i;best=dist;side=(y-v)*Math.cos(p[2])-(x-u)*Math.sin(p[2])>=0?'R':'L'}
+ }
+ update();
+};
+canvas.onkeydown=e=>{
+ if(['ArrowRight','ArrowLeft'].includes(e.key)){
+  e.preventDefault();metres=Math.min(end(),Math.max(start(),metres+(e.key==='ArrowRight'?5:-5)));update();
+ }
+};
+async function sync(action){
+ const id=++version,proposed=code();
+ if(action==='share'){sending=true;refresh()}
+ try{
+  if(demo)pins.unshift({mine:true,code:proposed});
+  else{
+   const response=await fetch('/pit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+    signal:AbortSignal.timeout(8000),body:JSON.stringify(action==='share'?{action,code:proposed}:{action})});
+   if(response.status===401)expired=true;
+   const result=await response.json();
+   if(!response.ok)throw Error(result.error);
+   if(id===version)pins=result.pins;
+  }
+  if(action==='share')$('notice').textContent=demo?'Added to this demo only. Try another spot!':'Shared for review. Try another spot!';
+ }catch(error){$('notice').textContent=error.message}
+ finally{if(id===version){sending=false;refresh()}}
+}
+$('share').onclick=()=>sync('share');
+if(demo){
+ $('mode').textContent='Offline demo';
+ pins=['EH1 4020 R spectators','EH1 4084 L stones','EH1 4218 L tree','EH1 3392 R turn','EH1 6175 L finish'].map(code=>({code}));
+}else if(!expired){
+ sync('list');
+ setInterval(()=>{if(!document.hidden&&!sending&&!expired)sync('list')},10000);
+}
+update();
+</script>
+</html>
