@@ -1,16 +1,13 @@
 # Contour Track Painter
 
-**Just want to drive? [Download Pánuco – Copala Forward for Windows](https://generaljudas.github.io/contour-track-painter/)**
+**[Download El Habal, Pánuco and Castle Creek for Windows](https://generaljudas.github.io/contour-track-painter/)**
 
-**Find your stage in offline Free Practice → Change Rally Stage → Contour Stages.** If you already drive it under Wales, open the new download and choose **Update stage**. No need to uninstall first.
+Choose one download per stage. Keep existing copies with the tool that installed them.
 
-**First install with ACR Launcher?** [Download Pánuco ACRLauncher Edition 1.0.13.7](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.16/Contour-Panuco-Forward-ACRLauncher-Edition.exe). Close the game, select **Create launcher ZIP** and then **Show ZIP**. Drag the selected ZIP into ACR Launcher, install the single mod and choose **Launch**. Manage and remove it in the launcher. Keep the generated ZIP private. Install only one edition.
+- **Contour Setup** installs directly. Close the game and any launcher, review the changes and choose **Install stage**. Reopen Setup to update, repair or uninstall. Quick Drive is optional for recognized local stages.
+- **ACRLauncher Edition** is for drivers who use VictorLab75’s ACR Launcher. Close the game, run the download, choose **Create launcher ZIP**, then **Show ZIP**. Select the packed ZIP in **Install mods…**, choose **Install**, then **Launch**. Keep the ZIP private. Manage this copy in ACR Launcher.
 
-[Download Standard Setup for Pánuco – Copala Forward](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.15/Contour-Panuco-Forward-Setup.exe). El Habal and Castle Creek downloads are paused while we test installer compatibility.
-
-Pánuco Setup 1.0.12.7 reads supported Oodle-compressed stage menu tables. Setup supports Steam build **26756580**. Close ACR and ACR Launcher, then run one installer at a time. These unsigned community betas include Stage Doctor. No editor or GitHub account required. [Install, repair and uninstall](https://generaljudas.github.io/contour-track-painter/#install)
-
-**Already installed through Standard Setup with VictorLab75’s ACR Launcher?** Leave other mods in place. After Setup finishes, reopen the launcher and choose **Launch** to update the stage list. If a stage is missing, close both apps, reopen the installer and select **Stage Doctor → Copy report**. [Launcher help](https://generaljudas.github.io/contour-track-painter/#launcher)
+Find your stage in **offline Free Practice → Change Rally Stage → Contour Stages → Forward**. Both downloads include Stage Doctor and require Steam build **26756580**. These are unsigned community betas. [Installation and troubleshooting](https://generaljudas.github.io/contour-track-painter/#install) · [Source and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.19)
 
 ## Make and edit stages
 
