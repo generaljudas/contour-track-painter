@@ -117,8 +117,8 @@ article:target { outline: 3px solid var(--gold); outline-offset: 4px }
   .get { font-size: .93rem; padding-inline: 10px }
   .get svg { display: none }
 }
-.get.standard { background: var(--green); color: white }
-.get.standard:hover { background: #245946 }
+.get.launcher { background: var(--green); color: white }
+.get.launcher:hover { background: #245946 }
 @media (max-width: 380px) {
   .get { font-size: .91rem }
   .get svg { display: none }
