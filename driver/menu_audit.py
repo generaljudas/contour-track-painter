@@ -76,15 +76,28 @@ def read_container(file):
 def decode(raw, path):
     from stagegen.build.tables import Table
     from stagegen.extract.zen import Package
-    check(64 <= len(raw) <= 2*1024**2, 'MENU-READ')
+    require_read(64 <= len(raw) <= 2*1024**2, 'cooked package size')
+    version_flag, header_size = struct.unpack_from('<II', raw)
+    require_read(version_flag in (0, 1), 'invalid Zen version flag')
+    require_read(version_flag == 0, 'versioned Zen package')
     imports, exports, bundle = struct.unpack_from('<iii', raw, 28)
-    check(60 <= imports <= exports <= bundle <= len(raw) and bundle-exports == 72
-          and struct.unpack_from('<I', raw, 60)[0] <= 32768, 'MENU-READ')
-    package = Package(raw)
+    require_read(60 <= imports <= exports <= bundle <= header_size <= len(raw), 'Zen package offsets')
+    if (bundle-exports) % 72 != 0:
+        raise TableReadError('Zen export map layout')
+    count = (bundle-exports) // 72
+    require_read(count == 1, f'Zen export count {count}')
+    require_read(struct.unpack_from('<I', raw, 60)[0] <= 32768, 'Zen name map size')
+    try:
+        package = Package(raw)
+    except (ValueError, IndexError, struct.error) as error:
+        raise TableReadError('Zen name or import map') from error
     expected = '/Game/'+path[len('acr/Content/'):-7]
-    check(package.name.casefold() == expected.casefold(), 'MENU-READ')
+    require_read(package.name.casefold() == expected.casefold(), 'Zen package name mismatch')
+    export = package.exports[0]
+    require_read(2 <= export.serial_size <= len(raw)-export.data_offset, 'cooked table export range')
     data = package.export_bytes(package.exports[0])
-    check(any(word & 256 for word, in struct.iter_unpack('<H', data[:min(64, len(data)//2*2)])), 'MENU-READ')
+    require_read(any(word & 256 for word, in struct.iter_unpack('<H', data[:min(64, len(data)//2*2)])),
+                 'data table property header')
     if path == PATHS[0]:
         # Build 26756580 stores a soft world reference and an empty subpath.
         # Scanning for row headers can mistake the object for a second key
@@ -103,7 +116,12 @@ def decode(raw, path):
                                  and self.names[key] not in ('', 'None') and not self.names[key].startswith('/'),
                                  'levels world reference')
                 return offsets
-        table = Levels(package)
+        try:
+            table = Levels(package)
+        except TableReadError:
+            raise
+        except (ValueError, IndexError, struct.error) as error:
+            raise TableReadError('levels row count or property header') from error
     elif path == PATHS[2]:
         # Some cooked variants omit the trailing property (21 instead of 22).
         # Accept only the observed single-fragment header in this read-only
@@ -120,8 +138,8 @@ def decode(raw, path):
                 check(len(table.handles(row, 'Tracks')) == 1, 'MENU-READ')
     else:
         table = Table(package)
-    check(len(table.rows) <= 4096 and len({k.casefold() for k, _ in table.rows}) == len(table.rows),
-          'MENU-READ')
+    require_read(len(table.rows) <= 4096, 'data table row limit')
+    require_read(len({k.casefold() for k, _ in table.rows}) == len(table.rows), 'duplicate data table row keys')
     return table
 
 
@@ -278,13 +296,14 @@ class Audit:
         self.state = 'unverified'
         self.code = None
 
-    def read(self, sources, describe=False, *, contribution=None):
+    def read(self, sources, describe=False, *, contribution=None, collect_faults=False):
         selected = resolve(sources, self.notes)
         if describe:
             ranks = [p.kind+' '+str(p.rank) if p else 'stock' for p in selected]
             self.notes.append('Predicted providers — '+', '.join(f'{k} {s}' for k,s in zip(LABELS, ranks)))
         archives, tables = {}, []
-        for path, source in zip(PATHS, selected):
+        failed = False
+        for label, path, source in zip(LABELS, PATHS, selected):
             key = (path, source)
             if key not in self.cache:
                 try:
@@ -303,13 +322,24 @@ class Audit:
                     if contribution is not None:
                         context = f'input {contribution}, {context}'
                     reason = error.reason if isinstance(error, TableReadError) else 'table or container read'
-                    self.notes.append(f'Unreadable table — {LABELS[len(tables)]} · {context} · {reason}')
+                    self.notes.append(f'Unreadable table — {label} · {context} · {reason}')
                     code = 'MENU-INPUT-READ' if contribution is not None else 'MENU-READ'
+                    if collect_faults and contribution is not None:
+                        failed = True
+                        continue
                     raise Issue(code) from error
             tables.append(self.cache[key])
-        return Menu(tables)
+        if failed:
+            raise Issue('MENU-INPUT-READ')
+        try:
+            return Menu(tables)
+        except (ValueError, IndexError, struct.error) as error:
+            if contribution is None:
+                raise
+            self.notes.append(f'Unreadable table references — input {contribution}')
+            raise Issue('MENU-INPUT-READ') from error
 
-    def inspect(self, files, *, editor=None):
+    def inspect(self, files, *, editor=None, report_all_inputs=False):
         files = list(files)
         local, assets = managed(files)
         if any(p.kind == 'unknown' for p in self.external):
@@ -363,12 +393,23 @@ class Audit:
                         key=lambda p: (p.rank, str(p.file).casefold(), str(p.file)))
         check(len(inputs) <= 64, 'MENU-READ')
         additions = set()
+        unreadable = 0
         for number, source in enumerate(inputs, 1):
-            contribution = self.read([source], contribution=f'{number}/{len(inputs)}')
-            additions.update(contribution.links-stock.links)
-            # Bound memory independently of the number of large mod containers.
-            for path in source.paths:
-                self.cache.pop((path, source), None)
+            try:
+                contribution = self.read([source], contribution=f'{number}/{len(inputs)}',
+                                         collect_faults=report_all_inputs)
+                additions.update(contribution.links-stock.links)
+            except Issue as error:
+                if not report_all_inputs or error.code != 'MENU-INPUT-READ':
+                    raise
+                unreadable += 1
+            finally:
+                # Bound memory independently of the number of large mod containers.
+                for path in source.paths:
+                    self.cache.pop((path, source), None)
+        if unreadable:
+            self.notes.append(f'Other stage inputs — {len(inputs)} packages, {unreadable} unreadable')
+            raise Issue('MENU-INPUT-READ')
         missing = additions-effective.links
         if inputs:
             self.notes.append(f'Other stage inputs — {len(inputs)} packages, {len(additions)} custom references, '

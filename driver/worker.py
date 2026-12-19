@@ -440,7 +440,8 @@ class Driver:
                     audit.notes.append('Package inspection incomplete. No menu verification.')
                 else:
                     editor = self.editor.get('level') if getattr(self, 'editor', None) else None
-                    audit.inspect((self.mods/name for name in owned), editor=editor)
+                    audit.inspect((self.mods/name for name in owned), editor=editor,
+                                  report_all_inputs=report is not None)
             except Exception as error:
                 code = error.code if isinstance(error, Issue) else 'MENU-READ'
                 if report is not None:

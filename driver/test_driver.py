@@ -1021,6 +1021,61 @@ class MenuAuditTests(unittest.TestCase):
         self.assertIn('Unreadable table — levels · input 1/1, mod, patch 9 · truncated payload', audit.notes)
         self.assertNotIn('Private', str(audit.notes))
 
+    def test_source_layout_reports_the_failed_decoder_check(self):
+        import struct
+        from stagegen.build.iostore_write import ChunkIn, write_container
+
+        path = self.paths[0]
+        original = self.export(0, ['TestRoad'], '')
+        header_size, = struct.unpack_from('<I', original, 4)
+        exports, bundle = struct.unpack_from('<ii', original, 32)
+        versioned = bytearray(original)
+        struct.pack_into('<I', versioned, 0, 1)
+        multi_export = bytearray(original[:bundle] + bytes(72) + original[bundle:])
+        struct.pack_into('<I', multi_export, 4, header_size+72)
+        struct.pack_into('<I', multi_export, 36, bundle+72)
+        truncated = bytearray(original)
+        struct.pack_into('<Q', truncated, exports+8, len(original))
+        missing_count = bytearray(original)
+        missing_count[header_size+2:] = bytes(len(original)-header_size-2)
+        duplicate = self.export(0, ['TestRoad', 'TestRoad'], '')
+        output = self.source(self.write('AcrLauncherTables_101_P', ['TestRoad']))
+        for payload, reason in (
+            (versioned, 'versioned Zen package'),
+            (multi_export, 'Zen export count 2'),
+            (truncated, 'cooked table export range'),
+            (missing_count, 'levels row count or property header'),
+            (duplicate, 'duplicate data table row keys'),
+        ):
+            with self.subTest(reason=reason):
+                input_path = self.base/'Private_P'
+                write_container(str(input_path), 42, [ChunkIn(bytes(12), bytes(payload), path)], b'fixture')
+                creator = self.source(input_path.with_suffix('.utoc'), 'mod')
+                audit = self.audit.Audit(self.game, [creator, output], True)
+                self.expect('MENU-INPUT-READ', audit.inspect, [])
+                self.assertFalse(audit.effective.broken_tracks())
+                self.assertIn(f'Unreadable table — levels · input 1/1, mod, patch 0 · {reason}', audit.notes)
+                self.assertNotIn('Private', str(audit.notes))
+
+    def test_opening_report_lists_independent_source_failures_in_one_pass(self):
+        first = self.write('FirstPrivate_P', ['TestRoad'], indexes=[0, 2])
+        second = self.write('SecondPrivate_1_P', ['TestRoad'], indexes=[1])
+        output = self.source(self.write('AcrLauncherTables_101_P', ['TestRoad']))
+        sources = [self.source(first, 'mod'), self.source(second, 'mod'), output]
+        for file in (first, second):
+            file.with_suffix('.ucas').write_bytes(b'')
+
+        audit = self.audit.Audit(self.game, sources, True)
+        with self.assertRaises(stage_doctor.Issue) as raised:
+            audit.inspect([], report_all_inputs=True)
+        self.assertEqual(raised.exception.code, 'MENU-INPUT-READ')
+        self.assertEqual(audit.state, 'unverified')
+        self.assertIn('Unreadable table — levels · input 1/2, mod, patch 0 · truncated payload', audit.notes)
+        self.assertIn('Unreadable table — variants · input 1/2, mod, patch 0 · truncated payload', audit.notes)
+        self.assertIn('Unreadable table — tracks · input 2/2, mod, patch 1 · truncated payload', audit.notes)
+        self.assertIn('Other stage inputs — 2 packages, 2 unreadable', audit.notes)
+        self.assertNotIn('Private', str(audit.notes))
+
     def test_oodle_source_table_uses_the_bounded_portable_decoder(self):
         file = self.write('Private_P', ['TestRoad'], indexes=[0], compression='zlib')
         index = file.read_bytes()
