@@ -353,6 +353,20 @@ def prepare(folder):
     outgoing = {name:rec for name,rec in owned.items()
                 if _owned_stage_file(audit['stage'], name) and name not in unchanged
                 and not name.startswith('pakchunk99-ContourMenuLidar')}
+    retired = {}
+    if audit.get('compact_menu'):
+        # A table merger can accumulate a stale Wales membership from an
+        # earlier input. Retire the verified, superseded menus in this workspace.
+        if len(menu_stems) != 1 or skip_menu:
+            raise ValueError('Changing a stage category requires a replacement menu.')
+        menu_snapshot = management._menu_snapshot(mods)
+        for name, record in management._superseded_menus(mods, menu_snapshot).items():
+            if name in owned:
+                if owned[name] != record:
+                    raise ValueError('A prior Contour menu changed since installation.')
+                retired[name] = record
+        _complete(retired)
+        outgoing.update(retired)
     _complete(outgoing)
     from build_modes import version
     new_paint = next(stem for stem,role in audit['container_roles'].items() if role == 'paint')
@@ -401,6 +415,9 @@ def prepare(folder):
         plan['length_km'] = (gates[-1] - gates[0]) / 1000
     with management.management_lock():
         plan['previous_metadata'] = _metadata(plan)
+        if retired:
+            plan['catalog_rebindings'] = _catalog_rebindings(
+                plan, source, retired, menu_stems[0]+'.utoc')
         _incremental_parent(audit, owner, mods, plan['previous_metadata'], snapshot=snapshot)
     plan = {'plan_id':fingerprint(plan)[:16], **plan}
     write_atomic(source/'install-plan.json', packed(plan))
@@ -420,6 +437,7 @@ def _approved(file, approval):
     audit = read(source/'audit.json')
     if audit['stage'] != plan['stage'] or audit['level'] != plan['level']:
         raise ValueError('Imported stage plan does not match the build.')
+    _rebinding_scope(plan)
     _identity(plan['stage'])
     _complete(plan['actions']['install'])
     _complete(plan['actions']['remove'])
@@ -439,6 +457,7 @@ def apply(file, approval):
         plan,source,g,mods = _approved(file, approval)
         if 'previous_metadata' in plan and _metadata(plan) != plan['previous_metadata']:
             raise ValueError('The stage listing changed. Prepare a new installation plan.')
+        management._check_metadata(_rebinding_scope(plan))
         return _apply_locked(plan, source, g, mods, approval)
 
 
@@ -482,6 +501,7 @@ def _apply_locked(plan, source, g, mods, approval):
                'stage_files':{n:r for n,r in (incoming|plan['retain']).items() if _owned_stage_file(plan['stage'],n)},
                'source':str(source),'stage':plan['stage'],'level':plan['level'],'state':'installed'}
     write_atomic(source/'installation.json',packed(receipt))
+    management._write_metadata(_rebinding_scope(plan), 'new')
     if plan.get('title'):
         _quick_drive_descriptor(plan, mods, source)
     if plan.get('build') == '26756580':
@@ -499,6 +519,36 @@ def _catalog_path(stage):
     local = os.environ.get('LOCALAPPDATA')
     if local:
         return Path(local)/'CreatorRallyQuickDrive'/'catalogs'/('contour-'+stage+'.json')
+
+
+def _catalog_rebindings(plan, source, retired, provider):
+    from stagegen.build.tables import T_TRACKS, T_VARIANTS, Table
+    from stagegen.extract.zen import Package
+    archive = _container(source/provider)
+    tracks = Table(Package(archive.read(T_TRACKS)))
+    variants = Table(Package(archive.read(T_VARIANTS)))
+    worlds = {key: tracks.handles(row, 'Levels') for key,row in tracks.rows}
+    variant_worlds = {key: [world for track in variants.handles(row, 'Tracks') for world in worlds.get(track, ())]
+                      for key,row in variants.rows}
+    changes = management._catalog_changes(plan['build'], plan['level'], retired,
+        provider, plan['actions']['install'][provider]['sha256'], variant_worlds, remove=False)
+    # The normal install path updates this stage's own descriptor separately.
+    return [change for change in changes if Path(change['path']) != _catalog_path(plan['stage'])]
+
+
+def _rebinding_scope(plan):
+    changes = plan.get('catalog_rebindings', [])
+    if changes:
+        current = _catalog_path(plan['stage'])
+        if current is None:
+            raise ValueError('The Quick Drive catalog location changed.')
+        root = current.parent.resolve()
+        paths = [Path(change['path']) for change in changes]
+        if (len(paths) != len(set(paths)) or any(
+                path != path.resolve() or path.parent != root or path.suffix != '.json' or path == current
+                for path in paths)):
+            raise ValueError('Unexpected Quick Drive catalog update scope.')
+    return changes
 
 
 def _metadata(plan):
@@ -623,7 +673,10 @@ def restore(file, approval):
         if descriptor and current['catalog'] not in (descriptor, before['catalog'], None):
             raise ValueError('The Quick Drive catalog changed after installation. Review the current build.')
 
+        rebindings = _rebinding_scope(plan)
+        management._check_metadata(rebindings, allow_new=True)
         _restore_files(plan, source, mods, approval)
+        management._write_metadata(rebindings, 'old')
 
         if current['catalog'] != before['catalog'] and descriptor and _catalog_path(stage):
             path = _catalog_path(stage)

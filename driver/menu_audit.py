@@ -15,6 +15,7 @@ PATHS = (DB+'Common/DT_Levels.uasset', DB+'TrackSelection/DT_Tracks.uasset',
 LABELS = ('levels', 'tracks', 'variants', 'locations', 'photos')
 CANONICAL = {path.casefold(): path for path in PATHS}
 LEVELS = {slug: 'ContourLidar'+stage[6:] for slug, (stage, _, _) in recipe.STAGES.items()}
+COMMUNITY_LOCATION = 'ContourCommunityStages'
 
 
 def canonical(path):
@@ -162,7 +163,6 @@ class Menu:
 
     def status(self, level):
         forward = level+'FullForward'
-        wales = self.locations.get('Wales', ())
         if (level not in self.worlds and level not in self.tracks and forward not in self.variants
                 and level not in self.photos and not any(level in members for members in self.locations.values())):
             return 'absent'
@@ -173,8 +173,10 @@ class Menu:
         worlds, variants, locations = self.tracks[level]
         if worlds != (level,) or variants != (forward,) or self.variants.get(forward) != (level,):
             return 'Forward link broken'
-        if locations != ('Wales',) or wales.count(level) != 1:
-            return 'Wales link broken'
+        if (locations not in (('Wales',), (COMMUNITY_LOCATION,))
+                or self.locations.get(locations[0], ()).count(level) != 1
+                or [key for key, members in self.locations.items() if level in members] != list(locations)):
+            return 'Wales link broken' if locations == ('Wales',) else 'Contour Stages link broken'
         if self.photos.get(level) != (level, '/Game/Stagegen/'+level+'/T_LoadingPhoto', 'T_LoadingPhoto'):
             return 'photo link broken'
         return 'linked'
@@ -274,6 +276,9 @@ class Audit:
                 self.notes.append(f'{slug} — absent')
                 continue
             self.notes.append(f'{slug} — menu {status}, files {content}, Contour menu {own}')
+            if status == 'linked':
+                category = effective.tracks[level][2][0]
+                self.notes.append(f'{slug} — rally category: '+('Contour Stages' if category == COMMUNITY_LOCATION else 'Wales'))
             # A verified editor copy can predate loading photos. The replacement
             # still needs all five rows and the texture in the proposed menu.
             if level == editor and own == 'photo link broken' and level not in self.local.photos:
@@ -281,7 +286,7 @@ class Audit:
             if (installed and own == 'absent') or (own != 'absent' and (own != 'linked' or content != 'present')) or (
                     own == 'absent' and content != 'world missing'):
                 self.code = 'MENU-CONTENT'
-            if status != own:
+            if status != own or (status == own == 'linked' and effective.tracks[level][2] != self.local.tracks[level][2]):
                 pending = True
                 if own == 'absent':
                     self.notes.append(f'{slug} — stale listing without a managed stage. Avoid selecting it.')

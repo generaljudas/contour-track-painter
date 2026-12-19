@@ -121,13 +121,15 @@ def make_plan(game, mods, folder, row):
     stem = f"pakchunk99-ContourMenuLidar{row['stage'][6:]}_{num}_P"
     loading = loading_screens.menu_patch(game, row['level'], photo=row['photo'], clear=True)
     menu = new_stage_menu.build_menu(game, None, folder, stem, row['level'], row['title'],
-                                     row['timing_gates_m'], loading=loading, reverse=False)
+                                     row['timing_gates_m'], loading=loading, reverse=False, community=True)
+    check(menu['location'] == new_stage_menu.COMMUNITY_LOCATION, 'MENU-LINK')
     chunks[stem], roles[stem] = menu['chunks'], 'menu'
     hashes = {n:f['sha256'] for n, f in row['files'].items()}
     hashes.update({n:sm.digest(folder/n) for n in menu['files']})
     audit = dict(row, new_stage=True, container_roles=roles, container_chunks=chunks,
                  files=list(hashes), file_hashes=hashes, providers=menu['providers'],
-                 menu_tables_changed=menu['menu_tables_changed'], menu_row_audit=menu['row_audit'])
+                 menu_tables_changed=menu['menu_tables_changed'], menu_row_audit=menu['row_audit'],
+                 compact_menu=menu['location_changed'] and getattr(game, 'contour_launcher', False) is True)
     sm.atomic(folder/'audit.json', sm.packed(audit))
     sm.atomic(folder/'project.trackpaint.json', sm.packed(dict(stage=row['stage'], added=[])))
     return install.prepare(folder)
@@ -498,6 +500,9 @@ class Driver:
             return ['update', 'uninstall']
         if old['version'] == self.record['version']:
             check(old['components']['stage.recipe'] == self.components['stage.recipe'], 'VERSION')
+            if (old.get('bundle') != self.record.get('bundle')
+                    and self.menu.local.tracks.get(self.row['level'], ((), (), ()))[2] == ('Wales',)):
+                return ['update', 'uninstall']
             return ['repair', 'uninstall']
         return ['uninstall']
 
@@ -533,6 +538,7 @@ class Driver:
                 raise
             return self.review
         files = self.row['files']
+        menu_update = (action == 'update' and old['version'] == self.record['version'])
         missing = None
         if action == 'repair':
             check({n:v['sha256'] for n, v in files.items()} ==
@@ -540,6 +546,11 @@ class Driver:
             missing = [n for n in files if not (self.mods/n).exists()]
         size = sum(files[n]['bytes'] for n in missing) if missing is not None else self.record['bytes']
         backup = old['bytes'] if action == 'update' else 0
+        if menu_update:
+            # Same recipe, a newer maintenance bundle and a legacy Wales entry.
+            # Reuse the verified world and paint files without repeating the cook.
+            check(all(owned.get(name) == item['sha256'] for name,item in files.items()), 'REPAIR-SET')
+            size, backup = 16*1024**2, 0
         if self.editor:
             backup = sum(info['bytes'] for info in self.editor['files'].values())
         self.step = 'space'
@@ -549,7 +560,12 @@ class Driver:
         self.folder = self.home/'builds'/uuid.uuid4().hex
         check(self.folder.resolve() == self.folder, 'REDIRECT')
         self.folder.mkdir(parents=True)
-        source_recipe.reconstruct(self.path, self.folder, self.game, self.row, self.progress, missing)
+        if menu_update:
+            self.progress('Moving the verified stage into Contour Stages…')
+            for name, item in files.items():
+                self.sm.copy_atomic(self.mods/name, self.folder/name, item)
+        else:
+            source_recipe.reconstruct(self.path, self.folder, self.game, self.row, self.progress, missing)
         self.step = 'menu and plan'
         self.progress('Checking the stage and Free Practice menu…')
         if action == 'repair':
