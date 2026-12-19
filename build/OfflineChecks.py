@@ -71,11 +71,15 @@ def main():
         if args.ui_only:
             return
         subprocess.run([sys.executable, '-I', '-B', str(APP.parent/'driver/test_driver.py')], check=True)
+        if os.name == 'nt':
+            subprocess.run([sys.executable, '-I', '-B', str(APP.parent/'driver/preview_doctor.py'),
+                            str(root/'doctor-screens')], check=True)
         sys.path.insert(0, str(APP))
         import project  # Configure the bundled engine before loading the tests.
         if project.LAB != APP / 'engine':
             raise RuntimeError('Expected the bundled engine.')
-        suite = unittest.defaultTestLoader.loadTestsFromNames(SUITES)
+        suites = SUITES + (('test_stage_management',) if os.name == 'nt' else ())
+        suite = unittest.defaultTestLoader.loadTestsFromNames(suites)
         if not unittest.TextTestRunner().run(suite).wasSuccessful():
             raise SystemExit(1)
         if args.survey:

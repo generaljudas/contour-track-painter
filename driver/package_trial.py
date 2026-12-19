@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from xml.etree import ElementTree
 from zipfile import ZipFile, ZIP_DEFLATED
 
 HERE = Path(__file__).resolve().parent
@@ -28,6 +29,9 @@ LAYOUTS = {
 }
 # All three editions use the same reviewed world and crowd writers.
 WRITERS = {
+    'engine/remixer/stagegen/extract/iostore.py',
+    'stage_management.py', 'stage_management_menu.py', 'new_stage_menu.py',
+    'new_stage_install.py', 'loading_screens.py',
     'dressing_cells.py', 'dressing_layout.py', 'dressing_native.py', 'hafren_dressing.py',
     'new_stage_cook.py', 'sequence_scenery.py', 'showcases.py', 'spectator_contact.py',
     'stage_dressing.py', 'engine/tools/lidar_native.py', 'engine/tools/lidar_startup.py',
@@ -63,7 +67,8 @@ def runtime(base, destination, slug):
             kit.write(file, rel.as_posix())
         for name in sorted(overrides):
             kit.write(HERE.parent/'app'/name, name)
-        for name in ('worker.py', 'recipe.py', 'source_recipe.py', 'maintenance.py', 'checksums/'+slug+'.json'):
+        for name in ('worker.py', 'stage_doctor.py', 'launcher_compat.py', 'menu_audit.py', 'recipe.py', 'source_recipe.py', 'crowd_banks.py',
+                     'maintenance.py', 'checksums/'+slug+'.json'):
             kit.write(HERE/name, name)
         kit.write(HERE.parent/'LICENSE', 'LICENSE')
         kit.write(HERE/'NOTICE.md', 'STAGE-NOTICE.md')
@@ -74,6 +79,25 @@ def installer_name(slug):
     # The game guard treats any ACR-* process as a running game.
     recipe.require(slug in recipe.STAGES)
     return 'Contour-'+slug.title()+'-Setup.exe'
+
+
+def route_points(slug):
+    """Use the download page's existing polyline. Never accept markup from a recipe."""
+    recipe.require(slug in recipe.STAGES)
+    svg = ElementTree.parse(HERE.parent/'docs/images'/(slug+'.svg')).getroot()
+    path = svg.find('{http://www.w3.org/2000/svg}path').get('d')
+    recipe.require(svg.get('viewBox') == '0 0 136 74' and path.startswith('M'))
+    points = [tuple(map(float, pair.split(','))) for pair in path[1:].split()]
+    recipe.require(len(points) >= 2 and all(0 <= x <= 136 and 0 <= y <= 74 for x, y in points))
+    return points
+
+
+def write_pins(source, slug, pins):
+    route = ','.join(f'new System.Drawing.PointF({x}f,{y}f)' for x, y in route_points(slug))
+    source.write_text('internal static class Pins {\n'+''.join(
+        'public const string '+key+' = '+json.dumps(value)+';\n'
+        for key,value in pins.items())+
+        'public static readonly System.Drawing.PointF[] Route = {'+route+'};\n}\n', encoding='utf-8')
 
 
 def compile_stage(base, payload, root):
@@ -89,11 +113,10 @@ def compile_stage(base, payload, root):
                str(HERE/'Setup.cs')]
     host = destination/'Maintain.exe'
     source = destination/'Pins.cs'
-    pins = dict(Kit=sha(kit), Recipe=sha(payload), Title=row['title'], Version=str(row['version']))
+    pins = dict(Kit=sha(kit), Recipe=sha(payload), Title=row['title'], Version=str(row['version']),
+                Distance=f"{recipe.STAGES[row['slug']][2]:.2f} km")
     def build(target, resources):
-        source.write_text('internal static class Pins {\n'+''.join(
-            'public const string '+key+' = '+json.dumps(value)+';\n'
-            for key,value in pins.items())+'}\n', encoding='utf-8')
+        write_pins(source, row['slug'], pins)
         subprocess.run(command[:-1]+['/out:'+str(target)]+resources+[command[-1], str(source)], check=True)
     build(host, ['/define:MAINTENANCE'])
     pins['Host'] = sha(host)

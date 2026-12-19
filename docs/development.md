@@ -33,6 +33,8 @@ python3.12 -m venv .venv
 
 The offline suite runs the editor tests and selected Python checks for survey input, road review, scenery, replays, install validation and recovery. It creates a disposable workspace and profile. Add `--survey north-wales-run` to measure replay planning on a prepared survey, or use `--ui-only` to run just the editor suites.
 
+On Windows the full suite also exercises the stage installer and maintenance screens with simulated failures. Follow the [Stage Doctor support guide](../driver/STAGE-DOCTOR.md) to keep the previews for visual review. Every new installer failure needs an actionable message, a support decision and an isolated reproduction test. Include combined failures so one problem cannot hide another.
+
 Windows CI runs the offline suite and `build/TestDesktopUpdate.ps1`. Use Windows and an extracted package for stock-asset decoding, native cooks, installer fixtures and in-game checks. Record the results separately from offline tests.
 
 ### Offline foliage studies
@@ -111,6 +113,8 @@ Set environment overrides before launching the host or importing worker modules.
 The host resolves its packaged worker at `runtime/python/python.exe`. User setup lives outside the application under Local AppData. Projects, logs, WebView2 profile, exports and builds use the selected workspace. Preserve manual Save and Save As, and resolve unsaved work before changing a live runtime.
 
 ## Contour logo
+
+The Windows stage installer and its maintenance window draw the same mark in [Setup.cs](../driver/Setup.cs). Check both when changing the header. The [packager](../driver/package_trial.py) reads each stage outline from the download page's checked-in SVG at build time. Keep the 136 × 74 view box and single absolute polyline path, or update the parser and driver tests together.
 
 The editor header in [app/ui/index.html](../app/ui/index.html) uses the gold mountain from the [stage download page](index.html). Keep their SVG paths and the green header backgrounds in sync. The Windows host embeds [Contour.ico](../app/Contour.ico) for the executable, shortcut and windows.
 

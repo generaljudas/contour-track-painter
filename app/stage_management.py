@@ -249,11 +249,32 @@ def listing(refresh=False):
     return dict(protocol=FORMAT, stages=sorted(rows, key=lambda r: r['name'].lower()), pending=pending())
 
 
+LAUNCHER_DIRECTORY = ('Stages', 'Contour Community Stages')
+
+
+class StageDirectoryError(ValueError):
+    pass
+
+
+def stage_directory(game, root=None):
+    """Only the standalone worker can opt into the fixed ACR Launcher group."""
+    root = game.paks / '~mods' if root is None else root
+    if getattr(game, 'contour_launcher', False) is not True:
+        return root
+    path = root
+    for part in ('', *LAUNCHER_DIRECTORY):
+        path = path / part
+        if path.resolve() != path.absolute() or (os.path.lexists(path) and
+                (getattr(path.lstat(), 'st_file_attributes', 0) & 0x400 or not path.is_dir())):
+            raise StageDirectoryError('The ACR Launcher stage directory is redirected or unavailable.')
+    return path
+
+
 def game_context():
     from project import game
     from deployment import validate_root
     value = game()
-    return value, validate_root(value.paks / '~mods')
+    return value, stage_directory(value, validate_root(value.paks / '~mods'))
 
 
 def game_closed():
@@ -388,9 +409,11 @@ def _verify_private_packages(row, mods):
                 raise ValueError('A stage container contains shared or unrelated packages: ' + name)
 
 
-def _last_owned_set(mods, owner, outgoing):
+def _last_owned_set(mods, owner, outgoing, game=None):
     """Only the standalone driver's own, complete last install may return to stock."""
-    return (set(p.name for p in mods.iterdir()) == set(outgoing) and
+    # The standalone worker rechecks external non-menu packages at review and apply.
+    unrelated = getattr(game, 'contour_unrelated', set())
+    return (set(p.name for p in mods.iterdir()) == set(outgoing) | unrelated and
             owner.get('files') == {name: item['sha256'] for name, item in outgoing.items()})
 
 
@@ -437,7 +460,18 @@ def prepare(stage, *, return_to_stock=False):
         retired = _superseded_menus(mods, snapshot)
         outgoing = row['files'] | retired
         versions = (re.search(r'_(\d+)_P\.utoc$', name) for name in snapshot)
-        priority = max([int(match[1]) for match in versions if match] + [80]) + 1
+        used = {int(match[1]) for match in versions if match}
+        if getattr(game, 'contour_launcher', False) is True:
+            # Removal retires every previous managed menu. Reuse a free low slot
+            # so the launcher's combined _9_P table always takes precedence.
+            if set(retired) != set(snapshot) or not used <= set(range(1, 9)):
+                raise ValueError('Unexpected ACR Launcher menu inventory.')
+            available = set(range(1, 9)) - used
+            if not available:
+                raise ValueError('No free ACR Launcher menu slot.')
+            priority = min(available)
+        else:
+            priority = max(used | {80}) + 1
         stem = 'pakchunk99-ContourMenuLidar' + stage[6:] + '_' + str(priority) + '_P'
         directory = operations_root() / ('preparing-' + uuid.uuid4().hex)
         directory.mkdir(parents=True)
@@ -445,11 +479,15 @@ def prepare(stage, *, return_to_stock=False):
             raise ValueError('Keep recovery files outside the game folders.')
         space = shutil.disk_usage(directory)
         needed = sum(r['bytes'] for r in outgoing.values()) + 16 * 1024**2
-        if space.free - needed < max(space.total // 10, 16 * 1024**2):
+        reserve = space.total // 10
+        if return_to_stock:
+            # The standalone stage installer caps its safety margin on large drives.
+            reserve = min(reserve, 5 * 1024**3)
+        if space.free - needed < max(reserve, 16 * 1024**2):
             raise ValueError('The Contour workspace needs more free space for a recovery copy.')
         try:
             last = (return_to_stock and retired and retired == snapshot and
-                    _last_owned_set(mods, owner, outgoing))
+                    _last_owned_set(mods, owner, outgoing, game))
             if last:
                 # Still validate the original links and row removal. No replacement
                 # overlay is needed when all installed data came from this driver.
@@ -728,7 +766,7 @@ def apply(identity, approval):
             raise ValueError('The removals do not match the verified Contour menus.')
         if plan.get('return_to_stock'):
             owner = read(regular(Path(plan['workspace']) / 'engine-state/installed.json'))
-            if not _last_owned_set(mods, owner, plan['remove']):
+            if not _last_owned_set(mods, owner, plan['remove'], game):
                 raise ValueError('The last installed set changed. Review the removal again.')
         _check_metadata(plan['metadata'])
         for name, record in plan['remove'].items():

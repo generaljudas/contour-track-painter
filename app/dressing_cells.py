@@ -43,7 +43,7 @@ def clearance_index(obs):
     return clearance
 
 
-def generate(track, world, info, options, props, progress, *, layout=None, shots=(), views=()):
+def generate(track, world, info, options, props, progress, *, layout=None, shots=(), views=(), crowd_plan=None):
     from replay_clearance import blocks_dressing_view, runner_blocks_view
     validate(options)
     require(info['build'] == BUILD and info['level'] == track.level, 'game or world version')
@@ -478,7 +478,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         )
         return [v, at]
 
-    def create(src, s, side, near=5.2, lead=68, curve=None, officials=(), signs_only=False):
+    def create(src, s, side, near=5.2, lead=68, curve=None, officials=(), signs_only=False, *, extra=None):
         nonlocal moved_runners
         p = donor(src)
         d = Decode(p)
@@ -582,7 +582,10 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         pairs = []
         if g:
             count = [len(d.group(e)["Elements"]) for e in g]
-            if layout:
+            if extra is not None:
+                require(src in ordinary and len(extra) == sum(count), 'supplementary group size')
+                spots = [(at, x, origin + point, yaw) for at, x, point, yaw in extra]
+            elif layout:
                 spots = []
                 for _ in range(sum(count)):
                     at, lateral, yaw = next(people_data)
@@ -819,6 +822,20 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             if missed:
                 skipped['tape_sites'] = missed
 
+    # The three community installers can add standing groups after every
+    # authored or automatic cell is final. Leave the editor plan untouched.
+    original = len(log)
+    if crowd_plan is not None:
+        progress('Finding clear viewing spots at bends and crests.')
+        sizes = []
+        for src in ordinary:
+            p = donor(src)
+            sizes.append(sum(len(Decode(p).group(e)['Elements']) for e in groups(p)))
+        additions = crowd_plan(track, green, finish, sizes, log, runs, poles, volumes, ribbons,
+                               views, clearance, excluded, pavement)
+        for site, (index, group) in enumerate(additions, 1000000):
+            create(ordinary[index], 0, 0, extra=group)
+
     summary = dict(
         version=VERSION, settings=dict(options), seed=layout["seed"] if layout else SEED, people=len(log),
         groups=sum(len(groups(donor(r['source']))) for r in rows if not r.get('signs_only')),
@@ -829,5 +846,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         signs=len(signposts), tapes=len(poles)*4, poles=len(poles)*5, tape_length_m=round(tape_metres, 2),
         added_cells=sum(not r['override'] for r in rows), overrides=sum(r['override'] for r in rows),
         smaller_groups=compact_groups, skipped=dict(skipped), cells=rows)
+    if crowd_plan is not None:
+        summary['added_spectators'] = len(log) - original
     progress(f"Checked {len(log):,} spectators, {len(runs)} reactions and {len(poles)*4:,} tape spans.")
     return cells, summary, volumes, ribbons

@@ -59,11 +59,12 @@ def cook(path, folder, progress):
     require(new_stage_cook.game().build == BUILD)
     writers = new_stage_cook.writers()
     require(writers['world'] == 5 and writers['dressing'] == 10)
-    return new_stage_cook.build(doc, folder, progress, driver_trial=True)
+    from crowd_banks import supplement
+    return new_stage_cook.build(doc, folder, progress, driver_trial=True, crowd_plan=supplement)
 
 
 # Keep the public edition above all earlier test installations.
-VERSION = 6
+VERSION = 7
 
 
 def release_name(name, role):
@@ -122,7 +123,7 @@ def reconstruct(path, folder, game, row, progress, only=None):
     # outside the live workspace. No game writes happen during this step.
     with tempfile.TemporaryDirectory(prefix='assembly-', dir=folder) as tmp:
         root = Path(tmp)
-        env = dict(os.environ, CONTOUR_DATA=tmp, CONTOUR_GAME_ROOT=str(game.paks.parents[2]),
+        env = dict(os.environ, CONTOUR_SETUP_STOCK_ONLY='1', CONTOUR_DATA=tmp, CONTOUR_GAME_ROOT=str(game.paks.parents[2]),
                    OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
         command = [sys.executable, '-I', '-B', str(Path(__file__).resolve()), str(path), tmp]
         with subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -133,24 +134,38 @@ def reconstruct(path, folder, game, row, progress, only=None):
                 last = line.strip()
                 if last.startswith('progress '):
                     progress(last[9:])
-            require(process.wait() == 0, 'Local stage build failed. '+last[:240])
+            if process.wait() != 0:
+                from stage_doctor import BuildFailure
+                raise BuildFailure(last)
         for name, info in reference(row['slug'])['files'].items():
             target = release_name(name, info['role'])
             if only is not None and target not in only:
                 continue
             file = root/'output'/name
             with file.open('rb') as stream:
-                require(file.stat().st_size == info['bytes'] and
-                        hashlib.file_digest(stream, 'sha256').hexdigest() == info['sha256'],
-                        'Local file verification failed. Nothing installed.')
+                if (file.stat().st_size != info['bytes'] or
+                        hashlib.file_digest(stream, 'sha256').hexdigest() != info['sha256']):
+                    from stage_doctor import Issue
+                    raise Issue('LOCAL-VERIFY')
             require(not os.path.lexists(folder/target))
             file.rename(folder/target)
 
 
-if __name__ == '__main__':
+def main():
     import application
     application.configure()
     path, temp = map(Path, sys.argv[1:])
     require(Path(os.environ['CONTOUR_DATA']) == temp)
     result = cook(path, temp/'output', lambda s: print('progress', s, flush=True))
     verify(result, reference(inspect(path)['slug']))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as error:
+        from stage_doctor import source_location
+        site = source_location(error)
+        if site:
+            print('doctor-site', *site, flush=True)
+        sys.exit(1)

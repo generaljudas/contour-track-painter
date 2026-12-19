@@ -14,11 +14,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import export_source
 import source_recipe
 import maintenance
+import package_trial
 import recipe
 import worker
+import stage_doctor
+import launcher_compat
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'app'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'app/engine/remixer'))
+import stage_management as management
 
 
 class RecipeTests(unittest.TestCase):
+    def test_setup_uses_each_download_page_route(self):
+        routes = [tuple(package_trial.route_points(slug)) for slug in recipe.STAGES]
+        self.assertEqual(len(set(routes)), len(recipe.STAGES))
+        for points in routes:
+            self.assertNotEqual(points[0], points[-1])
+
     def test_painting_has_no_embedded_photo_or_other_opaque_payload(self):
         placed = dict(asset='/Game/Test', x=0, y=0, scale=1, angle=0, radius=1, id='plant')
         doc = dict(stage='test', format='elatia-painter/1', revision='rev', added=[placed],
@@ -75,7 +87,7 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(set(recipe.STAGES), {s for s, _ in source_recipe.SOURCES.values()})
         for slug in recipe.STAGES:
             row = source_recipe.reference(slug)
-            self.assertEqual(row['version'], 6)
+            self.assertEqual(row['version'], 7)
             self.assertTrue(row['photo'])
             self.assertEqual(row['loading_photo'], dict(action='set', name=recipe.PHOTOS[slug][0]))
             texture = 'acr/Content/Stagegen/'+row['level']+'/T_LoadingPhoto.uasset'
@@ -91,7 +103,7 @@ class RecipeTests(unittest.TestCase):
             for name, f in row['files'].items():
                 target = source_recipe.release_name(name, f['role'])
                 if f['role'] == 'paint':
-                    self.assertIn('_87_P.', target)
+                    self.assertIn('_88_P.', target)
                 else:
                     self.assertEqual(name, target)
 
@@ -108,13 +120,91 @@ class RecipeTests(unittest.TestCase):
                     recipe.check_header(row | change)
 
 
+class CrowdTests(unittest.TestCase):
+    def test_turn_direction_wrap_and_crest(self):
+        import numpy as np
+        from crowd_banks import highlights
+        station = np.arange(321.)
+        for sign in (1, -1):
+            heading = np.radians(175 + sign*np.clip(4*(station-90), 0, 90))
+            points = np.c_[np.cumsum(np.cos(heading)), np.cumsum(np.sin(heading)),
+                           -.08*abs(station-230)]
+            sites = list(highlights(SimpleNamespace(station=station, points=points), 0, 320))
+            self.assertEqual(len(sites), 2)
+            self.assertLess(abs(sites[0][0]-101), 12)
+            self.assertEqual(sites[0][1], sign)
+            self.assertAlmostEqual(sites[1][0], 230)
+
+    def test_gap_targets_stay_inside_timing_lines(self):
+        from crowd_banks import quiet_stretches
+        targets = list(quiet_stretches(40, 440, [8, 90, 380, 500]))
+        self.assertEqual(targets, [148, 206, 264, 322])
+
+    def test_fixed_actors_barriers_and_escape_strips(self):
+        import numpy as np
+        from crowd_banks import fixed_sites
+        with patch('crowd_banks.escape_lane', return_value=np.array([[8., 9.], [8., 10.]])):
+            tree = fixed_sites(None, None, [[3., 1., 0., .5, 2.]],
+                               [([0., 2., 0.], [6., 2., 0.])], [dict(s=2., offset=1.)])
+        self.assertLess(tree.query([[3., 1.], [3., 2.], [8., 10.]])[0].max(), .25)
+
+    def test_replay_checks_every_visible_leg_of_a_switchback(self):
+        import numpy as np
+        from crowd_banks import replay_clear
+        views = [(np.array([0., 0., 2.]), np.array([[10., 0., 1.]]))]
+        self.assertFalse(replay_clear([5., 0., 0.], views))
+        self.assertTrue(replay_clear([5., 4., 0.], views))
+
+    def test_repeated_group_plan_preserves_exclusions_and_budget(self):
+        import numpy as np
+        from crowd_banks import supplement
+        from scipy.spatial.distance import pdist
+        s = np.arange(321.)
+        track = SimpleNamespace(station=s, width=np.full_like(s, 6.), points=np.c_[s, s*0, s*0],
+                                ground=SimpleNamespace(sample=lambda x, y: (0., 0.)),
+                                anchor=lambda x, y: (x, y, abs(y)-3, (0., 0.)))
+        sizes = [12, 10, 4]
+
+        def plan(block):
+            return list(supplement(track, 0, 320, sizes, [], [], [[64, 1, 6.]],
+                                   [[60, 8, 0, .5, 2]], [], [], lambda pts: np.ones(len(pts)),
+                                   lambda at, side: np.full(np.shape(at), block or side < 0), None))
+
+        self.assertFalse(plan(True))
+        groups = plan(False)
+        for index, poses in groups:
+            self.assertEqual(len(poses), sizes[index])
+
+        def positions(groups):
+            return np.array([pt for _, poses in groups for _, _, pt, _ in poses])
+
+        pts = positions(groups)
+        self.assertGreater(len(pts), 12)
+        self.assertLessEqual(len(pts), 320*.34)
+        np.testing.assert_array_equal(pts, positions(plan(False)))
+        self.assertGreaterEqual(pdist(pts).min(), 1.)
+        self.assertTrue(np.all(pts[:, 1] > 0))
+        self.assertTrue(np.all(pts[abs(pts[:, 0]-64) < 11, 1] >= 7))
+
+
 class DriverTests(unittest.TestCase):
+    def test_doctor_every_code_has_support_guidance(self):
+        guide = Path(__file__).with_name('STAGE-DOCTOR.md').read_text(encoding='utf8')
+        host = {'HOST-'+step for step in ('EXTRACT', 'KIT', 'RECIPE', 'MAINTENANCE',
+                                          'UNPACK', 'WORKER', 'REPLY', 'LAUNCH')}
+        for code in set(stage_doctor.HELP) | host:
+            with self.subTest(code=code):
+                self.assertIn('`'+code+'`', guide)
+                if code in stage_doctor.HELP:
+                    self.assertTrue(stage_doctor.HELP[code].strip())
+
     def setUp(self):
         self.driver = worker.Driver.__new__(worker.Driver)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         home = Path(self.tmp.name).resolve()
         self.driver.home = home
+        self.driver.base = home
         self.driver.stage = recipe.STAGES['el-habal'][0]
         self.driver.journal = home/'pending.json'
         self.driver.sm = Mock(EXTENSIONS=('.pak', '.ucas', '.utoc'))
@@ -136,7 +226,7 @@ class DriverTests(unittest.TestCase):
             self.driver.prepare('install')
         self.assertFalse((self.driver.home/'builds').exists())
 
-    def test_refuse_unrelated_mod_and_nested_folder(self):
+    def test_refuse_incomplete_packages_and_allow_empty_folder(self):
         for path in (self.driver.mods/'foreign.utoc', self.driver.game.paks/'foreign.pak'):
             path.write_bytes(b'private')
             with self.assertRaises(ValueError):
@@ -144,14 +234,316 @@ class DriverTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), b'private')
             path.unlink()
         (self.driver.mods/'another-mod').mkdir()
-        with self.assertRaises(ValueError):
-            self.driver.check_mods()
+        self.driver.check_mods()
+
+    def registration(self, slug='panuco-forward'):
+        d = self.driver
+        d.row = source_recipe.reference(slug)
+        d.stage = d.row['stage']
+        d.game.build = d.row['game_build']
+        d.apps.existing = Mock(return_value=None)
+        d.install._catalog_path.return_value = d.home/'catalog.json'
+        d.sm.profile.return_value = d.home/'ContourTrackPainter'
+        d.sm.private_file = management.private_file
+        d.sm.complete = management.complete
+        d.sm.read = management.read
+        d.sm.regular = lambda p: p
+        workspace = d.sm.profile()/'Workspace'
+        source = workspace/'builds'/'project'
+        row = dict(stage=d.stage, state='installed', level=d.row['level'], build=d.game.build,
+                   workspace=str(workspace), source=str(source), files=d.row['files'],
+                   owner=str(workspace/'engine-state/installed.json'),
+                   destination=str(d.mods), physical_destination=str(d.mods))
+        d.sm.registry.return_value = dict(stages={d.stage:row})
+        return row
+
+    def doctor_fixture(self):
+        d = self.driver
+        row = self.registration()
+        d.sm.MENU_FILE = management.MENU_FILE
+        d.kit = d.home/'kit'
+        d.kit.mkdir()
+        (d.kit/'stage.recipe').write_bytes(b'fixture')
+        d.record['bytes'] = 1024
+        return d, row
+
+    def test_doctor_reports_both_conflicts_in_one_read_only_pass(self):
+        d, row = self.doctor_fixture()
+        row['title'] = 'PRIVATE_PROJECT'
+        row['files'] = {}
+        folder = d.mods/'AcrLauncher Merged Tables'
+        folder.mkdir()
+        for ext in ('utoc', 'ucas', 'pak'):
+            (folder/('PRIVATE_MOD.'+ext)).write_bytes(b'PRIVATE_DATA')
+        before = {p: p.read_bytes() for p in d.home.rglob('*') if p.is_file()}
+        report = stage_doctor.Report()
+        report.profile(d.sm, d.base)
+        report.scan(d)
+        with self.assertRaises(worker.OwnershipError) as caught:
+            d.status()
+        result = report.result(caught.exception)
+        self.assertEqual(result['issues'], 2)
+        self.assertEqual(result['code'], 'LIST-EMPTY')
+        self.assertEqual(result['labels'], ['LIST-EMPTY-OPEN', 'TABLES-PACKAGES-OPEN'])
+        for item in ('LIST-EMPTY-OPEN', 'TABLES-PACKAGES-OPEN', '1 PAK, 1 UTOC, 1 UCAS',
+                     'default editor', 'Space for install'):
+            self.assertIn(item, result['report'])
+        for private in (str(d.home), 'PRIVATE', row['source'], row['owner']):
+            self.assertNotIn(private, json.dumps(result))
+            self.assertNotIn(private, result['report'])
+        self.assertEqual(before, {p: p.read_bytes() for p in d.home.rglob('*') if p.is_file()})
+        d.install.apply.assert_not_called()
+        d.sm.atomic.assert_not_called()
+        d.apps.reg.CreateKeyEx.assert_not_called()
+
+    def test_doctor_root_causes_do_not_collapse_to_workspace(self):
+        d = self.driver
+        for patch_row, code in [(dict(build='earlier'), 'OLD-BUILD'), (dict(level='wrong'), 'WORLD'),
+                                (dict(owner='elsewhere'), 'OWNER-PATH'), (dict(owner=None), 'OWNER-PATH'),
+                                (dict(files=None), 'LIST-INVALID'), (dict(files={'other':{}}), 'FILE-SET')]:
+            self.registration().update(patch_row)
+            with self.assertRaises(worker.OwnershipError) as caught:
+                d.current()
+            self.assertEqual(stage_doctor.error_code(caught.exception), code)
+
+    def test_doctor_space_running_game_and_changed_windows_entry(self):
+        d, _ = self.doctor_fixture()
+        d.sm.registry.return_value = dict(stages={})
+        d.apps.existing.return_value = 'PRIVATE_COMMAND'
+        d.sm.game_closed.side_effect = RuntimeError('Close ACR before changing installed mod files')
+        report = stage_doctor.Report()
+        with patch('stage_doctor.shutil.disk_usage', return_value=SimpleNamespace(total=10**10, free=1)):
+            report.scan(d)
+        result = report.result()
+        self.assertEqual(set(report.findings), {'RUNNING', 'WINDOWS-ENTRY', 'SPACE'})
+        self.assertNotIn('PRIVATE_COMMAND', result['report'])
+        self.assertIn('workspace + maintenance + game', result['report'])
+        self.assertIn('free another', result['report'])
+
+    def test_doctor_partial_scan_and_recovery_have_priority_over_normal_actions(self):
+        d, _ = self.doctor_fixture()
+        d.journal.write_text(json.dumps(dict(new=dict(stage=d.stage, title='PRIVATE_TITLE'))))
+        d.sm.registry.side_effect = ValueError('PRIVATE_PROFILE')
+        d.sm.pending.return_value = ['PRIVATE_OPERATION']
+        (d.mods/'PRIVATE_MOD.utoc').write_bytes(b'')
+        report = stage_doctor.Report()
+        report.profile(d.sm, d.base)
+        report.scan(d)
+        self.assertEqual(d.status(), ['recover'])
+        result = report.result()['report']
+        for item in ('RECORD-OPEN','REMOVAL-OPEN','LAUNCHER-INCOMPLETE-OPEN','pending for panuco-forward','deferred'):
+            self.assertIn(item, result)
+        self.assertNotIn('PRIVATE', result)
+
+    def test_unknown_report_is_repeatable_and_never_copies_arbitrary_text(self):
+        report = stage_doctor.Report()
+        report.phase, report.action = 'APPLY', 'update'
+        report.step = 'game files'
+        a = report.result(RuntimeError(r'C:\Users\PRIVATE\file'), journal=True)
+        b = report.result(RuntimeError('PRIVATE_OTHER'), journal=True)
+        self.assertEqual(a,b)
+        self.assertRegex(a['code'], r'^UNKNOWN-[A-F0-9]{8}$')
+        self.assertIn('pending', a['report'])
+        self.assertNotIn('PRIVATE', json.dumps(a))
+        report.step = 'Windows registration (rolled back)'
+        self.assertEqual(report.result(RuntimeError('message'))['code'], 'REGISTER')
+        report.step = 'rollback after Windows registration'
+        self.assertEqual(report.result(RuntimeError('message'))['code'], 'RECOVERY')
+
+    def test_doctor_child_log_and_private_fields_stay_local(self):
+        error = stage_doctor.BuildFailure('doctor-site new_stage_cook.py 123')
+        self.assertIn('new_stage_cook.py line 123',stage_doctor.origin(error))
+        for tail in ('PRIVATE', 'doctor-site PRIVATE.py 123', 'doctor-site recipe.py 2\nPRIVATE'):
+            error = stage_doctor.BuildFailure(tail)
+            self.assertNotIn('PRIVATE', json.dumps(stage_doctor.Report().result(error)))
+
+    def test_doctor_game_detection_and_error_protocol(self):
+        for choices, why in [([], 'STEAM-NONE'), (['.','..'], 'STEAM-MULTIPLE'),
+                             (['.'], 'STEAM-BUILD')]:
+            bootstrap = SimpleNamespace(discover=lambda: choices, game_info=Mock(
+                side_effect=ValueError('This preview supports ACR. Found 12345.')))
+            report = stage_doctor.Report()
+            with patch.dict(sys.modules, bootstrap=bootstrap), self.assertRaises(stage_doctor.Issue) as error:
+                worker.game_root(report)
+            self.assertEqual(error.exception.code, why)
+            if why == 'STEAM-BUILD':
+                self.assertIn('ACR build — 12345', report.facts)
+        with patch.object(worker, 'session', side_effect=PermissionError('PRIVATE')), \
+                patch('sys.stdout', new_callable=io.StringIO) as stream:
+            self.assertEqual(worker.main(), 1)
+        response = json.loads(stream.getvalue())
+        self.assertEqual(response['doctor']['code'], 'ACCESS')
+        self.assertNotIn('PRIVATE', stream.getvalue())
+
+    def test_diagnostic_phase_does_not_relabel_opening_findings(self):
+        report = stage_doctor.Report()
+        report.issue('SPACE')
+        report.phase, report.action = 'REVIEW', 'repair'
+        result = report.result(stage_doctor.Issue('CHANGED'))
+        self.assertIn('CHANGED-REVIEW', result['report'])
+        self.assertIn('SPACE-OPEN', result['report'])
+        self.assertEqual(result['issues'], 2)
+
+    def test_clean_first_install_and_independent_stage_records(self):
+        d = self.driver
+        for slug in recipe.STAGES:
+            self.registration(slug)
+            d.sm.registry.return_value = dict(stages={'lidar-123456789abc':dict(state='installed')})
+            self.assertEqual(d.status(), ['install'])
+            self.assertIsNone(d.stale)
+
+    def test_merged_tables_only_ignores_empty_folder_and_inert_notes(self):
+        d = self.driver
+        folder = d.mods/'AcrLauncher Merged Tables'
+        folder.mkdir()
+        d.check_mods()
+        (folder/'details.json').write_text('{}')
+        d.check_mods()
+        for name in ('menu.pak', 'nested', 'menu.utoc'):
+            path = folder/name
+            path.write_bytes(b'launcher')
+            with self.assertRaises(worker.OwnershipError) as error:
+                d.check_mods()
+            self.assertEqual(error.exception.code, 'TABLES-UNKNOWN' if name == 'nested' else 'TABLES-PACKAGES')
+            self.assertEqual(path.read_bytes(), b'launcher')
+            path.unlink()
+
+    def test_orphan_catalog_requires_same_stage_and_missing_menu(self):
+        d = self.driver
+        row = self.registration()
+        row['title'] = 'Test'
+        menu = 'pakchunk99-ContourMenuLidar'+d.stage[6:]+'_81_P.utoc'
+        stage = dict(id=row['level']+'FullForward', name='Test (Forward)', world=row['level'], region='Local stages')
+        catalog = dict(schema=1, build=row['build'], provider=menu, sha256='a'*64, stages=[stage])
+        path = d.install._catalog_path(d.stage)
+        path.write_text(json.dumps(catalog))
+        self.assertEqual(d.status(), ['install'])
+        self.assertEqual(d.stale_catalog, catalog)
+        (d.mods/menu).write_bytes(b'active')
+        with self.assertRaises(worker.OwnershipError):
+            d.status()
+        (d.mods/menu).unlink()
+        stage['world'] = 'unrelated'
+        path.write_text(json.dumps(catalog))
+        with self.assertRaises(worker.OwnershipError):
+            d.status()
+
+    def test_editor_copy_requires_explicit_review_and_matching_receipts(self):
+        d = self.driver
+        d.game.paks = d.home/'game/acr/Content/Paks'
+        d.mods = d.game.paks/'~mods'
+        d.mods.mkdir(parents=True)
+        row = self.registration()
+        workspace = Path(row['workspace'])
+        source = Path(row['source'])
+        source.mkdir(parents=True)
+        (source/'installation.json').write_text(json.dumps(row))
+        d.install.RECEIPT = Path(row['owner'])
+        d.install.RECEIPT.parent.mkdir(parents=True)
+        hashes = {n:management.digest(self.make_file(n)) for n in row['files']}
+        row['files'] = {n:dict(bytes=3, sha256=h) for n,h in hashes.items()}
+        d.install.RECEIPT.write_text(json.dumps(dict(destination=str(d.mods), files=hashes)))
+        d.home = worker.installation_home(d.base, d.game.paks.parents[2], d.sm, None)
+        self.assertEqual(d.home, workspace)
+        self.assertEqual(worker.installation_home(d.base, d.base/'other-game', d.sm, None), d.base)
+        self.assertEqual(d.status(), ['replace'])
+        self.assertRaises(ValueError, d.prepare, 'install')
+        d.install.apply.assert_not_called()
+        (d.mods/next(iter(hashes))).write_bytes(b'changed')
+        with self.assertRaises(worker.OwnershipError):
+            d.status()
+
+    def make_file(self, name):
+        path = self.driver.mods/name
+        path.write_bytes(b'old')
+        return path
+
+    def test_only_an_abandoned_listing_can_be_replaced(self):
+        d = self.driver
+        for slug in recipe.STAGES:
+            row = self.registration(slug)
+            before = json.dumps(row)
+            self.assertEqual(d.status(), ['install'])
+            self.assertEqual(d.stale, row)
+            self.assertEqual(json.dumps(row), before)
+            self.assertFalse(Path(row['workspace']).exists())
+            self.assertFalse(d.journal.exists())
+            self.assertEqual(list(d.mods.iterdir()), [])
 
     def test_never_claim_an_editor_install(self):
-        self.driver.sm.registry.return_value = dict(stages={self.driver.stage:dict(
-            state='installed', workspace=str(self.driver.home/'editor'))})
-        with self.assertRaisesRegex(ValueError, 'original tool'):
-            self.driver.current()
+        d = self.driver
+        row = self.registration()
+        file = d.mods/next(iter(row['files']))
+        file.write_bytes(b'edited stage')
+        with self.assertRaisesRegex(worker.OwnershipError, 'Another Contour workspace'):
+            d.status()
+        self.assertEqual(file.read_bytes(), b'edited stage')
+        file.unlink()
+        owner = Path(row['owner'])
+        owner.parent.mkdir(parents=True)
+        owner.write_text(json.dumps(dict(destination=str(d.mods), files=row['files'])))
+        with self.assertRaises(worker.OwnershipError):
+            d.status()
+        owner.write_text(json.dumps(dict(destination=str(d.mods), files={})))
+        source = Path(row['source'])
+        source.mkdir(parents=True)
+        for state in ('installed', 'uninstalled'):
+            (source/'installation.json').write_text(json.dumps(dict(state=state, stage=d.stage,
+                source=str(source), destination=str(d.mods))))
+            if state == 'installed':
+                with self.assertRaises(worker.OwnershipError):
+                    d.status()
+            else:
+                self.assertEqual(d.status(), ['install'])
+
+    def test_unavailable_or_ambiguous_evidence_stays_blocked(self):
+        d = self.driver
+        row = self.registration()
+        for file in (Path(row['owner']), Path(row['owner']).parent/'menu-swap-pending.json',
+                     d.install.RECEIPT.parent/'menu-swap-pending.json',
+                     Path(row['source'])/'driver.json', d.install._catalog_path(d.stage)):
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(b'invalid')
+            with self.assertRaises(worker.OwnershipError):
+                d.status()
+            self.assertEqual(file.read_bytes(), b'invalid')
+            file.unlink()
+        row = self.registration()
+        d.apps.existing.return_value = 'managed by Windows'
+        with self.assertRaises(worker.OwnershipError):
+            d.status()
+        other = d.home/'missing'
+        row.update(workspace=str(other), source=str(other/'builds/project'),
+                   owner=str(other/'engine-state/installed.json'))
+        d.apps.existing.return_value = None
+        with self.assertRaises(worker.OwnershipError):
+            d.status()
+
+    def test_conflict_codes_are_specific_and_do_not_leak_paths(self):
+        d = self.driver
+        for code, patch_row in [('RECORD',dict(state='incomplete')), ('GAME',dict(destination='elsewhere')),
+                                ('RECORD',dict(physical_destination=42)), ('RECORD',dict(stage='different')),
+                                ('SOURCE',dict(source=str(d.home/'private'))),('LIST-EMPTY',dict(files={}))]:
+            self.registration().update(patch_row)
+            with self.assertRaises(worker.OwnershipError) as error:
+                d.status()
+            self.assertEqual(error.exception.code, code)
+            self.assertNotIn(str(d.home), str(error.exception))
+
+    def test_newly_claimed_listing_blocks_approval_before_writes(self):
+        d = self.driver
+        row = self.registration()
+        self.assertEqual(d.status(), ['install'])
+        d.review = dict(action='install', id='test', old=None, stale=d.stale)
+        d.sm.registry.return_value = dict(stages={})
+        with self.assertRaisesRegex(ValueError, 'listing changed'):
+            d.apply('test')
+        d.sm.registry.return_value = dict(stages={d.stage:row})
+        (d.mods/next(iter(row['files']))).write_bytes(b'now owned')
+        with self.assertRaises(worker.OwnershipError):
+            d.apply('test')
+        d.install.apply.assert_not_called()
+        self.assertFalse(d.journal.exists())
 
     def test_version_order_and_immutable_release(self):
         for version, expected in [(1, 'update'), (2, 'repair'), (3, 'uninstall')]:
@@ -183,9 +575,411 @@ class DriverTests(unittest.TestCase):
         apps.reg.DeleteKey.assert_not_called()
 
     def test_space_combines_cache_and_game(self):
-        with patch('worker.shutil.disk_usage', return_value=SimpleNamespace(
+        with patch('stage_doctor.shutil.disk_usage', return_value=SimpleNamespace(
                 total=10**10, free=2*10**9)), self.assertRaises(ValueError):
-            worker.check_space([(self.driver.home, 500000000), (self.driver.mods, 500000000)])
+            worker.check_space([('cache', self.driver.home, 500000000), ('game', self.driver.mods, 500000000)])
+
+
+
+class LauncherTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.base = Path(temp.name).resolve()
+        self.game = SimpleNamespace(paks=self.base/'acr/Content/Paks', contour_launcher=True)
+        self.root = self.game.paks/'~mods'
+        for name in launcher_compat.CATEGORIES:
+            (self.root/name).mkdir(parents=True)
+        self.dest = management.stage_directory(self.game)
+        self.merge = self.root/launcher_compat.TABLES/'AcrLauncherTables_9_P'
+        self.table = 'acr/Content/Data/Database/Main/TrackSelection/DT_Tracks.uasset'
+        self.write(self.merge, self.table)
+
+    @staticmethod
+    def write(stem, path):
+        from stagegen.build.iostore_write import ChunkIn, write_container
+        stem.parent.mkdir(parents=True, exist_ok=True)
+        write_container(str(stem), 42, [ChunkIn(bytes(12), b'fixture', path)], b'fixture')
+
+    def findings(self):
+        report = stage_doctor.Report()
+        launcher_compat.scan(self.game, self.dest, report)
+        return report.result()
+
+    def test_launcher_exact_report_layout_and_nested_packages_are_read_only(self):
+        self.assertTrue(launcher_compat.active(self.root, self.dest, self.base/'receipt', management))
+        self.assertEqual(self.findings()['issues'], 0)
+        self.write(self.root/'Cars/PRIVATE/Custom_3_P', 'acr/Content/Data/Vehicles/PRIVATE.uasset')
+        self.write(self.root/'Stages/PRIVATE/Track_2_P', self.table)
+        def snapshot():
+            return {f: f.read_bytes() for f in self.root.rglob('*') if f.is_file()}
+        before = snapshot()
+        result = self.findings()
+        self.assertEqual(result['issues'], 0)
+        self.assertIn('3 indexed', result['report'])
+        self.assertIn('1 of 5', result['report'])
+        self.assertIn('launcher package detected', result['report'])
+        self.assertNotIn('PRIVATE', result['report'])
+        self.assertNotIn(str(self.root), result['report'])
+        self.assertFalse(self.dest.exists())
+        self.assertEqual(before, snapshot())
+
+    def test_launcher_destination_is_pinned_and_editor_is_unchanged(self):
+        self.assertEqual(self.dest, self.root/'Stages/Contour Community Stages')
+        receipt = self.base/'receipt'
+        for path, expected in [(self.root, False), (self.dest, True)]:
+            receipt.write_text(json.dumps(dict(destination=str(path), files={})))
+            self.assertEqual(launcher_compat.active(self.root, self.dest, receipt, management), expected)
+        self.game.contour_launcher = False
+        self.assertEqual(management.stage_directory(self.game), self.root)
+
+    def test_launcher_blocks_unsupported_entries_independently(self):
+        for ext in launcher_compat.PARTS:
+            self.merge.with_suffix(ext).unlink()
+        (self.root/'Misc/PRIVATE.pak').write_bytes(b'legacy')
+        (self.root/'Cars/incomplete.ucas').write_bytes(b'bad')
+        self.write(self.root/'Stages/PRIVATE_9_P', self.table)
+        self.write(self.root/'Co-drivers/Another', 'acr/Content/Levels/ContourLidar50fc9107d53d.umap')
+        (self.root/'Unknown').mkdir()
+        labels = self.findings()['labels']
+        for code in ('LAUNCHER-PAK', 'LAUNCHER-INCOMPLETE', 'LAUNCHER-DUPLICATE', 'LAUNCHER-PRIORITY'):
+            self.assertIn(code+'-OPEN', labels)
+        with self.assertRaises(stage_doctor.Issue):
+            launcher_compat.scan(self.game, self.dest)
+
+    def test_reported_launcher_layout_and_stock_isolation(self):
+        from stagegen.extract.iostore import GameFS
+        old = self.merge.with_name('zz_'+self.merge.name)
+        for ext in launcher_compat.PARTS:
+            self.merge.with_suffix(ext).rename(old.with_suffix(ext))
+        self.write(self.game.paks/'PRIVATE', self.table)
+        self.write(self.game.paks/'Outside/Extra', 'acr/Content/Other.uasset')
+        for i in range(10):
+            self.write(self.root/'Stages'/f'PRIVATE{i}_9_P', self.table)
+        self.write(self.root/'Stages/Other_12_P', self.table)
+        result = self.findings()
+        self.assertEqual(result['issues'], 0)
+        self.assertIn('MENU-WARNING', result['report'])
+        self.assertIn('10 tied with launcher default (9), 1 higher', result['report'])
+        self.assertNotIn('PRIVATE', result['report'])
+        with patch.dict('os.environ', CONTOUR_SETUP_STOCK_ONLY='1'):
+            self.assertEqual(GameFS(str(self.game.paks)).containers, [])
+        self.write(self.game.paks/'Outside/Extra', 'acr/Content/Levels/ContourLidar50fc9107d53d.umap')
+        self.assertIn('LAUNCHER-DUPLICATE-OPEN', self.findings()['labels'])
+
+    def test_standalone_pak_checks_directory_and_integrity(self):
+        import hashlib
+        import struct
+        file = self.root/'Misc/PRIVATE.pak'
+        def pak(name):
+            def string(raw):
+                return struct.pack('<I', len(raw)+1)+raw+bytes(1)
+            def pointer(offset, raw):
+                return struct.pack('<QQ', offset, len(raw))+hashlib.sha1(raw).digest()
+            directory = struct.pack('<I', 1)+string(b'/')+struct.pack('<I', 1)+string(name)+bytes(4)
+            primary = string(b'../../../')+struct.pack('<IQII', 1, 0, 0, 1)+pointer(0, directory)
+            footer = bytes(17)+struct.pack('<II', 0x5a6f12e1, 11)+pointer(len(directory), primary)+bytes(160)
+            file.write_bytes(directory+primary+footer)
+        pak(b'Other.uasset')
+        self.assertEqual(self.findings()['issues'], 0)
+        file.write_bytes(b'X'+file.read_bytes()[1:])
+        self.assertEqual(self.findings()['code'], 'LAUNCHER-PAK')
+        pak(b'DT_Tracks.uasset')
+        self.assertEqual(self.findings()['code'], 'LAUNCHER-PAK-TABLE')
+        pak(b'ContourLidar50fc9107d53d.umap')
+        self.assertEqual(self.findings()['code'], 'LAUNCHER-DUPLICATE')
+
+    def test_large_volume_caps_reserve_and_still_enforces_actual_shortage(self):
+        items = [('workspace', self.base, 6*10**9), ('maintenance', self.base, 200000000)]
+        space = SimpleNamespace(total=500*10**9, free=40568435456)
+        with patch('stage_doctor.shutil.disk_usage', return_value=space):
+            worker.check_space(items)
+            space.free = 10**10
+            with self.assertRaises(stage_doctor.Issue):
+                worker.check_space(items)
+
+    def test_published_launcher_raises_output_above_active_inputs(self):
+        for name in launcher_compat.CATEGORIES:
+            (self.root/name).rmdir()
+        target = self.merge.with_name('AcrLauncherTables_1000_P')
+        for ext in launcher_compat.PARTS:
+            self.merge.with_suffix(ext).rename(target.with_suffix(ext))
+        self.write(self.root/'Independent_999_P', self.table)
+        self.assertTrue(launcher_compat.active(self.root, self.dest, self.base/'receipt', management))
+        result = self.findings()
+        self.assertIn('dynamic name, patch 1000', result['report'])
+        self.assertNotIn('MENU-WARNING', result['report'])
+        self.assertFalse(result['issues'])
+        for stem in ('another_1000_P', 'AcrLauncherTables_extra_1000_P', 'AcrLauncherTables_1000_P.bak'):
+            self.assertIsNone(launcher_compat.OUTPUT.fullmatch(stem))
+
+    def test_alternate_merge_priority_from_real_inventory_shape(self):
+        alt = self.merge.with_name('PRIVATE_100_P')
+        for ext in launcher_compat.PARTS:
+            self.merge.with_suffix(ext).rename(alt.with_suffix(ext))
+        for i in range(10):
+            self.write(self.root/'Stages'/f'Test_{9+i}_P', self.table)
+        result = self.findings()
+        self.assertEqual(result['issues'], 0)
+        self.assertIn('MENU-WARNING', result['report'])
+        self.assertIn('1 tied with launcher default (9), 9 higher', result['report'])
+        self.assertIn('alternate name, patch 100, 1 of 5 stage tables, 0 other menus', result['report'])
+        self.assertNotIn('PRIVATE', result['report'])
+        launcher_compat.scan(self.game, self.dest)
+        self.write(alt, 'acr/Content/Levels/ContourLidar50fc9107d53d.umap')
+        self.assertIn('LAUNCHER-DUPLICATE-OPEN', self.findings()['labels'])
+        self.write(alt, 'acr/Content/Levels/Other.umap')
+        self.assertEqual(self.findings()['labels'], ['LAUNCHER-MERGE-OPEN'])
+        self.write(alt, 'acr/Content/Other.uasset')
+        self.assertEqual(self.findings()['labels'], ['LAUNCHER-MERGE-MIXED-OPEN'])
+        self.write(alt, self.table)
+        self.write(self.merge, self.table)
+        self.assertIn('LAUNCHER-MERGE-MULTIPLE-OPEN', self.findings()['labels'])
+
+    def test_alternate_merge_index_rechecked_before_changes(self):
+        for ext in launcher_compat.PARTS:
+            self.merge.with_suffix(ext).unlink()
+        package = self.merge.with_name('PRIVATE')
+        self.write(package, self.table)
+        self.write(self.root/'Stages/Other_42_P', self.table)
+        self.assertIn('patch 0, 1 of 5 stage tables, 1 other menus', self.findings()['report'])
+        package.with_suffix('.utoc').write_bytes(b'bad')
+        with self.assertRaises(stage_doctor.Issue) as stopped:
+            launcher_compat.scan(self.game, self.dest)
+        self.assertEqual(stopped.exception.code, 'LAUNCHER-INDEX')
+        package.with_suffix('.ucas').unlink()
+        self.assertIn('LAUNCHER-INCOMPLETE-OPEN', self.findings()['labels'])
+
+    def test_launcher_folder_name_is_insufficient(self):
+        for name in launcher_compat.CATEGORIES:
+            (self.root/name).rmdir()
+        self.assertTrue(launcher_compat.active(self.root, self.dest, self.base/'receipt', management))
+        self.write(self.merge, 'acr/Content/Levels/Other.umap')
+        self.assertEqual(self.findings()['code'], 'LAUNCHER-MERGE')
+        self.write(self.merge, self.table)
+        file = self.merge.with_suffix('.utoc')
+        raw = bytearray(file.read_bytes())
+        raw[80] |= 2
+        file.write_bytes(raw)
+        self.assertEqual(self.findings()['code'], 'LAUNCHER-INDEX')
+        file.write_bytes(b'bad')
+        self.assertEqual(self.findings()['code'], 'LAUNCHER-INDEX')
+        for ext in launcher_compat.PARTS:
+            self.merge.with_suffix(ext).unlink()
+        self.assertFalse(launcher_compat.active(self.root, self.dest, self.base/'receipt', management))
+
+    def test_launcher_prevents_duplicate_after_disable_or_move(self):
+        disabled = self.base/'ACR-Disabled-Mods/Stages'
+        disabled.mkdir(parents=True)
+        (disabled/'pakchunk99-ContourMenuLidar50fc9107d53d_1_P.pak').touch()
+        self.write(self.root/'Misc/pakchunk99-ContourPaintLidar50fc9107d53d_88_P', 'acr/Content/Other.uasset')
+        self.assertEqual(set(self.findings()['labels']), {'LAUNCHER-MOVED-OPEN', 'LAUNCHER-DISABLED-OPEN'})
+
+    def test_rescan_stops_if_mod_changed_after_review(self):
+        d = worker.Driver.__new__(worker.Driver)
+        d.game, d.mods, d.launcher, d.sm = self.game, self.dest, True, management
+        d.install = SimpleNamespace(RECEIPT=self.base/'receipt')
+        with patch.object(launcher_compat, 'process_closed'):
+            d.check_mods()
+            self.write(self.root/'Cars/PRIVATE', 'acr/Content/Data/Vehicles/Test.uasset')
+            with self.assertRaises(stage_doctor.Issue) as raised:
+                d.check_mods()
+            self.assertEqual(raised.exception.code, 'LAUNCHER-CHANGED')
+        self.assertFalse(self.dest.exists())
+
+    def test_launcher_check_does_not_expose_process_output(self):
+        with patch.dict('os.environ', SystemRoot='Windows'), patch.object(
+                launcher_compat.subprocess, 'CREATE_NO_WINDOW', 0, create=True), patch.object(
+                launcher_compat.subprocess, 'run', return_value=SimpleNamespace(
+                    returncode=0, stdout=b'"AcrLauncher.exe","PRIVATE"')):
+            with self.assertRaises(stage_doctor.Issue) as error:
+                launcher_compat.process_closed()
+            self.assertEqual(error.exception.code, 'LAUNCHER-RUNNING')
+            self.assertNotIn('PRIVATE', str(error.exception))
+
+
+
+class MenuAuditTests(unittest.TestCase):
+    # Small synthetic Zen exports, complete IoStore indexes, no game data.
+    def setUp(self):
+        import menu_audit
+        self.audit = menu_audit
+        self.levels = list(menu_audit.LEVELS.values())
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.base = Path(temp.name).resolve()
+        self.paths = menu_audit.PATHS
+        stock = self.write('stock', [])
+        from stagegen.extract.iostore import Container
+        archive = Container(str(stock))
+        self.game = SimpleNamespace(index={p:(archive, i) for p,i in archive.files.items()}, read=archive.read)
+
+    def export(self, number, stages, broken):
+        import struct
+        names = ['/Game/'+self.paths[number][len('acr/Content/'):-7]]
+        def fname(key):
+            if key not in names:
+                names.append(key)
+            return struct.pack('<II', names.index(key), 0)
+        def ref(field, key):
+            return b'\x00\x05'+fname(field)+fname(key)
+        rows = []
+        for stage in ['TestStock']+stages:
+            key = fname(stage)
+            variant = stage+'FullForward'
+            fault = broken if stage == self.levels[0] else ''
+            if number == 0:
+                rows.append(key+b'\x00\x03'+fname('/Game/Levels/'+stage)+key+bytes(4))
+            if number == 1:
+                rows.append(key+b'\x00\x03'+ref('Levels', stage)+ref('TracksVariants', variant)
+                            +ref('TracksLocations', 'Wales'))
+            if number == 2:
+                header = b'\x00\x03'
+                if broken == 'short-header':
+                    header = b'\x00\x2d' if stage == 'TestStock' else b'\x00\x2b'
+                rows.append(fname(variant)+header+ref('Tracks', 'Wrong' if fault == 'variant' else stage))
+            if number == 4:
+                photo = 'Wrong' if fault == 'photo' else '/Game/Stagegen/'+stage+'/T_LoadingPhoto'
+                rows.append(key+b'\x00\x05'+key+fname(photo)+fname('T_LoadingPhoto')+bytes(4))
+        if number == 3:
+            rows.append(fname('Wales')+b'\x00\x03'+b''.join(ref('Tracks', stage)
+                        for stage in ['TestStock']+stages if broken != 'wales' or stage != self.levels[0]))
+        body = b'\x00\x01'+struct.pack('<I', len(rows))+b''.join(rows)
+        batch = (struct.pack('<I', len(names))+bytes(12+8*len(names))
+                 +b''.join(struct.pack('>H', len(name)) for name in names)+''.join(names).encode())
+        header = 60+len(batch)
+        return (struct.pack('<15I', 0, header+72, 0, 0, 0, 0, 0, header, header, header+72, 0, 0, 0, 0, 0)
+                +batch+struct.pack('<QQ', 0, len(body))+bytes(56)+body)
+
+    def write(self, stem, stages, broken='', indexes=range(5), compression=None, assets=False):
+        from stagegen.build.iostore_write import ChunkIn, write_container
+        chunks = [ChunkIn(bytes([i])*12, self.export(i, stages, broken), self.paths[i]) for i in indexes]
+        if assets:
+            for stage in stages:
+                for asset in ('Levels/'+stage+'.umap', 'Stagegen/'+stage+'/T_LoadingPhoto.uasset'):
+                    if broken != 'texture' or not asset.endswith('.uasset'):
+                        chunks.append(ChunkIn(bytes([len(chunks)])*12, b'asset', 'acr/Content/'+asset))
+        write_container(str(self.base/stem), 42, chunks, b'fixture', compression=compression)
+        return self.base/(stem+'.utoc')
+
+    def source(self, file, kind='launcher'):
+        return self.audit.provider(file, kind, launcher_compat._index(file))
+
+    def expect(self, code, call, *args):
+        with self.assertRaises(stage_doctor.Issue) as raised:
+            call(*args)
+        self.assertEqual(raised.exception.code, code)
+
+    def test_same_index_coverage_different_combined_menus(self):
+        owned = self.write('Local_1_P', self.levels, assets=True)
+        for count, expected, method in ((3, 'checked', None), (1, 'pending', 'gzip'), (3, 'checked', 'zlib')):
+            source = self.source(self.write('PRIVATE_9_P', self.levels[:count], compression=method))
+            audit = self.audit.Audit(self.game, [source], True)
+            audit.inspect([owned])
+            self.assertEqual(audit.state, expected)
+            self.assertEqual(audit.effective.status(self.levels[1]), 'absent' if count == 1 else 'linked')
+            self.assertNotIn('PRIVATE', str(audit.notes))
+
+    def test_standalone_vehicles_and_unrelated_basename_are_read_only(self):
+        self.game.paks = self.base/'acr/Content/Paks'
+        mods = self.game.paks/'~mods'
+        mods.mkdir(parents=True)
+        d = worker.Driver.__new__(worker.Driver)
+        d.mods, d.game, d.sm, d.launcher = mods, self.game, management, False
+        d.install = SimpleNamespace(RECEIPT=self.base/'receipt')
+        for stem in (mods/'Vehicle_P', mods/'Team/Vehicle_P', self.game.paks/'Outside_999_P'):
+            LauncherTests.write(stem, 'acr/Content/Vehicles/DT_Tracks.uasset')
+        before = {p:p.read_bytes() for p in self.game.paks.rglob('*') if p.is_file()}
+        report = stage_doctor.Report()
+        d.check_mods(report=report)
+        self.assertFalse(report.findings)
+        self.assertEqual(report.menu_state, 'checked')
+        self.assertEqual(before, {p:p.read_bytes() for p in self.game.paks.rglob('*') if p.is_file()})
+        d.check_mods()
+        LauncherTests.write(mods/'Team/Other_P', 'acr/Content/Other.uasset')
+        self.expect('LAUNCHER-CHANGED', d.check_mods)
+
+    def test_recheck_and_readback_compare_identities_instead_of_counts(self):
+        original = self.audit.Audit(self.game, [], False)
+        original.inspect([])
+        changed = self.audit.Audit(self.game, [], False)
+        changed.inspect([])
+        changed.effective.links = {(kind, 'Other', value) for kind, key, value in changed.effective.links}
+        driver = worker.Driver.__new__(worker.Driver)
+        driver.check_mods = Mock()
+        driver.menu = changed
+        driver.expected_menu = driver.original_menu = (original.local.links, original.effective.links)
+        self.expect('LAUNCHER-CHANGED', driver.recheck_menu)
+        self.expect('MENU-LOSS', driver.verify_menu)
+
+    def test_separate_location_winner_and_tie(self):
+        local = self.write('Local_1_P', self.levels, assets=True)
+        wales = self.source(self.write('Wales_9_P', [], indexes=[3]))
+        audit = self.audit.Audit(self.game, [wales], True)
+        audit.inspect([local])
+        self.assertEqual(audit.effective.status(self.levels[0]), 'Wales link broken')
+        self.expect('MENU-TIE', self.audit.resolve, [wales, self.source(self.write('Tie_9_P', []))])
+
+    def test_bad_links_or_missing_texture_cannot_be_approved(self):
+        audit = self.audit.Audit(self.game, [], False)
+        audit.inspect([])
+        for fault in ('variant', 'photo', 'wales', 'texture'):
+            with self.subTest(fault=fault):
+                file = self.write(fault+'_2_P', self.levels, broken=fault, assets=True)
+                self.expect('MENU-CONTENT' if fault == 'texture' else 'MENU-LINK',
+                            audit.validate, [file], self.levels[0], False)
+
+    def test_external_owner_and_unreadable_candidate(self):
+        file = self.write('Private_9_P', self.levels)
+        for kind, code in [('unknown','MENU-OWNER'), ('mod','MENU-EXTERNAL')]:
+            audit = self.audit.Audit(self.game, [self.source(file, kind)], False)
+            self.expect(code, audit.inspect, [])
+        audit = self.audit.Audit(self.game, [self.source(file)], True)
+        file.with_suffix('.ucas').write_bytes(b'bad')
+        self.expect('MENU-READ', audit.inspect, [])
+
+    def test_dynamic_output_must_win_every_contested_table(self):
+        creator = self.source(self.write('Independent_999_P', ['TestRoad'], 'short-header'), 'mod')
+        output = self.source(self.write('AcrLauncherTables_1000_P', ['TestRoad'], 'short-header'))
+        audit = self.audit.Audit(self.game, [creator, output], True)
+        audit.inspect([])
+        self.assertEqual(audit.state, 'checked')
+        self.assertFalse(audit.effective.broken_tracks())
+        self.assertIn('TestRoadFullForward', audit.effective.variants)
+        for missing in range(5):
+            partial = self.source(self.write('Partial_1000_P', ['TestRoad'], indexes=set(range(5))-{missing}))
+            self.expect('LAUNCHER-PRIORITY', self.audit.Audit(self.game, [creator, partial], True).inspect, [])
+        tie = self.source(self.write('Tie_999_P', ['TestRoad']))
+        self.expect('MENU-TIE', self.audit.Audit(self.game, [creator, tie], True).inspect, [])
+        low = self.source(self.write('Low_9_P', ['TestRoad']))
+        self.expect('LAUNCHER-PRIORITY', self.audit.Audit(self.game, [creator, low], True).inspect, [])
+
+    def test_missing_creator_contribution_and_retained_reference_loss(self):
+        original = self.source(self.write('Creator_2_P', ['Independent']), 'mod')
+        stale = self.source(self.write('Out_9_P', []))
+        audit = self.audit.Audit(self.game, [original, stale], True)
+        audit.inspect([])
+        self.assertEqual(audit.state, 'pending')
+        self.assertIn('missing from predicted menu', str(audit.notes))
+        audit = self.audit.Audit(self.game, [original], True)
+        audit.inspect([])
+        proposed = self.write('New_3_P', self.levels, assets=True)
+        self.expect('MENU-LOSS', audit.validate, [proposed], self.levels[0], False)
+
+    def test_complete_install_and_removal_with_stale_launcher_output(self):
+        owned = self.write('Local_1_P', self.levels, assets=True)
+        audit = self.audit.Audit(self.game, [], False)
+        audit.inspect([])
+        audit.validate([owned], self.levels[0], False)
+        self.assertEqual(audit.state, 'reviewed')
+        after = self.write('New_2_P', self.levels[1:], assets=True)
+        merged = self.source(self.write('Launch_9_P', self.levels))
+        audit = self.audit.Audit(self.game, [merged], True)
+        audit.inspect([owned])
+        audit.validate([after], self.levels[0], True)
+        self.assertEqual(audit.state, 'reviewed')
+        audit.inspect([after])
+        self.assertEqual(audit.state, 'pending')
 
 
 if __name__ == '__main__':

@@ -1,0 +1,66 @@
+// Windows-only development test. No game, Steam, worker process or clipboard access.
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+
+internal static class DoctorScreens {
+    static void Render(Form form, string file) {
+        form.ShowInTaskbar = false;
+        form.Opacity = 0;
+        form.Show();
+        form.Refresh();
+        using (var image = new Bitmap(form.Width, form.Height)) {
+            form.DrawToBitmap(image, new Rectangle(Point.Empty, image.Size));
+            image.Save(file+".png", ImageFormat.Png);
+        }
+    }
+
+    [STAThread]
+    static void Main(string[] args) {
+        Application.EnableVisualStyles();
+        foreach (string file in Directory.GetFiles(args[0], "*.fixture")) {
+            var data = File.ReadAllLines(file);
+            string name = Path.GetFileNameWithoutExtension(file);
+            string target = Path.Combine(args[1], name);
+            using (var form = new Setup()) {
+                if (name == "host")
+                    form.Fail(new InvalidDataException(@"C:\Users\PRIVATE\secret"));
+                else {
+                    if (name == "launcher-done") {
+                        var initial = File.ReadAllLines(Path.Combine(args[0], "launcher.fixture"));
+                        form.Receive(new StringReader(initial[2]), "OPEN").GetAwaiter().GetResult();
+                    }
+                    form.Receive(new StringReader(data[2]), data[0]).GetAwaiter().GetResult();
+                }
+                Render(form, target);
+                if (name == "conflicts" && !form.Controls.OfType<Label>().Any(label =>
+                        label.Text.Contains("FILES-OPEN") && label.Text.Contains("TABLES-PACKAGES-OPEN")
+                        && label.Text.Contains(Setup.ToolVersion())))
+                    throw new Exception("Screenshot would omit a conflict or the installer version");
+                var buttons = form.Controls.OfType<Button>().Where(b => b.Visible).ToList();
+                if (name == "launcher-done" && !form.Controls.OfType<Label>().Any(label =>
+                        label.Text.Contains("Waiting for ACR Launcher")))
+                    throw new Exception("Setup reported success before the external refresh");
+                if (name.StartsWith("launcher") && (!form.Controls.OfType<Label>().Any(label =>
+                        label.Text.Contains("ACR Launcher")) || buttons.Any(b => b.Text == "Open ACR")))
+                    throw new Exception("Launcher instructions missing or Steam shortcut still offered");
+                if (!buttons.Any(b => b.Text == "Stage Doctor") ||
+                    (name != "ready" && !name.StartsWith("launcher") && (!buttons.Any(b => b.Text == "Copy report") ||
+                     buttons.Any(b => b.Text != "Copy report" && b.Text != "Stage Doctor" && b.Text != "Close"))))
+                    throw new Exception("Missing diagnostics or unsafe action on "+name);
+                using (var dialog = form.ReportWindow()) {
+                    Render(dialog, target+"-report");
+                    string preview = dialog.Controls.OfType<TextBox>().Single().Text;
+                    if (!preview.Contains(Pins.Title) || preview.Contains("PRIVATE") ||
+                        !preview.Contains("Edition "+Pins.Version) ||
+                        !data[1].Split('|').All(item => preview.Contains(item)))
+                        throw new Exception("Report failed for "+name);
+                    File.WriteAllText(target+".txt", preview);
+                }
+            }
+        }
+    }
+}
