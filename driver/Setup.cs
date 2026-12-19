@@ -20,7 +20,7 @@ using System.Windows.Forms;
 #endif
 [assembly: AssemblyProduct("Contour Community Stages")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.13.7")]
+[assembly: AssemblyFileVersion("1.0.14."+Pins.Version)]
 
 internal sealed class Setup : Form {
     // Shared with the editor header and the stage cards in docs/stages.css.
@@ -30,6 +30,7 @@ internal sealed class Setup : Form {
     readonly Label heading = new Label(), message = new Label();
     readonly Button primary = new Button(), other = new Button(), close = new Button(), copy = new Button();
     readonly Button doctor = new Button();
+    readonly LinkLabel download = new LinkLabel();
     readonly LinkLabel showFiles = new LinkLabel();
     readonly TextBox detail = new TextBox();
     readonly ProgressBar progress = new ProgressBar();
@@ -207,6 +208,15 @@ internal sealed class Setup : Form {
         detail.Font = new Font("Segoe UI", 10);
         panel.Controls.Add(detail);
         SetText(showFiles, 25, 465, 560, 24, 9, false);
+        SetText(download, 25, 465, 600, 24, 10, true);
+        download.Visible = false;
+        download.LinkColor = green;
+        download.Text = "Find ACRLauncher Edition for "+Pins.Title+" ↗";
+        download.LinkClicked += delegate {
+            const string url = "https://generaljudas.github.io/contour-track-painter/#"+Pins.Slug;
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch (System.ComponentModel.Win32Exception) { detail.Text = "Open this page in your browser:\r\n"+url; }
+        };
         showFiles.LinkColor = green;
         showFiles.Text = "Show exact file changes";
         showFiles.LinkClicked += delegate {
@@ -360,6 +370,7 @@ internal sealed class Setup : Form {
         Idle();
         primary.Visible = other.Visible = false;
         showFiles.Visible = false;
+        download.Visible = phase == "OPEN" && code == "MENU-INPUT-READ" && count == 1;
         copy.Visible = true;
         heading.Text = count > 1 ? "Stage Doctor found "+count+" issues" : "Stage Doctor needs your attention";
         heading.ForeColor = Color.FromArgb(142, 57, 28);
@@ -467,11 +478,11 @@ internal sealed class Setup : Form {
             if (state == "exported" && phase == "EXPORT") {
                 location = (string)row["location"];
                 if (location != Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"),
-                       @"ContourDrivers\Exports\Contour-Panuco-Forward-Edition-7.zip"))
+                       @"ContourDrivers\Exports", Pins.ZipName))
                     throw new InvalidDataException("Unexpected export location.");
                 heading.Text = "Your ZIP is ready to import";
-                message.Text = "Close the game. Click Show ZIP, then drag the selected ZIP onto ACR Launcher. Choose Install, then Launch. Leave the ZIP packed.";
-                detail.Text = "Free Practice  →  Change Rally Stage  →  Contour Stages\r\n"+Pins.Title+" (Forward)\r\n\r\nManage this stage in ACR Launcher. You can delete the ZIP after installation.";
+                message.Text = "Choose Show ZIP. In ACR Launcher, select Install mods… and open the ZIP. Choose Install, then Launch. Leave the ZIP packed.";
+                detail.Text = "Free Practice  →  Change Rally Stage  →  Contour Stages\r\n"+Pins.Title+" (Forward)\r\n\r\nManage this stage in ACR Launcher. If the car revs but stays still, try Complete start with handbrake assist off.";
                 close.Text = "Done";
                 primary.Text = "Show ZIP";
             } else if (state == "ready") {
@@ -556,7 +567,7 @@ internal sealed class Setup : Form {
                 message.Text = canLaunch ? "Open ACR through Steam, then choose\r\nFree Practice  →  Change Rally Stage  →  Contour Stages\r\n"+Pins.Title+" (Forward)" :
                     "Other stages have been preserved. You can close this window.";
                 detail.Text = canLaunch ? "Keep custom stages offline. Avoid official events and leaderboards.\r\n\r\n"+
-                    "To remove this stage, reopen this download or search for the stage in Windows Settings → Apps → Installed apps." :
+                    "If the car revs but stays still, try Complete start with handbrake assist off. Reopen Setup to remove this stage." :
                     "You can reopen this download to check the installed version.";
                 primary.Visible = canLaunch;
                 primary.Text = "Open ACR";

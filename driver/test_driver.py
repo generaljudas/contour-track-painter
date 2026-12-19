@@ -32,7 +32,8 @@ class LauncherZipTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name).resolve()
-        self.zip = self.folder/launcher_zip.NAME
+        self.group, self.name = launcher_zip.identity(dict(slug='panuco-forward', version=7))
+        self.zip = self.folder/self.name
         self.expected = {}
         for role in ('world', 'paint', 'menu'):
             for ext in ('.pak', '.utoc', '.ucas'):
@@ -41,34 +42,53 @@ class LauncherZipTests(unittest.TestCase):
                 (self.folder/name).write_bytes(data)
                 self.expected[name] = len(data), recipe.digest(data)
 
+    def test_distinct_exports_for_approved_editions_only(self):
+        groups, names = set(), set()
+        for slug, edition in source_recipe.EDITIONS.items():
+            row = source_recipe.reference(slug)
+            group, name = launcher_zip.identity(row)
+            groups.add(group)
+            names.add(name)
+            self.assertEqual(name, f'Contour-{slug.title()}-Edition-{edition}.zip')
+            self.assertEqual(group, 'Contour '+slug.title().replace('-', ' '))
+            self.assertEqual(len(launcher_zip.expected_files(row)), 9)
+            with self.assertRaises(stage_doctor.Issue):
+                launcher_zip.identity(row | dict(version=edition+1))
+            path = self.folder/name
+            launcher_zip.write_zip(self.folder, path, self.expected, group)
+            with self.assertRaises(stage_doctor.Issue):
+                launcher_zip.verify_zip(path, self.expected, 'Another Stage')
+        self.assertEqual(len(groups), 3)
+        self.assertEqual(len(names), 3)
+
     def test_only_one_launcher_item_no_private_metadata(self):
         (self.folder/'private.json').write_bytes(b'secret')
-        launcher_zip.write_zip(self.folder, self.zip, self.expected)
+        launcher_zip.write_zip(self.folder, self.zip, self.expected, self.group)
         with ZipFile(self.zip) as archive:
-            self.assertEqual(archive.namelist(), [launcher_zip.GROUP+'/'+n for n in sorted(self.expected)])
+            self.assertEqual(archive.namelist(), [self.group+'/'+n for n in sorted(self.expected)])
         with ZipFile(self.zip, 'a') as archive:
             archive.writestr('unexpected.pak', b'')
         with self.assertRaises(stage_doctor.Issue):
-            launcher_zip.verify_zip(self.zip, self.expected)
+            launcher_zip.verify_zip(self.zip, self.expected, self.group)
 
     def test_edited_file_never_published(self):
         (self.folder/'menu.ucas').write_bytes(b'changed!!')
         with self.assertRaises(stage_doctor.Issue):
-            launcher_zip.write_zip(self.folder, self.zip, self.expected)
+            launcher_zip.write_zip(self.folder, self.zip, self.expected, self.group)
         self.assertFalse(self.zip.exists())
 
     def test_existing_file_is_never_replaced(self):
         self.zip.write_bytes(b'preserve')
         with self.assertRaises(stage_doctor.Issue):
-            launcher_zip.write_zip(self.folder, self.zip, self.expected)
+            launcher_zip.write_zip(self.folder, self.zip, self.expected, self.group)
         self.assertEqual(self.zip.read_bytes(), b'preserve')
 
     def test_zip_reuse_never_starts_an_install_or_reads_mod_tables(self):
         import os
         target = self.folder/'ContourDrivers/Exports'
         target.mkdir(parents=True)
-        dest = target/launcher_zip.NAME
-        launcher_zip.write_zip(self.folder, dest, self.expected)
+        dest = target/self.name
+        launcher_zip.write_zip(self.folder, dest, self.expected, self.group)
         row = dict(slug='panuco-forward', version=7)
         with (patch.dict(os.environ, LOCALAPPDATA=str(self.folder)),
               patch.object(launcher_zip, 'game_root', return_value=self.folder/'game'),

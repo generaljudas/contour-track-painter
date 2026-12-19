@@ -1,18 +1,20 @@
 # ACR community stages · Windows public beta
 
-**[Download Pánuco – Copala Forward](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.15)
+**[Download El Habal, Pánuco and Castle Creek](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.19)
 
-### Pánuco ACRLauncher Edition
+### ACRLauncher Edition
 
-Use this separate Windows download for a first install with [VictorLab75’s ACR Launcher](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/docs/README.md#install-mods). If you already installed Pánuco with the editor or standard Setup, keep managing it there. Installing both can create a duplicate.
+Use this separate Windows download for a first install with [VictorLab75’s ACR Launcher](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/docs/README.md#install-mods). If you already installed this stage with the editor or standard Setup, keep managing it there. Installing both can create a duplicate.
 
 1. Close ACR. Run the ACRLauncher Edition EXE and choose **Create launcher ZIP**. Allow several minutes.
-2. Choose **Show ZIP**. Drag the selected ZIP onto ACR Launcher without extracting it. Confirm the single **Contour Panuco Forward** mod and choose **Install**.
-3. Choose **Launch**. Find **Contour Stages → Pánuco – Copala → Forward** in offline Free Practice. Manage or remove this copy in ACR Launcher.
+2. Choose **Show ZIP**. In ACR Launcher, choose **Install mods…** and open the ZIP without extracting it. Confirm the single matching Contour mod and choose **Install**.
+3. Choose **Launch**. Find **Contour Stages → your stage → Forward** in offline Free Practice. Manage or remove this copy in ACR Launcher.
 
 The ZIP contains local game data. Keep it on this PC. You can delete it after importing. Reopen the EXE to find or rebuild it. A valid ZIP can be reused. If the EXE stops, use **Copy report**. Once imported, use the launcher’s merge report for missing stages.
 
-For a maintainer build pass `--launcher-zip` to `driver/package_trial.py` with only the approved Pánuco Edition 7 source. Test the resulting private ZIP with ModInstaller.Plan, Install and TableMerge.Run against an isolated game. Compare all previous menu links, one new Forward route and photo, the nine file hashes and unrelated files before publishing the EXE. Keep the ZIP out of the release.
+For a maintainer build pass `--launcher-zip` to `driver/package_trial.py` with the approved sources for El Habal and Pánuco (Edition 7) and Castle Creek (Edition 8), using a separate output directory. Test the resulting private ZIP with ModInstaller.Plan, Install and TableMerge.Run against an isolated game. Compare all previous menu links, one new Forward route and photo, the nine file hashes and unrelated files before publishing the EXE. Keep the ZIP out of the release.
+
+If the car revs but stays still at the start, try **Complete start** with handbrake assist off. This helped during a keyboard test on Pánuco. ACR’s Quick start setting is separate from the optional Quick Drive app. Use the same tool for installation, updates and removal. Quick Drive can start a session for a recognized stage. It cannot repair an installation.
 
 ### Standard Setup
 

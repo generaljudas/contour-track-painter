@@ -51,6 +51,9 @@ internal static class DoctorScreens {
                         label.Text.Contains("FILES-OPEN") && label.Text.Contains("TABLES-PACKAGES-OPEN")
                         && label.Text.Contains(Setup.ToolVersion())))
                     throw new Exception("Screenshot would omit a conflict or the installer version");
+                if (form.Controls.OfType<LinkLabel>().Any(link => link.Visible &&
+                        link.Text.Contains("ACRLauncher Edition") && link.Text.Contains(Pins.Title)) != (name == "menu-input"))
+                    throw new Exception("Wrong stage handoff on "+name);
                 var buttons = form.Controls.OfType<Button>().Where(b => b.Visible).ToList();
                 if (name == "launcher-done" && !form.Controls.OfType<Label>().Any(label =>
                         label.Text.Contains("Waiting for ACR Launcher")))
