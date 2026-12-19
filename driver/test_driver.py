@@ -839,6 +839,10 @@ class MenuAuditTests(unittest.TestCase):
             return b'\x00\x05'+fname(field)+fname(key)
         rows = []
         for stage in ['TestStock']+stages:
+            if number == 0 and broken == 'level-boundary' and stage != 'TestStock':
+                # Row index 257 looks like a 0x0101 fragment just after the
+                # previous world's object FName and empty subpath.
+                names.extend('Pad'+str(i) for i in range(len(names), 257))
             key = fname(stage)
             variant = stage+'FullForward'
             fault = broken if stage == self.levels[0] else ''
@@ -888,6 +892,16 @@ class MenuAuditTests(unittest.TestCase):
         with self.assertRaises(stage_doctor.Issue) as raised:
             call(*args)
         self.assertEqual(raised.exception.code, code)
+
+    def test_level_object_is_not_a_second_row_key(self):
+        raw = self.export(0, ['Hill'], 'level-boundary')
+        table = self.audit.decode(raw, self.paths[0])
+        self.assertEqual([(key, len(row)) for key, row in table.rows], [('TestStock', 30), ('Hill', 30)])
+        self.assertEqual(self.audit.name_at(table, table.rows[1][1], 10), '/Game/Levels/Hill')
+        for offset in (4, 8, 10, 14, 18, 22, 26):
+            corrupt = bytearray(raw)
+            corrupt[-30+offset] ^= 0x80
+            self.expect('MENU-READ', self.audit.decode, bytes(corrupt), self.paths[0])
 
     def test_same_index_coverage_different_combined_menus(self):
         owned = self.write('Local_1_P', self.levels, assets=True)
