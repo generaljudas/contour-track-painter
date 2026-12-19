@@ -2,6 +2,16 @@
 
 People who paint can try a change inside Contour, compare it with the original, then propose that exact version. Drivers can point to the place where they noticed something in ACR without installing the editor. Both paths leave the final decision with a maintainer.
 
+## Studio for Contour users
+
+Studio adds interactive analysis panels inside Workshop. Build this optional preview on Node 24 with `npm ci --ignore-scripts`, `npm run build` and `npm test` in `community/studio`. Build the desktop host into a fresh output directory with `build/BuildHost.ps1` and its `-WorkshopStudio` switch. Regular packages omit the generated engine. Its MIT notices are under Engine credits.
+
+Open a survey, then choose **Project → Community workshop → Studio**. Try the split planner, add a rain slider, move it and select a split to inspect the road. Times are illustrative estimates. **Remix the code** lets you paste a panel or change its calculation and run it locally. Restore returns to a working version. Keep a remix for this session before switching panels.
+
+The [examples](../app/ui/studio_examples.js) are JavaScript function bodies. A disposable browser worker starts a fresh QuickJS WebAssembly context with up to 512 rounded road measurements, timed length and slider values. It exposes no editor callbacks. It limits the guest heap to 8 MiB, stack to 256 KiB and execution to about 150 ms, with a three-second worker timeout. The renderer checks the [display contract](../app/ui/studio_contract.js) again and uses plain text. A panel cannot modify the draft. Treat guest programs as untrusted. Independent security review is still needed before broad use.
+
+Set **WORKSHOP_STUDIO** to **panels** on a pilot host with the dependencies installed to allow the optional online actions. **Remix with AI** sends up to 240 characters and the current panel source (up to 5,200 ASCII characters) for a new program. It uses the same invitation and allowance as Editor, with up to 1,800 output tokens. No survey is sent. **Submit draft PR** makes the full source public after confirmation. The host checks it on a synthetic road at initial and extreme slider values in a time-limited child process with an empty environment and restricted file reads. The publisher can append only to [gallery.json](studio/gallery.json) when the file on main matches. Review the complete code. A merged entry only appears after rebuilding Studio.
+
 ## Try the app helper
 
 Open a track in this branch and choose **Project → Community workshop…**. In **Try an app change**, choose a button or enter “larger tools and finer zoom”. Scroll in Plan, compare with **See original**, and return to the preview. Close the panel to keep working. **Reset** or restarting restores the editor defaults. No draft save is involved.

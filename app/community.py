@@ -8,7 +8,8 @@ from urllib.parse import urlsplit
 def request(body):
     action = body.get('action')
     fields = {'status': set(), 'idea': {'text'}, 'submit': {'settings'}, 'pins': set(),
-              'invent': {'text'}, 'propose': {'tool'}}
+              'invent': {'text'}, 'propose': {'tool'},
+              'code': {'text', 'source'}, 'submitPanel': {'source'}}
     if action not in fields or set(body) != fields[action] | {'action'}:
         raise ValueError('Unsupported workshop action.')
     origin = os.environ.get('CONTOUR_WORKSHOP_URL')
@@ -30,7 +31,7 @@ def request(body):
     conn = transport(url.hostname, url.port, timeout=32)
     try:
         data = json.dumps(body).encode()
-        if len(data) > 4096:
+        if len(data) > (14000 if action in ('code', 'submitPanel') else 4096):
             raise ValueError('Workshop request too long.')
         conn.request('POST', '/api/community', data, {
             'Authorization': 'Bearer ' + invite, 'Content-Type': 'application/json'})

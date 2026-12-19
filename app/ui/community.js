@@ -1,6 +1,7 @@
 import {defaults} from './community_defaults.js';
 import {describe,localIdea,settings,readPin} from './community_model.js';
 import {roadLab} from './road_lab.js';
+import {studio} from './studio.js';
 
 export function workshop({request,visit,clearPin,editor}){
  const $=id=>document.getElementById(id);
@@ -13,7 +14,9 @@ export function workshop({request,visit,clearPin,editor}){
    <button id="wsClose" aria-label="Close workshop">×</button></div>
   <div class="ws-tabs"><button id="wsInvent" aria-pressed="false">Invent</button>
    <button id="wsEditor" aria-pressed="true">Editor</button>
-   <button id="wsStage" aria-pressed="false">Stage pins</button></div>
+   <button id="wsStage" aria-pressed="false">Stage pins</button>
+   <button id="wsStudio" aria-pressed="false" hidden>Studio</button></div>
+  <div id="wsDev" hidden></div>
   <div id="wsLab" hidden></div>
   <div id="wsApp">
    <form id="wsIdea">
@@ -53,6 +56,8 @@ export function workshop({request,visit,clearPin,editor}){
  `;
  document.body.append(root);
  const lab=roadLab($('wsLab'),editor,request);
+ const dev=studio($('wsDev'),editor,request);
+ let loadingStudio;
  const open=document.createElement('button');
  open.textContent='Community workshop…';
  $('menu').append(open);
@@ -81,25 +86,29 @@ export function workshop({request,visit,clearPin,editor}){
   e.stopPropagation();
   if(e.key==='Escape') $('wsClose').click();
  };
- function tab(pin,invent=false){
-  lab.leave();
-  root.classList.toggle('ws-lab',invent);
+ function tab(pin,invent=false,code=false){
+  lab.leave();dev.leave();
+  root.classList.toggle('ws-lab',invent||code);
+  $('wsDev').hidden=!code;
+  $('wsStudio').setAttribute('aria-pressed',code);
   $('wsLab').hidden=!invent;
   $('wsInvent').setAttribute('aria-pressed',invent);
   root.classList.toggle('ws-stage',pin);
   clearPin();
   $('wsPins').hidden=!pin;
-  $('wsApp').hidden=pin||invent;
-  $('wsEditor').setAttribute('aria-pressed',!pin&&!invent);
+  $('wsApp').hidden=pin||invent||code;
+  $('wsEditor').setAttribute('aria-pressed',!pin&&!invent&&!code);
   $('wsStage').setAttribute('aria-pressed',pin);
   status('');
   if(invent)lab.enter();
+  if(code)dev.enter();
  }
+ $('wsStudio').onclick=()=>tab(false,false,true);
  $('wsInvent').onclick=()=>tab(false,true);
  $('wsStage').onclick=()=>tab(true);
  $('wsEditor').onclick=()=>tab(false);
  $('wsClose').onclick=()=>{
-  lab.leave();
+  lab.leave();dev.leave();
   clearPin();
   if(compare){compare=false;render()}
   root.hidden=true;
@@ -107,6 +116,10 @@ export function workshop({request,visit,clearPin,editor}){
  };
  open.onclick=()=>{
   root.hidden=false;
+  loadingStudio??=import('./studio_engine.js').then(({default:engine})=>{
+   dev.init(engine);$('wsStudio').hidden=false;
+  }).catch(()=>{}); // Optional build. Regular desktop works without the engine.
+  if(!$('wsDev').hidden){dev.enter();$('csGallery').focus();return}
   if(!$('wsLab').hidden){lab.enter();$('labIdea').focus();return}
   ($('wsPins').hidden?$('wsPrompt'):$('wsCode')).focus();
  };
@@ -169,6 +182,7 @@ export function workshop({request,visit,clearPin,editor}){
  render();
  request('status',{}).then(config=>{
   lab.connect(config);
+  dev.connect(config);
   $('wsOnline').hidden=!(config.ai||config.submit);
   $('wsAI').hidden=!config.ai;
   $('wsSubmit').hidden=!config.submit;
@@ -178,5 +192,8 @@ export function workshop({request,visit,clearPin,editor}){
    config.submit?'A public PR shares settings only.':''
   ].join(' ');
  }).catch(()=>{}); // Missing service leaves the local tools available.
- return lab;
+ return {
+  reset(){lab.reset();dev.reset()},
+  pick(view,xy){return $('wsDev').hidden?lab.pick(view,xy):dev.pick(view,xy)}
+ };
 }

@@ -73,3 +73,32 @@ body:has(#workshop.ws-lab:not([hidden])) .viewport:not(.live) .tools{left:124px;
 #workshop #wsLab .lab-actions button{padding-inline:7px}
 #workshop #labShare{font:12px var(--mono);margin-bottom:8px}
 #labMetrics{margin-top:8px;color:#cce5c9;font:12px/1.4 "Segoe UI",sans-serif}
+#workshop:has(#wsDev:not([hidden])){width:min(354px,40vw)}
+#workshop .ws-tabs{flex-wrap:wrap}
+#wsDev select,#csSource{border:1px solid #afbfac;border-radius:6px;background:white;color:#1d4033;padding:7px;min-width:0}
+#wsDev select{flex:1;font:600 14px "Segoe UI",sans-serif}
+#wsDev .cs-card{padding:14px;border-radius:10px;background:#183d31;color:#fffdf5;overflow-wrap:anywhere}
+#wsDev .cs-card small{color:#a8cdb3}
+#wsDev h3{font-size:20px;margin:1px 0 6px}
+#csPlot{display:block;width:100%;margin-bottom:9px}
+#csStats{display:flex;gap:8px;font-size:12px;color:#d2e1d7}
+#csStats div{flex:1;min-width:0}
+#csStats strong{display:block;font:600 15px var(--mono);color:#ffda8a}
+#workshop #csSummary{margin-bottom:0;color:#e1eae1}
+#workshop #csSliders label{display:flex;align-items:center;gap:6px;margin:10px 0;font-size:13px;overflow-wrap:anywhere}
+#workshop #csSliders input{padding:0;accent-color:#246848;min-width:50px}
+#csSliders output{font:13px var(--mono);min-width:28px;text-align:right}
+#csMarkers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#workshop #csMarkers button{padding:7px 2px;white-space:normal;overflow-wrap:anywhere;font:12px var(--mono)}
+#csPrompt{margin-top:12px}
+#csIdea,#csSource{width:100%;display:block;margin:6px 0}
+#csSource{resize:vertical;font:12px/1.5 var(--mono)}
+#wsDev summary{font-size:13px;cursor:pointer;margin:10px 0}
+#csCredits{white-space:pre-wrap;font-size:12px}
+#csStatus:not(:empty){padding:8px;border-radius:6px;background:#e4ebd6;font-size:13px;overflow-wrap:anywhere}
+#workshop #wsDev :is(#csSubmit,#csGenerate){background:#ffc54a;color:#153425;font-weight:600}
+#workshop #csRun{background:#214a38;color:white}
+#workshop #csRain{margin-top:9px;width:100%;background:#e1efd9;color:#1d4835;border-color:#acc8a6;font-weight:600}
+#workshop #csFit{flex:0 0 auto}
+#workshop:has(#wsDev:not([hidden])) .ws-tabs{margin-bottom:8px}
+#wsDev #csGallery{width:0}

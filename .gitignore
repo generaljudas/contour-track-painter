@@ -1,4 +1,5 @@
 .local/
+community/studio/node_modules/
 Workspace/
 .work/
 .venv/

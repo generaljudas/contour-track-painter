@@ -4,14 +4,16 @@ import {createHash} from 'node:crypto';
 import {mkdirSync} from 'node:fs';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {discord} from './discord.mjs';
-import {invent,propose,publish,suggest} from './providers.mjs';
+import {generatePanel,invent,propose,publish,publishPanel,suggest} from './providers.mjs';
+import {checkSource} from '../app/ui/studio_contract.js';
 import {checkTool} from '../app/ui/road_rules.js';
 import {communityTools} from '../app/ui/road_tools.js';
 import {describe,settings} from '../app/ui/community_model.js';
 
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const day=86400000;
-export function pilot(config,db,providers={publish,suggest,invent,propose}){
+export function pilot(config,db,providers={publish,suggest,invent,propose,generatePanel,publishPanel}){
+ const studio=config.WORKSHOP_STUDIO==='panels';
  const invites=new Set((config.WORKSHOP_INVITES||'').split(',').filter(Boolean));
  if([...invites].some(s=>!/^([a-f0-9]{64})$/.test(s)))throw Error('Use SHA-256 invitation digests.');
  const budget=Number(config.WORKSHOP_BUDGET_CENTS||0);
@@ -49,7 +51,7 @@ export function pilot(config,db,providers={publish,suggest,invent,propose}){
    const chunks=[];
    for await(const chunk of req){
     size+=chunk.length;
-    if(size>(isDiscord?65536:4096))return reject(413,'Too large.');
+    if(size>(isDiscord?65536:studio?14000:4096))return reject(413,'Too large.');
     chunks.push(chunk);
    }
    const raw=Buffer.concat(chunks);
@@ -58,20 +60,31 @@ export function pilot(config,db,providers={publish,suggest,invent,propose}){
     return result?reply(200,result):reject(401,'Invalid interaction.');
    }
    const data=JSON.parse(raw.toString());
-   if(data.action==='status')return reply(200,{ai,submit,pins:!!hook});
+   if(data.action==='status')return reply(200,{ai,submit,pins:!!hook,...(studio?{studio}:{})});
    if(data.action==='pins'&&hook){
     const pins=db.prepare('SELECT code FROM pins WHERE accepted>? ORDER BY accepted DESC LIMIT 30').all(Date.now()-30*day);
     return reply(200,{pins:pins.map(row=>row.code)});
    }
-   if((data.action==='idea'||data.action==='invent') && ai){
+   if((data.action==='idea'||data.action==='invent'||(studio&&data.action==='code')) && ai){
     if(typeof data.text!=='string'||!data.text.trim()||data.text.length>240)return reject(400,'Describe the UI in 240 characters or less.');
+    if(data.action==='code')checkSource(data.source);
     if(!reserve(member,'idea',null))return reject(429,'Pilot budget or daily limit reached.');
+    if(data.action==='code'){
+     try{return reply(200,{source:checkSource(await providers.generatePanel(data.text,data.source,config.OPENAI_API_KEY))})}
+     catch{return reject(422,'No panel returned. Try a smaller change.')}
+    }
     if(data.action==='invent'){
      try{return reply(200,{tool:checkTool(await providers.invent(data.text,config.OPENAI_API_KEY))})}
      catch{return reject(422,'No usable rule. Describe the road feature you want to find.')}
     }
     try{return reply(200,{patch:await providers.suggest(data.text,config.OPENAI_API_KEY)})}
     catch{return reject(422,'No supported AI preview. Try the local controls.')}
+   }
+   if(data.action==='submitPanel' && studio && submit){
+    const source=checkSource(data.source);
+    if(!reserve(member,'submit',hash('panel:'+source)))return reject(429,'Duplicate panel or daily PR limit reached.');
+    try{return reply(200,{number:await providers.publishPanel(source,config.WORKSHOP_GITHUB_TOKEN)})}
+    catch{return reject(422,'Check the panel on other roads, the gallery version and GitHub before retrying.')}
    }
    if(data.action==='propose' && submit){
     const tool=checkTool(data.tool);
