@@ -36,7 +36,7 @@ Setup checks each of the five cooked assets by full path and stock chunk ID. The
 
 Setup 1.0.8.7 also recognizes the dedicated Contour Stages category. The report distinguishes a current Wales listing from an updated category and waits for ACR Launcher if the combined menu still shows the previous listing. Duplicate or missing location membership is a broken link, even if the track and its Forward variant are present.
 
-- `MENU-READ` means the table could not be decoded. Reproduce the named table with the same build. Raw, gzip and zlib tables are supported. Other compression and unknown layouts stop review.
+- `MENU-READ` means the table could not be decoded. Reproduce the named table with the same build. Raw, gzip and zlib tables are supported. Pánuco Setup 1.0.12.7 also reads supported Oodle blocks using the bundled decoder. Unsupported compression, oversized blocks and unknown layouts stop review.
 - `MENU-INPUT-READ` means the combined menu was readable and a source table failed verification. The report gives the table, source number, patch priority and a reason without exposing the filename. Keep the mods in place. Use the reported reason to reproduce the failure before asking the driver to retry.
 - `MENU-TIE` means two providers share first place. Leave both in place and compare their outputs in an isolated fixture.
 - `MENU-OWNER` means the launcher output name is unfamiliar. Do not request a forced merge or cleanup. Establish which manager owns the output before suggesting a refresh.

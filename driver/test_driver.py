@@ -2,6 +2,8 @@
 import base64
 import io
 import json
+import subprocess
+import zlib
 from zipfile import ZipFile, ZIP_DEFLATED
 from pathlib import Path
 import sys
@@ -1018,6 +1020,34 @@ class MenuAuditTests(unittest.TestCase):
         self.assertFalse(audit.effective.broken_tracks())
         self.assertIn('Unreadable table — levels · input 1/1, mod, patch 9 · truncated payload', audit.notes)
         self.assertNotIn('Private', str(audit.notes))
+
+    def test_oodle_source_table_uses_the_bounded_portable_decoder(self):
+        file = self.write('Private_P', ['TestRoad'], indexes=[0], compression='zlib')
+        index = file.read_bytes()
+        # Keep the fixture payload synthetic. Substitute the decoder but
+        # exercise the actual IoStore compression dispatch and menu audit.
+        self.assertEqual(index.count(b'Zlib'.ljust(32, b'\0')), 1)
+        file.write_bytes(index.replace(b'Zlib'.ljust(32, b'\0'), b'Oodle'.ljust(32, b'\0')))
+        creator = self.source(file, 'mod')
+        output = self.source(self.write('AcrLauncherTables_101_P', ['TestRoad']))
+        audit = self.audit.Audit(self.game, [creator, output], True)
+        raw = self.export(0, ['TestRoad'], '')
+
+        with patch('application.portable_decoder', return_value=raw) as decoder:
+            audit.inspect([])
+        decoder.assert_called_once_with(zlib.compress(raw), len(raw), timeout=self.audit.OODLE_TIMEOUT)
+        self.assertEqual(audit.state, 'checked')
+        self.assertIn('0 missing from predicted menu', str(audit.notes))
+
+        for error, reason in (
+            (ValueError('decoder detail'), 'Oodle block could not be decoded'),
+            (subprocess.TimeoutExpired('local path', 10), 'Oodle decoder timed out'),
+        ):
+            audit = self.audit.Audit(self.game, [creator, output], True)
+            with patch('application.portable_decoder', side_effect=error):
+                self.expect('MENU-INPUT-READ', audit.inspect, [])
+            self.assertIn(reason, str(audit.notes))
+            self.assertNotIn('local path', str(audit.notes))
 
     def test_dynamic_output_must_win_every_contested_table(self):
         creator = self.source(self.write('Independent_999_P', ['TestRoad'], 'short-header'), 'mod')

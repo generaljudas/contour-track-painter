@@ -31,10 +31,10 @@ def configure():
     return data
 
 
-def portable_decoder(raw, size):
+def portable_decoder(raw, size, *, timeout=None):
     frame = struct.pack('<IIB', len(raw), size, 1) + raw
     command = [str(APP/'runtime/node/node.exe'), str(APP/'engine/tools/blocks.mjs')]
-    result = subprocess.run(command, input=frame, capture_output=True, check=True,
+    result = subprocess.run(command, input=frame, capture_output=True, check=True, timeout=timeout,
                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout
     if len(result) != size:
         raise ValueError('The packaged decoder returned the wrong size.')

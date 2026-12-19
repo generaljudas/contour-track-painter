@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 import struct
+import subprocess
 import zlib
 
 import recipe
@@ -16,6 +17,9 @@ LABELS = ('levels', 'tracks', 'variants', 'locations', 'photos')
 CANONICAL = {path.casefold(): path for path in PATHS}
 LEVELS = {slug: 'ContourLidar'+stage[6:] for slug, (stage, _, _) in recipe.STAGES.items()}
 COMMUNITY_LOCATION = 'ContourCommunityStages'
+# The bundled WebAssembly decoder accepts at most 256 KiB per block.
+OODLE_BLOCK_LIMIT = 256 * 1024
+OODLE_TIMEOUT = 10
 
 
 class TableReadError(Issue):
@@ -141,9 +145,18 @@ def read_table(game, archive, path):
             stream.seek(block.offset)
             data = stream.read(block.csize)
             require_read(len(data) == block.csize, 'truncated payload')
-            if method != 'none':
-                require_read(method in ('gzip', 'zlib'),
-                             'Oodle compression' if method == 'oodle' else 'unknown compression')
+            if method == 'oodle':
+                from application import portable_decoder
+                require_read(block.csize <= OODLE_BLOCK_LIMIT and block.usize <= OODLE_BLOCK_LIMIT,
+                             'Oodle block exceeds decoder limit')
+                try:
+                    data = portable_decoder(data, block.usize, timeout=OODLE_TIMEOUT)
+                except subprocess.TimeoutExpired as error:
+                    raise TableReadError('Oodle decoder timed out') from error
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    raise TableReadError('Oodle block could not be decoded') from error
+            elif method != 'none':
+                require_read(method in ('gzip', 'zlib'), 'unknown compression')
                 decoder = zlib.decompressobj(31 if method == 'gzip' else 15)
                 data = decoder.decompress(data, block.usize+1)
                 check(decoder.eof and not decoder.unused_data, 'MENU-READ')
