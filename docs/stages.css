@@ -33,6 +33,7 @@ h1 { font-size: clamp(2.35rem, 4vw, 3.55rem); letter-spacing: -.05em; margin: 5p
 .platform { position: absolute; right: 0; top: 0; color: var(--muted); gap: 10px; letter-spacing: .035em }
 .platform i { width: 4px; height: 4px; border-radius: 50%; background: #688e79 }
 .cards, ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px }
+.cards.single-stage { grid-template-columns: minmax(0, 620px) }
 article { display: flex; flex-direction: column; border-radius: 15px; background: white; box-shadow: 0 4px 16px #10281a0b, 0 0 0 1px #123c311a }
 figure { position: relative }
 .photo { width: 100%; height: auto; display: block; aspect-ratio: 16/9; object-fit: cover; border-radius: 15px 15px 0 0 }

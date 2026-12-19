@@ -1,12 +1,10 @@
 # Contour Track Painter
 
-**Just want to drive? [Choose a stage and download its Windows installer](https://generaljudas.github.io/contour-track-painter/)**
+**Just want to drive? [Download Pánuco – Copala Forward for Windows](https://generaljudas.github.io/contour-track-painter/)**
 
-**Find your stage in offline Free Practice → Change Rally Stage → Contour Stages.** If you already drive it under Wales, open the new download and choose **Update stage**. Repeat for each stage you want to move. No need to uninstall first.
+**Find your stage in offline Free Practice → Change Rally Stage → Contour Stages.** If you already drive it under Wales, open the new download and choose **Update stage**. No need to uninstall first.
 
-Download [El Habal – La Noria](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.12/Contour-El-Habal-Setup.exe), [Pánuco – Copala Forward](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.12/Contour-Panuco-Forward-Setup.exe) or [Castle Creek, Arizona](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.12/Contour-Castle-Creek-Setup.exe).
-
-Castle Creek Edition 8 extends the timed run to 6.70 km and gives you 350 m to slow down for the marshal. Download Castle Creek and choose **Update stage** for the longer finish and refreshed desert foliage. El Habal and Pánuco stay at Edition 7.
+Download [Pánuco – Copala Forward](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.13/Contour-Panuco-Forward-Setup.exe). El Habal and Castle Creek downloads are paused while we test installer compatibility.
 
 The installers support Steam build **26756580**. Close ACR and ACR Launcher, then run one installer at a time. These unsigned community betas include Stage Doctor. No editor or GitHub account required. [Install, repair and uninstall](https://generaljudas.github.io/contour-track-painter/#install)
 
