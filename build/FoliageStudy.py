@@ -89,7 +89,7 @@ def study(starter, measurements):
     installed, radii = measured_inputs(json.loads(raw), names, SUPPORTED_BUILD, fill.PROFILE_SHA256)
     route = project.track(imported_track.create_starter(starter)['stage'])
     ready = time.perf_counter()
-    result = fill.generate_for_catalog(route, lambda: installed, radii.__getitem__)
+    result = fill.generate_for_catalog(route, lambda: installed, radii.__getitem__, sections=False)
     generated = time.perf_counter()
     signatures_by_precision = signatures(result['placements'])
     return dict(starter=starter, road=route.hash, build=SUPPORTED_BUILD,

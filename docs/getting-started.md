@@ -136,6 +136,8 @@ Under **Loading photo**, click **Choose photo…** and select a PNG, JPEG or Web
 
 Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour paints foliage across the survey and softens changes in vegetation between sections. It keeps your background and road width. Longer tracks and wider surveys can take more time to generate and build.
 
+The default leaves less loose debris and grass near the driver and fills distant gaps with groups of grass and scrub. Each side varies independently along the road. Choose **Greece Style Fill (Classic)** for the earlier layout. Existing paintings stay as saved until you apply a fill. **Desert Dunes Fill** controls the background separately.
+
 Review the result in **Plan** or **Driver** view. **Undo** restores the previous foliage. Save the draft and use **Build & Install** when you're ready to drive. If you run the button again, Contour asks before replacing the earlier generated placements and keeps your hand-painted additions. To try it on an already dense route, start from a fresh copy of the starter or open a matching empty shared track.
 
 ## Track painted assets with Layers

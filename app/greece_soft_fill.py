@@ -326,7 +326,7 @@ def _soften(placements, road, tree_radii, progress):
                 mean_absolute_station_shift_m=total_shift/max(1, moved), sigma_m=SOFTEN_SIGMA_M)
 
 
-def generate(track, progress=lambda _: None):
+def generate(track, progress=lambda _: None, *, sections=True):
     """Produce an unsaved painting preview from the current surveyed road."""
     from assets import mesh
     from project import catalog
@@ -334,10 +334,10 @@ def generate(track, progress=lambda _: None):
     def tree_radius(asset):
         return float(np.max(np.linalg.norm(mesh(asset)[3][:, :2], axis=1))/100.)
 
-    return generate_for_catalog(track, catalog, tree_radius, progress)
+    return generate_for_catalog(track, catalog, tree_radius, progress, sections=sections)
 
 
-def generate_for_catalog(track, catalog, tree_radius, progress=lambda _: None):
+def generate_for_catalog(track, catalog, tree_radius, progress=lambda _: None, *, sections=True):
     """Run the same seeded fill with either live or previously measured inputs."""
     from imported_track import is_imported, validate_survey_scale
 
@@ -368,6 +368,16 @@ def generate_for_catalog(track, catalog, tree_radius, progress=lambda _: None):
     if not placements:
         raise ValueError('No placements fit this road’s surveyed ground and clearance.')
     stats.update(_soften(placements, road, tree_radii, progress))
+    if sections:
+        from greece_sections import balance, enrich
+        progress('Balancing grass and debris along the road.')
+        stats['base_count'] = len(placements)
+        placements = balance(placements)
+        stats['thinned'] = stats['base_count'] - len(placements)
+        progress('Adding groups of grass and scrub on surveyed slopes.')
+        additions = enrich(road, placements, eligible, tree_radii, progress=progress)
+        placements.extend(additions)
+        stats['section_additions'] = len(additions)
     stats.update(placed=len(placements), replaced_wide_grass=len(wide), refill_placed=len(refill),
                  refill_skipped=skipped, missing_assets=sorted(set(profile['assets'])-set(eligible)),
                  asset_counts=dict(Counter(row['asset'] for row in placements)))

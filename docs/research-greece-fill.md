@@ -1,8 +1,8 @@
-# Greece Elatia foliage survey and Hafren fill
+# Desert autofill from Elatia, Loutraki and the Gates Pass drive
 
 This records the method behind **Hafren Greece Soft Fill - 12m road edges** on ACR build 26756580. The test driver confirmed that the softer transitions improved the track substantially. The original automated fill placed 528,038 objects. The current installed draft has 528,150 after 112 further additions, a 12 m visual gravel extension, and the smoothed Greece 360° landscape.
 
-**Greece Style Fill** applies the same placement method to the current full LiDAR route. Choose it under **Autofill**, click **Apply fill**, and review the result in Plan or Driver view. New routes start with **Desert Dunes Fill**. Applying foliage preserves your choice of background. Save the draft when ready and use **Build & Install** to drive it. Undo restores the prior foliage.
+**Greece Style Fill (Classic)** applies the Hafren method to a full LiDAR route. **Greece Style Fill** now builds on that method with the [Gates Pass improvements](#desert-sections-17-december-2026). Choose it under **Autofill**, click **Apply fill**, and review the result in Plan or Driver view. New routes start with **Desert Dunes Fill**. Applying foliage preserves your choice of background. Save the draft when ready and use **Build & Install** to drive it. Undo restores the prior foliage.
 
 ## Source survey
 
@@ -42,3 +42,39 @@ When a route records a uniform survey scale, the same fill button scales the lat
 The driver liked the 115% Hafren experiment with 698,330 freshly generated foliage placements and a custom dune surround. That experiment matched the original Hafren count per unit area explicitly. The general fill uses the expected population per section, so it works from the scaled survey alone. For a GeoTIFF resized outside Contour, enter its multiplier when creating the project through the [automation API](../app/AUTOMATION.md).
 
 Contour preview 31 integrated the Greece gravel atlas, pebble material substitutions and smoothed distant surround into the build. Those steps use the player's supported ACR installation. The shared Hafren painting includes the fitted route and editable placements. The survey and profile preparation remain research and developer tasks. Driving checks on additional routes are still open.
+
+## Desert sections, 17 December 2026
+
+The driver singled out the fuller desert planting on Gates Pass as an improvement. R3 and R4 shared this foliage. Use **Autofill → Greece Style Fill** for the new default or **Greece Style Fill (Classic)** to repeat the earlier fill. Review the preview before saving. Reapplying either preset replaces generated Greece plants and keeps manual placements. Use Undo to compare. The second pass uses the same installed desert palette and does not extend the survey, change the background or add pine forest.
+
+### Both Greek worlds
+
+Build 26756580 has 12 Greek selections. Elatia and Loutraki each have Full, Cut 1 and Cut 2 in both directions. Read both main maps and all 522 and 443 generated map packages respectively, including the cut and reverse areas. Check both direction splines, then use one full spline per world to count shared ground once. The 12 selections share these two landscapes. The 12.22 km and 10.77 km spline lengths include non-timed areas.
+
+Use active transforms from grass containers, PCG partition actors and instanced foliage actors. Resolve component mesh imports and add owner translations. Exclude event actors, stamp inputs and the distant-tree layer. Of 212,859 distant-tree entries, 212,858 coincide with a primary placement within 1 cm in XYZ. Counting them separately would strongly overstate brush density. The primary populations include rocks and litter. The occupancy measure below only counts grass, flowering ground cover, boxthorn and trees.
+
+Assign each centre to the nearest horizontal spline sample at 0.5 m spacing. Split by side, 25 m station intervals and offset bands. Within each full interval at 40–70 m, count occupied 5 × 5 m cells in station and lateral distance, out of 30 per side. This is a placement proxy. Bends, overlapping road arms, missing ground, plant size and camera visibility affect interpretation.
+
+| Survey | Primary records | Occupancy p10 / median / p90 | Correlation 100 m apart | Opposite sides | p90 length above own median |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Elatia | 1,567,315 | 27 / 60 / 100% | 0.52 | 0.20 | 293 m |
+| Loutraki | 1,092,113 | 0 / 70 / 97% | 0.31 | 0.16 | 225 m |
+| Gates Pass R2 | 401,636 | 37 / 60 / 80% | 0.20 | 0.34 | 200 m |
+| Gates Pass R3 / R4 | 416,524 | 57 / 83 / 97% | 0.39 | −0.11 | 280 m |
+| Gates Pass, editor default | 421,521 | 57 / 83 / 97% | 0.38 | −0.09 | 260 m |
+
+Local context matters. Between the two middle start targets in Elatia the opposing flanks have medians of 43% and 20%. Earlier in survey order they reach 77% and 73%. Loutraki changes from 80% on both sides to 50% and 40% after the second middle target. Target positions locate areas of interest, without assuming exact timing boundaries. At 20–40 m both reference medians are already 100%. Loutraki contains many more pines and a different boxthorn distribution, so the experiment transfers the duration and independence of dense areas while retaining the dry Elatia palette.
+
+### Implementation and limits
+
+Keep the original turn-conditioned 25 m pass, wide grass replacement and 22 m softening. From that smoothed list retain a seeded sample of debris (24%) and grass or dry straw (76%). Keep scrub, rocks and trees. Use seed `7781` in placement order and retain the full list if sampling would leave it empty. This makes room for vegetation in the distance without adding to the total budget on this test route.
+
+With seed `190317`, generate separate random control points for each side every 95–295 m. Interpolate three values for patch density, grass mix and scrub likelihood. Sample 20–71 m of scaled ground distance, enforce the existing terrain, clearance and neighbouring-turn checks, and prefer gaps with at least 1.65 m centre separation. Keep foreground openings and uneven runs of scrub. Crown overlap is possible. The extra pass only fills gaps within surveyed ground.
+
+### Reproduction and acceptance
+
+The driven stage also had a route-specific clearance filter around its roadside props. Starting with those 401,636 retained placements, the new section pass reproduced all 14,888 additions from 11 assets in the saved R4 build, including IDs, positions, yaw and scale. This isolates the contribution of the slope pass.
+
+On the same full survey, call `greece_fill.start` without a preset and read all pages. The portable default has no Gates Pass prop layout. It started with 711,363 placements, retained 406,647 and added 14,874. All IDs were unique. The retained rows matched seeded sampling of the original Classic result exactly. The two versions matched at the three reported occupancy percentiles. The default deliberately targets fuller flanks than the Greek medians.
+
+For future comparisons, record both sides by interval and count empty cells as well as dense runs. Check sight lines on bends, visible repetition in Driver view and performance on the target PC. The driver's assessment applies to the driven stage. Occupancy alone cannot verify rendering, visibility or frame times on another route.
