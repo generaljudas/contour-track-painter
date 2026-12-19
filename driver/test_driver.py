@@ -32,7 +32,8 @@ class LauncherZipTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name).resolve()
-        self.zip = self.folder/launcher_zip.NAME
+        self.group, self.name = launcher_zip.identity(dict(slug='panuco-forward', version=7))
+        self.zip = self.folder/self.name
         self.expected = {}
         for role in ('world', 'paint', 'menu'):
             for ext in ('.pak', '.utoc', '.ucas'):
@@ -41,34 +42,53 @@ class LauncherZipTests(unittest.TestCase):
                 (self.folder/name).write_bytes(data)
                 self.expected[name] = len(data), recipe.digest(data)
 
+    def test_distinct_exports_for_approved_editions_only(self):
+        groups, names = set(), set()
+        for slug, edition in source_recipe.EDITIONS.items():
+            row = source_recipe.reference(slug)
+            group, name = launcher_zip.identity(row)
+            groups.add(group)
+            names.add(name)
+            self.assertEqual(name, f'Contour-{slug.title()}-Edition-{edition}.zip')
+            self.assertEqual(group, 'Contour '+slug.title().replace('-', ' '))
+            self.assertEqual(len(launcher_zip.expected_files(row)), 9)
+            with self.assertRaises(stage_doctor.Issue):
+                launcher_zip.identity(row | dict(version=edition+1))
+            path = self.folder/name
+            launcher_zip.write_zip(self.folder, path, self.expected, group)
+            with self.assertRaises(stage_doctor.Issue):
+                launcher_zip.verify_zip(path, self.expected, 'Another Stage')
+        self.assertEqual(len(groups), 3)
+        self.assertEqual(len(names), 3)
+
     def test_only_one_launcher_item_no_private_metadata(self):
         (self.folder/'private.json').write_bytes(b'secret')
-        launcher_zip.write_zip(self.folder, self.zip, self.expected)
+        launcher_zip.write_zip(self.folder, self.zip, self.expected, self.group)
         with ZipFile(self.zip) as archive:
-            self.assertEqual(archive.namelist(), [launcher_zip.GROUP+'/'+n for n in sorted(self.expected)])
+            self.assertEqual(archive.namelist(), [self.group+'/'+n for n in sorted(self.expected)])
         with ZipFile(self.zip, 'a') as archive:
             archive.writestr('unexpected.pak', b'')
         with self.assertRaises(stage_doctor.Issue):
-            launcher_zip.verify_zip(self.zip, self.expected)
+            launcher_zip.verify_zip(self.zip, self.expected, self.group)
 
     def test_edited_file_never_published(self):
         (self.folder/'menu.ucas').write_bytes(b'changed!!')
         with self.assertRaises(stage_doctor.Issue):
-            launcher_zip.write_zip(self.folder, self.zip, self.expected)
+            launcher_zip.write_zip(self.folder, self.zip, self.expected, self.group)
         self.assertFalse(self.zip.exists())
 
     def test_existing_file_is_never_replaced(self):
         self.zip.write_bytes(b'preserve')
         with self.assertRaises(stage_doctor.Issue):
-            launcher_zip.write_zip(self.folder, self.zip, self.expected)
+            launcher_zip.write_zip(self.folder, self.zip, self.expected, self.group)
         self.assertEqual(self.zip.read_bytes(), b'preserve')
 
     def test_zip_reuse_never_starts_an_install_or_reads_mod_tables(self):
         import os
         target = self.folder/'ContourDrivers/Exports'
         target.mkdir(parents=True)
-        dest = target/launcher_zip.NAME
-        launcher_zip.write_zip(self.folder, dest, self.expected)
+        dest = target/self.name
+        launcher_zip.write_zip(self.folder, dest, self.expected, self.group)
         row = dict(slug='panuco-forward', version=7)
         with (patch.dict(os.environ, LOCALAPPDATA=str(self.folder)),
               patch.object(launcher_zip, 'game_root', return_value=self.folder/'game'),
@@ -1076,6 +1096,61 @@ class MenuAuditTests(unittest.TestCase):
         self.assertEqual(audit.state, 'unverified')
         self.assertFalse(audit.effective.broken_tracks())
         self.assertIn('Unreadable table — levels · input 1/1, mod, patch 9 · truncated payload', audit.notes)
+        self.assertNotIn('Private', str(audit.notes))
+
+    def test_source_layout_reports_the_failed_decoder_check(self):
+        import struct
+        from stagegen.build.iostore_write import ChunkIn, write_container
+
+        path = self.paths[0]
+        original = self.export(0, ['TestRoad'], '')
+        header_size, = struct.unpack_from('<I', original, 4)
+        exports, bundle = struct.unpack_from('<ii', original, 32)
+        versioned = bytearray(original)
+        struct.pack_into('<I', versioned, 0, 1)
+        multi_export = bytearray(original[:bundle] + bytes(72) + original[bundle:])
+        struct.pack_into('<I', multi_export, 4, header_size+72)
+        struct.pack_into('<I', multi_export, 36, bundle+72)
+        truncated = bytearray(original)
+        struct.pack_into('<Q', truncated, exports+8, len(original))
+        missing_count = bytearray(original)
+        missing_count[header_size+2:] = bytes(len(original)-header_size-2)
+        duplicate = self.export(0, ['TestRoad', 'TestRoad'], '')
+        output = self.source(self.write('AcrLauncherTables_101_P', ['TestRoad']))
+        for payload, reason in (
+            (versioned, 'versioned Zen package'),
+            (multi_export, 'Zen export count 2'),
+            (truncated, 'cooked table export range'),
+            (missing_count, 'levels row count or property header'),
+            (duplicate, 'duplicate data table row keys'),
+        ):
+            with self.subTest(reason=reason):
+                input_path = self.base/'Private_P'
+                write_container(str(input_path), 42, [ChunkIn(bytes(12), bytes(payload), path)], b'fixture')
+                creator = self.source(input_path.with_suffix('.utoc'), 'mod')
+                audit = self.audit.Audit(self.game, [creator, output], True)
+                self.expect('MENU-INPUT-READ', audit.inspect, [])
+                self.assertFalse(audit.effective.broken_tracks())
+                self.assertIn(f'Unreadable table — levels · input 1/1, mod, patch 0 · {reason}', audit.notes)
+                self.assertNotIn('Private', str(audit.notes))
+
+    def test_opening_report_lists_independent_source_failures_in_one_pass(self):
+        first = self.write('FirstPrivate_P', ['TestRoad'], indexes=[0, 2])
+        second = self.write('SecondPrivate_1_P', ['TestRoad'], indexes=[1])
+        output = self.source(self.write('AcrLauncherTables_101_P', ['TestRoad']))
+        sources = [self.source(first, 'mod'), self.source(second, 'mod'), output]
+        for file in (first, second):
+            file.with_suffix('.ucas').write_bytes(b'')
+
+        audit = self.audit.Audit(self.game, sources, True)
+        with self.assertRaises(stage_doctor.Issue) as raised:
+            audit.inspect([], report_all_inputs=True)
+        self.assertEqual(raised.exception.code, 'MENU-INPUT-READ')
+        self.assertEqual(audit.state, 'unverified')
+        self.assertIn('Unreadable table — levels · input 1/2, mod, patch 0 · truncated payload', audit.notes)
+        self.assertIn('Unreadable table — variants · input 1/2, mod, patch 0 · truncated payload', audit.notes)
+        self.assertIn('Unreadable table — tracks · input 2/2, mod, patch 1 · truncated payload', audit.notes)
+        self.assertIn('Other stage inputs — 2 packages, 2 unreadable', audit.notes)
         self.assertNotIn('Private', str(audit.notes))
 
     def test_oodle_source_table_uses_the_bounded_portable_decoder(self):

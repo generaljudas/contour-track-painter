@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import recipe
 import source_recipe
+import launcher_zip
 
 MANIFEST = '3a734ba9dc40696163cdb8be3323437dcaa1fcd6f3313b4e831122f588723616'
 
@@ -96,6 +97,7 @@ def route_points(slug):
 
 
 def write_pins(source, slug, pins):
+    pins = dict(pins, Slug=slug, ZipName=launcher_zip.identity(dict(slug=slug, version=int(pins['Version'])))[1])
     route = ','.join(f'new System.Drawing.PointF({x}f,{y}f)' for x, y in route_points(slug))
     source.write_text('internal static class Pins {\n'+''.join(
         'public const string '+key+' = '+json.dumps(value)+';\n'
@@ -109,7 +111,7 @@ def compile_stage(base, payload, root, *, launcher=False):
     destination.mkdir(parents=True)
     kit = destination/'kit.zip'
     if launcher:
-        recipe.require(row['slug'] == 'panuco-forward' and row['version'] == 7)
+        launcher_zip.identity(row)
     runtime(base, kit, row['slug'], launcher=launcher)
     compiler = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     command = [str(compiler), '/nologo', '/target:winexe', '/platform:x64', '/optimize+',
@@ -124,7 +126,7 @@ def compile_stage(base, payload, root, *, launcher=False):
         write_pins(source, row['slug'], pins)
         subprocess.run(command[:-1]+['/out:'+str(target)]+resources+[command[-1], str(source)], check=True)
     if launcher:
-        output = destination/'Contour-Panuco-Forward-ACRLauncher-Edition.exe'
+        output = destination/('Contour-'+row['slug'].title()+'-ACRLauncher-Edition.exe')
         build(output, ['/define:LAUNCHER_ZIP', '/resource:'+str(kit)+',kit.zip',
                        '/resource:'+str(payload)+',stage.recipe'])
         print(output.name, output.stat().st_size, sha(output), flush=True)

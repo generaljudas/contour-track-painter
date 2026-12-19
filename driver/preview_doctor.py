@@ -10,6 +10,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import package_trial
+import launcher_zip
 import recipe
 import source_recipe
 from stage_doctor import Issue, Report
@@ -58,8 +59,10 @@ def preview(root, destination, slug):
     exported.phase = 'EXPORT'
     exported.facts = ['Verified one local ZIP.']
     example('exported', 'EXPORT', ['Verified one local ZIP'], dict(
-        state='exported', location=str(Path(os.environ['LOCALAPPDATA'])/'ContourDrivers/Exports/Contour-Panuco-Forward-Edition-7.zip'),
+        state='exported', location=str(Path(os.environ['LOCALAPPDATA'])/'ContourDrivers/Exports'/launcher_zip.identity(row)[1]),
         doctor=exported.result()))
+    example('menu-input', 'OPEN', ['MENU-INPUT-READ-OPEN', 'ACRLauncher Edition'],
+            dict(state='error', doctor=Report().result(Issue('MENU-INPUT-READ'))))
     report.issue('TABLES-PACKAGES')
     report.facts += [slug+' — other workspace', 'Merged table entries — 1 PAK, 1 UTOC, 1 UCAS, 0 other',
                      'AcrLauncher Merged Tables — review needed']

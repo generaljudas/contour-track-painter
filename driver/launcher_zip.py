@@ -14,22 +14,40 @@ import stage_doctor
 from stage_doctor import Issue, check
 from worker import game_root, inventory, send
 
-GROUP = 'Contour Panuco Forward'
-NAME = 'Contour-Panuco-Forward-Edition-7.zip'
+# One independent stock-based menu per reviewed stage and edition.
+# Index digest, data length and data digest. Each has the same empty PAK.
+MENUS = {
+    ('el-habal', 7): (
+        '6d8f499e0194a2f0a4e30f4b209a019931622fbf972439a77a1e475d47dcc816',
+        70272, '6be37f3b3843e1cef61034f6e347d759ffe4b49b413f9be07606ecad2b9cd68f'),
+    ('panuco-forward', 7): (
+        '700d9a22a11d94181b12cbc7d3109cfcc1fd52f5be1e8abeed26960bcec4ac23',
+        70256, 'b29a4c1511f03ccec741cb99dd48cf9be13c33b6c947e7af7d7173bb0772f7c1'),
+    ('castle-creek', 8): (
+        '82bc49e95d153faf20e12525719d283cbe2307d812d4873e2ea9de8575da3d74',
+        70208, '282ee498ec6114d10a3c2733b70874d7e99435e1e16848faaa84eef2583799bb'),
+}
+
+
+def identity(row):
+    slug, version = row['slug'], row['version']
+    check((slug, version) in MENUS, 'LOCAL-VERIFY')
+    name = 'Contour-'+slug.title()
+    return name.replace('-', ' '), f'{name}-Edition-{version}.zip'
 
 
 def expected_files(row):
-    # Pin the standalone, stock-based menu as well as the six Edition 7 files.
-    stem = 'pakchunk99-ContourMenuLidar50fc9107d53d_1_P'
+    index, size, data = MENUS[row['slug'], row['version']]
+    stem = 'pakchunk99-ContourMenuLidar'+row['stage'][6:]+'_1_P'
     return {n: (f['bytes'], f['sha256']) for n, f in row['files'].items()} | {
         stem+'.pak': (347, '75e7144577253917f6da7312ef5e585b12fb728226a22b0938323751a6b555cd'),
-        stem+'.utoc': (1080, '700d9a22a11d94181b12cbc7d3109cfcc1fd52f5be1e8abeed26960bcec4ac23'),
-        stem+'.ucas': (70256, 'b29a4c1511f03ccec741cb99dd48cf9be13c33b6c947e7af7d7173bb0772f7c1'),
+        stem+'.utoc': (1080, index),
+        stem+'.ucas': (size, data),
     }
 
 
-def verify_zip(path, expected):
-    expected = {GROUP+'/'+n: info for n, info in expected.items()}
+def verify_zip(path, expected, group):
+    expected = {group+'/'+n: info for n, info in expected.items()}
     check(path.resolve() == path and path.is_file() and
           path.stat().st_size <= sum(size for size, _ in expected.values()) + 1024**2, 'ZIP-VERIFY')
     try:
@@ -43,7 +61,7 @@ def verify_zip(path, expected):
         raise Issue('ZIP-VERIFY') from error
 
 
-def write_zip(folder, destination, expected):
+def write_zip(folder, destination, expected, group):
     # The parent is a fresh directory on the destination volume. Windows rename
     # fails if another process created the target after the opening check.
     check(len(expected) == 9 and all(Path(n).name == n and Path(n).suffix in
@@ -51,8 +69,8 @@ def write_zip(folder, destination, expected):
     partial = folder/'archive.partial'
     with ZipFile(partial, 'x', ZIP_DEFLATED, compresslevel=1) as archive:
         for name in sorted(expected):
-            archive.write(folder/name, GROUP+'/'+name)
-    verify_zip(partial, expected)
+            archive.write(folder/name, group+'/'+name)
+    verify_zip(partial, expected, group)
     check(not os.path.lexists(destination), 'ZIP-EXISTS')
     partial.rename(destination)
 
@@ -89,20 +107,20 @@ def export(report, kit):
     root = game_root(report)
     path = kit/'stage.recipe'
     row = source_recipe.inspect(path)
-    check(row['slug'] == 'panuco-forward' and row['version'] == 7, 'LOCAL-VERIFY')
+    group, name = identity(row)
     report.step = 'ZIP destination'
     target = Path(os.environ['LOCALAPPDATA'])/'ContourDrivers'/'Exports'
     check(target.is_absolute() and target.resolve() == target and not target.drive.startswith('\\\\')
           and root != target and root not in target.parents, 'REDIRECT')
-    destination = target/NAME
+    destination = target/name
     if os.path.lexists(destination):
         report.step = 'existing ZIP readback'
         send('progress', message='Checking all nine files in your existing ZIP…')
         try:
-            verify_zip(destination, expected_files(row))
+            verify_zip(destination, expected_files(row), group)
         except Issue as error:
             raise Issue('ZIP-EXISTS') from error
-        report.facts.append('All nine ZIP files match Edition 7. Existing ZIP reused.')
+        report.facts.append(f"All nine ZIP files match Edition {row['version']}. Existing ZIP reused.")
         return destination
     # The temporary cook is removed before compression starts.
     size = sum(f['bytes'] for f in row['files'].values())
@@ -124,10 +142,10 @@ def export(report, kit):
         send('progress', message='Checking the road, scenery, loading photo and the new stage menu…')
         expected = stage_files(game, folder, row)
         check(expected == expected_files(row), 'ZIP-VERIFY')
-        report.facts.append('Six stage files match Edition 7. Forward and loading photo links verified.')
+        report.facts.append(f"Six stage files match Edition {row['version']}. Forward and loading photo links verified.")
         report.step = 'ZIP creation and readback'
         send('progress', message='Packing nine files for ACR Launcher and verifying the ZIP…')
-        write_zip(folder, destination, expected)
+        write_zip(folder, destination, expected, group)
     report.facts.append('Verified one local ZIP. ACR Launcher handles installation and menu merging.')
     return destination
 
