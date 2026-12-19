@@ -4,9 +4,9 @@
 
 **Find your stage in offline Free Practice → Change Rally Stage → Contour Stages.** If you already drive it under Wales, open the new download and choose **Update stage**. Repeat for each stage you want to move. No need to uninstall first.
 
-Download [El Habal – La Noria](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.10/Contour-El-Habal-Setup.exe), [Pánuco – Copala Forward](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.10/Contour-Panuco-Forward-Setup.exe) or [Castle Creek, Arizona](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.10/Contour-Castle-Creek-Setup.exe).
+Download [El Habal – La Noria](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.11/Contour-El-Habal-Setup.exe), [Pánuco – Copala Forward](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.11/Contour-Panuco-Forward-Setup.exe) or [Castle Creek, Arizona](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.11/Contour-Castle-Creek-Setup.exe).
 
-Setup 1.0.8.7 supports Steam build **26756580**. Close ACR and ACR Launcher, then run one installer at a time. These unsigned community betas include Stage Doctor and all 2,837 added spectators across the three stages in Edition 7. No editor or GitHub account required. [Install, repair and uninstall](https://generaljudas.github.io/contour-track-painter/#install)
+Setup 1.0.9.7 supports Steam build **26756580**. Close ACR and ACR Launcher, then run one installer at a time. These unsigned community betas include Stage Doctor and all 2,837 added spectators across the three stages in Edition 7. No editor or GitHub account required. [Install, repair and uninstall](https://generaljudas.github.io/contour-track-painter/#install)
 
 **Using VictorLab75’s ACR Launcher?** Leave other mods in place. After Setup finishes, reopen the launcher and choose **Launch** to update the stage list. If a stage is missing, close both apps, reopen the installer and select **Stage Doctor → Copy report**. [Launcher help](https://generaljudas.github.io/contour-track-painter/#launcher)
 
