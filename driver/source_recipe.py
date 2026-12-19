@@ -58,13 +58,13 @@ def cook(path, folder, progress):
     import new_stage_cook
     require(new_stage_cook.game().build == BUILD)
     writers = new_stage_cook.writers()
-    require(writers['world'] == 5 and writers['dressing'] == 10)
+    require(writers['world'] == 6 and writers['dressing'] == 10)
     from crowd_banks import supplement
     return new_stage_cook.build(doc, folder, progress, driver_trial=True, crowd_plan=supplement)
 
 
 # Keep the public edition above all earlier test installations.
-VERSION = 7
+VERSION = 8
 
 
 def release_name(name, role):

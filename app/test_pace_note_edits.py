@@ -11,6 +11,58 @@ from stagegen.build.writers import NoteOut, _hdr, pacenote_payload
 from stagegen.extract.pacenote_table import read_pacenote_table
 
 
+class PaceNoteIdentityTests(unittest.TestCase):
+    def test_stage_identity_survives_external_short_names_and_rebuilds(self):
+        from lidar_native import NOTES, _world_renamer, pacenote_path
+        from native import path_name
+        from pathlib import Path
+        from stagegen.build.rename import rename_package
+        from stagegen.extract.zen import Package
+        from test_loading_screens import package
+
+        source, name = path_name(NOTES), Path(NOTES).stem
+        template = package([name, source + '.' + name, source], b'unchanged rows')
+        keys = set()
+        for level in ('ContourLidar0123456789ab', 'ContourLidar0123456789ac'):
+            rename = _world_renamer(level, True)
+            table = Package(rename_package(template, rename))
+            key = table.name.rsplit('/', 1)[1]
+            self.assertEqual(table.name, pacenote_path(level))
+            self.assertEqual(table.exports[0].name, key)
+            self.assertEqual(table.names[1], table.name + '.' + key)
+            self.assertEqual(table.export_bytes(table.exports[0]), b'unchanged rows')
+            self.assertEqual(_world_renamer(level, True)(name), key)
+            self.assertEqual(_world_renamer(level, False)(name), name)
+            self.assertRegex(key, r'^DT_Pacenote[A-Za-z0-9]+Forward$')
+            keys.add(key.lower())
+        self.assertEqual(len(keys), 2)
+
+    def test_retarget_only_the_pacenote_import_and_check_against_export(self):
+        from pathlib import Path
+        from lidar_native import NOTES, _retarget_pacenotes, pacenote_path, verify_pacenotes
+        from stagegen.build.rename import export_hash
+
+        level = 'ContourLidar0123456789ab'
+        path = pacenote_path(level)
+        name = path.rsplit('/', 1)[1]
+        other = 0x8000000000000000
+        notes = other | (1 << 32) | 1
+        forward = SimpleNamespace(imported_package_names=lambda: ['/Game/Other', path],
+                                  imports=[other, notes], imported_hashes_off=0, import_map_off=16,
+                                  d=struct.pack('<QQ', 12, export_hash(Path(NOTES).stem)))
+        table = SimpleNamespace(name=path, exports=[SimpleNamespace(name=name, public_hash=export_hash(name))])
+        with self.assertRaisesRegex(ValueError, 'does not resolve'):
+            verify_pacenotes(level, table, forward)
+        forward.d = _retarget_pacenotes(forward, path)
+        self.assertEqual(struct.unpack('<QQ', forward.d), (12, export_hash(name)))
+        verify_pacenotes(level, table, forward)
+        with self.assertRaisesRegex(ValueError, 'Unexpected source'):
+            _retarget_pacenotes(forward, path)
+        forward.imports = [other | 1, notes]
+        with self.assertRaisesRegex(ValueError, 'shared'):
+            _retarget_pacenotes(forward, path)
+
+
 class PaceNoteTests(unittest.TestCase):
     def setUp(self):
         self.notes = [
