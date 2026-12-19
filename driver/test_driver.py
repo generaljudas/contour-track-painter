@@ -87,7 +87,10 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(set(recipe.STAGES), {s for s, _ in source_recipe.SOURCES.values()})
         for slug in recipe.STAGES:
             row = source_recipe.reference(slug)
-            self.assertEqual(row['version'], 7)
+            castle = slug == 'castle-creek'
+            self.assertEqual(row['version'], 8 if castle else 7)
+            if castle:
+                self.assertEqual(row['timing_gates_m'][::3], [40., 6740.])
             self.assertTrue(row['photo'])
             self.assertEqual(row['loading_photo'], dict(action='set', name=recipe.PHOTOS[slug][0]))
             texture = 'acr/Content/Stagegen/'+row['level']+'/T_LoadingPhoto.uasset'
@@ -101,11 +104,25 @@ class RecipeTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     source_recipe.verify(result | changed, row)
             for name, f in row['files'].items():
-                target = source_recipe.release_name(name, f['role'])
+                target = source_recipe.release_name(name, f['role'], row['version'])
                 if f['role'] == 'paint':
-                    self.assertIn('_88_P.', target)
+                    self.assertIn('_89_P.' if castle else '_88_P.', target)
                 else:
                     self.assertEqual(name, target)
+
+    def test_castle_creek_stop_control(self):
+        from compare_source import check_castle_finish
+        gates = source_recipe.reference('castle-creek')['timing_gates_m']
+        role = 'BC_StopMarshalEndSequence'
+        cell = dict(marshals={role: {}}, child_trigger_links=[['event', 'ComeCloser', role+'_C']])
+        world = dict(sector_stations_m=gates, surveyed_finish_runout_m=357.1535,
+                     restored_sequence_cells={'end': cell})
+        audit = dict(timing_gates_m=gates, native_world=world)
+        check_castle_finish(audit)
+        for change in (dict(surveyed_finish_runout_m=120.), dict(sector_stations_m=gates[:-1]),
+                       dict(restored_sequence_cells={'end': cell | dict(child_trigger_links=[])})):
+            with self.assertRaises(ValueError):
+                check_castle_finish(audit | dict(native_world=world | change))
 
     def test_only_the_requested_forward_stages(self):
         self.assertEqual(set(recipe.STAGES), {'el-habal','panuco-forward','castle-creek'})

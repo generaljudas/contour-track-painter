@@ -17,7 +17,7 @@ from stage_doctor import Issue, Report
 
 def preview(root, destination, slug):
     _, title, distance = recipe.STAGES[slug]
-    edition = str(source_recipe.VERSION)
+    edition = str(source_recipe.EDITIONS[slug])
     pins = root/'Pins.cs'
     package_trial.write_pins(pins, slug, dict(Kit='', Host='', Recipe='', Title=title, Version=edition,
                                                Distance=f'{distance:.2f} km'))
