@@ -1,0 +1,112 @@
+import {createServer} from 'node:http';
+import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
+import {mkdirSync} from 'node:fs';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {publish,suggest} from './providers.mjs';
+import {describe,validate} from '../app/ui/helper_model.js';
+import {presets} from '../app/ui/helper_presets.js';
+import {featureJobs} from './features.mjs';
+import {guardrails,clientIp} from './guardrails.mjs';
+import {allowance,requestAllowance} from './allowance.mjs';
+
+const hash=v=>createHash('sha256').update(v).digest('hex');
+const day=86400000;
+export function pilot(config,db,providers={publish,suggest}){
+ db.exec('PRAGMA busy_timeout=5000');
+ const invites=new Set((config.HELPER_INVITES||'').split(',').filter(Boolean));
+ if([...invites].some(s=>!/^([a-f0-9]{64})$/.test(s)))throw Error('Use SHA-256 invitation digests.');
+ const budget=Number(config.HELPER_BUDGET_CENTS||0);
+ if(!Number.isInteger(budget)||budget<0||budget>10000)throw Error('Pilot budget must be 0–10000 cents.');
+ const ai=!!config.OPENAI_API_KEY && budget>0;
+ const coding=config.HELPER_CODE==='enabled'&&budget>0&&(ai||!!providers.generate);
+ const submit=config.HELPER_PUBLISH==='drafts' && !!config.HELPER_GITHUB_TOKEN;
+ db.exec('CREATE TABLE IF NOT EXISTS usage(member TEXT, action TEXT, at INTEGER, fingerprint TEXT)');
+ const count=(member,action,since)=>db.prepare(
+  'SELECT count(*) AS n FROM usage WHERE action=? AND at>=? AND (member=? OR ? IS NULL)'
+ ).get(action,since,member,member).n;
+ // Reserve before I/O. A failed request still counts. One owner process per database.
+ function reserve(member,action,fingerprint){
+  const since=Date.now()-day;
+  if(['screen','idea','code'].includes(action)){
+   const spent=count(null,'screen',0)+2*count(null,'idea',0)+15*count(null,'code',0);
+   const cost={screen:1,idea:2,code:15}[action];
+   if(spent+cost>budget)return false;
+  }else if(!submit || count(member,action,since)>=2 || count(null,action,since)>=6 ||
+    db.prepare('SELECT 1 FROM usage WHERE fingerprint=? AND at>=?').get(fingerprint,since))return false;
+  db.prepare('INSERT INTO usage VALUES (?,?,?,?)').run(member,action,Date.now(),fingerprint);
+  return true;
+ }
+ const guard=guardrails(config,db,providers,reserve);
+ const features=featureJobs(config,providers,reserve,guard);
+ const trustProxy=config.HELPER_TRUST_PROXY==='1';
+ return createServer(async(req,res)=>{
+  const reply=(n,obj)=>{res.writeHead(n,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(obj))};
+  const reject=(n,error)=>reply(n,{error});
+  if(req.method!=='POST'||req.url!=='/api/helper')return reject(404,'Unknown route.');
+  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return reject(415,'Expected JSON.');
+  const member=hash(req.headers.authorization?.match(/^Bearer ([a-zA-Z0-9_-]{32,128})$/)?.[1]||'');
+  if((member===hash('')||!invites.has(member)))return reject(401,'Invalid invitation.');
+  let admitted=false;
+  try{
+   let size=0;
+   const chunks=[];
+   for await(const chunk of req){
+    size+=chunk.length;
+    if(size>4096)return reject(413,'Too large.');
+    chunks.push(chunk);
+   }
+   const raw=Buffer.concat(chunks);
+   const data=JSON.parse(raw.toString());
+   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true}:{})});
+   if(data.action==='quota'&&(ai||coding))return reply(200,allowance(db,member));
+   if(data.action==='requestAllowance'&&(ai||coding)){
+    try{return reply(200,requestAllowance(db,member,data.nickname,data.note))}
+    catch(error){return reject(422,error.message)}
+   }
+   if((coding&&data.action==='create')||(ai&&data.action==='idea')){
+    const max=data.action==='create'?480:240;
+    if(typeof data.text!=='string'||!data.text.trim()||data.text.length>max)return reject(400,'Describe a change in at most '+max+' characters.');
+    const address=clientIp(req,trustProxy);
+    if(!address)return reject(400,'The Wizard could not identify the network. Contact the Contour team.');
+    const denied=guard.begin(member,address);
+    if(denied)return reject(denied.status,denied.message);
+    admitted=true;
+   }
+   if(['submit','review'].includes(data.action)){
+    const denied=guard.blocked(member);
+    if(denied)return reject(denied.status,denied.message);
+   }
+   if(coding&&['create','result','review'].includes(data.action))return await features(member,data,reply,reject,submit);
+   if(data.action==='idea'&&ai){
+    const settings=validate(data.settings);
+    const denied=await guard.screen(member,data.text,{mode:'layout'});
+    if(denied)return reject(denied.status,denied.message);
+    if(!reserve(member,'idea',null))return reject(429,'Preview budget or daily limit reached.');
+    try{
+     const patch=validate(await providers.suggest(data.text,settings,config.OPENAI_API_KEY),true);
+     guard.progress(member,'Editor layout');
+     return reply(200,{patch});
+    }
+    catch{return reject(422,'No supported change. Try the local examples.')}
+   }
+   if(data.action==='submit'&&submit){
+    const settings=validate(data.settings);
+    const label=describe(settings).join(', ');
+    if(!label||presets.some(p=>JSON.stringify(validate(p))===JSON.stringify(settings)))return reject(409,'Choose a new layout.');
+    if(!reserve(member,'submit',hash(label)))return reject(429,'Duplicate idea or daily proposal limit reached.');
+    try{return reply(200,{number:await providers.publish(settings,config.HELPER_GITHUB_TOKEN)})}
+    catch{return reject(502,'Check GitHub before retrying. The host must match the gallery on main.')}
+   }
+   reject(403,'Action disabled.');
+  }catch{if(!res.headersSent)reject(400,'Invalid request.')}
+  finally{if(admitted)guard.end(member)}
+ });
+}
+
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
+ const dir=new URL('../.local/helper/',import.meta.url);
+ mkdirSync(dir,{recursive:true});
+ const server=pilot(process.env,new DatabaseSync(fileURLToPath(new URL('pilot.sqlite',dir))));
+ server.listen(4181,'127.0.0.1',()=>console.log('Helper API listening on loopback port 4181.'));
+}
