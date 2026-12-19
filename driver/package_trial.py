@@ -39,7 +39,7 @@ WRITERS = {
 }
 
 
-def runtime(base, destination, slug):
+def runtime(base, destination, slug, *, launcher=False):
     manifest = base/'PACKAGE-MANIFEST.json'
     recipe.require(sha(manifest) == MANIFEST, 'Use the verified Windows 0.3.0 package.')
     files = json.loads(manifest.read_bytes())['files']
@@ -71,6 +71,8 @@ def runtime(base, destination, slug):
         for name in ('worker.py', 'stage_doctor.py', 'launcher_compat.py', 'menu_audit.py', 'recipe.py', 'source_recipe.py', 'crowd_banks.py',
                      'maintenance.py', 'checksums/'+slug+'.json'):
             kit.write(HERE/name, name)
+        if launcher:
+            kit.write(HERE/'launcher_zip.py', 'launcher_zip.py')
         kit.write(HERE.parent/'LICENSE', 'LICENSE')
         kit.write(HERE/'NOTICE.md', 'STAGE-NOTICE.md')
     print('runtime', destination.stat().st_size, sha(destination), flush=True)
@@ -101,12 +103,14 @@ def write_pins(source, slug, pins):
         'public static readonly System.Drawing.PointF[] Route = {'+route+'};\n}\n', encoding='utf-8')
 
 
-def compile_stage(base, payload, root):
+def compile_stage(base, payload, root, *, launcher=False):
     row = source_recipe.inspect(payload)
     destination = root/row['slug']
     destination.mkdir(parents=True)
     kit = destination/'kit.zip'
-    runtime(base, kit, row['slug'])
+    if launcher:
+        recipe.require(row['slug'] == 'panuco-forward' and row['version'] == 7)
+    runtime(base, kit, row['slug'], launcher=launcher)
     compiler = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     command = [str(compiler), '/nologo', '/target:winexe', '/platform:x64', '/optimize+',
                '/codepage:65001', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll',
@@ -119,6 +123,12 @@ def compile_stage(base, payload, root):
     def build(target, resources):
         write_pins(source, row['slug'], pins)
         subprocess.run(command[:-1]+['/out:'+str(target)]+resources+[command[-1], str(source)], check=True)
+    if launcher:
+        output = destination/'Contour-Panuco-Forward-ACRLauncher-Edition.exe'
+        build(output, ['/define:LAUNCHER_ZIP', '/resource:'+str(kit)+',kit.zip',
+                       '/resource:'+str(payload)+',stage.recipe'])
+        print(output.name, output.stat().st_size, sha(output), flush=True)
+        return
     build(host, ['/define:MAINTENANCE'])
     pins['Host'] = sha(host)
     output = destination/installer_name(row['slug'])
@@ -132,8 +142,9 @@ if __name__ == '__main__':
     parser.add_argument('base', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('recipes', type=Path, nargs='+')
+    parser.add_argument('--launcher-zip', action='store_true')
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     for file in args.recipes:
-        compile_stage(args.base.resolve(strict=True), file.resolve(strict=True), out)
+        compile_stage(args.base.resolve(strict=True), file.resolve(strict=True), out, launcher=args.launcher_zip)

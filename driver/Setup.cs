@@ -13,10 +13,14 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
+#if LAUNCHER_ZIP
+[assembly: AssemblyTitle("Contour ACRLauncher Edition")]
+#else
 [assembly: AssemblyTitle("Contour Stage Setup")]
+#endif
 [assembly: AssemblyProduct("Contour Community Stages")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.12.7")]
+[assembly: AssemblyFileVersion("1.0.13.7")]
 
 internal sealed class Setup : Form {
     // Shared with the editor header and the stage cards in docs/stages.css.
@@ -62,7 +66,7 @@ internal sealed class Setup : Form {
         Extract("stage.recipe", Pins.Recipe);
 #if MAINTENANCE
         File.Copy(Application.ExecutablePath, Path.Combine(folder, "Maintain.exe"));
-#else
+#elif !LAUNCHER_ZIP
         Extract("Maintain.exe", Pins.Host);
 #endif
         step = "UNPACK";
@@ -152,7 +156,11 @@ internal sealed class Setup : Form {
     }
 
     internal Setup() {
+#if LAUNCHER_ZIP
+        Text = Pins.Title+"  ·  ACRLauncher Edition";
+#else
         Text = Pins.Title+"  ·  Contour Stage Setup";
+#endif
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
@@ -165,8 +173,13 @@ internal sealed class Setup : Form {
         BackColor = paper;
         ForeColor = ink;
         SetText(new Label { Text = "Contour", ForeColor = Color.White }, 73, 14, 104, 40, 18, true);
+#if LAUNCHER_ZIP
+        SetText(new Label { Text = "ACRLauncher Edition", ForeColor = Color.FromArgb(213, 221, 205) },
+                204, 23, 201, 24, 10, false);
+#else
         SetText(new Label { Text = "Stage Setup", ForeColor = Color.FromArgb(213, 221, 205) },
                 204, 23, 160, 24, 10, false);
+#endif
         SetText(new Label { Text = "Offline Free Practice", ForeColor = Color.White,
                 TextAlign = ContentAlignment.MiddleRight }, 410, 17, 244, 32, 10, true);
         SetText(new Label { Text = Pins.Title }, 23, 78, 484, 49, 24, true);
@@ -227,7 +240,17 @@ internal sealed class Setup : Form {
             using (var window = ReportWindow()) window.ShowDialog(this);
         };
         close.Click += delegate { Close(); };
+#if LAUNCHER_ZIP
+        primary.Click += async delegate {
+            if (location == null) {
+                phase = "EXPORT";
+                Busy("Preparing your ZIP…");
+                await StartWorker();
+            } else ShowZip();
+        };
+#else
         primary.Click += async delegate { await Advance(false); };
+#endif
         other.Click += async delegate { await Advance(true); };
         FormClosing += delegate(object sender, FormClosingEventArgs e) {
             if (busy) { e.Cancel = true; return; }
@@ -236,7 +259,24 @@ internal sealed class Setup : Form {
                 catch (IOException) { /* The worker closed its input. */ }
             }
         };
+#if LAUNCHER_ZIP
+        Idle();
+        progress.Visible = other.Visible = showFiles.Visible = false;
+        heading.Text = "Install with ACR Launcher";
+        message.Text = "Create one ZIP using your Steam copy of ACR. This takes a few minutes. Your game and mods stay untouched until you import the ZIP in ACR Launcher.";
+        detail.Text = "Already installed this stage with Contour? Keep managing it there to avoid a duplicate.\r\n\r\nUse the ZIP on this PC only. Share the original download link with friends.";
+        primary.Text = "Create launcher ZIP";
+#else
         Busy("Checking this download…");
+#endif
+    }
+
+    void ShowZip() {
+        try {
+            Process.Start(new ProcessStartInfo("explorer.exe", "/select,\""+location+"\"") { UseShellExecute = false });
+        } catch (System.ComponentModel.Win32Exception) {
+            detail.Text = "Open this location in File Explorer to find your ZIP.\r\n\r\n"+location;
+        }
     }
 
     void Busy(string text) {
@@ -267,6 +307,8 @@ internal sealed class Setup : Form {
     string ReportHeader() {
 #if MAINTENANCE
         const string mode = "Windows maintenance";
+#elif LAUNCHER_ZIP
+        const string mode = "ACRLauncher Edition";
 #else
         const string mode = "Stage Setup";
 #endif
@@ -353,7 +395,11 @@ internal sealed class Setup : Form {
             await Task.Run((Action)Unpack);
             step = "WORKER";
             var info = new ProcessStartInfo(Path.Combine(folder, @"runtime\python\python.exe"),
+#if LAUNCHER_ZIP
+                                            "-I -B launcher_zip.py");
+#else
                                             "-I -B worker.py");
+#endif
             info.WorkingDirectory = folder;
             info.UseShellExecute = false;
             info.CreateNoWindow = true;
@@ -418,7 +464,17 @@ internal sealed class Setup : Form {
                 return;
             }
             Idle();
-            if (state == "ready") {
+            if (state == "exported" && phase == "EXPORT") {
+                location = (string)row["location"];
+                if (location != Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"),
+                       @"ContourDrivers\Exports\Contour-Panuco-Forward-Edition-7.zip"))
+                    throw new InvalidDataException("Unexpected export location.");
+                heading.Text = "Your ZIP is ready to import";
+                message.Text = "Close the game. Click Show ZIP, then drag the selected ZIP onto ACR Launcher. Choose Install, then Launch. Leave the ZIP packed.";
+                detail.Text = "Free Practice  →  Change Rally Stage  →  Contour Stages\r\n"+Pins.Title+" (Forward)\r\n\r\nManage this stage in ACR Launcher. You can delete the ZIP after installation.";
+                close.Text = "Done";
+                primary.Text = "Show ZIP";
+            } else if (state == "ready") {
                 launcher = row.ContainsKey("launcher") && (bool)row["launcher"];
                 if ((string)row["title"] != Pins.Title || row["version"].ToString() != Pins.Version)
                     throw new InvalidDataException("A different stage was supplied.");
@@ -528,7 +584,9 @@ internal sealed class Setup : Form {
                     setup.Unpack();
                     return 0;
                 }
+#if !LAUNCHER_ZIP
                 setup.Shown += async delegate { await setup.StartWorker(); };
+#endif
                 Application.Run(setup);
                 return 0;
             } catch (Exception error) {

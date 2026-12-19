@@ -76,6 +76,8 @@ Use the phase suffix as above. These are starting points for support. Only offer
 | `MISSING`, `CHANGED`, `REPAIR-SET`, `VERSION` | For verified missing files use the matching stage's **Verify and repair** if offered. Preserve modified files. Compare the original edition and recipe for mismatches. Stop if ownership is unclear. |
 | `SPACE`, `FULL` | Use the reported additional space for each group of folders. Windows may also run out of temporary space. Free space without touching stage or recovery files and reopen. |
 | `BUSY`, `ACCESS`, `STALE` | Let any other setup finish, close tools using the files, reopen and review again. Preserve Windows protections. Check the Windows number if it repeats. |
+| `ZIP-VERIFY` | ACRLauncher Edition could not confirm all nine files. Keep installed mods in place and collect the EXPORT report. Verify the download and game build before retrying. |
+| `ZIP-EXISTS` | A different or damaged ZIP occupies the export path. Preserve it by moving it out of `%LOCALAPPDATA%\ContourDrivers\Exports`, then choose **Create launcher ZIP** again. No stage was installed. |
 | `DEPENDENCIES`, `REBUILD`, `LOCAL-VERIFY` | Verify ACR through Steam. For a repeat failure, reproduce with the exact release kit and compare the build step, source location and output hashes. |
 | `RECOVER-OTHER`, `PENDING`, `REMOVAL` | Recover the named stage or finish the interrupted operation in its original tool first. If unavailable, investigate recovery privately before suggesting more changes. |
 | `STAGE-ENTRY`, `REGISTER`, `RECOVERY` | Keep ACR closed. Check the marker and corresponding recovery screen. For a missing recovery option or a repeat failure, reproduce the failed menu, registration or rollback step and preserve all copies. |
