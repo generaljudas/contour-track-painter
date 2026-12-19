@@ -1,6 +1,6 @@
 # ACR community stages · Windows public beta
 
-**[Choose a stage and download its installer](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.12)
+**[Download Pánuco – Copala Forward](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.13)
 
 Each download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
 
@@ -15,6 +15,8 @@ Use the public installers only. Earlier trials, binary differences, cooked game 
 Sizes are decimal. Allow several minutes for local reconstruction. Build time depends on the processor, memory and storage. Verification, copying, menu work, caching and backups take additional time and space.
 
 ## Driver experience
+
+Pánuco is the active public installer. El Habal and Castle Creek downloads are paused during compatibility testing. The recipe, packaging and maintenance instructions below also cover those stages for development and for drivers who already have a copy.
 
 ### Castle Creek Edition 8 in Setup 1.0.10.8
 
