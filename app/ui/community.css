@@ -27,6 +27,14 @@ body[data-wslabels=large] #assetList .card strong{font-size:14px;white-space:nor
 #wsStatus:not(:empty){background:#edf1df;padding:9px;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
 #workshop #wsList button{display:block;width:100%;margin:5px 0;text-align:left}
 #workshop.ws-stage{left:12px;transform:none;width:min(320px,42vw)}
+@media(max-height:820px),(max-width:1200px){
+ #workshop:not(.ws-stage){left:auto;right:12px;transform:none;width:min(300px,35vw)}
+}
+@media(max-width:1090px){
+ #workshop:not(.ws-stage){max-height:max(220px,calc(100vh - 320px))}
+}
+#workshop.ws-stage #wsList{min-height:40px}
+#workshop.ws-stage #wsList:empty{display:none}
 #workshop .ws-row button[type=submit]{flex:0 0 auto;padding-inline:20px}
 #workshop button:disabled{opacity:.55}
 #workshop #wsList{max-height:155px;overflow:auto}
