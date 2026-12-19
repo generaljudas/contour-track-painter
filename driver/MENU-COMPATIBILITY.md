@@ -1,6 +1,8 @@
 # Stage menu compatibility
 
-Setup 1.0.7.7 · Edition 7 · ACR Steam build 26756580 · offline Free Practice
+Setup 1.0.8.7 · Edition 7 · ACR Steam build 26756580 · offline Free Practice
+
+New installs appear under **Free Practice → Change Rally Stage → Contour Stages**. Choose **Update stage** for each older download listed under Wales. With ACR Launcher, choose **Launch** after Setup finishes to update the combined list.
 
 ## For stage makers
 

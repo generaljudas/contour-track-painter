@@ -2,9 +2,13 @@
 
 **Just want to drive? [Choose a stage and download its Windows installer](https://generaljudas.github.io/contour-track-painter/)**
 
-**Using VictorLab75’s ACR Launcher?** Close ACR and the launcher before installing. Leave your mods in place. If Setup says **Waiting for ACR Launcher**, reopen ACR Launcher and choose **Launch**. If Setup stops, use **Copy report** and leave existing menus alone. Wait for the game to start. If your stage is missing under Wales, reopen the installer and send the Stage Doctor report. [Launcher help](https://generaljudas.github.io/contour-track-painter/#launcher)
+**Find your stage in offline Free Practice → Change Rally Stage → Contour Stages.** If you already drive it under Wales, open the new download and choose **Update stage**. Repeat for each stage you want to move. No need to uninstall first.
 
-Download [El Habal – La Noria](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.9/Contour-El-Habal-Setup.exe), [Pánuco – Copala Forward](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.9/Contour-Panuco-Forward-Setup.exe) or [Castle Creek, Arizona](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.9/Contour-Castle-Creek-Setup.exe). Each new download includes **Stage Doctor**. If Setup stops, choose **Copy report** and paste it into your support reply. Nothing is sent automatically. Already driving edition 7? Open the new download to run checks without reinstalling. Edition 7 adds 2,837 spectators across the three stages. To upgrade, choose **Update stage** for each stage or **Review update** for a verified editor copy. These unsigned community betas work with Steam build **26756580**. No editor or GitHub account required. Close ACR, run one installer at a time and look under **Free Practice → Change Rally Stage → Wales** offline. [Install, repair and uninstall](https://generaljudas.github.io/contour-track-painter/#install)
+Download [El Habal – La Noria](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.10/Contour-El-Habal-Setup.exe), [Pánuco – Copala Forward](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.10/Contour-Panuco-Forward-Setup.exe) or [Castle Creek, Arizona](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.10/Contour-Castle-Creek-Setup.exe).
+
+Setup 1.0.8.7 supports Steam build **26756580**. Close ACR and ACR Launcher, then run one installer at a time. These unsigned community betas include Stage Doctor and all 2,837 added spectators across the three stages in Edition 7. No editor or GitHub account required. [Install, repair and uninstall](https://generaljudas.github.io/contour-track-painter/#install)
+
+**Using VictorLab75’s ACR Launcher?** Leave other mods in place. After Setup finishes, reopen the launcher and choose **Launch** to update the stage list. If a stage is missing, close both apps, reopen the installer and select **Stage Doctor → Copy report**. [Launcher help](https://generaljudas.github.io/contour-track-painter/#launcher)
 
 ## Make and edit stages
 
@@ -22,7 +26,7 @@ You’ll need a Windows PC and a Steam copy of Assetto Corsa Rally on build **26
 
 1. Download the **0.3.2** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.2)
 2. Open **New Track → Showcase stages**, choose **El Habal – La Noria**, and click **Build & Install**. Contour prepares a 6.20 km gravel stage from your game files. Review the file list, close Assetto Corsa Rally, and click **Install this draft**.
-3. In Assetto Corsa Rally, look under **Wales** in Free Practice. If you use the optional Quick Drive launcher, choose **Local stages** there. [Setup and driving guide](docs/getting-started.md)
+3. For new stages installed from the editor, look under **Wales** in Free Practice. Downloaded stages use **Contour Stages**. If you use the optional Quick Drive launcher, choose **Local stages** there. [Setup and driving guide](docs/getting-started.md)
 
 Try **Pánuco – Copala** for a longer run or **FENCING/CONES TEST** for a quick test. To edit a showcase, choose **Open editable copy**. Choose **Testing Area** to practise placing scenery on a short stretch of gravel. [Showcases and recovery](docs/beta.md)
 

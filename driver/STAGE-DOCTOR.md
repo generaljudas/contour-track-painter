@@ -30,7 +30,7 @@ Stage Doctor recognizes the standard numeric output and the earlier zz prefix on
 
 ## Reading the menu in Setup 1.0.6.7
 
-Setup checks each of the five cooked assets by full path and stock chunk ID. The report predicts a provider per table using numeric patch priority. It compares the world, Forward variant, track, Wales membership and loading texture with the owned files. It checks links on opening, previews the proposed change and reads back the installed menu before completing registration. A checked menu describes the on-disk records. Actual mounting and driving still need a game test.
+Setup checks each of the five cooked assets by full path and stock chunk ID. The report predicts a provider per table using numeric patch priority. It compares the world, Forward variant, track, rally category membership and loading texture with the owned files. It checks links on opening, previews the proposed change and reads back the installed menu before completing registration. A checked menu describes the on-disk records. Actual mounting and driving still need a game test.
 
 Setup 1.0.8.7 also recognizes the dedicated Contour Stages category. The report distinguishes a current Wales listing from an updated category and waits for ACR Launcher if the combined menu still shows the previous listing. Duplicate or missing location membership is a broken link, even if the track and its Forward variant are present.
 
