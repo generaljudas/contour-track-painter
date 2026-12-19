@@ -38,3 +38,38 @@ body[data-wslabels=large] #assetList .card strong{font-size:14px;white-space:nor
 #workshop .ws-row button[type=submit]{flex:0 0 auto;padding-inline:20px}
 #workshop button:disabled{opacity:.55}
 #workshop #wsList{max-height:155px;overflow:auto}
+#workshop.ws-lab{left:12px;right:auto;transform:none;width:min(334px,38vw);max-height:calc(100vh - 122px);padding:14px 16px;overflow:auto}
+#workshop.ws-lab>*{flex-shrink:0}
+#workshop.ws-lab .ws-head{align-items:flex-start}
+#workshop.ws-lab .ws-tabs{margin:6px 0 12px;padding-bottom:8px}
+#workshop .ws-tabs button{padding-inline:6px}
+#wsLab textarea,#wsLab select{border:1px solid #b2bda9;font:13px "Segoe UI",sans-serif;border-radius:6px;background:white;color:#18392c;padding:7px;min-width:0}
+#wsLab textarea{display:block;width:100%;margin-top:5px;resize:vertical}
+#wsLab .lab-actions,#wsLab .lab-picker,#wsLab .lab-slider,#wsLab .lab-details,#wsLab .lab-head{display:flex;align-items:center;gap:7px}
+#wsLab .lab-actions,#wsLab .lab-picker{margin:8px 0}
+#wsLab .lab-actions>*,#wsLab .lab-picker select{flex:1}
+#wsLab .lab-head{justify-content:space-between}
+#wsLab .lab-card{background:#193f32;border-radius:10px;padding:12px;color:#fffbee;margin:12px 0}
+#labTitle{font-size:15px;overflow-wrap:anywhere}
+#labCount{color:#ffd16b;white-space:nowrap;font:12px var(--mono)}
+#labProfile{display:block;width:100%;height:62px;margin:4px 0 8px}
+#labPoint{flex:1;font:12px var(--mono);text-align:center}
+#workshop #wsLab button{padding:7px 9px}
+#workshop #wsLab .lab-details button{background:#315748;border:0;color:#fffbee;font-weight:600;min-width:28px}
+#workshop #wsLab :is(#labAI,#labSend){background:#ffc24c;color:#1b382b;font-weight:600}
+#workshop #labUse{background:#214d39;color:white}
+#workshop #wsLab .lab-slider{font-size:13px;font-weight:500}
+#workshop #wsLab .lab-slider input{accent-color:#307153;padding:4px;min-width:0;background:none}
+#workshop #wsLab output{font:12px var(--mono);width:42px;text-align:right}
+#wsLab summary{font-size:13px;padding:5px 0;cursor:pointer}
+#wsLab #labRule{font-family:var(--mono)}
+#wsLab #labName{width:100%}
+#labNotice{font-size:12px;color:#445e4e;line-height:1.4}
+body:has(#workshop.ws-lab:not([hidden])) .viewport:not(.live) .tools{left:124px;max-width:calc(100% - 180px)}
+#workshop.ws-lab .lab-actions select{width:0;flex:1 1 auto}
+#workshop.ws-lab .lab-actions select:disabled{opacity:.65}
+#labProfile{cursor:crosshair}
+#workshop #wsLab #labUse{flex:2}
+#workshop #wsLab .lab-actions button{padding-inline:7px}
+#workshop #labShare{font:12px var(--mono);margin-bottom:8px}
+#labMetrics{margin-top:8px;color:#cce5c9;font:12px/1.4 "Segoe UI",sans-serif}

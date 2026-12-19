@@ -4,12 +4,14 @@ import {createHash} from 'node:crypto';
 import {mkdirSync} from 'node:fs';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {discord} from './discord.mjs';
-import {publish,suggest} from './providers.mjs';
+import {invent,propose,publish,suggest} from './providers.mjs';
+import {checkTool} from '../app/ui/road_rules.js';
+import {communityTools} from '../app/ui/road_tools.js';
 import {describe,settings} from '../app/ui/community_model.js';
 
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const day=86400000;
-export function pilot(config,db,providers={publish,suggest}){
+export function pilot(config,db,providers={publish,suggest,invent,propose}){
  const invites=new Set((config.WORKSHOP_INVITES||'').split(',').filter(Boolean));
  if([...invites].some(s=>!/^([a-f0-9]{64})$/.test(s)))throw Error('Use SHA-256 invitation digests.');
  const budget=Number(config.WORKSHOP_BUDGET_CENTS||0);
@@ -61,11 +63,22 @@ export function pilot(config,db,providers={publish,suggest}){
     const pins=db.prepare('SELECT code FROM pins WHERE accepted>? ORDER BY accepted DESC LIMIT 30').all(Date.now()-30*day);
     return reply(200,{pins:pins.map(row=>row.code)});
    }
-   if(data.action==='idea' && ai){
+   if((data.action==='idea'||data.action==='invent') && ai){
     if(typeof data.text!=='string'||!data.text.trim()||data.text.length>240)return reject(400,'Describe the UI in 240 characters or less.');
     if(!reserve(member,'idea',null))return reject(429,'Pilot budget or daily limit reached.');
+    if(data.action==='invent'){
+     try{return reply(200,{tool:checkTool(await providers.invent(data.text,config.OPENAI_API_KEY))})}
+     catch{return reject(422,'No usable rule. Describe the road feature you want to find.')}
+    }
     try{return reply(200,{patch:await providers.suggest(data.text,config.OPENAI_API_KEY)})}
     catch{return reject(422,'No supported AI preview. Try the local controls.')}
+   }
+   if(data.action==='propose' && submit){
+    const tool=checkTool(data.tool);
+    if(communityTools.some(t=>t.title===tool.title))return reject(409,'Pick a different tool name.');
+    if(!reserve(member,'submit',hash('tool:'+tool.title.toLowerCase())))return reject(429,'Duplicate title or daily PR limit reached.');
+    try{return reply(200,{number:await providers.propose(tool,config.WORKSHOP_GITHUB_TOKEN)})}
+    catch{return reject(502,'Check GitHub before retrying. The host must match public main.')}
    }
    if(data.action==='submit' && submit){
     const checked=settings(data.settings);

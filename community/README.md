@@ -6,9 +6,33 @@ People who paint can try a change inside Contour, compare it with the original, 
 
 Open a track in this branch and choose **Project → Community workshop…**. In **Try an app change**, choose a button or enter “larger tools and finer zoom”. Scroll in Plan, compare with **See original**, and return to the preview. Close the panel to keep working. **Reset** or restarting restores the editor defaults. No draft save is involved.
 
-The local parser supports toolbar size, asset tile density, label size, selection contrast and Plan wheel zoom. It can recognize only part of a request. Read the changes before accepting. **Send description to AI** is optional and only appears when enabled. Only that button sends the description to the host and OpenAI. Neither the prompt nor model output is executed as code.
+The local parser supports toolbar size, asset tile density, label size, selection contrast and Plan wheel zoom. It can recognize only part of a request. Read the changes before accepting. **Send description to AI** is optional and only appears when enabled. Only the explicitly selected AI actions send descriptions to the host and OpenAI. Neither the prompt nor model output is executed as code.
 
 **Submit public draft PR** appears only on a publishing host. The confirmation lists the settings. The service validates them again, reads public main, checks that its defaults still match, creates a new feature branch, changes only [the defaults](../app/ui/community_defaults.js), then opens a draft pull request into public main. The proposal lists the settings without a name, prompt, painting or screenshot. Once merged, those defaults affect all users of a future build. Review for regressions and accessibility first. A release is separate. If publishing fails, check GitHub for a partial branch or PR before retrying.
+
+## Invent a road tool
+
+Open **Project → Community workshop… → Invent** on an editable road. Choose a starter under **Remix** or enter “Plant trees outside downhill bends every 180 m” and click **Try locally**. The local parser combines a limited vocabulary of turns, slopes, crests, dips, straights, objects, side and minimum spacing. Inspect its interpretation. An invitation to an AI-enabled host adds **Invent with AI**, which sends the description alone to generate a new rule using [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
+
+1. Pick a marker in Plan or on the elevation profile. The arrows step through matches. **Fit all** returns to the route. El Habal's 6.20 km edition displays timed distance and map distance separately because the survey includes a 40 m approach. Other surveys use distance from the start of the scan. Left and right follow increasing survey station.
+2. Adjust **Threshold** and **Spacing**. Choose marks, olive trees or rocks. For trees and rocks, the preview offsets a point 8 m beyond the selected road edge. Outside means opposite the bend, defaulting to the right on a straight. **Add to painting** uses the editor's placement checks and reports skipped locations. Inspect the result for conflicts, sightlines and game performance. Undo removes the batch in one step. Save manually. No proposal can modify the survey, save, install or start a build.
+3. **Keep** stores up to 20 tools for this session. **Copy** produces a single Contour/1 line. Review it, share it with a friend, then paste the line into the description and choose **Try locally** to remix. A shared tool contains its name, rule and controls. It includes no route, placements or original prompt. Any private content echoed in the title or rule will be visible.
+4. On a publishing host **Submit tool** shows the exact definition before creating a public draft PR. The publisher checks the [gallery](../app/ui/road_tools.js) against main, validates the definition and appends only that definition. A merged tool appears under Remix in a later build. Code review, automated checks, release and in-game validation remain separate.
+
+### How the sandbox works
+
+**Edit the rule** exposes the numeric score program. For example, `(grade < 0) * (abs(turn) - limit)` favors downhill bends sharper than the threshold. A different tool might score `(m > length / 2) * (crest - limit)` to find late crests. The [interpreter](../app/ui/road_rules.js) supports ordinary decimals, parentheses, + - * / %, comparisons > < >= <=, logical && and ||, and abs, sin and cos. Comparisons produce 1 or 0. It evaluates both operands. Division by zero stops the preview. Positive scores compete for up to 64 places, highest first, subject to minimum spacing. The editor takes a sample every 4 m or coarser on long surveys, up to 6,001 samples.
+
+| Input | Meaning |
+| --- | --- |
+| turn | Heading change in degrees from chords extending 16 m on each side. Right is positive |
+| grade | Rise over surveyed distance in percent |
+| crest | Incoming grade minus outgoing grade in percentage points. Dips are negative |
+| height, width | Survey elevation and road width in metres |
+| m, length | Distance along the scanned section and section length in metres |
+| limit | Adjustable threshold, 0–100 |
+
+The parser accepts at most 64 tokens in 240 characters and checks finite results. It has no loops, property access, function definitions or external actions. Model text never goes to a JavaScript evaluator. Only the editor holds the survey. The host exercises arithmetic against synthetic inputs, the editor evaluates against local measurements and the user chooses whether to apply changes. Use a separate disposable worker and independent security review for future unrestricted source changes.
 
 ## Try a stage change
 
@@ -46,4 +70,4 @@ node -e "const c=require('node:crypto'),s=c.randomBytes(32).toString('base64url'
 
 ## Verification
 
-Run `node app/test_community.mjs` for the signed Discord interaction, settings, malicious input rejection, concurrent allowance and GitHub request rehearsals. Run `python -B build/OfflineChecks.py` with the normal development dependencies. Both are offline. Before a public pilot, verify real Discord permissions and message delivery in a test guild, one metered model request, staging and production invitation separation, a real signed-in publisher trial, recovery from partial GitHub responses, and a packaged Windows walkthrough. Use a fresh copy for the first game test.
+Run `node app/test_road_lab.mjs` for rule limits, geometry, tool exchange, AI and PR fixtures. Run `node app/test_community.mjs` for the signed Discord interaction, settings, malicious input rejection, concurrent allowance and GitHub request rehearsals. Run `python -B build/OfflineChecks.py` with the normal development dependencies. These checks are offline. Before a public pilot, verify real Discord permissions and message delivery in a test guild, one metered model request, staging and production invitation separation, a real signed-in publisher trial, recovery from partial GitHub responses, and a packaged Windows walkthrough. Use a fresh copy for the first game test.

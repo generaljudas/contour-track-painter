@@ -7,7 +7,8 @@ from urllib.parse import urlsplit
 
 def request(body):
     action = body.get('action')
-    fields = {'status': set(), 'idea': {'text'}, 'submit': {'settings'}, 'pins': set()}
+    fields = {'status': set(), 'idea': {'text'}, 'submit': {'settings'}, 'pins': set(),
+              'invent': {'text'}, 'propose': {'tool'}}
     if action not in fields or set(body) != fields[action] | {'action'}:
         raise ValueError('Unsupported workshop action.')
     origin = os.environ.get('CONTOUR_WORKSHOP_URL')

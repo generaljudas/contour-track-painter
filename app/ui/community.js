@@ -1,7 +1,8 @@
 import {defaults} from './community_defaults.js';
 import {describe,localIdea,settings,readPin} from './community_model.js';
+import {roadLab} from './road_lab.js';
 
-export function workshop({request,visit,clearPin}){
+export function workshop({request,visit,clearPin,editor}){
  const $=id=>document.getElementById(id);
  const root=document.createElement('aside');
  root.id='workshop';
@@ -10,8 +11,10 @@ export function workshop({request,visit,clearPin}){
  root.innerHTML=`
   <div class="ws-head"><div><small>COMMUNITY</small><h2>Workshop</h2></div>
    <button id="wsClose" aria-label="Close workshop">×</button></div>
-  <div class="ws-tabs"><button id="wsEditor" aria-pressed="true">Try an app change</button>
+  <div class="ws-tabs"><button id="wsInvent" aria-pressed="false">Invent</button>
+   <button id="wsEditor" aria-pressed="true">Editor</button>
    <button id="wsStage" aria-pressed="false">Stage pins</button></div>
+  <div id="wsLab" hidden></div>
   <div id="wsApp">
    <form id="wsIdea">
     <label for="wsPrompt">What would make painting easier?</label>
@@ -49,6 +52,7 @@ export function workshop({request,visit,clearPin}){
   <div id="wsStatus" role="status"></div>
  `;
  document.body.append(root);
+ const lab=roadLab($('wsLab'),editor,request);
  const open=document.createElement('button');
  open.textContent='Community workshop…';
  $('menu').append(open);
@@ -77,18 +81,25 @@ export function workshop({request,visit,clearPin}){
   e.stopPropagation();
   if(e.key==='Escape') $('wsClose').click();
  };
- function tab(pin){
+ function tab(pin,invent=false){
+  lab.leave();
+  root.classList.toggle('ws-lab',invent);
+  $('wsLab').hidden=!invent;
+  $('wsInvent').setAttribute('aria-pressed',invent);
   root.classList.toggle('ws-stage',pin);
   clearPin();
   $('wsPins').hidden=!pin;
-  $('wsApp').hidden=pin;
-  $('wsEditor').setAttribute('aria-pressed',!pin);
+  $('wsApp').hidden=pin||invent;
+  $('wsEditor').setAttribute('aria-pressed',!pin&&!invent);
   $('wsStage').setAttribute('aria-pressed',pin);
   status('');
+  if(invent)lab.enter();
  }
+ $('wsInvent').onclick=()=>tab(false,true);
  $('wsStage').onclick=()=>tab(true);
  $('wsEditor').onclick=()=>tab(false);
  $('wsClose').onclick=()=>{
+  lab.leave();
   clearPin();
   if(compare){compare=false;render()}
   root.hidden=true;
@@ -96,6 +107,7 @@ export function workshop({request,visit,clearPin}){
  };
  open.onclick=()=>{
   root.hidden=false;
+  if(!$('wsLab').hidden){lab.enter();$('labIdea').focus();return}
   ($('wsPins').hidden?$('wsPrompt'):$('wsCode')).focus();
  };
  $('wsCompare').onclick=()=>{compare=!compare;render();status('')};
@@ -156,6 +168,7 @@ export function workshop({request,visit,clearPin}){
  });
  render();
  request('status',{}).then(config=>{
+  lab.connect(config);
   $('wsOnline').hidden=!(config.ai||config.submit);
   $('wsAI').hidden=!config.ai;
   $('wsSubmit').hidden=!config.submit;
@@ -165,5 +178,5 @@ export function workshop({request,visit,clearPin}){
    config.submit?'A public PR shares settings only.':''
   ].join(' ');
  }).catch(()=>{}); // Missing service leaves the local tools available.
- return open;
+ return lab;
 }

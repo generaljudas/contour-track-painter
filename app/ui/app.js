@@ -17,7 +17,8 @@ import {fenceBounds,fenceLength,fencePlacement} from "./fence_spacing.js";
 import {LayersUI} from "./layers_ui.js";
 import {FirstTrackGuide, installToolTips} from "./guide.js";
 import {workshop} from './community.js';
-import {locate,wheelZoom} from './community_model.js';
+import {locate,objects,wheelZoom} from './community_model.js';
+import {drawLab} from './road_lab.js';
 let workUI,lastEditTool="paint";
 const guide=new FirstTrackGuide({isDismissed:()=>rpc('guide.status',{}),dismissForever:()=>rpc('guide.dismiss',{}),onError:message=>note(message)});
 installToolTips();
@@ -345,6 +346,7 @@ function redraw(dirty=true){if(dirty)view.dirty=true;if(!raf)raf=requestAnimatio
   }catch(error){driver.fail(error.message)}
  }else view.draw(ctx);
  drawWorkshopPin();
+ drawLab(view,toolOverlay);
  drawTestWindow();let m=10;while(m*view.z<30)m*=2;while(m*view.z>115)m/=2;$("scale").textContent=m+" m";$("scale").style.width=m*view.z+"px";$("scale").hidden=view.mode==="driver"})}
 const syncDressingPreview=dressingPreview(
  ()=>({doc,stage,serial}),
@@ -627,6 +629,7 @@ async function load(key,imported=null){
    $('mapHint').textContent='Drag to paint · Scroll to zoom · Space-drag to pan';
   }
   parked=null;stampPose={angle:0,scale:settings.size/100};driver.resetScene();
+  workshopPin=null;lab.reset();
   stage=s;view.survey=survey;savedRevision=d.revision;doc=imported||d.project;ctx.doc=doc;
   pendingChanges=false;syncPalette();history=[];future=[];gesture=null;serial++;
   $('stage').value=key;$('currentRoute').textContent=s.name;
@@ -743,6 +746,9 @@ canvas.onpointerdown=e=>{
  if(!doc||loading||gesture)return;if(e.button!==0&&e.button!==1&&e.button!==2)return;canvas.focus();canvas.setPointerCapture(e.pointerId);
  const xy=coords(e),pan=ctx.tool==='pan'||space||e.button!==0;
  const release=()=>canvas.releasePointerCapture(e.pointerId);
+ if(!pan&&toolOverlay&&view.mode==='plan'&&lab.pick(view,xy)){
+  release();return;
+ }
  if(live&&!pan){
   if(!ctx.edits){note('Enable Painted edits to inspect or paint scenery.');release();return}
   if(!driver.ready){note('Waiting for the road survey.');release();return}
@@ -967,7 +973,7 @@ workUI.render();
 startScreen({list:refreshStageList,open:load,requested:new URLSearchParams(location.search).get('stage')});
 guide.start();
 
-let workshopPin;
+let workshopPin,toolOverlay;
 function drawWorkshopPin(){
  if(!workshopPin||workshopPin.stage!==stage||view.mode!=='plan')return;
  const c=view.ctx,[x,y]=view.pixel(workshopPin.x,workshopPin.y);
@@ -977,7 +983,50 @@ function drawWorkshopPin(){
  c.lineWidth=3;c.strokeStyle='#af4028';c.stroke();
  c.restore();
 }
-workshop({
+function labSurvey(){
+ if(!doc||!view.survey||loading||gesture||workUI?.saving)throw Error('Open a track and finish editing first.');
+ return view.survey;
+}
+const lab=workshop({
+ editor:{
+  survey:labSurvey,
+  clear(){if(toolOverlay){toolOverlay=null;redraw()}},
+  show(survey,spots,index,focus){
+   if(survey!==labSurvey())throw Error('Reopen the tool on this road.');
+   if(focus!=='keep'){stopNavigation();mode('plan')}
+   if(focus==='all'){
+    view.fit();
+    view.z*=.76;
+    view.x-=Math.min(72,view.w*.08)/view.z;
+   }
+   if(focus==='one'){
+    view.z=Math.max(2.4,Math.min(6,view.w/135));
+    jump(spots[index].s);
+   }
+   toolOverlay={survey,spots,index};redraw();
+  },
+  apply(survey,tool,spots){
+   if(survey!==labSurvey()||stage.official!==false||!stage.new_stage||!ctx.edits||
+     view.mode!=='plan'||toolOverlay?.spots!==spots)throw Error('Use an editable LiDAR track in Plan with painted edits visible.');
+   const asset=ctx.assets.get(objects[tool.effect]);
+   if(!asset||asset.available===false)throw Error('Object unavailable in the installed catalog.');
+   const added=[],radius=radiusFor(asset);
+   const ids=new Set(doc.added.map(p=>p.id));
+   for(const p of spots){
+    const id='lab-'+tool.effect+'-'+Math.round(p.s*1000)+(p.right?'-R':'-L');
+    const row={id,asset:asset.path,x:p.x,y:p.y,angle:0,scale:1,radius};
+    if(ids.has(id)||!canStamp(row)||[...selection].some(o=>samePoint(o,row))||
+      added.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<radius*2))continue;
+    ids.add(id);added.push(row);
+   }
+   if(added.length){
+    const before=snapshot();
+    doc.added.push(...added);
+    record(before);
+   }
+   return {added:added.length,skipped:spots.length-added.length};
+  }
+ },
  clearPin(){if(workshopPin){workshopPin=null;redraw()}},
  request:(action,data)=>json('/api/community',{action,...data}),
  visit(pin,add){
