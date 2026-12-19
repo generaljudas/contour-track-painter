@@ -1,0 +1,324 @@
+// Metres in plan, x right and y down. Cross-section offsets are driver-right.
+// Classic script for double-click/file: use. The Node probe runs this same code.
+const FreeDraw = (() => {
+  const format = 'contour-sketch/1';
+  const fields = {
+    elevation: ['Elevation', 'm', -5000, 5000],
+    left: ['Left bank', '%', -100, 100],
+    right: ['Right bank', '%', -100, 100],
+    camber: ['Camber', '%', -100, 100],
+    width: ['Width', 'm', 3, 12]
+  };
+  const constant = v => [[0, v], [1, v]];
+  function blank() {
+    return {format, path: [], elevation: constant(0), left: constant(0),
+      right: constant(0), camber: constant(0), width: constant(5.5)};
+  }
+  function example() {
+    return {...blank(),
+      path: [[0,80],[78,80],[140,22],[223,82],[300,16],[375,78],[444,48],[510,48],
+        {turn:1, radius:24},[438,106],[384,157],[311,123],[228,182],
+        [160,132],[91,180],[0,180]],
+      elevation: [[0,0],[1,-120]], left: [[0,12],[.4,50],[.62,-20],[1,10]],
+      right: [[0,-24],[.4,-32],[.58,50],[.8,-35],[1,8]],
+      width: [[0,5.5],[.43,5.5],[.51,8],[.59,5.5],[1,5.5]],
+      camber: [[0,0],[.42,0],[.51,-8],[.61,0],[1,0]]};
+  }
+  function validate(doc) {
+    const invalid = () => { throw Error('Open a valid Contour sketch.'); };
+    if (doc?.format !== format || !Array.isArray(doc.path) || doc.path.length > 2000) invalid();
+    if ('heightLength' in doc && !(Number.isFinite(doc.heightLength) && doc.heightLength>=.5 && doc.heightLength<=29000)) invalid();
+    if ('keepGrade' in doc && typeof doc.keepGrade!=='boolean') invalid();
+    const pair = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+    doc.path.forEach((p,i) => {
+      if (Array.isArray(p)) {
+        if (!pair(p) || p.some(x => Math.abs(x)>50000)) invalid();
+      } else if (i<2 || ![1,-1].includes(p?.turn) || !Number.isFinite(p.radius)
+          || p.radius<8 || p.radius>100) invalid();
+    });
+    for (const [key,[,,lo,hi]] of Object.entries(fields)) {
+      const a = doc[key];
+      // Both 3D tools may record one key every two metres along a 29 km route.
+      const maxKeys=key==='camber'||key==='elevation'?16000:500;
+      if (!Array.isArray(a) || a.length<2 || a.length>maxKeys || a[0]?.[0]!==0 || a.at(-1)?.[0]!==1) invalid();
+      a.forEach((p,i) => {
+        const tangent=key==='elevation' && Array.isArray(p) && p.length===3 && p.every(Number.isFinite);
+        if ((!pair(p) && !tangent) || (i && p[0]-a[i-1][0]<1e-6)) invalid();
+        // On a short mountain road the absolute height in metres per km
+        // can be large even when the driving surface is completely flat.
+        if (key==='elevation' && doc.heightLength) {
+          if (Math.abs(p[1]*doc.heightLength/1000)>10000.000001)
+            throw Error('Keep the whole profile between −10,000 and 10,000 m.');
+        } else if (p[1]<lo || p[1]>hi) invalid();
+      });
+    }
+    return doc;
+  }
+
+  // Shape-preserving cubic slopes flatten at local extrema. A straight line
+  // between endpoints stays exactly straight, including a constant descent.
+  function profile(keys) {
+    const slopes = keys.slice(1).map(([x,y],i) => (y-keys[i][1])/(x-keys[i][0]));
+    const tangent = keys.map((key,i) => {
+      const a = slopes[i-1], b = slopes[i];
+      // Splitting an existing hill must retain its derivative at both
+      // ends of each untouched span. Limit stored tangents if a later
+      // graph edit changes a neighbour or introduces a new extremum.
+      if (key.length===3) {
+        const left=a??b, right=b??a;
+        if (left*right<=0 || key[2]*left<=0) return 0;
+        return Math.sign(left)*Math.min(Math.abs(key[2]),3*Math.min(Math.abs(left),Math.abs(right)));
+      }
+      if (!i) return b;
+      if (i===slopes.length) return a;
+      return a*b>0 ? 2*a*b/(a+b) : 0;
+    });
+    function evaluate(t,derivative) {
+      let l=0, r=keys.length-1;
+      while (l+1<r) {
+        const m=(l+r)>>1;
+        if (keys[m][0] <= t) l=m; else r=m;
+      }
+      const h=keys[r][0]-keys[l][0], u=(t-keys[l][0])/h;
+      if (derivative) return 6*u*(1-u)*slopes[l]+(1-u)*(1-3*u)*tangent[l]+u*(3*u-2)*tangent[r];
+      return cubic(keys[l][1], keys[r][1], h*tangent[l], h*tangent[r], u);
+    }
+    const value=t=>evaluate(t,false);
+    value.derivative=t=>evaluate(t,true);
+    return value;
+  }
+  function cubic(a,b,da,db,t) {
+    return a+(b-a)*t*t*(3-2*t)+t*(1-t)*((1-t)*da-t*db);
+  }
+
+  // A side-view drag displaces height, not grade. Add a smooth bump with
+  // zero displacement and zero slope at both ends. Work from the original
+  // curve on every move so event rate has no effect on the finished hill.
+  function lift(keys,route,station,radius,metres) {
+    const {length,curves:{elevation}}=route;
+    if (!length || !metres || radius<=0) return keys;
+    const centre=station/length, span=radius/length;
+    const lo=centre-span<1e-6?0:centre-span;
+    const hi=centre+span>1-1e-6?1:centre+span;
+    // Leave a short unmodified interval at either edge. Otherwise the
+    // monotonicity limiter at a sharp crest can flatten an approach too.
+    const reach=span-Math.max(span*.01,2e-6);
+    const delta=metres*1000/length;
+    const before=keys.filter(([t])=>t<lo-1e-6);
+    const after=keys.filter(([t])=>t>hi+1e-6);
+    // Freeze the old tangents on both sides of the splice, including the
+    // nearest untouched controls. A new crest must not move a distant one.
+    const original=t=>[t,elevation(t),elevation.derivative(t)];
+    if (before.length) before[before.length-1]=original(before.at(-1)[0]);
+    if (after.length) after[0]=original(after[0][0]);
+    const positions=[lo,hi,centre];
+    for (let i=-4;i<=4;i++) {
+      const t=centre+i*reach/4;
+      if (lo<t && t<hi) positions.push(t);
+    }
+    for (const [t] of keys) if (lo<t && t<hi) positions.push(t);
+    const changed=[];
+    for (let t of positions.sort((a,b)=>a-b)) {
+      if (hi-t<1e-6) t=hi;
+      if (changed.length && t-changed.at(-1)[0]<1e-6) continue;
+      const u=(t-centre)/reach, d=Math.min(1,Math.abs(u));
+      const z=elevation(t)+delta*(1-d)*(1-d)*(1+2*d);
+      const tangent=elevation.derivative(t)-delta*6*u*(1-d)/reach;
+      changed.push([t,z,tangent]);
+    }
+    return [...before,...changed,...after];
+  }
+
+  // Record absolute mouse heights on a distance grid. Interpolate skipped
+  // cells on fast drags and let the last pass win when the pen doubles back.
+  function drawElevation(route,span) {
+    const {length,curves:{elevation},doc}=route;
+    const detailSpacing=Math.min(2,Math.max(.1,span/80));
+    const count=Math.ceil(length/Math.max(detailSpacing,span/240));
+    const step=length/count, samples=[];
+    let first=count,last=0,previous;
+    function add(station,metres) {
+      const x=Math.max(0,Math.min(count,station/step));
+      const i=Math.round(x), z=metres*1000/length;
+      if (previous && previous.x!==x) {
+        const a=Math.ceil(Math.min(x,previous.x)), b=Math.floor(Math.max(x,previous.x));
+        for (let k=a;k<=b;k++)
+          samples[k]=previous.z+(z-previous.z)*(k-previous.x)/(x-previous.x);
+      }
+      // Store a grid crossing once. Several events can fall in the same
+      // cell, especially on a full-stage view. Keep the live tip separate.
+      if (samples[i]===undefined || x===i) samples[i]=z;
+      first=Math.min(first,i);last=Math.max(last,i);
+      previous={x,z,i};
+    }
+    const value=i=>i===previous.i?previous.z:samples[i];
+    function smooth(i) {
+      // A symmetric filter softens hand jitter without shifting the ends.
+      const r=Math.min(i-first,last-i,2);
+      if (!r || i===previous.i) return value(i);
+      if (r===1) return (value(i-1)+2*value(i)+value(i+1))/4;
+      return (value(i-2)+4*value(i-1)+6*value(i)+4*value(i+1)+value(i+2))/16;
+    }
+    function finish() {
+      if (first>last) return doc.elevation;
+      // Ease back to the old road on both sides. A big vertical gap needs
+      // more room than a small correction. Keep untouched endpoints fixed.
+      const delta=i=>value(i)-elevation(i/count);
+      const blend=i=>{
+        const distance=Math.max(Math.min(20,span/8),Math.abs(delta(i))*length*.003);
+        return Math.max(4,Math.ceil(Math.min(distance,Math.max(span,20))/step));
+      };
+      const a=Math.max(0,first-blend(first)), b=Math.min(count,last+blend(last));
+      const keys=doc.elevation.filter(([t])=>t<a/count-1e-6);
+      const anchor=t=>[t,elevation(t),elevation.derivative(t)];
+      if (keys.length) keys[keys.length-1]=anchor(keys.at(-1)[0]);
+      for (let i=a;i<=b;i++) {
+        const t=i/count;
+        if (i>=first && i<=last) keys.push([t,smooth(i)]);
+        else if (i===a || i===b) keys.push(anchor(t));
+        else {
+          const edge=i<first?first:last;
+          const u=i<first?(i-a)/(first-a):(b-i)/(b-last);
+          keys.push([t,elevation(t)+delta(edge)*u*u*(3-2*u)]);
+        }
+      }
+      const after=doc.elevation.filter(([t])=>t>b/count+1e-6);
+      if (after.length) after[0]=anchor(after[0][0]);
+      return [...keys,...after];
+    }
+    return {add,finish};
+  }
+
+  function plan(path) {
+    const line=[], handles=[];
+    let length=0, heading;
+    function push(x,y) {
+      const last=line.at(-1);
+      if (last) {
+        const gap=Math.hypot(x-last.x,y-last.y);
+        if (gap<.05) throw Error('Separate overlapping points or ease the reversal.');
+        length+=gap;
+        if (length>29000) throw Error('This sketch exceeds 29 km.');
+      }
+      line.push({x,y,s:length});
+    }
+    for (let i=0;i<path.length;i++) {
+      const p=path[i], start=line.at(-1);
+      if (!i) push(...p);
+      else if (p.turn) {
+        // Analytic semicircle with fixed radius and tangent entry and exit.
+        const r=p.radius, sign=p.turn, n=2*Math.ceil(Math.PI*r/3);
+        for (let k=1;k<=n;k++) {
+          const theta=heading+sign*Math.PI*k/n;
+          push(start.x+sign*r*(Math.sin(theta)-Math.sin(heading)),
+               start.y+sign*r*(Math.cos(heading)-Math.cos(theta)));
+        }
+        heading+=sign*Math.PI;
+      } else {
+        const dx=p[0]-start.x, dy=p[1]-start.y, d=Math.hypot(dx,dy);
+        if (d<.5) throw Error('Leave at least half a metre between points.');
+        const dir=Math.atan2(dy,dx), next=path[i+1];
+        if (i===1) heading=dir;
+        let end=dir;
+        if (Array.isArray(next)) {
+          const out=Math.atan2(next[1]-p[1],next[0]-p[0]);
+          end=dir+Math.atan2(Math.sin(out-dir),Math.cos(out-dir))/2;
+        }
+        const count=Math.ceil(d/1.4);
+        for (let k=1;k<=count;k++) {
+          push(cubic(start.x,p[0],d*Math.cos(heading),d*Math.cos(end),k/count),
+               cubic(start.y,p[1],d*Math.sin(heading),d*Math.sin(end),k/count));
+        }
+        heading=end;
+      }
+      handles.push(line.at(-1));
+    }
+    return {line,handles,length};
+  }
+
+  // Tilt the reference line through the two ends. Each existing hill key
+  // keeps its vertical distance from that line, including keys from 3D.
+  function setHeights(doc,length,start,finish) {
+    if (!(length>0) || ![start,finish].every(Number.isFinite))
+      throw Error('Draw a road and enter both heights in metres.');
+    const keys=doc.elevation, first=keys[0][1], last=keys.at(-1)[1];
+    const a=start*1000/length, b=finish*1000/length;
+    const tilt=(b-a)-(last-first);
+    const elevation=keys.map(([t,z,slope])=>{
+      const y=t===0?a:t===1?b:a+(z-first)+t*tilt;
+      return slope===undefined?[t,y]:[t,y,slope+tilt];
+    });
+    return {...doc,elevation,heightLength:length,keepGrade:false};
+  }
+
+  function fullSlope(doc,grade) {
+    const start=doc.elevation[0][1];
+    const elevation=[[0,start],[1,start+10*grade]];
+    return doc.heightLength?{...doc,elevation,keepGrade:true}:{...doc,elevation};
+  }
+
+  // Ordinary sketches preserve grade as the plan changes. After an explicit
+  // height edit, preserve metres instead. Keep the reference length even if
+  // the path is briefly reduced to one point.
+  function resizeProfile(doc,length) {
+    const ratio=doc.heightLength/length;
+    const offset=doc.keepGrade?doc.elevation[0][1]*(ratio-1):0;
+    const scale=doc.keepGrade?1:ratio;
+    const elevation=doc.elevation.map(([t,z,m])=>{
+      const value=z*scale+offset;
+      return m===undefined?[t,value]:[t,value,m*scale];
+    });
+    return {...doc,elevation,heightLength:length};
+  }
+
+  // Elevations in the saved recipe are metres per km of plan distance.
+  // All layers share the same fraction of true sampled horizontal length.
+  function build(doc) {
+    validate(doc);
+    const layout=plan(doc.path), {line,length}=layout;
+    if (length && doc.heightLength && doc.heightLength!==length)
+      doc=validate(resizeProfile(doc,length));
+    const curves=Object.fromEntries(Object.keys(fields).map(k => [k,profile(doc[k])]));
+    for (const p of line) {
+      p.t=length ? p.s/length : 0;
+      for (const k of Object.keys(fields)) p[k]=curves[k](p.t);
+      p.z=p.elevation*length/1000;
+    }
+    const cells=new Map();
+    let warning='', peak=0;
+    line.forEach((p,i) => {
+      const a=line[i-1] || p, b=line[i+1] || p;
+      const dx=b.x-a.x, dy=b.y-a.y;
+      p.heading=Math.atan2(dy,dx);
+      p.grade=(b.z-a.z)*100/(b.s-a.s || 1);
+      peak=Math.max(peak,Math.abs(p.grade));
+      if (i && i<line.length-1) {
+        const area=(p.x-a.x)*(b.y-p.y)-(p.y-a.y)*(b.x-p.x);
+        const k=2*area/((p.s-a.s)*(b.s-p.s)*Math.hypot(dx,dy));
+        if (!Number.isFinite(k) || Math.abs(k)*(p.width/2+.3)>.9)
+          p.issue='Tight inside edge';
+      }
+      const x=Math.floor(p.x/13), y=Math.floor(p.y/13);
+      for (let u=x-1;u<=x+1;u++) for (let v=y-1;v<=y+1;v++) {
+        for (const q of cells.get(u+','+v) || []) {
+          const gap=(p.width+q.width)/2;
+          if (p.s-q.s>gap*1.6 && Math.hypot(p.x-q.x,p.y-q.y)<gap+.5)
+            p.issue=q.issue='Possible overlap';
+        }
+      }
+      const id=x+','+y;
+      if (!cells.has(id)) cells.set(id,[]);
+      cells.get(id).push(p);
+      if (p.issue && !warning) warning=p.issue+' near '+Math.round(p.s)+' m';
+    });
+    return {...layout, curves, peak, warning, doc};
+  }
+  function height(p, offset) {
+    const edge=p.width/2, d=Math.abs(offset);
+    const slope=offset<0 ? p.left : p.right;
+    return p.z+Math.min(d,edge)*Math.sign(offset)*p.camber/100
+      + Math.max(0,d-edge-.9)*slope/100;
+  }
+  return {blank,example,fields,constant,profile,build,height,lift,drawElevation,setHeights,fullSlope};
+})();
+if (typeof module!=='undefined') module.exports=FreeDraw;
