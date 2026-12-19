@@ -554,6 +554,20 @@ class DriverTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.driver.status()
 
+    def test_same_edition_moves_legacy_stage_once(self):
+        from menu_audit import COMMUNITY_LOCATION, LEVELS
+        level = LEVELS['el-habal']
+        self.driver.row = {'level': level}
+        self.driver.apps.existing = lambda stage: None
+        self.driver.check_mods = Mock()
+        self.driver.record['bundle'] = 'new'
+        self.driver.current = lambda: self.driver.record | {'bundle': 'old'}
+        local = SimpleNamespace(tracks={level: ((level,), (level+'FullForward',), ('Wales',))})
+        self.driver.menu = SimpleNamespace(local=local)
+        self.assertEqual(self.driver.status(), ['update', 'uninstall'])
+        local.tracks[level] = ((level,), (level+'FullForward',), (COMMUNITY_LOCATION,))
+        self.assertEqual(self.driver.status(), ['repair', 'uninstall'])
+
     def test_wrong_approval_no_writes(self):
         self.driver.review = dict(id='123', action='install')
         with self.assertRaises(ValueError):
@@ -814,7 +828,7 @@ class MenuAuditTests(unittest.TestCase):
         archive = Container(str(stock))
         self.game = SimpleNamespace(index={p:(archive, i) for p,i in archive.files.items()}, read=archive.read)
 
-    def export(self, number, stages, broken):
+    def export(self, number, stages, broken, community=False):
         import struct
         names = ['/Game/'+self.paths[number][len('acr/Content/'):-7]]
         def fname(key):
@@ -832,7 +846,8 @@ class MenuAuditTests(unittest.TestCase):
                 rows.append(key+b'\x00\x03'+fname('/Game/Levels/'+stage)+key+bytes(4))
             if number == 1:
                 rows.append(key+b'\x00\x03'+ref('Levels', stage)+ref('TracksVariants', variant)
-                            +ref('TracksLocations', 'Wales'))
+                            +ref('TracksLocations', self.audit.COMMUNITY_LOCATION
+                                 if community and stage != 'TestStock' else 'Wales'))
             if number == 2:
                 header = b'\x00\x03'
                 if broken == 'short-header':
@@ -843,7 +858,11 @@ class MenuAuditTests(unittest.TestCase):
                 rows.append(key+b'\x00\x05'+key+fname(photo)+fname('T_LoadingPhoto')+bytes(4))
         if number == 3:
             rows.append(fname('Wales')+b'\x00\x03'+b''.join(ref('Tracks', stage)
-                        for stage in ['TestStock']+stages if broken != 'wales' or stage != self.levels[0]))
+                        for stage in ['TestStock']+([] if community else stages)
+                        if broken != 'wales' or stage != self.levels[0]))
+            if community and stages:
+                rows.append(fname(self.audit.COMMUNITY_LOCATION)+b'\x00\x03'+b''.join(
+                    ref('Tracks', stage) for stage in stages))
         body = b'\x00\x01'+struct.pack('<I', len(rows))+b''.join(rows)
         batch = (struct.pack('<I', len(names))+bytes(12+8*len(names))
                  +b''.join(struct.pack('>H', len(name)) for name in names)+''.join(names).encode())
@@ -851,9 +870,9 @@ class MenuAuditTests(unittest.TestCase):
         return (struct.pack('<15I', 0, header+72, 0, 0, 0, 0, 0, header, header, header+72, 0, 0, 0, 0, 0)
                 +batch+struct.pack('<QQ', 0, len(body))+bytes(56)+body)
 
-    def write(self, stem, stages, broken='', indexes=range(5), compression=None, assets=False):
+    def write(self, stem, stages, broken='', indexes=range(5), compression=None, assets=False, community=False):
         from stagegen.build.iostore_write import ChunkIn, write_container
-        chunks = [ChunkIn(bytes([i])*12, self.export(i, stages, broken), self.paths[i]) for i in indexes]
+        chunks = [ChunkIn(bytes([i])*12, self.export(i, stages, broken, community), self.paths[i]) for i in indexes]
         if assets:
             for stage in stages:
                 for asset in ('Levels/'+stage+'.umap', 'Stagegen/'+stage+'/T_LoadingPhoto.uasset'):
@@ -919,6 +938,25 @@ class MenuAuditTests(unittest.TestCase):
         audit.inspect([local])
         self.assertEqual(audit.effective.status(self.levels[0]), 'Wales link broken')
         self.expect('MENU-TIE', self.audit.resolve, [wales, self.source(self.write('Tie_9_P', []))])
+
+    def test_migrated_category_waits_for_launcher_and_preserves_stock(self):
+        level = self.levels[0]
+        legacy = self.write('Local_1_P', [level], assets=True)
+        merged = self.source(self.write('Launch_9_P', [level]))
+        audit = self.audit.Audit(self.game, [merged], True)
+        audit.inspect([legacy])
+        self.assertEqual(audit.state, 'checked')
+        community = self.write('Local_2_P', [level], assets=True, community=True)
+        audit.validate([community], level, False)
+        audit.inspect([community])
+        self.assertEqual(audit.state, 'pending')
+        fresh = self.source(self.write('Launch_10_P', [level], community=True))
+        audit = self.audit.Audit(self.game, [fresh], True)
+        audit.inspect([community])
+        self.assertEqual(audit.state, 'checked')
+        self.assertEqual(audit.effective.locations['Wales'], ('TestStock',))
+        self.assertEqual(audit.effective.locations[self.audit.COMMUNITY_LOCATION], (level,))
+        self.assertIn('rally category: Contour Stages', str(audit.notes))
 
     def test_bad_links_or_missing_texture_cannot_be_approved(self):
         audit = self.audit.Audit(self.game, [], False)

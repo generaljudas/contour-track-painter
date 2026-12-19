@@ -16,6 +16,12 @@ Sizes are decimal. Allow several minutes for local reconstruction. Build time de
 
 ## Driver experience
 
+### Contour Stages in Setup 1.0.8.7
+
+The menu update adds a **Contour Stages** rally card to offline Free Practice. It is a dedicated category alongside the existing game and other stage makers' rallies. Stage Doctor accepts earlier Wales entries and reports which category the game menu currently uses. Drivers with a verified edition 7 Wales entry can review **Update stage** using the newer installer, which reuses their verified world and paint files. In the ACR Launcher layout, the update replaces superseded owned menu inputs so the older Wales membership cannot be reintroduced by a merge. Other stage registrations and Quick Drive catalogs are preserved.
+
+The published 1.0.7.7 downloads still use Wales until the new installers are released. Contour does not use the launcher's generated Mod Stages row, which can replace explicitly registered stage links when it discovers unlisted worlds.
+
 ### Stage Doctor in Setup 1.0.7.7
 
 [Stage maker integration and release checks](MENU-COMPATIBILITY.md)

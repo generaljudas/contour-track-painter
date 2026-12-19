@@ -377,6 +377,49 @@ class InstallTests(unittest.TestCase):
             self.assertEqual(sha((self.mods/descriptor['provider']).read_bytes()), descriptor['sha256'])
             self.assertTrue((self.mods/(second_menu+'.utoc')).is_file())
 
+    def test_category_change_retires_old_menu_and_rebinds_catalog_transactionally(self):
+        first, _, _, old_menu = self.build(82)
+        audit = install.read(first/'audit.json')
+        audit['title'] = 'First stage'
+        (first/'audit.json').write_bytes(install.packed(audit))
+        old_plan = install.prepare(first)
+        install.apply(first/'install-plan.json', old_plan['plan_id'])
+        first_catalog = install._catalog_path(self.key)
+        original = first_catalog.read_bytes()
+        level = 'ContourLidar'+self.key[6:]
+        retired = {old_menu+ext: old_plan['actions']['install'][old_menu+ext]
+                   for ext in install.EXTENSIONS}
+        self.key = 'lidar-fedcba987654'
+        second, _, _, new_menu = self.build(83, installed_menu=old_menu)
+        audit = install.read(second/'audit.json')
+        audit.update(title='Second stage', compact_menu=True)
+        (second/'audit.json').write_bytes(install.packed(audit))
+
+        def rebind(plan, source, menus, provider):
+            return install.management._catalog_changes(
+                plan['build'], plan['level'], menus, provider,
+                plan['actions']['install'][provider]['sha256'],
+                {level+'FullForward': [level]}, remove=False)
+
+        with patch.object(install.management, '_menu_snapshot', return_value=retired), patch.object(
+                install.management, '_superseded_menus', return_value=retired), patch.object(
+                install, '_catalog_rebindings', side_effect=rebind):
+            plan = install.prepare(second)
+        self.assertEqual(plan['actions']['remove'], retired)
+        self.assertEqual(first_catalog.read_bytes(), original)
+        first_catalog.write_text('{"changed":true}')
+        with self.assertRaisesRegex(ValueError, 'launcher entries changed'):
+            install.apply(second/'install-plan.json', plan['plan_id'])
+        first_catalog.write_bytes(original)
+        install.apply(second/'install-plan.json', plan['plan_id'])
+        actual = install.read(first_catalog)
+        self.assertEqual(actual['provider'], new_menu+'.utoc')
+        self.assertEqual(actual['stages'], json.loads(original)['stages'])
+        self.assertFalse((self.mods/(old_menu+'.utoc')).exists())
+        install.restore(second/'install-plan.json', plan['plan_id'])
+        self.assertEqual(first_catalog.read_bytes(), original)
+        self.assertTrue((self.mods/(old_menu+'.utoc')).is_file())
+
     def test_modified_active_menu_blocks_approved_install(self):
         first,world,painting,menu = self.build(82)
         plan = install.prepare(first)

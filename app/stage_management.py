@@ -356,7 +356,7 @@ def _ownership_changes(data, mods, owner_path, owner, private, retired, incoming
     return [_metadata(path, packed(value)) for path, value in updated.items()]
 
 
-def _catalog_changes(build, level, retired, provider, provider_hash, variant_worlds):
+def _catalog_changes(build, level, retired, provider, provider_hash, variant_worlds, *, remove=True):
     root = profile().parent / 'CreatorRallyQuickDrive'
     try:
         lengths = read(regular(root / 'stage-lengths.json'))
@@ -369,8 +369,8 @@ def _catalog_changes(build, level, retired, provider, provider_hash, variant_wor
         descriptor = read(path)
         if descriptor.get('schema') != 1 or not isinstance(descriptor.get('stages'), list):
             continue
-        keep = [row for row in descriptor['stages']
-                if row.get('world') != level and row.get('id') != level + 'FullForward']
+        keep = [row for row in descriptor['stages'] if not remove
+                or (row.get('world') != level and row.get('id') != level + 'FullForward')]
         retired_record = retired.get(descriptor.get('provider'))
         old_hash = str(descriptor.get('sha256', '')).lower()
         rebind = (retired_record and descriptor.get('build') == build and old_hash == retired_record['sha256'])

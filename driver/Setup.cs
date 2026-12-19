@@ -16,7 +16,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Contour Stage Setup")]
 [assembly: AssemblyProduct("Contour Community Stages")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.7.7")]
+[assembly: AssemblyFileVersion("1.0.8.7")]
 
 internal sealed class Setup : Form {
     // Shared with the editor header and the stage cards in docs/stages.css.
@@ -472,7 +472,7 @@ internal sealed class Setup : Form {
                     selected == "recover" ? "Only the interrupted operation will be reversed." :
                     selected == "repair" ? (files.Length == 0 ? "All stage files match the original download." :
                     "Restore "+files.Length+" missing stage files. Existing files will be preserved.") :
-                    "We’ll add the stage to Free Practice under Wales. You can delete your download afterward and manage the stage from Windows Installed apps.";
+                    "We’ll list the stage under Contour Stages in Free Practice. You can delete your download afterward and manage the stage from Windows Installed apps.";
                 exact = (files.Length == 0 ? "Stage files already match." : String.Join("\r\n", files))+
                     "\r\nReview "+approval;
                 if (row.ContainsKey("replace_listing") && (bool)row["replace_listing"]) {
@@ -497,7 +497,7 @@ internal sealed class Setup : Form {
                 canLaunch = menu == "verified" && selected != "uninstall" && selected != "recover";
                 heading.Text = canLaunch ? "Ready for Free Practice" :
                                selected == "recover" ? "Recovered" : "Stage removed";
-                message.Text = canLaunch ? "Open ACR through Steam, then choose\r\nFree Practice  →  Change Rally Stage  →  Wales\r\n"+Pins.Title+" (Forward)" :
+                message.Text = canLaunch ? "Open ACR through Steam, then choose\r\nFree Practice  →  Change Rally Stage  →  Contour Stages\r\n"+Pins.Title+" (Forward)" :
                     "Other stages have been preserved. You can close this window.";
                 detail.Text = canLaunch ? "Keep custom stages offline. Avoid official events and leaderboards.\r\n\r\n"+
                     "To remove this stage, reopen this download or search for the stage in Windows Settings → Apps → Installed apps." :
@@ -509,7 +509,8 @@ internal sealed class Setup : Form {
                     heading.Text = "Waiting for ACR Launcher";
                     message.Text = (selected == "uninstall" ? "Stage files removed." : "Stage files installed.") +
                         " Choose Done, reopen ACR Launcher and choose Launch to update the stage list.";
-                    detail.Text = "Check offline Free Practice → Wales. To verify the menu, close the game and ACR Launcher, " +
+                    detail.Text = (selected == "uninstall" ? "Check your remaining stages in offline Free Practice. " :
+                        "Check offline Free Practice → Contour Stages. ") + "To verify the menu, close the game and ACR Launcher, " +
                         "then reopen this download. If a stage is missing, choose Stage Doctor and send the report.";
                 }
                 close.Text = "Done";

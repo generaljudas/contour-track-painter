@@ -6,7 +6,8 @@ from pathlib import Path
 
 def remove_stage(game, level, destination, stem):
     from loading_screens import TABLE as LOADING_TABLE, loading_table, table_source
-    from new_stage_menu import TABLE_PATHS, _menu_sources, write_menu
+    from new_stage_menu import (BACKGROUND_TABLE, COMMUNITY_LOCATION, TABLE_PATHS, _menu_sources,
+                                community_background_patch, replace_single_handle, write_menu)
     from stagegen.build import tables
     from stagegen.extract.zen import Package
 
@@ -32,21 +33,41 @@ def remove_stage(game, level, destination, stem):
     for table, keys in zip(edited, removed):
         table.rows = [[key, row] for key, row in table.rows if key not in keys]
     changed_locations = []
-    for key, row in locations.rows:
+    expected_locations = tables.Table(Package(original[TABLE_PATHS[3]]))
+
+    def remove_location(table, key, row):
+        before = table.handles(row, 'Tracks')
+        remaining = [name for name in before if name != level]
+        if key == COMMUNITY_LOCATION and not remaining:
+            table.rows = [[name, value] for name,value in table.rows if name != key]
+            return True
+        table.keep_handles(row, 'Tracks', set(remaining))
+        if key == COMMUNITY_LOCATION and table.handles(row, 'TracksVariants') == [variant]:
+            first = tracks.handles(tracks.row(remaining[0]), 'TracksVariants')
+            if not first:
+                raise ValueError('The remaining Contour stage has no default variant.')
+            replace_single_handle(table, row, 'TracksVariants', first[0])
+        if table.handles(row, 'Tracks') != remaining:
+            raise ValueError('Another stage location link changed.')
+        return False
+
+    for key, row in list(locations.rows):
         before = locations.handles(row, 'Tracks')
         if level in before:
-            locations.keep_handles(row, 'Tracks', set(before) - {level})
-            if locations.handles(row, 'Tracks') != [name for name in before if name != level]:
-                raise ValueError('Another stage location link changed.')
+            if remove_location(locations, key, row):
+                removed[3].add(key)
+            remove_location(expected_locations, key, expected_locations.row(key))
             changed_locations.append(key)
     if not changed_locations:
         raise ValueError('The installed stage has no location entry.')
     payloads = {path: table.build() for path, table in zip(TABLE_PATHS, edited)}
     actual = [tables.Table(Package(payloads[path])) for path in TABLE_PATHS]
+    if actual[3].names != expected_locations.names or actual[3].rows != expected_locations.rows:
+        raise ValueError('The updated location table differs from the reviewed changes.')
     audit = []
     for number, (before, after, deleted) in enumerate(zip(old, actual, removed)):
         expected = [key for key, _ in before.rows if key not in deleted]
-        if [key for key, _ in after.rows] != expected or before.names != after.names:
+        if [key for key, _ in after.rows] != expected or (number != 3 and before.names != after.names):
             raise ValueError('An unrelated menu row or name changed.')
         retained = hashlib.sha256()
         for key, row in before.rows:
@@ -54,7 +75,7 @@ def remove_stage(game, level, destination, stem):
                 continue
             expected_row = bytearray(row)
             if number == 3 and key in changed_locations:
-                before.keep_handles(expected_row, 'Tracks', set(before.handles(row, 'Tracks')) - {level})
+                expected_row = expected_locations.row(key)
             if expected_row != after.row(key):
                 raise ValueError('An unrelated menu field changed: ' + key)
             if number != 3 or key not in changed_locations:
@@ -72,6 +93,13 @@ def remove_stage(game, level, destination, stem):
     sources[LOADING_TABLE] = source
     providers.append(provider)
     audit.append(dict(path=LOADING_TABLE, **rows))
+    if any(key == COMMUNITY_LOCATION for key, _ in old[3].rows):
+        has_community = any(key == COMMUNITY_LOCATION for key, _ in actual[3].rows)
+        source, raw, provider, rows = community_background_patch(game, has_community)
+        sources[BACKGROUND_TABLE] = source
+        payloads[BACKGROUND_TABLE] = raw
+        providers.append(provider)
+        audit.append(rows)
     track_worlds = {key: actual[1].handles(row, 'Levels') for key, row in actual[1].rows}
     variant_worlds = {
         key: [world for track in actual[2].handles(row, 'Tracks') for world in track_worlds.get(track, ())]

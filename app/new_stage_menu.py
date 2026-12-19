@@ -18,11 +18,15 @@ from stagegen.extract.zen import Package
 TABLE_PATHS = (tables.T_LEVELS, tables.T_TRACKS, tables.T_VARIANTS, tables.T_LOCATIONS)
 HOST = 'WalesS4HafrenSouth'
 HOST_FORWARD = 'WelesS4HafrenSouthFullForward'
+COMMUNITY_LOCATION = 'ContourCommunityStages'
+COMMUNITY_TITLE = 'Contour Stages'
+BACKGROUND_TABLE = tables.DB+'TrackSelection/DT_TracksLocationsBackgrounds.uasset'
+BACKGROUND_ASSET = '/Game/Data/UITextures/Backgrounds/T_DefaultBackground'
 
 
 def menu_inventory(paths, registration=TABLE_PATHS):
     paths, registration = set(paths), set(registration)
-    return registration <= paths <= registration | {LOADING_TABLE}
+    return registration <= paths <= registration | {LOADING_TABLE, BACKGROUND_TABLE}
 
 
 def _sha(data):
@@ -79,6 +83,99 @@ def _replace_title(row, replacements):
         if not length or end>len(row):
             raise ValueError('The existing custom track title is malformed.')
         row[start:end] = tables._fstring(title)
+
+
+def replace_single_handle(table, row, field, target):
+    """Change one specific row reference without rewriting other FNames."""
+    references = table.handles(row, field)
+    if len(references) != 1:
+        raise ValueError('Expected one reference to '+field)
+    marker = b'\x00\x05'+table.fname(field)
+    original = marker+table.fname(references[0])
+    if row.count(original) != 1:
+        raise ValueError('Ambiguous reference to '+field)
+    row[:] = row.replace(original, marker+table.fname(target))
+
+
+def _place_community_location(locations, level):
+    """Move a Wales registration into our own rally card, using stock generic artwork."""
+    wales = locations.row('Wales')
+    members = locations.handles(wales, 'Tracks')
+    if members.count(level) != 1:
+        raise ValueError('The Wales location must contain the stage exactly once.')
+    if any(key == COMMUNITY_LOCATION for key, _ in locations.rows):
+        row = locations.row(COMMUNITY_LOCATION)
+        existing = locations.handles(row, 'Tracks')
+        if not existing or level in existing:
+            raise ValueError('The existing Contour stages location is inconsistent.')
+        locations.append_handle(row, 'Tracks', level, existing[0])
+    else:
+        # The stock Wales row supplies the supported layout and terrain/difficulty
+        # fields. Reference the game's generic rally plate and our background row.
+        row = locations.copy_row('Wales', COMMUNITY_LOCATION, {})
+        locations.keep_handles(row, 'Tracks', {level})
+        for field, target in (
+            ('TracksLocationsLogos', 'TEST_ACR'),
+            ('TracksLocationsBackgrounds', COMMUNITY_LOCATION),
+            ('Countries', 'Other'),
+            ('TracksVariants', level+'FullForward'),
+        ):
+            replace_single_handle(locations, row, field, target)
+        locations.replace_texts(row, [
+            ('STAGEGEN_CONTOUR_STAGES', COMMUNITY_TITLE),
+            ('STAGEGEN_CONTOUR_STAGES_DESC', 'Community-made stages for offline Free Practice.'),
+        ])
+    locations.keep_handles(wales, 'Tracks', set(members)-{level})
+
+
+def community_background_patch(game, present):
+    """Add/remove one generic background reference without changing other artwork."""
+    from stage_management import stage_directory
+    mods = stage_directory(game)
+    owner = read(RECEIPT) if RECEIPT.exists() else {'files': {}}
+    sources = []
+    for file in mods.glob('*.utoc'):
+        archive = Container(str(file))
+        if BACKGROUND_TABLE not in archive.files:
+            continue
+        if not re.fullmatch(r'pakchunk99-ContourMenuLidar[0-9a-f]{12}_\d+_P\.utoc', file.name) or not menu_inventory(archive.files):
+            raise ValueError('Another overlay supplies the rally background table.')
+        sources.append(archive)
+    sources.sort(key=_priority, reverse=True)
+    if len(sources) > 1 and _priority(sources[0]) == _priority(sources[1]):
+        raise ValueError('Ambiguous rally background providers.')
+    if sources:
+        container = sources[0]
+        index = container.files[BACKGROUND_TABLE]
+        raw = container.read(BACKGROUND_TABLE)
+        mode = 'managed_menu' if Path(container.utoc).name in owner['files'] else 'external_contour_menu'
+    else:
+        container, index = game.index[BACKGROUND_TABLE]
+        raw = game.read(BACKGROUND_TABLE)
+        mode = 'stock'
+    old = tables.Table(Package(raw))
+    table = tables.Table(Package(raw))
+    exists = any(key == COMMUNITY_LOCATION for key, _ in table.rows)
+    if present and not exists:
+        table.copy_row('TEST_LOCATION', COMMUNITY_LOCATION, {
+            '/Game/Data/UITextures/Tracks/T_TestTrackBackground': BACKGROUND_ASSET,
+            'T_TestTrackBackground': 'T_DefaultBackground',
+        })
+    elif not present and exists:
+        table.rows = [[key,row] for key,row in table.rows if key != COMMUNITY_LOCATION]
+    updated = raw if table.rows == old.rows and table.names == old.names else table.build()
+    actual = tables.Table(Package(updated))
+    if actual.names != table.names or actual.rows != table.rows or any(
+            actual.row(key) != row for key,row in old.rows if key != COMMUNITY_LOCATION):
+        raise ValueError('Rally background table readback changed another row.')
+    if present:
+        row = actual.row(COMMUNITY_LOCATION)
+        if row[8:10] != b'\x00\x03' or actual.names[struct.unpack_from('<I', row, 10)[0]] != BACKGROUND_ASSET:
+            raise ValueError('The Contour rally background is incorrect.')
+    provider = dict(path=BACKGROUND_TABLE, source=Path(container.utoc).name, source_mode=mode, prior_sha256=_sha(raw))
+    details = dict(path=BACKGROUND_TABLE, added_rows=[COMMUNITY_LOCATION] if present and not exists else [],
+                   removed_rows=[COMMUNITY_LOCATION] if exists and not present else [])
+    return (container,index), updated, provider, details
 
 
 def _priority(container):
@@ -170,7 +267,8 @@ def _menu_sources(game, explicit, level):
     return sources,payloads,providers
 
 
-def build_menu(game, existing_menu_container, destination, stem, level, title, timing_gates, *, loading=None, reverse=False):
+def build_menu(game, existing_menu_container, destination, stem, level, title, timing_gates, *, loading=None, reverse=False,
+               community=False):
     """Write a local menu trio and return its files, sources and verification audit.
 
     existing_menu_container may be None (discover managed providers), a local
@@ -209,17 +307,22 @@ def build_menu(game, existing_menu_container, destination, stem, level, title, t
     notes = []
     suffix = ' (Reverse)' if reverse else ' (Forward)'
     donor = variants.row(HOST_FORWARD)
+    location = 'Wales'
     if created:
         notes = tables._add_stage(*tabs,HOST,level,title)
         tracks.keep_handles(tracks.row(level),'TracksVariants',{variant})
         variants.rows = [(name,row) for name,row in variants.rows if name != level+'FullReverse']
         notes = [note for note in notes if not note.startswith('variant '+level+'FullReverse ')]
     else:
+        location_links = tracks.handles(tracks.row(level), 'TracksLocations')
         if (tracks.handles(tracks.row(level),'TracksVariants') != [variant]
                 or tracks.handles(tracks.row(level),'Levels') != [level]
                 or variants.handles(variants.row(variant),'Tracks') != [level]
-                or level not in locations.handles(locations.row('Wales'),'Tracks')):
-            raise ValueError('The existing track is not a compatible Forward-only Wales registration.')
+                or location_links not in (['Wales'], [COMMUNITY_LOCATION])
+                or [key for key,row in locations.rows if level in locations.handles(row,'Tracks')] != location_links
+                or locations.handles(locations.row(location_links[0]),'Tracks').count(level) != 1):
+            raise ValueError('The existing track is not a compatible Forward-only registration.')
+        location = location_links[0]
         # Use the table's existing Stagegen namespace keys, preserving all rows
         # belonging to other custom stages.
         _replace_title(tracks.row(level),[(f'STAGEGEN_{level}',title)])
@@ -228,9 +331,25 @@ def build_menu(game, existing_menu_container, destination, stem, level, title, t
             (f'STAGEGEN_{level}_FullForward_SHORT',title+suffix),
             (f'STAGEGEN_{level}_FullForward',title+suffix)])
     _set_lengths(variants.row(variant),donor,gates)
+
+    # Verify the location changes separately from the edited tracks and variants.
+    expected_locations = tables.Table(Package(original[TABLE_PATHS[3]]))
+    if created:
+        expected_locations.append_handle(expected_locations.row('Wales'), 'Tracks', level, HOST)
+    moved_to_community = community and location == 'Wales'
+    if moved_to_community:
+        replace_single_handle(tracks, tracks.row(level), 'TracksLocations', COMMUNITY_LOCATION)
+        _place_community_location(locations, level)
+        _place_community_location(expected_locations, level)
+        location = COMMUNITY_LOCATION
+        notes.append(f'track {level} listed under {COMMUNITY_TITLE}')
+
     payloads = {path:table.build() for path,table in zip(TABLE_PATHS,tabs)}
     actual = [tables.Table(Package(payloads[path])) for path in TABLE_PATHS]
-    additions = ([level],[level],[variant],[]) if created else ([],[],[],[])
+    location_additions = [key for key,_ in expected_locations.rows if key not in inventories[3]]
+    additions = ([level],[level],[variant],location_additions) if created else ([],[],[],location_additions)
+    if actual[3].names != expected_locations.names or actual[3].rows != expected_locations.rows:
+        raise ValueError('An unrelated location row or field changed.')
     audit = []
     for number,(old,new,extra) in enumerate(zip(before,actual,additions)):
         if [key for key,_ in new.rows] != [key for key,_ in old.rows]+extra:
@@ -240,13 +359,7 @@ def build_menu(game, existing_menu_container, destination, stem, level, title, t
         retained = hashlib.sha256()
         retained_count, changed_rows = 0, []
         for key,row in old.rows:
-            if number==3 and key=='Wales' and created:
-                if new.handles(new.row(key),'Tracks') != old.handles(row,'Tracks')+[level]:
-                    raise ValueError('Existing Wales track order changed.')
-                expected = bytearray(row)
-                old.append_handle(expected,'Tracks',level,HOST)
-                if expected != new.row(key):
-                    raise ValueError('An unrelated Wales location field changed.')
+            if number==3 and row != new.row(key):
                 changed_rows.append(key)
             elif not created and row != new.row(key) and ((number==1 and key==level) or (number==2 and key==variant)):
                 changed_rows.append(key)
@@ -261,7 +374,10 @@ def build_menu(game, existing_menu_container, destination, stem, level, title, t
                           changed_rows=changed_rows,added_rows=extra))
     if (actual[1].handles(actual[1].row(level),'TracksVariants') != [variant]
             or actual[1].handles(actual[1].row(level),'Levels') != [level]
+            or actual[1].handles(actual[1].row(level),'TracksLocations') != [location]
             or actual[2].handles(actual[2].row(variant),'Tracks') != [level]
+            or [key for key,row in actual[3].rows if level in actual[3].handles(row,'Tracks')] != [location]
+            or actual[3].handles(actual[3].row(location),'Tracks').count(level) != 1
             or not _check_lengths(actual[2].row(variant),actual[2].row(HOST_FORWARD),gates)):
         raise ValueError('The new track menu failed registration readback.')
     level_path_index, = struct.unpack_from('<i',actual[0].row(level),10)
@@ -286,8 +402,15 @@ def build_menu(game, existing_menu_container, destination, stem, level, title, t
         payloads[LOADING_TABLE] = raw
         providers.append(provider)
         audit.append(rows)
+    if any(key == COMMUNITY_LOCATION for key, _ in actual[3].rows):
+        source, raw, provider, rows = community_background_patch(game, True)
+        sources[BACKGROUND_TABLE] = source
+        payloads[BACKGROUND_TABLE] = raw
+        providers.append(provider)
+        audit.append(rows)
     hashes = write_menu(output, stem, payloads, sources)
-    return dict(level=level,variant=variant,title=title,location='Wales',created=created,
+    return dict(level=level,variant=variant,title=title,location=location,created=created,
+                location_changed=moved_to_community and not created,
                 registration_unchanged=unchanged,timing_gates_m=gates,
                 files=[stem+ext for ext in ('.pak','.utoc','.ucas')],
                 bytes=sum((output/(stem+ext)).stat().st_size for ext in ('.pak','.utoc','.ucas')),
