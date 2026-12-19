@@ -12,6 +12,7 @@ import recipe
 # One source of driver instructions for both the first error and the full report.
 HELP = {
     'MENU-READ': 'Setup could not read the actual stage list. Leave your files in place and send this report.',
+    'MENU-INPUT-READ': 'Setup read the combined stage list but could not verify one of its source tables. Leave your mods in place and send this report.',
     'MENU-TIE': 'Two packages have equal priority for the same stage table. Leave both in place and send this report.',
     'MENU-OWNER': 'Setup cannot identify who manages the combined stage list. Do not force a refresh. Send this report.',
     'MENU-EXTERNAL': 'Another mod supplies the stage list without a supported merge. Setup will keep it intact. Send this report.',
