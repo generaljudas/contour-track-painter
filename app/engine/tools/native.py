@@ -147,6 +147,11 @@ def contour_start_line(road):
     return float(road.get('event_timing_start_m', CONTOUR_START_LINE_M))
 
 
+def sector_stations(road):
+    start = contour_start_line(road) if road.get('contour_long_start') else 16
+    return np.linspace(start, road['station'][-1] - road.get('finish_runout_m', 25), 4)
+
+
 def contour_start_poses(road):
     start = contour_start_line(road)
     return {'BC_CompleStartTargetPoint_C': (start - CONTOUR_APPROACH_M, .65),
@@ -228,10 +233,9 @@ def route_cell(pk,road,payload):
                    key=lambda c: np.argmin(np.linalg.norm(host_line-c.loc,axis=1)))
     if len(sectors)!=4:
         raise ValueError('Expected four sector triggers')
-    timings=np.linspace(16,length-road.get('finish_runout_m',25),4)
+    timings=sector_stations(road)
     if road.get('contour_long_start'):
         roles.update(contour_start_poses(road))
-        timings = np.linspace(contour_start_line(road), timings[-1], 4)
     def move(c,s,h):
         pos,rot=pose(road,s,h)
         j=np.argmin(np.linalg.norm(host_line-c.loc,axis=1))

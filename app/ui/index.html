@@ -132,6 +132,18 @@
 <div id="loading">Reading the survey…</div></div>
 <div class="station"><div class="station-label"><small>ROUTE POSITION</small><output id="stationValue">0.00 km</output></div><button id="routeStart" type="button" title="Go to the beginning of the surveyed route">Start side</button><input id="station" type="range" min="0" max="100" step="1" aria-label="Route position, increasing from start side to finish side"><button id="routeFinish" type="button" title="Go to the end of the surveyed route">Finish side</button><span id="total"></span></div></section>
 <aside class="inspector"><div class="panel-head"><small>INSPECTOR</small><h2>Brush settings</h2></div>
+<details class="layers" id="pacePanel" hidden>
+ <summary>Co-driver pacenotes</summary>
+ <p id="paceStatus" role="status"></p>
+ <button id="paceRetry" type="button" hidden>Try again</button>
+ <div id="paceControls" hidden>
+  <div class="pace-navigation"><label for="paceList">Call from the start line</label><button id="pacePrev" aria-label="Previous call">&lsaquo;</button><button id="paceNext" aria-label="Next call">&rsaquo;</button></div>
+  <select id="paceList"></select>
+  <label for="paceCue">Spoken call</label><select id="paceCue"></select>
+  <div class="pace-timing"><button id="paceEarlier">Earlier</button><output id="paceOffset" aria-label="Call timing"></output><button id="paceLater">Later</button></div>
+  <button id="paceReset">Restore original call</button>
+ </div>
+</details>
 <section class="layers" id="dressingPanel" aria-labelledby="dressingTitle" hidden>
 <h4 id="dressingTitle">Stage dressing</h4>
 <select id="dressingDensity" aria-label="Stage dressing" aria-describedby="dressingNote">

@@ -45,7 +45,7 @@ class NoteOut:
 
 
 def pacenote_payload(pk: Package, notes: list[NoteOut],
-                     *, overrides: dict[int, str | None] | None = None) -> tuple[bytes, list[str]]:
+                     *, overrides: dict[int, NoteOut | str | None] | None = None) -> tuple[bytes, list[str]]:
     """Return the export and names while retaining the generated row identities."""
     e = pk.exports[0]
     d = pk.d
@@ -87,13 +87,19 @@ def pacenote_payload(pk: Package, notes: list[NoteOut],
         need(rn)
         for t in note.tokens:
             need(t)
-    for cue in overrides.values():
-        if cue is not None:
-            need(cue)
+    for change in overrides.values():
+        if isinstance(change, NoteOut):
+            for token in change.tokens:
+                need(token)
+        elif change is not None:
+            need(change)
     for k, note in enumerate(notes):
         if k in overrides and overrides[k] is None:
             continue
-        tokens = [overrides[k]] if k in overrides else note.tokens
+        change = overrides.get(k)
+        if isinstance(change, NoteOut):
+            note = change
+        tokens = [change] if isinstance(change, str) else note.tokens
         rows += _fname(names, f"R{k:04d}")
         rows += _hdr(5)
         rows += struct.pack("<ff", note.distance, note.length)
