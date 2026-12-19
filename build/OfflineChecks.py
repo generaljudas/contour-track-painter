@@ -73,6 +73,7 @@ def main():
         subprocess.run([sys.executable, '-I', '-B', str(APP.parent/'driver/test_driver.py')], check=True)
         subprocess.run([sys.executable, '-B', str(APP.parent/'build/test_pavement_study.py')], check=True)
         subprocess.run([sys.executable, '-B', str(APP.parent/'build/test_pavement_joins.py')], check=True)
+        subprocess.run([sys.executable, '-B', str(APP.parent/'build/test_pavement_weather.py')], check=True)
         sys.path.insert(0, str(APP))
         import project  # Configure the bundled engine before loading the tests.
         if project.LAB != APP / 'engine':

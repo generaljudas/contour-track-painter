@@ -37,7 +37,7 @@ Windows CI runs the offline suite and `build/TestDesktopUpdate.ps1`. Use Windows
 
 ### Pavement research
 
-Use the [Monte Carlo survey](research-pavement.md#reproduce-the-study) to compare surface materials and road profiles with a supported local installation. The offline suite exercises the geometry on synthetic roads. The stock survey runs separately.
+Use the [Monte Carlo survey](research-pavement.md#reproduce-the-study) to compare surface materials and road profiles with a supported local installation. The offline suite exercises the geometry on synthetic roads. The stock survey runs separately. The [rain and first-pass snow study](research-pavement.md#rain-and-first-pass-snow) covers the Gates Pass mask experiment, driver feedback and a read-only weather material survey.
 
 ### Offline foliage studies
 

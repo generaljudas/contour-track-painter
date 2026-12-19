@@ -192,4 +192,47 @@ The R3 survey found 49 out of 300 automatic spans sharing a bank interval with a
 
 Both reference environments use dedicated weather controls in asphalt materials. The Gates Pass texture layout uses a simpler material. Preserve the custom maps and their UVs at the original vertices. The local R4 experiment changes the material's rain response, with a second setting on low spots selected by local elevation residual and grade. They cover about 2.16% of the asphalt area. It adds no standing water simulation, extra grip penalty or always-visible puddle artwork. Test with matched illumination at 0% and 100% wetness and watch for overly sharp boundaries. Material parameter readback cannot confirm a visible wet effect.
 
-The stage-specific material and cook changes remain local. The editor change applies to automatic dressing. General pavement authoring stays experimental.
+The editor change applies to automatic dressing. The R7 weather experiment below runs separately. The stage-specific cook and authored artwork stay local.
+
+## Rain and first-pass snow
+
+### What the driver saw on Gates Pass
+
+| Trial | Method | Result |
+| --- | --- | --- |
+| R5 | Five wet responses assigned to existing triangles | Hard-edged blocks in a storm |
+| R6 | One lane response across six texture sheets | No visible pools |
+| R7 | Local contours with 24 steps from the lane to the strongest response | Convincing wet sheen, still no distinct pools. Uniform white snow until the driver left tyre marks. |
+
+Keep R7 as the wet appearance reference. The drive does not establish whether the extra geometry helped the sheen. Before spending more triangles on it, compare to a uniform lane with the same weather, light, exposure, reflection settings and elapsed time. Check frame times separately.
+
+### How the R7 experiment works
+
+[PavementRain.py](../build/PavementRain.py) contains the geometry and weather parameter code for this trial. It is a research module outside the editor. It neither builds nor installs a complete stage.
+
+1. Call `sites` with the 21-column road profiles, station and transverse coordinates, strip indices and authored holes. All lengths are metres except the vertex positions in centimetres. Positive hole offsets are left of centre. Seed 71236 controls the variation. R7 used 17 holes, 19 low points below the lowest spill path and 23 additional dips below a smoothed road profile. The three selection measures do not imply simulated water depth.
+2. Use `refine` on each original sheet. Each 32 m block selects an 8 m strip of a 32 m square atlas. Pass one block index per triangle so repeated artwork does not repeat puddles. Keep a constant vertex colour. Subdivide around the sites, split adjoining edges consistently and cut the triangles along contours of a continuous field. Each level returns faces and their original parent IDs. Skip empty levels. The renderer still gets discrete material values.
+3. The lab used `tune` on the author's original, unmodified asphalt template for each level. Only wet porosity, wet roughness response and wet specular response vary. The lane uses 0.72, 1.12 and 0.94. The core uses 0.12, 2.00 and 1.30. Keep the original material, texture inputs and mapping for dry conditions. Never write back into the game installation during a survey.
+4. Check each child against its parent with `coverage`. Sum the oriented fractions per original face and require one. Verify interpolated UVs, normals and tangents, exact shoulder joins and one step at most across a shared edge. Leave driving contact and physical materials unchanged.
+
+The local replay of this code matched the archived R7 road section digest and all 150 material payloads. The R7 archive had 1,587,026 road and shoulder render triangles versus 906,920 in R6. The masks covered 84.82 m², including 20.93 m² at the strongest response. All 18 dry textures matched R6 byte for byte. The visual experiment retained the 816,228 asphalt contact triangles. These figures describe the build, not rendered water or grip.
+
+### Stock material survey
+
+Run the [read-only survey](../build/PavementWeather.py) with the [development dependencies](development.md#run-from-source-and-check-a-change), Node on PATH and the Steam folder for ACR build 26756580. The survey uses a temporary Contour profile. It prints selected master defaults and instance overrides for six named road materials. Missing overrides mean inheritance. A false override explicitly disables a switch.
+
+```powershell
+& .\.venv\Scripts\python.exe -B .\build\PavementWeather.py $env:CONTOUR_GAME_ROOT
+```
+
+The broader lab survey resolved the applied road materials across 338 meshes in La Bollène, Sisteron, Munster and Saverne. It included 793 advanced asphalt material sections. The six-instance command above checks the representative materials independently of that inventory.
+
+- **Water.** All 6,311 centreline samples on Turini to Peira Cava (Forward) hit `MI_BolleneAsphalt1`. It binds a packed macro/puddle mask, tyre marks and grooves. Wetness is enabled and the separate standing-water switch is off across all 53 applied advanced asphalt instances in the four worlds. None of 681 La Bollène projectors used either of the dedicated puddle materials checked. The eleven asphalt puddle decal centres found in Alsace were kilometres from the stage tarmac. A local wet-only decal remains an experiment. Its dry invisibility needs verification.
+- **Snow.** The stock asphalt survey found driving-line snow masking on 788 sections and the trajectory normal map on 782. All four principal asphalt instances and both Greek gravel instances enable driving-line masking, trajectory normals, world noise and transition adjustment. They bind the same snow transition texture. Gates Pass uses `M_Simple` with the snow layer enabled but those controls off by default. All 150 R7 road instances had no snow or trajectory overrides. Static switch metadata alone cannot enable a shader variant or identify which texture samples contributed to a rendered frame.
+- **Uncertainty.** Initial snow cover, tyre impressions after a pass and reflective wet patches need separate observations. These findings do not prove that water and snow share a mask. Snow quality on generated gravel remains unconfirmed.
+
+### Next comparison
+
+On Gates Pass, inspect the left wheel path at 227 m and 436 m from the timing line and the right at 650 m and 1.088 km. Compare clear at 0% and 100% starting wetness, then a storm at 100%. If testing another material, isolate one patch and require an unchanged dry image beside the control.
+
+For snow, compare untouched pavement before moving with the same area after a pass. The original Turini stage and the experimental Moulinet road use the same asphalt instance on different geometry. Compare Elatia and the Carno test road for gravel. If a common material produces different initial marks, examine trajectory inputs, UV sets and vertex colours before changing the dry artwork. Keep setup, weather and observation time comparable. These are local test stages, outside the editor catalog.
