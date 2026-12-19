@@ -1,6 +1,6 @@
 # ACR community stages · Windows public beta
 
-**[Download Pánuco – Copala Forward](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.13)
+**[Download Pánuco – Copala Forward](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.14)
 
 Each download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
 
@@ -22,7 +22,11 @@ Pánuco is the active public installer. El Habal and Castle Creek downloads are 
 
 Open the new Castle Creek download and choose **Update stage**. The 6.70 km timed stage now continues through the downhill bends to a gently rising finish straight. Allow 350 m after the line to brake for the marshal. Updated desert autofill covers the whole route. The stage ID and loading photo are unchanged.
 
-El Habal and Pánuco keep their Edition 7 installers and Setup 1.0.9.7. Drivers who already have those stages under Contour Stages can leave them installed.
+Drivers who already have El Habal or Pánuco under Contour Stages can leave their Edition 7 stages installed.
+
+### Source table reports in Setup 1.0.11.7
+
+If an earlier Pánuco installer stopped with `MENU-READ`, open Setup 1.0.11.7 with the game and ACR Launcher closed. If Setup still stops, choose **Copy report** and send it to the stage creator. The report distinguishes a failed source table from a failed combined menu and includes the table, priority and reason.
 
 ### Worldlaps and ACR Launcher in Setup 1.0.9.7
 
