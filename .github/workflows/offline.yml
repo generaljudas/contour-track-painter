@@ -3,6 +3,20 @@ on: [pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  wizard:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix helper/runtime --ignore-scripts --no-audit
+      - run: node helper/runtime/build.mjs
+      - run: node helper/build-preview.cjs
+      - run: node helper/runtime/test.mjs
   check:
     runs-on: windows-latest
     timeout-minutes: 20

@@ -1,0 +1,226 @@
+import {checkFeature,checkResult,sample} from './feature_contract.js';
+
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function fingerprint(feature){
+ const bytes=new TextEncoder().encode(JSON.stringify(feature));
+ const hash=await crypto.subtle.digest('SHA-256',bytes);
+ return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+
+// Only plain text, fixed elements and trusted event handlers reach the editor.
+function render(item,act){
+ if(typeof item==='string')return document.createTextNode(item);
+ const {tag,props:p,children}=item;
+ const el=document.createElement(tag==='row'?'div':tag==='plot'?'canvas':tag);
+ if(tag==='plot'){
+  const a=p.points,low=Math.min(...a),span=Math.max(...a)-low||1;
+  el.width=600;el.height=132;
+  const c=el.getContext('2d');
+  c.beginPath();a.forEach((n,i)=>c.lineTo(i*600/Math.max(1,a.length-1),123-114*(n-low)/span));
+  c.strokeStyle='#ffca56';c.lineWidth=4;c.stroke();return el;
+ }
+ if(tag==='row')el.className='featureRow';
+ if(tag==='input'){
+  el.type=p.range?'range':'number';
+  for(const k of ['min','max','step','value'])el[k]=p[k];
+  el.setAttribute('aria-label',p.id);
+  el.onchange=()=>{if(el.checkValidity()&&Number.isFinite(el.valueAsNumber))act({id:p.id,value:el.valueAsNumber})};
+  return el;
+ }
+ if(tag==='button'){
+  el.type='button';el.onclick=()=>act({id:p.id,value:null});
+ }
+ el.append(...children.map(child=>render(child,act)));
+ return el;
+}
+
+export function wizard(root,editor,engine){
+ root.innerHTML=`
+  <form id="featureForm">
+   <label for="featurePrompt">What should Contour do?</label>
+   <textarea id="featurePrompt" rows="3" maxlength="480" required placeholder="Find long straights where I could put a camera. Let me jump to each one."></textarea>
+   <div class="helper-row"><button class="primary" id="featureMake">Build my idea</button>
+    <button type="button" id="featureClear" hidden>Start over</button></div>
+   <p id="featurePrivacy"></p>
+  </form>
+  <div role="status" id="featureStatus"></div>
+  <div id="featureLive" hidden>
+   <div class="helper-row"><strong id="featureName"></strong><button id="featureBack">Previous version</button></div>
+   <div id="featureOutput"></div>
+   <button id="featureShare">Send for review</button>
+   <div id="featureReview" hidden>
+    <strong>Share this version publicly?</strong>
+    <p>The team will see the generated code on GitHub. Your track stays local. Check the code for personal details before sharing.</p>
+    <details><summary>View what will be shared</summary><pre id="featureSource"></pre></details>
+    <div class="helper-row"><button class="primary" id="featureSend">Yes, send it</button><button id="featureCancel">Cancel</button></div>
+   </div>
+  </div>
+  <div id="featureExamples"><small>TRY A FINISHED IDEA</small><div id="featureGallery"></div></div>
+  <details><summary>Preview engine credits</summary><pre id="featureLicense"></pre></details>`;
+ const get=name=>root.querySelector('#feature'+name);
+ const note=text=>{get('Status').textContent=text};
+ const prompt=get('Prompt'),output=get('Output');
+ let active=false,config={},busy=false,job=0,worker,timeout,timer,survey,road,station,paintCount;
+ let current=null,previous=null,marks=[],ready=false,running=false;
+ get('License').textContent=engine.license;
+ function controls(){
+  get('Live').hidden=!current;
+  get('Make').disabled=busy||!config.coding;
+  get('Make').textContent=busy?'Working…':current?.id?'Update my idea':current?'Make my version':'Build my idea';
+  get('Clear').hidden=!current&&!busy;
+  get('Back').hidden=!previous||busy;
+  get('Share').hidden=!current?.id||!config.submit||!!current?.sent;
+  get('Send').disabled=get('Share').disabled=busy||!ready;
+  get('Examples').hidden=!!current||busy;
+  prompt.disabled=busy;
+  prompt.placeholder=current?'What would you change about this version?':'Find long straights where I could put a camera. Let me jump to each one.';
+  get('Privacy').textContent=config.coding?
+   'Codex receives your idea and previous code. Your road stays on this device.':
+   'Connect a Codex host to build new ideas. You can try a finished feature below.';
+  if(current)get('Name').textContent=current.feature.title;
+ }
+ function stop(){
+  clearTimeout(timeout);clearTimeout(timer);
+  worker?.terminate();worker=null;running=false;
+ }
+ function fail(message){
+  stop();ready=false;marks=[];output.inert=true;
+  get('Review').hidden=true;note(message);controls();editor.redraw();
+ }
+ function run(event=null){
+  if(!active||!current||running)return;
+  stop();
+  const here=editor.read();
+  if(!here.survey)return fail('Open a road to try this feature.');
+  try{
+   if(survey!==here.survey){
+    survey=here.survey;road=sample(survey);current.state={};if(previous)previous.state={};
+   }
+   station=here.station;
+   const placements=editor.placements();
+   paintCount=placements.length;
+   const objects=placements.slice(-500).map(({x,y,angle,scale})=>({x,y,angle,scale}));
+   const input={road,station,objects,painted:paintCount,length:survey.stage.length,state:current.state,event};
+   const url=URL.createObjectURL(new Blob([engine.worker],{type:'text/javascript'}));
+   try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+   const instance=worker;
+   running=true;output.inert=true;ready=false;controls();
+   timeout=setTimeout(()=>fail('This feature took too long. Try a simpler revision.'),3000);
+   worker.onerror=e=>{e.preventDefault();if(worker===instance)fail('Unable to run the preview.')};
+   worker.onmessage=({data})=>{
+    if(worker!==instance)return;
+    stop();
+    if(survey!==editor.read().survey)return run();
+    try{
+     if(data.error)throw Error(data.error);
+     const result=checkResult(data.panel,input.length,event);
+     const scroll=output.scrollTop;
+     output.replaceChildren(render(result.view,run));output.scrollTop=scroll;
+     current.state=result.state;
+     marks=result.marks.map(p=>({label:p.label,point:survey.at(p.m)}));
+     ready=true;output.inert=false;controls();
+     if(event&&event.value===null&&result.jump!=null)editor.jump(result.jump);
+     editor.redraw();
+    }catch(error){fail(error.message)}
+   };
+   worker.postMessage({feature:current.feature,input});
+  }catch(error){fail(error.message)}
+ }
+ function select(next){
+  stop();marks=[];ready=false;
+  previous=current;current=next;
+  get('Review').hidden=true;output.replaceChildren();
+  controls();editor.redraw();run();
+ }
+ for(const feature of engine.gallery){
+  const b=document.createElement('button');b.textContent=feature.title+'  →';
+  b.onclick=()=>{note('Example from the team');select({feature:checkFeature(feature),state:{}})};
+  get('Gallery').append(b);
+ }
+ get('Back').onclick=()=>{note('Switched versions.');select(previous)};
+ get('Clear').onclick=()=>{
+  job++;busy=false;prompt.value='';note('');select(null);previous=null;controls();prompt.focus();
+ };
+ prompt.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();get('Form').requestSubmit()}};
+ get('Form').onsubmit=async e=>{
+  e.preventDefault();
+  if(busy||!config.coding||!prompt.value.trim())return;
+  const seq=++job,start=Date.now(),text=prompt.value.trim();
+  busy=true;get('Review').hidden=true;controls();note('Codex is writing your feature…');
+  try{
+   const parent=current?.id||(current?'example-'+await fingerprint(current.feature):null);
+   if(seq!==job)return;
+   const {id}=await editor.request('create',{text,parent});
+   while(seq===job&&Date.now()-start<190000){
+    await sleep(1100);
+    if(seq!==job)return;
+    const result=await editor.request('result',{id});
+    if(seq!==job)return;
+    if(result.pending){note('Writing and testing your idea · '+Math.round((Date.now()-start)/1000)+' s');continue}
+    const feature=checkFeature(result.feature);
+    if(await fingerprint(feature)!==result.digest)throw Error('The preview changed. Try again.');
+    if(seq!==job)return;
+    prompt.value='';note('Try it below. You can ask for another change.');
+    select({id,digest:result.digest,feature,state:{}});return;
+   }
+   if(seq===job)note('The build took too long. Try a smaller request.');
+  }catch(error){if(seq===job)note(error.message)}
+  finally{if(seq===job){busy=false;controls()}}
+ };
+ get('Share').onclick=()=>{
+  get('Source').textContent=JSON.stringify(current.feature,null,2);
+  get('Review').hidden=false;get('Review').scrollIntoView({block:'nearest'});
+ };
+ get('Cancel').onclick=()=>{get('Review').hidden=true};
+ get('Send').onclick=async()=>{
+  if(!ready||busy||get('Review').hidden||!current?.id||current.sent)return;
+  const target=current,seq=++job;
+  busy=true;controls();get('Review').hidden=true;note('Sending this version for review…');
+  try{
+   const result=await editor.request('review',{id:target.id,digest:target.digest});
+   target.sent=true;
+   if(seq===job)note(result.number?'Sent to the team for review. Reference #'+result.number+'.':'Demo only. Nothing was published.');
+  }catch(error){if(seq===job)note(error.message)}
+  finally{if(seq===job){busy=false;controls()}}
+ };
+ return {
+  connect(options){config=options;controls()},
+  show(on){
+   active=on;get('Review').hidden=true;
+   stop();marks=[];editor.redraw();
+   if(on)run();
+  },
+  refresh(){
+   if(!active||!current||running)return;
+   const here=editor.read();
+   if(!here.survey)return;
+   if(here.survey!==survey){clearTimeout(timer);run();return}
+   if(ready&&(here.station!==station||editor.placements().length!==paintCount)){
+    clearTimeout(timer);timer=setTimeout(()=>run(),90);
+   }
+  },
+  draw(view){
+   if(!active||survey!==view.survey||view.mode!=='plan'||!marks.length)return;
+   const c=view.ctx;
+   c.save();c.setTransform(view.dpr,0,0,view.dpr,0,0);
+   c.font='600 12px "Segoe UI"';c.textBaseline='middle';c.textAlign='left';
+   const labels=[];
+   for(const {point,label} of marks){
+    const [x,y]=view.pixel(point[0],point[1]);
+    if(x<0||x>view.w||y<0||y>view.h)continue;
+    const w=25+c.measureText(label).width,left=Math.min(x-8,view.w-w);
+    const offset=[0,-25,25,-50,50,-75,75].find(d=>y+d>=11&&y+d<view.h-11&&
+     labels.every(p=>Math.abs(y+d-p.y)>23||left>p.right||left+w<p.left));
+    if(offset!=null){
+     const v=y+offset;
+     labels.push({left,right:left+w,y:v});
+     c.strokeStyle='#194636';c.lineWidth=1.5;c.beginPath();c.moveTo(x,y);c.lineTo(left+8,v);c.stroke();
+     c.fillStyle='#194636';c.beginPath();c.roundRect(left,v-11,w,22,11);c.fill();
+     c.fillStyle='#ffca54';c.fillText(label,left+10,v);
+    }
+    c.fillStyle='#ffca54';c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fill();
+   }
+   c.restore();
+  }
+ };
+}

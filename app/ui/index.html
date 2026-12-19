@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contour Track Painter</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/survey.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contour Track Painter</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/survey.css"><link rel="stylesheet" href="/helper.css"></head>
 <body class="at-start">
 <header><div class="header-brand"><div class="brand"><svg class="mark" viewBox="0 0 42 38" width="36" height="33" fill="none" aria-hidden="true"><path d="M3 31 16 8c3-5 8-5 11 0l12 23M10 31l10-17q1.5-3 3 0l10 17m-16 0 4.5-8 4.5 8" stroke="#ffc340" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/></svg>Contour<span class="brand-sub">Track Painter</span></div><button id="appUpdate" hidden>Update available</button></div>
 <div class="head-actions"><button id="startImport">Import painting…</button><button id="newTrack">New Track</button><button id="collaborate">Share &amp; Combine</button><span id="saveStatus" aria-live="polite">No track open</span><button id="drafts">Drafts</button><button id="saveDraft" title="Update current draft (Ctrl+S)">Save</button><button id="saveAs" title="Create another named draft (Ctrl+Shift+S)">Save As…</button><button id="build" class="orange">Build &amp; Install</button><button id="projectMenu" aria-expanded="false">Project</button></div>
@@ -262,4 +262,10 @@
 <div class="guide-actions"><button id="guideBack" type="button">Back</button><button id="guideNext" type="button" class="primary">Next</button></div>
 </section><div id="toolTip" role="tooltip" hidden></div>
 <dialog id="appUpdateDialog" aria-labelledby="appUpdateTitle"><h2 id="appUpdateTitle">Update Contour</h2><p id="appUpdateStatus" role="status"></p><label id="appUpdateNameRow" class="draft-name-row" hidden>Draft name <input id="appUpdateName" maxlength="120"></label><div class="app-update-actions"><button id="appUpdateSave" class="primary" hidden>Save &amp; update</button><button id="appUpdateDiscard" hidden>Discard &amp; update</button><button id="appUpdateCancel">Cancel</button></div></dialog>
-<script src="/app.js" type="module"></script></body></html>
+  <section id="wizardWelcome" hidden aria-labelledby="wizardTitle">
+   <button type="button" id="wizardDismiss" aria-label="Dismiss Wizard introduction">×</button>
+   <strong id="wizardTitle"><span aria-hidden="true">✦</span> Meet Contour Wizard</strong>
+   <p>Type what you’d like to add or change in Contour. No coding needed.</p>
+   <button type="button" id="wizardTry">Open Wizard <span aria-hidden="true">→</span></button>
+  </section>
+  <script src="/app.js" type="module"></script></body></html>
