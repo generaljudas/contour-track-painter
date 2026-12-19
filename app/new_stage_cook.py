@@ -23,7 +23,7 @@ from project import REMIX, game, track as load_track
 from scene import fingerprint
 
 
-WRITER_VERSION = 5
+WRITER_VERSION = 6
 
 
 def writers():
@@ -177,7 +177,7 @@ def _base_world(track, fs, progress, *, pace_note_edits=None):
             archive = 'ContourLidarWorld'+track.level.removeprefix('ContourLidar')+key[:8]
             report = build_world(fs, track.level, road, [], folder,
                                  archive_name=archive, restore_sequence_cells=True,
-                                 stock_layer_eligibility=False, **note_options)
+                                 stock_layer_eligibility=False, stage_notes=True, **note_options)
             if row and not np.allclose(report['sector_stations_m'], row['timing'], rtol=0, atol=1e-6):
                 raise ValueError('Showcase timing failed verification.')
             from stagegen.extract.iostore import Container
@@ -530,6 +530,9 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     archive = Container(str(directory/(stem+'.utoc')))
     if set(archive.files) != set(hashes) or any(_digest(archive.read(path)) != sha for path, sha in hashes.items()):
         raise ValueError('Native painting archive binary readback failed.')
+    from lidar_native import pacenote_path, verify_pacenotes
+    table_path = 'acr/Content/' + pacenote_path(track.level).removeprefix('/Game/') + '.uasset'
+    verify_pacenotes(track.level, Package(base.read(table_path)), Package(archive.read(forward_path)))
     if dressing and dressing['version'] >= 10:
         from spectator_contact import verify_contacts
         verify_contacts(dressing, lambda key: archive.read(prefix + key + '.umap'))

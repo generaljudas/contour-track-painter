@@ -87,7 +87,7 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(set(recipe.STAGES), {s for s, _ in source_recipe.SOURCES.values()})
         for slug in recipe.STAGES:
             row = source_recipe.reference(slug)
-            self.assertEqual(row['version'], 7)
+            self.assertEqual(row['version'], 8)
             self.assertTrue(row['photo'])
             self.assertEqual(row['loading_photo'], dict(action='set', name=recipe.PHOTOS[slug][0]))
             texture = 'acr/Content/Stagegen/'+row['level']+'/T_LoadingPhoto.uasset'
@@ -103,7 +103,7 @@ class RecipeTests(unittest.TestCase):
             for name, f in row['files'].items():
                 target = source_recipe.release_name(name, f['role'])
                 if f['role'] == 'paint':
-                    self.assertIn('_88_P.', target)
+                    self.assertIn('_89_P.', target)
                 else:
                     self.assertEqual(name, target)
 

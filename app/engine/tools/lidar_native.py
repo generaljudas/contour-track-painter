@@ -12,7 +12,7 @@ import numpy as np
 from stagegen.build import container_header as CH, writers as W
 from stagegen.build.cityhash import name_hash
 from stagegen.build.iostore_write import ChunkIn, container_header_chunk_id, write_container
-from stagegen.build.rename import level_renamer, rename_package
+from stagegen.build.rename import export_hash, level_renamer, rename_package
 from stagegen.build.wp_hash import read_grid
 from stagegen.build.zen_write import rewrite_package
 from stagegen.extract.iostore import Container
@@ -156,13 +156,67 @@ def baked_world(game,road):
     return rewrite_package(pk,{0:W.baked_payload_full(bf,bf.meshes)}),sources,changes
 
 
-def pack_world(game,level_name,updates,base):
-    ren_level=level_renamer(SOURCE,level_name)
-    private={path_name(p):'/Game/Stagegen/'+level_name+'/'+path_name(p)[6:] for p in [BAKED,NOTES]}
-    def rename(n):
-        head,dot,tail=n.partition('.')
-        if head in private: return private[head]+dot+tail
-        return ren_level(n)
+def pacenote_path(level):
+    # External profiles use the short object name. Keep it stable across drafts
+    # and rebuilds, including routes with identical display names.
+    return f'/Game/Stagegen/{level}/Data/Pacenote/Tables/DT_Pacenote{level}Forward'
+
+
+def _pacenote_slot(package, path):
+    names = package.imported_package_names()
+    index = names.index(path)
+    refs = [ref for ref in package.imports if ref >> 62 == 2]
+    slot = unique((ref & 0xffffffff for ref in refs if ((ref >> 32) & 0x3fffffff) == index),
+                  'pacenote table import')
+    offset = package.imported_hashes_off + 8 * slot
+    if offset + 8 > package.import_map_off or sum((ref & 0xffffffff) == slot for ref in refs) != 1:
+        raise ValueError('Invalid or shared pacenote import hash slot.')
+    return offset
+
+
+def _retarget_pacenotes(package, path):
+    # rename_package updates package names and exports, but hard references
+    # in other packages still identify the donor export by its old hash.
+    offset = _pacenote_slot(package, path)
+    if struct.unpack_from('<Q', package.d, offset)[0] != export_hash(Path(NOTES).stem):
+        raise ValueError('Unexpected source pacenote import.')
+    data = bytearray(package.d)
+    struct.pack_into('<Q', data, offset, export_hash(path.rsplit('/', 1)[1]))
+    return bytes(data)
+
+
+def verify_pacenotes(level, table, forward):
+    path = pacenote_path(level)
+    name = path.rsplit('/', 1)[1]
+    if (table.name != path or len(table.exports) != 1 or table.exports[0].name != name
+            or table.exports[0].public_hash != export_hash(name)):
+        raise ValueError('The stage pacenote table has the wrong identity.')
+    offset = _pacenote_slot(forward, path)
+    if struct.unpack_from('<Q', forward.d, offset)[0] != table.exports[0].public_hash:
+        raise ValueError('The Forward gameplay cell does not resolve its stage pacenotes.')
+
+
+def _world_renamer(level_name, stage_notes):
+    ren_level = level_renamer(SOURCE, level_name)
+    private = {path_name(p): '/Game/Stagegen/' + level_name + '/' + path_name(p)[6:]
+               for p in (BAKED, NOTES)}
+    if stage_notes:
+        path = pacenote_path(level_name)
+        private[path_name(NOTES)] = path
+        private[Path(NOTES).stem] = path.rsplit('/', 1)[1]
+
+    def rename(name):
+        head, dot, tail = name.partition('.')
+        if head in private:
+            return private[head] + dot + private.get(tail, tail)
+        return ren_level(name)
+
+    return rename
+
+
+def pack_world(game,level_name,updates,base,*,stage_notes=False):
+    rename = _world_renamer(level_name, stage_notes)
+    table_path = pacenote_path(level_name) if stage_notes else None
     cells=sorted(p for p in game.index if p.startswith(f'acr/Content/Levels/{SOURCE}/_Generated_/'))
     if any(not p.endswith('.umap') for p in cells): raise ValueError('Unexpected companion of a gameplay cell')
     chunks=[]
@@ -180,6 +234,8 @@ def pack_world(game,level_name,updates,base):
         if p!=BULK:
             data=rename_package(data,rename)
             package=Package(data)
+            if table_path and table_path in package.imported_package_names():
+                data = _retarget_pacenotes(package, table_path)
             if package.name!=path_name(dest): raise ValueError('Renamed package path mismatch')
             if c.utoc not in headers:
                 ix=c.chunk_index[container_header_chunk_id(c.container_id)]
@@ -351,7 +407,7 @@ def verify_world(c,paths,game,road,visual_index,sections,palette,old_count,seque
 
 
 def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_sequence_cells=False,
-                stock_layer_eligibility=False,pace_note_edits=None):
+                stock_layer_eligibility=False,pace_note_edits=None,stage_notes=False):
     """Write world files to an isolated build directory. The caller owns shared menu integration."""
     if not re.fullmatch('[A-Za-z][A-Za-z0-9]{2,56}',level_name) or level_name==SOURCE: raise ValueError('Unsafe world name')
     archive_name=archive_name or level_name
@@ -408,10 +464,13 @@ def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_
         visibility['forward_sequence_cells']=len(sequence)
     with tempfile.TemporaryDirectory(prefix='native-',dir=out) as tmp:
         base=Path(tmp)/f'pakchunk99-{archive_name}_9_P'
-        paths,c=pack_world(game,level_name,updates,base)
+        paths,c=pack_world(game,level_name,updates,base,stage_notes=stage_notes)
         checks=verify_world(c,paths,game,road,visual_index,sections,palette,old_count,sequence,
                             stock_layer_eligibility=stock_layer_eligibility)
-        saved=read_pacenote_table(Package(c.read(paths[NOTES])))
+        table = Package(c.read(paths[NOTES]))
+        if stage_notes:
+            verify_pacenotes(level_name, table, Package(c.read(paths[CELL])))
+        saved=read_pacenote_table(table)
         if len(saved)!=len(expected_notes) or any(s.tokens!=n.tokens or abs(s.distance-n.distance)>.001 or abs(s.length-n.length)>.001
                                                  for s,n in zip(saved,expected_notes)):
             raise ValueError('Archived forward pacenote rows disagree with route stationing')

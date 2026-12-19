@@ -72,6 +72,8 @@ For comparisons with edition 6, preserve the previous release's audit before reb
 
 ## Maintainer workflow
 
+The source now targets **edition 8 / Setup 1.0.10.8** for testing. The public downloads above remain edition 7. Rebuild all three recipes with world writer 6 for [stage-specific pacenote tables](../docs/integration.md#pacenote-tables-and-external-profiles). The stage IDs and source recipes stay the same. Updating the menu alone would leave the old table and gameplay references in place. Check each rebuilt world and painting against the new output hashes before any install trial.
+
 Use the public checkout and the verified [Windows 0.3.0](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0) extraction. Use private output folders outside Git and a disposable profile. Each source pair consists of the track's `road.json` and the frozen `project.trackpaint.json`. The exporter uses the approved saved photographs for El Habal and Pánuco. Supply the separate Castle Creek PNG as `$castlePhoto`. The exporter and packager need no access to the game. Each recipe includes exactly one checked 1920 × 1080 PNG. The packager verifies the base manifest and uses the Windows x64 .NET Framework compiler. Each stage gets a separate kit and output directory.
 
 ```powershell

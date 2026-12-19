@@ -186,7 +186,7 @@ Use the [beta checklist](beta.md) for clean-PC setup, driving and performance ch
 
 ## Automatic stage dressing
 
-World writer 5 and dressing writer 10 require a fresh world and painting. The immutable key includes the edition’s finish runoff. Keep approved installer recipes pinned to their release sources. The editor’s updated cooks have different checksums.
+World writer 6 and dressing writer 10 require a fresh world and painting. The immutable key includes the edition’s finish runoff. Keep approved installer recipes pinned to their release sources. The editor’s updated cooks have different checksums.
 
 The viewing mask uses heading change as a speed proxy. After 60 m within a 14° heading range, a change of at least 24° over 35 m excludes the outside bank from 12 m before turn-in through 65 m beyond it. A measured drop of at least 1.15 m also excludes a bank. Inspect both turn directions and check the final actor positions after slot retries.
 

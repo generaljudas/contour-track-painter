@@ -25,7 +25,7 @@ def compare(path, original, rebuilt):
     texture_hash = after['chunks'][photo]
     require(before['project_sha256'] == after['project_sha256'] and
             before['photo_sha256'] == after['photo_sha256'])
-    require(before['writers']['world'] == 5 and before['writers']['dressing'] == 10)
+    require(before['writers']['world'] == 6 and before['writers']['dressing'] == 10)
     for audit in (before, after):
         d = audit['stage_dressing']
         require(d['people'] == d['spectator_boxes'] > 0 and d['escapes'] == d['runner_boxes'])

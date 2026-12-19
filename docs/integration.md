@@ -38,6 +38,14 @@ The donor layout follows a different road. Early short cuts caused rapid switchi
 
 First raise a blocked view within its height budget. On ordinary routes a second position within the same cut must clear the actual finished crowd, scenery and terrain. Search intermediate setbacks when the preferred ones miss a narrow gap. Preserve the final focus targets and write this same plan. Reject occupied positions and unresolved crowd conflicts. Report residual estimates in the audit. Curated views cannot silently move or retain obstructions. Fast hairpins can have shorter intervals. In-game occlusion, tracking and pacing still require observation.
 
+## Pacenote tables and external profiles
+
+World writer 6 uses `/Game/Stagegen/{level}/Data/Pacenote/Tables/DT_Pacenote{level}Forward`. ACR Launcher and Pacenote Studio derive profile filenames from the short table name. Older worlds gave every stage the same donor name even though their directories differed. Use the stable level ID so independent stages can use the same profile name and a rebuild keeps its identity.
+
+Keep the package leaf, exported object, public export hash and Forward cell import in sync. Check the table against both the world and the final painted Forward cell. Rebuild older worlds and paintings together. Existing external profiles under `DT_PacenoteHafrenSouthForward` might belong to another route or the stock stage. Leave them untouched and check the route before reusing any calls.
+
+Verify discovery separately. [ACR Launcher’s reader](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/main/src/AcrLauncher.Content/PacenoteReader.cs) in 0.1.0 looks in the menu mod and the stock files. With separate Contour menu and world mods it can list a variant yet fail to read its level. In an isolated test, make both containers visible to the reader and confirm it follows the variant to the correct spline, table and calls. Also test the normal split layout before claiming automatic discovery.
+
 ## Rebuild boundaries and recovery
 
 Saved pace-note edits travel with editable full LiDAR drafts. Match each cue against the exact stored survey station and generated tokens before grouping it or removing it. Existing notes keep their IDs, distances and durations. Include the edits in the native world cache key so a full rebuild and cache reuse use the same cue table.
