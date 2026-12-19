@@ -1,6 +1,6 @@
 # Stage menu compatibility
 
-Setup 1.0.8.7 · Edition 7 · ACR Steam build 26756580 · offline Free Practice
+Setup 1.0.9.7 · Edition 7 · ACR Steam build 26756580 · offline Free Practice
 
 New installs appear under **Free Practice → Change Rally Stage → Contour Stages**. Choose **Update stage** for each older download listed under Wales. With ACR Launcher, choose **Launch** after Setup finishes to update the combined list.
 
@@ -18,6 +18,10 @@ Keep your own installer, files and ownership records. Contour does not take owne
 A driver should never need to rename another creator’s files, raise a patch number, copy a menu from someone else’s installation or remove unrelated mods to pass a check.
 
 ## What the checks establish
+
+The read-only decoder checks each 30-byte levels record against the supported build's layout. It verifies the header, name indices, world path, object and empty subpath. A name index in the next record can otherwise look like a header inside the current record. The writer is unchanged. A synthetic regression covers that boundary and malformed fields.
+
+With ACR Launcher 0.1.0, six Worldlaps stages, both Sando Chile directions and seven Contour stages, the merged menu contained 26 tracks and 75 variants. The reader found no missing stock references or broken track links. This check covers menu contents only.
 
 The [audit](menu_audit.py) reads the full virtual path and compares the chunk identity with the supported game. It reads bounded raw, zlib and gzip table blocks. It compares decoded references so a different order of names in the package does not by itself imply different content. It checks both sides of the track and variant links, level object names, location membership, and loading image references. For the three managed stages it also looks up the world and texture in the owned indexes. It checks applicable file hashes during preparation. Opening a download does not hash several gigabytes of stage content.
 

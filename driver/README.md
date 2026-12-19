@@ -16,6 +16,10 @@ Sizes are decimal. Allow several minutes for local reconstruction. Build time de
 
 ## Driver experience
 
+### Worldlaps and ACR Launcher in Setup 1.0.9.7
+
+If Setup 1.0.8.7 reported `MENU-READ` for levels after ACR Launcher combined your stages, close the game and launcher and open the latest download. Leave the other stages installed. Stage Doctor now reads the fixed-size world references in the combined levels table. Edition 7 recipes, loading photos and installed routes are unchanged.
+
 ### Contour Stages in Setup 1.0.8.7
 
 The menu update adds a **Contour Stages** rally card to offline Free Practice. It is a dedicated category alongside the existing game and other stage makers' rallies. Stage Doctor accepts earlier Wales entries and reports which category the game menu currently uses. Drivers with a verified edition 7 Wales entry can review **Update stage** using the newer installer, which reuses their verified world and paint files. In the ACR Launcher layout, the update replaces superseded owned menu inputs so the older Wales membership cannot be reintroduced by a merge. Other stage registrations and Quick Drive catalogs are preserved.

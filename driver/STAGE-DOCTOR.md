@@ -4,6 +4,8 @@ Stage Doctor runs inside Stage Setup and its Windows maintenance copy starting w
 
 ## First reply
 
+For `MENU-READ` with an unreadable levels table on 1.0.8.7 or earlier, retry with Setup 1.0.9.7 or later. A valid combined entry could look like a second row in the previous reader. If the new download still reports this code, collect the report and keep the files in place.
+
 > Please leave your files where they are. Click **Copy report** and paste it here. If you want to see what it contains first, click **Stage Doctor**.
 
 If they see **Copy support code** or only **Close**, they have an older build. Accept a screenshot or that code. Check which version is available on the stage page before asking for another download. If Windows never opened a window, ask for the exact Windows message. Never ask drivers to search hidden folders, send installation files, edit the registry, disable security, remove mods or reinstall the editor as a diagnostic.

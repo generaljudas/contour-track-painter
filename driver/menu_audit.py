@@ -68,7 +68,26 @@ def decode(raw, path):
     check(package.name.casefold() == expected.casefold(), 'MENU-READ')
     data = package.export_bytes(package.exports[0])
     check(any(word & 256 for word, in struct.iter_unpack('<H', data[:min(64, len(data)//2*2)])), 'MENU-READ')
-    if path == PATHS[2]:
+    if path == PATHS[0]:
+        # Build 26756580 stores a soft world reference and an empty subpath.
+        # Scanning for row headers can mistake the object for a second key
+        # when the next key's name index happens to look like a fragment.
+        class Levels(Table):
+            def _row_offsets(self, data, start, count):
+                record = struct.Struct('<IIHIIIII')
+                check(count <= 4096 and len(data)-start == count*record.size, 'MENU-READ')
+                offsets = list(range(start, len(data), record.size))
+                for offset in offsets:
+                    key, kn, header, world, wn, obj, on, tail = record.unpack_from(data, offset)
+                    check(header == 0x0300 and kn == wn == on == tail == 0
+                          and max(key, world, obj) < len(self.names), 'MENU-READ')
+                    name = self.names[world]
+                    check(name.startswith('/Game/') and name.rsplit('/', 1)[-1] == self.names[obj]
+                          and self.names[key] not in ('', 'None') and not self.names[key].startswith('/'),
+                          'MENU-READ')
+                return offsets
+        table = Levels(package)
+    elif path == PATHS[2]:
         # Some cooked variants omit the trailing property (21 instead of 22).
         # Accept only the observed single-fragment header in this read-only
         # decoder. Leave the stock writer and its row boundary rules untouched.
