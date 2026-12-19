@@ -4,9 +4,12 @@ import {presets} from './helper_presets.js';
 import {wizard} from './wizard.js';
 import {wizardWelcome} from './wizard_welcome.js';
 import {allowancePanel} from './wizard_allowance.js';
+import {reviewCheck} from './wizard_guidance.js';
+import {guidance} from './wizard_brief.js';
 
 const storage='contour.helper.v1';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+
 export function helper(editor){
  const $=id=>document.getElementById(id);
  const strip=routeStrip(editor);
@@ -43,6 +46,7 @@ export function helper(editor){
   <div id="helperConfirm" hidden>
    <strong>Share this layout publicly?</strong>
    <p>The team will review these options on public GitHub. Your description, track and painting stay private.</p>
+   <div class="wizardCheck" id="helperCheck"></div>
    <div class="helper-row"><button id="helperSubmit" class="primary">Send for review</button>
    <button id="helperCancel">Cancel</button></div>
   </div>
@@ -53,6 +57,7 @@ export function helper(editor){
   </div>
  `;
  document.body.append(root);
+ const review=reviewCheck($('helperCheck'),$('helperSubmit'));
  const quota=allowancePanel($('wizardAllowance'),editor.request);
  async function trackedRequest(action,fields){
   try{return await editor.request(action,fields)}
@@ -81,7 +86,8 @@ export function helper(editor){
   $('helperPropose').hidden=!config.submit||!items.length||compare||presets.some(item=>same(validate(item),preview));
   $('helperCopy').hidden=!items.length||compare;
   $('helperCode').hidden=true;
-  $('helperPropose').disabled=$('helperSubmit').disabled=$('helperAI').disabled=busy;
+  $('helperPropose').disabled=$('helperAI').disabled=busy;
+  $('helperSubmit').disabled=busy||!review.evidence();
   $('helperAI').hidden=!config.ai;
   $('helperReset').hidden=same(saved,defaults)||changed;
   $('helperPrivacy').textContent=config.ai?'Try it works locally. Ask AI sends your text and layout to the host and OpenAI.':'Local preview · No changes to your track.';
@@ -135,7 +141,10 @@ export function helper(editor){
    welcome.hide();
    const status=editor.request('status',{}).then(result=>{config=result;render();studio?.connect(config);quota.connect(config)}).catch(()=>{});
    engine??=Promise.all([import('./feature_engine.js'),status]).then(([{default:bundle}])=>{
-    studio=wizard($('featurePage'),{...editor,request:trackedRequest},bundle);studio.connect(config);
+    studio=wizard($('featurePage'),{...editor,request:trackedRequest,openTweaks(text){
+     mode(false);
+     if(text.length<=240){prompt.value=text;local(text)}
+    }},bundle);studio.connect(config);
     $('helperModes').hidden=false;
     mode(!!config.coding&&!prompt.value&&same(preview,saved));
    }).catch(()=>{}); // Standard builds can run the layout helper alone.
@@ -177,7 +186,7 @@ export function helper(editor){
    note('Press Ctrl+C. Paste the layout into Contour Wizard to try it.');
   }
  };
- $('helperPropose').onclick=()=>{$('helperConfirm').hidden=false;$('helperConfirm').scrollIntoView({block:'nearest'})};
+ $('helperPropose').onclick=()=>{review.reset();$('helperConfirm').hidden=false;$('helperConfirm').scrollIntoView({block:'nearest'})};
  $('helperCancel').onclick=()=>{$('helperConfirm').hidden=true};
  async function online(task){
   if(busy)return;
@@ -189,15 +198,16 @@ export function helper(editor){
   const text=prompt.value.trim(),start=revision;
   if(!text)return note('Describe the change first.');
   note('Trying your idea…');
-  const {patch}=await trackedRequest('idea',{text,settings:preview});
+  const {patch,guide}=await trackedRequest('idea',{text,settings:preview});
   if(start!==revision||text!==prompt.value.trim())return note('Your idea changed. Try again.');
+  if(guide&&Object.hasOwn(guidance,guide))return note(guidance[guide][1]+' No attempt used.');
   apply(patch);
  });
  $('helperSubmit').onclick=()=>online(async()=>{
-  if(compare||$('helperConfirm').hidden)return;
+  if(compare||$('helperConfirm').hidden||!review.evidence())return;
   $('helperConfirm').hidden=true;
   note('Sending proposal…');
-  const {number}=await editor.request('submit',{settings:preview});
+  const {number}=await editor.request('submit',{settings:preview,...review.evidence()});
   note(number?'Sent for review. Reference #'+number+'.':'Rehearsal complete. Nothing was published.');
  });
  render();

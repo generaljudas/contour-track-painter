@@ -27,6 +27,7 @@ for(const file of [...fs.readdirSync('app/ui').filter(f=>f.endsWith('.js')),'fea
   .replace('view.fit();redraw()','view.fit();view.z*=0.75;redraw()')
   .replace("note(s.plants.length.toLocaleString()+' baseline placements · surveyed ground in green')","note('El Habal · Preview only · Welsh Government LiDAR (OGL v3) · Road © OpenStreetMap contributors (ODbL)')");
  }
+ if(file==='wizard_guidance.js')js=js.replace('These two answers will be public.','This rehearsal stays local.');
  imports['pilot/'+file]='data:text/javascript;base64,'+Buffer.from(js).toString('base64');
 }
 const intro=`

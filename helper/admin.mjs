@@ -8,12 +8,12 @@ const [command,member,...extra]=process.argv.slice(2);
 const database=fileURLToPath(new URL('../.local/helper/pilot.sqlite',import.meta.url));
 const valid=(
  (['list','requests'].includes(command)&&member===undefined)||
- (['ban','unban','reset-limit'].includes(command)&&/^[a-f0-9]{64}$/.test(member||'')&&!extra.length)||
+ (['ban','unban','reset-limit','trust','untrust'].includes(command)&&/^[a-f0-9]{64}$/.test(member||'')&&!extra.length)||
  (command==='approve'&&/^[a-f0-9]{16}$/.test(member||'')&&extra.length>=1&&extra.length<=2&&extra.every(value=>/^\d+$/.test(value)))||
  (command==='decline'&&/^[a-f0-9]{16}$/.test(member||'')&&!extra.length)
 );
 if(!valid){
- console.error('Usage: node helper/admin.mjs list | ban DIGEST | unban DIGEST | requests | approve REFERENCE DAILY_LIMIT [DAYS] | decline REFERENCE | reset-limit DIGEST');
+ console.error('Usage: node helper/admin.mjs list | ban DIGEST | unban DIGEST | trust DIGEST | untrust DIGEST | requests | approve REFERENCE DAILY_LIMIT [DAYS] | decline REFERENCE | reset-limit DIGEST');
  process.exit(1);
 }
 if(!existsSync(database)){
@@ -25,6 +25,7 @@ try{
  db.exec('PRAGMA busy_timeout=5000');
  guardTables(db);
  if(command==='list'){
+  console.table(db.prepare('SELECT member AS trusted FROM guard_trusted').all());
   const rows=db.prepare('SELECT member,until,reason FROM guard_suspensions ORDER BY at DESC').all();
   console.table(rows.map(row=>({...row,until:row.until===0?'Until restored by owner':new Date(row.until).toISOString()})));
   console.table(db.prepare('SELECT member,count(*) AS strikes FROM guard_strikes WHERE at>=? GROUP BY member').all(Date.now()-86400000));
@@ -34,6 +35,9 @@ try{
  }else if(command==='approve'||command==='decline'){
   const result=reviewAllowance(db,member,command==='approve'?Number(extra[0]):null,Number(extra[1]??1));
   console.log(command==='approve'?'Approved '+result.limit+' daily attempts until '+new Date(result.expires).toISOString()+'.':'Request declined.');
+ }else if(command==='trust'||command==='untrust'){
+  db.prepare(command==='trust'?'INSERT OR IGNORE INTO guard_trusted VALUES (?)':'DELETE FROM guard_trusted WHERE member=?').run(member);
+  console.log(command==='trust'?'Multi-step analysis enabled.':'Standard analysis restored.');
  }else if(command==='reset-limit'){
   db.prepare('DELETE FROM allowance_grants WHERE member=?').run(member);
   console.log('Restored the default daily limit.');

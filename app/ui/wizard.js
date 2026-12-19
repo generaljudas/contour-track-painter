@@ -1,4 +1,5 @@
 import {checkFeature,checkResult,sample} from './feature_contract.js';
+import {ideaGuide,reviewCheck} from './wizard_guidance.js';
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fingerprint(feature){
@@ -36,22 +37,28 @@ function render(item,act){
 
 export function wizard(root,editor,engine){
  root.innerHTML=`
+  <section id="featureHelp">
+   <div><strong>Help wanted</strong><small id="featureContext"></small></div>
+   <div id="featureOptions"></div>
+  </section>
   <form id="featureForm">
-   <label for="featurePrompt">What should Contour do?</label>
+   <label for="featurePrompt" id="featureQuestion">What would make this easier?</label>
    <textarea id="featurePrompt" rows="3" maxlength="480" required placeholder="Find long straights where I could put a camera. Let me jump to each one."></textarea>
    <div class="helper-row"><button class="primary" id="featureMake">Build my idea</button>
     <button type="button" id="featureClear" hidden>Start over</button></div>
    <p id="featurePrivacy"></p>
   </form>
   <div role="status" id="featureStatus"></div>
+  <div id="featureGuide" role="status" hidden></div>
   <div id="featureLive" hidden>
-   <div class="helper-row"><strong id="featureName"></strong><button id="featureBack">Previous version</button></div>
+   <div class="helper-row"><strong id="featureName"></strong><button id="featureBack">Undo change</button><button id="featureRedo">Redo</button></div>
    <div id="featureOutput"></div>
    <button id="featureShare">Send for review</button>
    <div id="featureReview" hidden>
     <strong>Share this version publicly?</strong>
     <p>The team will see the generated code on GitHub. Your track stays local. Check the code for personal details before sharing.</p>
     <details><summary>View what will be shared</summary><pre id="featureSource"></pre></details>
+    <div class="wizardCheck" id="featureCheck"></div>
     <div class="helper-row"><button class="primary" id="featureSend">Yes, send it</button><button id="featureCancel">Cancel</button></div>
    </div>
   </div>
@@ -60,22 +67,29 @@ export function wizard(root,editor,engine){
  const get=name=>root.querySelector('#feature'+name);
  const note=text=>{get('Status').textContent=text};
  const prompt=get('Prompt'),output=get('Output');
+ const guide=ideaGuide(root,editor),review=reviewCheck(get('Check'),get('Send'));
  let active=false,config={},busy=false,job=0,worker,timeout,timer,survey,road,station,paintCount;
- let current=null,previous=null,marks=[],ready=false,running=false;
+ let current=null,marks=[],ready=false,running=false;
+ const history=[],future=[];
  get('License').textContent=engine.license;
  function controls(){
   get('Live').hidden=!current;
   get('Make').disabled=busy||!config.coding;
   get('Make').textContent=busy?'Working…':current?.id?'Update my idea':current?'Make my version':'Build my idea';
   get('Clear').hidden=!current&&!busy;
-  get('Back').hidden=!previous||busy;
+  get('Back').hidden=!history.length||busy;
+  get('Redo').hidden=!future.length||busy;
   get('Share').hidden=!current?.id||!config.submit||!!current?.sent;
-  get('Send').disabled=get('Share').disabled=busy||!ready;
+  get('Share').disabled=busy||!ready;
+  get('Send').disabled=busy||!ready||!review.evidence();
+  get('Help').hidden=!!current||busy||!config.coding;
+  get('Question').textContent=current?'What would you change?':'What would make this easier?';
+  guide.refresh();
   get('Examples').hidden=!!current||busy;
   prompt.disabled=busy;
   prompt.placeholder=current?'What would you change about this version?':'Find long straights where I could put a camera. Let me jump to each one.';
   get('Privacy').textContent=config.coding?
-   'Codex receives your idea and previous code. Your road stays on this device.':
+   'Checks use no attempts. Building uses one. Codex receives your idea and previous code. Your road stays on this device.':
    'Connect a Codex host to build new ideas. You can try a finished feature below.';
   if(current)get('Name').textContent=current.feature.title;
  }
@@ -94,7 +108,8 @@ export function wizard(root,editor,engine){
   if(!here.survey)return fail('Open a road to try this feature.');
   try{
    if(survey!==here.survey){
-    survey=here.survey;road=sample(survey);current.state={};if(previous)previous.state={};
+    survey=here.survey;road=sample(survey);
+    for(const version of [...history,current,...future])version.state={};
    }
    station=here.station;
    const placements=editor.placements();
@@ -126,31 +141,49 @@ export function wizard(root,editor,engine){
    worker.postMessage({feature:current.feature,input});
   }catch(error){fail(error.message)}
  }
- function select(next){
+ function select(next,fromHistory=false){
+  guide.clear();
   stop();marks=[];ready=false;
-  previous=current;current=next;
+  if(!fromHistory){
+   future.length=0;
+   if(current&&next)history.push(current);
+   if(history.length>20)history.shift();
+   if(!next)history.length=0;
+  }
+  current=next;
   get('Review').hidden=true;output.replaceChildren();
   controls();editor.redraw();run();
  }
  for(const feature of engine.gallery){
   const b=document.createElement('button');b.textContent=feature.title+'  →';
-  b.onclick=()=>{note('Example from the team');select({feature:checkFeature(feature),state:{}})};
+  if(feature.title==='Corner Scout')b.dataset.scout='';
+  b.onclick=()=>{prompt.value='';note('Example from the team');select({feature:checkFeature(feature),state:{}})};
   get('Gallery').append(b);
  }
- get('Back').onclick=()=>{note('Switched versions.');select(previous)};
+ function restore(from,to,message){
+  if(busy||!current||!from.length)return;
+  to.push(current);note(message);select(from.pop(),true);
+ }
+ get('Back').onclick=()=>restore(history,future,'Change undone.');
+ get('Redo').onclick=()=>restore(future,history,'Change restored.');
  get('Clear').onclick=()=>{
-  job++;busy=false;prompt.value='';note('');select(null);previous=null;controls();prompt.focus();
+  job++;busy=false;prompt.value='';note('');select(null);prompt.focus();
  };
  prompt.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();get('Form').requestSubmit()}};
  get('Form').onsubmit=async e=>{
   e.preventDefault();
   if(busy||!config.coding||!prompt.value.trim())return;
   const seq=++job,start=Date.now(),text=prompt.value.trim();
-  busy=true;get('Review').hidden=true;controls();note('Codex is writing your feature…');
+  busy=true;guide.clear();get('Review').hidden=true;controls();note('Checking what the Wizard can build…');
   try{
    const parent=current?.id||(current?'example-'+await fingerprint(current.feature):null);
    if(seq!==job)return;
-   const {id}=await editor.request('create',{text,parent});
+   const result=await editor.request('create',{text,parent});
+   if(seq!==job)return;
+   if(result.guide){note('');guide.show(result.guide);return}
+   const {id}=result;
+   if(!id)throw Error('No preview was started.');
+   note('Codex is writing your feature…');
    while(seq===job&&Date.now()-start<190000){
     await sleep(1100);
     if(seq!==job)return;
@@ -168,16 +201,17 @@ export function wizard(root,editor,engine){
   finally{if(seq===job){busy=false;controls()}}
  };
  get('Share').onclick=()=>{
+  review.reset();
   get('Source').textContent=JSON.stringify(current.feature,null,2);
   get('Review').hidden=false;get('Review').scrollIntoView({block:'nearest'});
  };
  get('Cancel').onclick=()=>{get('Review').hidden=true};
  get('Send').onclick=async()=>{
-  if(!ready||busy||get('Review').hidden||!current?.id||current.sent)return;
+  if(!ready||busy||get('Review').hidden||!current?.id||current.sent||!review.evidence())return;
   const target=current,seq=++job;
   busy=true;controls();get('Review').hidden=true;note('Sending this version for review…');
   try{
-   const result=await editor.request('review',{id:target.id,digest:target.digest});
+   const result=await editor.request('review',{id:target.id,digest:target.digest,...review.evidence()});
    target.sent=true;
    if(seq===job)note(result.number?'Sent to the team for review. Reference #'+result.number+'.':'Demo only. Nothing was published.');
   }catch(error){if(seq===job)note(error.message)}
@@ -191,6 +225,7 @@ export function wizard(root,editor,engine){
    if(on)run();
   },
   refresh(){
+   if(active)guide.refresh();
    if(!active||!current||running)return;
    const here=editor.read();
    if(!here.survey)return;

@@ -9,6 +9,7 @@ import {presets} from '../app/ui/helper_presets.js';
 import {featureJobs} from './features.mjs';
 import {guardrails,clientIp} from './guardrails.mjs';
 import {allowance,requestAllowance} from './allowance.mjs';
+import {benefits} from '../app/ui/wizard_brief.js';
 
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const day=86400000;
@@ -21,7 +22,6 @@ export function pilot(config,db,providers={publish,suggest}){
  const ai=!!config.OPENAI_API_KEY && budget>0;
  const coding=config.HELPER_CODE==='enabled'&&budget>0&&(ai||!!providers.generate);
  const submit=config.HELPER_PUBLISH==='drafts' && !!config.HELPER_GITHUB_TOKEN;
- db.exec('CREATE TABLE IF NOT EXISTS usage(member TEXT, action TEXT, at INTEGER, fingerprint TEXT)');
  const count=(member,action,since)=>db.prepare(
   'SELECT count(*) AS n FROM usage WHERE action=? AND at>=? AND (member=? OR ? IS NULL)'
  ).get(action,since,member,member).n;
@@ -76,11 +76,14 @@ export function pilot(config,db,providers={publish,suggest}){
    if(['submit','review'].includes(data.action)){
     const denied=guard.blocked(member);
     if(denied)return reject(denied.status,denied.message);
+    if(data.tested!==true||typeof data.benefit!=='string'||!Object.hasOwn(benefits,data.benefit))
+     return reject(422,'Try this version first and choose what it improved.');
    }
    if(coding&&['create','result','review'].includes(data.action))return await features(member,data,reply,reject,submit);
    if(data.action==='idea'&&ai){
     const settings=validate(data.settings);
     const denied=await guard.screen(member,data.text,{mode:'layout'});
+    if(denied?.guide)return reply(200,denied);
     if(denied)return reject(denied.status,denied.message);
     if(!reserve(member,'idea',null))return reject(429,'Preview budget or daily limit reached.');
     try{
@@ -95,7 +98,7 @@ export function pilot(config,db,providers={publish,suggest}){
     const label=describe(settings).join(', ');
     if(!label||presets.some(p=>JSON.stringify(validate(p))===JSON.stringify(settings)))return reject(409,'Choose a new layout.');
     if(!reserve(member,'submit',hash(label)))return reject(429,'Duplicate idea or daily proposal limit reached.');
-    try{return reply(200,{number:await providers.publish(settings,config.HELPER_GITHUB_TOKEN)})}
+    try{return reply(200,{number:await providers.publish(settings,config.HELPER_GITHUB_TOKEN,data.benefit)})}
     catch{return reject(502,'Check GitHub before retrying. The host must match the gallery on main.')}
    }
    reject(403,'Action disabled.');

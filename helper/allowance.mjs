@@ -4,6 +4,8 @@ const day=86400000;
 export const defaultDailyLimit=20;
 export function allowanceTables(db){
  db.exec(
+  "CREATE TABLE IF NOT EXISTS usage(member TEXT, action TEXT, at INTEGER, fingerprint TEXT);"+
+  "CREATE INDEX IF NOT EXISTS usage_member ON usage(member,at);"+
   "CREATE TABLE IF NOT EXISTS allowance_grants(member TEXT PRIMARY KEY, daily_limit INTEGER NOT NULL, expires INTEGER NOT NULL);"+
   "CREATE TABLE IF NOT EXISTS allowance_requests(id TEXT PRIMARY KEY, member TEXT NOT NULL, nickname TEXT NOT NULL, note TEXT NOT NULL, at INTEGER NOT NULL, status TEXT NOT NULL, used INTEGER NOT NULL, successful INTEGER NOT NULL, latest TEXT NOT NULL, reviewed INTEGER, approved_limit INTEGER, approved_until INTEGER);"+
   "CREATE INDEX IF NOT EXISTS allowance_member ON allowance_requests(member,at);"+
@@ -14,7 +16,8 @@ export function allowanceTables(db){
 }
 export function allowance(db,member,time=Date.now()){
  const grant=db.prepare('SELECT daily_limit,expires FROM allowance_grants WHERE member=? AND expires>?').get(member,time);
- const used=db.prepare('SELECT count(*) AS n FROM guard_attempts WHERE member=? AND at>=?').get(member,time-day).n;
+ // Count only reserved generation calls. guard_attempts includes checks and refusals.
+ const used=db.prepare("SELECT count(*) AS n FROM usage WHERE member=? AND action IN ('idea','code') AND at>=?").get(member,time-day).n;
  const limit=grant?.daily_limit??defaultDailyLimit;
  const latest=db.prepare('SELECT id,status,reviewed FROM allowance_requests WHERE member=? ORDER BY at DESC,rowid DESC LIMIT 1').get(member);
  const pending=latest?.status==='pending';
@@ -23,6 +26,7 @@ export function allowance(db,member,time=Date.now()){
  const suspended=!!suspension&&(suspension.until===0||suspension.until>time);
  return {
   limit,used,remaining:Math.max(0,limit-used),expires:grant?.expires??null,
+  trusted:!!db.prepare('SELECT 1 FROM guard_trusted WHERE member=?').get(member),
   suspended,canRequest:used>=limit&&!pending&&!declined&&!suspended,
   request:latest?{reference:latest.id,status:latest.status}:null
  };

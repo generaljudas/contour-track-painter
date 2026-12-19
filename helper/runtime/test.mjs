@@ -70,7 +70,7 @@ const server=pilot({
   if(text==='counter'){assert.deepEqual(prior,scout);return feature}
   assert.deepEqual(prior,feature);return revise;
  },
- publishFeature:(item,key)=>publishFeature(item,key,fakeGithub)
+ publishFeature:(item,key,benefit)=>publishFeature(item,key,benefit,fakeGithub)
 });
 server.listen(0,'127.0.0.1');
 await once(server,'listening');
@@ -94,7 +94,9 @@ try{
  const second=await build('double',first.id);
  assert.deepEqual(second.feature,revise);
  assert.equal((await api({action:'create',text:'again',parent:null})).status,429);
- const review={action:'review',id:second.id,digest:second.digest};
+ const review={action:'review',id:second.id,digest:second.digest,tested:true,benefit:'analysis'};
+ assert.equal((await api({...review,tested:false})).status,422);
+ assert.equal((await api({...review,benefit:'untrusted text'})).status,422);
  assert.equal((await api(review,1)).status,410);
  assert.equal((await api({...review,digest:first.digest})).status,409);
  assert.equal((await api({...review,source:'replacement'})).status,409);
@@ -107,6 +109,7 @@ try{
  assert.ok(calls[2].url.endsWith('/contents/helper/features/'+digest(revise)+'.json'));
  assert.deepEqual(JSON.parse(Buffer.from(calls[2].data.content,'base64')),revise);
  assert.equal(calls[3].data.head,calls[2].data.branch);
+ assert.match(calls[3].data.body,/Checking the route/);
  assert.equal(calls[3].data.base,'main');assert.equal(calls[3].data.draft,true);
 }finally{server.close();db.close()}
 console.log('Wizard isolation, sample feature, revision, ownership, budget and exact-version review passed.');

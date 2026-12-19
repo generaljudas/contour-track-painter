@@ -34,7 +34,7 @@ const layersUI=new LayersUI({
 async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:body instanceof Blob?body:JSON.stringify(body)});if(!r.ok){let t=await r.text();try{t=JSON.parse(t).error}catch{}throw Error(t)}return r}
 const json=async(u,d)=>(await api(u,d)).json();
 const assistant=helper({
- read:()=>({survey:view.survey,station:view.station}),
+ read:()=>({survey:view.survey,station:view.station,mode:view.mode,tool:ctx.tool}),
  placements:()=>doc?.added||[],
  redraw:()=>redraw(),
  jump:value=>{

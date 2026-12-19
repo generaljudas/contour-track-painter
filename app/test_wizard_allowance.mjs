@@ -31,7 +31,7 @@ try{
  assert.equal((await api({action:'quota'})).body.remaining,20);
  assert.equal((await api(request)).status,422);
  const time=Date.now()-120000;
- for(let i=0;i<20;i++)db.prepare('INSERT INTO guard_attempts VALUES (?,?,?)').run(member[0],'fixture',time);
+ for(let i=0;i<20;i++)db.prepare('INSERT INTO usage VALUES (?,?,?,NULL)').run(member[0],'idea',time);
  recordProgress(db,member[0],'Corner Scout',time);
  recordProgress(db,member[0],'Camera Finder',time+1);
  const idea={action:'idea',text:'Change the jump distance to 100 m',settings:defaults};
@@ -74,7 +74,7 @@ try{
 const ledger=new DatabaseSync(':memory:');
 let now=Date.now();
 const guard=guardrails({},ledger,{},()=>true,()=>now);
-for(let i=0;i<20;i++)ledger.prepare('INSERT INTO guard_attempts VALUES (?,?,?)').run('owner','fixture',now-120000);
+for(let i=0;i<20;i++)ledger.prepare('INSERT INTO usage VALUES (?,?,?,NULL)').run('owner','idea',now-120000);
 const req=requestAllowance(ledger,'owner','Tester','Progress',now).request.reference;
 reviewAllowance(ledger,req,60,1,now);
 for(let i=0;i<4;i++){assert.equal(guard.begin('owner','192.0.2.1'),null);guard.end('owner')}
@@ -82,7 +82,7 @@ assert.equal(guard.begin('owner','192.0.2.1').status,429);
 for(let i=0;i<26;i++){assert.equal(guard.begin('guest'+i,'192.0.2.1'),null);guard.end('guest'+i)}
 assert.equal(guard.begin('another','192.0.2.1').status,429);
 assert.ok(allowance(ledger,'owner',now).remaining>0);
-for(let i=0;i<20;i++)ledger.prepare('INSERT INTO guard_attempts VALUES (?,?,?)').run('declined','fixture',now);
+for(let i=0;i<20;i++)ledger.prepare('INSERT INTO usage VALUES (?,?,?,NULL)').run('declined','idea',now);
 const declineId=requestAllowance(ledger,'declined','Tester','Progress',now).request.reference;
 reviewAllowance(ledger,declineId,null,1,now);
 assert.throws(()=>requestAllowance(ledger,'declined','Tester','Again',now));

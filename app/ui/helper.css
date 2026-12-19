@@ -75,6 +75,21 @@ body:has(#helperStrip:not([hidden])) #helper{bottom:164px;max-height:calc(100vh 
 #helper #allowanceForm textarea{font-size:13px;margin-top:5px}
 #helper:has(#featurePage:not([hidden])){width:min(365px,95vw);bottom:46px;max-height:calc(100vh - 120px)}
 #helper #featureForm{margin:0}
+#featureHelp{margin-bottom:14px}
+#featureHelp>div:first-child{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+#helper #featureContext{font-size:12px;color:#41624f}
+#featureOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#helper #featureOptions button,#helper #featureGuide button{background:#edf2e8;color:#214a39;border:1px solid #cbdacb;text-align:left;padding:7px 10px;line-height:1.3}
+#helper #featureOptions button:last-child{background:#fff4d5;border-color:#ebd59e}
+#helper #featureOptions button:hover,#helper #featureGuide button:hover{background:#ffdf8a}
+#helper #featureQuestion{font-size:17px}
+#featureGuide{margin:6px 0 12px;background:#194636;color:#ffdb81;padding:11px;border-radius:9px}
+#helper #featureGuide p{color:#f8faed;font-size:13px;margin:4px 0}
+#helper #featureGuide button{margin-top:6px;width:100%}
+#helper .wizardCheck label{font-size:13px;letter-spacing:normal;margin:8px 0}
+#helper .wizardCheck select{display:block;width:100%;margin-top:4px;background:white;color:#183d32;border:1px solid #a6baa8;border-radius:6px;padding:6px;font-size:13px}
+#helper .wizardCheck input{accent-color:#194636;vertical-align:middle}
+#helper .wizardCheck p{font-size:12px}
 #featureStatus:not(:empty){padding:7px 9px;background:#eef2df;color:#375744;border-radius:6px;font-size:13px;margin-bottom:9px}
 #featureExamples small{letter-spacing:1px;font:600 11px var(--mono);color:#567362}
 #featureGallery button,#featureShare{margin:6px 0;width:100%}

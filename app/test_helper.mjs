@@ -53,12 +53,13 @@ const github=async(url,req)=>{
  calls.push({url,method:req.method,data:req.body&&JSON.parse(req.body)});
  return answer([{object:{sha:'base'}},{content:baseline.toString('base64'),sha:'old'},{},{},{number:12}][calls.length-1]);
 };
-await assert.rejects(publish(defaults,'fixture',github));
-await assert.rejects(publish({...layout,code:'x'},'fixture',github));
+await assert.rejects(publish(defaults,'fixture','navigation',github));
+await assert.rejects(publish({...layout,code:'x'},'fixture','navigation',github));
 assert.equal(calls.length,0);
 const candidate={...layout};
 while(presets.some(p=>JSON.stringify(validate(p))===JSON.stringify(candidate)))candidate.step++;
-assert.equal(await publish(candidate,'fixture',github),12);
+assert.equal(await publish(candidate,'fixture','navigation',github),12);
+assert.match(calls[4].data.body,/Finding places/);
 assert.match(calls[1].url,/\/contents\/app\/ui\/helper_presets.js\?ref=base$/);
 assert.equal(calls[2].data.ref,'refs/heads/'+calls[3].data.branch);
 assert.match(calls[3].data.branch,/^feature\/helper-/);
@@ -84,8 +85,11 @@ try{
  assert.deepEqual(await (await api({action:'status'})).json(),{ai:true,submit:true});
  const requests=await Promise.all([1,2].map(()=>api({action:'idea',text:'jump 75m',settings:layout})));
  assert.deepEqual(requests.map(r=>r.status).sort(),[200,429]);
- assert.equal((await api({action:'submit',settings:{...layout,script:'x'}})).status,400);
- assert.equal((await api({action:'submit',settings:candidate})).status,200);
- assert.equal((await api({action:'submit',settings:candidate})).status,429);
+ const submission={action:'submit',settings:candidate,tested:true,benefit:'navigation'};
+ assert.equal((await api({...submission,settings:{...layout,script:'x'}})).status,400);
+ assert.equal((await api({...submission,tested:false})).status,422);
+ assert.equal((await api({...submission,benefit:'__proto__'})).status,422);
+ assert.equal((await api(submission)).status,200);
+ assert.equal((await api(submission)).status,429);
 }finally{server.close();db.close()}
 console.log('Contour helper prompts, route controls, preview limits and proposal rehearsal passed.');

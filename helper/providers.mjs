@@ -2,6 +2,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {checkFeature} from '../app/ui/feature_contract.js';
 import {choices,validate,describe} from '../app/ui/helper_model.js';
 import {presets} from '../app/ui/helper_presets.js';
+import {benefits} from '../app/ui/wizard_brief.js';
 
 export const repo='generaljudas/contour-track-painter';
 const file='app/ui/helper_presets.js';
@@ -41,17 +42,23 @@ export async function suggest(text,settings,key,fetcher=fetch){
  return validate(Object.fromEntries(Object.entries(result).filter(([,v])=>v!==null&&v!=='unchanged')),true);
 }
 
-export async function publish(settings,token,fetcher=fetch){
+function reviewNote(benefit){
+ if(!Object.hasOwn(benefits,benefit))throw Error('Choose a benefit before review.');
+ return 'The contributor reports testing this version in the editor. Goal — '+benefits[benefit]+'.\n\n';
+}
+
+export async function publish(settings,token,benefit,fetcher=fetch){
  const checked=validate(settings),items=describe(checked);
  if(!token||!items.length||presets.some(p=>JSON.stringify(validate(p))===JSON.stringify(checked)))
   throw Error('No new layout or missing authorization.');
  const source=list=>'export const presets = '+JSON.stringify(list)+';\n';
  return publishFile(file,source(presets),source([...presets,checked]),'Add an optional Contour layout',
-  items.join(', '),'Adds a layout under Contour Wizard. Verify preview, comparison, local retention and restore on multiple screen sizes. Existing defaults stay unchanged.',token,fetcher);
+  items.join(', '),reviewNote(benefit)+'Adds a layout under Contour Wizard. Verify preview, comparison, local retention and restore on multiple screen sizes. Existing defaults stay unchanged.',token,fetcher);
 }
 
-export async function publishFeature(value,token,fetcher=fetch){
+export async function publishFeature(value,token,benefit,fetcher=fetch){
  const feature=checkFeature(value);
+ const evidence=reviewNote(benefit);
  if(!token)throw Error('Missing publisher credentials.');
  const hash=createHash('sha256').update(JSON.stringify(feature)).digest('hex');
  const file='helper/features/'+hash+'.json';
@@ -62,7 +69,7 @@ export async function publishFeature(value,token,fetcher=fetch){
  await api('/contents/'+file,'PUT',{branch,message:'Add optional Contour feature',
   content:Buffer.from(JSON.stringify(feature,null,2)+'\n').toString('base64')});
  const pr=await api('/pulls','POST',{head:branch,base:'main',draft:true,title:'Contour Wizard · '+feature.title,
-  body:'Review this generated extension as untrusted code. It passed a synthetic road check. Inspect the source and test interactions on multiple roads in the wizard runtime before merging. Requires Contour Wizard with feature support. No automatic installation or release.\n\nPreview fingerprint '+hash});
+  body:evidence+'Review this generated extension as untrusted code. It passed a synthetic road check. Inspect the source and test interactions on multiple roads in the wizard runtime before merging. Requires Contour Wizard with feature support. No automatic installation or release.\n\nPreview fingerprint '+hash});
  return pr.number;
 }
 

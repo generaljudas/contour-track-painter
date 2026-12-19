@@ -23,7 +23,7 @@ export function allowancePanel(root,request){
  function render(info){
   if(!info||!Number.isInteger(info.limit)||!Number.isInteger(info.remaining)){root.hidden=true;return}
   root.hidden=false;
-  get('Count').textContent=info.remaining+' of '+info.limit+' attempts left';
+  get('Count').textContent=(info.trusted?'Trusted · ':'')+info.remaining+' of '+info.limit+' attempts left';
   get('Ask').hidden=!info.canRequest||!get('Form').hidden;
   if(!info.canRequest&&!sending)get('Form').hidden=true;
   const result=info.request;
