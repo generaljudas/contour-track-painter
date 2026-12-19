@@ -18,6 +18,18 @@ LEVELS = {slug: 'ContourLidar'+stage[6:] for slug, (stage, _, _) in recipe.STAGE
 COMMUNITY_LOCATION = 'ContourCommunityStages'
 
 
+class TableReadError(Issue):
+    """Carry only a fixed diagnostic label into the copyable report."""
+    def __init__(self, reason):
+        super().__init__('MENU-READ')
+        self.reason = reason
+
+
+def require_read(condition, reason):
+    if not condition:
+        raise TableReadError(reason)
+
+
 def canonical(path):
     return path.replace('\\', '/').lstrip('/').removeprefix('../../../').casefold()
 
@@ -51,8 +63,9 @@ def read_container(file):
     with file.open('rb') as stream:
         head = stream.read(100)
     _, entries, blocks, size, methods, width, block_bytes = struct.unpack_from('<7I', head, 20)
-    check(file.stat().st_size <= 32*1024**2 and entries <= 200000 and blocks <= 250000
-          and size == 12 and methods <= 16 and width <= 256 and 0 < block_bytes <= 1024**2, 'MENU-READ')
+    require_read(file.stat().st_size <= 32*1024**2 and entries <= 200000 and blocks <= 250000
+                 and size == 12 and methods <= 16 and width <= 256 and 0 < block_bytes <= 1024**2,
+                 'container limits or layout')
     return Container(str(file))
 
 
@@ -75,16 +88,16 @@ def decode(raw, path):
         class Levels(Table):
             def _row_offsets(self, data, start, count):
                 record = struct.Struct('<IIHIIIII')
-                check(count <= 4096 and len(data)-start == count*record.size, 'MENU-READ')
+                require_read(count <= 4096 and len(data)-start == count*record.size, 'levels row size')
                 offsets = list(range(start, len(data), record.size))
                 for offset in offsets:
                     key, kn, header, world, wn, obj, on, tail = record.unpack_from(data, offset)
-                    check(header == 0x0300 and kn == wn == on == tail == 0
-                          and max(key, world, obj) < len(self.names), 'MENU-READ')
+                    require_read(header == 0x0300 and kn == wn == on == tail == 0
+                                 and max(key, world, obj) < len(self.names), 'levels row fields')
                     name = self.names[world]
-                    check(name.startswith('/Game/') and name.rsplit('/', 1)[-1] == self.names[obj]
-                          and self.names[key] not in ('', 'None') and not self.names[key].startswith('/'),
-                          'MENU-READ')
+                    require_read(name.startswith('/Game/') and name.rsplit('/', 1)[-1] == self.names[obj]
+                                 and self.names[key] not in ('', 'None') and not self.names[key].startswith('/'),
+                                 'levels world reference')
                 return offsets
         table = Levels(package)
     elif path == PATHS[2]:
@@ -112,11 +125,12 @@ def read_table(game, archive, path):
     actual, = [p for p in archive.files if canonical(p) == path.casefold()]
     index = archive.files[actual]
     original, i = game.index[path]
-    check(archive.chunk_ids[index] == original.chunk_ids[i] and archive.partition_count == 1, 'MENU-READ')
+    require_read(archive.chunk_ids[index] == original.chunk_ids[i], 'chunk identity')
+    require_read(archive.partition_count == 1, 'container partitions')
     start, size = archive.offlen[index]
     bs = archive.block_size
     first, last = start // bs, (start+size-1) // bs
-    check(0 < size <= 2*1024**2 and last < len(archive.blocks) and last-first < 256, 'MENU-READ')
+    require_read(0 < size <= 2*1024**2 and last < len(archive.blocks) and last-first < 256, 'table block range')
     decoded = bytearray()
     with open(archive.ucas, 'rb') as stream:
         for number in range(first, last+1):
@@ -126,9 +140,10 @@ def read_table(game, archive, path):
             check(number == last or block.usize == bs, 'MENU-READ')
             stream.seek(block.offset)
             data = stream.read(block.csize)
-            check(len(data) == block.csize, 'MENU-READ')
+            require_read(len(data) == block.csize, 'truncated payload')
             if method != 'none':
-                check(method in ('gzip', 'zlib'), 'MENU-READ')
+                require_read(method in ('gzip', 'zlib'),
+                             'Oodle compression' if method == 'oodle' else 'unknown compression')
                 decoder = zlib.decompressobj(31 if method == 'gzip' else 15)
                 data = decoder.decompress(data, block.usize+1)
                 check(decoder.eof and not decoder.unused_data, 'MENU-READ')
@@ -136,7 +151,12 @@ def read_table(game, archive, path):
             decoded.extend(data)
     raw = bytes(decoded[start % bs:start % bs+size])
     check(len(raw) == size, 'MENU-READ')
-    return decode(raw, path)
+    try:
+        return decode(raw, path)
+    except TableReadError:
+        raise
+    except Exception as error:
+        raise TableReadError('cooked table layout') from error
 
 
 def name_at(table, row, offset):
@@ -245,7 +265,7 @@ class Audit:
         self.state = 'unverified'
         self.code = None
 
-    def read(self, sources, describe=False):
+    def read(self, sources, describe=False, *, contribution=None):
         selected = resolve(sources, self.notes)
         if describe:
             ranks = [p.kind+' '+str(p.rank) if p else 'stock' for p in selected]
@@ -266,8 +286,13 @@ class Audit:
                             archives[source] = read_container(source.file)
                         self.cache[key] = read_table(self.game, archives[source], path)
                 except Exception as error:
-                    self.notes.append('Unreadable table — '+LABELS[len(tables)])
-                    raise Issue('MENU-READ') from error
+                    context = ('stock' if source is None else f'{source.kind}, patch {source.rank}')
+                    if contribution is not None:
+                        context = f'input {contribution}, {context}'
+                    reason = error.reason if isinstance(error, TableReadError) else 'table or container read'
+                    self.notes.append(f'Unreadable table — {LABELS[len(tables)]} · {context} · {reason}')
+                    code = 'MENU-INPUT-READ' if contribution is not None else 'MENU-READ'
+                    raise Issue(code) from error
             tables.append(self.cache[key])
         return Menu(tables)
 
@@ -321,11 +346,12 @@ class Audit:
                 check(winner.kind == 'launcher', 'LAUNCHER-PRIORITY')
         # A launcher output may be complete for Contour but omit another creator.
         # Compare each input's non-stock references with the predicted winners.
-        inputs = [p for p in self.external if p.kind == 'mod']
+        inputs = sorted((p for p in self.external if p.kind == 'mod'),
+                        key=lambda p: (p.rank, str(p.file).casefold(), str(p.file)))
         check(len(inputs) <= 64, 'MENU-READ')
         additions = set()
-        for source in inputs:
-            contribution = self.read([source])
+        for number, source in enumerate(inputs, 1):
+            contribution = self.read([source], contribution=f'{number}/{len(inputs)}')
             additions.update(contribution.links-stock.links)
             # Bound memory independently of the number of large mod containers.
             for path in source.paths:

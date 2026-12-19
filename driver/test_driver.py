@@ -1007,6 +1007,18 @@ class MenuAuditTests(unittest.TestCase):
         file.with_suffix('.ucas').write_bytes(b'bad')
         self.expect('MENU-READ', audit.inspect, [])
 
+    def test_readable_merge_reports_the_failing_source_separately(self):
+        file = self.write('Private_9_P', ['TestRoad'], indexes=[0])
+        creator = self.source(file, 'mod')
+        output = self.source(self.write('AcrLauncherTables_101_P', ['TestRoad']))
+        file.with_suffix('.ucas').write_bytes(b'bad')
+        audit = self.audit.Audit(self.game, [creator, output], True)
+        self.expect('MENU-INPUT-READ', audit.inspect, [])
+        self.assertEqual(audit.state, 'unverified')
+        self.assertFalse(audit.effective.broken_tracks())
+        self.assertIn('Unreadable table — levels · input 1/1, mod, patch 9 · truncated payload', audit.notes)
+        self.assertNotIn('Private', str(audit.notes))
+
     def test_dynamic_output_must_win_every_contested_table(self):
         creator = self.source(self.write('Independent_999_P', ['TestRoad'], 'short-header'), 'mod')
         output = self.source(self.write('AcrLauncherTables_1000_P', ['TestRoad'], 'short-header'))
