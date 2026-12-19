@@ -28,6 +28,9 @@ def preview_args(query):
 
 def reply(method,url,body):
     u=urlsplit(url);q=parse_qs(u.query);key=q.get("key",["elatia"])[0]
+    if method=="POST" and u.path=="/api/community":
+        from community import request
+        return request(body)
     if u.path.startswith("/api/driver/"):
         def get_track(identity):
             with stage_load_lock:
