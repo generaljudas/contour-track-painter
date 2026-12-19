@@ -1,0 +1,172 @@
+import {defaults,describe,localChange,shareLayout,validate,zoomFactor} from './helper_model.js';
+import {routeStrip} from './helper_strip.js';
+import {presets} from './helper_presets.js';
+
+const storage='contour.helper.v1';
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+export function helper(editor){
+ const $=id=>document.getElementById(id);
+ const strip=routeStrip(editor);
+ const open=document.createElement('button');
+ open.id='askContour';open.textContent='✦  Ask Contour';
+ open.setAttribute('aria-controls','helper');open.setAttribute('aria-expanded','false');
+ document.querySelector('footer').append(open);
+ const root=document.createElement('aside');
+ root.hidden=true;root.id='helper';root.setAttribute('aria-label','Ask Contour');
+ root.innerHTML=`
+  <div class="helper-head"><strong>✦ &nbsp;Ask Contour</strong><button id="helperClose" aria-label="Minimize helper">×</button></div>
+  <form id="helperForm">
+   <label for="helperPrompt">What would you change?</label>
+   <textarea id="helperPrompt" rows="2" maxlength="240" placeholder="Give me buttons to jump 50 m at a time" required></textarea>
+   <div class="helper-row"><button id="helperTry" class="primary">Try it</button>
+    <button type="button" id="helperAI" hidden>Ask AI</button></div>
+   <p id="helperPrivacy">Local preview · No changes to your track.</p>
+  </form>
+  <div id="helperNote" role="status"></div>
+  <div id="helperPreview" hidden>
+   <div class="helper-row"><small id="helperMode"></small><button id="helperCompare">See original</button></div>
+   <ul id="helperList"></ul>
+   <div class="helper-row"><button class="primary" id="helperKeep">Keep for me</button>
+    <button id="helperUndo">Undo</button><button id="helperDiscard">Discard</button></div>
+   <div class="helper-row share-row"><button id="helperCopy">Copy layout</button>
+    <button id="helperPropose" hidden>Suggest to the team…</button></div>
+   <input hidden id="helperCode" readonly aria-label="Shareable layout code">
+  </div>
+  <div id="helperConfirm" hidden>
+   <strong>Share this layout publicly?</strong>
+   <p>Creates a public draft pull request for the options above. Your description, track and painting stay out of the proposal.</p>
+   <div class="helper-row"><button id="helperSubmit" class="primary">Create draft PR</button>
+   <button id="helperCancel">Cancel</button></div>
+  </div>
+  <details id="helperExamples" open><summary>Try an idea</summary>
+   <div id="helperIdeas"></div>
+  </details>
+  <button id="helperReset" hidden>Restore Contour defaults</button>
+ `;
+ document.body.append(root);
+ const prompt=$('helperPrompt'),note=message=>{$('helperNote').textContent=message};
+ let saved=defaults,compare=false,busy=false,config={},revision=0;
+ try{saved=validate(JSON.parse(localStorage.getItem(storage)))}catch{}
+ let preview=saved;
+ const history=[];
+ function render(){
+  const current=compare?saved:preview,changed=!same(preview,saved);
+  for(const [key,value] of Object.entries(current))document.body.dataset['helper'+key]=value;
+  strip.apply(current);
+  const items=describe(preview);
+  $('helperPreview').hidden=!changed&&!items.length;
+  $('helperList').replaceChildren(...(items.length?items:['Contour defaults']).map(text=>{
+   const li=document.createElement('li');li.textContent=text;return li;
+  }));
+  $('helperMode').textContent=compare?'ORIGINAL':changed?'LIVE PREVIEW':'MY LAYOUT';
+  $('helperCompare').hidden=!changed;
+  $('helperCompare').textContent=compare?'See preview':'See original';
+  $('helperKeep').hidden=$('helperDiscard').hidden=$('helperUndo').hidden=!changed;
+  $('helperKeep').disabled=compare;
+  $('helperUndo').disabled=!history.length;
+  $('helperPropose').hidden=!config.submit||!items.length||compare||presets.some(item=>same(validate(item),preview));
+  $('helperCopy').hidden=!items.length||compare;
+  $('helperCode').hidden=true;
+  $('helperPropose').disabled=$('helperSubmit').disabled=$('helperAI').disabled=busy;
+  $('helperAI').hidden=!config.ai;
+  $('helperReset').hidden=same(saved,defaults)||changed;
+  $('helperPrivacy').textContent=config.ai?'Try it works locally. Ask AI sends your text and layout to the host and OpenAI.':'Local preview · No changes to your track.';
+  open.textContent=changed?'✦  Review preview':'✦  Ask Contour';
+  prompt.placeholder=changed?(preview.step?'Refine it, e.g. “Make that 100 m”':'What else would you like to try?'):'Give me buttons to jump 50 m at a time';
+ }
+ function change(next,message=''){
+  compare=false;revision++;$('helperConfirm').hidden=true;
+  preview=next;render();note(message);
+ }
+ function apply(patch,partial=false){
+  const next=validate({...preview,...validate(patch,true)});
+  if(same(next,preview))return change(next,'Already in this layout.');
+  history.push(preview);if(history.length>20)history.shift();
+  if(same(next,saved))history.length=0;
+  $('helperExamples').open=false;
+  if(!partial)prompt.value='';
+  change(next,partial?'I could only match part of that. Check the preview below.':'');
+ }
+ function local(text){
+  try{
+   const {patch,partial}=localChange(text,preview);
+   if(!Object.keys(patch).length){
+    $('helperExamples').open=true;
+    return note('I can change navigation, zoom, tools and the library. Pick an idea below to start.');
+   }
+   apply(patch,partial);
+  }catch(error){note(error.message)}
+ }
+ function suggestion(name,fn){
+  const b=document.createElement('button');b.textContent=name;b.onclick=fn;$('helperIdeas').append(b);
+ }
+ for(const [name,patch] of [
+  ['Jump 50 m at a time',{step:50}],['Show elevation & slope',{profile:true}],
+  ['Larger thumbnails',{assets:'large'}],['Fit more assets',{assets:'compact'}],
+  ['Finer zoom',{zoom:'slow'}],['Bolder tools',{tools:'large',contrast:'strong'}]
+ ])suggestion(name,()=>apply(patch));
+ for(const preset of presets)suggestion(describe(preset).join(' · '),()=>apply(preset));
+ function toggle(show){
+  if(show)editor.request('status',{}).then(result=>{config=result;render()}).catch(()=>{});
+  root.hidden=!show;open.setAttribute('aria-expanded',String(show));
+  if(!show){$('helperConfirm').hidden=true;if(compare){compare=false;render()}}
+  (show?prompt:open).focus();
+ }
+ open.onclick=()=>toggle(root.hidden);
+ $('helperClose').onclick=()=>toggle(false);
+ root.onkeydown=e=>{
+  e.stopPropagation();
+  if(e.key==='Escape'){e.preventDefault();toggle(false)}
+  if(e.key==='Enter'&&e.target===prompt&&!e.shiftKey&&!e.isComposing){
+   e.preventDefault();$('helperForm').requestSubmit();
+  }
+ };
+ $('helperForm').onsubmit=e=>{e.preventDefault();local(prompt.value.trim())};
+ $('helperUndo').onclick=()=>{if(history.length)change(history.pop())};
+ $('helperDiscard').onclick=()=>{history.length=0;change(saved,'Preview discarded.');$('helperExamples').open=true};
+ $('helperCompare').onclick=()=>{revision++;compare=!compare;$('helperConfirm').hidden=true;render()};
+ function keep(next){
+  try{localStorage.setItem(storage,JSON.stringify(next))}
+  catch{return note('Preferences are unavailable. This preview lasts until you close Contour.')}
+  saved=next;history.length=0;change(next,'Saved on this device. Your track is unchanged.');
+ }
+ $('helperKeep').onclick=()=>keep(preview);
+ $('helperReset').onclick=()=>keep(defaults);
+ $('helperCopy').onclick=async()=>{
+  const code=shareLayout(preview),start=revision;
+  try{
+   await navigator.clipboard.writeText(code);
+   if(start===revision)note('Layout copied. A friend can paste it into Ask Contour and choose Try it.');
+  }catch{
+   if(start!==revision||compare)return;
+   const field=$('helperCode');
+   field.value=code;field.hidden=false;field.select();
+   note('Press Ctrl+C. Paste the layout into Ask Contour to try it.');
+  }
+ };
+ $('helperPropose').onclick=()=>{$('helperConfirm').hidden=false;$('helperConfirm').scrollIntoView({block:'nearest'})};
+ $('helperCancel').onclick=()=>{$('helperConfirm').hidden=true};
+ async function online(task){
+  if(busy)return;
+  busy=true;render();
+  try{await task()}catch(error){note(error.message)}
+  finally{busy=false;render()}
+ }
+ $('helperAI').onclick=()=>online(async()=>{
+  const text=prompt.value.trim(),start=revision;
+  if(!text)return note('Describe the change first.');
+  note('Trying your idea…');
+  const {patch}=await editor.request('idea',{text,settings:preview});
+  if(start!==revision||text!==prompt.value.trim())return note('Your idea changed. Try again.');
+  apply(patch);
+ });
+ $('helperSubmit').onclick=()=>online(async()=>{
+  if(compare||$('helperConfirm').hidden)return;
+  $('helperConfirm').hidden=true;
+  note('Sending proposal…');
+  const {number}=await editor.request('submit',{settings:preview});
+  note(number?'Created public draft PR #'+number+'.':'Rehearsal complete. Nothing was published.');
+ });
+ render();
+ return {refresh:strip.refresh,zoom:delta=>zoomFactor(delta,(compare?saved:preview).zoom)};
+}
