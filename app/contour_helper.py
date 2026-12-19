@@ -7,7 +7,8 @@ from urllib.parse import urlsplit
 
 def request(body):
     action = body.get('action')
-    fields = {'status': set(), 'idea': {'text', 'settings'}, 'submit': {'settings'}}
+    fields = {'status': set(), 'idea': {'text', 'settings'}, 'submit': {'settings'},
+              'create': {'text', 'parent'}, 'result': {'id'}, 'review': {'id', 'digest'}}
     if action not in fields or set(body) != fields[action] | {'action'}:
         raise ValueError('Unsupported helper action.')
     origin = os.environ.get('CONTOUR_HELPER_URL')
@@ -28,13 +29,13 @@ def request(body):
     # No redirects, desktop paths, project data or provider credentials.
     conn = transport(url.hostname, url.port, timeout=32)
     try:
-        data = json.dumps(body).encode()
+        data = json.dumps(body, ensure_ascii=False).encode()
         if len(data) > 4096:
             raise ValueError('Helper request too long.')
         conn.request('POST', '/api/helper', data, {
             'Authorization': 'Bearer ' + invite, 'Content-Type': 'application/json'})
         response = conn.getresponse()
-        result = json.loads(response.read(16384))
+        result = json.loads(response.read(65536))
         if response.status != 200:
             raise ValueError('Helper declined request. ' + str(result.get('error', ''))[:160])
         return result

@@ -35,6 +35,8 @@ async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"
 const json=async(u,d)=>(await api(u,d)).json();
 const assistant=helper({
  read:()=>({survey:view.survey,station:view.station}),
+ placements:()=>doc?.added||[],
+ redraw:()=>redraw(),
  jump:value=>{
   if(!doc||!stage||loading||gesture)return;
   stopNavigation();
@@ -353,7 +355,7 @@ function redraw(dirty=true){if(dirty)view.dirty=true;if(!raf)raf=requestAnimatio
    driver.draw(view,ctx,selection,radius,preview);
   }catch(error){driver.fail(error.message)}
  }else view.draw(ctx);
- drawTestWindow();let m=10;while(m*view.z<30)m*=2;while(m*view.z>115)m/=2;$("scale").textContent=m+" m";$("scale").style.width=m*view.z+"px";$("scale").hidden=view.mode==="driver"})}
+ drawTestWindow();assistant.draw(view);let m=10;while(m*view.z<30)m*=2;while(m*view.z>115)m/=2;$("scale").textContent=m+" m";$("scale").style.width=m*view.z+"px";$("scale").hidden=view.mode==="driver"})}
 const syncDressingPreview=dressingPreview(
  ()=>({doc,stage,serial}),
  project=>rpc('dressing.preview',{stage:project.stage,project},draftUpdateBody),

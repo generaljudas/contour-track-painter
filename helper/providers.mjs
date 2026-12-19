@@ -1,4 +1,5 @@
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
+import {checkFeature} from '../app/ui/feature_contract.js';
 import {choices,validate,describe} from '../app/ui/helper_model.js';
 import {presets} from '../app/ui/helper_presets.js';
 
@@ -47,6 +48,22 @@ export async function publish(settings,token,fetcher=fetch){
  const source=list=>'export const presets = '+JSON.stringify(list)+';\n';
  return publishFile(file,source(presets),source([...presets,checked]),'Add an optional Contour layout',
   items.join(', '),'Adds a layout under Ask Contour. Verify preview, comparison, local retention and restore on multiple screen sizes. Existing defaults stay unchanged.',token,fetcher);
+}
+
+export async function publishFeature(value,token,fetcher=fetch){
+ const feature=checkFeature(value);
+ if(!token)throw Error('Missing publisher credentials.');
+ const hash=createHash('sha256').update(JSON.stringify(feature)).digest('hex');
+ const file='helper/features/'+hash+'.json';
+ const branch='feature/idea-'+randomUUID();
+ const api=(path,method='GET',body)=>call(fetcher,'https://api.github.com/repos/'+repo+path,token,method,body);
+ const base=(await api('/git/ref/heads/main')).object.sha;
+ await api('/git/refs','POST',{ref:'refs/heads/'+branch,sha:base});
+ await api('/contents/'+file,'PUT',{branch,message:'Add optional Contour feature',
+  content:Buffer.from(JSON.stringify(feature,null,2)+'\n').toString('base64')});
+ const pr=await api('/pulls','POST',{head:branch,base:'main',draft:true,title:'Ask Contour · '+feature.title,
+  body:'Review this generated extension as untrusted code. It passed a synthetic road check. Inspect the source and test interactions on multiple roads in the wizard runtime before merging. Requires Ask Contour with feature support. No automatic installation or release.\n\nPreview fingerprint '+hash});
+ return pr.number;
 }
 
 async function publishFile(file,expected,next,message,label,review,token,fetcher){

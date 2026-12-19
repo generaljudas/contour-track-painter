@@ -6,6 +6,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {publish,suggest} from './providers.mjs';
 import {describe,validate} from '../app/ui/helper_model.js';
 import {presets} from '../app/ui/helper_presets.js';
+import {featureJobs} from './features.mjs';
 
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const day=86400000;
@@ -15,6 +16,7 @@ export function pilot(config,db,providers={publish,suggest}){
  const budget=Number(config.HELPER_BUDGET_CENTS||0);
  if(!Number.isInteger(budget)||budget<0||budget>10000)throw Error('Pilot budget must be 0–10000 cents.');
  const ai=!!config.OPENAI_API_KEY && budget>0;
+ const coding=config.HELPER_CODE==='enabled'&&budget>0&&(ai||!!providers.generate);
  const submit=config.HELPER_PUBLISH==='drafts' && !!config.HELPER_GITHUB_TOKEN;
  db.exec('CREATE TABLE IF NOT EXISTS usage(member TEXT, action TEXT, at INTEGER, fingerprint TEXT)');
  const count=(member,action,since)=>db.prepare(
@@ -23,14 +25,16 @@ export function pilot(config,db,providers={publish,suggest}){
  // Reserve before I/O. A failed request still counts. One owner process per database.
  function reserve(member,action,fingerprint){
   const since=Date.now()-day;
-  if(action==='idea'){
-   // 2 US cents per constrained request, cumulative across restarts, no automatic reset.
-   if(!ai || (count(null,action,0)+1)*2>budget || count(member,action,since)>=20)return false;
+  if(action==='idea'||action==='code'){
+   const spent=2*count(null,'idea',0)+15*count(null,'code',0);
+   if(spent+(action==='code'?15:2)>budget||
+      count(member,'idea',since)+count(member,'code',since)>=20)return false;
   }else if(!submit || count(member,action,since)>=2 || count(null,action,since)>=6 ||
     db.prepare('SELECT 1 FROM usage WHERE fingerprint=? AND at>=?').get(fingerprint,since))return false;
   db.prepare('INSERT INTO usage VALUES (?,?,?,?)').run(member,action,Date.now(),fingerprint);
   return true;
  }
+ const features=featureJobs(config,providers,reserve);
  return createServer(async(req,res)=>{
   const reply=(n,obj)=>{res.writeHead(n,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(obj))};
   const reject=(n,error)=>reply(n,{error});
@@ -48,7 +52,8 @@ export function pilot(config,db,providers={publish,suggest}){
    }
    const raw=Buffer.concat(chunks);
    const data=JSON.parse(raw.toString());
-   if(data.action==='status')return reply(200,{ai,submit});
+   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true}:{})});
+   if(coding&&['create','result','review'].includes(data.action))return await features(member,data,reply,reject,submit);
    if(data.action==='idea'&&ai){
     if(typeof data.text!=='string'||!data.text.trim()||data.text.length>240)return reject(400,'Describe a change in at most 240 characters.');
     const settings=validate(data.settings);

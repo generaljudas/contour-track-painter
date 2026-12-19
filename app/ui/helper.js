@@ -1,6 +1,7 @@
 import {defaults,describe,localChange,shareLayout,validate,zoomFactor} from './helper_model.js';
 import {routeStrip} from './helper_strip.js';
 import {presets} from './helper_presets.js';
+import {wizard} from './wizard.js';
 
 const storage='contour.helper.v1';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -15,6 +16,9 @@ export function helper(editor){
  root.hidden=true;root.id='helper';root.setAttribute('aria-label','Ask Contour');
  root.innerHTML=`
   <div class="helper-head"><strong>✦ &nbsp;Ask Contour</strong><button id="helperClose" aria-label="Minimize helper">×</button></div>
+  <div class="helper-row" id="helperModes" hidden><button id="featureMode">New feature</button><button id="layoutMode">Quick tweaks</button></div>
+  <div id="featurePage" hidden></div>
+  <div id="layoutPage">
   <form id="helperForm">
    <label for="helperPrompt">What would you change?</label>
    <textarea id="helperPrompt" rows="2" maxlength="240" placeholder="Give me buttons to jump 50 m at a time" required></textarea>
@@ -29,19 +33,20 @@ export function helper(editor){
    <div class="helper-row"><button class="primary" id="helperKeep">Keep for me</button>
     <button id="helperUndo">Undo</button><button id="helperDiscard">Discard</button></div>
    <div class="helper-row share-row"><button id="helperCopy">Copy layout</button>
-    <button id="helperPropose" hidden>Suggest to the team…</button></div>
+    <button id="helperPropose" hidden>Send for review</button></div>
    <input hidden id="helperCode" readonly aria-label="Shareable layout code">
   </div>
   <div id="helperConfirm" hidden>
    <strong>Share this layout publicly?</strong>
-   <p>Creates a public draft pull request for the options above. Your description, track and painting stay out of the proposal.</p>
-   <div class="helper-row"><button id="helperSubmit" class="primary">Create draft PR</button>
+   <p>The team will review these options on public GitHub. Your description, track and painting stay private.</p>
+   <div class="helper-row"><button id="helperSubmit" class="primary">Send for review</button>
    <button id="helperCancel">Cancel</button></div>
   </div>
   <details id="helperExamples" open><summary>Try an idea</summary>
    <div id="helperIdeas"></div>
   </details>
   <button id="helperReset" hidden>Restore Contour defaults</button>
+  </div>
  `;
  document.body.append(root);
  const prompt=$('helperPrompt'),note=message=>{$('helperNote').textContent=message};
@@ -106,11 +111,29 @@ export function helper(editor){
   ['Finer zoom',{zoom:'slow'}],['Bolder tools',{tools:'large',contrast:'strong'}]
  ])suggestion(name,()=>apply(patch));
  for(const preset of presets)suggestion(describe(preset).join(' · '),()=>apply(preset));
+ let studio,engine;
+ function mode(feature){
+  $('featureMode').setAttribute('aria-pressed',String(feature));
+  $('layoutMode').setAttribute('aria-pressed',String(!feature));
+  $('layoutPage').hidden=feature;$('featurePage').hidden=!feature;
+  studio.show(feature&&!root.hidden);
+  if(!root.hidden)(feature?$('featurePrompt'):prompt).focus();
+ }
+ $('featureMode').onclick=()=>mode(true);
+ $('layoutMode').onclick=()=>mode(false);
  function toggle(show){
-  if(show)editor.request('status',{}).then(result=>{config=result;render()}).catch(()=>{});
+  if(show){
+   editor.request('status',{}).then(result=>{config=result;render();studio?.connect(config)}).catch(()=>{});
+   engine??=import('./feature_engine.js').then(({default:bundle})=>{
+    studio=wizard($('featurePage'),editor,bundle);studio.connect(config);
+    $('helperModes').hidden=false;
+    mode(!prompt.value&&same(preview,saved));
+   }).catch(()=>{}); // Standard builds can run the layout helper alone.
+  }
   root.hidden=!show;open.setAttribute('aria-expanded',String(show));
+  studio?.show(show&&!$('featurePage').hidden);
   if(!show){$('helperConfirm').hidden=true;if(compare){compare=false;render()}}
-  (show?prompt:open).focus();
+  (show?$('featurePage').hidden?prompt:$('featurePrompt'):open).focus();
  }
  open.onclick=()=>toggle(root.hidden);
  $('helperClose').onclick=()=>toggle(false);
@@ -165,8 +188,9 @@ export function helper(editor){
   $('helperConfirm').hidden=true;
   note('Sending proposal…');
   const {number}=await editor.request('submit',{settings:preview});
-  note(number?'Created public draft PR #'+number+'.':'Rehearsal complete. Nothing was published.');
+  note(number?'Sent for review. Reference #'+number+'.':'Rehearsal complete. Nothing was published.');
  });
  render();
- return {refresh:strip.refresh,zoom:delta=>zoomFactor(delta,(compare?saved:preview).zoom)};
+ return {refresh(){strip.refresh();studio?.refresh()},draw(view){studio?.draw(view)},
+  zoom:delta=>zoomFactor(delta,(compare?saved:preview).zoom)};
 }

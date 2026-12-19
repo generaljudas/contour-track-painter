@@ -49,6 +49,30 @@ body:has(#helperStrip:not([hidden])) #helper{bottom:164px;max-height:calc(100vh 
 #helper #helperUndo,#helper #helperDiscard{flex:0 0 auto}
 #helper #helperList{padding-bottom:0}
 #helper #helperForm{margin:0}
+#helperModes{padding:3px;background:#e9ede3;border-radius:9px;margin-bottom:12px}
+#helper #helperModes button{border:0;color:#345542;background:transparent;padding:6px}
+#helper #helperModes [aria-pressed=true]{background:white;box-shadow:0 1px 4px #173e2d24}
+#helper:has(#featurePage:not([hidden])){width:min(365px,95vw);bottom:46px;max-height:calc(100vh - 120px)}
+#helper #featureForm{margin:0}
+#featureStatus:not(:empty){padding:7px 9px;background:#eef2df;color:#375744;border-radius:6px;font-size:13px;margin-bottom:9px}
+#featureExamples small{letter-spacing:1px;font:600 11px var(--mono);color:#567362}
+#featureGallery button,#featureShare{margin:6px 0;width:100%}
+#helper #featureShare{background:#214837;color:white}
+#featureName{flex:1;font-size:16px}
+#featureOutput{padding:12px;background:#183d32;color:#fff9e4;max-height:32vh;overflow:auto;overscroll-behavior:contain;border-radius:10px;margin:7px 0;overflow-wrap:anywhere;font-size:14px}
+#featureOutput:empty{display:none}
+#featureOutput>div>div:not(.featureRow){border-top:1px solid #ffffff36;margin-top:10px;padding-top:8px}
+#featureOutput .featureRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+#featureOutput .featureRow>*{flex:auto}
+#featureOutput strong{color:#ffda84}
+#helper #featureOutput small,#helper #featureOutput p{font:13px/1.35 "Segoe UI",sans-serif;display:block;color:#d1e7d6;margin:4px 0}
+#helper #featureOutput button{background:#e9f1df;color:#143b2b;padding:6px 9px;border:0}
+#helper #featureOutput button:hover{background:#ffcc66}
+#featureOutput input{accent-color:#ffd66b;max-width:100%;border-radius:6px;padding:5px}
+#featureOutput canvas{width:100%;display:block;margin:7px auto}
+#featurePage pre{font:11px/1.4 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:175px;overflow:auto}
+#featureReview{margin:6px 0;padding:10px;border-radius:10px;background:#edf1df}
+#featurePage>details{margin-top:6px}
 @media(max-width:900px){
  body:has(#helperStrip:not([hidden])) #helper{bottom:208px;max-height:calc(100vh - 280px)}
 }
