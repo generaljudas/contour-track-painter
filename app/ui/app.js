@@ -2,6 +2,7 @@ import {TransformBar,changeTransform,stepTransform,dragTransform,nudge,samePoint
 import {Driver} from "./driver.js";
 import {navigationDelta} from "./navigation.js";
 import {paintingTool,brushWheel} from "./shortcuts.js";
+import {helper} from "./helper.js";
 import {assetAdvisory} from "./asset_advisory.js";
 import {matchesTestingFilter,testingDescription} from "./asset_testing.js";
 import {fineDetailSize,matchesSizeFilter} from "./asset_size.js";
@@ -32,6 +33,17 @@ const layersUI=new LayersUI({
 });
 async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:body instanceof Blob?body:JSON.stringify(body)});if(!r.ok){let t=await r.text();try{t=JSON.parse(t).error}catch{}throw Error(t)}return r}
 const json=async(u,d)=>(await api(u,d)).json();
+const assistant=helper({
+ read:()=>({survey:view.survey,station:view.station}),
+ placements:()=>doc?.added||[],
+ redraw:()=>redraw(),
+ jump:value=>{
+  if(!doc||!stage||loading||gesture)return;
+  stopNavigation();
+  jump(Math.min(stage.length,Math.max(0,value)));
+ },
+ request:(action,fields)=>json('/api/helper',{action,...fields})
+});
 async function rpc(method,params,encode){
  const request={jsonrpc:'2.0',id:crypto.randomUUID(),method,params};
  const result=await json('/api/v1/rpc',encode?await encode(request):request);
@@ -334,6 +346,7 @@ document.addEventListener('keyup',e=>{
 document.addEventListener('focusin',()=>{if(navigationBlocked())stopNavigation();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopNavigation();});
 function redraw(dirty=true){if(dirty)view.dirty=true;if(!raf)raf=requestAnimationFrame(()=>{raf=0;
+ assistant.refresh();
  if(live){
   const radius=ctx.tool==='stamp'&&chosen.group==='Terrain'||ctx.tool==='paint'||ctx.tool==='erase'?settings.radius:0;
   try{
@@ -342,7 +355,7 @@ function redraw(dirty=true){if(dirty)view.dirty=true;if(!raf)raf=requestAnimatio
    driver.draw(view,ctx,selection,radius,preview);
   }catch(error){driver.fail(error.message)}
  }else view.draw(ctx);
- drawTestWindow();let m=10;while(m*view.z<30)m*=2;while(m*view.z>115)m/=2;$("scale").textContent=m+" m";$("scale").style.width=m*view.z+"px";$("scale").hidden=view.mode==="driver"})}
+ drawTestWindow();assistant.draw(view);let m=10;while(m*view.z<30)m*=2;while(m*view.z>115)m/=2;$("scale").textContent=m+" m";$("scale").style.width=m*view.z+"px";$("scale").hidden=view.mode==="driver"})}
 const syncDressingPreview=dressingPreview(
  ()=>({doc,stage,serial}),
  project=>rpc('dressing.preview',{stage:project.stage,project},draftUpdateBody),
@@ -856,7 +869,7 @@ canvas.onwheel=e=>{
   fly(-Math.sign(e.deltaY),0,0,1.4*navigationSpeed);return;
  }
  if(view.mode==="driver"){jump(Math.max(0,Math.min(stage.length,view.station+Math.sign(e.deltaY)*8)));return}
- zoom(Math.exp(-Math.sign(e.deltaY)*.16),coords(e));
+ zoom(assistant.zoom(e.deltaY),coords(e));
 };
 $("plus").onclick=()=>zoom(1.3);$("minus").onclick=()=>zoom(1/1.3);$("fit").onclick=()=>{mode("plan");view.fit();redraw()};$("station").oninput=e=>jump(+e.target.value);$("undo").onclick=()=>hist(true);$("redo").onclick=()=>hist(false);
 $("routeStart").onclick=()=>{if(stage)jump(0)};$("routeFinish").onclick=()=>{if(stage)jump(stage.length)};
