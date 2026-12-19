@@ -1,0 +1,15 @@
+{
+  "name": "stage",
+  "description": "Drop a pin on El Habal – La Noria for the Contour crew",
+  "type": 1,
+  "options": [
+    {"name":"metres","description":"Metres from the timing line, e.g. 3042","type":4,"required":true,"min_value":0,"max_value":6200},
+    {"name":"side","description":"As seen by the driver","type":3,"required":true,"choices":[
+      {"name":"Left","value":"L"},{"name":"Right","value":"R"}]},
+    {"name":"idea","description":"Suggest an addition or mark a spot for review","type":3,"required":true,"choices":[
+      {"name":"Plant an olive tree","value":"tree"},{"name":"Add rocks","value":"stones"},
+      {"name":"Spectator review","value":"spectators"},{"name":"Change this turn","value":"turn"},
+      {"name":"Change the finish","value":"finish"}]},
+    {"name":"note","description":"Optional public explanation for the stage creator","type":3,"max_length":160}
+  ]
+}

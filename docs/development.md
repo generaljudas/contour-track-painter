@@ -1,5 +1,7 @@
 # Developer guide
 
+The optional [Community Workshop pilot](../community/README.md) connects editor previews, reviewed stage pins and draft pull requests. The desktop tools work offline. Provider credentials belong on the separate service.
+
 For installing Contour and making your first track, start with the [user guide](getting-started.md). This page covers developing the editor, testing a change and assembling the Windows package.
 
 Use the public repository's `main` as your base. [Contribution workflow](../CONTRIBUTING.md)
