@@ -1,6 +1,14 @@
 # Stage recipe audit
 
-**Public beta, edition 7, Steam build 26756580.** Each stage carries its own approved loading photograph alongside the source geometry and placement instructions. The earlier binary difference encoder and literal decoder are gone. The user confirmed distribution of the two existing images with their respective stages and supplied the third image for Castle Creek. This records the intended use of the photographs. The separate game-processing and distribution questions remain open.
+**Public beta, Castle Creek Edition 8, El Habal and Pánuco Edition 7, Steam build 26756580.** Each stage carries its own approved loading photograph alongside the source geometry and placement instructions. The earlier binary difference encoder and literal decoder are gone. The user confirmed distribution of the two existing images with their respective stages and supplied the third image for Castle Creek. This records the intended use of the photographs. The separate game-processing and distribution questions remain open.
+
+## Castle Creek Edition 8
+
+The same 2 m USGS 3DEP elevation survey and BRouter guide continue through sample 4389 at 115% scale. The road uses a rigid −15° rotation in its XY coordinates to keep native ground rounding within 0.2 mm. Undoing that transform reproduces the full previous centreline. A 6 m grid adds surveyed terrain out to 72 m for the [updated desert autofill](https://github.com/generaljudas/contour-track-painter/blob/2caf459edfff576645a5cec31306fa7bf804908e/docs/research-greece-fill.md). All 493,847 placements were generated for the extended route, including 10,379 extra slope placements. The loading photo, gravel width and skyline preset are unchanged.
+
+Timing starts at 40 m and ends at 6,740 m. The last 140 m gain 1.28 m with about 6° of heading variation over 10 m samples. The end sequence trigger sits at 7,090.15 m, roughly 3 m before the stop marshal. Check the 350 m braking distance in wet and dry Free Practice. Driver acceptance of the original route does not cover the extension.
+
+The native build checked 84 pace notes, 40 replay cameras, 2,277 spectators and 492 tape spans. Run the [recipe comparison](README.md#maintainer-workflow) with two independent builds to check the sector gates, stop distance, approach link, chunk hashes and six file digests. Castle Creek uses paint priority 89. The other two stages retain priority 88.
 
 ## Setup 1.0.1.6 test build for edition 6
 

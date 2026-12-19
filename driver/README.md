@@ -1,20 +1,26 @@
 # ACR community stages · Windows public beta
 
-**[Choose a stage and download its installer](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.11)
+**[Choose a stage and download its installer](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.12)
 
-Each edition 7 download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
+Each download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
 
-Use the public edition 7 installers only. Earlier trials, binary differences, cooked game files and recovery copies must stay private. See the [recipe audit and limitations](AUDIT.md), [notice](NOTICE.md) and [component terms](../docs/licensing.md).
+Use the public installers only. Earlier trials, binary differences, cooked game files and recovery copies must stay private. See the [recipe audit and limitations](AUDIT.md), [notice](NOTICE.md) and [component terms](../docs/licensing.md).
 
 | Stage | Forward | Recipe | Windows EXE | Six local files |
 | --- | ---: | ---: | ---: | ---: |
 | El Habal – La Noria | 6.20 km | 41.2 MB | 157.6 MB | 2.57 GB |
 | Pánuco – Copala | 13.35 km | 73.1 MB | 188.5 MB | 2.21 GB |
-| Castle Creek, Arizona | 6.36 km | 32.9 MB | 147.8 MB | 2.08 GB |
+| Castle Creek, Arizona | 6.70 km | 31.3 MB | 146.2 MB | 2.19 GB |
 
 Sizes are decimal. Allow several minutes for local reconstruction. Build time depends on the processor, memory and storage. Verification, copying, menu work, caching and backups take additional time and space.
 
 ## Driver experience
+
+### Castle Creek Edition 8 in Setup 1.0.10.8
+
+Open the new Castle Creek download and choose **Update stage**. The 6.70 km timed stage now continues through the downhill bends to a gently rising finish straight. Allow 350 m after the line to brake for the marshal. Updated desert autofill covers the whole route. The stage ID and loading photo are unchanged.
+
+El Habal and Pánuco keep their Edition 7 installers and Setup 1.0.9.7. Drivers who already have those stages under Contour Stages can leave them installed.
 
 ### Worldlaps and ACR Launcher in Setup 1.0.9.7
 
@@ -48,11 +54,11 @@ Open the same download to **Verify and repair** or **Uninstall**. To upgrade, do
 
 ## When Setup says another installation owns the stage
 
-Keep ACR closed. If Setup finds a verified editor copy, choose **Review update** and read the changes. **Update editor copy** replaces the playable copy with edition 7 and preserves your drafts and projects. You do not need to reinstall the editor.
+Keep ACR closed. If Setup finds a verified editor copy, choose **Review update** and read the changes. **Update editor copy** replaces the playable copy with the downloaded edition and preserves your drafts and projects. You do not need to reinstall the editor.
 
 If Setup stops, click **Copy report** and paste it into your reply. Click **Stage Doctor** to see the report first. Nothing is sent automatically. Older downloads with **Copy support code** can still share that code.
 
-Stage Doctor is built into Setup 1.0.9.7 and the Windows maintenance tool it installs. If you already have edition 7, open the new download for checks without reinstalling. Older downloads and previously saved maintenance tools keep their original screens. See the [support guide](STAGE-DOCTOR.md) for the checks, sample reply, code reference and Windows screen previews.
+Stage Doctor is built into Setup and the Windows maintenance tool it installs. If you already have edition 7, open the new download for checks without reinstalling. Older downloads and previously saved maintenance tools keep their original screens. See the [support guide](STAGE-DOCTOR.md) for the checks, sample reply, code reference and Windows screen previews.
 
 ## Storage and ownership
 
@@ -60,7 +66,7 @@ Stage Doctor is built into Setup 1.0.9.7 and the Windows maintenance tool it ins
 - [worker.py](worker.py) checks files and package dependencies, writes a menu for the local installation and updates the optional Quick Drive catalog. An ambiguous Steam library, incompatible menu, redirected folder or unverifiable installation blocks installation. Missing driver files can be rebuilt. Changed files are left untouched.
 - Driver state, recovery copies and per-stage maintenance kits need additional space under `%LOCALAPPDATA%\ContourDrivers`. [maintenance.py](maintenance.py) uses the current user's Windows uninstall registry. Setup budgets for actual files plus 10% of each affected volume capped at 5 GiB, with another 256 MiB of headroom. A missing-file repair builds the entire stage in temporary storage, then restores just the missing files. There is no automatic pruning of recovery copies. A running maintenance stub may remain until Windows releases it.
 
-Setup 1.0.9.7 shows the first two findings on the error screen and includes the full set of findings in the report. Each code includes the phase (`OPEN`, `REVIEW` or `APPLY`). Setup can offer to replace a verified leftover listing during review. Cancel leaves the listing in place.
+Setup shows the first two findings on the error screen and includes the full set of findings in the report. Each code includes the phase (`OPEN`, `REVIEW` or `APPLY`). Setup can offer to replace a verified leftover listing during review. Cancel leaves the listing in place.
 
 ## Edition 7 spectators
 
@@ -68,7 +74,7 @@ All three routes keep their stage IDs. To get the extra spectators on an earlier
 
 The [crowd planner](crowd_banks.py) adds standing groups after the base layout is complete. It ranks bends, crests and dips along the timed road, prefers the inside bank and tries the approach and exit if the turn itself has little safe ground. It then looks for longer gaps. Existing people, runner paths, boards, tape, painted objects and replay sightlines take priority. The stage-wide budget is 340 standing spectators per timed kilometre, including the original crowd. An unsuitable site stays empty. The default editor preview and new projects keep their original plans.
 
-For comparisons with edition 6, preserve the previous release's audit before rebuilding. Compare the original dressing cell hashes in order. Every original package must retain its digest except the painting's level map, which links the extra cells. The additions must be complete groups with crowd audio and matching contact boxes. Check each previous replay camera, photo, gate, runner and tape run. See [the verification notes](AUDIT.md) for the driving checks that still need a person.
+For historical Edition 7 comparisons with edition 6, preserve the previous release's audit before rebuilding. Compare the original dressing cell hashes in order. Every original package must retain its digest except the painting's level map, which links the extra cells. The additions must be complete groups with crowd audio and matching contact boxes. Check each previous replay camera, photo, gate, runner and tape run. See [the verification notes](AUDIT.md) for the driving checks that still need a person.
 
 ## Maintainer workflow
 

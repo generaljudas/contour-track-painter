@@ -16,7 +16,7 @@ from recipe import BUILD, FORMAT, PHOTOS, STAGES, check_header, digest, require
 SOURCES = {
     'e97f9e66c23abcfa6a41ea6a0ca2f400e0f49d77639ad03b6cbb4a84a1c32521': ('el-habal', 'hafren'),
     '86db6b2f5edb234e120561e9695409824daf61a06eb9fb93d34df9f3416efdbd': ('panuco-forward', 'north-wales'),
-    'a7de1f0d3826078f87dec218fb05c849912258af1754104569c72a2b7455037e': ('castle-creek', None),
+    '8d6c5f3a3e0ecc532b3a0f0d6979c94cd3483f74524034ed6eaaef685003b698': ('castle-creek', None),
 }
 
 
@@ -63,13 +63,14 @@ def cook(path, folder, progress):
     return new_stage_cook.build(doc, folder, progress, driver_trial=True, crowd_plan=supplement)
 
 
-# Keep the public edition above all earlier test installations.
-VERSION = 7
+# Stage editions advance independently. An unrelated installer must keep
+# its existing repair path and paint priority.
+EDITIONS = {'el-habal': 7, 'panuco-forward': 7, 'castle-creek': 8}
 
 
-def release_name(name, role):
+def release_name(name, role, edition):
     if role == 'paint':
-        return name.rsplit('_', 2)[0]+'_'+str(81+VERSION)+'_P'+Path(name).suffix
+        return name.rsplit('_', 2)[0]+'_'+str(81+edition)+'_P'+Path(name).suffix
     return name
 
 
@@ -89,7 +90,7 @@ def reference(slug):
                     and files[name]['bytes'] > 0 and len(files[name]['sha256']) == 64)
     row['loading_photo'] = dict(action='set', name=PHOTOS[slug][0])
     row.update(stage=key, level='ContourLidar'+key[6:], title=title, slug=slug,
-               game_build=BUILD, format=FORMAT, version=VERSION, reverse=False, photo=True)
+               game_build=BUILD, format=FORMAT, version=EDITIONS[slug], reverse=False, photo=True)
     check_header(row)
     return row
 
@@ -98,7 +99,7 @@ def inspect(path):
     with path.open('rb') as stream:
         slug, _ = identity(stream)
     row = reference(slug)
-    row['files'] = {release_name(name, f['role']):f for name, f in row['files'].items()}
+    row['files'] = {release_name(name, f['role'], row['version']):f for name, f in row['files'].items()}
     return row
 
 
@@ -138,7 +139,7 @@ def reconstruct(path, folder, game, row, progress, only=None):
                 from stage_doctor import BuildFailure
                 raise BuildFailure(last)
         for name, info in reference(row['slug'])['files'].items():
-            target = release_name(name, info['role'])
+            target = release_name(name, info['role'], row['version'])
             if only is not None and target not in only:
                 continue
             file = root/'output'/name

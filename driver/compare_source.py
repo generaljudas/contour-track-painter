@@ -12,6 +12,21 @@ from recipe import BUILD, STAGES, require
 from source_recipe import cook, identity
 
 
+def check_castle_finish(audit):
+    """Check the verified world, including the stop trigger 7 m before road end."""
+    world = audit['native_world']
+    gates = audit['timing_gates_m']
+    require(gates == world['sector_stations_m'] and gates[::3] == [40., 6740.],
+            'Castle Creek timing moved.')
+    require(abs(world['surveyed_finish_runout_m'] - 7 - 350.1535) < .01,
+            'Castle Creek stop control moved.')
+    cells = world['restored_sequence_cells'].values()
+    require(any('BC_StopMarshalEndSequence' in cell['marshals'] and
+                any(event == 'ComeCloser' and owner.startswith('BC_StopMarshalEndSequence_')
+                    for _, event, owner in cell['child_trigger_links']) for cell in cells),
+            'Missing Castle Creek stop marshal or approach trigger.')
+
+
 def compare(path, original, rebuilt):
     with path.open('rb') as stream:
         slug, _ = identity(stream)
@@ -27,6 +42,8 @@ def compare(path, original, rebuilt):
             before['photo_sha256'] == after['photo_sha256'])
     require(before['writers']['world'] == 5 and before['writers']['dressing'] == 10)
     for audit in (before, after):
+        if slug == 'castle-creek':
+            check_castle_finish(audit)
         d = audit['stage_dressing']
         require(d['people'] == d['spectator_boxes'] > 0 and d['escapes'] == d['runner_boxes'])
     matched, files = 0, {}

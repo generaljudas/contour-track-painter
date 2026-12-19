@@ -1,6 +1,6 @@
 # Stage menu compatibility
 
-Setup 1.0.9.7 · Edition 7 · ACR Steam build 26756580 · offline Free Practice
+Castle Creek Edition 8 · Setup 1.0.10.8 | El Habal and Pánuco Edition 7 · Setup 1.0.9.7 · ACR Steam build 26756580 · offline Free Practice
 
 New installs appear under **Free Practice → Change Rally Stage → Contour Stages**. Choose **Update stage** for each older download listed under Wales. With ACR Launcher, choose **Launch** after Setup finishes to update the combined list.
 
