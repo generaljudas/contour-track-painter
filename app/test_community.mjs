@@ -65,7 +65,7 @@ const server=pilot({
  WORKSHOP_INVITES:createHash('sha256').update(token).digest('hex'),WORKSHOP_BUDGET_CENTS:'2',
  OPENAI_API_KEY:'fixture',WORKSHOP_GITHUB_TOKEN:'fixture',WORKSHOP_PUBLISH:'drafts',
  DISCORD_PUBLIC_KEY:publicKey.export({type:'spki',format:'der'}).subarray(-32).toString('hex'),
- DISCORD_GUILD:'g',DISCORD_CHANNEL:'c'
+ DISCORD_GUILD:'g',DISCORD_CHANNEL:'c',WORKSHOP_MAP_ORIGIN:'https://example.org'
 },db,{suggest:async()=>({tools:'large'}),publish:async()=>11});
 server.listen(0,'127.0.0.1');
 await once(server,'listening');
@@ -102,5 +102,35 @@ try{
  assert.equal((await (await discord(share)).json()).data.flags,0);
  await discord(share);
  assert.deepEqual(await pins(),['EH1 3042 R tree']);
+ const card=await (await discord({...member,type:2,data:{name:'pit'}})).json();
+ assert.equal(card.data.flags,0);
+ const open={...member,type:3,data:{custom_id:card.data.components[0].components[0].custom_id}};
+ const wrong=await (await discord({...open,channel_id:'wrong'})).json();
+ assert.equal(wrong.data.components.length,0);
+ async function pass(event){
+  const result=await (await discord(event)).json();
+  assert.equal(result.data.flags,64);
+  const link=result.data.components[0].components[0].url;
+  assert.match(link,/^https:\/\/example\.org\/pit#[a-f0-9]{64}$/);
+  return {authorization:'Bearer '+link.split('#')[1]};
+ }
+ const auth=await pass(open);
+ const page=await fetch('http://127.0.0.1:'+server.address().port+'/pit');
+ assert.match(await page.text(),/const demo=false;\s*const road=\[\[0,0,0\]/);
+ assert.equal((await post('/api/community',{action:'status'},auth)).status,401);
+ assert.equal((await post('/pit',{action:'list'},{})).status,401);
+ assert.equal((await post('/pit',{action:'submit'},auth)).status,401);
+ assert.equal((await post('/pit',{action:'share',code:'EH1 7000 R tree'},auth)).status,400);
+ const idea={action:'share',code:'EH1 4160 L stones'};
+ const preview=await (await post('/pit',idea,auth)).json();
+ assert.deepEqual(preview.pins[0],{code:idea.code,mine:true});
+ await post('/pit',idea,auth);
+ assert.deepEqual(await pins(),[idea.code,'EH1 3042 R tree']);
+ const friend=await pass({...open,member:{user:{id:'friend'}}});
+ assert.deepEqual((await (await post('/pit',{action:'list'},friend)).json()).pins[0],{code:idea.code,mine:false});
+ await pass(open);
+ assert.equal((await post('/pit',idea,auth)).status,401);
+ db.exec('UPDATE tickets SET expires=0');
+ assert.equal((await post('/pit',idea,friend)).status,401);
 }finally{server.close();db.close()}
 console.log('Workshop settings, budget, signed Discord pins and draft PR rehearsal passed.');

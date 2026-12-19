@@ -2,6 +2,18 @@
 
 People who paint can try a change inside Contour, compare it with the original, then propose that exact version. Drivers can point to the place where they noticed something in ACR without installing the editor. Both paths leave the final decision with a maintainer.
 
+## Stage Party for Discord
+
+Start here for someone who has never installed Contour. Run `node community/pit.mjs` and open the generated `.local/StageParty.html` to try an offline rehearsal with illustrative pins. The page draws an illustrated map from the [El Habal survey](../app/sample-data/showcases/README.md). Only the road follows the survey. Scenery is decorative and pin icons are offset for readability. ACR visuals, visibility and driving need review separately.
+
+For the connected version, configure Discord below, register [pit.json](pit.json) as a guild command and set **WORKSHOP_MAP_ORIGIN** to the bare HTTPS origin without a trailing slash. Forward GET and POST on `/pit` as well as POST on `/discord`. Keep authorization headers out of logs. Leave the map origin unset to disable the page. No AI or GitHub configuration is needed.
+
+1. A host uses **/pit** once in the designated channel. Participants tap **Try a change**, then **Open the bend** in a private response. This opens a phone web page. Discord may ask before opening the link.
+2. Pick a tree, rocks, fans, turn or finish. Tap beside the road or swap sides. Arrows move between sections. Experiment privately until ready.
+3. **Share with crew** sends the distance, side and idea for review. It adds a pin to the same list as **/stage**. It sends no channel message. Other open maps refresh every ten seconds. The last 30 proposals are visible without Discord names. The creator can load them under **Stage pins** in Contour. Only trees and rocks support explicit placement. The other ideas are review requests.
+
+The signed button interaction creates a private bearer link valid for 15 minutes, bound to the participant's Discord ID. A new link replaces the previous one. Anyone with the link can act as that person on the map until expiry. The page removes the fragment from the address bar and keeps the token in memory. Reopen from Discord after refreshing. Only the digest, user ID and expiry are stored for access. This credential cannot authorize editor, publishing or AI requests. The same per-user pin limit and storage policy as **/stage** apply. Expired records are purged on activity. The map page itself and road geometry are public.
+
 ## Studio for Contour users
 
 Studio adds interactive analysis panels inside Workshop. Build this optional preview on Node 24 with `npm ci --ignore-scripts`, `npm run build` and `npm test` in `community/studio`. Build the desktop host into a fresh output directory with `build/BuildHost.ps1` and its `-WorkshopStudio` switch. Regular packages omit the generated engine. Its MIT notices are under Engine credits.

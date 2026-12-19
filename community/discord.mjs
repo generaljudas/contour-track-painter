@@ -5,7 +5,7 @@ const message=(content,components=[],privateReply=true)=>({
  type:4,data:{content,components,allowed_mentions:{parse:[]},flags:privateReply?64:0}
 });
 
-export function discord(db,{publicKey,guild,channel}){
+export function discord(db,{publicKey,guild,channel,board}){
  if(!/^[a-f0-9]{64}$/i.test(publicKey)||!guild||!channel)throw Error('Set Discord key, guild and channel together.');
  const key=createPublicKey({key:Buffer.from('302a300506032b6570032100'+publicKey,'hex'),type:'spki',format:'der'});
  db.exec('CREATE TABLE IF NOT EXISTS pins(id TEXT PRIMARY KEY, author TEXT, code TEXT, created INTEGER, accepted INTEGER)');
@@ -21,6 +21,14 @@ export function discord(db,{publicKey,guild,channel}){
   if(!user||event.guild_id!==guild||event.channel_id!==channel)return message('Use the designated stage channel.');
   db.prepare('DELETE FROM pins WHERE (accepted IS NULL AND created<?) OR accepted<?')
    .run(now-600000,now-30*86400000);
+  if(board&&event.type===2&&event.data.name==='pit'){
+   return message('**What’s missing on El Habal?**\nPlant a tree or flag a tricky bend. Try it privately, then share a pin with the crew. No install.',
+    [{type:1,components:[{type:2,style:1,label:'Try a change',custom_id:'pit'}]}],false);
+  }
+  if(board&&event.type===3&&event.data.custom_id==='pit'){
+   return message('Your private link lasts 15 minutes. Keep it to yourself. Shared pins appear on the crew map and in Contour for review. The host records your Discord ID with the pin. Pins expire after 30 days.',
+    [{type:1,components:[{type:2,style:5,label:'Open the bend',url:board.link(user)}]}]);
+  }
   if(event.type===2 && event.data.name==='stage'){
    const values=Object.fromEntries((event.data.options||[]).map(o=>[o.name,o.value]));
    const code=['EH1',values.metres,values.side,values.idea].join(' ');

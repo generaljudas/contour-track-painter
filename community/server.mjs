@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {mkdirSync} from 'node:fs';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {discord} from './discord.mjs';
+import {pit} from './pit.mjs';
 import {generatePanel,invent,propose,publish,publishPanel,suggest} from './providers.mjs';
 import {checkSource} from '../app/ui/studio_contract.js';
 import {checkTool} from '../app/ui/road_rules.js';
@@ -20,8 +21,9 @@ export function pilot(config,db,providers={publish,suggest,invent,propose,genera
  if(!Number.isInteger(budget)||budget<0||budget>10000)throw Error('Pilot budget must be 0–10000 cents.');
  const ai=!!config.OPENAI_API_KEY && budget>0;
  const submit=config.WORKSHOP_PUBLISH==='drafts' && !!config.WORKSHOP_GITHUB_TOKEN;
+ const board=config.DISCORD_PUBLIC_KEY&&pit(db,config.WORKSHOP_MAP_ORIGIN);
  const hook=config.DISCORD_PUBLIC_KEY && discord(db,{
-  publicKey:config.DISCORD_PUBLIC_KEY,guild:config.DISCORD_GUILD,channel:config.DISCORD_CHANNEL
+  publicKey:config.DISCORD_PUBLIC_KEY,guild:config.DISCORD_GUILD,channel:config.DISCORD_CHANNEL,board
  });
  db.exec('CREATE TABLE IF NOT EXISTS usage(member TEXT, action TEXT, at INTEGER, fingerprint TEXT)');
  const count=(member,action,since)=>db.prepare(
@@ -41,11 +43,18 @@ export function pilot(config,db,providers={publish,suggest,invent,propose,genera
  return createServer(async(req,res)=>{
   const reply=(n,obj)=>{res.writeHead(n,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(obj))};
   const reject=(n,error)=>reply(n,{error});
-  if(req.method!=='POST'||!['/discord','/api/community'].includes(req.url))return reject(404,'Unknown route.');
+  const map=board&&req.url==='/pit';
+  if(map&&req.method==='GET'){
+   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
+    'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
+    'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});
+   return res.end(board.html);
+  }
+  if(req.method!=='POST'||(!map&&!['/discord','/api/community'].includes(req.url)))return reject(404,'Unknown route.');
   if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return reject(415,'Expected JSON.');
   const isDiscord=req.url==='/discord';
   const member=hash(req.headers.authorization?.match(/^Bearer ([a-zA-Z0-9_-]{32,128})$/)?.[1]||'');
-  if(!isDiscord && (member===hash('')||!invites.has(member)))return reject(401,'Invalid invitation.');
+  if(!map&&!isDiscord && (member===hash('')||!invites.has(member)))return reject(401,'Invalid invitation.');
   try{
    let size=0;
    const chunks=[];
@@ -60,6 +69,10 @@ export function pilot(config,db,providers={publish,suggest,invent,propose,genera
     return result?reply(200,result):reject(401,'Invalid interaction.');
    }
    const data=JSON.parse(raw.toString());
+   if(map){
+    const result=board.handle(req.headers.authorization,data);
+    return result?reply(result.error?429:200,result):reject(401,'Open the bend again from Discord.');
+   }
    if(data.action==='status')return reply(200,{ai,submit,pins:!!hook,...(studio?{studio}:{})});
    if(data.action==='pins'&&hook){
     const pins=db.prepare('SELECT code FROM pins WHERE accepted>? ORDER BY accepted DESC LIMIT 30').all(Date.now()-30*day);
