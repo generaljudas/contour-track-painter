@@ -2,7 +2,21 @@
 
 **[Download Pánuco – Copala Forward](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.15)
 
-Each download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
+### Pánuco ACRLauncher Edition
+
+Use this separate Windows download for a first install with [VictorLab75’s ACR Launcher](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/docs/README.md#install-mods). If you already installed Pánuco with the editor or standard Setup, keep managing it there. Installing both can create a duplicate.
+
+1. Close ACR. Run the ACRLauncher Edition EXE and choose **Create launcher ZIP**. Allow several minutes.
+2. Choose **Show ZIP**. Drag the selected ZIP onto ACR Launcher without extracting it. Confirm the single **Contour Panuco Forward** mod and choose **Install**.
+3. Choose **Launch**. Find **Contour Stages → Pánuco – Copala → Forward** in offline Free Practice. Manage or remove this copy in ACR Launcher.
+
+The ZIP contains local game data. Keep it on this PC. You can delete it after importing. Reopen the EXE to find or rebuild it. A valid ZIP can be reused. If the EXE stops, use **Copy report**. Once imported, use the launcher’s merge report for missing stages.
+
+For a maintainer build pass `--launcher-zip` to `driver/package_trial.py` with only the approved Pánuco Edition 7 source. Test the resulting private ZIP with ModInstaller.Plan, Install and TableMerge.Run against an isolated game. Compare all previous menu links, one new Forward route and photo, the nine file hashes and unrelated files before publishing the EXE. Keep the ZIP out of the release.
+
+### Standard Setup
+
+Each standard download includes one Forward stage recipe, the corresponding loading photograph and its own build and maintenance tools. Drivers need a licensed Steam copy of ACR build 26756580, Windows x64 and .NET Framework 4.8. No editor, Python installation, Quick Drive or separate stage manager is required. This tool lives alongside Contour to share its local stage writer, file validation, Free Practice menu updates and recovery logic.
 
 Use the public installers only. Earlier trials, binary differences, cooked game files and recovery copies must stay private. See the [recipe audit and limitations](AUDIT.md), [notice](NOTICE.md) and [component terms](../docs/licensing.md).
 

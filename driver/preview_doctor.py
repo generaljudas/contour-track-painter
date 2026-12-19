@@ -54,6 +54,12 @@ def preview(root, destination, slug):
     launcher.phase, launcher.action = 'APPLY', 'install'
     example('launcher-done', 'APPLY', ['ACR Launcher layout'], dict(
         state='complete', action='install', doctor=launcher.result(step='complete')))
+    exported = Report()
+    exported.phase = 'EXPORT'
+    exported.facts = ['Verified one local ZIP.']
+    example('exported', 'EXPORT', ['Verified one local ZIP'], dict(
+        state='exported', location=str(Path(os.environ['LOCALAPPDATA'])/'ContourDrivers/Exports/Contour-Panuco-Forward-Edition-7.zip'),
+        doctor=exported.result()))
     report.issue('TABLES-PACKAGES')
     report.facts += [slug+' — other workspace', 'Merged table entries — 1 PAK, 1 UTOC, 1 UCAS, 0 other',
                      'AcrLauncher Merged Tables — review needed']
@@ -68,7 +74,7 @@ def preview(root, destination, slug):
     example('host', 'OPEN', ['HOST-EXTRACT-OPEN'], {})
 
     compiler = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-    for mode in ('setup', 'maintenance'):
+    for mode in ('setup', 'maintenance', 'launcher_zip'):
         folder = destination/mode
         folder.mkdir(parents=True)
         exe = root/(mode+'.exe')

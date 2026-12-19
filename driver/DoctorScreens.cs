@@ -26,6 +26,17 @@ internal static class DoctorScreens {
             string name = Path.GetFileNameWithoutExtension(file);
             string target = Path.Combine(args[1], name);
             using (var form = new Setup()) {
+#if LAUNCHER_ZIP
+                if (name == "ready") {
+                    Render(form, target);
+                    if (!form.Controls.OfType<Button>().Any(b => b.Visible && b.Text == "Create launcher ZIP"))
+                        throw new Exception("Missing ZIP action");
+                    continue;
+                }
+                if (name != "exported" && name != "host") continue;
+#else
+                if (name == "exported") continue;
+#endif
                 if (name == "host")
                     form.Fail(new InvalidDataException(@"C:\Users\PRIVATE\secret"));
                 else {
@@ -47,8 +58,11 @@ internal static class DoctorScreens {
                 if (name.StartsWith("launcher") && (!form.Controls.OfType<Label>().Any(label =>
                         label.Text.Contains("ACR Launcher")) || buttons.Any(b => b.Text == "Open ACR")))
                     throw new Exception("Launcher instructions missing or Steam shortcut still offered");
+                if (name == "exported" && (!buttons.Any(b => b.Text == "Show ZIP") ||
+                        buttons.Any(b => b.Text == "Open ACR")))
+                    throw new Exception("Missing handoff to launcher");
                 if (!buttons.Any(b => b.Text == "Stage Doctor") ||
-                    (name != "ready" && !name.StartsWith("launcher") && (!buttons.Any(b => b.Text == "Copy report") ||
+                    (name != "ready" && name != "exported" && !name.StartsWith("launcher") && (!buttons.Any(b => b.Text == "Copy report") ||
                      buttons.Any(b => b.Text != "Copy report" && b.Text != "Stage Doctor" && b.Text != "Close"))))
                     throw new Exception("Missing diagnostics or unsafe action on "+name);
                 using (var dialog = form.ReportWindow()) {

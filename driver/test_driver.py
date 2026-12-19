@@ -21,9 +21,66 @@ import recipe
 import worker
 import stage_doctor
 import launcher_compat
+import launcher_zip
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'app'))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'app/engine/remixer'))
 import stage_management as management
+
+
+class LauncherZipTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name).resolve()
+        self.zip = self.folder/launcher_zip.NAME
+        self.expected = {}
+        for role in ('world', 'paint', 'menu'):
+            for ext in ('.pak', '.utoc', '.ucas'):
+                name = role+ext
+                data = name.encode()
+                (self.folder/name).write_bytes(data)
+                self.expected[name] = len(data), recipe.digest(data)
+
+    def test_only_one_launcher_item_no_private_metadata(self):
+        (self.folder/'private.json').write_bytes(b'secret')
+        launcher_zip.write_zip(self.folder, self.zip, self.expected)
+        with ZipFile(self.zip) as archive:
+            self.assertEqual(archive.namelist(), [launcher_zip.GROUP+'/'+n for n in sorted(self.expected)])
+        with ZipFile(self.zip, 'a') as archive:
+            archive.writestr('unexpected.pak', b'')
+        with self.assertRaises(stage_doctor.Issue):
+            launcher_zip.verify_zip(self.zip, self.expected)
+
+    def test_edited_file_never_published(self):
+        (self.folder/'menu.ucas').write_bytes(b'changed!!')
+        with self.assertRaises(stage_doctor.Issue):
+            launcher_zip.write_zip(self.folder, self.zip, self.expected)
+        self.assertFalse(self.zip.exists())
+
+    def test_existing_file_is_never_replaced(self):
+        self.zip.write_bytes(b'preserve')
+        with self.assertRaises(stage_doctor.Issue):
+            launcher_zip.write_zip(self.folder, self.zip, self.expected)
+        self.assertEqual(self.zip.read_bytes(), b'preserve')
+
+    def test_zip_reuse_never_starts_an_install_or_reads_mod_tables(self):
+        import os
+        target = self.folder/'ContourDrivers/Exports'
+        target.mkdir(parents=True)
+        dest = target/launcher_zip.NAME
+        launcher_zip.write_zip(self.folder, dest, self.expected)
+        row = dict(slug='panuco-forward', version=7)
+        with (patch.dict(os.environ, LOCALAPPDATA=str(self.folder)),
+              patch.object(launcher_zip, 'game_root', return_value=self.folder/'game'),
+              patch.object(source_recipe, 'inspect', return_value=row),
+              patch.object(launcher_zip, 'send'), patch.object(worker, 'session', side_effect=AssertionError),
+              patch.object(launcher_zip, 'expected_files', return_value=self.expected),
+              patch.object(launcher_zip.menu_audit.Audit, 'inspect', side_effect=AssertionError)):
+            self.assertEqual(launcher_zip.export(stage_doctor.Report(), self.folder), dest)
+            dest.write_bytes(b'wrong')
+            with self.assertRaises(stage_doctor.Issue) as stop:
+                launcher_zip.export(stage_doctor.Report(), self.folder)
+            self.assertEqual(stop.exception.code, 'ZIP-EXISTS')
 
 
 class RecipeTests(unittest.TestCase):

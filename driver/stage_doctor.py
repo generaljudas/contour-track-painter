@@ -11,6 +11,8 @@ import recipe
 
 # One source of driver instructions for both the first error and the full report.
 HELP = {
+    'ZIP-VERIFY': 'The local ZIP failed verification. No stage was installed. Copy this report for help.',
+    'ZIP-EXISTS': 'A different ZIP already exists. Move it out of %LOCALAPPDATA%\\ContourDrivers\\Exports and try again.',
     'MENU-READ': 'Setup could not read the actual stage list. Leave your files in place and send this report.',
     'MENU-INPUT-READ': 'Setup read the combined stage list but could not verify one of its source tables. Leave your mods in place and send this report.',
     'MENU-TIE': 'Two packages have equal priority for the same stage table. Leave both in place and send this report.',
@@ -119,7 +121,7 @@ def error_code(error):
     return 'UNKNOWN'
 
 
-SITES = ('worker.py', 'stage_doctor.py', 'launcher_compat.py', 'menu_audit.py', 'recipe.py', 'maintenance.py', 'source_recipe.py',
+SITES = ('launcher_zip.py', 'worker.py', 'stage_doctor.py', 'launcher_compat.py', 'menu_audit.py', 'recipe.py', 'maintenance.py', 'source_recipe.py',
          'bootstrap.py', 'stage_management.py', 'new_stage_install.py', 'new_stage_menu.py',
          'application.py', 'deployment.py', 'loading_screens.py', 'new_stage_cook.py',
          'crowd_banks.py', 'dressing_cells.py', 'dressing_layout.py', 'stage_dressing.py')
