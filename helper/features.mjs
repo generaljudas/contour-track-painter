@@ -1,0 +1,85 @@
+import {execFile} from 'node:child_process';
+import {createHash,randomUUID} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {readFileSync,readdirSync} from 'node:fs';
+import {checkFeature} from '../app/ui/feature_contract.js';
+import {generate} from './codex.mjs';
+import {publishFeature} from './providers.mjs';
+
+export const digest=item=>createHash('sha256').update(JSON.stringify(checkFeature(item))).digest('hex');
+
+export function gallery(){
+ const dir=new URL('./features/',import.meta.url);
+ return readdirSync(dir).filter(name=>/^[A-Za-z0-9_-]+\.json$/.test(name)).map(name=>
+  checkFeature(JSON.parse(readFileSync(new URL(name,dir),'utf8'))));
+}
+
+export function verifyFeature(feature){
+ const path=name=>fileURLToPath(new URL(name,import.meta.url));
+ const files=['./runtime/verify.mjs','./runtime/engine.mjs','./runtime/node_modules/','../app/ui/feature_contract.js'];
+ return new Promise((resolve,reject)=>{
+  const child=execFile(process.execPath,[
+   '--permission',...files.map(name=>'--allow-fs-read='+path(name)),path(files[0])
+  ],{env:{},cwd:path('./runtime/'),windowsHide:true,timeout:4000,maxBuffer:4096},(error,out)=>{
+   if(!error&&out==='ok')resolve();
+   else reject(Error('This version failed the sample road test. Try a smaller change.'));
+  });
+  child.stdin.on('error',()=>{});
+  child.stdin.end(JSON.stringify(checkFeature(feature)));
+ });
+}
+
+// Source remains in memory for one hour. Publication never accepts replacement
+// code from the browser. A ticket belongs to the same invitation that made it.
+export function featureJobs(config,providers,reserve){
+ const jobs=new Map(),busy=new Set();
+ let examples;
+ const run=providers.generate||generate;
+ const publish=providers.publishFeature||publishFeature;
+ return async function handle(member,data,reply,reject,submit){
+  for(const [key,job] of jobs)if(Date.now()-job.created>3600000&&!job.sending)jobs.delete(key);
+  const mine=id=>{
+   const j=jobs.get(id);
+   return j?.member===member?j:null;
+  };
+  if(data.action==='create'){
+   if(typeof data.text!=='string'||!data.text.trim()||data.text.length>480)return reject(400,'Use up to 480 characters.');
+   if(data.parent&&typeof data.parent!=='string')return reject(400,'Invalid preview.');
+   let prior=data.parent?mine(data.parent)?.feature:null;
+   if(data.parent?.startsWith('example-')){
+    examples??=new Map(gallery().map(feature=>['example-'+digest(feature),feature]));
+    prior=examples.get(data.parent);
+   }
+   if(data.parent&&!prior)return reject(410,'This preview expired. Start a new idea.');
+   if(busy.has(member)||busy.size>=3)return reject(429,'Codex is busy. Try again shortly.');
+   if(!reserve(member,'code',null))return reject(429,'The shared allowance or daily limit has been reached.');
+   const id=randomUUID(),job={member,created:Date.now()};
+   jobs.set(id,job);busy.add(member);
+   reply(200,{id});
+   try{
+    const feature=checkFeature(await run(data.text,prior,config.OPENAI_API_KEY));
+    await verifyFeature(feature);
+    job.feature=feature;job.digest=digest(feature);
+   }catch{job.failed=true}
+   finally{busy.delete(member)}
+   return;
+  }
+  const job=mine(data.id);
+  if(!job)return reject(410,'Preview expired. Create a fresh version.');
+  if(data.action==='result'){
+   if(job.failed)return reject(422,'This version could not be built or tested. Try a smaller change.');
+   return reply(200,job.feature?{feature:job.feature,digest:job.digest}:{pending:true});
+  }
+  if(data.action!=='review'||!submit)return reject(403,'Review is unavailable.');
+  if(!job.feature||data.digest!==job.digest||Object.keys(data).length!==3)
+   return reject(409,'Try this version before sending.');
+  if(job.number)return reply(200,{number:job.number});
+  if(job.sending||!reserve(member,'submit',job.digest))return reject(429,'Already sent or review limit reached.');
+  job.sending=true;
+  try{
+   job.number=await publish(job.feature,config.HELPER_GITHUB_TOKEN);
+   return reply(200,{number:job.number});
+  }catch{return reject(502,'Could not confirm delivery. Check with the team before resending.')}
+  finally{job.sending=false}
+ };
+}
