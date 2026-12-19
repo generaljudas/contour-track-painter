@@ -8,6 +8,7 @@ import {describe,validate} from '../app/ui/helper_model.js';
 import {presets} from '../app/ui/helper_presets.js';
 import {featureJobs} from './features.mjs';
 import {guardrails,clientIp} from './guardrails.mjs';
+import {allowance,requestAllowance} from './allowance.mjs';
 
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const day=86400000;
@@ -58,6 +59,11 @@ export function pilot(config,db,providers={publish,suggest}){
    const raw=Buffer.concat(chunks);
    const data=JSON.parse(raw.toString());
    if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true}:{})});
+   if(data.action==='quota'&&(ai||coding))return reply(200,allowance(db,member));
+   if(data.action==='requestAllowance'&&(ai||coding)){
+    try{return reply(200,requestAllowance(db,member,data.nickname,data.note))}
+    catch(error){return reject(422,error.message)}
+   }
    if((coding&&data.action==='create')||(ai&&data.action==='idea')){
     const max=data.action==='create'?480:240;
     if(typeof data.text!=='string'||!data.text.trim()||data.text.length>max)return reject(400,'Describe a change in at most '+max+' characters.');
@@ -77,7 +83,11 @@ export function pilot(config,db,providers={publish,suggest}){
     const denied=await guard.screen(member,data.text,{mode:'layout'});
     if(denied)return reject(denied.status,denied.message);
     if(!reserve(member,'idea',null))return reject(429,'Preview budget or daily limit reached.');
-    try{return reply(200,{patch:validate(await providers.suggest(data.text,settings,config.OPENAI_API_KEY),true)})}
+    try{
+     const patch=validate(await providers.suggest(data.text,settings,config.OPENAI_API_KEY),true);
+     guard.progress(member,'Editor layout');
+     return reply(200,{patch});
+    }
     catch{return reject(422,'No supported change. Try the local examples.')}
    }
    if(data.action==='submit'&&submit){

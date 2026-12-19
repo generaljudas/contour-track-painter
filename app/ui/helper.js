@@ -3,6 +3,7 @@ import {routeStrip} from './helper_strip.js';
 import {presets} from './helper_presets.js';
 import {wizard} from './wizard.js';
 import {wizardWelcome} from './wizard_welcome.js';
+import {allowancePanel} from './wizard_allowance.js';
 
 const storage='contour.helper.v1';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -19,6 +20,7 @@ export function helper(editor){
  root.innerHTML=`
   <div class="helper-head"><strong>✦ &nbsp;Contour Wizard</strong><button id="helperClose" aria-label="Minimize Contour Wizard">×</button></div>
   <div class="helper-row" id="helperModes" hidden><button id="featureMode">New feature</button><button id="layoutMode">Quick tweaks</button></div>
+  <section id="wizardAllowance" hidden aria-label="Wizard usage allowance"></section>
   <div id="featurePage" hidden></div>
   <div id="layoutPage">
   <form id="helperForm">
@@ -51,6 +53,11 @@ export function helper(editor){
   </div>
  `;
  document.body.append(root);
+ const quota=allowancePanel($('wizardAllowance'),editor.request);
+ async function trackedRequest(action,fields){
+  try{return await editor.request(action,fields)}
+  finally{if(action==='create'||action==='idea')quota.refresh()}
+ }
  const prompt=$('helperPrompt'),note=message=>{$('helperNote').textContent=message};
  let saved=defaults,compare=false,busy=false,config={},revision=0;
  try{saved=validate(JSON.parse(localStorage.getItem(storage)))}catch{}
@@ -126,9 +133,9 @@ export function helper(editor){
  function toggle(show){
   if(show){
    welcome.hide();
-   const status=editor.request('status',{}).then(result=>{config=result;render();studio?.connect(config)}).catch(()=>{});
+   const status=editor.request('status',{}).then(result=>{config=result;render();studio?.connect(config);quota.connect(config)}).catch(()=>{});
    engine??=Promise.all([import('./feature_engine.js'),status]).then(([{default:bundle}])=>{
-    studio=wizard($('featurePage'),editor,bundle);studio.connect(config);
+    studio=wizard($('featurePage'),{...editor,request:trackedRequest},bundle);studio.connect(config);
     $('helperModes').hidden=false;
     mode(!!config.coding&&!prompt.value&&same(preview,saved));
    }).catch(()=>{}); // Standard builds can run the layout helper alone.
@@ -182,7 +189,7 @@ export function helper(editor){
   const text=prompt.value.trim(),start=revision;
   if(!text)return note('Describe the change first.');
   note('Trying your idea…');
-  const {patch}=await editor.request('idea',{text,settings:preview});
+  const {patch}=await trackedRequest('idea',{text,settings:preview});
   if(start!==revision||text!==prompt.value.trim())return note('Your idea changed. Try again.');
   apply(patch);
  });

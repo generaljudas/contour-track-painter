@@ -1,6 +1,7 @@
 import {createHmac,randomBytes} from 'node:crypto';
 import {isIP} from 'node:net';
 import {classify,localDecision,decisions} from './scope.mjs';
+import {allowanceTables,allowance,recordProgress} from './allowance.mjs';
 
 const day=86400000;
 const minute=60000;
@@ -15,6 +16,7 @@ export function guardTables(db){
   "CREATE TABLE IF NOT EXISTS guard_suspensions(member TEXT PRIMARY KEY, at INTEGER NOT NULL, until INTEGER NOT NULL, reason TEXT NOT NULL);"+
   "CREATE TABLE IF NOT EXISTS guard_settings(name TEXT PRIMARY KEY, value TEXT NOT NULL);"
  );
+ allowanceTables(db);
 }
 export function suspend(db,member,until,reason,at=Date.now()){
  db.prepare("INSERT INTO guard_suspensions VALUES (?,?,?,?) ON CONFLICT(member) DO UPDATE SET at=excluded.at,until=excluded.until,reason=excluded.reason WHERE guard_suspensions.reason!='owner' OR excluded.reason='owner'")
@@ -65,8 +67,10 @@ export function guardrails(config,db,providers,reserve,now=Date.now){
   db.prepare('DELETE FROM guard_strikes WHERE at<?').run(time-day);
   const countMember=since=>db.prepare('SELECT count(*) AS n FROM guard_attempts WHERE member=? AND at>=?').get(member,since).n;
   const countNetwork=since=>db.prepare('SELECT count(*) AS n FROM guard_attempts WHERE network=? AND at>=?').get(key,since).n;
-  if(countMember(time-minute)>=4||countMember(time-day)>=20)
-   return problem(429,'Your Wizard request limit has been reached. Try again later.');
+  if(countMember(time-minute)>=4)
+   return problem(429,'Your Wizard minute limit has been reached. Try again shortly.');
+  if(!allowance(db,member,time).remaining)
+   return problem(429,'Your daily Wizard limit has been reached. Request extra attempts from the allowance panel.');
   if(countNetwork(time-minute)>=30||countNetwork(time-day)>=100)
    return problem(429,'The Wizard request limit for this network has been reached. Try again later.');
   db.prepare('INSERT INTO guard_attempts VALUES (?,?,?)').run(member,key,time);
@@ -100,5 +104,6 @@ export function guardrails(config,db,providers,reserve,now=Date.now){
   if(decision==='clarify')return problem(422,'Describe the change you want to make to Contour, for example a new rally tool or a different interface.');
   return strike(member,decision);
  }
- return {blocked,begin,end:member=>active.delete(member),screen};
+ return {blocked,begin,end:member=>active.delete(member),screen,
+  progress:(member,title)=>recordProgress(db,member,title,now())};
 }

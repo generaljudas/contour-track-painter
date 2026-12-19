@@ -60,6 +60,7 @@ export function featureJobs(config,providers,reserve,guard){
    try{
     const feature=checkFeature(await run(data.text,prior,config.OPENAI_API_KEY));
     await verifyFeature(feature);
+    guard.progress(member,feature.title);
     job.feature=feature;job.digest=digest(feature);
    }catch{job.failed=true}
    return;

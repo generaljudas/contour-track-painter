@@ -64,6 +64,15 @@ body:has(#helperStrip:not([hidden])) #helper{bottom:164px;max-height:calc(100vh 
 #helperModes{padding:3px;background:#e9ede3;border-radius:9px;margin-bottom:12px}
 #helper #helperModes button{border:0;color:#345542;background:transparent;padding:6px}
 #helper #helperModes [aria-pressed=true]{background:white;box-shadow:0 1px 4px #173e2d24}
+#wizardAllowance{margin:0 0 12px;padding:8px 10px;border-radius:8px;background:#eaf0e2;font-size:12px}
+#allowanceCount{flex:1;font-weight:600;color:#31523f}
+#helper #allowanceRefresh{flex:0 0 auto;padding:3px 7px;font-size:12px}
+#helper #allowanceStatus{font-size:12px;margin:6px 0;color:#375744;overflow-wrap:anywhere}
+#helper #allowanceAsk{width:100%;margin-top:5px;background:#ffce65;color:#2c3b2a;font-weight:600}
+#helper #allowanceCopy{width:100%;margin-top:4px}
+#helper #allowanceForm label{font-size:13px;margin-top:9px}
+#helper #allowanceForm input{width:100%;margin:4px 0;padding:6px;border:1px solid #a9bda6;border-radius:6px}
+#helper #allowanceForm textarea{font-size:13px;margin-top:5px}
 #helper:has(#featurePage:not([hidden])){width:min(365px,95vw);bottom:46px;max-height:calc(100vh - 120px)}
 #helper #featureForm{margin:0}
 #featureStatus:not(:empty){padding:7px 9px;background:#eef2df;color:#375744;border-radius:6px;font-size:13px;margin-bottom:9px}
