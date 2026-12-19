@@ -16,6 +16,8 @@ import {singlePlacement} from "./placement.js";
 import {fenceBounds,fenceLength,fencePlacement} from "./fence_spacing.js";
 import {LayersUI} from "./layers_ui.js";
 import {FirstTrackGuide, installToolTips} from "./guide.js";
+import {workshop} from './community.js';
+import {locate,wheelZoom} from './community_model.js';
 let workUI,lastEditTool="paint";
 const guide=new FirstTrackGuide({isDismissed:()=>rpc('guide.status',{}),dismissForever:()=>rpc('guide.dismiss',{}),onError:message=>note(message)});
 installToolTips();
@@ -342,6 +344,7 @@ function redraw(dirty=true){if(dirty)view.dirty=true;if(!raf)raf=requestAnimatio
    driver.draw(view,ctx,selection,radius,preview);
   }catch(error){driver.fail(error.message)}
  }else view.draw(ctx);
+ drawWorkshopPin();
  drawTestWindow();let m=10;while(m*view.z<30)m*=2;while(m*view.z>115)m/=2;$("scale").textContent=m+" m";$("scale").style.width=m*view.z+"px";$("scale").hidden=view.mode==="driver"})}
 const syncDressingPreview=dressingPreview(
  ()=>({doc,stage,serial}),
@@ -856,7 +859,7 @@ canvas.onwheel=e=>{
   fly(-Math.sign(e.deltaY),0,0,1.4*navigationSpeed);return;
  }
  if(view.mode==="driver"){jump(Math.max(0,Math.min(stage.length,view.station+Math.sign(e.deltaY)*8)));return}
- zoom(Math.exp(-Math.sign(e.deltaY)*.16),coords(e));
+ zoom(wheelZoom(e.deltaY,document.body.dataset.wszoom),coords(e));
 };
 $("plus").onclick=()=>zoom(1.3);$("minus").onclick=()=>zoom(1/1.3);$("fit").onclick=()=>{mode("plan");view.fit();redraw()};$("station").oninput=e=>jump(+e.target.value);$("undo").onclick=()=>hist(true);$("redo").onclick=()=>hist(false);
 $("routeStart").onclick=()=>{if(stage)jump(0)};$("routeFinish").onclick=()=>{if(stage)jump(stage.length)};
@@ -963,6 +966,43 @@ const greeceFillUI=new GreeceFillUI({
 workUI.render();
 startScreen({list:refreshStageList,open:load,requested:new URLSearchParams(location.search).get('stage')});
 guide.start();
+
+let workshopPin;
+function drawWorkshopPin(){
+ if(!workshopPin||workshopPin.stage!==stage||view.mode!=='plan')return;
+ const c=view.ctx,[x,y]=view.pixel(workshopPin.x,workshopPin.y);
+ c.save();c.setTransform(view.dpr,0,0,view.dpr,0,0);
+ c.beginPath();c.arc(x,y,16,0,Math.PI*2);
+ c.lineWidth=5;c.strokeStyle='#fff6ce';c.stroke();
+ c.lineWidth=3;c.strokeStyle='#af4028';c.stroke();
+ c.restore();
+}
+workshop({
+ clearPin(){if(workshopPin){workshopPin=null;redraw()}},
+ request:(action,data)=>json('/api/community',{action,...data}),
+ visit(pin,add){
+  if(loading||gesture||workUI?.saving||!ctx.edits)throw Error('Finish editing and show painted scenery first.');
+  const point=locate(pin,view.survey);
+  workshopPin={...point,stage};
+  stopNavigation();
+  mode('plan');
+  view.z=Math.max(2.4,Math.min(6,view.w/135));
+  jump(pin.station);
+  const label=pin.metres+' m from start · '+(pin.side==='R'?'right':'left')+' · '+pin.kind;
+  if(!add)return label+(pin.asset?' · Proposed position':' · Review only');
+  if(!pin.asset)throw Error('Review this request manually. No automatic change for '+pin.kind+'.');
+  const asset=ctx.assets.get(pin.asset);
+  if(!asset||asset.available===false)throw Error('This object is unavailable in your game catalog.');
+  const id='community-eh1-'+pin.metres+'-'+pin.side+'-'+pin.kind;
+  if(doc.added.some(p=>p.id===id))throw Error('Already added to this painting.');
+  const row={...point,id,asset:pin.asset,angle:0,scale:1,radius:radiusFor(asset)};
+  if(!canStamp(row)||[...selection].some(p=>samePoint(p,row)))throw Error('Object blocked here. Check nearby scenery and road clearance.');
+  const before=snapshot();
+  doc.added.push(row);
+  record(before);
+  return label+' · Added 8 m beyond the road edge. Check Driver view before saving.';
+ }
+});
 
 
 let previewAsset,previewTimer;

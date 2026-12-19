@@ -1,0 +1,40 @@
+body[data-wstools=large] .viewport .tools button:is([data-tool],#undo,#redo){font-size:15px;height:40px;padding:0 10px}
+body[data-wscontrast=strong] .viewport .tools button.on,
+body[data-wscontrast=strong] #assetList .card.selected strong {background:#ffcb4a;color:#16251d;box-shadow:inset 0 0 0 2px #152e23}
+body[data-wsassets=large] #assetList{grid-template-columns:1fr}
+body[data-wsassets=large] #assetList .card .art{height:105px}
+body[data-wsassets=compact] #assetList{grid-template-columns:repeat(3,minmax(0,1fr))}
+body[data-wsassets=compact] #assetList .card .art{height:40px}
+body[data-wslabels=large] #assetList .card strong{font-size:14px;white-space:normal;overflow-wrap:anywhere}
+#workshop {position:fixed;z-index:90;bottom:38px;left:50%;transform:translateX(-50%);width:min(375px,95vw);max-height:75vh;overflow:auto;background:#fcfbf6;color:#203b32;border:1px solid #bdc8b7;border-radius:14px;padding:17px;box-shadow:0 14px 48px #152a2852;font:14px/1.4 "Segoe UI",sans-serif}
+#workshop[hidden],#workshop [hidden]{display:none}
+#workshop h2{margin:0;font-size:21px}
+#workshop small{font:600 10px var(--mono);letter-spacing:1.6px;color:#547567}
+#workshop :is(.ws-head,.ws-tabs,.ws-row,.ws-options){display:flex;gap:6px;align-items:center;margin:9px 0}
+#workshop .ws-head{justify-content:space-between;margin:0}
+#workshop .ws-tabs{border-bottom:1px solid #ced8c8;padding-bottom:12px;margin-bottom:14px}
+#workshop .ws-options{flex-wrap:wrap}
+#workshop :is(.ws-row,.ws-tabs) button{flex:auto}
+#workshop .ws-options button{padding:6px 9px;border-radius:16px}
+#workshop label{font-weight:600;display:block}
+#workshop input{border-radius:6px;padding:9px;background:white;color:#233b31;border:1px solid #a5b4a4;min-width:0;flex:1}
+#wsCode{width:100%;margin-top:6px}
+#workshop button{font-size:13px;padding:8px 10px}
+#workshop button:is([aria-pressed=true],[type=submit],#wsAdd){background:#20483a;color:white;border-color:#20483a}
+#workshop #wsSubmit{background:#ffc340;color:#172c22;font-weight:600}
+#workshop p{font-size:12px;margin:8px 0;color:#475c50}
+#workshop #wsChanges{font-weight:600;margin:14px 0 7px}
+#wsStatus:not(:empty){background:#edf1df;padding:9px;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
+#workshop #wsList button{display:block;width:100%;margin:5px 0;text-align:left}
+#workshop.ws-stage{left:12px;transform:none;width:min(320px,42vw)}
+@media(max-height:820px),(max-width:1200px){
+ #workshop:not(.ws-stage){left:auto;right:12px;transform:none;width:min(300px,35vw)}
+}
+@media(max-width:1090px){
+ #workshop:not(.ws-stage){max-height:max(220px,calc(100vh - 320px))}
+}
+#workshop.ws-stage #wsList{min-height:40px}
+#workshop.ws-stage #wsList:empty{display:none}
+#workshop .ws-row button[type=submit]{flex:0 0 auto;padding-inline:20px}
+#workshop button:disabled{opacity:.55}
+#workshop #wsList{max-height:155px;overflow:auto}
