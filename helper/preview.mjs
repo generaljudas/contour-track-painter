@@ -7,9 +7,11 @@ import {DatabaseSync} from 'node:sqlite';
 import {pilot} from './server.mjs';
 import {localCodex,localScope} from './local-codex.mjs';
 
-const origin='http://127.0.0.1:4185';
+const port=Number(process.env.CONTOUR_PREVIEW_PORT||4185);
+if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Invalid preview port.');
+const origin='http://127.0.0.1:'+port;
 const token=randomBytes(32).toString('hex');
-const html=readFileSync(new URL('../.local/Wizard.html',import.meta.url));
+const html=readFileSync(new URL('../.local/Wizard.html',import.meta.url),'utf8').replace("location.origin==='http://127.0.0.1:4185'","location.origin==='"+origin+"'");
 const host=pilot({
  HELPER_INVITES:createHash('sha256').update(token).digest('hex'),
  HELPER_CODE:'enabled',HELPER_BUDGET_CENTS:'300',HELPER_PUBLISH:'drafts',HELPER_GITHUB_TOKEN:'rehearsal'
@@ -18,7 +20,7 @@ const host=pilot({
 });
 const server=createServer((req,res)=>{
  const deny=()=>{res.writeHead(403);res.end()};
- if(req.headers.host!=='127.0.0.1:4185'||req.headers.forwarded||req.headers['x-forwarded-for'])return deny();
+ if(req.headers.host!=='127.0.0.1:'+port||req.headers.forwarded||req.headers['x-forwarded-for'])return deny();
  if(req.url==='/'&&req.method==='GET'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
    'Content-Security-Policy':"frame-ancestors 'none'; base-uri 'none'; connect-src 'self'; object-src 'none'; form-action 'none'",
@@ -30,4 +32,4 @@ const server=createServer((req,res)=>{
  req.headers.authorization='Bearer '+token;
  host.emit('request',req,res);
 });
-server.listen(4185,'127.0.0.1',()=>console.log('Personal wizard rehearsal at '+origin));
+server.listen(port,'127.0.0.1',()=>console.log('Personal wizard rehearsal at '+origin));

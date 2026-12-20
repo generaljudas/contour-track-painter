@@ -122,6 +122,8 @@ After changing the mark, install the optional SVG renderer in your development e
 
 ## Assemble the portable ZIP
 
+For a Wizard pilot build, first follow the [runtime build instructions](../helper/README.md#build-and-try-locally) through the runtime tests, then add `--wizard` to the packaging command below. This includes the preview worker, gallery and license notice. Build from a fresh checkout. Configure the host and invitations separately. The default package includes local layout adjustments only.
+
 Prepare these build inputs separately:
 
 - x64 Python 3.12 and the locked site-packages, including native library dependencies and notices.

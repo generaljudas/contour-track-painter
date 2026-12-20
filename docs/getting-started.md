@@ -107,6 +107,14 @@ Use **Skyline** on an imported survey to compare the original view and seven alt
 
 **Updating an older dune stage** takes one rebuild. Open its saved draft and use **Build & Install**. You can keep your existing foliage and saved width. For the [Hafren Ridge showcase settings](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab), choose 5.5 m per side. The former continuous dirt test option now appears as **Desert Dunes Fill**.
 
+## Contour Wizard
+
+Open a painting and choose **Contour Wizard** in the footer. Try **Jump 50 m at a time** or **Show elevation & slope**. Compare the preview, undo it or keep the layout on this device. Your painting stays unchanged.
+
+With the optional preview engine and a connected invitation, choose **New feature**. Pick a suggested problem or type your own. **Build my idea** checks whether the Wizard can make the tool. A suggestion to narrow the idea costs no generation attempt. You decide whether to try it. You can test a preview, refine it and use **Undo change** or **Redo** while it’s open. Preview history ends when you start over or close the app.
+
+If review is enabled, check the code for personal information, choose what improved and confirm that you tested the version before sharing publicly. Your road data stays local. At the daily generation limit you can request more attempts from the team.
+
 ## Stage dressing
 
 On imported routes with standard timing, Contour automatically marks the timed start and flying finish. Check the approach to both in **Driver view** with **Show dressing** on. Look for an arch or a pair of roadside boards where the arch cannot fit. These markers stay in the build even with spectators turned off. A rebuild picks up marker changes on older drafts.

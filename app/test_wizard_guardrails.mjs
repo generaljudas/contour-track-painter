@@ -76,11 +76,13 @@ try{
  // The scope check is charged even when it refuses. The deterministic checks
  // and blocked requests make no calls, and the full generation never ran.
  assert.deepEqual(db.prepare('SELECT action,count(*) AS n FROM usage GROUP BY action').all().map(r=>[r.action,r.n]),[['screen',2]]);
- assert.equal((await api(idea('hi'),1)).status,422);
+ assert.deepEqual((await api(idea('hi'),1)).body,{guide:'clarify'});
+ assert.equal((await api({action:'quota'},1)).body.used,0);
  assert.equal((await api(idea('unavailable'),1)).status,503);
  assert.equal((await api(idea('Make jumps longer'),1)).status,200);
  assert.equal(db.prepare('SELECT count(*) AS n FROM guard_strikes WHERE member=?').get(hash(tokens[1])).n,0);
  assert.equal(layouts,1);
+ assert.equal((await api({action:'quota'},1)).body.used,1);
 
  const {body:status}=await api({action:'status'},1);
  assert.deepEqual(status,{ai:true,submit:true,coding:true});

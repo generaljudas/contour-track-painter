@@ -1,6 +1,7 @@
 import {createHmac,randomBytes} from 'node:crypto';
 import {isIP} from 'node:net';
 import {classify,localDecision,decisions} from './scope.mjs';
+import {guidance} from '../app/ui/wizard_brief.js';
 import {allowanceTables,allowance,recordProgress} from './allowance.mjs';
 
 const day=86400000;
@@ -14,6 +15,7 @@ export function guardTables(db){
   "CREATE TABLE IF NOT EXISTS guard_strikes(member TEXT NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL);"+
   "CREATE INDEX IF NOT EXISTS guard_strike_member ON guard_strikes(member,at);"+
   "CREATE TABLE IF NOT EXISTS guard_suspensions(member TEXT PRIMARY KEY, at INTEGER NOT NULL, until INTEGER NOT NULL, reason TEXT NOT NULL);"+
+  "CREATE TABLE IF NOT EXISTS guard_trusted(member TEXT PRIMARY KEY);"+
   "CREATE TABLE IF NOT EXISTS guard_settings(name TEXT PRIMARY KEY, value TEXT NOT NULL);"
  );
  allowanceTables(db);
@@ -69,8 +71,11 @@ export function guardrails(config,db,providers,reserve,now=Date.now){
   const countNetwork=since=>db.prepare('SELECT count(*) AS n FROM guard_attempts WHERE network=? AND at>=?').get(key,since).n;
   if(countMember(time-minute)>=4)
    return problem(429,'Your Wizard minute limit has been reached. Try again shortly.');
-  if(!allowance(db,member,time).remaining)
+  const quota=allowance(db,member,time);
+  if(!quota.remaining)
    return problem(429,'Your daily Wizard limit has been reached. Request extra attempts from the allowance panel.');
+  if(countMember(time-day)>=quota.limit+20)
+   return problem(429,'Daily idea check limit reached. Try later or use local Quick tweaks.');
   if(countNetwork(time-minute)>=30||countNetwork(time-day)>=100)
    return problem(429,'The Wizard request limit for this network has been reached. Try again later.');
   db.prepare('INSERT INTO guard_attempts VALUES (?,?,?)').run(member,key,time);
@@ -101,7 +106,8 @@ export function guardrails(config,db,providers,reserve,now=Date.now){
   const suspension=blocked(member);
   if(suspension)return suspension;
   if(decision==='allow')return null;
-  if(decision==='clarify')return problem(422,'Describe the change you want to make to Contour, for example a new rally tool or a different interface.');
+  if(decision==='advanced'&&context.mode==='feature'&&db.prepare('SELECT 1 FROM guard_trusted WHERE member=?').get(member))return null;
+  if(Object.hasOwn(guidance,decision))return {guide:decision};
   return strike(member,decision);
  }
  return {blocked,begin,end:member=>active.delete(member),screen,

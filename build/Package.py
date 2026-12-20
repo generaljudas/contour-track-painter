@@ -38,6 +38,7 @@ def main():
     for name in ('python-base', 'site-packages', 'node', 'webview-sdk', 'upstream', 'decoder-archive'):
         parser.add_argument('--'+name, required=True, type=Path)
     parser.add_argument('--node-license', type=Path)
+    parser.add_argument('--wizard', action='store_true', help='Include the optional Contour Wizard preview engine')
     parser.add_argument('--output', type=Path, default=ROOT/'dist'/('Contour-'+VERSION+'-windows'))
     args = parser.parse_args()
     output = args.output.resolve()
@@ -52,7 +53,12 @@ def main():
     # Build the desktop host without starting it.
     subprocess.run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File',
                     str(ROOT/'build/BuildHost.ps1'), '-WebView2Sdk', str(args.webview_sdk),
-                    '-OutputDirectory', str(output)], check=True)
+                    '-OutputDirectory', str(output), *(['-Wizard'] if args.wizard else [])], check=True)
+    if args.wizard:
+        copy(ROOT/'helper/runtime/node_modules/@jitl/quickjs-singlefile-cjs-release-sync/LICENSE',
+             output/'Contour-Wizard-LICENSE.txt')
+        if digest(output/'ui/feature_engine.js') != digest(ROOT/'.local/feature_engine.js'):
+            raise ValueError('Wizard runtime copy failed.')
     copy(ROOT/'LICENSE', output/'LICENSE')
     guides = output/'docs'
     tree(ROOT/'app/sample-data', output/'sample-data')

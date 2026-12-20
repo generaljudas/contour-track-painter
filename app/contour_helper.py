@@ -7,8 +7,8 @@ from urllib.parse import urlsplit
 
 def request(body):
     action = body.get('action')
-    fields = {'status': set(), 'idea': {'text', 'settings'}, 'submit': {'settings'},
-              'create': {'text', 'parent'}, 'result': {'id'}, 'review': {'id', 'digest'},
+    fields = {'status': set(), 'idea': {'text', 'settings'}, 'submit': {'settings', 'benefit', 'tested'},
+              'create': {'text', 'parent'}, 'result': {'id'}, 'review': {'id', 'digest', 'benefit', 'tested'},
               'quota': set(), 'requestAllowance': {'nickname', 'note'}}
     if action not in fields or set(body) != fields[action] | {'action'}:
         raise ValueError('Unsupported helper action.')

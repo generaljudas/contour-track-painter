@@ -52,6 +52,7 @@ export function featureJobs(config,providers,reserve,guard){
    }
    if(data.parent&&!prior)return reject(410,'This preview expired. Start a new idea.');
    const denied=await guard.screen(member,data.text,{mode:'feature',previousTitle:prior?.title});
+   if(denied?.guide)return reply(200,denied);
    if(denied)return reject(denied.status,denied.message);
    if(!reserve(member,'code',null))return reject(429,'The shared allowance or daily limit has been reached.');
    const id=randomUUID(),job={member,created:Date.now()};
@@ -69,16 +70,17 @@ export function featureJobs(config,providers,reserve,guard){
   if(!job)return reject(410,'Preview expired. Create a fresh version.');
   if(data.action==='result'){
    if(job.failed)return reject(422,'This version could not be built or tested. Try a smaller change.');
+   if(job.feature)job.retrieved=true;
    return reply(200,job.feature?{feature:job.feature,digest:job.digest}:{pending:true});
   }
   if(data.action!=='review'||!submit)return reject(403,'Review is unavailable.');
-  if(!job.feature||data.digest!==job.digest||Object.keys(data).length!==3)
+  if(!job.retrieved||data.digest!==job.digest||Object.keys(data).length!==5)
    return reject(409,'Try this version before sending.');
   if(job.number)return reply(200,{number:job.number});
   if(job.sending||!reserve(member,'submit',job.digest))return reject(429,'Already sent or review limit reached.');
   job.sending=true;
   try{
-   job.number=await publish(job.feature,config.HELPER_GITHUB_TOKEN);
+   job.number=await publish(job.feature,config.HELPER_GITHUB_TOKEN,data.benefit);
    return reply(200,{number:job.number});
   }catch{return reject(502,'Could not confirm delivery. Check with the team before resending.')}
   finally{job.sending=false}
