@@ -17,7 +17,10 @@ try {
     $state = @{ prompts=0 }
     function Read-Host {
         $state.prompts++
-        return ConvertTo-SecureString -AsPlainText -Force -String $fake
+        # Do not preload the security module before the launcher under test.
+        $secure = New-Object Security.SecureString
+        foreach ($ch in $fake.ToCharArray()) { $secure.AppendChar($ch) }
+        return $secure
     }
     Set-Content -LiteralPath $mock -Encoding Ascii -Value "if(process.env.OPENAI_API_KEY!=='$fake')process.exit(1);"
 

@@ -26,12 +26,18 @@ function Read-WizardSecret([string]$variable, [string]$prompt) {
     if ([Environment]::GetEnvironmentVariable($variable, 'Process')) { return }
     $canReuse = $staged -and $Mode -ne 'Private' -and $variable -eq 'OPENAI_API_KEY'
     $saved = $canReuse -and (Test-Path -LiteralPath $keyPath -PathType Leaf)
+    if ($saved -or ($canReuse -and $RememberKey)) {
+        # A desktop launcher can pass a newer PowerShell's module paths into
+        # Windows PowerShell. Load this engine's module before asking for a key.
+        $security = Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1'
+        Import-Module -Name $security -Scope Local -ErrorAction Stop
+    }
     $pointer = [IntPtr]::Zero
     $secure = $null
     try {
         if ($saved) {
             try {
-                $secure = ConvertTo-SecureString -String ([IO.File]::ReadAllText($keyPath)) -ErrorAction Stop
+                $secure = Microsoft.PowerShell.Security\ConvertTo-SecureString -String ([IO.File]::ReadAllText($keyPath)) -ErrorAction Stop
             } catch {
                 throw 'Cannot open the saved key. Use the original Windows account or run Forget Wizard Key.cmd and start again.'
             }
@@ -47,7 +53,7 @@ function Read-WizardSecret([string]$variable, [string]$prompt) {
             [void][IO.Directory]::CreateDirectory((Split-Path -Parent $keyPath))
             $temp = $keyPath + '.' + [Guid]::NewGuid().ToString('N')
             try {
-                [IO.File]::WriteAllText($temp, (ConvertFrom-SecureString -SecureString $secure))
+                [IO.File]::WriteAllText($temp, (Microsoft.PowerShell.Security\ConvertFrom-SecureString -SecureString $secure))
                 [IO.File]::Move($temp, $keyPath)
             } finally {
                 if (Test-Path -LiteralPath $temp -PathType Leaf) { Remove-Item -LiteralPath $temp }
