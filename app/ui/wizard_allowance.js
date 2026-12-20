@@ -1,9 +1,9 @@
 export function allowancePanel(root,request){
  root.innerHTML=`
   <div class="helper-row">
-   <span id="allowanceCount"></span><button type="button" id="allowanceRefresh">Refresh</button>
+   <p id="allowanceStatus" role="status" hidden></p>
+   <button type="button" id="allowanceRefresh">Refresh</button>
   </div>
-  <p id="allowanceStatus" role="status" hidden></p>
   <button type="button" id="allowanceCopy" hidden>Copy request reference</button>
   <button type="button" id="allowanceAsk" hidden>Request more attempts</button>
   <form id="allowanceForm" hidden>
@@ -22,8 +22,8 @@ export function allowancePanel(root,request){
  }
  function render(info){
   if(!info||!Number.isInteger(info.limit)||!Number.isInteger(info.remaining)){root.hidden=true;return}
-  root.hidden=false;
-  get('Count').textContent=(info.trusted?'Trusted · ':'')+info.remaining+' of '+info.limit+' builds left';
+  // Only interrupt the conversation when there is a limit or a request to review.
+  root.hidden=info.remaining>0&&!info.suspended&&!info.expires&&info.request?.status!=='pending';
   get('Ask').hidden=!info.canRequest||!get('Form').hidden;
   if(!info.canRequest&&!sending)get('Form').hidden=true;
   const result=info.request;

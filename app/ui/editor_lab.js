@@ -49,7 +49,7 @@ export function editorLab(root,request,refresh){
   <button id="labResume" hidden>Resume my build</button>
   <section id="labPlan" hidden><label for="labBrief">Change to try</label>
    <textarea id="labBrief" maxlength="1000" rows="3"></textarea>
-   <button id="labBuild" class="primary">Build my version · 1 attempt</button>
+   <button id="labBuild" class="primary">Build my version</button>
   </section>
   <details id="labPrivacy"><summary>Practice road · How this works</summary>
    <p>Change the editor layout or behavior. Saving, game assets, building a stage and installing are unavailable here. Each preview starts fresh.</p>
@@ -101,7 +101,7 @@ export function editorLab(root,request,refresh){
   get('Propose').hidden=!!item?.reference||!get('Review').hidden;
   get('Propose').disabled=busy||!online||!item||opened!==item.digest;
   get('Submit').disabled=busy||!online||!check.evidence();
-  get('Build').textContent=item?'Build revision · 1 attempt':'Build my version · 1 attempt';
+  get('Build').textContent=item?'Build revision':'Build my version';
   if(!online&&!busy&&!checking&&!get('Status').textContent)say('Connect to an updated Wizard host to chat, build or propose. Local previews still work.');
  }
  function closeReview(){get('Review').hidden=true;check.reset()}
