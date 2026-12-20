@@ -1,7 +1,6 @@
 import {files,normalized,applyEdits,fingerprint} from './editor_patch.js';
 import {conversation,roadEditRequest} from './wizard_chat.js';
 import {workflowRequest} from './wizard_workflow.js';
-import {reviewCheck} from './wizard_guidance.js';
 
 const storage='contour.editorLab.1';
 const sample=[
@@ -22,7 +21,7 @@ export function editorLab(root,request,refresh,editor,workflow){
   <section id="labLive" hidden>
    <button id="labOpen">View changes</button>
    <button id="labBack" hidden>← Back to painting</button>
-   <button id="labPropose" hidden>Propose for everyone</button>
+   <button id="labPropose" hidden>Suggest for everyone</button>
   </section>
   <div id="labThread">
    <div id="labIntro">
@@ -35,11 +34,11 @@ export function editorLab(root,request,refresh,editor,workflow){
     <button id="labBuild">Try it</button>
    </div>
    <div id="labReview" hidden>
-    <strong>Send this version to the team?</strong>
-    <p>The editor changes, title and test answers can become public after review. Check for personal details. Your chat and painting stay out of the proposal.</p>
-    <details><summary>Inspect the changes</summary><pre id="labDiff"></pre></details>
-    <div id="labEvidence" class="wizardCheck"></div>
-    <div class="helper-row"><button id="labSubmit" class="primary">Send proposal</button><button id="labCancel">Cancel</button></div>
+    <label for="labRequest"><strong>What would you like us to change?</strong></label>
+    <textarea id="labRequest" rows="4" maxlength="1000" placeholder="Put Edit road and Back to painting in the same spot so I can switch between them easily."></textarea>
+    <p>The Contour team gets this message and the change you tried. Only the change may become public.</p>
+    <label class="labTried"><input type="checkbox" id="labTried"> I’ve tried this change</label>
+    <div class="helper-row"><button id="labSubmit" class="primary">Send request</button><button id="labCancel">Cancel</button></div>
    </div>
    <p id="labReceipt"></p>
    <p id="labStatus" role="status"></p>
@@ -63,14 +62,18 @@ export function editorLab(root,request,refresh,editor,workflow){
   panel.classList.remove('previewing');
   closeReview();controls();
  }
- const check=reviewCheck(get('Evidence'),get('Submit'));
+ const message=get('Request'),tried=get('Tried');
+ let pendingGoal='',acceptsRequests=false;
  let pending=null,versions=[],index=-1,busy=false,online=false,checking=false,opened=null,source;
  const native=window.chrome?.webview;
  const say=text=>{get('Status').textContent=text};
  const current=()=>versions[index];
  try{
   const stored=JSON.parse(localStorage.getItem(storage));
-  if(typeof stored?.pending==='string')pending=stored.pending;
+  if(typeof stored?.pending==='string'){
+   pending=stored.pending;
+   if(typeof stored.pendingGoal==='string')pendingGoal=stored.pendingGoal;
+  }
   if(stored&&Array.isArray(stored.versions)&&stored.versions.length<=21&&Number.isInteger(stored.index)&&
      stored.index>=-1&&stored.index<stored.versions.length&&stored.versions.every(v=>v?.version&&typeof v.version.title==='string')){
    versions=stored.versions;index=stored.index;
@@ -79,7 +82,7 @@ export function editorLab(root,request,refresh,editor,workflow){
  if(current())chat.say('Your last change was “'+current().version.title+'”. You can preview it again or ask for a revision.');
  function save(){
   try{
-   if(versions.length||pending)localStorage.setItem(storage,JSON.stringify({versions,index,pending}));
+   if(versions.length||pending)localStorage.setItem(storage,JSON.stringify({versions,index,pending,pendingGoal:pending?pendingGoal:undefined}));
    else localStorage.removeItem(storage);
   }catch{say('Local storage is full. This version lasts until you close Contour.')}
  }
@@ -94,7 +97,7 @@ export function editorLab(root,request,refresh,editor,workflow){
   get('History').hidden=!versions.length;
   get('Original').hidden=!item;
   get('Sample').hidden=!!item;
-  get('Receipt').textContent=item?.reference?'Sent to the team · '+item.reference:'';
+  get('Receipt').textContent=item?.reference?'Request sent to the Contour team.':'';
   get('Retry').hidden=online||checking;
   get('Send').disabled=busy||!!pending||!prompt.value.trim();
   get('Resume').hidden=!pending||busy;
@@ -104,15 +107,18 @@ export function editorLab(root,request,refresh,editor,workflow){
   get('Reset').disabled=prompt.disabled=brief.disabled=busy;
   get('Undo').disabled=busy||!!pending||index<0;
   get('Redo').disabled=busy||!!pending||index+1>=versions.length;
-  get('Plan').hidden=busy||!!pending||!brief.value;
+  const reviewing=!get('Review').hidden;
+  get('Form').hidden=reviewing;
+  get('Plan').hidden=reviewing||busy||!!pending||!brief.value;
   get('Build').disabled=busy||!online||!brief.value.trim()||!!prompt.value.trim();
   get('Propose').hidden=!item||opened!==item.digest||!!item.reference||!get('Review').hidden;
   get('Propose').disabled=busy||!online||!item||opened!==item.digest;
-  get('Submit').disabled=busy||!online||!check.evidence();
+  message.disabled=tried.disabled=get('Cancel').disabled=busy;
+  get('Submit').disabled=!reviewing||!acceptsRequests||get('Propose').disabled||!!item?.reference||!tried.checked||!message.value.trim();
   get('Build').textContent=item?'Try this revision':'Try it';
   if(!online&&!busy&&!checking&&!get('Status').textContent)say('The Wizard is offline. You can still try the examples in the ••• menu.');
  }
- function closeReview(){get('Review').hidden=true;check.reset()}
+ function closeReview(){get('Review').hidden=true;tried.checked=false;message.value=''}
  function cleanBrief(){brief.value='';chat.remember('');closeReview()}
  async function work(fn){
   if(busy)return;
@@ -170,7 +176,7 @@ export function editorLab(root,request,refresh,editor,workflow){
  });
  get('Back').onclick=()=>{leave();say('');prompt.focus()};
  get('Reset').onclick=()=>{
-  if(versions.length&&!confirm('Remove your experiment history from this device? Sent proposals stay with the team.'))return;
+  if(versions.length&&!confirm('Remove your experiment history from this device? Sent requests stay with the team.'))return;
   leave();topic=null;
   pending=null;versions=[];select(-1);chat.clear();prompt.value='';say('');controls();
  };
@@ -185,6 +191,8 @@ export function editorLab(root,request,refresh,editor,workflow){
   const words=text.toLowerCase().replace(/[.!?]+$/,'');
   const action={
    'undo':'Undo','undo that':'Undo','undo change':'Undo','redo':'Redo','redo that':'Redo',
+   'suggest for everyone':'Propose','send request':'Propose','propose for everyone':'Propose',
+   'send it to the team':'Propose','send this to the team':'Propose','share this with the team':'Propose',
    'back to painting':'Back','show my version':'Open','view changes':'Open','compare with original':'Original'
   }[words];
   if(typeof action==='string'){
@@ -236,7 +244,7 @@ export function editorLab(root,request,refresh,editor,workflow){
   say('Checking the idea…');bottom();
   const job=await request('experiment',{text:brief.value.trim(),parent:current()?.id??null,base});
   if(!job.id)throw Error('This needs a different approach. Tell me what you want to achieve in the editor. No build used.');
-  pending=job.id;save();await receive(started);
+  pending=job.id;pendingGoal=brief.value.trim();save();await receive(started);
  });
  get('Resume').onclick=()=>work(receive);
  async function receive(started=visit){
@@ -255,7 +263,8 @@ export function editorLab(root,request,refresh,editor,workflow){
    if(result.version?.base!==base||await fingerprint(result.version)!==result.digest)throw Error('Could not verify this version.');
    applyEdits(source.sources,result.version.edits);
    versions=versions.slice(0,index+1);
-   versions.push({id,version:result.version,digest:result.digest});
+   // Keep the approved plan separate from the verified editor and from chat history.
+   versions.push({id,version:result.version,digest:result.digest,goal:pendingGoal});
    if(versions.length>21)versions.shift();
    chat.say('Ready to try · '+result.version.title);
    select(versions.length-1);
@@ -265,28 +274,36 @@ export function editorLab(root,request,refresh,editor,workflow){
   }
   throw Error('Still waiting. Resume this build without using another attempt.');
  }
+ message.oninput=tried.onchange=controls;
  get('Propose').onclick=()=>{
-  check.reset();
-  get('Diff').textContent=current().version.edits.map(edit=>edit.file+'\n− '+edit.find+'\n+ '+edit.replace).join('\n\n');
-  get('Review').hidden=false;controls();
-  bottom();
+  const item=current();
+  if(!item||get('Propose').hidden||get('Propose').disabled)return;
+  if(!acceptsRequests){say('The team needs to update the Wizard before it can receive requests. Please try again later.');bottom();return}
+  message.value=typeof item.goal==='string'?item.goal:'';
+  tried.checked=false;
+  get('Review').hidden=false;say('');controls();
+  bottom();message.focus();
  };
- get('Cancel').onclick=()=>{closeReview();controls()};
- get('Submit').onclick=()=>work(async()=>{
-  const item=current(),evidence=check.evidence();
-  if(!item||opened!==item.digest||!evidence||!online)return;
-  const result=await request('propose',{id:item.id,digest:item.digest,...evidence});
-  if(!result.reference)throw Error('Unable to confirm the proposal. Try again.');
-  item.reference=result.reference;save();closeReview();say('The team can review this version now.');
- });
+ get('Cancel').onclick=()=>{closeReview();say('');controls();prompt.focus()};
+ get('Submit').onclick=()=>{
+  controls();
+  if(get('Submit').disabled)return;
+  const item=current(),data={id:item.id,digest:item.digest,tested:tried.checked,message:message.value.trim()};
+  work(async()=>{
+   say('Sending your request…');
+   const result=await request('propose',data);
+   if(!result.reference)throw Error('Couldn’t confirm your request. Please try again.');
+   item.reference=result.reference;save();closeReview();say('');
+  }).then(()=>{if(!root.hidden&&!panel.hidden&&get('Review').hidden)prompt.focus()});
+ };
  return {
   leave,
   info(){
-   chat.say('Changes run here on a practice road. Each preview starts fresh. Return to your painting at any time. Saving, building and installing are only available in the regular editor. Chat and changes go to the sponsor and OpenAI. Generated versions stay on the host for seven days. Sent proposals stay for review. Avoid private details.');
+   chat.say('Changes run here on a practice road. Each preview starts fresh. Return to your painting at any time. Saving, building and installing are only available in the regular editor. Chat and changes go to the sponsor and OpenAI. Generated versions stay on the host for seven days. Sent requests stay with the team for review. Avoid private details.');
    controls();bottom();
   },
   connect(config){
-   checking=!!config.checking;online=!!config.experimental;
+   checking=!!config.checking;online=!!config.experimental;acceptsRequests=!!config.editorRequests;
    if(!busy&&/^(The Wizard is offline|Connecting…)/.test(get('Status').textContent))say('');
    controls();
   },

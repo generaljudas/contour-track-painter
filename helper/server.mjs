@@ -72,7 +72,7 @@ export function pilot(config,db,providers={publish,suggest}){
    const data=JSON.parse(raw.toString());
    const planning=data.action==='plan'||(experimental&&data.action==='design');
    if(!planning&&size>4096)return reject(413,'Too large.');
-   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true}:{}),...(chat?{chat:true}:{}),...(experimental?{experimental:true}:{})});
+   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true}:{}),...(chat?{chat:true}:{}),...(experimental?{experimental:true,editorRequests:true}:{})});
    if(data.action==='quota'&&(ai||coding))return reply(200,allowance(db,member));
    if(data.action==='requestAllowance'&&(ai||coding)){
     try{return reply(200,requestAllowance(db,member,data.nickname,data.note))}

@@ -3,13 +3,15 @@
 // for unsafe behavior, accidental private data and CI implications first.
 import {DatabaseSync} from 'node:sqlite';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {sources,checkSyntax} from './editor.mjs';
+import {sources,checkSyntax,requestText} from './editor.mjs';
 import {repo} from './providers.mjs';
 import {applyEdits,fingerprint,normalized} from '../app/ui/editor_patch.js';
 import {benefits} from '../app/ui/wizard_brief.js';
 
 export async function publishEditor(row,token,fetcher=fetch){
- if(!token||row.pr||!/^[a-f0-9-]{36}$/.test(row.id)||!Object.hasOwn(benefits,row.benefit))throw Error('Invalid proposal or publisher.');
+ const legacy=row.request_text==null;
+ const valid=legacy?Object.hasOwn(benefits,row.benefit):requestText(row.request_text)&&row.benefit==null;
+ if(!token||row.pr||!/^[a-f0-9-]{36}$/.test(row.id)||!valid)throw Error('Invalid proposal or publisher.');
  const version=JSON.parse(row.version),base=sources();
  if(await fingerprint(version)!==row.digest||await fingerprint(base)!==version.base)throw Error('Source changed. Review against the correct host version.');
  const changed=applyEdits(base,version.edits);
@@ -29,7 +31,8 @@ export async function publishEditor(row,token,fetcher=fetch){
    throw Error('The editor changed on main. Review this proposal manually.');
  }
  const branch='feature/editor-'+row.id;
- const message='Contour Wizard · '+benefits[row.benefit];
+ // Free-form requests are private to the host. Only reviewed editor changes go to GitHub.
+ const message='Contour Wizard · '+(legacy?benefits[row.benefit]:'Editor improvement');
  const tree=await api('/git/trees',{base_tree:main.commit.tree.sha,tree:Object.entries(changed).map(([name,content])=>({
   path:'app/ui/'+name,mode:'100644',type:'blob',content
  }))});
@@ -45,12 +48,17 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const [command,id,digest]=process.argv.slice(2);
  const db=new DatabaseSync(fileURLToPath(new URL('../.local/helper/pilot.sqlite',import.meta.url)));
  try{
-  if(command==='list')console.table(db.prepare('SELECT id,created,benefit,pr FROM editor_inbox ORDER BY created DESC').all());
+  if(command==='list'){
+  const upgraded=db.prepare('PRAGMA table_info(editor_inbox)').all().some(column=>column.name==='request_text');
+  const column=upgraded?'request_text':'NULL';
+  console.table(db.prepare('SELECT id,created,benefit,pr,'+column+' AS message FROM editor_inbox ORDER BY created DESC').all()
+   .map(({id,created,benefit,pr,message})=>({id,created,request:requestText(message)?.slice(0,80)||benefits[benefit],pr})));
+ }
   else{
    const row=db.prepare('SELECT * FROM editor_inbox WHERE id=?').get(id||'');
    if(!row)throw Error('Unknown proposal.');
    if(command==='inspect'){
-    console.log(JSON.stringify({benefit:row.benefit,digest:row.digest,...JSON.parse(row.version)},null,2));
+    console.log(JSON.stringify({request:row.request_text??benefits[row.benefit],digest:row.digest,...JSON.parse(row.version)},null,2));
    }else if(command==='publish'&&digest===row.digest){
     const number=await publishEditor(row,process.env.HELPER_GITHUB_TOKEN);
     db.prepare('UPDATE editor_inbox SET pr=? WHERE id=?').run(number,id);

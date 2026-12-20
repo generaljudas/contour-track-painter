@@ -25,6 +25,9 @@ assert.deepEqual(await generateEditor('Rename the finish',original,'fixture',asy
 const token='ctw1_'+'a'.repeat(64),other='ctw1_'+'b'.repeat(64);
 const member=createHash('sha256').update(token).digest('hex');
 const db=new DatabaseSync(':memory:');
+// Upgrade a pre-existing inbox in place, including reviews from released clients.
+db.exec("CREATE TABLE editor_inbox(id TEXT PRIMARY KEY,member TEXT,created INTEGER,benefit TEXT,version TEXT,digest TEXT UNIQUE,pr INTEGER);"+
+ "INSERT INTO editor_inbox VALUES('old','fixture',0,'workflow','{}','existing',23);");
 const config={HELPER_ACCESS:'sponsored',HELPER_CODE:'enabled',HELPER_EDITOR:'enabled',OPENAI_API_KEY:'fixture',HELPER_BUDGET_CENTS:'1000'};
 let calls=0;
 const providers={
@@ -58,7 +61,11 @@ async function post(data,key=token,status=200){
 }
 await start();
 try{
+ const existing=db.prepare("SELECT * FROM editor_inbox WHERE id='old'").get();
+ assert.equal(existing.pr,23);
+ assert.equal(existing.request_text,null);
  assert.equal((await post({action:'status'})).experimental,true);
+ assert.equal((await post({action:'status'})).editorRequests,true);
  await post({action:'design',text:'How do I cook a pizza?',context:''},token,422);
  const design=await post({action:'design',text:'Rename the finish',context:''});
  assert.ok(design.proposal);
@@ -81,20 +88,26 @@ try{
  assert.equal(calls,2);
  assert.deepEqual(second.version.edits,[rename,move]);
  assert.equal((await post({action:'quota'})).remaining,18);
- const propose={action:'propose',id:next.id,digest:second.digest,benefit:'workflow',tested:true};
+ const propose={action:'propose',id:next.id,digest:second.digest,message:'Please slow the arrows down.\nI keep going too far.',tested:true};
+ for(const message of ['',null,{},'   ','a'.repeat(1001),'try\x1b[0m','hi\u202e'])await post({...propose,message},token,409);
+ await post({...propose,benefit:'workflow'},token,409);
  await post({...propose,digest:first.digest},token,409);
  await post({...propose,version:one},token,409);
  await post({...propose,tested:false},token,409);
  await post(propose,other,410);
  const receipt=await post(propose);
  assert.equal((await post(propose)).reference,receipt.reference);
- const row=db.prepare('SELECT * FROM editor_inbox').get();
+ await post({...propose,message:'A different request'},token,409);
+ const row=db.prepare('SELECT * FROM editor_inbox WHERE id=?').get(receipt.reference);
+ assert.equal(row.request_text,propose.message);
+ assert.equal(row.benefit,null);
  assert.equal(row.member,member);
  assert.equal(row.id,receipt.reference);
  assert.deepEqual(JSON.parse(row.version),second.version);
  const changed=applyEdits(original,second.version.edits);
  let published=false;
  assert.equal(await publishEditor(row,'fixture',async(url,options)=>{
+  assert.doesNotMatch(JSON.stringify(options),/slow the arrows|going too far/);
   const body=options.body&&JSON.parse(options.body);
   let out={sha:'placeholder'};
   if(url.endsWith('/commits/main'))out={sha:'head',commit:{tree:{sha:'base'}}};
@@ -112,12 +125,20 @@ try{
   return {ok:true,json:async()=>out};
  }),123);
  assert.ok(published);
+ // Older installations still send a benefit. Both kinds of request survive a restart.
+ const legacy={action:'propose',id,digest:first.digest,benefit:'workflow',tested:true};
+ const oldReceipt=await post(legacy);
+ await new Promise(resolve=>server.close(resolve));
+ await start();
+ assert.equal((await post(legacy)).reference,oldReceipt.reference);
+ assert.equal((await post(propose)).reference,receipt.reference);
+ assert.equal(db.prepare('SELECT benefit FROM editor_inbox WHERE id=?').get(oldReceipt.reference).benefit,'workflow');
  await assert.rejects(publishEditor(row,'fixture',async url=>({ok:true,json:async()=>url.endsWith('/commits/main')?{sha:'stale'}:{content:''}})),/changed/);
  db.prepare("INSERT INTO guard_suspensions VALUES (?,?,?,?)").run(member,Date.now(),0,'owner');
  await post(propose,token,403);
  db.prepare('DELETE FROM guard_suspensions').run();
  db.prepare('UPDATE editor_versions SET created=0').run();
  await post(poll,token,410);
- assert.equal(db.prepare('SELECT count(*) n FROM editor_inbox').get().n,1);
+ assert.equal(db.prepare('SELECT count(*) n FROM editor_inbox').get().n,3);
 }finally{await new Promise(resolve=>server.close(resolve));db.close()}
 console.log('Editor source, revision ownership, persistence, guardrails, exact proposals and simulated draft PR passed.');

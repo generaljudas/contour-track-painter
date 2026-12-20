@@ -59,7 +59,7 @@ def request(body):
     fields = {'status': set(), 'idea': {'text', 'settings'}, 'submit': {'settings', 'benefit', 'tested'},
               'plan': {'text', 'context'}, 'design': {'text', 'context'},
               'experiment': {'text', 'parent', 'base'}, 'experimentResult': {'id'},
-              'propose': {'id', 'digest', 'tested', 'benefit'},
+              'propose': {'id', 'digest', 'tested', 'message'},
               'create': {'text', 'parent'}, 'result': {'id'}, 'review': {'id', 'digest', 'benefit', 'tested'},
               'quota': set(), 'requestAllowance': {'nickname', 'note'}}
     if action not in fields or set(body) != fields[action] | {'action'}:

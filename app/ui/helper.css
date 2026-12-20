@@ -199,7 +199,11 @@ body:has(#workflowDock[data-edge=bottom]:not([hidden])) #helper{bottom:98px;max-
 #helper #labLive button:hover{text-decoration:underline}
 #helper #labPropose{margin-left:auto}
 #labReview{padding:12px;border-radius:12px;background:#f3f5ee}
-#labDiff{font:12px/1.5 var(--mono);background:white;white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;padding:8px}
+#helper #labRequest{margin:9px 0 0;min-height:106px;font:14px/1.5 "Segoe UI",sans-serif}
+#helper #labReview p{font-size:13px;line-height:1.45}
+#helper .labTried{display:flex;gap:6px;align-items:center;margin:12px 0;font-size:14px;cursor:pointer}
+#helper #labTried{width:16px;height:16px;accent-color:#194636;margin:0}
+#helper #labSubmit{background:#194636;border-color:#194636;color:white}
 #helper #labStatus,#helper #labReceipt{font-size:13px;overflow-wrap:anywhere}
 #labStatus:empty,#labReceipt:empty{display:none}
 #labForm{display:flex;align-items:flex-end;padding:8px;gap:6px;margin:0;border:1px solid #cbd4cb;border-radius:19px;background:white;box-shadow:0 2px 5px #163e3010}
