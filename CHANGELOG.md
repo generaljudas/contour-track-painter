@@ -1,5 +1,11 @@
 # Changes
 
+## 0.3.5
+
+- **Edit road** reopens the control points, elevation and banking of a Free Draw stage. Create an independent road without replacing the original painting. Scenery stays on the original.
+- **Contour Wizard** keeps a conversation about one idea. Discuss a change, edit the brief, then build or revise the preview. Planning and builds have separate limits. Use **Start over** to clear the thread.
+- Asking to add turns or extend a road now brings up the appropriate route workflow directly.
+
 ## 0.3.4
 
 - **Contour Wizard** is now available through **Update available** on both stable and beta installations. Save your draft and reopen Contour to check for the update.
