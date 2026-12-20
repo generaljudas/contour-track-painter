@@ -84,10 +84,11 @@ def request(body):
         raise ValueError('Use HTTPS for the helper.')
     # No redirects, desktop paths, project data or provider credentials.
     invite = invite or installation_token(origin)
-    conn = transport(url.hostname, url.port, timeout=5 if action == 'status' else 32)
+    workspace = action == 'plan' and str(body.get('context', '')).startswith('Contour workspace v2\n')
+    conn = transport(url.hostname, url.port, timeout=5 if action == 'status' else 175 if workspace else 32)
     try:
         data = json.dumps(body, ensure_ascii=False).encode()
-        if len(data) > (160000 if action in ('plan', 'design') else 65536 if action == 'createTool' else 4096):
+        if len(data) > (300000 if workspace else 160000 if action in ('plan', 'design') else 65536 if action == 'createTool' else 4096):
             raise ValueError('Helper request too long.')
         conn.request('POST', '/api/helper', data, {
             'Authorization': 'Bearer ' + invite, 'Content-Type': 'application/json'})

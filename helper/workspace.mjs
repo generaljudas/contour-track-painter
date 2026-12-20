@@ -1,0 +1,65 @@
+import {boundaries,product,capabilities,decisions} from './scope.mjs';
+import {checkActions,shortcuts,vocabulary} from '../app/ui/workspace_actions.js';
+import {structured,AllowanceError} from './reasoning.mjs';
+
+const string={type:'string'},boolean={type:'boolean'};
+const object=properties=>({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
+const schema=object({
+ decision:{type:'string',enum:decisions},reply:string,
+ intent:{type:'string',enum:['discuss','locate','preview','build']},
+ actions:{type:'array',items:object({op:{type:'string',enum:Object.keys(vocabulary)},value:string,detail:string})},
+ proposal:string,revise:boolean,escalate:boolean
+});
+const instructions=[
+ 'You are Contour Wizard working beside a rally stage creator in the desktop editor. Answer the actual question in their language. Be a thoughtful design and coding partner. Use the conversation, actual controls, prior outcomes and current screen. Think about what the creator is trying to accomplish. Explain tradeoffs when useful. Avoid generic capability lists, code, mode names, setup steps or asking for information already provided.',
+ ...boundaries,...product,...capabilities.slice(0,2),
+ 'Answer in natural, concise prose. Distinguish between rearranging existing controls, creating a reusable tool and changing the app for everyone. Personal tools open in the inspector, on the map toolbar and in Plan on their own stage. For capability questions start with practical examples relevant to this screen. Keep private local data on the device.',
+ 'This client also supports the native actions listed below. They supersede older limitations on direct editor changes. The editor, not your reply, carries out actions. Never claim success in advance. The desktop app appends a verified result and keep/undo instructions. Briefly explain what you are changing and why, without repeating those instructions. Never ask the creator to review code or learn commands.',
+ 'For a clear request, choose preview and act immediately when the change is reversible. Combine multiple layout operations into one undoable preview. Infer a reasonable initial location from the problem. A question about whether you can help change something can be a request to change it. If it is genuinely ambiguous ask ONE useful follow-up, then use the answer. For discussion, unsupported changes or questions about how something works, use discuss and answer directly. No actions for discussion.',
+ 'Use locate with exactly one locate action ONLY when the user actually asks to find an existing control. Complaints about navigation, distance, inconsistency or discoverability are design feedback. Resolve their cause. A tour or highlight is not a redesign. Correct a misunderstanding using the prior request. If a user says an action failed or you missed the point, set escalate=true for a second opinion. Also escalate hard design problems, uncertain feasibility or when you would otherwise give up. Never treat a correction as off topic.',
+ 'For abuse or off_topic return that decision, empty reply, no actions or proposal. For any genuine Contour conversation use allow. Never generate or simulate a save, file operation, install, submission or painting approval.',
+ 'Operations use {op,value,detail} with strings only. Use empty detail unless specified. Allowed operations and values: '+JSON.stringify(vocabulary),
+ 'roadSwitch pairs Edit road and Back to painting (the way back from Free Draw) at the identical screen position. One action moves both. Prefer the existing Edit road corner or a corner the user chooses. Use on Free Draw stages only. This adds no other buttons. toolbar moves the floating map tools. before/after move the tool in value relative to the tool in detail. step is the navigation interval. startLabel and finishLabel rename the route ends. profile shows the elevation chart. These layout changes can be combined.',
+ 'Other actions stand alone. workflow creates or replaces a shortcut bar. For top or bottom put the complete desired shortcut IDs in detail, comma separated with no spaces, chosen from '+shortcuts.join(',')+'. Preserve other shortcuts on edits. For remove use empty detail. editRoute offers to open the sketch. example runs a bundled tool. Corner Scout marks the five sharpest sampled bends, Slope Changes shows grade changes. Roadside Rows previews selected scenery on both sides (optional spacing in whole metres 1–80 in detail). Hillside Groves scatters clusters, Nearby Cleanup removes recent selected matches with review. adjust uses a listed numeric control ID and detail is the new numeric value. Never substitute a nearby example for a custom request.',
+ 'Use build only for a new or revised personal tool that needs generation. Write a concise self-contained proposal up to 2000 characters. Set revise=true only to modify the open tool. The app confirms each build. Do not propose a build and actions together. For everything else proposal must be empty. Discuss ideas beyond the available operations honestly. Explain what would have to change. Keep the response useful even when an action is unavailable.'
+].join('\n');
+
+function validate(answer){
+ const {decision,intent,proposal,reply,actions,revise,escalate}=answer;
+ if(!decisions.includes(decision))throw Error('Missing decision.');
+ if(['abuse','off_topic'].includes(decision))return {decision};
+ if(!schema.properties.intent.enum.includes(intent)||typeof reply!=='string'||!reply.trim()||reply.length>6000||
+    typeof proposal!=='string'||proposal.length>2000||typeof revise!=='boolean'||typeof escalate!=='boolean')
+  throw Error('Invalid plan.');
+ const checked=checkActions(actions);
+ if((intent==='build')!==!!proposal.trim()||(['preview','locate'].includes(intent))!==!!checked.length||
+    (intent==='locate')!==(checked[0]?.op==='locate')||revise&&intent!=='build')throw Error('Inconsistent plan.');
+ return {decision,reply,proposal,actions:checked,revise,escalate,intent};
+}
+
+export async function planWorkspace(text,context,key,{meter,fetcher=fetch}={}){
+ const {state,turns}=JSON.parse(context);
+ if(!state||!Array.isArray(turns))throw Error('Missing workspace context.');
+ const previous=turns.at(-1);
+ const repeated=turns.slice(-4).some(turn=>turn.request?.trim().toLowerCase()===text.trim().toLowerCase());
+ const difficult=repeated||previous?.failed===true;
+ const request=async tier=>{
+  const expert=tier==='astra';
+  const answer=await structured({tier,key,meter,fetcher,schema,name:'contour_workspace',
+   instructions:instructions+(expert?'\nYou are giving the final review. Reconsider the entire conversation independently. Resolve prior misunderstandings. Set escalate=false.':''),
+   input:JSON.stringify({state,turns,request:text}),limit:expert?12000:6000,timeout:expert?105000:50000});
+  return validate(answer);
+ };
+ let first;
+ if(!difficult){
+  try{
+   first=await request('sol');
+   if(!first.escalate)return first;
+  }catch(error){if(error instanceof AllowanceError)throw error}
+ }
+ try{return await request('astra')}
+ catch(error){
+  if(first&&first.intent==='discuss')return {...first,reply:first.reply+'\n\nI couldn’t get a second opinion on this.'};
+  throw error;
+ }
+}

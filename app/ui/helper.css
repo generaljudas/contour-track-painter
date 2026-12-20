@@ -93,3 +93,34 @@ body:has(#workflowDock[data-edge=bottom]:not([hidden])) #helper{bottom:98px;max-
 }
 main:has(#helper:not([hidden])) .stagebar,main .station:has(#routeHalfway:not([hidden])){flex-wrap:wrap}
 main.wide-camera>#helper:not([hidden],.pointing){display:flex}
+
+/* The same hit target on both screens, even when a workflow bar is present.
+   Reserve space for header/footer actions instead of covering them. */
+body[data-road-switch]:not(.at-start) :is(#editRoad,#roadBack){
+ position:fixed;inset:auto;z-index:16;box-sizing:border-box;width:152px;height:36px;
+ border-radius:8px;border:1px solid #e1b852;color:#183c30;background:#ffda80;
+ font:600 13px "Segoe UI",sans-serif;white-space:nowrap;padding:0 10px
+}
+body[data-road-switch]:not(.at-start) :is(#editRoad,#roadBack):hover{background:#ffe5a8}
+.at-start>#editRoad{display:none}
+body[data-road-switch^="top"]:not(.at-start) :is(#editRoad,#roadBack){top:10px}
+body[data-road-switch^="bottom"]:not(.at-start) :is(#editRoad,#roadBack){bottom:8px}
+body[data-road-switch$="left"]:not(.at-start) :is(#editRoad,#roadBack){left:14px}
+body[data-road-switch$="right"]:not(.at-start) :is(#editRoad,#roadBack){right:14px}
+body[data-road-switch^="top"]:not(.at-start) #roadEditor[open]{grid-template-rows:auto minmax(0,1fr)}
+body[data-road-switch^="top"] #roadEditor[open] .road-actions{grid-row:1}
+body[data-road-switch^="bottom"]:not(.at-start) #roadEditor[open]{grid-template-rows:minmax(0,1fr) auto}
+body[data-road-switch^="bottom"] #roadEditor[open] .road-actions{grid-row:2}
+body[data-road-switch] #roadEditor .road-actions{min-height:56px;flex-wrap:wrap}
+body[data-road-switch^="top"]:has(>#editRoad:not([hidden]))>header{order:-1;flex-wrap:wrap;min-height:58px;gap:6px;flex-shrink:0}
+body[data-road-switch^="top"] .head-actions{flex-wrap:wrap}
+body[data-road-switch^="bottom"]:has(>#editRoad:not([hidden]))>footer{order:51;min-height:52px;flex-shrink:0}
+body[data-road-switch$="left"] #roadEditor .road-actions,
+body[data-road-switch="top-left"]:has(>#editRoad:not([hidden]))>header,
+body[data-road-switch="bottom-left"]:has(>#editRoad:not([hidden]))>footer{padding-left:180px}
+body[data-road-switch$="right"] #roadEditor .road-actions,
+body[data-road-switch="top-right"]:has(>#editRoad:not([hidden]))>header,
+body[data-road-switch="bottom-right"]:has(>#editRoad:not([hidden]))>footer{padding-right:180px}
+body[data-road-switch="bottom-left"] #helper{bottom:60px}
+.viewport:not(.live) .tools[data-corner^="bottom"]{top:auto;bottom:42px}
+.viewport:not(.live) .tools[data-corner$="right"]{left:auto;right:62px}

@@ -38,7 +38,7 @@ const editor={request(action,data){
 }};
 const answer=assistantSession(editor,{tryText:text=>text==='larger thumbnails'?'larger':'',keep:()=>'stored'}, {},{},()=>{},async()=>tools);
 assert.match(await answer('find sharp bends'),/Private stage/);
-assert.equal(requests.length,0);
+assert.deepEqual(requests.map(r=>r.action),['status']);
 assert.equal(await answer('make it easier to see the pictures'),'larger');
 assert.equal(await answer('keep it'),'stored');
 response={reply:'Manual review required',preview:'apply',proposal:''};

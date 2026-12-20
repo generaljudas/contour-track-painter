@@ -19,7 +19,13 @@ export function conversation(log,editor){
   row.className=who;
   const label=document.createElement('strong');
   label.textContent=who==='mine'?'You':'Wizard';
-  row.append(label,document.createTextNode(text));
+  row.append(label);
+  const parts=who==='answer'?text.split(/\*\*([^\n*]{1,100})\*\*/g):[text];
+  parts.forEach((part,index)=>{
+   if(index%2===0)return row.append(document.createTextNode(part));
+   const emphasis=document.createElement('b');
+   emphasis.textContent=part;row.append(emphasis);
+  });
   log.append(row);
   turns.push(label.textContent+' — '+text);
   log.scrollTop=Math.min(log.scrollHeight-log.clientHeight,row.offsetTop-log.offsetTop);

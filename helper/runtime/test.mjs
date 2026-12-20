@@ -9,6 +9,7 @@ import {checkFeature,checkResult} from '../../app/ui/feature_contract.js';
 import {generate} from '../codex.mjs';
 import {publishFeature} from '../providers.mjs';
 import {pilot} from '../server.mjs';
+import {spent} from '../reasoning.mjs';
 
 const list=gallery(),scout=list.find(x=>x.title==='Corner Scout');
 for(const item of list)await verifyFeature(item);
@@ -59,7 +60,8 @@ const answer=data=>({ok:true,json:async()=>data});
 const generated=await generate('double it',feature,'fixture',async(url,req)=>{
  const payload=JSON.parse(req.body);
  assert.equal(url,'https://api.openai.com/v1/responses');
- assert.equal(payload.model,'gpt-5.3-codex');
+ assert.equal(payload.model,'gpt-6.2-sol');
+ assert.equal(payload.reasoning.effort,'medium');
  assert.equal(payload.store,false);
  assert.equal(payload.text.format.strict,true);
  assert.deepEqual(JSON.parse(payload.input),{request:'double it',previous:feature});
@@ -132,3 +134,44 @@ try{
  assert.equal(calls[3].data.base,'main');assert.equal(calls[3].data.draft,true);
 }finally{server.close();db.close()}
 console.log('Wizard isolation, sample feature, revision, ownership, budget and exact-version review passed.');
+
+// An invalid first version must fail in the actual sandbox. One confirmed
+// build covers both attempts. A full sponsor ledger must not consume a build.
+for(const budget of [200,1]){
+ const ledger=new DatabaseSync(':memory:'),tiers=[];
+ const service=pilot({
+  HELPER_CODE:'enabled',HELPER_BUDGET_CENTS:String(budget),OPENAI_API_KEY:'fixture',
+  HELPER_INVITES:createHash('sha256').update(tokens[0]).digest('hex')
+ },ledger,{
+  classify:async()=>'allow',
+  generationFetch:async(url,req)=>{
+   const payload=JSON.parse(req.body);
+   tiers.push(payload.model);
+   assert.equal(JSON.parse(payload.input).request.length,1200);
+   const item=tiers.length===1?{...feature,source:'return {view:h("iframe",null)}'}:revise;
+   return Response.json({status:'completed',usage:{input_tokens:100,output_tokens:120},
+    output:[{content:[{type:'output_text',text:JSON.stringify(item)}]}]});
+  }
+ });
+ service.listen(0,'127.0.0.1');
+ await once(service,'listening');
+ try{
+  const api=data=>fetch('http://127.0.0.1:'+service.address().port+'/api/helper',{
+   method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+tokens[0]},body:JSON.stringify(data)
+  });
+  const {id}=await (await api({action:'createTool',text:'Make a visit counter'.padEnd(1200),parent:null,previous:null})).json();
+  assert.ok(id);
+  let result;
+  for(let i=0;i<80;i++){
+   const response=await api({action:'result',id});
+   result=await response.json();
+   if(!result.pending){assert.equal(response.status,budget===1?429:200);break}
+   await wait(80);
+  }
+  assert.deepEqual(tiers,budget===1?[]:['gpt-6.2-sol','gpt-6.3-astra']);
+  assert.equal(ledger.prepare("SELECT count(*) AS n FROM usage WHERE action='code'").get().n,budget===1?0:1);
+  assert.equal(spent(ledger),budget===1?1:3);
+  if(budget>1)assert.deepEqual(result.feature,revise);
+ }finally{service.close();ledger.close()}
+}
+console.log('Astra recovery after sandbox rejection and single-attempt accounting passed.');

@@ -121,6 +121,8 @@ Open a painting and choose **Contour Wizard** in the footer. Write what you want
 
 Try “Add a halfway button”, “Move eraser before paint”, “Make thumbnails larger” or “Give me jump buttons every 50 m and show elevation”. Look beside the route slider, in the toolbar or in the asset library. Say “undo” to go back a step, “discard” to restore the saved layout or “keep it” to use these settings after a restart.
 
+On a Free Draw stage, try “Edit road is on one side and the way back is on the other. Can you put them together?” Try both buttons without moving your mouse. Follow up with “Put them at the bottom right instead” or “Undo”. Say “Keep it” to remember the change on this device. This changes your editor layout. The road and scenery stay as they were. Survey roads have no Free Draw sketch to reopen.
+
 “Where do I save?” points to the control. “Add a workflow bar” puts shortcuts in the editor. Try “Move Save before Paint”, “Move it to the bottom” and “Keep it”.
 
 ### Personal tools
@@ -139,7 +141,7 @@ Say “list my tools” to see saved tools. Use a name in requests like “disab
 
 Tools can use up to 500 road samples, the current route position and the last 500 painted objects. They can mark the map, navigate, plot results and preview up to 128 changes to the selected scenery asset. Review the spacing and terrain. A preview cannot check every possible overlap. The Wizard can change supported controls. New engine features, arbitrary rewrites of the editor, paved driving surfaces, cooking and installation require other work. A conversation cannot perform those changes.
 
-Local requests work without an online account. Online requests use a local identifier and send your text, the open tool title and recent online discussion to the host and OpenAI. Building a revision or requesting repair also sends the previous tool. Road samples and paintings stay on your device. Keep private information out of requests. Say “check attempts” or “request more attempts” to check your allowance or contact the team.
+When connected to the updated sponsor, the Wizard sends free-form requests to the host and OpenAI, including requests to rearrange controls. It uses a local identifier. It includes recent conversation, the first request, editor mode, control settings, available tool controls and brief action results so you can refer back to earlier changes. Clear this conversation with “new chat”. Direct commands like undo and keep work locally. Without a sponsor, you can still use saved tools, built-in examples and simple layout requests. Building a revision or requesting repair also sends the previous tool. Road samples and paintings stay on your device. Keep private information out of requests. Say “check attempts” or “request more attempts” to check your allowance or contact the team.
 
 ## Stage dressing
 

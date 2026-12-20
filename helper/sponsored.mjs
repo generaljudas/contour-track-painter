@@ -1,3 +1,4 @@
+import {spent} from './reasoning.mjs';
 // Run only on the sponsor's Windows PC. Expose just the helper, never the editor.
 import {spawn} from 'node:child_process';
 import {existsSync,mkdirSync,writeFileSync,readFileSync} from 'node:fs';
@@ -20,9 +21,8 @@ const here=fileURLToPath(new URL('../.local/helper/',import.meta.url));
 mkdirSync(here,{recursive:true});
 const db=new DatabaseSync(join(here,'pilot.sqlite'));
 const server=pilot(config,db);
-const count=db.prepare("SELECT coalesce(sum(CASE action WHEN 'screen' THEN 1 WHEN 'plan' THEN 5 WHEN 'code' THEN CASE WHEN fingerprint='editor' THEN 45 ELSE 15 END WHEN 'idea' THEN 2 ELSE 0 END),0) AS used FROM usage");
-console.log('Reserved budget units: '+count.get().used+' of '+config.HELPER_BUDGET_CENTS+' cents. Ledger persists across restarts.');
-if(count.get().used>=Number(config.HELPER_BUDGET_CENTS))throw Error('Shared allowance exhausted.');
+console.log('Reserved budget units: '+spent(db)+' of '+config.HELPER_BUDGET_CENTS+' cents. Ledger persists across restarts.');
+if(spent(db)>=Number(config.HELPER_BUDGET_CENTS))throw Error('Shared allowance exhausted.');
 server.requestTimeout=15000;
 server.headersTimeout=10000;
 server.on('error',()=>{console.error('Cannot start Wizard. Check for another running instance.');process.exit(1)});

@@ -1,3 +1,4 @@
+import {structured} from './reasoning.mjs';
 import {checkFeature} from '../app/ui/feature_contract.js';
 
 // The prompt includes the interface, the idea and (on revision) the earlier
@@ -21,20 +22,14 @@ For 1-128 placements use edit:{version:1,kind:'place',items:[{m,offset,angle,sca
 For removal use edit:{version:1,kind:'remove',items:[indices into objects]}. Use only unique indices with selectedAsset true, max 128. Omit edit when empty or when not previewing. Use a clearly labelled Preview button. Never return paths, ids or other commands.`;
 
 export function input(text,prior){
- if(typeof text!=='string'||!text.trim()||text.length>480)throw Error('Describe the idea in 480 characters or fewer.');
+ if(typeof text!=='string'||!text.trim()||text.length>2000)throw Error('Describe the idea in 2000 characters or fewer.');
  return JSON.stringify({request:text,previous:prior?checkFeature(prior):null});
 }
-export async function generate(text,prior,key,fetcher=fetch,personal=false){
+export async function generate(text,prior,key,fetcher=fetch,personal=false,tier='sol',meter){
  if(!key)throw Error('No provider configured.');
- const response=await fetcher('https://api.openai.com/v1/responses',{
-  method:'POST',redirect:'error',signal:AbortSignal.timeout(115000),
-  headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-  body:JSON.stringify({model:'gpt-5.3-codex',store:false,max_output_tokens:5200,reasoning:{effort:'low'},
-   instructions:personal?instructions+paintingInstructions:instructions,input:input(text,prior),text:{format:{type:'json_schema',name:'contour_feature',strict:true,schema}}})
- });
- if(!response.ok)throw Error('Generation unavailable.');
- const data=await response.json();
- if(data.status!=='completed')throw Error('Incomplete feature.');
- const answer=data.output.flatMap(o=>o.content||[]).find(c=>c.type==='output_text');
- return checkFeature(JSON.parse(answer.text));
+ const retry=tier==='astra';
+ const prompt=instructions+(personal?paintingInstructions:'')+
+  (retry?' A previous attempt did not pass validation. Reconsider the solution and verify the contract, including edge cases and short surveys.':'');
+ return checkFeature(await structured({tier,key,fetcher,meter,schema,name:'contour_feature',
+  instructions:prompt,input:input(text,prior),limit:retry?18000:11000,timeout:retry?145000:85000}));
 }

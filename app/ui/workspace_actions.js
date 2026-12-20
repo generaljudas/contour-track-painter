@@ -1,0 +1,68 @@
+// Shared by the planner and the desktop. A response describes a reversible
+// preview. It cannot invoke a selector, run code, persist or approve anything.
+import {choices} from './helper_model.js';
+
+export const corners=['top-left','top-right','bottom-left','bottom-right','original'];
+export const toolIds=['paint','dropper','erase','pan','stamp','select'];
+export const shortcuts=['newTrack','paint','saveDraft','build','driverMode','drafts','collaborate'];
+export const examples=['Roadside Rows','Nearby Cleanup','Hillside Groves','Corner Scout','Slope Changes'];
+const navigation=['editRoad','roadBack',...shortcuts];
+export const vocabulary={
+ roadSwitch:corners,
+ toolbar:['top-left','top-right','bottom-left','bottom-right','original'],
+ before:toolIds,after:toolIds,
+ halfway:['show','hide'],profile:['show','hide'],
+ ...choices,
+ step:'whole metres 1 to 1000 or 0 to remove',
+ startLabel:'short plain label',finishLabel:'short plain label',
+ workflow:['top','bottom','remove'],locate:navigation,
+ example:examples,adjust:'exact ID of one numeric control of the open tool',editRoute:['open']
+};
+const single=['workflow','locate','example','adjust','editRoute'];
+export function checkActions(actions){
+ if(!Array.isArray(actions)||actions.length>12)throw Error('Invalid workspace actions.');
+ const keys=new Set();
+ return actions.map(item=>{
+  const {op,value,detail}=item||{};
+  const bad=()=>{throw Error('Unsupported workspace operation.')};
+  if(!Object.hasOwn(vocabulary,op)||typeof value!=='string'||typeof detail!=='string'||
+     value.length>40||detail.length>120||single.includes(op)&&actions.length!==1)bad();
+  const key=op==='before'||op==='after'?'move:'+value:op;
+  if(keys.has(key))bad();
+  keys.add(key);
+  if(Array.isArray(vocabulary[op])&&!vocabulary[op].includes(value))bad();
+  if(op==='before'||op==='after'){
+   if(!toolIds.includes(detail)||detail===value)bad();
+  }else if(op==='workflow'&&value!=='remove'){
+   const list=detail.split(',');
+   if(list.some(id=>!shortcuts.includes(id))||new Set(list).size!==list.length)bad();
+  }else if(op==='adjust'){
+   if(!/^[\w-]{1,30}$/.test(value)||!numeric(detail))bad();
+  }else if(op==='example'&&value==='Roadside Rows'&&detail){
+   if(!/^\d+$/.test(detail)||Number(detail)<1||Number(detail)>80)bad();
+  }else if(detail)bad();
+  if(op==='step'&&(!/^\d+$/.test(value)||Number(value)>1000))bad();
+  if(op.endsWith('Label')&&(!value.trim()||value.length>26||/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(value)))bad();
+  return {op,value,detail};
+ });
+}
+function numeric(text){return /^-?\d+(?:\.\d+)?$/.test(text)&&Number.isFinite(Number(text))}
+
+// Project a whole batch before touching the DOM so undo is one step.
+export function projectLayout(current,operations){
+ const layout={...current.layout},buttons={...current.buttons,order:[...current.buttons.order]};
+ for(const {op,value,detail} of checkActions(operations)){
+  if(single.includes(op))throw Error('Choose a single workflow or tool action.');
+  if(op==='before'||op==='after'){
+   const order=buttons.order.filter(id=>id!==value);
+   order.splice(order.indexOf(detail)+Number(op==='after'),0,value);
+   buttons.order=order;
+  }else if(op==='halfway')buttons.halfway=value==='show';
+  else if(op==='profile')layout.profile=value==='show';
+  else if(op==='step')layout.step=Number(value);
+  else if(op==='startLabel'||op==='finishLabel')buttons[op.slice(0,-5)]=value;
+  else if(op==='roadSwitch'||op==='toolbar')buttons[op]=value;
+  else layout[op]=value;
+ }
+ return {layout,buttons};
+}
