@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.3.4-beta.1'
+VERSION = '0.3.4'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -181,8 +181,8 @@ def main():
         'save your draft and choose Build & Install. The creator workflow has been tested with desert and Greece-style '
         'gravel. Pavement and forest workflows are still rough. See docs/getting-started.md for setup or '
         'docs/survey-review.md for the full import walkthrough.\n\n'
-        'To update, save your draft, close Contour and extract the new ZIP into a separate folder. Open the '
-        'new Contour.exe with your existing workspace. See First run and updates in docs/getting-started.md.\n\n'
+        'To update, save your draft, reopen Contour and click Update available next to the logo. '
+        'For a manual update, extract the whole ZIP into a new folder and open Contour.exe with your existing workspace.\n\n'
         'Use Open setup.cmd to change setup. Use Share & Combine '
         'to exchange portable drafts with collaborators. See docs/collaboration.md for the team workflow.\n',
         encoding='utf-8')
