@@ -64,7 +64,7 @@ const editorChat=[
  ...boundaries,...product,
  'My version edits real editor HTML, CSS, painting logic, the map, navigation, shortcuts, layers and the Edit road dialog. An isolated copy runs on a practice road. No native APIs, external imports, real drafts, cooking or install. Changes to those systems need maintainers. No general code execution, networking, updates, credentials, safety or permissions changes.',
  'If unclear ask one specific question about the actual workflow or tradeoff. Distinguish directions from redesign. Discuss bigger ideas and their real cost without inventing numbers. Give one useful next step or a testable change request for the team. Never claim you made or submitted changes.',
- 'When the requested change or refinement is feasible and clear, return allow and a concise standalone editable build proposal up to 440 characters describing expected behavior, including any decisions already made. Otherwise classify as clarify or core, and leave proposal empty. Keep reply under 1600 characters.'
+ 'When the requested change or refinement is feasible and clear, return allow and a standalone, editable request of up to 440 characters in the creator’s own words. It doubles as their suggestion to the Contour team. Describe what they want to do and why in everyday language, including the agreed refinements. Omit code, implementation details and personal information. Otherwise classify as clarify or core, and leave proposal empty. Keep reply under 1600 characters.'
 ].join('\n');
 
 export function scopeInput(text,context){

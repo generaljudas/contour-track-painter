@@ -40,10 +40,20 @@ export function checkSyntax(changed){
  }
 }
 
+export function requestText(value){
+ if(typeof value!=='string'||value.length>1000)return null;
+ const text=value.replace(/\r\n?/g,'\n').trim();
+ if(!text||/[\x00-\x08\x0b-\x1f\x7f-\x9f\p{Bidi_Control}\p{Cs}]/u.test(text))return null;
+ return text;
+}
+
 export function editorJobs(config,db,providers,reserve,guard){
  const base=sources(),baseId=fingerprint(base),active=new Map(),day=86400000;
  db.exec('CREATE TABLE IF NOT EXISTS editor_versions(id TEXT PRIMARY KEY,member TEXT,created INTEGER,version TEXT,digest TEXT,opened INTEGER DEFAULT 0);'+
   'CREATE TABLE IF NOT EXISTS editor_inbox(id TEXT PRIMARY KEY,member TEXT,created INTEGER,benefit TEXT,version TEXT,digest TEXT UNIQUE,pr INTEGER);');
+ // Keep proposals from installed clients readable across host upgrades.
+ if(!db.prepare('PRAGMA table_info(editor_inbox)').all().some(column=>column.name==='request_text'))
+  db.exec('ALTER TABLE editor_inbox ADD COLUMN request_text TEXT');
  const mine=(id,member)=>typeof id==='string'&&db.prepare('SELECT * FROM editor_versions WHERE id=? AND member=?').get(id,member);
  return async function handle(member,data,reply,reject){
   const now=Date.now();
@@ -93,15 +103,21 @@ export function editorJobs(config,db,providers,reserve,guard){
    db.prepare('UPDATE editor_versions SET opened=1 WHERE id=?').run(row.id);
    return reply(200,{version:JSON.parse(row.version),digest:row.digest});
   }
-  if(!row.opened||data.digest!==row.digest||data.tested!==true||typeof data.benefit!=='string'||!Object.hasOwn(benefits,data.benefit)||
-     Object.keys(data).length!==5)return reject(409,'Try this exact version and confirm what improved.');
-  const prior=db.prepare('SELECT id,member,pr FROM editor_inbox WHERE digest=?').get(row.digest);
-  if(prior)return prior.member===member?reply(200,{reference:prior.id,pr:prior.pr}):reject(409,'This change is already in review.');
+  if(!row.opened||data.digest!==row.digest||data.tested!==true||Object.keys(data).length!==5)
+   return reject(409,'Open this change and confirm you’ve tried it first.');
+  const message=requestText(data.message);
+  const legacy=typeof data.benefit==='string'&&Object.hasOwn(benefits,data.benefit);
+  if(!message&&!legacy)return reject(409,'Write a request in plain text, up to 1,000 characters.');
+  const prior=db.prepare('SELECT id,member,pr,request_text FROM editor_inbox WHERE digest=?').get(row.digest);
+  if(prior){
+   if(prior.member!==member||prior.request_text!==message)return reject(409,'The team already has a request for this change.');
+   return reply(200,{reference:prior.id,pr:prior.pr});
+  }
   const counts=db.prepare('SELECT count(*) AS total,sum(member=?) AS mine FROM editor_inbox WHERE created>=?').get(member,now-day);
-  if(counts.total>=30||counts.mine>=3)return reject(429,'Proposal limit reached. Try again tomorrow.');
+  if(counts.total>=30||counts.mine>=3)return reject(429,'Request limit reached. Try again tomorrow.');
   const reference=randomUUID();
-  db.prepare('INSERT INTO editor_inbox(id,member,created,benefit,version,digest) VALUES(?,?,?,?,?,?)')
-   .run(reference,member,now,data.benefit,row.version,row.digest);
+  db.prepare('INSERT INTO editor_inbox(id,member,created,benefit,version,digest,request_text) VALUES(?,?,?,?,?,?,?)')
+   .run(reference,member,now,legacy?data.benefit:null,row.version,row.digest,message);
   return reply(200,{reference});
  };
 }

@@ -230,6 +230,7 @@ export function helper(editor){
   if(e.key==='Escape'){
    e.preventDefault();
    if(menu.open)menu.open=false;
+   else if(!$('labReview').hidden)$('labCancel').click();
    else if(root.classList.contains('previewing'))lab.leave();
    else toggle(false);
   }

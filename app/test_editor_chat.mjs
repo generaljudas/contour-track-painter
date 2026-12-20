@@ -37,9 +37,16 @@ bridge.postMessage=message=>{
   bridge.dispatchEvent(new MessageEvent('message',{data:'experiment-opened'}));
  }
 };
-let base;
+let base,submitted;
 async function request(action,data){
  requests.push(action);
+ if(action==='propose'){
+  assert.deepEqual(Object.keys(data).sort(),['digest','id','message','tested']);
+  const retry=!!submitted;
+  submitted=data;
+  if(!retry)throw Error('Try later.');
+  return {reference:'private-receipt'};
+ }
  if(action==='design')return {reply:'Try this wording?',proposal:data.text};
  if(action==='experiment'){base=data.base;return {id:'one'}}
  assert.equal(action,'experimentResult');
@@ -47,7 +54,9 @@ async function request(action,data){
  return {version,digest:await fingerprint(version)};
 }
 const root=element(),lab=editorLab(root,request,()=>{},{},{});
-lab.connect({experimental:true});
+get('labReview').hidden=true;
+lab.connect({experimental:true,editorRequests:true});
+assert.doesNotMatch(root.innerHTML,/Inspect the changes|labDiff|labEvidence|<pre>/);
 const prompt=get('labPrompt');
 async function send(text){
  prompt.value=text;prompt.oninput();
@@ -62,10 +71,39 @@ await send('yes');
 assert.deepEqual(requests,['design','experiment','experimentResult']);
 assert.ok(classes.has('previewing'));
 assert.equal(get('labPropose').hidden,false);
+lab.connect({experimental:true});
+get('labPropose').click();
+assert.equal(get('labReview').hidden,true);
+assert.match(get('labStatus').textContent,/update the Wizard/);
+lab.connect({experimental:true,editorRequests:true});
+await send('suggest for everyone');
+assert.equal(get('labForm').hidden,true);
+assert.equal(get('labRequest').value,'Rename Finish side to Finish line');
+assert.equal(get('labSubmit').disabled,true);
+get('labCancel').click();
+assert.equal(get('labForm').hidden,false);
+assert.equal(submitted,undefined);
 await send('undo');
 assert.ok(!classes.has('previewing'));
 assert.equal(get('labRedo').disabled,false);
 await send('redo');
+get('labPropose').click();
+const message=get('labRequest'),tried=get('labTried'),submit=get('labSubmit');
+message.value='  ';tried.checked=true;tried.onchange();
+assert.equal(submit.disabled,true);
+message.value='Please make the finish easier to spot.';message.oninput();
+assert.equal(submit.disabled,false);
+submit.click();submit.click();await wait(0);
+assert.equal(submitted.message,message.value);
+assert.equal(submitted.id,'one');
+assert.equal(submitted.tested,true);
+assert.equal(get('labReview').hidden,false);
+assert.equal(get('labStatus').textContent,'Try later.');
+submit.click();await wait(0);
+assert.equal(get('labReview').hidden,true);
+assert.equal(get('labPropose').hidden,true);
+assert.equal(get('labReceipt').textContent,'Request sent to the Contour team.');
+assert.equal(requests.filter(x=>x==='propose').length,2);
 assert.ok(classes.has('previewing'));
 lab.leave();
 assert.ok(!classes.has('previewing'));
