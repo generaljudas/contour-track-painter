@@ -3,9 +3,42 @@ import {createHash,randomBytes} from 'node:crypto';
 import {once} from 'node:events';
 import {DatabaseSync} from 'node:sqlite';
 import {defaults} from './ui/helper_model.js';
+import {allowancePanel} from './ui/wizard_allowance.js';
 import {pilot} from '../helper/server.mjs';
 import {allowance,requestAllowance,reviewAllowance,recordProgress} from '../helper/allowance.mjs';
 import {guardrails,suspend,release} from '../helper/guardrails.mjs';
+
+// The quota stays on the host. Only show the panel for actionable status.
+const elements=new Map();
+const panel={querySelector(selector){
+ if(!elements.has(selector))elements.set(selector,{hidden:true});
+ return elements.get(selector);
+}};
+let info={limit:20,remaining:20,canRequest:false};
+const ui=allowancePanel(panel,async()=>info);
+ui.connect({coding:true});
+await ui.refresh();
+assert.equal(panel.hidden,true);
+assert.doesNotMatch(panel.innerHTML,/allowanceCount|builds left/);
+info={...info,remaining:1};
+await ui.refresh();
+assert.equal(panel.hidden,true);
+info={...info,remaining:0,canRequest:true};
+await ui.refresh();
+assert.equal(panel.hidden,false);
+assert.equal(panel.querySelector('#allowanceAsk').hidden,false);
+info={...info,canRequest:false,request:{status:'pending',reference:'example'}};
+await ui.refresh();
+assert.equal(panel.querySelector('#allowanceCopy').hidden,false);
+assert.match(panel.querySelector('#allowanceStatus').textContent,/example/);
+info={limit:20,remaining:20,suspended:true};
+await ui.refresh();
+assert.equal(panel.hidden,false);
+assert.match(panel.querySelector('#allowanceStatus').textContent,/suspended/);
+info={limit:30,remaining:10,expires:Date.now()+60000};
+await ui.refresh();
+assert.match(panel.querySelector('#allowanceStatus').textContent,/approved/);
+assert.equal(panel.hidden,false);
 
 const tokens=[randomBytes(32).toString('hex'),randomBytes(32).toString('hex')];
 const member=tokens.map(token=>createHash('sha256').update(token).digest('hex'));

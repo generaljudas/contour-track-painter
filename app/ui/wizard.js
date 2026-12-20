@@ -168,7 +168,7 @@ export function wizard(root,editor,engine){
   prompt.placeholder=chat.active?'Add a detail or ask a question…':current?'What would you change about this version?':'Find long straights where I could put a camera. Let me jump to each one.';
   get('Privacy').textContent=config.coding?
    (config.chat?'Chat and the brief go to the host and OpenAI. ':'Local planning. ')+
-   'Build sends the brief and prior code for one attempt. Chat clears on restart.':
+   'Build sends the brief and prior code. Chat clears on restart.':
    'No build attempts are used while offline.';
   if(current)get('Name').textContent=current.feature.title;
  }

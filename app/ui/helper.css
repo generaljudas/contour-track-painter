@@ -65,9 +65,8 @@ body:has(#helperStrip:not([hidden])) #helper{bottom:164px;max-height:calc(100vh 
 #helper #helperModes button{border:0;color:#345542;background:transparent;padding:6px}
 #helper #helperModes [aria-pressed=true]{background:white;box-shadow:0 1px 4px #173e2d24}
 #wizardAllowance{margin:0 0 12px;padding:8px 10px;border-radius:8px;background:#eaf0e2;font-size:12px}
-#allowanceCount{flex:1;font-weight:600;color:#31523f}
 #helper #allowanceRefresh{flex:0 0 auto;padding:3px 7px;font-size:12px}
-#helper #allowanceStatus{font-size:12px;margin:6px 0;color:#375744;overflow-wrap:anywhere}
+#helper #allowanceStatus{flex:1;font-size:12px;margin:6px 0;color:#375744;overflow-wrap:anywhere}
 #helper #allowanceAsk{width:100%;margin-top:5px;background:#ffce65;color:#2c3b2a;font-weight:600}
 #helper #allowanceCopy{width:100%;margin-top:4px}
 #helper #allowanceForm label{font-size:13px;margin-top:9px}
