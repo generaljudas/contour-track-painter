@@ -1,5 +1,12 @@
 # Changes
 
+## 0.3.11
+
+- Describe a navigation problem in **Contour Wizard**. On a Free Draw stage, the Wizard can put **Edit road** and **Back to painting** under the same cursor position. Try “Move them to the bottom right”, “undo” or “keep it”.
+- Move the map toolbar, rearrange tools and combine layout changes in a single preview. Your personal layout stays separate from saved paintings.
+- Online chat uses recent conversation and control settings to understand follow-ups. Difficult requests and failed tool checks can get a second pass from a stronger model. An automatic retry uses the same build attempt.
+- Online messages and supported editor settings go to the sponsor and OpenAI. Your road and painting stay on your computer. Review scenery changes before applying them and save drafts manually.
+
 ## 0.3.10
 
 - Open **Contour Wizard** for one conversation. Ask for a change in plain language. The Wizard no longer asks you to review code or switch between modes.
