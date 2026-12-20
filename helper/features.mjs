@@ -1,3 +1,4 @@
+import {AllowanceError} from './reasoning.mjs';
 import {execFile} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -44,7 +45,7 @@ export function featureJobs(config,providers,reserve,guard){
   };
   if(data.action==='create'||data.action==='createTool'){
    const personal=data.action==='createTool';
-   if(typeof data.text!=='string'||!data.text.trim()||data.text.length>480)return reject(400,'Use up to 480 characters.');
+
    if(data.parent&&typeof data.parent!=='string')return reject(400,'Invalid preview.');
    let prior=data.parent?mine(data.parent)?.feature:null;
    if(personal&&data.previous!=null){
@@ -59,24 +60,45 @@ export function featureJobs(config,providers,reserve,guard){
    const denied=await guard.screen(member,data.text,{mode:'feature',previousTitle:prior?.title});
    if(denied?.guide)return reply(200,denied);
    if(denied)return reject(denied.status,denied.message);
-   if(!reserve(member,'code',null))return reject(429,'The shared allowance or daily limit has been reached.');
+   const metered=!providers.generate;
+   if(!metered&&!reserve(member,'code',null))return reject(429,'The shared allowance or daily limit has been reached.');
    const id=randomUUID(),job={member,created:Date.now()};
    jobs.set(id,job);
    reply(200,{id});
    try{
-    const feature=checkFeature(await run(data.text,prior,config.OPENAI_API_KEY,fetch,personal));
-    await verifyFeature(feature);
+    let counted=false;
+    const meter=cents=>{
+     const settle=reserve.model(member,cents);
+     if(settle&&!counted){
+      counted=reserve(member,'code','metered');
+      if(!counted){settle(0);return false}
+     }
+     return settle;
+    };
+    const build=async tier=>{
+     const feature=checkFeature(await run(data.text,prior,config.OPENAI_API_KEY,providers.generationFetch||fetch,personal,tier,
+      metered?meter:undefined));
+     await verifyFeature(feature);
+     return feature;
+    };
+    let feature;
+    try{feature=await build('sol')}
+    catch(error){
+     if(!personal||!metered||error instanceof AllowanceError)throw error;
+     job.retry=true;feature=await build('astra');
+    }
     guard.progress(member,feature.title);
     job.feature=feature;job.digest=digest(feature);
-   }catch{job.failed=true}
+   }catch(error){job.failed=true;job.limited=error instanceof AllowanceError}
    return;
   }
   const job=mine(data.id);
   if(!job)return reject(410,'Preview expired. Create a fresh version.');
   if(data.action==='result'){
+   if(job.limited)return reject(429,'The shared Wizard allowance is too low for this build.');
    if(job.failed)return reject(422,'This version could not be built or tested. Try a smaller change.');
    if(job.feature)job.retrieved=true;
-   return reply(200,job.feature?{feature:job.feature,digest:job.digest}:{pending:true});
+   return reply(200,job.feature?{feature:job.feature,digest:job.digest}:{pending:true,...(job.retry?{retry:true}:{})});
   }
   if(data.action!=='review'||!submit)return reject(403,'Review is unavailable.');
   if(!job.retrieved||data.digest!==job.digest||Object.keys(data).length!==5)

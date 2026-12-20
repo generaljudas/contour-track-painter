@@ -6,7 +6,7 @@ export const toolApi=1;
 function revision(feature,goal='',api=toolApi,settings={}){
  const values=Object.entries(settings).filter(([k,v])=>/^[a-zA-Z][a-zA-Z0-9_-]{0,29}$/.test(k)&&Number.isFinite(v)).slice(0,40);
  if(!Number.isSafeInteger(api)||api<1)throw Error('Invalid tool version.');
- return {feature:checkFeature(feature),api,settings:Object.fromEntries(values),goal:typeof goal==='string'?goal.slice(0,480):''};
+ return {feature:checkFeature(feature),api,settings:Object.fromEntries(values),goal:typeof goal==='string'?goal.slice(0,2000):''};
 }
 function same(a,b){return a.title===b.title&&a.source===b.source}
 

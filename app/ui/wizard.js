@@ -203,18 +203,19 @@ export function wizard(editor,engine){
   if(!painting)return get('Status').textContent||'Check the inspector for the result.';
   return 'I marked '+painting.points.length+' × '+painting.ctx.asset.name+' for '+(painting.kind==='place'?'placement':'removal')+' in Plan. Say “apply” or “discard”.';
  }
- async function adjust(text){
+ async function adjust(text,explicit){
   const match=text.match(/^(?:(?:please )?(?:make|set|change|use|adjust) )?(?:the )?([a-z _-]+?)(?: to| at| of)?\s+(-?\d+(?:\.\d+)?)\s*(?:m|metres?|meters?|degrees?|°)?$/i);
-  if(!current||!match)return;
-  const name=match[1].toLowerCase().replace(/ /g,'');
+  if(!current||!match&&!explicit)return;
+  const name=explicit?.id??match[1].toLowerCase().replace(/ /g,'');
   await settled(current);
   const aliases={slopelimit:'limit',maxslope:'slope',pairs:'count',fromedge:'gap',that:current.last,it:current.last};
   const control=[...output.querySelectorAll('input')].find(input=>{
+   if(explicit)return input.getAttribute('aria-label')===name;
    const id=input.getAttribute('aria-label').toLowerCase();
    return id===name||id===aliases[name]||name==='slopelimit'&&id==='slope';
   });
   if(!control)return;
-  const value=Number(match[2]),old=control.value;
+  const value=Number(explicit?.value??match[2]),old=control.value;
   control.value=value;
   if(!control.checkValidity()||control.valueAsNumber!==value){
    control.value=old;
@@ -223,7 +224,7 @@ export function wizard(editor,engine){
   current.last=control.getAttribute('aria-label').toLowerCase();
   control.dispatchEvent(new Event('change'));
   await settled(current);
-  return output.querySelector('[data-action="preview"]')?preview():'Updated '+match[1]+' in the inspector.';
+  return output.querySelector('[data-action="preview"]')?preview():'Updated '+name+' in the inspector.';
  }
  async function openExample(title,text=''){
   const feature=engine.gallery.find(item=>item.title===title);
@@ -255,17 +256,21 @@ export function wizard(editor,engine){
   to.push(current);select(from.pop(),true);
   return 'I opened '+current.feature.title+'.';
  }
- async function build(text,target=current){
-  const start=Date.now(),original=current;
+ async function build(text,target=current,progress=()=>{}){
+  const start=Date.now(),original=current,stage=editor.read().survey;
   const result=await editor.request('createTool',{text,parent:null,previous:target?.feature||null});
   if(result.guide)return guide(result.guide);
   if(!result.id)throw Error('I couldn’t start this tool. Please try again.');
-  while(Date.now()-start<190000){
+  while(Date.now()-start<275000){
    await sleep(1100);
    const data=await editor.request('result',{id:result.id});
-   if(data.pending)continue;
+   if(data.pending){
+    if(data.retry)progress('The first version didn’t pass. Astra is trying again within the same attempt…');
+    continue;
+   }
    const feature=checkFeature(data.feature);
    if(await fingerprint(feature)!==data.digest)throw Error('I couldn’t verify this tool. Try again.');
+   if(stage!==editor.read().survey)throw Error('You changed stages while I was building. I left this stage alone.');
    if(original!==current)throw Error('The active tool changed. I left it open.');
    select({feature,state:{},goal:text,replace:target?.entry||target?.replace});
    await settled(current);
@@ -318,7 +323,7 @@ export function wizard(editor,engine){
    shelf.change(entry,'shortcut',binding?.[1]||'');refreshPicker();
    return clear?'Shortcut removed.':'Alt+'+binding[1]+' opens '+name+'.';
   }
-  if(action==='repair')return confirm('Send this tool to the host and OpenAI for repair? Your road stays here. This uses one build attempt.',()=>build(('Restore this tool on the current version of Contour. '+entry.goal).slice(0,480),{feature:entry.feature,entry}));
+  if(action==='repair')return confirm('Send this tool to the host and OpenAI for repair? Your road stays here. This uses one build attempt.',()=>build(('Restore this tool on the current version of Contour. '+entry.goal).slice(0,2000),{feature:entry.feature,entry}));
   if(action==='delete'||action==='remove')return confirm('Remove '+name+' and its saved versions from this device?',()=>{
    shelf.change(entry,'remove');if(current?.entry?.id===entry.id)select(null);else refreshPicker();return 'Removed '+name+'.';
   });
@@ -343,6 +348,13 @@ export function wizard(editor,engine){
    const entry=shelf?.shortcut(digit);
    if(!entry||current&&!current.entry)return false;
    openSaved(entry);return true;
+  },
+  describe(){
+   if(!current)return null;
+   const controls=ready?[...output.querySelectorAll('input')].map(el=>({
+    id:el.getAttribute('aria-label')
+   })):[];
+   return {title:current.feature.title,saved:!!current.entry,preview:!!painting,controls};
   },
   adjust,preview,openExample,manage,keep,build,guide,
   undo:()=>restore(history,future),redo:()=>restore(future,history),

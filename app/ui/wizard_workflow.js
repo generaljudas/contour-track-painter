@@ -30,7 +30,7 @@ export function workflowRequest(input){
  ].find(([,pattern])=>pattern.test(s))?.[0];
  const flow=/\b(work ?flow|step.by.step|all over the place|opposite ends|no flow|doesn.t flow)\b/.test(s);
  const ui=/\b(buttons?|controls?|navigation|ui|interface|toolbar|layout|menu|screen)\b/.test(s);
- const friction=/\b(intuitive|confusing|awkward|hard to find|redesign|rearrange|reorganize|simplify|closer together|too far apart|all over the place|opposite ends|no flow|doesn.t flow|step.by.step)\b/.test(s);
+ const friction=/\b(intuitive|confusing|awkward|hard to find|redesign|rearrange|re[ -]?organi[sz]e|simplify|closer together|too far apart|all over the place|opposite ends|no flow|doesn.t flow|step.by.step)\b/.test(s);
  const locate=/\b(where (?:is|are|do|can|did)|where.s|how (?:do|can) i|point (?:to|out)|show me where|can.t find|cannot find|locate)\b/.test(s);
  // A feature idea can mention a workflow without asking for navigation help.
  if(!((road||named)&&(locate||friction||ui&&/\b(move|place|position|put)\b/.test(s))||
@@ -127,16 +127,26 @@ export function workflowTools(root){
  const dock=document.createElement('nav'),road=$('editRoad'),anchor=document.createComment('Edit road');
  dock.id='workflowDock';dock.setAttribute('aria-label','My workflow');
  road.before(anchor);document.body.prepend(dock);
- let saved=null,layout=null,stopGuide,undo=[];
+ let saved=null,layout=null,stopGuide,undo=[],corner='original';
+ function positionRoad(next){
+  corner=next;
+  if(next==='original'){
+   delete document.body.dataset.roadSwitch;
+   if(layout)dock.prepend(road);else anchor.after(road);
+  }else{
+   document.body.dataset.roadSwitch=next;
+   if(road.parentElement!==document.body)document.body.append(road);
+  }
+ }
  try{saved=validLayout(JSON.parse(localStorage.getItem(key)))}catch{}
  function apply(next){
   layout=next;
   if(road.parentElement===dock)anchor.after(road);
   dock.replaceChildren();dock.hidden=!next;
   const dialog=$('roadEditor');
-  if(!next){delete dialog.dataset.workflow;return}
+  if(!next){delete dialog.dataset.workflow;positionRoad(corner);return}
   dock.dataset.edge=dialog.dataset.workflow=next.edge;
-  dock.append(road);
+  positionRoad(corner);
   for(const id of next.items){
    const original=$(id);
    const b=button(steps[id][0],()=>{
@@ -207,5 +217,13 @@ export function workflowTools(root){
   if(!stopGuide)root.classList.remove('pointing');
  }
  apply(saved);
- return {preview,show,reply,cancel,keep,stop:()=>stopGuide?.()};
+ return {preview,show,reply,cancel,keep,positionRoad,
+  describe:()=>layout,
+  configure(value,detail){
+   const next=value==='remove'?null:validLayout({edge:value,items:detail.split(',')});
+   if(!next&&value!=='remove')throw Error('Choose valid workflow shortcuts.');
+   change(next);
+   return next?'The workflow bar is at the '+value+'.':'I removed the workflow bar.';
+  },
+  stop:()=>stopGuide?.()};
 }

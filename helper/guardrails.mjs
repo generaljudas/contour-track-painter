@@ -1,3 +1,5 @@
+import {planWorkspace} from './workspace.mjs';
+import {AllowanceError} from './reasoning.mjs';
 import {createHmac,randomBytes} from 'node:crypto';
 import {isIP} from 'node:net';
 import {classify,localDecision,decisions} from './scope.mjs';
@@ -102,6 +104,21 @@ export function guardrails(config,db,providers,reserve,now=Date.now){
  }
  async function screen(member,text,context){
   let decision=localDecision(text,context),advice;
+  if(!decision&&context.workspace){
+   try{
+    const plan=await planWorkspace(text,context.context,config.OPENAI_API_KEY,{
+     meter:cents=>reserve.model(member,cents),fetcher:providers.workspaceFetch
+    });
+    const suspension=blocked(member);
+    if(suspension)return suspension;
+    if(plan.decision==='off_topic'||plan.decision==='abuse')return strike(member,plan.decision);
+    const {reply,actions,proposal,revise,intent}=plan;
+    return {reply,actions,proposal,revise,intent};
+   }catch(error){
+    if(error instanceof AllowanceError)return problem(429,error.message);
+    return problem(503,'I couldn’t finish planning that change. Please try again.');
+   }
+  }
   if(!decision){
    if(!reserve(member,context.chat?'plan':'screen',null))return problem(429,'The shared Wizard allowance has been reached.');
    try{

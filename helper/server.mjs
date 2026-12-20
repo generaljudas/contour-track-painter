@@ -10,6 +10,7 @@ import {editorJobs} from './editor.mjs';
 import {featureJobs} from './features.mjs';
 import {guardrails,clientIp} from './guardrails.mjs';
 import {allowance,requestAllowance} from './allowance.mjs';
+import {spent,reserveModel} from './reasoning.mjs';
 import {benefits} from '../app/ui/wizard_brief.js';
 
 const hash=v=>createHash('sha256').update(v).digest('hex');
@@ -32,15 +33,14 @@ export function pilot(config,db,providers={publish,suggest}){
  function reserve(member,action,fingerprint){
   const since=Date.now()-day;
   if(['screen','idea','code','plan'].includes(action)){
-   const spent=count(null,'screen',0)+2*count(null,'idea',0)+15*count(null,'code',0)+5*count(null,'plan',0)
-    +30*db.prepare("SELECT count(*) n FROM usage WHERE action='code' AND fingerprint='editor'").get().n;
-   const cost={screen:1,idea:2,code:fingerprint==='editor'?45:15,plan:5}[action];
-   if(spent+cost>budget)return false;
+   const cost={screen:1,idea:2,code:fingerprint==='editor'?45:fingerprint==='metered'?0:15,plan:5}[action];
+   if(spent(db)+cost>budget)return false;
   }else if(!submit || count(member,action,since)>=2 || count(null,action,since)>=6 ||
     db.prepare('SELECT 1 FROM usage WHERE fingerprint=? AND at>=?').get(fingerprint,since))return false;
   db.prepare('INSERT INTO usage VALUES (?,?,?,?)').run(member,action,Date.now(),fingerprint);
   return true;
  }
+ reserve.model=(member,cents)=>reserveModel(db,budget,member,cents);
  const guard=guardrails(config,db,providers,reserve);
  const features=featureJobs(config,providers,reserve,guard);
  const editor=experimental&&editorJobs(config,db,providers,reserve,guard);
@@ -65,23 +65,24 @@ export function pilot(config,db,providers={publish,suggest}){
    const chunks=[];
    for await(const chunk of req){
     size+=chunk.length;
-    if(size>160000)return reject(413,'Too large.');
+    if(size>300000)return reject(413,'Too large.');
     chunks.push(chunk);
    }
    const raw=Buffer.concat(chunks);
    const data=JSON.parse(raw.toString());
    const planning=data.action==='plan'||(experimental&&data.action==='design');
    if(!planning&&size>(data.action==='createTool'?65536:4096))return reject(413,'Too large.');
-   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true,personalTools:1}:{}),...(chat?{chat:true}:{}),...(experimental?{experimental:true,editorRequests:true}:{})});
+   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true,personalTools:1}:{}),...(chat?{chat:true,workspace:2}:{}),...(experimental?{experimental:true,editorRequests:true}:{})});
    if(data.action==='quota'&&(ai||coding))return reply(200,allowance(db,member));
    if(data.action==='requestAllowance'&&(ai||coding)){
     try{return reply(200,requestAllowance(db,member,data.nickname,data.note))}
     catch(error){return reject(422,error.message)}
    }
-   if(planning&&chat&&(typeof data.context!=='string'||data.context.length>32000))
+   const workspace=data.action==='plan'&&typeof data.context==='string'&&data.context.startsWith('Contour workspace v2\n');
+   if(planning&&chat&&(typeof data.context!=='string'||data.context.length>(workspace?64000:32000)))
     return reject(400,'Shorten the previous idea.');
    if((chat&&planning)||(experimental&&data.action==='experiment')||(coding&&['create','createTool'].includes(data.action))||(ai&&data.action==='idea')){
-    const max=planning?3000:data.action==='experiment'?1000:data.action==='idea'?240:480;
+    const max=planning?3000:data.action==='createTool'?2000:data.action==='experiment'?1000:data.action==='idea'?240:480;
     if(typeof data.text!=='string'||!data.text.trim()||data.text.length>max)return reject(400,'Describe a change in at most '+max+' characters.');
     if(!address)return reject(400,'The Wizard could not identify the network. Contact the Contour team.');
     const denied=guard.begin(member,address,planning);
@@ -89,7 +90,7 @@ export function pilot(config,db,providers={publish,suggest}){
     admitted=true;
    }
    if(chat&&planning){
-    const result=await guard.screen(member,data.text,{mode:data.action==='design'?'editor':'feature',chat:true,context:data.context});
+    const result=await guard.screen(member,data.text,{mode:data.action==='design'?'editor':'feature',chat:true,workspace,context:workspace?data.context.slice('Contour workspace v2\n'.length):data.context});
     if(result?.status)return reject(result.status,result.message);
     return reply(200,result||{guide:'clarify'});
    }

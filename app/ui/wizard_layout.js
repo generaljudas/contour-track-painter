@@ -1,15 +1,17 @@
 import {defaults,describe,localChange,shareLayout,validate,zoomFactor} from './helper_model.js';
+import {corners,projectLayout,toolIds as tools} from './workspace_actions.js';
 import {routeStrip} from './helper_strip.js';
 
 const key='contour.helper.v1',controlsKey='contour.controls.v1';
-const tools=['paint','dropper','erase','pan','stamp','select'];
-const clean={order:tools,halfway:false,start:'Start side',finish:'Finish side'};
+
+const clean={order:tools,roadSwitch:'original',toolbar:'original',halfway:false,start:'Start side',finish:'Finish side'};
 function validLabel(s){return typeof s==='string'&&s.trim()&&s.length<=26&&!/[\u0000-\u001f]/.test(s)}
 function controls(value){
  const {order,halfway,start,finish}=value;
  if(!Array.isArray(order)||order.length!==tools.length||!tools.every(t=>order.includes(t))||
     typeof halfway!=='boolean'||!validLabel(start)||!validLabel(finish))return clean;
- return {order,halfway,start,finish};
+ const corner=k=>corners.includes(value[k])?value[k]:'original';
+ return {order,halfway,start,finish,roadSwitch:corner('roadSwitch'),toolbar:corner('toolbar')};
 }
 
 // Only move existing buttons. Keep their click handlers, visibility and shortcuts.
@@ -27,7 +29,7 @@ export function nativeChange(text,current){
  }
 }
 
-export function editorLayout(editor){
+export function editorLayout(editor,workflow){
  const strip=routeStrip(editor);
  const toolbar=document.querySelector('.viewport .tools');
  const halfway=document.createElement('button');
@@ -39,10 +41,12 @@ export function editorLayout(editor){
  try{layout=validate(JSON.parse(localStorage.getItem(key)))}catch{}
  try{buttons=controls(JSON.parse(localStorage.getItem(controlsKey)))}catch{}
  let saved={layout,buttons};
- const history=[];
+ const history=[],future=[];
  function render(){
   for(const [key,value] of Object.entries(layout))document.body.dataset['helper'+key]=value;
   strip.apply(layout);
+  toolbar.dataset.corner=buttons.toolbar;
+  workflow.positionRoad(buttons.roadSwitch);
   halfway.hidden=!buttons.halfway;
   document.getElementById('routeStart').textContent=buttons.start;
   finish.textContent=buttons.finish;
@@ -50,7 +54,7 @@ export function editorLayout(editor){
  }
  function restore(value){({layout,buttons}=value);render()}
  function change(next,message){
-  history.push({layout,buttons});if(history.length>20)history.shift();
+  future.length=0;history.push({layout,buttons});if(history.length>20)history.shift();
   restore(next);return message+'\n\nSay “keep it” to save the layout or “undo” to go back.';
  }
  function tryText(text){
@@ -71,13 +75,28 @@ export function editorLayout(editor){
  }
  render();
  return {
+  describe(){
+   const {halfway,order,roadSwitch,toolbar}=buttons;
+   return {settings:layout,halfway,order,roadSwitch,toolbar};
+  },
+  preview(operations){
+   const next=projectLayout({layout,buttons},operations);
+   const paired=operations.find(a=>a.op==='roadSwitch');
+   if(paired&&paired.value!=='original'&&document.getElementById('editRoad').hidden)
+    throw Error('Edit road is available on a Free Draw stage. Open one to try the paired buttons.');
+   if(JSON.stringify(next)===JSON.stringify({layout,buttons}))return 'Those controls are already in that position.';
+   const location=paired?.value.replace('-',' ');
+   const message=paired&&location!=='original'?'Edit road and Back to painting now share the '+location+' corner.':'I updated the editor.';
+   return change(next,message);
+  },
   tryText,refresh:strip.refresh,zoom:delta=>zoomFactor(delta,layout.zoom),
   share:()=>shareLayout(layout),
   keep(){
    localStorage.setItem(key,JSON.stringify(layout));localStorage.setItem(controlsKey,JSON.stringify(buttons));
-   saved={layout,buttons};history.length=0;return 'Saved this editor layout on this device.';
+   saved={layout,buttons};history.length=future.length=0;return 'Saved this editor layout on this device.';
   },
-  undo(){if(!history.length)return 'No more layout changes to undo.';restore(history.pop());return 'I undid the last layout change.'},
-  discard(){restore(saved);history.length=0;return 'I restored your saved layout.'}
+  undo(){if(!history.length)return 'No more layout changes to undo.';future.push({layout,buttons});restore(history.pop());return 'I undid the last layout change.'},
+  redo(){if(!future.length)return 'No more layout changes to redo.';history.push({layout,buttons});restore(future.pop());return 'I restored the layout change.'},
+  discard(){restore(saved);history.length=future.length=0;return 'I restored your saved layout.'}
  };
 }

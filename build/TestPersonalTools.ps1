@@ -7,6 +7,11 @@ $testDir=Join-Path $PSScriptRoot ("..\.local\tools-test-"+[Guid]::NewGuid().ToSt
 foreach($name in @('Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll')){
     Copy-Item -LiteralPath (Join-Path $root $name) -Destination $testDir
 }
+# Serve both documents on the same origin, as the real desktop host does.
+$site=Join-Path $testDir 'site'
+Copy-Item -LiteralPath (Join-Path $root 'ui') -Destination $site -Recurse
+$api=New-Item -ItemType Directory -Path (Join-Path $site 'api')
+Copy-Item -LiteralPath (Join-Path $root 'free-draw') -Destination $api.FullName -Recurse
 @'
 using System;
 using System.IO;
@@ -23,16 +28,16 @@ class PersonalTools {
    try{
     await view.EnsureCoreWebView2Async();
     var core=view.CoreWebView2;
-    var ui=Path.Combine(args[0],"ui");
+    var ui=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"site");
     core.SetVirtualHostNameToFolderMapping("tools.invalid",ui,CoreWebView2HostResourceAccessKind.DenyCors);
     var fixture=File.ReadAllText(Path.Combine(ui,"editor_practice.js"))
       .Replace("#contourWizard, ","").Replace("Juniper Bend","Local fixture");
-    await core.AddScriptToExecuteOnDocumentCreatedAsync(fixture+File.ReadAllText(args[1]));
+    await core.AddScriptToExecuteOnDocumentCreatedAsync("if(window===top){\n"+fixture+File.ReadAllText(args[1])+"\n}");
     core.Navigate("https://tools.invalid/index.html?stage=practice");
     for(int i=0;i<200;i++){
      await Task.Delay(100);
      string result=await core.ExecuteScriptAsync("window.testResult");
-     if(result=="\"passed\""){Console.WriteLine("Chat, native controls, stale preview, discard, apply, undo, redo, keep, reopen, cleanup, chart, reload, shortcut and saved spacing passed.");return;}
+     if(result=="\"passed\""){Console.WriteLine("Conversation, paired buttons, native controls, stale preview, discard, apply, undo, redo, keep, reopen, cleanup, chart, reload, shortcut and saved spacing passed.");return;}
      if(result!="null")throw new Exception(result);
     }
     throw new Exception("Personal tool test timed out");
@@ -47,13 +52,26 @@ class PersonalTools {
 // Exercise the sponsored path through the desktop request boundary without a
 // provider or private stage. A checked fixture stands in for the generated tool.
 const localFetch=window.fetch;
-let builds=0;
+let builds=0,workspace=false,plans=0;
+const messages=["what can u do?","can you help re organize buttons? the edit road button takes me back one step and is located on the top right but then to return to this page the buttons is on the bottom left, it is really hard to find","but you didnt asnwer the question","can you help re organize buttons? the edit road button takes me back one step and is located on the top right but then to return to this page the buttons is on the bottom left, it is really hard to find"];
+async function workspacePlan(data){
+ const context=JSON.parse(data.context.split('\n').slice(1).join('\n'));
+ if(!context.state.freeDraw||/Olive tree|Local fixture/.test(data.context))throw Error('Incorrect workspace context');
+ if(plans>=2&&!context.turns.some(turn=>turn.request===messages[1]&&turn.actions?.[0]?.op==='roadSwitch'))throw Error('Lost design request or outcome');
+ plans++;
+ if(data.text==='Add my shortcuts')return Response.json({reply:'I will group the shortcuts.',intent:'preview',
+  proposal:'',revise:false,actions:[{op:'workflow',value:'top',detail:'paint,saveDraft'}]});
+ const value=data.text.match(/\b(top|bottom) (left|right) instead/)?.slice(1).join('-')||'top-right';
+ return Response.json({reply:'I can keep the return button in reach.',proposal:'',revise:false,
+  intent:plans===1?'discuss':'preview',actions:plans===1?[]:[{op:'roadSwitch',value,detail:''}]});
+}
 window.fetch=async(url,options)=>{
  if(url!=='/api/helper')return localFetch(url,options);
  const data=JSON.parse(options.body);
  switch(data.action){
-  case 'status':return Response.json({chat:true,coding:true,personalTools:1});
+  case 'status':return Response.json({chat:true,coding:true,personalTools:1,workspace:workspace?2:1});
   case 'plan':
+   if(workspace)return workspacePlan(data);
    if(/Olive tree|Local fixture/.test(data.context))throw Error('Local data leaked into planning');
    return Response.json({reply:'I can chart width along this route.',proposal:'Plot road width'});
   case 'createTool':builds++;return Response.json({id:'test-build'});
@@ -89,6 +107,7 @@ addEventListener('DOMContentLoaded',async()=>{
    check(!el('routeHalfway').hidden&&el('helper').hidden&&el('personalInspector').hidden,'Layout or startup failed');
    document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'3',code:'Digit3',altKey:true,bubbles:true}));
    await wait(()=>el('featureOutput')?.querySelector('input')&&!el('featureOutput').inert,'shortcut');
+   check(document.body.dataset.roadSwitch==='top-right','Lost paired controls on restart');
    check(el('featureOutput').querySelector('input').valueAsNumber===17,'Lost saved spacing');
    check(count()===0,'A tool ran an edit without review');
    window.testResult='passed';return;
@@ -99,11 +118,46 @@ addEventListener('DOMContentLoaded',async()=>{
    el('helperPrompt').value=text;
    el('helperPrompt').dispatchEvent(new Event('input'));
    el('helperForm').requestSubmit();
-   await wait(()=>el('helperChat').children.length>=n+2,'answer to '+text);
+   await wait(()=>text==='new chat'?el('helperChat').children.length===1:el('helperChat').children.length>=n+2,'answer to '+text);
    console.log(el('helperChat').lastChild.textContent);
   };
   check(el('helper').querySelectorAll('textarea,input,select').length===1,'Expected one composer');
   check(el('helper').querySelectorAll('button').length===2,'Unexpected wizard controls');
+  const checkPair=async corner=>{
+   check(document.body.dataset.roadSwitch===corner,'Wrong corner '+document.body.dataset.roadSwitch+' '+el('helperChat').lastChild.textContent);
+   const a=el('editRoad').getBoundingClientRect();
+   const x=a.x+a.width/2,y=a.y+a.height/2;
+   check((x>innerWidth/2)===corner.endsWith('right')&&(y<innerHeight/2)===corner.startsWith('top'),'Incorrect target');
+   check(document.elementFromPoint(x,y)===el('editRoad'),'Covered Edit road');
+   el('editRoad').click();
+   await wait(()=>el('roadEditor').open&&document.querySelector('#roadFrame iframe[data-ready]')&&!el('roadCreate').disabled,'Free Draw');
+   const b=el('roadBack').getBoundingClientRect();
+   check(a.x===b.x&&a.y===b.y&&a.width===b.width&&a.height===b.height,'Buttons do not match');
+   check(document.elementFromPoint(x,y)===el('roadBack'),'Covered Back to painting');
+   el('roadBack').click();
+   await wait(()=>!el('roadEditor').open,'Return to painting');
+  };
+  workspace=true;
+  for(const text of messages){
+   await ask(text);
+   check(!el('helper').classList.contains('pointing'),'Unexpected tour');
+   if(text===messages[1])await checkPair('top-right');
+  }
+  check(plans===4,'A free-form turn bypassed the planner');
+  await ask('Actually put them at the bottom right instead');
+  await checkPair('bottom-right');
+  await ask('undo');
+  await checkPair('top-right');
+  await ask('Add my shortcuts');
+  check(!el('workflowDock').hidden,'Missing shortcuts');
+  await checkPair('top-right');
+  for(const corner of ['top-left','bottom-left','top-right']){
+   await ask('Put them at the '+corner.replace('-',' ')+' instead');
+   await checkPair(corner);
+  }
+  await ask('keep it');
+  await ask('new chat');
+  workspace=false;
   await ask('Add a halfway button');
   check(!el('routeHalfway').hidden&&el('routeHalfway').closest('.station'),'No real route button');
   await ask('Move eraser before paint');
