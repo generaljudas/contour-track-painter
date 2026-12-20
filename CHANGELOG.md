@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.4
+
+- **Contour Wizard** is now available through **Update available** on both stable and beta installations. Save your draft and reopen Contour to check for the update.
+- Open a painting and choose **Contour Wizard** in the footer. Try Corner Scout offline or describe a new tool while the sponsored service is online. [Wizard guide and privacy](docs/getting-started.md#contour-wizard)
+
 ## 0.3.4-beta.1 — Wizard preview
 
 - Open **Contour Wizard** on a painting to try Corner Scout, adjust the layout and build original editor tools while sponsored generation is available. No user account or personal API key is required.

@@ -69,6 +69,11 @@ static class DesktopUpdateTests
             Release("1.4.0", false, Asset("1.4.0"), null)
         };
         string releases = Json.Serialize(rows);
+        string promoted = Json.Serialize(new[] {
+            Release("1.4.0-beta.1", true, Asset("1.4.0-beta.1"), digest),
+            Release("1.4.0", false, Asset("1.4.0"), digest) });
+        foreach (var installed in new[] { "1.3.0", "1.4.0-beta.1" })
+            Assert(DesktopUpdate.SelectRelease(promoted, installed).Version == "1.4.0", "Stable rollout missed " + installed);
         Assert(DesktopUpdate.SelectRelease(releases, Old).Version == "1.4.0-beta.1", "Beta update selection failed.");
         Assert(DesktopUpdate.SelectRelease(releases, "1.2.3").Version == "1.3.0", "Stable selection accepted a beta.");
         Assert(DesktopUpdate.SelectRelease(releases, "1.4.0") == null, "Release discovery allowed a downgrade.");
