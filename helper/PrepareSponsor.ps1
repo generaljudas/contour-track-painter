@@ -1,5 +1,5 @@
 # Stage only the helper and its pinned runtime, outside the synced workspace.
-param([Parameter(Mandatory=$true)][string]$NodeRuntime)
+param([Parameter(Mandatory=$true)][string]$NodeRuntime, [switch]$RememberKey)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dest = Join-Path $env:LOCALAPPDATA 'ContourWizardHost'
@@ -25,8 +25,11 @@ foreach ($name in @('verify.mjs','engine.mjs','package.json')) {
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'features') -Destination (Join-Path $dest 'helper') -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'runtime\node_modules') -Destination (Join-Path $dest 'helper\runtime') -Recurse -Force
+$flags = if ($RememberKey) { ' -RememberKey' } else { '' }
 foreach ($mode in @('Local','Public')) {
-    $line = '@echo off' + [Environment]::NewLine + 'powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0helper\StartHost.ps1" -Mode ' + $mode + [Environment]::NewLine + 'if errorlevel 1 pause'
+    $line = '@echo off' + [Environment]::NewLine + 'powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0helper\StartHost.ps1" -Mode ' + $mode + $flags + [Environment]::NewLine + 'if errorlevel 1 pause'
     Set-Content -LiteralPath (Join-Path $dest "Start Wizard $mode.cmd") -Value $line -Encoding Ascii
 }
+$forget = '@echo off' + [Environment]::NewLine + 'powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0helper\StartHost.ps1" -ForgetKey' + [Environment]::NewLine + 'if errorlevel 1 pause'
+Set-Content -LiteralPath (Join-Path $dest 'Forget Wizard Key.cmd') -Value $forget -Encoding Ascii
 Write-Host "Launchers prepared in $dest. No credentials included."
