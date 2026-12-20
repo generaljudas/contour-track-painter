@@ -1,5 +1,6 @@
 import {checkFeature,checkResult,sample} from './feature_contract.js';
 import {ideaGuide,reviewCheck} from './wizard_guidance.js';
+import {workflowRequest,workflowQuestion} from './wizard_workflow.js';
 import {conversation,localPlan,roadEditRequest} from './wizard_chat.js';
 import {library} from './wizard_library.js';
 
@@ -46,6 +47,7 @@ export function wizard(root,editor,engine){
    <div id="featureOptions"></div>
   </section>
   <div id="featureChat" role="log" aria-label="Idea conversation"></div>
+  <div id="featureChoices" hidden></div>
   <div role="status" id="featureStatus"></div>
   <div id="featureGuide" role="status" hidden></div>
   <form id="featureForm">
@@ -79,7 +81,10 @@ export function wizard(root,editor,engine){
  const note=text=>{get('Status').textContent=text};
  const prompt=get('Prompt'),output=get('Output');
  const chat=conversation(get('Chat'),editor),brief=get('Brief');
- function resetChat(){chat.clear();brief.value='';prompt.value='';guide.clear()}
+ const choices=get('Choices');
+ let workflowTopic;
+ function clearChoices(){choices.hidden=true;choices.replaceChildren();workflowTopic=null}
+ function resetChat(){clearChoices();editor.workflow?.cancel();chat.clear();brief.value='';prompt.value='';guide.clear()}
  const guide=ideaGuide(root,editor),review=reviewCheck(get('Check'),get('Send'));
  let active=false,config={},busy=false,job=0,worker,timeout,timer,survey,road,station,paintCount;
  let current=null,marks=[],ready=false,running=false;
@@ -242,14 +247,31 @@ export function wizard(root,editor,engine){
   job++;busy=false;resetChat();note('');select(null);prompt.focus();
  };
  prompt.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();get('Form').requestSubmit()}};
- get('Form').onsubmit=async e=>{
-  e.preventDefault();
-  if(busy||!config.coding||current?.saved||!prompt.value.trim())return;
-  const text=prompt.value.trim(),seq=++job;
+ get('Form').onsubmit=e=>{e.preventDefault();sendMessage(prompt.value.trim())};
+ async function sendMessage(text,discuss=false){
+  if(busy||!config.coding||current?.saved||!text)return;
+  const seq=++job;
   if(!config.chat&&text.length>480)return note('The host is in local planning mode. Use up to 480 characters.');
   const context=chat.context(current?.feature.title);
   prompt.value='';guide.clear();note('');chat.ask(text);
-  if(roadEditRequest(text)){
+  if(!discuss&&editor.workflow){
+   const answer=workflowTopic&&editor.workflow.reply(text,workflowTopic);
+   if(answer){chat.say(answer);controls();return}
+   const request=workflowRequest(text);
+   if(request){
+    clearChoices();workflowTopic=request;
+    brief.value='';chat.remember('');
+    chat.say(workflowQuestion(request,editor.read().survey?.stage?.source?.kind==='contour-sketch/1'));
+    choices.hidden=false;
+    editor.workflow.offer(choices,request,config.chat?()=>{
+     if(prompt.value.trim())return note('Send your reply first or clear the text box.');
+     sendMessage('Discuss my original workflow feedback and suggest improvements beyond the workflow bar. Ask me one design question.',true);
+    }:null);
+    controls();choices.scrollIntoView({block:'nearest'});prompt.focus({preventScroll:true});return;
+   }
+  }
+  clearChoices();
+  if(!discuss&&roadEditRequest(text)){
    brief.value='';chat.remember('');chat.road();controls();prompt.focus();return;
   }
   busy=true;controls();note('Thinking about your idea…');

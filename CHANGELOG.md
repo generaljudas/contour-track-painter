@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.6
+
+- **Contour Wizard** asks whether you want a tour or a layout change when you describe awkward navigation. Follow the highlights across Free Draw and painting, or discuss the full idea in sponsored chat.
+- Preview a personal workflow bar with shortcuts in your preferred order. Keep Edit road and Back to painting in the same corner. Undo, discard or keep the layout on this device.
+
 ## 0.3.5
 
 - **Edit road** reopens the control points, elevation and banking of a Free Draw stage. Create an independent road without replacing the original painting. Scenery stays on the original.

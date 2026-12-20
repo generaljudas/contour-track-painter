@@ -1,6 +1,7 @@
 import {defaults,describe,localChange,shareLayout,validate,zoomFactor} from './helper_model.js';
 import {routeStrip} from './helper_strip.js';
 import {presets} from './helper_presets.js';
+import {workflowTools,workflowRequest,workflowQuestion} from './wizard_workflow.js';
 import {roadEditRequest} from './wizard_chat.js';
 import {wizard} from './wizard.js';
 import {wizardWelcome} from './wizard_welcome.js';
@@ -58,6 +59,7 @@ export function helper(editor){
   </div>
  `;
  document.body.append(root);
+ const workflow=workflowTools(root);
  const review=reviewCheck($('helperCheck'),$('helperSubmit'));
  const quota=allowancePanel($('wizardAllowance'),editor.request);
  async function trackedRequest(action,fields){
@@ -109,6 +111,12 @@ export function helper(editor){
   change(next,partial?'I could only match part of that. Check the preview below.':'');
  }
  function local(text){
+  const request=workflowRequest(text);
+  if(request){
+   note(workflowQuestion(request,!$('editRoad').hidden));
+   workflow.offer($('helperNote'),request);
+   return;
+  }
   if(roadEditRequest(text)){
    if(editor.read().survey?.stage?.source?.kind==='contour-sketch/1'&&editor.editRoad){
     note('Reopen the original turns and elevation. Scenery stays on the original.');
@@ -135,6 +143,7 @@ export function helper(editor){
   ['Larger thumbnails',{assets:'large'}],['Fit more assets',{assets:'compact'}],
   ['Finer zoom',{zoom:'slow'}],['Bolder tools',{tools:'large',contrast:'strong'}]
  ])suggestion(name,()=>apply(patch));
+ suggestion('Customize workflow bar',workflow.preview);
  for(const preset of presets)suggestion(describe(preset).join(' · '),()=>apply(preset));
  let studio,engine;
  function mode(feature){
@@ -162,7 +171,7 @@ export function helper(editor){
    welcome.hide();
    refreshConnection();
    engine??=import('./feature_engine.js').then(({default:bundle})=>{
-    studio=wizard($('featurePage'),{...editor,request:trackedRequest,refreshConnection,openTweaks(text){
+    studio=wizard($('featurePage'),{...editor,workflow,request:trackedRequest,refreshConnection,openTweaks(text){
      mode(false);
      if(text.length<=240){prompt.value=text;local(text)}
     }},bundle);studio.connect(config);
@@ -172,10 +181,10 @@ export function helper(editor){
   }
   root.hidden=!show;open.setAttribute('aria-expanded',String(show));
   studio?.show(show&&!$('featurePage').hidden);
-  if(!show){$('helperConfirm').hidden=true;if(compare){compare=false;render()}}
+  if(!show){workflow.stop();$('helperConfirm').hidden=true;if(compare){compare=false;render()}}
   (show?$('featurePage').hidden?prompt:$('featurePrompt'):open).focus();
  }
- open.onclick=()=>toggle(root.hidden);
+ open.onclick=()=>root.classList.contains('pointing')?workflow.stop():toggle(root.hidden);
  $('helperClose').onclick=()=>toggle(false);
  root.onkeydown=e=>{
   e.stopPropagation();

@@ -132,3 +132,41 @@ body:has(#helperStrip:not([hidden])) #helper{bottom:164px;max-height:calc(100vh 
 #helper #featureBrief{resize:vertical;margin:5px 0}
 #helper #featurePlan label,#helper:has(#featureChat:not(:empty)) #featureQuestion{font-size:14px}
 #helper #featurePrivacy{font-size:11.5px;line-height:1.4}
+
+/* The tour follows real controls, including controls in modal dialogs. */
+#helper.pointing{display:none}
+.workflowTarget{outline:3px solid #ffb731!important;outline-offset:4px;box-shadow:0 0 0 6px #fff9e5!important}
+#workflowPointer{display:block;position:fixed;z-index:1500;width:min(300px,90vw);padding:14px;border-radius:12px;background:#153f32;color:#fcfcf3;box-shadow:0 5px 24px #152b2260;font:14px/1.45 'Segoe UI',sans-serif}
+#workflowPointer:before{content:'';position:absolute;left:var(--pointer);top:0;width:13px;height:13px;background:#153f32;transform:translate(-50%,-50%) rotate(45deg)}
+#workflowPointer.above:before{top:100%}
+#workflowPointer strong{color:#ffda85;font-size:16px}
+#workflowPointer p{margin:6px 0 12px;color:inherit}
+#workflowPointer button{background:#ffce65;color:#194636;border:0;margin-right:6px;padding:6px 13px}
+#workflowPointer button:last-child{background:#e9f0e5}
+#helper .workflowChoices{display:grid;grid-template-columns:1fr 1.2fr;gap:6px;margin:6px 0 10px}
+#helper .workflowChoices button{margin:0;border:1px solid #c3d2c1;background:#eff3e7;color:#183c30}
+#helper .workflowChoices button:nth-child(2){background:#ffce65;border-color:#eab54b}
+#helper .workflowChoices button:nth-child(3){grid-column:1/-1;border:none;background:none;text-decoration:underline;text-underline-offset:3px}
+#helper .workflowChoices button:hover,#workflowPointer button:hover{background:#ffdfa1}
+#workflowPanel{padding:12px;margin:6px 0 12px;border-radius:12px;background:#edf2e7;border:1px solid #cdd9c7}
+#helper #workflowPanel p{font-size:13px;margin:4px 0 10px}
+#helper #workflowPanel button{padding:6px 9px}
+#workflowPanel button[aria-pressed=true],#workflowPanel .helper-row:last-of-type button:first-child{color:white;background:#184637;border-color:#184637}
+#workflowPanel ol{list-style:none;padding:0;margin:8px 0}
+#workflowPanel li{display:flex;gap:5px;align-items:center;padding:4px 0;border-bottom:1px solid #d1ddcd}
+#workflowPanel li span{flex:1;font-weight:600;font-size:13px}
+#workflowPanel li button{width:32px}
+#workflowPanel select{width:100%;padding:6px;margin-bottom:12px}
+#workflowPanel>button{margin-top:8px;width:100%}
+#workflowDock{display:flex;align-items:center;gap:7px;padding:8px 18px;background:#edf2e6;border-block:1px solid #c8d3c2;overflow-x:auto;flex:none}
+#workflowDock[hidden],.at-start #workflowDock{display:none}
+#workflowDock button{flex:none;white-space:nowrap;padding:7px 14px;font-weight:600;border-radius:7px}
+#workflowDock button+button:before{content:counter(step);counter-increment:step;background:#e4ebdd;border-radius:50%;margin-right:7px;padding:2px 5px;font-size:11px}
+#workflowDock{counter-reset:step}
+#workflowDock #editRoad,#roadEditor[data-workflow] #roadBack{color:#fff8e8;background:#194636;border:1px solid #194636;min-width:146px;font-weight:600;padding:7px 14px;border-radius:7px}
+#workflowDock #editRoad:hover,#roadEditor[data-workflow] #roadBack:hover{background:#275f49}
+#workflowDock[data-edge=bottom]{order:50}
+#roadEditor[open][data-workflow=top]{grid-template-rows:auto minmax(0,1fr)}
+#roadEditor[data-workflow=top] .road-actions{grid-row:1;border-bottom:1px solid #c8d3c2}
+#roadEditor[data-workflow] .road-actions{background:#edf2e6}
+body:has(#workflowDock[data-edge=bottom]:not([hidden])) #helper{bottom:98px;max-height:calc(100vh - 180px)}
