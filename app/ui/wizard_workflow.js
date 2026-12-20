@@ -127,9 +127,6 @@ export function workflowTools(root){
  const dock=document.createElement('nav'),road=$('editRoad'),anchor=document.createComment('Edit road');
  dock.id='workflowDock';dock.setAttribute('aria-label','My workflow');
  road.before(anchor);document.body.prepend(dock);
- const panel=document.createElement('section');
- panel.id='workflowPanel';panel.hidden=true;
- root.querySelector('.helper-head').after(panel);
  let saved=null,layout=null,stopGuide,undo=[];
  try{saved=validLayout(JSON.parse(localStorage.getItem(key)))}catch{}
  function apply(next){
@@ -158,80 +155,15 @@ export function workflowTools(root){
  }
  const observer=new MutationObserver(sync);
  for(const id of allowed)observer.observe($(id),{attributes:true,attributeFilter:['disabled','hidden']});
- function display(message=''){
-  panel.hidden=false;panel.replaceChildren();
-  const heading=document.createElement('strong'),description=document.createElement('p');
-  heading.textContent='My workflow';
-  description.textContent=message||'Try the bar now. You can also type “Move Save before Paint” in the chat.';
-  description.setAttribute('role','status');
-  panel.append(heading,description);
-  if(layout){
-   const edge=document.createElement('div');
-   edge.className='helper-row';
-   for(const value of ['top','bottom']){
-    const b=button(value==='top'?'Top':'Bottom',()=>change({...layout,edge:value}));
-    b.setAttribute('aria-pressed',String(layout.edge===value));edge.append(b);
-   }
-   panel.append(edge);
-   const list=document.createElement('ol');
-   layout.items.forEach((id,i)=>{
-    const row=document.createElement('li'),label=document.createElement('span');
-    label.textContent=steps[id][0];row.append(label);
-    for(const [text,verb,offset] of [['↑','Move up',-1],['↓','Move down',1],['×','Remove',0]]){
-     const b=button(text,()=>{
-      const items=[...layout.items];items.splice(i,1);
-      if(offset)items.splice(i+offset,0,id);
-      change({...layout,items});
-     });
-     b.setAttribute('aria-label',verb+' '+steps[id][0]);
-     b.disabled=offset?i+offset<0||i+offset>=layout.items.length:layout.items.length===1;
-     row.append(b);
-    }
-    list.append(row);
-   });
-   panel.append(list);
-   const missing=allowed.filter(id=>!layout.items.includes(id));
-   if(missing.length){
-    const add=document.createElement('select');add.setAttribute('aria-label','Add a workflow shortcut');
-    add.add(new Option('+ Add shortcut',''));
-    for(const id of missing)add.add(new Option(steps[id][0],id));
-    add.onchange=()=>{if(add.value)change({...layout,items:[...layout.items,add.value]})};
-    panel.append(add);
-   }
-  }
-  const actions=document.createElement('div');actions.className='helper-row';
-  const keep=button('Keep for me',()=>{
-   try{
-    if(layout)localStorage.setItem(key,JSON.stringify(layout));else localStorage.removeItem(key);
-    saved=layout;undo=[];display(layout?'Saved on this device.':'Original layout restored.');
-   }catch{display('Storage unavailable. This change lasts until you close Contour.')}
-  });
-  const back=button('Undo',()=>{if(undo.length){apply(undo.pop());display()}});
-  back.disabled=!undo.length;
-  const close=button(layout===saved?'Done':'Discard',cancel);
-  actions.append(keep,back,close);panel.append(actions);
-  if(layout)panel.append(button('Try original layout',()=>change(null)));
-  else panel.append(button('Preview workflow bar',()=>change({edge:'top',items:defaults})));
- }
  function change(next){
   undo.push(layout);if(undo.length>20)undo.shift();
-  apply(next);display();
+  apply(next);
  }
- function cancel(){apply(saved);undo=[];panel.hidden=true}
- function preview(){
-  if(panel.hidden){
-   undo=[];
-   if(!saved)change({edge:'top',items:defaults});
-   else display('Adjust your saved bar. You can undo each change.');
-  }
-  panel.scrollIntoView({block:'nearest'});
- }
- function offer(container,request,onDiscuss){
-  const choices=document.createElement('div');
-  choices.className='workflowChoices';
-  choices.append(button('Show me where',()=>show(request)),button('Redesign my layout',preview));
-  if(onDiscuss)choices.append(button('Discuss the full idea',onDiscuss));
-  container.append(choices);
+ function cancel(){apply(saved);undo=[]}
+ function preview(){if(!layout)change({edge:'top',items:defaults})}
+ function keep(){
+  if(layout)localStorage.setItem(key,JSON.stringify(layout));else localStorage.removeItem(key);
+  saved=layout;undo=[];
  }
  function reply(text,request){
   const s=text.trim().toLowerCase().replace(/[.!?]+$/,'');
@@ -241,11 +173,13 @@ export function workflowTools(root){
   if(/^(?:(?:let.s|please) )?(?:redesign(?: (?:it|the ui|my layout))?|try the layout|the second one)$/.test(s)){
    preview();return 'Try the workflow bar. Move it to the top or bottom and choose the shortcuts to keep.';
   }
-  if(panel.hidden||!layout)return '';
-  if(/^(?:undo|undo that|undo change)$/.test(s)&&undo.length){apply(undo.pop());display();return 'I undid the last layout change.'}
+  if(!layout&&!undo.length)return '';
+  if(/^(?:undo|undo that|undo change)$/.test(s)&&undo.length){apply(undo.pop());return 'I undid the last layout change.'}
   if(/^(?:discard|cancel|discard preview)$/.test(s)){cancel();return 'I restored your previous layout.'}
+  if(!layout)return '';
+  if(/^(?:remove|hide|reset) (?:the |my )?workflow bar$/.test(s)){change(null);return 'I removed the workflow bar.'}
   const match=s.match(/^(?:please )?(?:(?:move|put|place|dock) (?:it|the (?:bar|toolbar|workflow bar)) (?:on |to |at )?(?:the )?)?(top|bottom)$/);
-  if(match){change({...layout,edge:match[1]});return 'The bar is at the '+match[1]+'. Choose Keep for me to save it.'}
+  if(match){change({...layout,edge:match[1]});return 'The bar is at the '+match[1]+'. Say “keep it” to save it.'}
   const shortcut=name=>allowed.find(id=>steps[id][0].toLowerCase().replace('&','and')===name.replace('&','and'));
   const order=s.match(/^(?:please )?(?:move|place|put) (.+?) (before|after) (.+)$/);
   if(order){
@@ -253,7 +187,7 @@ export function workflowTools(root){
    if(!layout.items.includes(item)||!layout.items.includes(anchor)||item===anchor)return '';
    const items=layout.items.filter(id=>id!==item);
    items.splice(items.indexOf(anchor)+(order[2]==='after'?1:0),0,item);
-   change({...layout,items});return 'Updated the order. Choose Undo to go back.';
+   change({...layout,items});return 'Updated the order. Say “undo” to go back.';
   }
   const action=s.match(/^(?:please )?(add|remove|hide|put|move) (.+?)(?: (first|last))?$/);
   if(!action)return '';
@@ -273,5 +207,5 @@ export function workflowTools(root){
   if(!stopGuide)root.classList.remove('pointing');
  }
  apply(saved);
- return {preview,offer,reply,cancel,stop:()=>stopGuide?.()};
+ return {preview,show,reply,cancel,keep,stop:()=>stopGuide?.()};
 }

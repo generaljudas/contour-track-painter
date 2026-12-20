@@ -115,45 +115,31 @@ Give the revised road another name and choose **Create new stage**. Contour vali
 
 ## Contour Wizard
 
-### Chat and preview
+Open a painting and choose **Contour Wizard** in the footer. Write what you want to change. Press **Enter** to send or **Shift+Enter** for a new line. Closing the conversation leaves the tool, map and controls available. Say “new chat” to clear the conversation.
 
-Open a painting and choose **Contour Wizard**. Type a question or describe a change. Press **Enter** to send and **Shift+Enter** for a new line. For an offline example, choose **••• → Try the Halfway example**.
+### Change the editor
 
-1. Discuss one change at a time. Expand **Suggested change** to inspect or edit the plan. Reply **yes** or choose **Try it** to use a sponsored build after screening.
-2. Test the result beside the conversation. The preview uses the Juniper Bend practice road. Each revision starts fresh. Avoid entering private details. You can try changes to editor controls, painting, navigation, shortcuts, layers and workflow screens. Game assets, real drafts, cooking and installation are unavailable in the preview.
-3. Type a refinement, **undo** or **redo**. The arrow buttons also switch versions. **••• → Compare with original** shows the unchanged practice editor. Revising an earlier version replaces later versions.
-4. **Back to painting** restores your real editor. **View changes** reopens the preview. Closing the chat also returns to the painting. **••• → Start over** clears the local experiment history. Sent requests stay with the team.
-5. After trying a change, choose **Suggest for everyone** or type “send this to the team” in chat. Edit the message in your own words. For example, “Please put Edit road and Back to painting in the same spot so I can switch between them easily.” Check **I’ve tried this change** and choose **Send request**. You can cancel and keep experimenting. You do not need a GitHub account.
+Try “Add a halfway button”, “Move eraser before paint”, “Make thumbnails larger” or “Give me jump buttons every 50 m and show elevation”. Look beside the route slider, in the toolbar or in the asset library. Say “undo” to go back a step, “discard” to restore the saved layout or “keep it” to use these settings after a restart.
 
-The host sends your request and editor source including prior changes to OpenAI. Avoid private details. The app remembers up to 21 versions and their agreed plans on the device. Host versions expire after seven days. You can try a saved version offline with the matching app, but refining and proposing require a current host copy. The team receives your message privately with the version you tried and your test confirmation. The request leaves out the rest of the chat and your stage. The team can share the change publicly after review.
+“Where do I save?” points to the control. “Add a workflow bar” puts shortcuts in the editor. Try “Move Save before Paint”, “Move it to the bottom” and “Keep it”.
 
 ### Personal tools
 
-Open an editable painting, switch to **Plan** and make sure painted objects are visible. Select a tree or another scenery asset, then choose **Contour Wizard → Personal tools on this painting** or **••• → Personal tools & analysis**.
+1. In **Plan**, open an editable painting, show painted objects and choose a tree from the asset library. Ask “Place trees every 15 m on both sides”. **Roadside Rows** uses the selected asset, starting at the route slider. Check the asset name and green marks on the map.
+2. Say “Set spacing to 20 m” or change it in the inspector and choose **Preview rows**. Moving the slider or changing the painting cancels an outdated preview.
+3. Say “apply” or choose **Apply** in the inspector to change the painting. **Discard** clears the preview. Each application is one undo step. **Save the draft manually** to keep painting changes.
+4. Say “keep it” to save the tool on this device. Reopen it from the map toolbar on another road, even with chat closed. Say “remember these settings” to store supported numeric values or “assign Alt+3” to give the open saved tool a shortcut. Tools never run automatically on startup.
+5. Try “Find the sharpest bends”, “Show slope changes”, “Open Hillside Groves” or “Open Nearby Cleanup” offline. The last option marks matching recent scenery for removal. Check the red crosses before applying.
 
-1. Try **Roadside Rows**. Set the start with the route slider. Adjust the spacing, distance from the local road edge, pair count and slope limit. **Hillside Groves** offers seeded clusters. **Nearby Cleanup** looks for the selected asset near a marked sample among the last 500 painted objects. All three run offline.
-2. Choose the tool’s preview button. Review green plus signs for additions or red crosses for removals in Plan. Zoom out to see distant proposals. Check the asset, count and skipped spots. A proposal contains at most 128 items. Fixed event objects, baseline removals and terrain painting are excluded. Slope and setback estimates cannot guarantee collision clearance.
-3. Choose **Discard** or **Apply**. Changing the painting, asset or station invalidates the preview. A committed change takes one ordinary painting undo step. Save the painting manually. The saved objects travel with your draft and do not require the tool.
-4. **Keep for me** stores the tool separately on this device. Use **My tools → Manage** to disable, remove, revert, or set an **Alt + 1** through **Alt + 9** shortcut. Close the Wizard before using the shortcut. **Remember these settings** saves supported numeric controls. For sharing, review the source under **Show code to share** and copy it. The recipient can paste it under **Try a shared tool**. Review shared code before trying it.
-5. With an updated sponsor, ask for a tool such as “Preview groups of three of my selected asset every 25 m, starting at the slider.” For an existing tool, choose **Refine or repair**. Inspect the saved source and edit the proposed brief before building. The host and OpenAI receive the brief and prior tool code. Do not enter personal details. A build uses a sponsored attempt. Try the result, then choose **Replace saved version** to keep it. You can revert through five prior revisions.
+Ask for something new, such as “Find the longest straight sections and let me jump to each midpoint”. Online chat can ask a follow-up question or suggest a tool. Confirm the request to use a build attempt. A working tool appears on the map toolbar with controls or charts in the inspector. Ask for a refinement, try it and say “keep it” if you want to replace the earlier version. Close the active tool before requesting an unrelated one.
 
-Compatibility refers to the tool API. Test the behavior yourself. No personal tool runs on startup. Changes to the editor source in the main chat still run on the practice road.
+Say “list my tools” to see saved tools. Use a name in requests like “disable Roadside Rows”, “enable Roadside Rows” and “repair Roadside Rows”. With a saved tool open, try “revert this tool”, “remove this tool” or “export this tool”. To try a file from another creator say “import a tool”. Only open files from people you trust. Check the result in Contour before applying changes.
 
-### Tools and layouts
+### Limits and privacy
 
-Try asking **Why are Edit road and Back to painting so far apart?** in **••• → Personal tools & analysis**. Choose **Show me where** to highlight the real buttons. Open Edit road on a Free Draw stage to see the return button. Use **Done** to end the guide. For broader feedback choose **Discuss the full idea** when sponsored chat is online.
+Tools can use up to 500 road samples, the current route position and the last 500 painted objects. They can mark the map, navigate, plot results and preview up to 128 changes to the selected scenery asset. Review the spacing and terrain. A preview cannot check every possible overlap. The Wizard can change supported controls. New engine features, arbitrary rewrites of the editor, paved driving surfaces, cooking and installation require other work. A conversation cannot perform those changes.
 
-**Redesign my layout** previews a workflow bar. On Free Draw stages, Edit road and Back to painting share the same corner. Choose top or bottom, add shortcuts, use the arrows or type **Move Save before Paint** in the workflow conversation. **Undo** steps back and **Discard** cancels the preview. **Keep for me** remembers it on this device. To remove a saved bar, use **Quick tweaks → Customize workflow bar → Try original layout → Keep for me**. The guide and layout preview use no builds. You still save, build and approve installation yourself.
-
-Open a painting and choose **Contour Wizard → ••• → Quick tweaks**. Try **Jump 50 m at a time** or **Show elevation & slope**. Compare the preview, undo it or keep the layout on this device. Your painting stays unchanged.
-
-Choose **••• → Personal tools & analysis**. Try Corner Scout offline. With sponsored access, type an idea and press **Enter** to send it. **Shift+Enter** inserts a line break. Ask a follow-up, decide what to keep and edit the build brief. Choose **Build my idea** to spend a build attempt if approved. Try the preview, describe a refinement and choose **Update my idea**. **Undo change** and **Redo** let you compare versions. **Keep for me** stores the tool in **My tools** for offline use on any road. To revise a saved tool, open **Manage → Refine or repair**.
-
-The conversation stays in memory until **Start over** or app exit. Chat sends your message, the original goal, the current brief and recent discussion (up to 32,000 characters of context) to the host and OpenAI. Chat has a separate limit from the default 20 builds per rolling day. Older hosts offer local planning until upgraded. Asking to extend a Free Draw road opens a local shortcut without a model call.
-
-Opening the Wizard checks the public project directory and contacts the sponsor service using a random local identifier. The tunnel provider and host process network requests. Generation sends your description and any prior feature code to the host and OpenAI. Keep personal information out of prompts. The host limits usage by installation and network. Your painting and road samples stay on your device.
-
-If review is enabled, check the code for personal information, choose what improved and confirm that you tested the version before sharing publicly. Your road data stays local. At the daily generation limit you can request more attempts from the team.
+Local requests work without an online account. Online requests use a local identifier and send your text, the open tool title and recent online discussion to the host and OpenAI. Building a revision or requesting repair also sends the previous tool. Road samples and paintings stay on your device. Keep private information out of requests. Say “check attempts” or “request more attempts” to check your allowance or contact the team.
 
 ## Stage dressing
 

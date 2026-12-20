@@ -23,11 +23,11 @@ Contour 0.3.9 keeps personal versions and numeric preferences in local WebView s
 
 A sponsor with `personalTools: 1` accepts `createTool` for new builds, gallery refinements and individual repairs. The explicit repair action sends only the brief and previously kept title and source. The host checks their structure, screens the request, reserves normal generation quota and tests the generated candidate. Clients never provide the artifact used for publication. The older `create` path keeps the original compiler instructions. Stage matched client and host sources together. [Current limitations](../docs/wizard-roadmap.md)
 
-When you open your first painting after updating from a version before 0.3.7, a short note appears in the first-track guide or above the bottom-right **Contour Wizard** button. In 0.3.8 choose **Open chat** and type your idea. The note appears once per local profile, including for people who turned off the guide. You can always reopen the Wizard from the footer. Use **••• → Quick tweaks** for local layouts, even while offline.
+Open **Contour Wizard** in the footer and describe the change. See the [creator guide](../docs/getting-started.md#contour-wizard). The conversation handles local editor changes first. For online requests, the workspace client prefixes planning context with “Contour workspace v1”. Compatible hosts may suggest a reversible preview. Older hosts can still discuss and generate tools. Only user confirmation starts a build. The editor checks generated features before showing them on its map toolbar and in the inspector. No generated source changes run in the editor.
 
 ## Personal editor experiments (0.3.7)
 
-The Wizard embeds a separate private WebView alongside chat in the main window. Try the Halfway example from **•••** offline, or discuss an idea and reply **yes** to preview it on a generated practice road. The desktop keeps up to 21 versions on this profile. Undo and redo switch copies. Building from an earlier version replaces the redo path. Choose **Back to painting** to leave the preview. No patch is applied to the installed editor.
+This section documents the previous client and the retained test fixture. The current chat has no practice workspace or public submission flow. The older Wizard embeds a separate private WebView alongside chat in the main window. Try the Halfway example from **•••** offline, or discuss an idea and reply **yes** to preview it on a generated practice road. The desktop keeps up to 21 versions on this profile. Undo and redo switch copies. Building from an earlier version replaces the redo path. Choose **Back to painting** to leave the preview. No patch is applied to the installed editor.
 
 The sponsored launcher enables experiments. For a private server, also set `HELPER_EDITOR=enabled` alongside normal coding and chat settings. Stage the matching UI sources with PrepareSponsor. A build uses one daily attempt and reserves 45 estimated cents plus screening. Chat and checking have separate reservations. Reservations are estimates, not provider invoices. The host sends only the requested change and current public editor source with prior edits to Codex. Versions are keyed by the installation and expire after seven days. Cleanup runs on editor requests. Locally stored previews can still open against a matching editor. Keep private content out of requests.
 
@@ -37,13 +37,9 @@ Upgrade the host and review tool before distributing the desktop update. At star
 
 From the host root use `bin/node.exe helper/review-editor.mjs list` and `bin/node.exe helper/review-editor.mjs inspect ID`. Inspect every edit as untrusted source before publishing, including possible execution by CI. Only after approval, run `bin/node.exe helper/review-editor.mjs publish ID REVIEWED_DIGEST` in a separate owner process with a repository-scoped HELPER_GITHUB_TOKEN (contents and pull requests write). The tool checks the source on public main and creates one branch, commit and draft pull request. Check GitHub before retrying a failed publication. No publisher credentials are needed by the sponsored process. Never enable automatic execution of submitted code on the sponsor machine.
 
-## New feature
+## Personal tools
 
-Sponsored chat can discuss changes to the editor itself, including work beyond preview tools. When a creator describes friction, clarify their goal and help them turn it into a testable change request. A change request in the reply is text the creator can copy. It does not submit anything. Building a tool remains a separate, independently checked action. Keep the product facts in [scope.mjs](scope.mjs) aligned with the [guide](../docs/getting-started.md) and [roadmap](../docs/roadmap.md).
-
-Open a painting and choose **Contour Wizard → ••• → Personal tools & analysis** in a Wizard build. Pick an opportunity, describe a problem or write an original idea. Suggestions change locally for route planning, Driver view and scenery editing. **Send** discusses one idea and can propose a brief. **Build my idea** independently checks up to 480 characters and starts generation if feasible. Try “Find three separate 200 m climbs, mark their summits, and let me check each one off.” After generation and a sample road test the feature runs in your open editor. Ask for another change to revise its code. **Undo change** and **Redo** switch versions without generation, retaining up to 20 prior steps for this session. A new successful revision replaces the redo path. **Start over** clears the local history. It does not refund or stop a generation already in progress.
-
-**Send for review** opens a second screen. Inspect the proposed title and source, which can include details you typed. Choose the benefit and confirm that you tested the current version. Only a fixed benefit category and self-reported test confirmation accompany the feature or layout in its public GitHub draft pull request. This does not prove a drive or successful cook. It does not publish the track or a separate prompt transcript. This button needs an enabled publisher. Send a version you like before closing or reloading the app, or before its one-hour review window ends.
+For a local example, ask “Find the sharpest bends”. A new online request can produce a brief of up to 480 characters. The host separately screens it before generation. The user confirms each attempt. Up to 20 prior steps are available in the current tool session. Replacing a kept tool preserves up to five previous versions on the device.
 
 The feature is a new JavaScript program. It can implement its own logic, interface, state, plots, navigation and Plan markers. Its [interface](codex.mjs) provides a sampled road, station and limited placement geometry. A button may request a bounded scenery preview in API v1. Only the trusted editor can apply the reviewed result to an unsaved painting. The program cannot write files, access the native bridge or save a draft. New native integration points still require a maintainer. [Corner Scout](features/corner-scout.json) was written by Codex through the same interface and can be tried without a provider.
 
@@ -88,7 +84,7 @@ Both online creation paths run on the operator's service. Narrow checks for obvi
 
 ### Additional attempts for active contributors
 
-The Wizard shows remaining daily attempts for the connected invitation. At the limit, **Request more attempts** allows the painter to enter a nickname, describe their progress and optionally include a link to a screenshot or contribution. Their request is placed in the private host queue. It includes the service's number of successful previews in the last 24 hours and the latest verified feature title at the time of the request. Nicknames and evidence links are self-reported. The participant can share their request reference with the maintainer in Discord and use **Refresh** in the Wizard to check for approval.
+Ask “check attempts” to see the remaining daily attempts for the connected invitation. At the limit, “request more attempts” allows the painter to enter a nickname, describe their progress and optionally include a link to a screenshot or contribution. Their request is placed in the private host queue. It includes the service's number of successful previews in the last 24 hours and the latest verified feature title at the time of the request. Nicknames and evidence links are self-reported. The participant can share their request reference with the maintainer in Discord and use **Refresh** in the Wizard to check for approval.
 
 On the operator host, use:
 
@@ -107,15 +103,9 @@ The server holds each version in process memory for one hour. Use a single proce
 
 The publisher checks the invitation, job ID and content hash before adding a single inert JSON file under `helper/features/`. It accepts no source or path from the submission request. A merged feature appears in the examples after the next wizard build. Review and release are independent.
 
-## Quick tweaks
+## Local editor settings
 
-Open a painting and choose **Contour Wizard** in the bottom right. Try “Give me jump buttons every 50 m and show elevation”. Use the new buttons or click the chart to navigate, then type “Make that 75 m”. The chart shows the whole survey from the same origin as the route slider. The height and grade readout follows the slider, including approach and runoff. The profile uses 301 samples and grade uses up to 10 m on each side.
-
-**Try it** matches common phrases locally. It can change jump spacing (1–1000 whole metres), the elevation profile, toolbar size, selection contrast, asset names, thumbnails and Plan wheel zoom. Check the list after each request because the parser may understand only part of a sentence. Try an example if the wording is ambiguous. Quick tweaks cannot run arbitrary programs, change scenery, save a draft or start a build.
-
-- **See original** compares with the last kept layout. **Undo** steps back through this preview. **Discard** cancels it. These actions leave your map position and painting history alone.
-- **Keep for me** stores only these settings in local browser storage for this Contour profile. Restore defaults to remove the customization. Closing the helper minimizes it. Unkept changes disappear when the app restarts.
-- **Copy layout** copies a short line of settings. Paste that line in another helper and choose **Try it** to preview the complete layout. No credentials, painting, route or request text are included.
+Ask “Give me jump buttons every 50 m and show elevation”. Use the buttons or click the chart to navigate, then type “Make that 75 m”. The profile uses 301 samples and grade uses up to 10 m on each side. “Copy layout” copies display and navigation settings without the road, toolbar order or button labels. Paste the line in another conversation to preview those settings.
 
 ## Optional pilot host
 

@@ -1,22 +1,152 @@
-import {defaults,describe,localChange,shareLayout,validate,zoomFactor} from './helper_model.js';
-import {routeStrip} from './helper_strip.js';
-import {presets} from './helper_presets.js';
 import {workflowTools,workflowRequest,workflowQuestion} from './wizard_workflow.js';
-import {roadEditRequest} from './wizard_chat.js';
-import {editorLab} from './editor_lab.js';
-import {library as personalLibrary} from './wizard_library.js';
+import {conversation,roadEditRequest} from './wizard_chat.js';
+import {editorLayout} from './wizard_layout.js';
 import {wizard} from './wizard.js';
 import {wizardWelcome} from './wizard_welcome.js';
-import {allowancePanel} from './wizard_allowance.js';
-import {reviewCheck} from './wizard_guidance.js';
 import {guidance} from './wizard_brief.js';
 
-const storage='contour.helper.v1';
-const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const $=id=>document.getElementById(id);
+const greeting='What would make this stage easier to work on? Try “Find the sharpest bends” or “Add a halfway button”.';
+
+export function exampleFor(text){
+ const named=['Hillside Groves','Roadside Rows','Nearby Cleanup','Corner Scout','Slope Changes'];
+ const title=named.find(name=>text.replace(/^(?:open|try|show|use) /,'')===name.toLowerCase());
+ if(title)return title;
+ if(/\b(why|how|what|where|never|not|don.t|except|unless|only|left|right|alternate|avoid|ignore|but|between|first|last|limit|filter|with|after|before|random|skip|custom|at least|maximum)\b/.test(text))return;
+ if(/\b(?:place|paint|line|add|put|plant|preview|space)\b/.test(text)&&/\b(trees?|assets?|scenery|shrubs?|bushes|rocks?|roadside|selected|both sides)\b/.test(text)&&/\b(rows?|both sides|every \d+ ?m(?:eters?|etres?)?)\b/.test(text)&&
+    !/\b(one side|around|inside|outside|corners?|bends?|offset|from|for \d+|rocks? and|trees? and)\b/.test(text))return 'Roadside Rows';
+ if(/\b(?:scatter|plant|preview|add)\b.*\b(?:groves?|clusters?|clumps?)\b/.test(text))return 'Hillside Groves';
+ if(/\b(?:remove|clean up|clear)\b.*\b(?:nearby|around here|near me)\b/.test(text))return 'Nearby Cleanup';
+ if(/\d/.test(text))return;
+ if(/\b(?:find|show|locate|mark|jump to)\b.*\b(?:sharp|sharpest|tight|tightest) (?:corners?|bends?|turns?|curves?)\b/.test(text))return 'Corner Scout';
+ if(/\b(?:find|show|locate|mark|jump to)\b.*\b(?:(?:slope|grade) changes|changes in (?:slope|grade))\b/.test(text))return 'Slope Changes';
+}
+
+function quota(info){
+ if(info.suspended)return 'Access is suspended. Contact the Contour team.';
+ if(info.request?.status==='pending')return 'The team has your request. Your reference is '+info.request.reference+'.';
+ return info.remaining+' of '+info.limit+' attempts left.'+(info.canRequest?' Say “request more attempts” to ask the team.':'');
+}
+
+// Only the online conversation goes back to the host. Local results, file
+// contents, map labels and the user's saved tool list never enter the transcript.
+export function assistantSession(editor,layout,workflow,chat,status,getTools){
+ let pending,subject='layout',topic,online=[],intake,lastTool;
+ const confirm=(message,accept)=>{pending=accept;return message};
+ async function answer(text){
+  const s=text.trim().toLowerCase().replace(/[.!?]+$/,'');
+  const tools=await getTools();
+  if(tools?.current!==lastTool){subject=tools?.current?'tool':'layout';lastTool=tools?.current}
+  if(/^(?:start over|new chat|clear chat)$/.test(s)){
+   pending=intake=topic=null;online=[];chat.clear();return greeting;
+  }
+  if(pending){
+   const accept=pending;pending=null;
+   if(/^(yes|yes please|ok|okay|sure|go ahead|do it|build it|make it|try it|send it|yes,? do it)$/.test(s))return accept();
+   if(/^(no|no thanks|cancel|never mind|nevermind)$/.test(s))return 'Okay, I left things as they were.';
+  }
+  if(intake){
+   if(s==='cancel'){intake=null;return 'Request cancelled.'}
+   if(!intake.nickname){
+    if(text.length>40)return 'Use up to 40 characters for your name or nickname.';
+    intake.nickname=text;return 'What have you made, and what do you want to try next?';
+   }
+   if(text.length>480)return 'Please shorten that to 480 characters.';
+   const fields={...intake,note:text};intake=null;
+   return confirm('Send your nickname and this note to the Contour team for review?',async()=>quota(await editor.request('requestAllowance',fields)));
+  }
+  if(/^(?:quota|allowance|(?:how many|check|request|ask for|more|i need).*(?:attempts|builds))/.test(s)){
+   const info=await editor.request('quota',{});
+   if(info.canRequest&&/request|ask for|more/.test(s)){intake={};return 'What nickname should the team see? Say “cancel” to stop.'}
+   return quota(info);
+  }
+  if(/^(help|what can you do|what can i do|how does this work)$/.test(s))return 'I can change controls in this editor, mark places on your road and preview scenery using your selected asset. Try “show elevation”, “place a row on both sides every 15 m” or ask for a new tool. Say “keep it” to save a tool or layout here. You always decide whether to apply a painting edit and save the draft.';
+  if(/^(copy|share) (my |the )?layout$/.test(s)){
+   await navigator.clipboard.writeText(layout.share());return 'I copied the display and navigation settings. Paste them into another Contour chat.';
+  }
+  if(tools){
+   if(/^(apply|apply it|apply changes|apply the changes|apply preview)$/.test(s))return tools.apply();
+   if(/^(preview|preview it|preview again|show preview)$/.test(s))return tools.preview();
+   if(tools.pending&&/^(discard|discard preview|cancel)$/.test(s))return tools.discard();
+   const managed=await tools.manage(s,confirm);
+   if(managed!==undefined){subject='tool';return managed}
+   const adjustment=subject==='tool'&&await tools.adjust(s);
+   if(adjustment){subject='tool';return adjustment}
+   const title=exampleFor(s);
+   if(title){subject='tool';return tools.openExample(title,s)}
+  }
+  if(/^(?:please )?(?:keep|save|remember)(?: it| that| this| this tool| this layout| my layout| the tool| the layout| these settings| my settings| for me)?$/.test(s)){
+   if(s==='save')return 'To save your painting, use Save in Contour. Say “keep it” to remember a tool or layout.';
+   if(s.includes('layout'))return layout.keep();
+   if(subject==='workflow'){workflow.keep();return 'I saved your workflow bar on this device.'}
+   if(subject==='tool'||s.includes('tool'))return tools?.keep()||'Open a tool first.';
+   return layout.keep();
+  }
+  if(/^(undo|undo that|undo change|discard|discard preview|cancel|redo)$/.test(s)){
+   if(subject==='workflow')return workflow.reply(s,topic)||'There’s no workflow change to undo.';
+   const target=subject==='tool'?tools:layout;
+   if(/^undo/.test(s))return target.undo();
+   if(s==='redo')return target.redo?.()||'There’s no layout change to redo.';
+   return target.discard();
+  }
+  if(/^(?:show|add|create|give me|make|try) (?:a |the |my )?workflow bar$/.test(s)){
+   subject='workflow';workflow.preview();return 'I added a workflow bar. Try “move Save before Paint” or “move it to the bottom”.';
+  }
+  if(topic||subject==='workflow'||/workflow bar/.test(s)){
+   const response=workflow.reply(s,topic||{target:'newTrack',flow:true});
+   if(response){subject='workflow';return response}
+  }
+  topic=workflowRequest(text);
+  if(topic&&/where|how do|show me|locate|find/.test(s)&&!(topic.target==='editRoad'&&$('editRoad').hidden)){
+   workflow.show(topic);return 'I highlighted the control in Contour.';
+  }
+  if(roadEditRequest(text)&&!/^add (?:an? )?elevation (?:profile|chart)/i.test(text)){chat.road();return}
+  const change=layout.tryText(text.replace(/[.!?]+$/,''));
+  if(change){subject='layout';return change}
+  if(topic)return workflowQuestion(topic,!$('editRoad').hidden)+' Say “show me” or “redesign it”.';
+  if(/^(yes|ok|okay|no|do it|go ahead)$/.test(s))return tools?.pending?'Say “apply” to make the previewed change or “discard” to clear it.':'What would you like to do?';
+  status('Thinking…');
+  const config=await editor.request('status',{}).catch(()=>({}));
+  if(config.coding&&config.personalTools===1&&!config.chat&&tools&&text.length<=480){
+   const target=tools.current;
+   return confirm('Online chat is unavailable. Send this request'+(target?' and the open tool':'')+' for one build attempt?',()=>{
+    if(target!==tools.current)return 'The open tool changed. Ask again.';
+    status('Building and checking your tool…');return tools.build(text,target);
+   });
+  }
+  if(!config.chat)return 'I can’t reach online chat right now. You can still ask for local changes like “larger thumbnails” or “find sharp bends”.';
+  const current=tools?.current;
+  const context='Contour workspace v1\n'+[current&&'Current tool: '+current.feature.title,...online].filter(Boolean).join('\n').slice(-31970);
+  const result=await editor.request('plan',{text,context});
+  if(result.guide)return tools?tools.guide(result.guide):guidance[result.guide]?.[1];
+  const {reply,proposal}=result;
+  if(typeof reply!=='string'||typeof proposal!=='string'||proposal.length>480)throw Error('Please try describing your idea again.');
+  online.push('You: '+text,'Wizard: '+reply+(proposal?'\nProposed tool: '+proposal:''));
+  online=online.slice(-20);
+  // Hosts may suggest a local preview in the same limited vocabulary as
+  // typed requests. Never feed model text back into the command dispatcher.
+  if(!proposal&&typeof result.preview==='string'&&result.preview.length<=120){
+   const preview=result.preview.trim();
+   const local=layout.tryText(preview);
+   if(local){subject='layout';return local}
+   const title=exampleFor(preview.toLowerCase());
+   if(tools&&title){subject='tool';return tools.openExample(title,preview)}
+  }
+  if(!proposal)return reply;
+  if(!tools||!config.coding||config.personalTools!==1)return reply+'\nBuilding new tools isn’t available right now.';
+  const request=proposal.trim();
+  if(!request)return reply;
+  return confirm(reply+'\n\n'+(reply.includes(request)?'':request+'\n\n')+'Build this '+(current?'as a revision of '+current.feature.title:'for your toolbar')+'? This uses one attempt.'+(current?' The host and OpenAI will receive the current tool too.':''),async()=>{
+   if(current!==tools.current)return 'The open tool changed. Ask again with the tool you want to edit open.';
+   status('Building and checking your tool…');subject='tool';
+   return tools.build(request,current);
+  });
+ }
+ return answer;
+}
 
 export function helper(editor){
- const $=id=>document.getElementById(id);
- const strip=routeStrip(editor);
+ const layout=editorLayout(editor);
  const open=document.createElement('button');
  open.id='contourWizard';open.textContent='✦  Contour Wizard';
  open.setAttribute('aria-controls','helper');open.setAttribute('aria-expanded','false');
@@ -24,283 +154,60 @@ export function helper(editor){
  const welcome=wizardWelcome(open,()=>toggle(true));
  const root=document.createElement('aside');
  root.hidden=true;root.id='helper';root.setAttribute('aria-label','Contour Wizard');
- root.innerHTML=`
-  <div class="helper-head">
-   <strong>✦ Contour Wizard</strong>
-   <span id="labHistory" hidden>
-    <button id="labUndo" title="Undo change" aria-label="Undo change">↶</button>
-    <button id="labRedo" title="Redo change" aria-label="Redo change">↷</button>
-   </span>
-   <details id="wizardMenu">
-    <summary aria-label="More options" title="More options">•••</summary>
-    <div id="wizardOptions">
-     <button id="labMode">Back to chat</button>
-     <button id="labSample">Try the Halfway example</button>
-     <button id="labOriginal">Compare with original</button>
-     <button id="labReset">Start over</button>
-     <button id="featureMode" hidden>Personal tools &amp; analysis</button>
-     <button id="layoutMode">Quick tweaks</button>
-     <button id="wizardInfo">How this works</button>
-    </div>
-   </details>
-   <button id="helperClose" aria-label="Close Wizard" title="Close Wizard">×</button>
-  </div>
-  <section id="wizardAllowance" hidden aria-label="Wizard usage allowance"></section>
-  <div id="featurePage" hidden></div>
-  <div id="labPage" hidden></div>
-  <div id="layoutPage">
-  <form id="helperForm">
-   <label for="helperPrompt">What would you change?</label>
-   <textarea id="helperPrompt" rows="2" maxlength="240" placeholder="Give me buttons to jump 50 m at a time" required></textarea>
-   <div class="helper-row"><button id="helperTry" class="primary">Try it</button>
-    <button type="button" id="helperAI" hidden>Ask AI</button></div>
-   <p id="helperPrivacy">Local preview · No changes to your track.</p>
-  </form>
-  <div id="helperNote" role="status"></div>
-  <div id="helperPreview" hidden>
-   <div class="helper-row"><small id="helperMode"></small><button id="helperCompare">See original</button></div>
-   <ul id="helperList"></ul>
-   <div class="helper-row"><button class="primary" id="helperKeep">Keep for me</button>
-    <button id="helperUndo">Undo</button><button id="helperDiscard">Discard</button></div>
-   <div class="helper-row share-row"><button id="helperCopy">Copy layout</button>
-    <button id="helperPropose" hidden>Send for review</button></div>
-   <input hidden id="helperCode" readonly aria-label="Shareable layout code">
-  </div>
-  <div id="helperConfirm" hidden>
-   <strong>Share this layout publicly?</strong>
-   <p>The team will review these options on public GitHub. Your description, track and painting stay private.</p>
-   <div class="wizardCheck" id="helperCheck"></div>
-   <div class="helper-row"><button id="helperSubmit" class="primary">Send for review</button>
-   <button id="helperCancel">Cancel</button></div>
-  </div>
-  <details id="helperExamples" open><summary>Try an idea</summary>
-   <div id="helperIdeas"></div>
-  </details>
-  <button id="helperReset" hidden>Restore Contour defaults</button>
-  </div>
- `;
- document.body.append(root);
- const workflow=workflowTools(root);
- const review=reviewCheck($('helperCheck'),$('helperSubmit'));
- const quota=allowancePanel($('wizardAllowance'),editor.request);
- async function trackedRequest(action,fields){
-  try{return await editor.request(action,fields)}
-  finally{if(action==='create'||action==='createTool'||action==='idea'||action==='experiment')quota.refresh()}
- }
- const prompt=$('helperPrompt'),note=message=>{$('helperNote').textContent=message};
- let saved=defaults,compare=false,busy=false,config={},revision=0;
- try{saved=validate(JSON.parse(localStorage.getItem(storage)))}catch{}
- let preview=saved;
- const history=[];
- function render(){
-  const current=compare?saved:preview,changed=!same(preview,saved);
-  for(const [key,value] of Object.entries(current))document.body.dataset['helper'+key]=value;
-  strip.apply(current);
-  const items=describe(preview);
-  $('helperPreview').hidden=!changed&&!items.length;
-  $('helperList').replaceChildren(...(items.length?items:['Contour defaults']).map(text=>{
-   const li=document.createElement('li');li.textContent=text;return li;
-  }));
-  $('helperMode').textContent=compare?'ORIGINAL':changed?'LIVE PREVIEW':'MY LAYOUT';
-  $('helperCompare').hidden=!changed;
-  $('helperCompare').textContent=compare?'See preview':'See original';
-  $('helperKeep').hidden=$('helperDiscard').hidden=$('helperUndo').hidden=!changed;
-  $('helperKeep').disabled=compare;
-  $('helperUndo').disabled=!history.length;
-  $('helperPropose').hidden=!config.submit||!items.length||compare||presets.some(item=>same(validate(item),preview));
-  $('helperCopy').hidden=!items.length||compare;
-  $('helperCode').hidden=true;
-  $('helperPropose').disabled=$('helperAI').disabled=busy;
-  $('helperSubmit').disabled=busy||!review.evidence();
-  $('helperAI').hidden=!config.ai;
-  $('helperReset').hidden=same(saved,defaults)||changed;
-  $('helperPrivacy').textContent=config.ai?'Try it works locally. Ask AI sends your text and layout to the host and OpenAI.':'Local preview · No changes to your track.';
-  open.title=changed?'Review your Contour Wizard preview':'Type an idea for Contour';
-  prompt.placeholder=changed?(preview.step?'Refine it, e.g. “Make that 100 m”':'What else would you like to try?'):'Give me buttons to jump 50 m at a time';
- }
- function change(next,message=''){
-  compare=false;revision++;$('helperConfirm').hidden=true;
-  preview=next;render();note(message);
- }
- function apply(patch,partial=false){
-  const next=validate({...preview,...validate(patch,true)});
-  if(same(next,preview))return change(next,'Already in this layout.');
-  history.push(preview);if(history.length>20)history.shift();
-  if(same(next,saved))history.length=0;
-  $('helperExamples').open=false;
-  if(!partial)prompt.value='';
-  change(next,partial?'I could only match part of that. Check the preview below.':'');
- }
- function local(text){
-  const request=workflowRequest(text);
-  if(request){
-   note(workflowQuestion(request,!$('editRoad').hidden));
-   workflow.offer($('helperNote'),request);
-   return;
-  }
-  if(roadEditRequest(text)){
-   if(editor.read().survey?.stage?.source?.kind==='contour-sketch/1'&&editor.editRoad){
-    note('Reopen the original turns and elevation. Scenery stays on the original.');
-    const button=document.createElement('button');
-    button.type='button';button.textContent='Edit road';button.onclick=editor.editRoad;
-    $('helperNote').append(button);
-   }else note('For a new route, choose New Track → Open Free Draw or import the survey again.');
-   return;
-  }
-  try{
-   const {patch,partial}=localChange(text,preview);
-   if(!Object.keys(patch).length){
-    $('helperExamples').open=true;
-    return note('I can change navigation, zoom, tools and the library. Pick an idea below to start.');
-   }
-   apply(patch,partial);
-  }catch(error){note(error.message)}
- }
- function suggestion(name,fn){
-  const b=document.createElement('button');b.textContent=name;b.onclick=fn;$('helperIdeas').append(b);
- }
- for(const [name,patch] of [
-  ['Jump 50 m at a time',{step:50}],['Show elevation & slope',{profile:true}],
-  ['Larger thumbnails',{assets:'large'}],['Fit more assets',{assets:'compact'}],
-  ['Finer zoom',{zoom:'slow'}],['Bolder tools',{tools:'large',contrast:'strong'}]
- ])suggestion(name,()=>apply(patch));
- suggestion('Customize workflow bar',workflow.preview);
- for(const preset of presets)suggestion(describe(preset).join(' · '),()=>apply(preset));
- let studio,engine;
- const lab=editorLab($('labPage'),trackedRequest,refreshConnection,editor,workflow);
- const menu=$('wizardMenu');
- menu.addEventListener('click',e=>{if(e.target.closest('button'))menu.open=false});
- root.addEventListener('focusin',e=>{if(!menu.contains(e.target))menu.open=false});
- $('wizardInfo').onclick=()=>{openLab();lab.info()};
- function openLab(text){
-  mode(false,true);
-  lab.focus(text);
- }
- function mode(feature,personal=false){
-  if(!personal)lab.leave();
-  $('labMode').hidden=personal;
-  $('layoutMode').hidden=!feature&&!personal;
-  $('featureMode').hidden=!studio||feature;
-  $('labPage').hidden=!personal;
-  root.classList.toggle('personal',personal);
-  $('featureMode').setAttribute('aria-pressed',String(feature));
-  $('layoutMode').setAttribute('aria-pressed',String(!feature&&!personal));
-  $('layoutPage').hidden=feature||personal;$('featurePage').hidden=!feature;
-  studio?.show(feature&&!root.hidden);
-  if(!root.hidden&&!personal)(feature?$('featurePrompt'):prompt).focus();
- }
- $('labMode').onclick=()=>openLab();
- $('featureMode').onclick=()=>mode(true);
- $('layoutMode').onclick=()=>mode(false);
- let statusRequest=0;
- async function refreshConnection(){
-  const seq=++statusRequest;
-  function set(next){
-   config=next;render();studio?.connect(config);quota.connect(config);lab.connect(config);
-  }
-  set({checking:true});
-  let next={};
-  try{next=await editor.request('status',{})}catch{}
-  if(seq===statusRequest)set(next);
- }
+ root.innerHTML=`<div class="helper-head"><strong>✦ Contour Wizard</strong>
+ <button id="helperClose" aria-label="Close chat">×</button></div>
+ <div id="helperChat" role="log" aria-label="Conversation"></div>
+ <div id="helperNote" role="status"></div>
+ <form id="helperForm">
+ <textarea id="helperPrompt" aria-label="Message Contour Wizard" rows="1" maxlength="3000" required placeholder="Ask for a change…"></textarea>
+ <button id="helperSend" aria-label="Send message" type="submit" disabled>↑</button>
+ </form><small>Online requests go to the host and OpenAI. Your road stays here.</small>`;
+ document.querySelector('main').append(root);
+ const workflow=workflowTools(root),chat=conversation($('helperChat'),editor);
+ const prompt=$('helperPrompt'),send=$('helperSend');
+ const status=text=>$('helperNote').textContent=text;
+ let tools,busy=false;
+ const loaded=import('./feature_engine.js').then(({default:bundle})=>{
+  tools=wizard(editor,bundle);return tools;
+ }).catch(()=>null);
+ const answer=assistantSession(editor,layout,workflow,chat,status,()=>loaded);
+ chat.say(greeting);
  function toggle(show){
-  if(show){
-   welcome.hide();
-   refreshConnection();
-   engine??=import('./feature_engine.js').then(({default:bundle})=>{
-    studio=wizard($('featurePage'),{...editor,workflow,openLab,request:trackedRequest,refreshConnection,openTweaks(text){
-     mode(false);
-     if(text.length<=240){prompt.value=text;local(text)}
-    }},bundle);studio.connect(config);
-    $('labTools').onclick=()=>mode(true);
-    $('labTools').hidden=$('featureMode').hidden=false;
-   }).catch(()=>{}); // Standard builds can run the layout helper alone.
-  }
-  menu.open=false;
-  if(!show)lab.leave();
-  root.hidden=!show;
-  if(show)openLab();
-  open.setAttribute('aria-expanded',String(show));
-  studio?.show(show&&!$('featurePage').hidden);
-  if(!show){workflow.stop();$('helperConfirm').hidden=true;if(compare){compare=false;render()}}
-  (show?!$('labPage').hidden?$('labPrompt'):$('featurePage').hidden?prompt:$('featurePrompt'):open).focus();
+  if(show)welcome.hide();else workflow.stop();
+  root.hidden=!show;open.setAttribute('aria-expanded',String(show));
+  (show?prompt:open).focus({preventScroll:true});
  }
- // Opening a tool never applies it. Avoid interrupting text input, modal
- // workflows or an active conversation. Resolve against the current profile.
- document.addEventListener('keydown',async e=>{
-  if(!root.hidden||!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||e.isComposing||
-     !/^Digit[1-9]$/.test(e.code)||e.target?.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName)||
-     document.querySelector('dialog[open]')||!editor.read().survey)return;
-  const digit=e.code.slice(-1);
-  try{
-   if(!personalLibrary(localStorage).shortcut(digit))return;
-   e.preventDefault();toggle(true);await engine;
-   if(!root.hidden&&studio?.shortcut(digit))mode(true);
-  }catch{note('Open My tools to check this shortcut.')}
- });
  open.onclick=()=>root.classList.contains('pointing')?workflow.stop():toggle(root.hidden);
  $('helperClose').onclick=()=>toggle(false);
+ document.addEventListener('keydown',e=>{
+  if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||e.isComposing||
+     !/^Digit[1-9]$/.test(e.code)||e.target?.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName)||
+     document.querySelector('dialog[open]')||!editor.read().survey||busy)return;
+  if(tools?.shortcut(e.code.slice(-1)))e.preventDefault();
+ });
+ prompt.oninput=()=>{
+  prompt.style.height='auto';prompt.style.height=Math.min(132,prompt.scrollHeight)+'px';
+  send.disabled=busy||!prompt.value.trim();
+ };
  root.onkeydown=e=>{
   e.stopPropagation();
-  if(e.key==='Escape'){
-   e.preventDefault();
-   if(menu.open)menu.open=false;
-   else if(!$('labReview').hidden)$('labCancel').click();
-   else if(root.classList.contains('previewing'))lab.leave();
-   else toggle(false);
-  }
+  if(e.key==='Escape'){e.preventDefault();toggle(false)}
   if(e.key==='Enter'&&e.target===prompt&&!e.shiftKey&&!e.isComposing){
    e.preventDefault();$('helperForm').requestSubmit();
   }
  };
- $('helperForm').onsubmit=e=>{e.preventDefault();local(prompt.value.trim())};
- $('helperUndo').onclick=()=>{if(history.length)change(history.pop())};
- $('helperDiscard').onclick=()=>{history.length=0;change(saved,'Preview discarded.');$('helperExamples').open=true};
- $('helperCompare').onclick=()=>{revision++;compare=!compare;$('helperConfirm').hidden=true;render()};
- function keep(next){
-  try{localStorage.setItem(storage,JSON.stringify(next))}
-  catch{return note('Preferences are unavailable. This preview lasts until you close Contour.')}
-  saved=next;history.length=0;change(next,'Saved on this device. Your track is unchanged.');
- }
- $('helperKeep').onclick=()=>keep(preview);
- $('helperReset').onclick=()=>keep(defaults);
- $('helperCopy').onclick=async()=>{
-  const code=shareLayout(preview),start=revision;
-  try{
-   await navigator.clipboard.writeText(code);
-   if(start===revision)note('Layout copied. A friend can paste it into Contour Wizard and choose Try it.');
-  }catch{
-   if(start!==revision||compare)return;
-   const field=$('helperCode');
-   field.value=code;field.hidden=false;field.select();
-   note('Press Ctrl+C. Paste the layout into Contour Wizard to try it.');
+ $('helperForm').onsubmit=async e=>{
+  e.preventDefault();
+  const text=prompt.value.trim();
+  if(busy||!text)return;
+  busy=true;prompt.value='';prompt.oninput();prompt.focus();
+  if(/contour-tool\/|["']source["']\s*:/.test(text)){
+   chat.say('Say “import a tool” and choose the shared file.');busy=false;prompt.oninput();return;
   }
+  chat.ask(text);
+  try{const reply=await answer(text);if(reply)chat.say(reply)}
+  catch(error){chat.say(error.message||'I couldn’t complete this change. Please try again.')}
+  finally{busy=false;status('');prompt.oninput()}
  };
- $('helperPropose').onclick=()=>{review.reset();$('helperConfirm').hidden=false;$('helperConfirm').scrollIntoView({block:'nearest'})};
- $('helperCancel').onclick=()=>{$('helperConfirm').hidden=true};
- async function online(task){
-  if(busy)return;
-  busy=true;render();
-  try{await task()}catch(error){note(error.message)}
-  finally{busy=false;render()}
- }
- $('helperAI').onclick=()=>online(async()=>{
-  const text=prompt.value.trim(),start=revision;
-  if(!text)return note('Describe the change first.');
-  note('Trying your idea…');
-  const {patch,guide}=await trackedRequest('idea',{text,settings:preview});
-  if(start!==revision||text!==prompt.value.trim())return note('Your idea changed. Try again.');
-  if(guide&&Object.hasOwn(guidance,guide))return note(guidance[guide][1]+' No attempt used.');
-  apply(patch);
- });
- $('helperSubmit').onclick=()=>online(async()=>{
-  if(compare||$('helperConfirm').hidden||!review.evidence())return;
-  $('helperConfirm').hidden=true;
-  note('Sending proposal…');
-  const {number}=await editor.request('submit',{settings:preview,...review.evidence()});
-  note(number?'Sent for review. Reference #'+number+'.':'Rehearsal complete. Nothing was published.');
- });
- render();
- return {welcome:welcome.show,refresh(){strip.refresh();studio?.refresh()},draw(view){studio?.draw(view)},
-  zoom:delta=>zoomFactor(delta,(compare?saved:preview).zoom)};
+ return {welcome:welcome.show,refresh(){layout.refresh();tools?.refresh()},draw(view){tools?.draw(view)},zoom:layout.zoom};
 }

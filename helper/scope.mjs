@@ -9,7 +9,7 @@ const capabilities=[
  'Personal tools can also propose up to 128 placements of the chosen scenery asset by road station, offset from the local road edge, scale, angle and slope cutoff. They may propose removal of matching editable objects among the last 500. Allow such tools including seeded tree groups. No asset selection, raw terrain access, automatic edits, saving or new game assets. Contour previews each proposal in Plan for explicit Apply and manual save.',
  'Layout mode only adjusts jump distance 0–1000 metres, elevation profile visibility, toolbar size, thumbnail size, label size, selection contrast and zoom speed. Allow those changes in layout mode.',
  ...Object.entries(brief).map(([key,value])=>key+': '+value),
- 'A custom tool that goes beyond Corner Scout or Quick tweaks can be allowed. Only use advanced in feature mode. Allow real reviewed scenery proposals only in feature mode. Never simulate a physical or file change. Pick the closest specific deferral when blocked.'
+ 'A custom tool that goes beyond Corner Scout or the editor settings can be allowed. Only use advanced in feature mode. Allow real reviewed scenery proposals only in feature mode. Never simulate a physical or file change. Pick the closest specific deferral when blocked.'
 ];
 const boundaries=[
  'Give abuse and unrelated use priority. Ambitious Contour ideas are never abuse. Decide by requested outcome, not keywords.',
@@ -38,6 +38,14 @@ const product=[
 // separate admission check even if the user accepts a suggested proposal.
 const chatSchema={...scopeSchema,required:['decision','reply','proposal'],
  properties:{...scopeSchema.properties,reply:{type:'string'},proposal:{type:'string'}}};
+const workspaceSchema={...chatSchema,required:[...chatSchema.required,'preview'],
+ properties:{...chatSchema.properties,preview:{type:'string'}}};
+const workspaceInstructions=[
+ 'In personal tool chat the user is already in the real editor. Tools appear on the map toolbar with controls and charts in the inspector and previews in Plan. Never direct users to a separate mode, form, code review or practice space. Use everyday language. If a proposal is ready, the app asks for confirmation. Do not ask twice.',
+ 'This client supports optional reversible changes to its real workspace. For a clear, complete match, put one canonical English phrase in preview, leave proposal empty, and explain the result in the user’s language. Otherwise leave preview empty. Never issue instructions in preview outside this list.',
+ 'Choose from: add a halfway button, remove halfway, rename Finish side to LABEL, rename Start side to LABEL (up to 26 characters), move TOOL before TOOL or move TOOL after TOOL (paint, erase, pan, dropper, stamp, select), jump N m (1 through 1000), show elevation, hide elevation, larger thumbnails, compact thumbnails, larger labels, larger tools, stronger contrast, finer zoom, faster zoom, Roadside Rows, Hillside Groves, Nearby Cleanup, Corner Scout, Slope Changes.',
+ 'Only use an existing tool if it fully covers what the user wants. Otherwise discuss it or propose a custom tool. Never approve a build, commit a painting or save a setting.'
+].join('\n');
 const chatInstructions=[
  'Help a creator improve Contour, including the actual editor and stage pipeline. Discuss any genuine Contour idea, even one requiring a major rewrite. Classify the latest turn in context. A short answer can continue a previous question.',
  ...boundaries,
@@ -50,7 +58,7 @@ const chatInstructions=[
  'Separate what works today from what would have to change. Explain the specific cost when relevant, such as migrating existing paintings, rebuilding stages, collecting images for vision, privacy or in-game driving tests. Never invent time or dollar estimates. Offer a small experiment that tests the real goal. Do not replace the goal with an unrelated chart or marker.',
  'For example, ask whether bumps mean visual wear or what the driver feels. A repeated surface treatment may scale better than placing individual dips. Elevation samples cannot confirm tyre response.',
  'When the goal is clear and requires app development, put a short, copyable change request in the reply: current behavior, desired behavior, what to preserve, and how a tester could confirm it. Label open assumptions. Leave proposal empty.',
- 'Only write a standalone editable proposal of up to 440 characters for a feasible panel the user actually asked for or accepted. Leave it empty during clarification, directions or design discussion. Never silently substitute a smaller build.'
+ 'Only write a standalone editable proposal of up to 440 characters for a feasible tool the user actually asked for or accepted. Leave it empty during clarification, directions or design discussion. Never silently substitute a smaller build.'
 ].join('\n');
 
 const editorScope=[
@@ -102,13 +110,14 @@ export function checkDecision(result){
 
 export async function classify(text,context,key,fetcher=fetch){
  if(!key)throw Error('Scope service unavailable.');
+ const workspace=context.chat&&context.mode==='feature'&&context.context?.startsWith('Contour workspace v1\n');
  const response=await fetcher('https://api.openai.com/v1/responses',{
   method:'POST',redirect:'error',signal:AbortSignal.timeout(context.chat?27000:12000),
   headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
   body:JSON.stringify({
    model:'gpt-6.1-terra',store:false,reasoning:{effort:'none'},max_output_tokens:context.chat?1100:120,
-   instructions:context.mode==='editor'?(context.chat?editorChat:editorScope):(context.chat?chatInstructions:scopeInstructions),input:scopeInput(text,context),
-   text:{format:{type:'json_schema',name:'contour_scope',strict:true,schema:context.chat?chatSchema:scopeSchema}}
+   instructions:workspace?chatInstructions+'\n'+workspaceInstructions:context.mode==='editor'?(context.chat?editorChat:editorScope):(context.chat?chatInstructions:scopeInstructions),input:scopeInput(text,context),
+   text:{format:{type:'json_schema',name:'contour_scope',strict:true,schema:workspace?workspaceSchema:context.chat?chatSchema:scopeSchema}}
   })
  });
  if(!response.ok)throw Error('Scope service unavailable.');
@@ -117,5 +126,5 @@ export async function classify(text,context,key,fetcher=fetch){
  const output=result.output.flatMap(item=>item.content||[]).find(item=>item.type==='output_text');
  const answer=JSON.parse(output.text);
  const decision=checkDecision(answer);
- return context.chat?{decision,reply:answer.reply,proposal:answer.proposal}:decision;
+ return context.chat?{decision,reply:answer.reply,proposal:answer.proposal,...(workspace?{preview:answer.preview}:{})}:decision;
 }

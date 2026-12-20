@@ -19,7 +19,7 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 ![Contour welcome screen with New Track, Drafts, Browse assets and Free Draw Hairpin Test under Your tracks](docs/images/contour-welcome.png)
 
-**Updating to 0.3.9?** Save your draft, reopen Contour and click **Update available** next to the logo. In Plan, select a tree and choose **Contour Wizard → Personal tools on this painting → Roadside Rows**. Preview the placements and choose **Apply** or **Discard**. Save the draft manually. **Keep for me** saves the tool for other roads. [Personal tools](docs/getting-started.md#personal-tools) [Update instructions](docs/getting-started.md#update-contour)
+**Contour Wizard in this source build** opens one conversation. Select a tree in Plan and ask “Place trees every 15 m on both sides”. Check the preview on the open road. Apply or discard it in the inspector and save the draft manually. Say “keep it” to add the tool to your map toolbar for future stages. [Wizard guide](docs/getting-started.md#contour-wizard) · [Update instructions](docs/getting-started.md#update-contour)
 
 ## Try your first stage
 
