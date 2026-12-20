@@ -71,8 +71,8 @@ export function pilot(config,db,providers={publish,suggest}){
    const raw=Buffer.concat(chunks);
    const data=JSON.parse(raw.toString());
    const planning=data.action==='plan'||(experimental&&data.action==='design');
-   if(!planning&&size>4096)return reject(413,'Too large.');
-   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true}:{}),...(chat?{chat:true}:{}),...(experimental?{experimental:true,editorRequests:true}:{})});
+   if(!planning&&size>(data.action==='createTool'?65536:4096))return reject(413,'Too large.');
+   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true,personalTools:1}:{}),...(chat?{chat:true}:{}),...(experimental?{experimental:true,editorRequests:true}:{})});
    if(data.action==='quota'&&(ai||coding))return reply(200,allowance(db,member));
    if(data.action==='requestAllowance'&&(ai||coding)){
     try{return reply(200,requestAllowance(db,member,data.nickname,data.note))}
@@ -80,7 +80,7 @@ export function pilot(config,db,providers={publish,suggest}){
    }
    if(planning&&chat&&(typeof data.context!=='string'||data.context.length>32000))
     return reject(400,'Shorten the previous idea.');
-   if((chat&&planning)||(experimental&&data.action==='experiment')||(coding&&data.action==='create')||(ai&&data.action==='idea')){
+   if((chat&&planning)||(experimental&&data.action==='experiment')||(coding&&['create','createTool'].includes(data.action))||(ai&&data.action==='idea')){
     const max=planning?3000:data.action==='experiment'?1000:data.action==='idea'?240:480;
     if(typeof data.text!=='string'||!data.text.trim()||data.text.length>max)return reject(400,'Describe a change in at most '+max+' characters.');
     if(!address)return reject(400,'The Wizard could not identify the network. Contact the Contour team.');
@@ -101,7 +101,7 @@ export function pilot(config,db,providers={publish,suggest}){
     if(data.tested!==true||typeof data.benefit!=='string'||!Object.hasOwn(benefits,data.benefit))
      return reject(422,'Try this version first and choose what it improved.');
    }
-   if(coding&&['create','result','review'].includes(data.action))return await features(member,data,reply,reject,submit);
+   if(coding&&['create','createTool','result','review'].includes(data.action))return await features(member,data,reply,reject,submit);
    if(data.action==='idea'&&ai){
     const settings=validate(data.settings);
     const denied=await guard.screen(member,data.text,{mode:'layout'});

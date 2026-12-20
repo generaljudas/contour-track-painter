@@ -42,10 +42,15 @@ export function featureJobs(config,providers,reserve,guard){
    const j=jobs.get(id);
    return j?.member===member?j:null;
   };
-  if(data.action==='create'){
+  if(data.action==='create'||data.action==='createTool'){
+   const personal=data.action==='createTool';
    if(typeof data.text!=='string'||!data.text.trim()||data.text.length>480)return reject(400,'Use up to 480 characters.');
    if(data.parent&&typeof data.parent!=='string')return reject(400,'Invalid preview.');
    let prior=data.parent?mine(data.parent)?.feature:null;
+   if(personal&&data.previous!=null){
+    if(data.parent)return reject(400,'Choose one previous version.');
+    try{prior=checkFeature(data.previous)}catch{return reject(400,'Invalid previous version.')}
+   }
    if(data.parent?.startsWith('example-')){
     examples??=new Map(gallery().map(feature=>['example-'+digest(feature),feature]));
     prior=examples.get(data.parent);
@@ -59,7 +64,7 @@ export function featureJobs(config,providers,reserve,guard){
    jobs.set(id,job);
    reply(200,{id});
    try{
-    const feature=checkFeature(await run(data.text,prior,config.OPENAI_API_KEY));
+    const feature=checkFeature(await run(data.text,prior,config.OPENAI_API_KEY,fetch,personal));
     await verifyFeature(feature);
     guard.progress(member,feature.title);
     job.feature=feature;job.digest=digest(feature);

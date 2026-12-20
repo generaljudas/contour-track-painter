@@ -16,6 +16,15 @@ const road=Array.from({length:240},(_,i)=>({
  m:i*10,x:i*10,y:0,z:80,grade:0,width:6,turn:10*Math.sin(i/9)
 }));
 const input={road,length:2390,objects:[],painted:0,event:null,station:0,state:{}};
+const click={id:'preview',value:null};
+for(const name of ['Roadside Rows','Hillside Groves','Nearby Cleanup']){
+ const tool=list.find(x=>x.title===name);
+ const data={...input,objects:[{x:0,y:0,selectedAsset:true},{x:1,y:0,selectedAsset:false}]};
+ assert.equal((await execute(tool,data)).edit,undefined);
+ const result=await execute(tool,{...data,event:click});
+ if(name==='Nearby Cleanup')assert.deepEqual(result.edit,{version:1,kind:'remove',items:[0]});
+ else assert.ok(result.edit.kind==='place'&&result.edit.items.length>0);
+}
 const initial=await execute(scout,input);
 const slopes=list.find(x=>x.title==='Slope Changes');
 assert.equal((await execute(slopes,input)).marks.length,0);
@@ -66,12 +75,13 @@ const fakeGithub=async(url,req)=>{
 const tokens=[0,1].map(()=>randomBytes(32).toString('hex'));
 const db=new DatabaseSync(':memory:');
 const server=pilot({
- HELPER_CODE:'enabled',HELPER_BUDGET_CENTS:'32',OPENAI_API_KEY:'fixture',
+ HELPER_CODE:'enabled',HELPER_BUDGET_CENTS:'48',OPENAI_API_KEY:'fixture',
  HELPER_PUBLISH:'drafts',HELPER_GITHUB_TOKEN:'fixture',
  HELPER_INVITES:tokens.map(s=>createHash('sha256').update(s).digest('hex')).join(',')
 },db,{
  classify:async()=> 'allow',
- generate:async(text,prior)=>{
+ generate:async(text,prior,key,fetcher,personal)=>{
+  if(text==='repair')assert.equal(personal,true);
   if(text==='counter'){assert.deepEqual(prior,scout);return feature}
   assert.deepEqual(prior,feature);return revise;
  },
@@ -83,17 +93,21 @@ try{
  const api=(data,index=0)=>fetch('http://127.0.0.1:'+server.address().port+'/api/helper',{
   method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+tokens[index]},body:JSON.stringify(data)
  });
- async function build(text,parent){
-  const {id}=await (await api({action:'create',text,parent})).json();
+ async function build(text,parent,index=0){
+  const payload=text==='repair'?{action:'createTool',text,previous:feature,parent:null}:{action:'create',text,parent};
+  const {id}=await (await api(payload,index)).json();
   assert.ok(id);
-  assert.equal((await api({action:'result',id},1)).status,410);
+  assert.equal((await api({action:'result',id},1-index)).status,410);
   for(let i=0;i<80;i++){
-   const result=await (await api({action:'result',id})).json();
+   const result=await (await api({action:'result',id},index)).json();
    if(!result.pending)return {...result,id};
    await wait(80);
   }
   throw Error('Test build timed out');
  }
+ assert.equal((await api({action:'createTool',text:'repair',previous:{},parent:null},1)).status,400);
+ const repaired=await build('repair',null,1);
+ assert.deepEqual(repaired.feature,revise);
  const first=await build('counter','example-'+digest(scout));
  assert.deepEqual(first.feature,feature);
  const second=await build('double',first.id);
