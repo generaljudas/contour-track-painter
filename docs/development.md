@@ -103,7 +103,7 @@ Add `--review` to the portable smoke command below to fit the sample centre poin
 | --- | --- |
 | `list`, `copies` | List known owned stages or recovery copies |
 | `register-workspace` | `--workspace <path>` to register verified existing receipts |
-| `plan` | `--stage <id>` to prepare a removal review and recovery copy |
+| `plan` | `--stage <id> --permanent` for Quick Drive removal without a backup. Omit `--permanent` for the original recoverable workflow. |
 | `apply`, `recover`, `restore`, `delete-copy` | `--id <plan-id> --approval <same-id>` to apply a removal, recover an interrupted operation, restore a completed removal, or delete its copy |
 | `discard` | `--id <plan-id>` to cancel a never-applied review |
 
@@ -113,7 +113,9 @@ Build a standalone service from a hash-verified Contour preview using Python 3.1
 py -3.12 -B ./build/PackageStageManager.py --base '<complete preview folder>' --output '<new folder under dist>'
 ```
 
-The builder copies the tested engine, runtimes and notices, overlays the service modules, and writes `SERVICE-MANIFEST.json`. The ZIP includes **Register with Quick Drive.cmd**. Maintainers may also add `--register-local` to verify the artifact and pin its location and manifest in `%LOCALAPPDATA%/CreatorRallyQuickDrive/providers/contour.json` for a source launcher. The Quick Drive ZIP can bundle the service directly. Run `app/test_stage_management.py` and `app/test_new_stage_install.py` with isolated user and workspace paths. Quick Drive's **Recovery copies** window shows recovery copies stored in the configured workspace's `stage-management/` directory. Restore checks that any later menu, installation or catalog changes are safe, so multiple removals may need to be restored in reverse order. The service refuses deletion while an operation is interrupted. Independent clean-PC and in-game removal validation remain pending.
+Stage Manager 1.0.0-preview.8 advertises `permanent_uninstall` and recognizes community background tables in Contour menus. For permanent plans, approval covers the removal mode. The service renames verified files in place while it replaces the menu and receipts. Before the commit, recovery rolls back interrupted changes. After the commit, recovery finishes deleting the renamed files. No stage backup remains. Older clients and standalone installers keep their original behavior.
+
+The builder copies the tested engine, runtimes and notices, overlays the service modules, and writes `SERVICE-MANIFEST.json`. The ZIP includes **Register with Quick Drive.cmd**. Maintainers may also add `--register-local` to verify the artifact and pin its location and manifest in `%LOCALAPPDATA%/CreatorRallyQuickDrive/providers/contour.json` for a source launcher. The Quick Drive ZIP can bundle the service directly. Run `app/test_stage_management.py` and `app/test_new_stage_install.py` with isolated user and workspace paths. Quick Drive's **Previous backups** window shows recovery copies stored in the configured workspace's `stage-management/` directory. Restore checks that any later menu, installation or catalog changes are safe, so multiple removals may need to be restored in reverse order. The service refuses deletion while an operation is interrupted. Independent clean-PC and in-game removal validation remain pending.
 
 `app/` contains the C# host, web UI and Python worker. `app/engine/` vendors the required Stage Lab source closure and pinned ACR Remixer source. [Source provenance](source-provenance.md) records the original checkpoint and subsequent dependency extraction.
 

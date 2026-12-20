@@ -246,7 +246,8 @@ def listing(refresh=False):
                          build=row['build'], destination=row['destination'],
                          bytes=sum(r['bytes'] for r in row['files'].values()),
                          can_uninstall=not reason, reason=reason, state='installed'))
-    return dict(protocol=FORMAT, stages=sorted(rows, key=lambda r: r['name'].lower()), pending=pending())
+    return dict(protocol=FORMAT, stages=sorted(rows, key=lambda r: r['name'].lower()), pending=pending(),
+                has_backups=any((p/'backup').is_dir() for p in operation_directories()))
 
 
 LAUNCHER_DIRECTORY = ('Stages', 'Contour Community Stages')
@@ -417,7 +418,7 @@ def _last_owned_set(mods, owner, outgoing, game=None):
             owner.get('files') == {name: item['sha256'] for name, item in outgoing.items()})
 
 
-def prepare(stage, *, return_to_stock=False):
+def prepare(stage, *, return_to_stock=False, permanent=False):
     game_closed()
     from stage_management_menu import remove_stage
     if not KEY.fullmatch(stage):
@@ -478,13 +479,16 @@ def prepare(stage, *, return_to_stock=False):
         if game.paks.resolve() in directory.resolve().parents:
             raise ValueError('Keep recovery files outside the game folders.')
         space = shutil.disk_usage(directory)
-        needed = sum(r['bytes'] for r in outgoing.values()) + 16 * 1024**2
-        reserve = space.total // 10
+        needed = 16 * 1024**2
+        if not permanent:
+            needed += sum(r['bytes'] for r in outgoing.values())
+        reserve = 0 if permanent else space.total // 10
         if return_to_stock:
             # The standalone stage installer caps its safety margin on large drives.
             reserve = min(reserve, 5 * 1024**3)
         if space.free - needed < max(reserve, 16 * 1024**2):
-            raise ValueError('The Contour workspace needs more free space for a recovery copy.')
+            directory.rmdir()
+            raise ValueError('The Contour workspace needs more free space to prepare removal.')
         try:
             last = (return_to_stock and retired and retired == snapshot and
                     _last_owned_set(mods, owner, outgoing, game))
@@ -510,10 +514,12 @@ def prepare(stage, *, return_to_stock=False):
             changed_data = json.loads(json.dumps(data))
             changed_data['stages'][stage].update(state='uninstalled', uninstalled_at=time.time())
             metadata.append(_metadata(registry_path(), packed(changed_data)))
-            backup = directory / 'backup'; backup.mkdir()
-            for name, record in outgoing.items():
-                shutil.copyfile(mods / name, backup / name)
-                require(backup / name, record)
+            if not permanent:
+                backup = directory / 'backup'
+                backup.mkdir()
+                for name, record in outgoing.items():
+                    shutil.copyfile(mods / name, backup / name)
+                    require(backup / name, record)
             plan = dict(protocol=FORMAT, action='uninstall', stage=stage, title=row['title'],
                         level=row['level'], build=game.build, destination=str(mods),
                         physical_destination=str(mods.resolve()), remove=outgoing, install=incoming,
@@ -521,6 +527,8 @@ def prepare(stage, *, return_to_stock=False):
                         menu_snapshot=snapshot, row_audit=menu['row_audit'], metadata=metadata,
                         preserves_projects=True, bytes_removed=sum(r['bytes'] for r in outgoing.values()),
                         created_at=time.time())
+            if permanent:
+                plan['permanent'] = True
             if last:
                 plan['return_to_stock'] = True
             identity = hashlib.sha256(packed(plan)).hexdigest()[:24]
@@ -531,9 +539,11 @@ def prepare(stage, *, return_to_stock=False):
             return dict(protocol=FORMAT, id=identity, title=row['title'], stage=stage,
                         bytes_removed=plan['bytes_removed'], remove=list(plan['remove']),
                         install=list(plan['install']), destination=str(mods.resolve()),
-                        recovery=str(target / 'backup'), preserves_projects=True)
+                        permanent=permanent, recovery=None if permanent else str(target / 'backup'),
+                        preserves_projects=True)
         except BaseException:
-            # Generated plans contain backups, so retain failed preparations for diagnosis.
+            if permanent and directory.exists():
+                shutil.rmtree(directory)
             raise
 
 
@@ -590,7 +600,9 @@ def _meta_bytes(value):
 def _delete_copy(directory, plan):
     if directory.is_symlink() or directory not in operation_directories():
         raise ValueError('The recovery directory moved.')
-    expected = {Path('plan.json')} | {Path('backup')/n for n in plan['remove']} | {Path('incoming')/n for n in plan['install']}
+    expected = {Path('plan.json')} | {Path('incoming')/n for n in plan['install']}
+    if not plan.get('permanent'):
+        expected.update(Path('backup')/n for n in plan['remove'])
     if (directory/'journal.json').is_file():
         expected.add(Path('journal.json'))
     files = set()
@@ -657,7 +669,10 @@ def recovery_listing():
     for directory in operation_directories():
         try:
             _, plan = _plan(directory.name)
-            state = read(directory/'journal.json').get('state') if (directory/'journal.json').exists() else 'prepared'
+            journal = read(directory/'journal.json') if (directory/'journal.json').exists() else {}
+            state = journal.get('state', 'prepared')
+            if plan.get('permanent') and state != 'applying':
+                continue
             reason = ''; can_restore = False
             if state == 'complete':
                 try:
@@ -671,14 +686,24 @@ def recovery_listing():
                     reason = str(error)
             elif state == 'applying':
                 can_restore = True
-                reason = 'Restore the stage and records from this interrupted change before making another change.'
+                if plan.get('permanent') and journal.get('action') == 'cleanup':
+                    state = 'cleanup'
+                    reason = 'The stage was uninstalled. Finish deleting its temporary files.'
+                else:
+                    reason = 'Restore the stage and records from this interrupted change before making another change.'
             else:
                 reason = 'This track is installed; this copy can be deleted.' if state in ('restored','rolled_back') else 'This preview was never applied; the track is still installed.'
+            if state == 'cleanup':
+                restore = []
+                remove = [_staged(Path('.'), plan, name).name for name in plan['remove']]
+            else:
+                restore, remove = list(plan['remove']), list(plan['install'])
             rows.append(dict(id=plan['id'], name=plan['title'], state=state, created_at=plan['created_at'],
                              bytes=sum(p.stat().st_size for p in directory.rglob('*') if p.is_file()),
-                             path=str(directory), can_restore=can_restore, can_delete=state!='applying', reason=reason,
-                             build=plan['build'], destination=plan['destination'], restore=list(plan['remove']),
-                             remove=list(plan['install'])))
+                             path=str(directory), can_restore=can_restore, reason=reason,
+                             can_delete=state not in ('applying', 'cleanup'),
+                             permanent=bool(plan.get('permanent')),
+                             build=plan['build'], destination=plan['destination'], restore=restore, remove=remove))
         except (OSError, ValueError, KeyError) as error:
             rows.append(dict(id=directory.name, name='Recovery copy needs review', state='unavailable',
                              created_at=directory.stat().st_mtime, bytes=0, path=str(directory),
@@ -727,23 +752,63 @@ def _write_metadata(metadata, key):
             atomic(path, value)
 
 
+def _staged(mods, plan, name):
+    # Same-directory renames work even for a linked mods folder on another volume.
+    # The temporary extension keeps these files out of the game's package scan.
+    return mods / (name + '.removing-' + plan['id'])
+
+
+def _file_stamp(path):
+    stat = regular(path).stat()
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+
+def _finish_removal(directory, plan, mods, verified=None):
+    # After the menu and receipts commit, only deletion can be resumed.
+    for name, record in plan['remove'].items():
+        staged = _staged(mods, plan, name)
+        if verified is None:
+            if not os.path.lexists(staged):
+                continue
+            require(staged, record)
+        elif _file_stamp(staged) != verified[name]:
+            raise ValueError('A temporary file changed during removal: ' + name)
+        staged.unlink()
+    atomic(directory / 'journal.json', packed(dict(state='complete', id=plan['id'])))
+    _delete_copy(directory, plan)
+
+
 def _rollback(directory, plan, mods):
     _check_metadata(plan['metadata'], allow_new=True)
     # Verify every recovery source before touching any destination.
     for name, record in plan['remove'].items():
-        require(directory / 'backup' / name, record)
-        if (mods / name).exists():
-            require(mods / name, record)
+        if plan.get('permanent'):
+            staged = _staged(mods, plan, name)
+            if os.path.lexists(staged):
+                require(staged, record)
+                if os.path.lexists(mods / name):
+                    raise ValueError('Another file occupies the original stage path: ' + name)
+            else:
+                require(mods / name, record)
+        else:
+            require(directory / 'backup' / name, record)
+            if (mods / name).exists():
+                require(mods / name, record)
     for name, record in plan['install'].items():
         if (mods / name).exists():
             require(mods / name, record)
     for name, record in plan['remove'].items():
         if not (mods / name).exists():
-            copy_atomic(directory / 'backup' / name, mods / name, record)
+            if plan.get('permanent'):
+                _staged(mods, plan, name).rename(mods / name)
+            else:
+                copy_atomic(directory / 'backup' / name, mods / name, record)
     for name in plan['install']:
         (mods / name).unlink(missing_ok=True)
     _write_metadata(plan['metadata'], 'old')
     atomic(directory / 'journal.json', packed(dict(state='rolled_back', id=plan['id'])))
+    if plan.get('permanent'):
+        _delete_copy(directory, plan)
 
 
 def apply(identity, approval):
@@ -769,9 +834,17 @@ def apply(identity, approval):
             if not _last_owned_set(mods, owner, plan['remove'], game):
                 raise ValueError('The last installed set changed. Review the removal again.')
         _check_metadata(plan['metadata'])
+        permanent = plan.get('permanent', False)
+        verified = {}
         for name, record in plan['remove'].items():
+            if permanent:
+                verified[name] = _file_stamp(mods / name)
             require(mods / name, record)
-            require(directory / 'backup' / name, record)
+            if permanent:
+                if os.path.lexists(_staged(mods, plan, name)):
+                    raise ValueError('Temporary removal path already exists: ' + name)
+            else:
+                require(directory / 'backup' / name, record)
         for name, record in plan['install'].items():
             if (mods / name).exists():
                 raise ValueError('The replacement menu name is already in use.')
@@ -782,17 +855,26 @@ def apply(identity, approval):
             for name, record in plan['install'].items():
                 copy_atomic(directory / 'incoming' / name, mods / name, record)
             for name, record in plan['remove'].items():
-                require(mods / name, record)
-                (mods / name).unlink()
+                if permanent:
+                    if _file_stamp(mods / name) != verified[name]:
+                        raise ValueError('Installed file changed during removal: ' + name)
+                    (mods / name).rename(_staged(mods, plan, name))
+                else:
+                    require(mods / name, record)
+                    (mods / name).unlink()
             if _menu_snapshot(mods) != _retained_menus(plan) | plan['install']:
                 raise ValueError('The replacement menu did not match the reviewed result.')
             _write_metadata(plan['metadata'], 'new')
-            atomic(directory / 'journal.json', packed(dict(state='complete', id=identity)))
+            journal = (dict(state='applying', action='cleanup', id=identity) if permanent
+                       else dict(state='complete', id=identity))
+            atomic(directory / 'journal.json', packed(journal))
         except BaseException:
             _rollback(directory, plan, mods)
             raise
+        if permanent:
+            _finish_removal(directory, plan, mods, verified)
         return dict(protocol=FORMAT, state='uninstalled', stage=plan['stage'], title=plan['title'],
-                    bytes_removed=plan['bytes_removed'], recovery=str(directory / 'backup'),
+                    bytes_removed=plan['bytes_removed'], recovery=None if permanent else str(directory / 'backup'),
                     projects_preserved=True)
 
 
@@ -802,7 +884,8 @@ def recover(identity, approval):
     game_closed()
     with management_lock():
         directory, plan = _plan(identity)
-        if read(directory / 'journal.json').get('state') != 'applying':
+        journal = read(directory / 'journal.json')
+        if journal.get('state') != 'applying':
             raise ValueError('This operation does not need recovery.')
         game, mods = game_context()
         if game.build != plan['build'] or str(mods.resolve()) != plan['physical_destination']:
@@ -812,6 +895,9 @@ def recover(identity, approval):
         current = _menu_snapshot(mods, ignore=plan['remove'].keys() | plan['install'].keys())
         if current != _retained_menus(plan):
             raise ValueError('Another installed menu changed; recovery needs manual review.')
+        if plan.get('permanent') and journal.get('action') == 'cleanup':
+            _finish_removal(directory, plan, mods)
+            return dict(protocol=FORMAT, state='uninstalled', stage=plan['stage'])
         _rollback(directory, plan, mods)
         return dict(protocol=FORMAT, state='recovered', stage=plan['stage'])
 
@@ -822,6 +908,7 @@ def main():
     parser.add_argument('action', choices=['list', 'plan', 'apply', 'recover', 'discard', 'copies', 'restore', 'delete-copy', 'register-workspace'])
     parser.add_argument('--stage'); parser.add_argument('--id'); parser.add_argument('--approval')
     parser.add_argument('--workspace', type=Path)
+    parser.add_argument('--permanent', action='store_true', help='Prepare removal without a recovery copy')
     args = parser.parse_args()
     try:
         import application
@@ -829,7 +916,7 @@ def main():
         if args.action == 'list':
             result = listing(refresh=True)
         elif args.action == 'plan':
-            result = prepare(args.stage or '')
+            result = prepare(args.stage or '', permanent=args.permanent)
         elif args.action == 'apply':
             result = apply(args.id or '', args.approval or '')
         elif args.action == 'recover':
