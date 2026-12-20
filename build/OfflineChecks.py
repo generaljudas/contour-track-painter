@@ -18,6 +18,7 @@ SUITES = (
     'test_preview_cache', 'test_replay_cameras', 'test_scenery_policy',
     'test_showcases', 'test_spectator_preview', 'test_continuous_ground', 'test_stage_dressing',
     'test_draft_listing', 'test_new_stage_install', 'test_survey_review', 'test_pace_note_edits',
+    'test_free_draw_import',
 )
 
 
@@ -30,6 +31,7 @@ def editor_tests():
         raise SystemExit('No editor tests found.')
     for test in tests:
         subprocess.run([node, test.name], cwd=APP, check=True)
+    subprocess.run([node, '--test', 'test.mjs'], cwd=APP.parent/'experiments/free-draw', check=True)
     print(f'Passed {len(tests)} editor suites.', flush=True)
 
 
