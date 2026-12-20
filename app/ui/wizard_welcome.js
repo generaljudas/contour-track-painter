@@ -31,8 +31,8 @@ export function wizardWelcome(open,tryVersion){
  }
  const action=document.getElementById('wizardTry');
  if(tryVersion){
-  document.getElementById('wizardTitle').textContent='✦  Try your own version of Contour';
-  card.querySelector('p').textContent='Choose Personal tools to preview scenery edits on your painting. Chat about bigger editor changes and try them on a practice road.';
+  document.getElementById('wizardTitle').textContent='✦  Meet Contour Wizard';
+  card.querySelector('p').textContent='Tell me what would make this stage easier to paint. Try “Add a halfway button” or “Find the sharpest bends.”';
   action.textContent='Open chat →';
  }
  action.onclick=tryVersion||(()=>open.click());

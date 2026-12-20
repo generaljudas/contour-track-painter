@@ -9,7 +9,7 @@ export const brief={
  core:'Requires file access, a new import format, external data, persistent edits, native editor changes, cooking or installation.',
  smaller:'Several independent changes or too large for one preview. Ask for one testable action.',
  advanced:'A complex but feasible integrated tool combining several analyses with multiple interactive steps. Reserve for experienced contributors. Simple combinations such as plotting and jumping are ordinary tools.',
- tweaks:'In feature mode only, the entire request is already available in Quick tweaks.',
+ tweaks:'In feature mode only, the entire request is already available in the editor settings.',
  feature:'In layout mode only, the request needs a custom personal tool.',
  slopes:'In feature mode only, the bundled Slope Changes tool satisfies a basic request to find the biggest grade changes and jump to them.',
  example:'In feature mode only, the existing Corner Scout example fully satisfies a basic request to find and jump between sharp bends.'
@@ -38,10 +38,10 @@ export const guidance={
  pavement:['Pavement is still experimental','Contour builds a gravel driving surface. You can plan a transition on the map without changing the surface.','section'],
  environment:['That needs stage development','Weather and new environments are outside this preview. You can inspect the scenery you’ve already placed.','scenery','paint'],
  core:['This needs a change to Contour','Personal tools can analyze roads and preview scenery edits. They cannot write files, cook a stage or rewrite the editor.','problem'],
- smaller:['Pick one thing to try first','What single action would save you the most time? Edit your idea above.','problem'],
+ smaller:['Pick one thing to try first','What single action would save you the most time? Tell me here.','problem'],
  advanced:['Start with one analysis','Multi-step analysis tools need team approval. Try a single measurement first or ask the team about access.','grades','progress'],
- tweaks:['Already in Quick tweaks','Open Quick tweaks to try layout, navigation or elevation controls locally.'],
- feature:['Try a new feature','This needs a custom preview panel. Choose New feature on a Wizard-enabled build.'],
+ tweaks:['Editor settings','Try “larger thumbnails”, “show elevation” or “jump 50 m”.'],
+ feature:['Try a new feature','Tell me what the tool should show in the inspector.'],
  slopes:['Try Slope Changes','Open the finished tool to find grade changes on this road. You can refine it afterwards.'],
  example:['Try Corner Scout','Open the finished example to locate bends on this road. You can refine it afterwards.']
 };

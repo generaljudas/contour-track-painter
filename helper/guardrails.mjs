@@ -117,7 +117,10 @@ export function guardrails(config,db,providers,reserve,now=Date.now){
   if(suspension)return suspension;
   if(context.chat&&advice&&decision!=='off_topic'&&decision!=='abuse'){
    const {reply,proposal}=advice;
-   if(reply.trim())return {reply,proposal};
+   if(reply.trim()){
+    const preview=typeof advice.preview==='string'&&advice.preview.length<=120&&advice.preview;
+    return {reply,proposal,...(preview?{preview}:{})};
+   }
   }
   if(decision==='allow')return null;
   if(decision==='advanced'&&context.mode==='feature'&&db.prepare('SELECT 1 FROM guard_trusted WHERE member=?').get(member))return null;
