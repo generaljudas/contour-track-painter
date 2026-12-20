@@ -17,7 +17,7 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 ![Contour Track Painter showing a gravel road in the editor](docs/images/contour-editor.png)
 
-**Updating to 0.3.7?** Save your draft, reopen Contour and click **Update available** next to the logo. Open a painting, choose **Contour Wizard → My version** and try the free Halfway example. Describe an editor change, test it on a practice road and propose it for everyone without a GitHub account. Your workspace and shortcuts stay in place. [Update instructions](docs/getting-started.md#update-contour)
+**Updating to 0.3.7?** Save your draft, reopen Contour and click **Update available** next to the logo. Open a painting and choose **Contour Wizard**. In 0.3.7 select **My version**. In the development build chat opens directly, with the free Halfway example under **•••**. Describe an editor change, test it on a practice road and propose it for everyone without a GitHub account. Your workspace and shortcuts stay in place. [Update instructions](docs/getting-started.md#update-contour)
 
 ## Try your first stage
 

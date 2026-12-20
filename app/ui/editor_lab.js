@@ -1,5 +1,6 @@
 import {files,normalized,applyEdits,fingerprint} from './editor_patch.js';
-import {conversation} from './wizard_chat.js';
+import {conversation,roadEditRequest} from './wizard_chat.js';
+import {workflowRequest} from './wizard_workflow.js';
 import {reviewCheck} from './wizard_guidance.js';
 
 const storage='contour.editorLab.1';
@@ -16,20 +17,23 @@ async function readBase(){
  }
  return {sources,base:await fingerprint(sources)};
 }
-export function editorLab(root,request,refresh){
+export function editorLab(root,request,refresh,editor,workflow){
  root.innerHTML=`
-  <section id="labIntro">
-   <small>MY VERSION &nbsp; / &nbsp; EXPERIMENT</small>
-   <strong>Make Contour work your way</strong>
-   <p>Try a different editor on a practice road. Your painting and the installed app stay as they are.</p>
-   <button id="labSample">Try a sample · Add a Halfway button</button>
-  </section>
-  <div id="labChat" role="log" aria-label="Editor conversation"></div>
   <section id="labLive" hidden>
-   <small id="labNumber"></small><strong id="labTitle"></strong>
-   <div class="helper-row"><button id="labOpen">Open my version</button><button id="labOriginal">Compare original</button></div>
-   <div class="helper-row"><button id="labUndo">Undo change</button><button id="labRedo">Redo</button></div>
-   <button id="labPropose">Propose for everyone</button>
+   <button id="labOpen">View changes</button>
+   <button id="labBack" hidden>← Back to painting</button>
+   <button id="labPropose" hidden>Propose for everyone</button>
+  </section>
+  <div id="labThread">
+   <div id="labIntro">
+    <strong>What would you change?</strong>
+    <p>Tell me what’s getting in your way. We can talk it through or try a change here on a practice road.</p>
+   </div>
+   <div id="labChat" role="log" aria-label="Conversation"></div>
+   <div id="labPlan" hidden>
+    <details><summary>Suggested change</summary><textarea id="labBrief" aria-label="Suggested change" maxlength="1000" rows="4"></textarea></details>
+    <button id="labBuild">Try it</button>
+   </div>
    <div id="labReview" hidden>
     <strong>Send this version to the team?</strong>
     <p>The editor changes, title and test answers can become public after review. Check for personal details. Your chat and painting stay out of the proposal.</p>
@@ -38,25 +42,28 @@ export function editorLab(root,request,refresh){
     <div class="helper-row"><button id="labSubmit" class="primary">Send proposal</button><button id="labCancel">Cancel</button></div>
    </div>
    <p id="labReceipt"></p>
-  </section>
-  <p id="labStatus" role="status"></p>
+   <p id="labStatus" role="status"></p>
+   <button id="labRetry" hidden>Reconnect</button>
+   <button id="labResume" hidden>Resume changes</button>
+  </div>
   <form id="labForm">
-   <label for="labPrompt" id="labLabel">Tell me your idea</label>
-   <textarea id="labPrompt" maxlength="3000" rows="3" required placeholder="When I paint, show a live count of each asset beside its name."></textarea>
-   <div class="helper-row"><button id="labSend" type="submit" class="primary">Send</button>
-    <button id="labRetry" type="button">Reconnect</button><button id="labReset" type="button">Start over</button></div>
+   <textarea id="labPrompt" aria-label="Message Contour Wizard" maxlength="3000" rows="2" required placeholder="Ask for a change…"></textarea>
+   <button id="labSend" type="submit" aria-label="Send" title="Send (Enter)">↑</button>
   </form>
-  <button id="labResume" hidden>Resume my build</button>
-  <section id="labPlan" hidden><label for="labBrief">Change to try</label>
-   <textarea id="labBrief" maxlength="1000" rows="3"></textarea>
-   <button id="labBuild" class="primary">Build my version</button>
-  </section>
-  <details id="labPrivacy"><summary>Practice road · How this works</summary>
-   <p>Change the editor layout or behavior. Saving, game assets, building a stage and installing are unavailable here. Each preview starts fresh.</p>
-   <p>Chat and changes go to the sponsor and OpenAI. The host keeps generated versions for 7 days and retains proposals for review. This device remembers your last versions. Avoid private information.</p>
-  </details>`;
- const get=id=>root.querySelector('#lab'+id);
- const prompt=get('Prompt'),brief=get('Brief'),chat=conversation(get('Chat'),{});
+  <small id="labPrivacy">Chat and changes go to the host and OpenAI. Your painting stays here.</small>`;
+ const get=id=>document.getElementById('lab'+id);
+ const prompt=get('Prompt'),brief=get('Brief'),chat=conversation(get('Chat'),editor);
+ const panel=root.closest('#helper'),thread=get('Thread');
+ const bottom=()=>{thread.scrollTop=thread.scrollHeight};
+ let cancelLaunch,topic,previewing=false,visit=0;
+ function leave(){
+  visit++;
+  cancelLaunch?.();
+  if(previewing)native?.postMessage({type:'experiment-close'});
+  previewing=false;opened=null;
+  panel.classList.remove('previewing');
+  closeReview();controls();
+ }
  const check=reviewCheck(get('Evidence'),get('Submit'));
  let pending=null,versions=[],index=-1,busy=false,online=false,checking=false,opened=null,source;
  const native=window.chrome?.webview;
@@ -66,10 +73,11 @@ export function editorLab(root,request,refresh){
   const stored=JSON.parse(localStorage.getItem(storage));
   if(typeof stored?.pending==='string')pending=stored.pending;
   if(stored&&Array.isArray(stored.versions)&&stored.versions.length<=21&&Number.isInteger(stored.index)&&
-     stored.index>=0&&stored.index<stored.versions.length&&stored.versions.every(v=>v?.version&&typeof v.version.title==='string')){
+     stored.index>=-1&&stored.index<stored.versions.length&&stored.versions.every(v=>v?.version&&typeof v.version.title==='string')){
    versions=stored.versions;index=stored.index;
   }
  }catch{}
+ if(current())chat.say('Your last change was “'+current().version.title+'”. You can preview it again or ask for a revision.');
  function save(){
   try{
    if(versions.length||pending)localStorage.setItem(storage,JSON.stringify({versions,index,pending}));
@@ -78,42 +86,43 @@ export function editorLab(root,request,refresh){
  }
  function controls(){
   const item=current();
-  get('Intro').hidden=!!item||chat.active;
-  prompt.placeholder=item?'What worked? What still feels awkward?':chat.active?'Add a detail or ask a question…':'When I paint, show a live count of each asset beside its name.';
-  get('Live').hidden=!item;
-  if(item){
-   get('Number').textContent='VERSION '+(index+1)+' OF '+versions.length;
-   get('Title').textContent=item.version.title;
-   get('Receipt').textContent=item.reference?'Sent to the team · '+item.reference:'';
-  }
-  get('Label').textContent=item?'What should change next?':chat.active?'Your reply':'Tell me your idea';
+  get('Intro').hidden=!!item||previewing||chat.active;
+  prompt.placeholder=brief.value?'Say “yes” to try it, or ask for changes…':item?'Ask for a change…':chat.active?'Reply…':'Message Contour Wizard…';
+  get('Live').hidden=!item&&!previewing;
+  get('Open').hidden=!item||item.digest===opened;
+  get('Open').title=item?.version.title||'';
+  get('Back').hidden=!previewing;
+  get('History').hidden=!versions.length;
+  get('Original').hidden=!item;
+  get('Sample').hidden=!!item;
+  get('Receipt').textContent=item?.reference?'Sent to the team · '+item.reference:'';
   get('Retry').hidden=online||checking;
-  get('Send').disabled=busy||!online||!!pending;
+  get('Send').disabled=busy||!!pending||!prompt.value.trim();
   get('Resume').hidden=!pending||busy;
   get('Resume').disabled=!online;
   get('Retry').disabled=get('Sample').disabled=get('Open').disabled=get('Original').disabled=busy;
-  get('Reset').hidden=!item&&!chat.active&&!prompt.value&&!pending;
+  get('Reset').hidden=!versions.length&&!chat.active&&!prompt.value&&!pending;
   get('Reset').disabled=prompt.disabled=brief.disabled=busy;
-  get('Undo').disabled=busy||!!pending||index<=0;
+  get('Undo').disabled=busy||!!pending||index<0;
   get('Redo').disabled=busy||!!pending||index+1>=versions.length;
-  get('Plan').hidden=!!pending||!brief.value;
+  get('Plan').hidden=busy||!!pending||!brief.value;
   get('Build').disabled=busy||!online||!brief.value.trim()||!!prompt.value.trim();
-  get('Propose').hidden=!!item?.reference||!get('Review').hidden;
+  get('Propose').hidden=!item||opened!==item.digest||!!item.reference||!get('Review').hidden;
   get('Propose').disabled=busy||!online||!item||opened!==item.digest;
   get('Submit').disabled=busy||!online||!check.evidence();
-  get('Build').textContent=item?'Build revision':'Build my version';
-  if(!online&&!busy&&!checking&&!get('Status').textContent)say('Connect to an updated Wizard host to chat, build or propose. Local previews still work.');
+  get('Build').textContent=item?'Try this revision':'Try it';
+  if(!online&&!busy&&!checking&&!get('Status').textContent)say('The Wizard is offline. You can still try the examples in the ••• menu.');
  }
  function closeReview(){get('Review').hidden=true;check.reset()}
  function cleanBrief(){brief.value='';chat.remember('');closeReview()}
  async function work(fn){
   if(busy)return;
-  busy=true;controls();
+  busy=true;controls();bottom();
   try{await fn()}catch(error){say(error.message)}
-  finally{busy=false;controls()}
+  finally{busy=false;controls();bottom()}
  }
  async function original(){return source??=await readBase()}
- async function launch(item,example=false){
+ async function launch(item,example=false,started=visit){
   if(!native)throw Error('Open Contour for Windows to try an editor version.');
   const {base,sources}=await original();
   let changes={};
@@ -122,37 +131,48 @@ export function editorLab(root,request,refresh){
     throw Error('This version does not match the installed editor. Start over after updating.');
    changes=applyEdits(sources,item.version.edits);
   }else if(example)changes=applyEdits(sources,sample);
-  closeReview();opened=null;
-  say('Opening a fresh practice window…');
+  if(root.hidden||panel.hidden||started!==visit)return;
+  if(document.body.classList.contains('at-start')||document.querySelector('dialog[open]')){
+   say('Your change is ready. Choose View changes when you’re back in the editor.');
+   return;
+  }
+  closeReview();
+  say('Updating the preview…');
   await new Promise((resolve,reject)=>{
-   const timer=setTimeout(()=>finish(false),22000);
+   const timer=setTimeout(()=>leave(),22000);
    const onMessage=e=>{
     if(e.data==='experiment-opened'||e.data==='experiment-unavailable')finish(e.data==='experiment-opened');
    };
    function finish(ok){
-    clearTimeout(timer);native.removeEventListener('message',onMessage);
+    cancelLaunch=null;clearTimeout(timer);native.removeEventListener('message',onMessage);
     if(ok)resolve();else reject(Error('This version could not open. Undo the change or try a revision.'));
    }
+   cancelLaunch=()=>{native.postMessage({type:'experiment-close'});finish(false)};
    native.addEventListener('message',onMessage);
    native.postMessage({type:'experiment-open',files:changes});
   });
-  opened=item?.digest??null;
-  say(item?'Try it in the practice window. Come back to refine it or propose it.':example?
-   'Look for Halfway next to Finish side. Click it to jump to the middle of the road.':'Original practice editor open. Choose Open my version to return.');
+  opened=item?.digest??null;previewing=true;
+  panel.classList.add('previewing');
+  say(item?'':example?'Try Halfway beside Finish side.':'Showing the original practice editor.');
+  prompt.focus({preventScroll:true});
  }
  function select(i){
-  index=i;opened=null;cleanBrief();save();
+  index=i;cleanBrief();save();
  }
  get('Open').onclick=()=>work(()=>launch(current()));
  get('Original').onclick=()=>work(()=>launch(null));
  get('Sample').onclick=()=>work(()=>launch(null,true));
  for(const [name,step] of [['Undo',-1],['Redo',1]])get(name).onclick=()=>work(async()=>{
-  select(index+step);chat.say('Now editing version '+(index+1)+' · '+current().version.title);
-  await launch(current());
+  const target=index+step;
+  if(target<0){leave();select(-1);chat.say('Back to your painting. Redo restores the first change.');return}
+  await launch(versions[target]);
+  if(opened!==versions[target].digest)return;
+  select(target);chat.say('Showing '+current().version.title+'.');
  });
+ get('Back').onclick=()=>{leave();say('');prompt.focus()};
  get('Reset').onclick=()=>{
   if(versions.length&&!confirm('Remove your experiment history from this device? Sent proposals stay with the team.'))return;
-  native?.postMessage({type:'experiment-close'});
+  leave();topic=null;
   pending=null;versions=[];select(-1);chat.clear();prompt.value='';say('');controls();
  };
  get('Retry').onclick=refresh;
@@ -162,28 +182,67 @@ export function editorLab(root,request,refresh){
  get('Form').onsubmit=e=>{
   e.preventDefault();
   const text=prompt.value.trim();
-  if(!online||!text)return;
+  if(!text||busy||pending)return;
+  const words=text.toLowerCase().replace(/[.!?]+$/,'');
+  const action={
+   'undo':'Undo','undo that':'Undo','undo change':'Undo','redo':'Redo','redo that':'Redo',
+   'back to painting':'Back','show my version':'Open','view changes':'Open','compare with original':'Original'
+  }[words];
+  if(typeof action==='string'){
+   const button=get(action);
+   if(button.disabled||button.hidden)return say('That action isn’t available here.');
+   prompt.value='';chat.ask(text);button.click();return;
+  }
+  if(online&&brief.value.trim()&&/^(yes|yes please|go ahead|try it|do it|build it|make it|sounds good)$/.test(words)){
+   prompt.value='';chat.ask(text);controls();get('Build').click();return;
+  }
+  if(!previewing){
+   if(topic&&/^(show me|show me where|guide me|walk me through it)$/.test(words)){
+    prompt.value='';chat.ask(text);chat.say(workflow.reply(text,topic));controls();bottom();return;
+   }
+   const help=workflowRequest(text);
+   topic=help;
+   if(help&&(/^(where|how do i|how can i|show me|help me find)\b/i.test(text)||/\b(confusing|intuitive|opposite ends|hard to find|all over the place)\b/i.test(text))){
+    prompt.value='';cleanBrief();chat.ask(text);
+    chat.say('I can point to the controls or help redesign them. Say “show me” for a quick tour, or tell me what you’d like to change.');controls();bottom();return;
+   }
+   if(roadEditRequest(text)&&/^(where|how|can i|why)\b/i.test(text)){
+    prompt.value='';cleanBrief();chat.ask(text);chat.road();controls();bottom();return;
+   }
+  }
+  if(!online)return say(checking?'Connecting… Send again in a moment.':'The Wizard is offline. Reconnect to send your message.');
   work(async()=>{
-   say('Thinking through the change…');
-   const result=await request('design',{text,context:chat.context(current()?.version.title)});
-   if(typeof result.reply!=='string'||typeof result.proposal!=='string')throw Error('Try describing one change to the editor.');
-   prompt.value='';chat.ask(text);chat.say(result.reply);
+   const context=chat.context(current()?.version.title);
+   cleanBrief();prompt.value='';
+   // Show the outgoing message immediately. Keep rejected text out of future requests.
+   const outgoing=document.createElement('div');
+   outgoing.className='mine';outgoing.textContent=text;get('Chat').append(outgoing);
+   get('Intro').hidden=true;say('Thinking…');bottom();
+   let result;
+   try{
+    result=await request('design',{text,context});
+    if(typeof result.reply!=='string'||typeof result.proposal!=='string')throw Error('Try describing one change to the editor.');
+   }catch(error){prompt.value=text;throw error}
+   finally{outgoing.remove()}
+   chat.ask(text);chat.say(result.reply);
    brief.value=result.proposal;chat.remember(brief.value);say('');
    get('Plan').hidden=!brief.value;
-   if(brief.value)get('Plan').scrollIntoView({block:'nearest'});
-  }).then(()=>prompt.focus({preventScroll:true}));
+   get('Plan').querySelector('details').open=false;
+  }).then(()=>{if(!root.hidden&&!panel.hidden)prompt.focus({preventScroll:true})});
  };
  get('Build').onclick=()=>work(async()=>{
+  if(!online||!brief.value.trim()||prompt.value.trim())return;
+  const started=visit;
   const {base}=await original();
-  say('Checking the idea…');
+  say('Checking the idea…');bottom();
   const job=await request('experiment',{text:brief.value.trim(),parent:current()?.id??null,base});
   if(!job.id)throw Error('This needs a different approach. Tell me what you want to achieve in the editor. No build used.');
-  pending=job.id;save();await receive();
+  pending=job.id;save();await receive(started);
  });
  get('Resume').onclick=()=>work(receive);
- async function receive(){
+ async function receive(started=visit){
   const {base}=await original();
-  say('Editing and checking your copy. You can keep painting.');
+  say('Preparing your change…');bottom();
   for(let i=0;i<90;i++){
    await new Promise(resolve=>setTimeout(resolve,2000));
    let result;
@@ -199,9 +258,10 @@ export function editorLab(root,request,refresh){
    versions=versions.slice(0,index+1);
    versions.push({id,version:result.version,digest:result.digest});
    if(versions.length>21)versions.shift();
-   chat.say('Version ready · '+result.version.title);
+   chat.say('Ready to try · '+result.version.title);
    select(versions.length-1);
-   await launch(current());
+   await launch(current(),false,started);
+   if(started!==visit)say('Your change is ready. Choose View changes to try it.');
    return;
   }
   throw Error('Still waiting. Resume this build without using another attempt.');
@@ -210,7 +270,7 @@ export function editorLab(root,request,refresh){
   check.reset();
   get('Diff').textContent=current().version.edits.map(edit=>edit.file+'\n− '+edit.find+'\n+ '+edit.replace).join('\n\n');
   get('Review').hidden=false;controls();
-  get('Review').scrollIntoView({block:'nearest'});
+  bottom();
  };
  get('Cancel').onclick=()=>{closeReview();controls()};
  get('Submit').onclick=()=>work(async()=>{
@@ -221,7 +281,16 @@ export function editorLab(root,request,refresh){
   item.reference=result.reference;save();closeReview();say('The team can review this version now.');
  });
  return {
-  connect(config){checking=!!config.checking;online=!!config.experimental;if(!busy&&get('Status').textContent.startsWith('Connect to'))say('');controls()},
+  leave,
+  info(){
+   chat.say('Changes run here on a practice road. Each preview starts fresh. Return to your painting at any time. Saving, building and installing are only available in the regular editor. Chat and changes go to the sponsor and OpenAI. Generated versions stay on the host for seven days. Sent proposals stay for review. Avoid private details.');
+   controls();bottom();
+  },
+  connect(config){
+   checking=!!config.checking;online=!!config.experimental;
+   if(!busy&&/^(The Wizard is offline|Connecting…)/.test(get('Status').textContent))say('');
+   controls();
+  },
   focus(text){if(text&&!prompt.value)prompt.value=text;controls();prompt.focus()}
  };
 }

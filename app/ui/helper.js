@@ -20,15 +20,30 @@ export function helper(editor){
  open.id='contourWizard';open.textContent='✦  Contour Wizard';
  open.setAttribute('aria-controls','helper');open.setAttribute('aria-expanded','false');
  document.querySelector('footer').append(open);
- const welcome=wizardWelcome(open,()=>{
-  toggle(true);
-  engine.then(()=>{if(studio&&!root.hidden)openLab()});
- });
+ const welcome=wizardWelcome(open,()=>toggle(true));
  const root=document.createElement('aside');
  root.hidden=true;root.id='helper';root.setAttribute('aria-label','Contour Wizard');
  root.innerHTML=`
-  <div class="helper-head"><strong>✦ &nbsp;Contour Wizard</strong><button id="helperClose" aria-label="Minimize Contour Wizard">×</button></div>
-  <div class="helper-row" id="helperModes" hidden><button id="featureMode">New feature</button><button id="labMode">My version</button><button id="layoutMode">Quick tweaks</button></div>
+  <div class="helper-head">
+   <strong>✦ Contour Wizard</strong>
+   <span id="labHistory" hidden>
+    <button id="labUndo" title="Undo change" aria-label="Undo change">↶</button>
+    <button id="labRedo" title="Redo change" aria-label="Redo change">↷</button>
+   </span>
+   <details id="wizardMenu">
+    <summary aria-label="More options" title="More options">•••</summary>
+    <div id="wizardOptions">
+     <button id="labMode">Back to chat</button>
+     <button id="labSample">Try the Halfway example</button>
+     <button id="labOriginal">Compare with original</button>
+     <button id="labReset">Start over</button>
+     <button id="featureMode" hidden>Saved tools &amp; analysis</button>
+     <button id="layoutMode">Quick tweaks</button>
+     <button id="wizardInfo">How this works</button>
+    </div>
+   </details>
+   <button id="helperClose" aria-label="Close Wizard" title="Close Wizard">×</button>
+  </div>
   <section id="wizardAllowance" hidden aria-label="Wizard usage allowance"></section>
   <div id="featurePage" hidden></div>
   <div id="labPage" hidden></div>
@@ -151,19 +166,26 @@ export function helper(editor){
  suggestion('Customize workflow bar',workflow.preview);
  for(const preset of presets)suggestion(describe(preset).join(' · '),()=>apply(preset));
  let studio,engine;
- const lab=editorLab($('labPage'),trackedRequest,refreshConnection);
+ const lab=editorLab($('labPage'),trackedRequest,refreshConnection,editor,workflow);
+ const menu=$('wizardMenu');
+ menu.addEventListener('click',e=>{if(e.target.closest('button'))menu.open=false});
+ root.addEventListener('focusin',e=>{if(!menu.contains(e.target))menu.open=false});
+ $('wizardInfo').onclick=()=>{openLab();lab.info()};
  function openLab(text){
   mode(false,true);
   lab.focus(text);
  }
  function mode(feature,personal=false){
-  $('labMode').setAttribute('aria-pressed',String(personal));
+  if(!personal)lab.leave();
+  $('labMode').hidden=personal;
+  $('layoutMode').hidden=!feature&&!personal;
+  $('featureMode').hidden=!studio||feature;
   $('labPage').hidden=!personal;
   root.classList.toggle('personal',personal);
   $('featureMode').setAttribute('aria-pressed',String(feature));
   $('layoutMode').setAttribute('aria-pressed',String(!feature&&!personal));
   $('layoutPage').hidden=feature||personal;$('featurePage').hidden=!feature;
-  studio.show(feature&&!root.hidden);
+  studio?.show(feature&&!root.hidden);
   if(!root.hidden&&!personal)(feature?$('featurePrompt'):prompt).focus();
  }
  $('labMode').onclick=()=>openLab();
@@ -189,11 +211,14 @@ export function helper(editor){
      mode(false);
      if(text.length<=240){prompt.value=text;local(text)}
     }},bundle);studio.connect(config);
-    $('helperModes').hidden=false;
-    mode(!prompt.value&&same(preview,saved));
+    $('featureMode').hidden=false;
    }).catch(()=>{}); // Standard builds can run the layout helper alone.
   }
-  root.hidden=!show;open.setAttribute('aria-expanded',String(show));
+  menu.open=false;
+  if(!show)lab.leave();
+  root.hidden=!show;
+  if(show)openLab();
+  open.setAttribute('aria-expanded',String(show));
   studio?.show(show&&!$('featurePage').hidden);
   if(!show){workflow.stop();$('helperConfirm').hidden=true;if(compare){compare=false;render()}}
   (show?!$('labPage').hidden?$('labPrompt'):$('featurePage').hidden?prompt:$('featurePrompt'):open).focus();
@@ -202,7 +227,12 @@ export function helper(editor){
  $('helperClose').onclick=()=>toggle(false);
  root.onkeydown=e=>{
   e.stopPropagation();
-  if(e.key==='Escape'){e.preventDefault();toggle(false)}
+  if(e.key==='Escape'){
+   e.preventDefault();
+   if(menu.open)menu.open=false;
+   else if(root.classList.contains('previewing'))lab.leave();
+   else toggle(false);
+  }
   if(e.key==='Enter'&&e.target===prompt&&!e.shiftKey&&!e.isComposing){
    e.preventDefault();$('helperForm').requestSubmit();
   }

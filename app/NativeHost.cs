@@ -19,7 +19,49 @@ class ContourWindow : Form {
     readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = Int32.MaxValue };
     readonly Dictionary<int, TaskCompletionSource<Dictionary<string,object>>> pending = new Dictionary<int, TaskCompletionSource<Dictionary<string,object>>>();
     Process worker;
-    EditorExperiment experiment;
+    EditorExperiment experiment, preparingExperiment;
+
+    void LayoutEditor(){
+        if(WindowState==FormWindowState.Minimized||ClientSize.Width<1)return;
+        int width=ClientSize.Width-Math.Min(384,ClientSize.Width*39/100);
+        var previewBounds=new System.Drawing.Rectangle(0,0,width,ClientSize.Height);
+        if(preparingExperiment!=null)preparingExperiment.Bounds=previewBounds;
+        if(experiment!=null)experiment.Bounds=previewBounds;
+        int left=experiment==null?0:width;
+        view.SetBounds(left,0,ClientSize.Width-left,ClientSize.Height);
+    }
+    void ReturnToPainting(){
+        var previous=experiment;
+        var pendingView=preparingExperiment;
+        experiment=preparingExperiment=null;
+        LayoutEditor();
+        view.BringToFront();
+        if(previous!=null)previous.Dispose();
+        if(pendingView!=null)pendingView.Dispose();
+    }
+    async Task PreviewEditor(Dictionary<string,object> files,CoreWebView2 core){
+        EditorExperiment next=null;
+        try {
+            next=new EditorExperiment(root,files);
+            preparingExperiment=next;
+            // Initialize behind the existing view. A failed revision never replaces it.
+            Controls.Add(next);
+            next.SendToBack();
+            LayoutEditor();
+            await next.Start();
+            if(next!=preparingExperiment||IsDisposed)return;
+            var previous=experiment;
+            experiment=next;preparingExperiment=null;
+            LayoutEditor();next.BringToFront();
+            if(previous!=null)previous.Dispose();
+            core.PostWebMessageAsString("experiment-opened");
+        }catch(Exception){
+            if(IsDisposed||next!=preparingExperiment)return;
+            preparingExperiment=null;
+            if(next!=null)next.Dispose();
+            core.PostWebMessageAsString("experiment-unavailable");
+        }
+    }
     readonly SemaphoreSlim requestWrites = new SemaphoreSlim(1,1);
     int sequence;
     bool allowClose, savingBeforeClose;
@@ -96,7 +138,9 @@ class ContourWindow : Form {
         Text = "Contour Track Painter";
         Width = 1440; Height = 960; MinimumSize = new System.Drawing.Size(850,600);
         StartPosition = FormStartPosition.CenterScreen;
-        Controls.Add(view); view.Dock = DockStyle.Fill;
+        Controls.Add(view);
+        ClientSizeChanged+=(s,e)=>LayoutEditor();
+        LayoutEditor();
         Load += async (s,e) => {
             try { await Initialize(); }
             catch(OperationCanceledException) {allowClose=true;Close();}
@@ -179,22 +223,9 @@ class ContourWindow : Form {
                 if(e.Source!="https://contour.local/")return;
                 var message=json.Deserialize<Dictionary<string,object>>(e.WebMessageAsJson);
                 string type=Convert.ToString(message["type"]);
-                if(type=="experiment-close"){
-                    if(experiment!=null)experiment.Close();
-                    experiment=null;return;
-                }
+                if(type=="experiment-close"){ReturnToPainting();return;}
                 if(type=="experiment-open"){
-                    try {
-                        if(experiment!=null)experiment.Close();
-                        experiment=new EditorExperiment(root,(Dictionary<string,object>)message["files"]);
-                        var window=experiment;
-                        window.Show(this);
-                        await window.Start();
-                        if(window==experiment&&!window.IsDisposed)core.PostWebMessageAsString("experiment-opened");
-                    } catch(Exception) {
-                        if(experiment!=null)experiment.Close();
-                        core.PostWebMessageAsString("experiment-unavailable");
-                    }
+                    if(preparingExperiment==null)await PreviewEditor((Dictionary<string,object>)message["files"],core);
                     return;
                 }
                 if(type=="update-check" && !checkingUpdate && updater.Available) {
@@ -262,7 +293,10 @@ class ContourWindow : Form {
                 }
             }catch(Exception) {savingBeforeClose=false;}
         };
-        core.NavigationStarting += (s,e)=> {if(!e.Uri.StartsWith("https://contour.local/"))e.Cancel=true;};
+        core.NavigationStarting += (s,e)=> {
+            if(!e.Uri.StartsWith("https://contour.local/"))e.Cancel=true;
+            else if(experiment!=null||preparingExperiment!=null)ReturnToPainting();
+        };
         core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
         core.WebResourceRequested += async (s,e)=> {
             var defer=e.GetDeferral();

@@ -7,21 +7,21 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-// Never navigate ContourWindow to generated content. This window has no Python
+// Never navigate ContourWindow to generated content. This embedded preview has no Python
 // worker, editor profile, host objects, update handlers or WebMessage listener.
-sealed class EditorExperiment : Form {
+sealed class EditorExperiment : UserControl {
     readonly WebView2 browser=new WebView2();
     readonly Dictionary<string,string> content=new Dictionary<string,string>();
     readonly string origin="https://"+Guid.NewGuid().ToString("N")+".invalid";
     readonly Label banner=new Label();
     const string Policy="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self'; base-uri 'none'; form-action 'none'; worker-src 'none'; connect-src 'none'";
     public EditorExperiment(string root,Dictionary<string,object> files) {
-        Text="Contour  /  My version";
-        Width=1320;Height=880;StartPosition=FormStartPosition.CenterScreen;
-        banner.Dock=DockStyle.Top;banner.Height=40;
+        AutoScaleMode=AutoScaleMode.None;
+        AccessibleName="Practice preview";
+        banner.Dock=DockStyle.Top;banner.Height=32;
         banner.BackColor=System.Drawing.Color.FromArgb(255,217,134);
         banner.TextAlign=System.Drawing.ContentAlignment.MiddleCenter;
-        banner.Text="PRACTICE ONLY   /   AI-generated editor. Never enter private information. Close this window to return to your painting.";
+        banner.Text="Practice preview   ·   Changes here are temporary. Never enter private information.";
         browser.Dock=DockStyle.Fill;
         browser.AllowExternalDrop=false;
         Controls.Add(browser);Controls.Add(banner);
@@ -38,6 +38,10 @@ sealed class EditorExperiment : Form {
         foreach(var name in new[]{"index.html","sketch.css","geometry.js","banking.js","drive-view.js","sketch.js","side-view.js","ride.js"})
             content["/api/free-draw/"+name]=File.ReadAllText(Path.Combine(root,"free-draw",name));
     }
+    // Keep the normal editor layout usable even with the conversation docked.
+    public void FitEditor() {
+        browser.ZoomFactor=Math.Max(.6,Math.Min(1.0,Math.Min(browser.Width/900.0,browser.Height/640.0)));
+    }
     public async Task Start() {
         browser.CreationProperties=new CoreWebView2CreationProperties {
             UserDataFolder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ContourTrackPainter","practice-webview"),
@@ -46,6 +50,8 @@ sealed class EditorExperiment : Form {
         await browser.EnsureCoreWebView2Async();
         var core=browser.CoreWebView2;
         var settings=core.Settings;
+        FitEditor();
+        browser.Resize+=(s,e)=>{if(!browser.IsDisposed&&browser.CoreWebView2!=null)FitEditor();};
         settings.AreHostObjectsAllowed=false;
         settings.IsWebMessageEnabled=false;
         settings.AreDevToolsEnabled=false;

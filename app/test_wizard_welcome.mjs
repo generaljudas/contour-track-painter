@@ -29,7 +29,7 @@ saved.set('contour.wizardWelcome.v1','seen');
 let personal=false;
 const updated=start(false,()=>{personal=true});
 assert.ok(!updated.card.hidden);
-assert.match(elements.wizardTry.textContent,/Open My version/);
+assert.match(elements.wizardTry.textContent,/Open chat/);
 elements.wizardTry.onclick();
 assert.ok(personal&&start(false).card.hidden);
 saved.delete('contour.wizardWelcome.v2');
