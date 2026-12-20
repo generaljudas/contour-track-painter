@@ -94,7 +94,8 @@ class StageManagementTests(unittest.TestCase):
 
     def _menus(self, mods, *, ignore=()):
         return {n:r for n,r in self._snapshot().items()
-                if ('-ContourMenu' in n or '-ContourLoadingScreens' in n) and n not in ignore}
+                if Path(n).suffix in manager.EXTENSIONS and n not in ignore
+                and ('-ContourMenu' in n or '-ContourLoadingScreens' in n)}
 
     def _eligible_menus(self, mods, snapshot):
         return {n:r for n,r in snapshot.items() if manager.MENU_FILE.fullmatch(n)}
@@ -160,6 +161,7 @@ class StageManagementTests(unittest.TestCase):
         self.assertEqual(manager.read(self.catalog)['stages'][0]['world'],'ContourLidar'+self.b[6:])
         self.assertEqual(manager.listing()['stages'][0]['id'],self.b)
         self.assertTrue(Path(result['recovery']).is_dir())
+        self.assertTrue(manager.listing()['has_backups'])
         self.assertEqual(set(self._eligible_menus(self.mods, self._menus(self.mods))), set(plan['install']))
         self.assertTrue(set(self.old_files) <= set(plan['remove']))
         for name, record in self.standalone.items():
@@ -173,6 +175,101 @@ class StageManagementTests(unittest.TestCase):
         self.assertEqual(manager.read(self.other_owner)['files'], {})
         self.assertTrue(set(plan['install']) <= manager.read(self.owner)['files'].keys())
         self.assertFalse(set(plan['remove']) & manager.read(self.owner)['files'].keys())
+
+    def test_background_menu_accepts_only_known_tables(self):
+        from new_stage_menu import TABLE_PATHS, BACKGROUND_TABLE, LOADING_TABLE, menu_inventory
+        paths = [*TABLE_PATHS, BACKGROUND_TABLE]
+        self.assertTrue(menu_inventory(paths))
+        self.assertTrue(menu_inventory(paths + [LOADING_TABLE]))
+        self.assertFalse(menu_inventory(paths + ['unrelated.uasset']))
+
+    def test_permanent_removal_copies_only_incoming_menu(self):
+        import shutil
+        copy = shutil.copyfile
+        before = self._snapshot()
+        with patch('shutil.copyfile', wraps=copy) as copies:
+            plan = manager.prepare(self.a, permanent=True)
+            self.assertTrue(plan['permanent'])
+            self.assertIsNone(plan['recovery'])
+            self.assertFalse(copies.called)
+            self.assertEqual(before, self._snapshot())
+            self.assertFalse(manager.recovery_listing()['copies'])
+            result = manager.apply(plan['id'], plan['id'])
+            self.assertIsNone(result['recovery'])
+            self.assertCountEqual([call.args[0].name for call in copies.call_args_list], plan['install'])
+        self.assertFalse(manager.operation_directories())
+        self.assertFalse(manager.listing()['has_backups'])
+        self.assertEqual(set(self._snapshot()), (set(before) - set(plan['remove'])) | set(plan['install']))
+        for name in before.keys() - set(plan['remove']):
+            manager.require(self.mods/name, before[name])
+        self.assertEqual(manager.read(self.catalog)['stages'][0]['world'], 'ContourLidar'+self.b[6:])
+        self.assertEqual(self.draft.read_bytes(), b'keep this painting')
+
+    def test_permanent_cancel_and_changed_stage(self):
+        plan = manager.prepare(self.a, permanent=True)
+        manager.discard(plan['id'])
+        self.assertFalse(manager.operation_directories())
+        plan = manager.prepare(self.a, permanent=True)
+        (self.mods/next(iter(self.files))).write_bytes(b'changed')
+        before = self._snapshot()
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            manager.apply(plan['id'], plan['id'])
+        self.assertEqual(self._snapshot(), before)
+
+    def test_permanent_interruption_restores_renamed_originals(self):
+        before = self._snapshot()
+        registry = self.registry.read_bytes()
+        plan = manager.prepare(self.a, permanent=True)
+        identity = plan['id']
+        with patch.object(manager, '_write_metadata', side_effect=OSError('interrupted')):
+            with self.assertRaises(OSError):
+                manager.apply(identity, identity)
+        self.assertEqual(manager.pending(), [identity])
+        self.assertFalse(manager.recovery_listing()['copies'][0]['can_delete'])
+        manager.recover(identity, identity)
+        self.assertEqual(self._snapshot(), before)
+        self.assertEqual(self.registry.read_bytes(), registry)
+        self.assertFalse(manager.operation_directories())
+
+    def test_partial_rename_rolls_back(self):
+        before = self._snapshot()
+        identity = manager.prepare(self.a, permanent=True)['id']
+        rename = Path.rename
+        def fail_one(path, target):
+            if path.name == self.menu + '.ucas':
+                raise PermissionError('locked')
+            return rename(path, target)
+        with patch.object(Path, 'rename', fail_one), self.assertRaises(PermissionError):
+            manager.apply(identity, identity)
+        self.assertEqual(self._snapshot(), before)
+        self.assertFalse(manager.operation_directories())
+
+    def test_cleanup_interruption_resumes_only_verified_deletions(self):
+        plan = manager.prepare(self.a, permanent=True)
+        identity = plan['id']
+        unlink = Path.unlink
+        locked = manager._staged(self.mods, plan, self.menu + '.ucas')
+        def fail_one(path, **kw):
+            if path == locked:
+                raise PermissionError('locked')
+            return unlink(path, **kw)
+        with patch.object(Path, 'unlink', fail_one), self.assertRaises(PermissionError):
+            manager.apply(identity, identity)
+        row, = manager.recovery_listing()['copies']
+        self.assertEqual(row['state'], 'cleanup')
+        self.assertFalse(row['can_delete'])
+        with self.assertRaises(ValueError):
+            manager.delete_copy(identity, identity)
+        original = locked.read_bytes()
+        locked.write_bytes(b'other')
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            manager.recover(identity, identity)
+        self.assertTrue(locked.exists())
+        locked.write_bytes(original)
+        self.assertEqual(manager.recover(identity, identity)['state'], 'uninstalled')
+        self.assertFalse(manager.operation_directories())
+        self.assertFalse(list(self.mods.glob('*.removing-*')))
+        self.assertFalse(set(plan['remove']) & self._snapshot().keys())
 
     def test_changed_world_blocks_plan_without_game_changes(self):
         name=next(iter(self.files));(self.mods/name).write_bytes(b'modified')

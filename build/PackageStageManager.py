@@ -12,7 +12,7 @@ from pathlib import Path
 from RegisterStageManager import register_service
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.0.0-preview.7'
+VERSION = '1.0.0-preview.8'
 
 
 def digest(path):
@@ -51,7 +51,7 @@ def main():
     (output/'Register with Quick Drive.cmd').write_text(
         '@echo off\n"%~dp0runtime\\python\\python.exe" -I -B "%~dp0RegisterStageManager.py"\npause\n',
         encoding='ascii')
-    provider=dict(format='acr-stage-manager-provider/1',id='contour-lidar',version=VERSION,
+    provider=dict(format='acr-stage-manager-provider/1',id='contour-lidar',version=VERSION,permanent_uninstall=True,
                   protocol='contour-stage-management/1',python='runtime/python/python.exe',script='stage_management.py')
     (output/'provider.json').write_text(json.dumps(provider,indent=2)+'\n',encoding='utf-8')
     (output/'README.txt').write_text(f'Contour stage-management service {VERSION}\n\nThis is the standalone, versioned backend used by Quick Drive to manage supported Contour LiDAR stage installations. It preserves authoring projects and drafts. Verify the ZIP checksum, extract the whole package to a permanent folder, then run Register with Quick Drive.cmd. The owner must provide their own ACR game installation. No game assets or user projects are included. See the bundled engine provenance, runtime licenses and docs/licensing.md.\n',encoding='utf-8')
