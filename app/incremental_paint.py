@@ -540,7 +540,8 @@ def select_parent(current, progress, *, preview=False):
     if audit.get('native_crowds') or audit.get('crowd_manifest_sha256'):
         raise ValueError('This showcase has a separate crowd recipe. Use its original builder or start a new route.')
     from scene import fingerprint
-    from new_stage_cook import writers
+    from new_stage_cook import writers, standard_runout, finish_matches
+    from showcases import identify
     import visual_revision
     visual = visual_revision.plan(previous, current, audit)
 
@@ -550,9 +551,18 @@ def select_parent(current, progress, *, preview=False):
             raise ValueError('Use the original stage builder to preserve the outer foliage band for these edits.')
         return None
 
+    route = track(current['stage'])
     if not audit.get('experimental_notice'):
-        if (audit.get('writers') != writers()
+        # Older paint writers are compatible only if their timing already
+        # matches the new policy. Pending old jobs still need a new plan.
+        expected = writers()
+        legacy = {k:v for k,v in expected.items() if k != 'finish'}
+        if (audit.get('writers') not in (expected, legacy)
                 or audit.get('photo_sha256') != fingerprint(previous.get('loading_photo'))):
+            return fallback()
+        runout = standard_runout(route.road, identify(route))
+        if not finish_matches(audit.get('native_world') or {}, route.road['station'][-1], runout):
+            progress('Rebuilding the timed finish to provide more braking space before the marshal.')
             return fallback()
         approach = (audit.get('native_world') or {}).get('start_approach') or {}
         if approach.get('drive_to_line_m') != 35.:

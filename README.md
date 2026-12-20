@@ -61,6 +61,8 @@ On a compatible installed LiDAR stage, Contour automatically reuses the road and
 
 Under **360° background**, choose **Lighting in ACR**. **Standard** keeps the original lighting. **Dynamic sun** disables precomputed sun shadows across the stage. **Dynamic sun + soft dunes** also reduces shading on distant slopes while keeping the foreground texture continuous. Check the lighting in ACR. Trees can still cast shadows.
 
+Long imported routes now reserve up to 350 m of surveyed road after the flying finish. A first rebuild may move the finish earlier and shorten the timed distance. Check saved pace note edits near the new finish. Authored finishes and showcase layouts keep their own timing.
+
 Drive the route in offline **Free Practice** to check the corners and sightlines. [Driving checks](docs/survey-review.md)
 
 ![A blue rally car rounding a gravel bend past spectators in Assetto Corsa Rally](docs/images/acr-gravel.jpg)

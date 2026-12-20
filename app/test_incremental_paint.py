@@ -140,7 +140,7 @@ class IncrementalPaintTests(unittest.TestCase):
                  patch('stage_management.require') as require, \
                  patch('deployment.validate_root', return_value=mods), \
                  patch('project.game', return_value=SimpleNamespace(paks=mods.parent, build='1')), \
-                 patch('project.track', return_value=SimpleNamespace(revision='same')), \
+                 patch('project.track', return_value=SimpleNamespace(revision='same', road={'station':[0., 2000.]})), \
                  patch('build_modes.next_stem', return_value='new'), \
                  patch('incremental_paint.build_deletion_revision', return_value={'ok':True}) as build:
                 from replay_cameras import VERSION
@@ -228,6 +228,10 @@ class IncrementalPaintTests(unittest.TestCase):
                         self.assertEqual(try_build(sun, workspace/'out'), {'fast':True})
                         self.assertEqual(fast.call_args.args[-2], ['sun'])
                         encode.assert_not_called()
+                        long_route = SimpleNamespace(revision='same', road={'station':[0., 4064.]})
+                        with patch('project.track', return_value=long_route):
+                            self.assertIsNone(try_build(sun, workspace/'out'))
+                            fast.assert_called_once()
                         audit['horizon']['dune_band_cells'] = 2
                         with self.assertRaisesRegex(ValueError, 'foliage band'):
                             try_build(dict(sun, far_away=dict(sun['far_away'], variation=1)), workspace/'out')

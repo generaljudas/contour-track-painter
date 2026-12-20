@@ -46,10 +46,13 @@ def build(doc,directory,progress,*,draft_name=None,omit_unplaceable=False,custom
             from showcases import official
             if not official(showcase, doc) or omit_unplaceable:
                 raise ValueError('Open an editable copy in New Track to build your own version.')
-        from new_stage_cook import build as new_build
+        from new_stage_cook import build as new_build, writers
         audit=None if custom_timing or omit_unplaceable else try_build(doc,directory,progress)
         if audit is None:
             audit=new_build(doc,directory,progress,omit_unplaceable=omit_unplaceable)
+        elif not audit.get('experimental_notice'):
+            # select_parent checked both the writer versions and the installed finish.
+            audit['writers'] = writers()
         progress('Registering the track while preserving existing menu entries.')
         versions=[80]
         for file in (game().paks/'~mods').glob('*_P.utoc'):
