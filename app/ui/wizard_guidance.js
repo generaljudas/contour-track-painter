@@ -27,13 +27,13 @@ export function ideaGuide(root,editor){
   get('Context').textContent=name;
   options.replaceChildren(...keys.map(pick),pick('problem'));
  }
- function show(code){
+ function show(code,text=prompt.value){
   if(!Object.hasOwn(guidance,code))throw Error('Update Contour to see this suggestion.');
   const [title,message,...keys]=guidance[code];
   const heading=document.createElement('strong'),body=document.createElement('p');
   heading.textContent=title;body.textContent=message;
   panel.replaceChildren(heading,body,...keys.map(pick));
-  if(code==='tweaks')panel.append(button('Open Quick tweaks',()=>editor.openTweaks(prompt.value)));
+  if(code==='tweaks')panel.append(button('Open Quick tweaks',()=>editor.openTweaks(text)));
   if(code==='example')panel.append(button('Try Corner Scout',()=>get('Gallery').querySelector('[data-scout]')?.click()));
   if(code==='slopes'||code==='roughness')panel.append(button('Open Slope Changes · Free',()=>get('Gallery').querySelector('[data-slopes]')?.click()));
   panel.hidden=false;

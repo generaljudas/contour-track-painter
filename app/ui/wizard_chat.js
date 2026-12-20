@@ -1,0 +1,65 @@
+// Keep the full session on screen. Send only the goal, current brief and recent discussion.
+export function roadEditRequest(text){
+ const s=text.toLowerCase().replace(/\s+/g,' ');
+ if(/\b(count|list|measure|highlight|find|flag|jump|show|mark|detect|identify|display|plot|rank|counter|panel|button|markers?)\b/.test(s))return false;
+ return /\b(?:add|insert|remove|draw|change|edit|move|reshape|adjust|redo|delete|create|want)\s+(?:(?:some|a|an|my|the|more|extra|new|another|additional|sharper|tighter|road|control|stage|\d+)\s+){0,4}(?:turns?|curves?|bends?|hairpins?|corners?|points?|elevation|route|road|path|length)\b/.test(s)||
+  /\b(?:lengthen|lenghten|shorten|extend|redraw|reshape|reroute|reopen)\b.*\b(?:stage|route|road|track|sketch)\b/.test(s)||
+  /\b(?:stage|route|road|track|make it)\b.{0,42}\b(?:longer|shorter|more turns)\b/.test(s)||
+  /\b(?:back to|return to|reopen)\b.{0,18}\b(?:drawing board|free draw)\b/.test(s);
+}
+
+export function conversation(log,editor){
+ let previous='';
+ const turns=[];
+ function append(who,text){
+  const row=document.createElement('div');
+  row.className=who;
+  const label=document.createElement('strong');
+  label.textContent=who==='mine'?'You':'Wizard';
+  row.append(label,document.createTextNode(text));
+  log.append(row);
+  turns.push(label.textContent+' — '+text);
+  log.scrollTop=Math.min(log.scrollHeight-log.clientHeight,row.offsetTop-log.offsetTop);
+ }
+ function say(text){append('answer',text)}
+ function clear(){log.replaceChildren();previous='';turns.length=0}
+ function road(){
+  const stage=editor.read().survey?.stage,key=stage?.key;
+  const available=stage?.source?.kind==='contour-sketch/1'&&editor.editRoad;
+  say(available?'Open your original Free Draw sketch to move points, add turns or change elevation. Create a new stage when ready. Your scenery stays on the original.':
+   'This road has no editable Free Draw sketch. For a measured route, import the survey again and trace a new line. For an invented route, choose New Track → Open Free Draw.');
+  if(available){
+   const b=document.createElement('button');
+   b.type='button';b.textContent='Edit road';
+   b.onclick=()=>{if(editor.read().survey?.stage?.key===key)editor.editRoad();else say('The open road has changed. Ask again on this road.')};
+   log.lastChild.append(b);
+   log.scrollTop=log.scrollHeight;
+  }
+ }
+ function context(title){
+  const pinned=[title&&'Current tool: '+title,previous&&'Current brief: '+previous,turns[0]].filter(Boolean).join('\n');
+  let size=pinned.length;
+  const recent=[];
+  for(let i=turns.length-1;i>0;i--){
+   size+=turns[i].length+1;
+   if(size>32000)break;
+   recent.push(turns[i]);
+  }
+  return [pinned,...recent.reverse()].join('\n');
+ }
+ return {clear,say,road,context,ask:text=>append('mine',text),remember:text=>{previous=text},
+  get active(){return log.childElementCount>0}};
+}
+
+// Older hosts support generation but have no planning endpoint. Keep drafting
+// local and visible until the person explicitly chooses to build.
+export function localPlan(text,previous){
+ if(!/\b(inspect|measure|show|plot|flag|mark|detect|find|count|identify|estimate)\b/i.test(text)){
+  if(/\b(puddles?|rain|forest|weather|trees)\b/i.test(text))return {reply:'Creating scenery and weather needs the stage builder. Could a map of gaps in your recent scenery help you decide where to paint next?',proposal:'Find gaps between my recent scenery placements and give me buttons to inspect the largest gaps.'};
+  if(/\b(pavement|asphalt|tarmac)\b/i.test(text))return {guide:'pavement'};
+  if(/\b(bumps?|dips?|potholes?)\b/i.test(text))return {guide:'roughness'};
+ }
+ const proposal=previous?previous+'\nRefine it: '+text:text;
+ if(proposal.length>480)return {reply:'That will exceed the build limit. Edit the brief below to keep the most important part.',proposal:previous};
+ return {reply:previous?'I added that detail. What else should change before you try it?':'What should the tool show or let you do first? You can also edit the brief and build it now.',proposal};
+}

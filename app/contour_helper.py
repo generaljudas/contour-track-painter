@@ -57,7 +57,7 @@ def installation_token(origin):
 def request(body):
     action = body.get('action')
     fields = {'status': set(), 'idea': {'text', 'settings'}, 'submit': {'settings', 'benefit', 'tested'},
-              'create': {'text', 'parent'}, 'result': {'id'}, 'review': {'id', 'digest', 'benefit', 'tested'},
+              'plan': {'text', 'context'}, 'create': {'text', 'parent'}, 'result': {'id'}, 'review': {'id', 'digest', 'benefit', 'tested'},
               'quota': set(), 'requestAllowance': {'nickname', 'note'}}
     if action not in fields or set(body) != fields[action] | {'action'}:
         raise ValueError('Unsupported helper action.')
@@ -83,7 +83,7 @@ def request(body):
     conn = transport(url.hostname, url.port, timeout=5 if action == 'status' else 32)
     try:
         data = json.dumps(body, ensure_ascii=False).encode()
-        if len(data) > 4096:
+        if len(data) > (160000 if action == 'plan' else 4096):
             raise ValueError('Helper request too long.')
         conn.request('POST', '/api/helper', data, {
             'Authorization': 'Bearer ' + invite, 'Content-Type': 'application/json'})

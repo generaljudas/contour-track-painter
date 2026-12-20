@@ -119,3 +119,16 @@ body:has(#helperStrip:not([hidden])) #helper{bottom:164px;max-height:calc(100vh 
 @media(max-width:900px){
  body:has(#helperStrip:not([hidden])) #helper{bottom:208px;max-height:calc(100vh - 280px)}
 }
+
+#helper:has(#featurePage:not([hidden])){width:min(392px,95vw)}
+#featureChat{max-height:clamp(155px,28vh,320px);overflow:auto;scrollbar-width:thin}
+#featureChat>div{padding:9px 12px;border-radius:12px;max-width:92%;margin:0 0 9px;white-space:pre-wrap;overflow-wrap:anywhere}
+#featureChat strong{display:block;font-size:11px;letter-spacing:.04em;margin-bottom:3px}
+#featureChat .mine{margin-left:auto;background:#194636;color:white;border-bottom-right-radius:3px}
+#featureChat .mine strong{color:#ffdb81}
+#featureChat .answer{background:#eaf0e5;color:#183b30;border-bottom-left-radius:3px}
+#featureChat button,#helperNote button,#featureMake{display:block;width:100%;margin-top:8px}
+#featurePlan{margin:8px 0 12px;padding:10px;background:#edf2e8;border-radius:10px}
+#helper #featureBrief{resize:vertical;margin:5px 0}
+#helper #featurePlan label,#helper:has(#featureChat:not(:empty)) #featureQuestion{font-size:14px}
+#helper #featurePrivacy{font-size:11.5px;line-height:1.4}

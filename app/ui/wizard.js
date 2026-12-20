@@ -1,5 +1,6 @@
 import {checkFeature,checkResult,sample} from './feature_contract.js';
 import {ideaGuide,reviewCheck} from './wizard_guidance.js';
+import {conversation,localPlan,roadEditRequest} from './wizard_chat.js';
 import {library} from './wizard_library.js';
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -44,15 +45,21 @@ export function wizard(root,editor,engine){
    <div><strong>Help wanted</strong><small id="featureContext"></small></div>
    <div id="featureOptions"></div>
   </section>
+  <div id="featureChat" role="log" aria-label="Idea conversation"></div>
+  <div role="status" id="featureStatus"></div>
+  <div id="featureGuide" role="status" hidden></div>
   <form id="featureForm">
    <label for="featurePrompt" id="featureQuestion">What would make this easier?</label>
-   <textarea id="featurePrompt" rows="3" maxlength="480" required placeholder="Find long straights where I could put a camera. Let me jump to each one."></textarea>
-   <div class="helper-row"><button class="primary" id="featureMake">Build my idea</button>
+   <textarea id="featurePrompt" rows="2" maxlength="480" required placeholder="Find long straights where I could put a camera. Let me jump to each one."></textarea>
+   <div class="helper-row"><button type="submit" class="primary" id="featureSendChat">Send</button>
     <button type="button" id="featureClear" hidden>Start over</button></div>
    <p id="featurePrivacy"></p>
   </form>
-  <div role="status" id="featureStatus"></div>
-  <div id="featureGuide" role="status" hidden></div>
+  <section id="featurePlan" hidden>
+   <label for="featureBrief">Build brief</label>
+   <textarea id="featureBrief" rows="3" maxlength="480"></textarea>
+   <button type="button" class="primary" id="featureMake">Build my idea</button>
+  </section>
   <div id="featureLive" hidden>
    <div class="helper-row"><strong id="featureName"></strong><button id="featureBack">Undo change</button><button id="featureRedo">Redo</button></div>
    <div id="featureOutput"></div>
@@ -71,6 +78,8 @@ export function wizard(root,editor,engine){
  const get=name=>root.querySelector('#feature'+name);
  const note=text=>{get('Status').textContent=text};
  const prompt=get('Prompt'),output=get('Output');
+ const chat=conversation(get('Chat'),editor),brief=get('Brief');
+ function resetChat(){chat.clear();brief.value='';prompt.value='';guide.clear()}
  const guide=ideaGuide(root,editor),review=reviewCheck(get('Check'),get('Send'));
  let active=false,config={},busy=false,job=0,worker,timeout,timer,survey,road,station,paintCount;
  let current=null,marks=[],ready=false,running=false;
@@ -90,7 +99,7 @@ export function wizard(root,editor,engine){
    row.className='helper-row';
    open.textContent=feature.title;
    open.onclick=()=>{
-    prompt.value='';
+    resetChat();
     note('Saved on this device.');
     select({feature,state:{},saved:true});
    };
@@ -128,24 +137,29 @@ export function wizard(root,editor,engine){
   const kept=current&&saved.some(item=>shelf?.same(item,current.feature));
   get('Keep').disabled=busy||!ready||!!kept;
   get('Keep').textContent=kept?'✓ Saved in My tools':'Keep for me';
-  get('Make').disabled=busy||!config.coding||!!current?.saved;
-  get('Make').hidden=prompt.hidden=get('Question').hidden=get('Privacy').hidden=!!current?.saved||(!busy&&!config.coding);
+  get('SendChat').disabled=busy||!config.coding;
+  get('Plan').hidden=!brief.value||!!current?.saved;
+  brief.disabled=busy;
+  get('Make').disabled=busy||!config.coding||!!current?.saved||!!prompt.value.trim();
+  get('SendChat').hidden=prompt.hidden=get('Question').hidden=get('Privacy').hidden=!!current?.saved||(!busy&&!config.coding);
   get('Clear').textContent=current?.saved?'Back to My tools':'Start over';
   get('Make').textContent=busy?'Working…':current?.id?'Update my idea':current?'Make my version':'Build my idea';
-  get('Clear').hidden=!current&&!busy;
+  get('Clear').hidden=!current&&!busy&&!chat.active;
   get('Back').hidden=!history.length||busy;
   get('Redo').hidden=!future.length||busy;
   get('Share').hidden=!current?.id||!config.submit||!!current?.sent;
   get('Share').disabled=busy||!ready;
   get('Send').disabled=busy||!ready||!review.evidence();
-  get('Help').hidden=!!current||busy||!config.coding;
-  get('Question').textContent=current?'What would you change?':'What would make this easier?';
+  get('Help').hidden=!!current||busy||chat.active||!config.coding;
+  get('Question').textContent=chat.active?'Your reply':current?'What would you change?':'What would make this easier?';
   guide.refresh();
-  get('Examples').hidden=!!current||busy;
+  get('Examples').hidden=!!current||busy||chat.active;
   prompt.disabled=busy||!config.coding;
-  prompt.placeholder=current?'What would you change about this version?':'Find long straights where I could put a camera. Let me jump to each one.';
+  prompt.maxLength=config.chat?3000:480;
+  prompt.placeholder=chat.active?'Add a detail or ask a question…':current?'What would you change about this version?':'Find long straights where I could put a camera. Let me jump to each one.';
   get('Privacy').textContent=config.coding?
-   'Checks use no attempts. Building uses one. Your idea and prior code go to the host and OpenAI. Your road stays here.':
+   (config.chat?'Chat and the brief go to the host and OpenAI. ':'Local planning. ')+
+   'Build sends the brief and prior code for one attempt. Chat clears on restart.':
    'No build attempts are used while offline.';
   if(current)get('Name').textContent=current.feature.title;
  }
@@ -214,30 +228,63 @@ export function wizard(root,editor,engine){
   const b=document.createElement('button');b.textContent=feature.title+'  →';
   if(feature.title==='Corner Scout')b.dataset.scout='';
   if(feature.title==='Slope Changes')b.dataset.slopes='';
-  b.onclick=()=>{prompt.value='';note('Example from the team');select({feature:checkFeature(feature),state:{}})};
+  b.onclick=()=>{resetChat();note('Example from the team');select({feature:checkFeature(feature),state:{}})};
   get('Gallery').append(b);
  }
  function restore(from,to,message){
   if(busy||!current||!from.length)return;
   to.push(current);note(message);select(from.pop(),true);
+  brief.value='';chat.remember('');chat.say(message+' Now editing '+current.feature.title+'.');controls();
  }
  get('Back').onclick=()=>restore(history,future,'Change undone.');
  get('Redo').onclick=()=>restore(future,history,'Change restored.');
  get('Clear').onclick=()=>{
-  job++;busy=false;prompt.value='';note('');select(null);prompt.focus();
+  job++;busy=false;resetChat();note('');select(null);prompt.focus();
  };
  prompt.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();get('Form').requestSubmit()}};
  get('Form').onsubmit=async e=>{
   e.preventDefault();
   if(busy||!config.coding||current?.saved||!prompt.value.trim())return;
-  const seq=++job,start=Date.now(),text=prompt.value.trim();
+  const text=prompt.value.trim(),seq=++job;
+  if(!config.chat&&text.length>480)return note('The host is in local planning mode. Use up to 480 characters.');
+  const context=chat.context(current?.feature.title);
+  prompt.value='';guide.clear();note('');chat.ask(text);
+  if(roadEditRequest(text)){
+   brief.value='';chat.remember('');chat.road();controls();prompt.focus();return;
+  }
+  busy=true;controls();note('Thinking about your idea…');
+  try{
+   const result=config.chat?await editor.request('plan',{text,context}):localPlan(text,brief.value);
+   if(seq!==job)return;
+   note('');
+   if(result.guide){
+    brief.value='';chat.remember(text);guide.show(result.guide,text);return;
+   }
+   if(typeof result.reply!=='string'||typeof result.proposal!=='string'||result.proposal.length>480)throw Error('Please try describing your idea again.');
+   brief.value=result.proposal;
+   chat.remember(brief.value||text);
+   chat.say(result.reply);
+  }catch(error){
+   if(seq===job){note(error.message);prompt.value=text}
+  }finally{
+   if(seq===job){busy=false;controls();if(active)prompt.focus()}
+  }
+ };
+ prompt.addEventListener('input',()=>{get('Make').disabled=busy||!!prompt.value.trim()||!config.coding});
+ brief.oninput=()=>chat.remember(brief.value);
+ get('Make').onclick=async()=>{
+  if(busy||!config.coding||current?.saved||prompt.value.trim())return;
+  const text=brief.value.trim();
+  if(!text)return note('Describe what to build first.');
+  if(roadEditRequest(text)){brief.value='';chat.road();controls();return}
+  const seq=++job,start=Date.now();
   busy=true;guide.clear();get('Review').hidden=true;controls();note('Checking what the Wizard can build…');
   try{
    const parent=current?.id||(current?'example-'+await fingerprint(current.feature):null);
    if(seq!==job)return;
    const result=await editor.request('create',{text,parent});
    if(seq!==job)return;
-   if(result.guide){note('');guide.show(result.guide);return}
+   if(result.guide){note('');guide.show(result.guide,text);return}
    const {id}=result;
    if(!id)throw Error('No preview was started.');
    note('Codex is writing your feature…');
@@ -250,8 +297,10 @@ export function wizard(root,editor,engine){
     const feature=checkFeature(result.feature);
     if(await fingerprint(feature)!==result.digest)throw Error('The preview changed. Try again.');
     if(seq!==job)return;
-    prompt.value='';note('Try it below. You can ask for another change.');
-    select({id,digest:result.digest,feature,state:{}});return;
+    brief.value='';note('');chat.remember(text);
+    chat.say(feature.title+' is ready below. Try it and tell me what to change.');
+    select({id,digest:result.digest,feature,state:{}});
+    get('Live').scrollIntoView({block:'nearest'});return;
    }
    if(seq===job)note('The build took too long. Try a smaller request.');
   }catch(error){if(seq===job)note(error.message)}
