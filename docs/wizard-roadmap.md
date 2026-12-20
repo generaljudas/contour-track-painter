@@ -2,9 +2,9 @@
 
 A creator should be able to describe a missing tool, try it on their own stage, refine it, keep it locally, and continue using it after an update. Personal tools need no maintainer approval. Sharing, inclusion in Contour and release are separate decisions.
 
-## Branch progress
+## Included in 0.3.9
 
-The initial implementation covers the checked items below. These are development results. The 0.3.8 download and public sponsor have not been updated. [Try the examples](getting-started.md#personal-tools-development-branch) and [repeat the checks](development.md#personal-tool-validation).
+The checked items describe the first version of personal editing tools. Sponsored features require a compatible online host. [Try the examples](getting-started.md#personal-tools) and [repeat the checks](development.md#personal-tool-validation).
 
 - [x] Use Roadside Rows, Hillside Groves and Nearby Cleanup locally. Each produces a reviewed proposal for one selected asset. Rows and groves use local road normals and a sampled slope cutoff. This does not guarantee physical separation from every nearby bend or other object.
 - [x] Keep up to 20 tools with a local identifier, API number, most recent brief, supported numeric controls, enable switch and five previous versions. Inspect and share portable code, try an import in isolation, and bind Alt + 1 through 9. Flag duplicate titles and reject conflicting shortcut assignments.
