@@ -2,7 +2,7 @@
 
 A creator should be able to describe a missing tool, try it on their own stage, refine it, keep it locally, and continue using it after an update. Personal tools need no maintainer approval. Sharing, inclusion in Contour and release are separate decisions.
 
-## Workspace changes in source
+## Workspace changes in 0.3.10
 
 - [x] Use one chat for local changes, sponsored tools, refinements, repair and tool management. Keep generated controls and plots in the inspector. Show tools on the map toolbar and proposals on the active painting.
 - [x] Allow reversible changes to route labels, a halfway button, tool order, layout settings and workflow shortcuts. Keep preferences independently of manually saved drafts.
