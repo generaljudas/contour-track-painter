@@ -2,6 +2,15 @@
 
 A creator should be able to describe a missing tool, try it on their own stage, refine it, keep it locally, and continue using it after an update. Personal tools need no maintainer approval. Sharing, inclusion in Contour and release are separate decisions.
 
+## Branch progress
+
+The initial implementation covers the checked items below. These are development results. The 0.3.8 download and public sponsor have not been updated. [Try the examples](getting-started.md#personal-tools-development-branch) and [repeat the checks](development.md#personal-tool-validation).
+
+- [x] Use Roadside Rows, Hillside Groves and Nearby Cleanup locally. Each produces a reviewed proposal for one selected asset. Rows and groves use local road normals and a sampled slope cutoff. This does not guarantee physical separation from every nearby bend or other object.
+- [x] Keep up to 20 tools with a local identifier, API number, most recent brief, supported numeric controls, enable switch and five previous versions. Inspect and share portable code, try an import in isolation, and bind Alt + 1 through 9. Flag duplicate titles and reject conflicting shortcut assignments.
+- [x] Check API versions when opening the library, skip damaged entries, block incompatible versions and offer individual sponsored refinement or repair. The new version must be kept explicitly. This check does not test behavioral equivalence.
+- [x] Exercise a compiled desktop UI with a disposable fixture, reload the page, restore a shortcut and numeric setting, and round-trip a named draft on two bundled surveys with a synthetic tree asset. The sponsored repair test uses a mock provider.
+
 ## Starting point and boundaries
 
 0.3.8 already runs isolated analysis tools on sampled survey and recent placement data. It supports charts, numeric controls, labels, map marks, jumps and checklists. Quick tweaks and the workflow bar are local. Arbitrary editor source revisions still belong in the separate Juniper Bend practice window. Never run a downloaded editor patch in the privileged window. Offer a supported personal tool when possible and label practice experiments clearly.
@@ -10,10 +19,10 @@ The editor owns the current draft, terrain, asset catalog, selection, undo histo
 
 ## 1. Use a tool on a real painting
 
-- [ ] Expose a clear route from chat to personal tools. Retain offline examples and saved tools. Explain sponsored generation, limits, privacy and the difference between keeping a tool and saving a draft.
-- [ ] Let isolated programs propose bounded additions using the selected asset and targeted removals from recent painting. Draw proposals in Plan. Apply or discard, undo and redo as a single normal edit. Test stale previews, duplicate positions, unavailable assets, locked objects and roads without coverage.
-- [ ] Ship a usable roadside planting tool and cleanup tool. Allow chat to generate and refine variations. Keep the executable contract versioned and the personal library separate from installed code.
-- [ ] Validate a saved result through reopen, independent stage reuse, packaged Windows upgrade, cook and offline driving. Keep each result separate.
+- [x] Expose a clear route from chat to personal tools. Retain offline examples and saved tools. Explain sponsored generation, limits, privacy and the difference between keeping a tool and saving a draft.
+- [x] Let isolated programs propose bounded additions using the selected asset and targeted removals from recent painting. Draw proposals in Plan. Apply or discard, undo and redo as a single normal edit. Test stale previews, duplicate positions, unavailable assets, locked objects and roads without coverage.
+- [x] Ship a usable roadside planting tool and cleanup tool. Allow chat to generate and refine variations. Keep the executable contract versioned and the personal library separate from installed code.
+- [ ] Repeat with a packaged Windows upgrade, actual asset catalog, cook and offline drive. Confirm paid generation and repair on a staging sponsor. Keep each result separate.
 
 ## 2. Personal workspace and recovery
 

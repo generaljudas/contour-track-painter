@@ -39,6 +39,19 @@ For changes to personal editor experiments, run `node app/test_editor_lab.mjs` a
 
 Windows CI runs the offline suite and `build/TestDesktopUpdate.ps1`. Use Windows and an extracted package for stock-asset decoding, native cooks, installer fixtures and in-game checks. Record the results separately from offline tests.
 
+### Personal tool validation
+
+Build the [Wizard runtime](../helper/README.md#build-and-try-locally) first. Run the normal offline suite, then use the development Python environment for the two-survey check. Build a fresh host with the Wizard option and point both window checks at its output.
+
+```powershell
+node helper/runtime/test.mjs
+python -B build/PersonalToolSmoke.py
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File build/TestPersonalTools.ps1 -App '<fresh host output>'
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File build/TestEditorExperiment.ps1 -App '<fresh host output>'
+```
+
+The first window test opens the regular editor and bundled QuickJS worker with synthetic HTTP data in a temporary WebView2 profile. It checks review, discard, apply, undo, redo, keep, settings, cleanup and shortcut launch after page reload. The survey check uses the bundled Hafren Ridge and North Wales Run with a synthetic catalog, writes disposable named drafts and fits exported placements. Neither uses the installed game. The second window test covers practice isolation. Before deployment verify a matching sponsor, prior client behavior, user profile migration, actual provider calls and a packaged upgrade. A new editor source fingerprint requires a matching practice host.
+
 ### Offline foliage studies
 
 To study the Greece placement algorithm, measure catalog availability and tree

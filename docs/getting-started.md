@@ -127,6 +127,18 @@ Open a painting and choose **Contour Wizard**. Type a question or describe a cha
 
 The host sends your request and editor source including prior changes to OpenAI. Avoid private details. The app remembers up to 21 versions and their agreed plans on the device. Host versions expire after seven days. You can try a saved version offline with the matching app, but refining and proposing require a current host copy. The team receives your message privately with the version you tried and your test confirmation. The request leaves out the rest of the chat and your stage. The team can share the change publicly after review.
 
+### Personal tools (development branch)
+
+The 0.3.8 download has analysis tools and a practice editor. The following steps require the new development build. Open an editable painting, switch to **Plan** and make sure painted objects are visible. Select a tree or another scenery asset, then choose **Contour Wizard → Personal tools on this painting** or **••• → Personal tools & analysis**.
+
+1. Try **Roadside Rows**. Set the start with the route slider. Adjust the spacing, distance from the local road edge, pair count and slope limit. **Hillside Groves** offers seeded clusters. **Nearby Cleanup** looks for the selected asset near a marked sample among the last 500 painted objects. All three run offline.
+2. Choose the tool’s preview button. Review green plus signs for additions or red crosses for removals in Plan. Zoom out to see distant proposals. Check the asset, count and skipped spots. A proposal contains at most 128 items. Fixed event objects, baseline removals and terrain painting are excluded. Slope and setback estimates cannot guarantee collision clearance.
+3. Choose **Discard** or **Apply**. Changing the painting, asset or station invalidates the preview. A committed change takes one ordinary painting undo step. Save the painting manually. The saved objects travel with your draft and do not require the tool.
+4. **Keep for me** stores the tool separately on this device. Use **My tools → Manage** to disable, remove, revert, or set an **Alt + 1** through **Alt + 9** shortcut. Close the Wizard before using the shortcut. **Remember these settings** saves supported numeric controls. For sharing, review the source under **Show code to share** and copy it. The recipient can paste it under **Try a shared tool**. Review shared code before trying it.
+5. With an updated sponsor, ask for a tool such as “Preview groups of three of my selected asset every 25 m, starting at the slider.” For an existing tool, choose **Refine or repair**. Inspect the saved source and edit the proposed brief before building. The host and OpenAI receive the brief and prior tool code. Do not enter personal details. A build uses a sponsored attempt. Try the result, then choose **Replace saved version** to keep it. You can revert through five prior revisions.
+
+Compatibility refers to the tool API. Test the behavior yourself. No personal tool runs on startup. Changes to the editor source in the main chat still run on the practice road.
+
 ### Tools and layouts
 
 Try asking **Why are Edit road and Back to painting so far apart?** in **••• → Saved tools & analysis**. Choose **Show me where** to highlight the real buttons. Open Edit road on a Free Draw stage to see the return button. Use **Done** to end the guide. For broader feedback choose **Discuss the full idea** when sponsored chat is online.
@@ -135,7 +147,7 @@ Try asking **Why are Edit road and Back to painting so far apart?** in **••�
 
 Open a painting and choose **Contour Wizard → ••• → Quick tweaks**. Try **Jump 50 m at a time** or **Show elevation & slope**. Compare the preview, undo it or keep the layout on this device. Your painting stays unchanged.
 
-Choose **••• → Saved tools & analysis**. Try Corner Scout offline. With sponsored access, type an idea and press **Enter** to send it. **Shift+Enter** inserts a line break. Ask a follow-up, decide what to keep and edit the build brief. Choose **Build my idea** to spend a build attempt if approved. Try the preview, describe a refinement and choose **Update my idea**. **Undo change** and **Redo** let you compare versions. **Keep for me** stores the tool in **My tools** for offline use on any road. Refine it before closing this session.
+Choose **••• → Saved tools & analysis**. Try Corner Scout offline. With sponsored access, type an idea and press **Enter** to send it. **Shift+Enter** inserts a line break. Ask a follow-up, decide what to keep and edit the build brief. Choose **Build my idea** to spend a build attempt if approved. Try the preview, describe a refinement and choose **Update my idea**. **Undo change** and **Redo** let you compare versions. **Keep for me** stores the tool in **My tools** for offline use on any road. On 0.3.8, refine it before closing this session.
 
 The conversation stays in memory until **Start over** or app exit. Chat sends your message, the original goal, the current brief and recent discussion (up to 32,000 characters of context) to the host and OpenAI. Chat has a separate limit from the default 20 builds per rolling day. Older hosts offer local planning until upgraded. Asking to extend a Free Draw road opens a local shortcut without a model call.
 
