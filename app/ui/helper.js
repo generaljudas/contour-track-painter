@@ -136,17 +136,28 @@ export function helper(editor){
  }
  $('featureMode').onclick=()=>mode(true);
  $('layoutMode').onclick=()=>mode(false);
+ let statusRequest=0;
+ async function refreshConnection(){
+  const seq=++statusRequest;
+  function set(next){
+   config=next;render();studio?.connect(config);quota.connect(config);
+  }
+  set({checking:true});
+  let next={};
+  try{next=await editor.request('status',{})}catch{}
+  if(seq===statusRequest)set(next);
+ }
  function toggle(show){
   if(show){
    welcome.hide();
-   const status=editor.request('status',{}).then(result=>{config=result;render();studio?.connect(config);quota.connect(config)}).catch(()=>{});
-   engine??=Promise.all([import('./feature_engine.js'),status]).then(([{default:bundle}])=>{
-    studio=wizard($('featurePage'),{...editor,request:trackedRequest,openTweaks(text){
+   refreshConnection();
+   engine??=import('./feature_engine.js').then(({default:bundle})=>{
+    studio=wizard($('featurePage'),{...editor,request:trackedRequest,refreshConnection,openTweaks(text){
      mode(false);
      if(text.length<=240){prompt.value=text;local(text)}
     }},bundle);studio.connect(config);
     $('helperModes').hidden=false;
-    mode(!!config.coding&&!prompt.value&&same(preview,saved));
+    mode(!prompt.value&&same(preview,saved));
    }).catch(()=>{}); // Standard builds can run the layout helper alone.
   }
   root.hidden=!show;open.setAttribute('aria-expanded',String(show));

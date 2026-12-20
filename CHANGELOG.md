@@ -1,5 +1,11 @@
 # Changes
 
+## 0.3.4-beta.1 — Wizard preview
+
+- Open **Contour Wizard** on a painting to try Corner Scout, adjust the layout and build original editor tools while sponsored generation is available. No user account or personal API key is required.
+- **Keep for me** saves a working tool locally. Reopen it in **My tools** on another stage or while offline. Undo and redo are available during editing.
+- The Wizard can inspect road samples and placements and create interactive panels, markers and navigation. It cannot alter a cooked surface, install files or save a draft.
+
 ## 0.3.3
 
 - Open **New Track → Open Free Draw** to design an original gravel road, with freehand bends, hairpins, road banking and elevation. Save the JSON and choose **Import sketch** to open a new editable stage.

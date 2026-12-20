@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.3.3'
+VERSION = '0.3.4-beta.1'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -38,7 +38,8 @@ def main():
     for name in ('python-base', 'site-packages', 'node', 'webview-sdk', 'upstream', 'decoder-archive'):
         parser.add_argument('--'+name, required=True, type=Path)
     parser.add_argument('--node-license', type=Path)
-    parser.add_argument('--wizard', action='store_true', help='Include the optional Contour Wizard preview engine')
+    parser.add_argument('--wizard', action=argparse.BooleanOptionalAction, default=True,
+                        help='Include the Contour Wizard preview engine (default on)')
     parser.add_argument('--output', type=Path, default=ROOT/'dist'/('Contour-'+VERSION+'-windows'))
     args = parser.parse_args()
     output = args.output.resolve()
@@ -117,10 +118,18 @@ def main():
         if file.name in {'python.exe', 'pythonw.exe', 'python3.dll', 'python312.dll', 'LICENSE.txt'} or file.name.startswith('vcruntime') and file.suffix == '.dll':
             copy(file, runtime/file.name)
     tree(args.python_base/'DLLs', runtime/'DLLs')
+    # Some Windows runtimes load a distrust list beside ssl.py using a real
+    # filesystem path. Preserve that layout and the vendor's verification policy.
+    distrust = args.python_base/'Lib/codex-rejected-cas.pem'
+    if distrust.is_file():
+        copy(distrust, runtime/distrust.name)
+        copy(distrust.with_name('ssl.py'), runtime/'ssl.py')
     # Standard library only, excluding the build machine's unrelated packages.
     with zipfile.ZipFile(runtime/'python312.zip', 'w', zipfile.ZIP_STORED) as library:
         for file in (args.python_base/'Lib').rglob('*'):
             relative = file.relative_to(args.python_base/'Lib')
+            if relative.as_posix() == 'ssl.py' and distrust.is_file():
+                continue
             if file.is_file() and file.suffix == '.py' and not set(relative.parts) & {'site-packages', '__pycache__', 'test', 'tests', 'idlelib', 'tkinter', 'ensurepip', 'turtledemo'}:
                 library.write(file, relative.as_posix())
     site = runtime/'Lib/site-packages';site.mkdir(parents=True)
@@ -149,6 +158,9 @@ def main():
     import tempfile
     with tempfile.TemporaryDirectory(prefix='contour-package-check-') as profile:
         isolated=dict(env,LOCALAPPDATA=profile)
+        subprocess.run([str(runtime/'python.exe'), '-I', '-B', '-c',
+            'import ssl; ctx=ssl.create_default_context(); assert ctx.check_hostname and ctx.verify_mode==ssl.CERT_REQUIRED'],
+            cwd=output,env=isolated,check=True)
         subprocess.run([str(runtime/'python.exe'),'-I','-B','-c',
             'from automation import dispatch; import project; from lidar_native import fit_world; import new_stage_cook,new_stage_menu,new_stage_install,wales_ground; assert not dispatch("stage.list"); assert "collaboration.apply" in dispatch("api.describe")["methods"]; assert project.LAB.name=="engine"'],
             cwd=output,env=isolated,check=True)

@@ -75,6 +75,13 @@ body:has(#helperStrip:not([hidden])) #helper{bottom:164px;max-height:calc(100vh 
 #helper #allowanceForm textarea{font-size:13px;margin-top:5px}
 #helper:has(#featurePage:not([hidden])){width:min(365px,95vw);bottom:46px;max-height:calc(100vh - 120px)}
 #helper #featureForm{margin:0}
+#featureConnection{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#40674f;font-size:12px;margin-bottom:9px}
+#featureLibrary{margin:8px 0 14px}
+#featureSaved .helper-row{margin-top:5px}
+#helper #featureSaved button:first-child{background:#194636;color:#fff9e4;text-align:left;overflow-wrap:anywhere}
+#helper #featureSaved button:last-child{flex:none;font-size:12px}
+#helper #featureKeep{width:100%;color:#194636;background:#ffdb81;margin:4px 0}
+#helper #featureForm [hidden]{display:none}
 #featureHelp{margin-bottom:14px}
 #featureHelp>div:first-child{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
 #helper #featureContext{font-size:12px;color:#41624f}

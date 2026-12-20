@@ -23,6 +23,7 @@ assert.equal(opportunities({mode:'plan',tool:'paint'},0)[1],'grades');
 assert.equal(localDecision('Add a pavement marker for my route'),null);
 assert.equal(localDecision('Find sudden dips on the road'),null);
 assert.equal(localDecision('Add bumps and dips to the stage'),'roughness');
+assert.equal(localDecision(ideas.grades[1],{mode:'feature'}),'slopes');
 assert.equal(localDecision('Please add some pavement patches in the gravel stage'),'pavement');
 
 const db=new DatabaseSync(':memory:');

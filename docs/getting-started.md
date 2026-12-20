@@ -111,7 +111,9 @@ Use **Skyline** on an imported survey to compare the original view and seven alt
 
 Open a painting and choose **Contour Wizard** in the footer. Try **Jump 50 m at a time** or **Show elevation & slope**. Compare the preview, undo it or keep the layout on this device. Your painting stays unchanged.
 
-With the optional preview engine and a connected invitation, choose **New feature**. Pick a suggested problem or type your own. **Build my idea** checks whether the Wizard can make the tool. A suggestion to narrow the idea costs no generation attempt. You decide whether to try it. You can test a preview, refine it and use **Undo change** or **Redo** while it’s open. Preview history ends when you start over or close the app.
+In the Wizard preview build, choose **New feature**. Try Corner Scout offline. When sponsored generation is online, pick a suggestion or type your own. No personal account or API key is needed. **Build my idea** checks whether the Wizard can make the tool. A suggestion to narrow the idea costs no generation attempt. Test the preview, refine it and use **Undo change** or **Redo**. **Keep for me** stores the tool in **My tools** on this device. Open it again on any road, even offline. Interactive state resets on reopening. Refine the tool before closing the session.
+
+Opening the Wizard checks the public project directory and contacts the sponsor service using a random local identifier. The tunnel provider and host process network requests. Generation sends your description and any prior feature code to the host and OpenAI. Keep personal information out of prompts. The host limits usage by installation and network. Your painting and road samples stay on your device.
 
 If review is enabled, check the code for personal information, choose what improved and confirm that you tested the version before sharing publicly. Your road data stays local. At the daily generation limit you can request more attempts from the team.
 

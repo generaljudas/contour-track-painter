@@ -7,7 +7,7 @@ export function allowancePanel(root,request){
   <button type="button" id="allowanceCopy" hidden>Copy request reference</button>
   <button type="button" id="allowanceAsk" hidden>Request more attempts</button>
   <form id="allowanceForm" hidden>
-   <label for="allowanceNickname">Your Discord name or nickname</label>
+   <label for="allowanceNickname">Your name or nickname</label>
    <input id="allowanceNickname" maxlength="40" required>
    <label for="allowanceNote">What have you made, and what do you want to try next?</label>
    <textarea id="allowanceNote" rows="3" maxlength="480" required placeholder="Describe your progress or include a link to a screenshot or contribution."></textarea>
@@ -29,7 +29,7 @@ export function allowancePanel(root,request){
   const result=info.request;
   pendingReference=!info.suspended&&result?.status==='pending'?result.reference:null;
   get('Copy').hidden=!pendingReference;
-  if(info.suspended)message('Your invitation is suspended. Contact the Contour team.');
+  if(info.suspended)message('Access suspended. Contact the Contour team.');
   else if(result?.status==='pending')message('Request sent. Share reference '+result.reference+' with the Contour team. Refresh to check for approval.');
   else if(info.expires)message('Extra attempts approved until '+new Date(info.expires).toLocaleString()+'.');
   else if(result?.status==='declined'&&!info.canRequest)message('Your last request was declined. Contact the Contour team if you want to discuss it.');
@@ -51,7 +51,7 @@ export function allowancePanel(root,request){
   if(!pendingReference)return;
   try{
    await navigator.clipboard.writeText('Contour Wizard request '+pendingReference);
-   message('Reference copied. Send it to the Contour team in Discord.');
+   message('Reference copied. Send it to the Contour team.');
   }catch{message('Share request reference '+pendingReference+' with the Contour team.')}
  };
  get('Ask').onclick=()=>{get('Form').hidden=false;get('Ask').hidden=true;get('Nickname').focus()};

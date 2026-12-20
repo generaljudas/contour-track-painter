@@ -1,0 +1,31 @@
+# Stage only the helper and its pinned runtime, outside the synced workspace.
+param([Parameter(Mandatory=$true)][string]$NodeRuntime)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$dest = Join-Path $env:LOCALAPPDATA 'ContourWizardHost'
+if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'runtime\node_modules\quickjs-emscripten-core'))) {
+    throw 'Install the pinned runtime first.'
+}
+if ((& (Join-Path $NodeRuntime 'node.exe') --version) -notmatch '^v24\.') { throw 'Provide Node 24 and its LICENSE.txt.' }
+foreach ($dir in @('bin','helper','app\ui','helper\runtime')) {
+    [void][IO.Directory]::CreateDirectory((Join-Path $dest $dir))
+}
+foreach ($name in @('node.exe','LICENSE.txt')) {
+    Copy-Item -LiteralPath (Join-Path $NodeRuntime $name) -Destination (Join-Path $dest 'bin')
+}
+foreach ($name in @('StartHost.ps1','admin.mjs','sponsored.mjs','server.mjs','features.mjs','guardrails.mjs','allowance.mjs','scope.mjs','codex.mjs','providers.mjs')) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $dest 'helper')
+}
+foreach ($name in @('feature_contract.js','wizard_brief.js','helper_model.js','helper_presets.js')) {
+    Copy-Item -LiteralPath (Join-Path $root "app\ui\$name") -Destination (Join-Path $dest 'app\ui')
+}
+foreach ($name in @('verify.mjs','engine.mjs','package.json')) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "runtime\$name") -Destination (Join-Path $dest 'helper\runtime')
+}
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'features') -Destination (Join-Path $dest 'helper') -Recurse -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'runtime\node_modules') -Destination (Join-Path $dest 'helper\runtime') -Recurse -Force
+foreach ($mode in @('Local','Public')) {
+    $line = '@echo off' + [Environment]::NewLine + 'powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0helper\StartHost.ps1" -Mode ' + $mode + [Environment]::NewLine + 'if errorlevel 1 pause'
+    Set-Content -LiteralPath (Join-Path $dest "Start Wizard $mode.cmd") -Value $line -Encoding Ascii
+}
+Write-Host "Launchers prepared in $dest. No credentials included."

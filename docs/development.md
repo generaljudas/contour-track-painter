@@ -122,7 +122,7 @@ After changing the mark, install the optional SVG renderer in your development e
 
 ## Assemble the portable ZIP
 
-For a Wizard pilot build, first follow the [runtime build instructions](../helper/README.md#build-and-try-locally) through the runtime tests, then add `--wizard` to the packaging command below. This includes the preview worker, gallery and license notice. Build from a fresh checkout. Configure the host and invitations separately. The default package includes local layout adjustments only.
+Before packaging, follow the [Wizard runtime instructions](../helper/README.md#build-and-try-locally) through the runtime tests in a fresh checkout. The standard package includes the worker, gallery and license notice. Use `--no-wizard` only for a layout-only build. Configure sponsored access separately on the operator PC.
 
 Prepare these build inputs separately:
 

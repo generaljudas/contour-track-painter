@@ -1,8 +1,57 @@
-"""Optional pilot. The editor supplies only a revocable individual invitation."""
+"""Desktop bridge. Never accept a provider credential or a destination from the UI."""
+import hashlib
 import http.client
 import json
 import os
+from pathlib import Path
+import re
+import secrets
+import threading
+import time
 from urllib.parse import urlsplit
+
+
+_lock = threading.Lock()
+_directory = ('', 0)
+
+
+def sponsored_origin():
+    """Fetch only the public Contour project's endpoint, never follow redirects."""
+    global _directory
+    with _lock:
+        origin, expires = _directory
+        if time.monotonic() < expires:
+            return origin
+        conn = http.client.HTTPSConnection('raw.githubusercontent.com', timeout=5)
+        try:
+            conn.request('GET', '/generaljudas/contour-track-painter/main/docs/wizard-host.json')
+            response = conn.getresponse()
+            if response.status != 200:
+                raise ValueError('Wizard directory unavailable.')
+            origin = json.loads(response.read(1024)).get('origin')
+            if origin is not None and not re.fullmatch(
+                    r'https://[a-z0-9][a-z0-9-]{0,62}\.ngrok-free\.(?:app|dev)', origin):
+                raise ValueError('Invalid Wizard address.')
+            _directory = (origin, time.monotonic() + (300 if origin else 30))
+            return origin
+        finally:
+            conn.close()
+
+
+def installation_token(origin):
+    # Local Windows profile, independent of the stage workspace and project exports.
+    path = Path(os.environ['LOCALAPPDATA']) / 'ContourTrackPainter' / 'wizard-id'
+    with _lock:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with path.open('xb') as stream:
+                stream.write(secrets.token_bytes(32))
+        except FileExistsError:
+            pass
+        seed = path.read_bytes()
+    if len(seed) != 32:
+        raise ValueError('Invalid Wizard profile. Contact the Contour team.')
+    return 'ctw1_' + hashlib.sha256(seed + origin.encode()).hexdigest()
 
 
 def request(body):
@@ -14,10 +63,12 @@ def request(body):
         raise ValueError('Unsupported helper action.')
     origin = os.environ.get('CONTOUR_HELPER_URL')
     invite = os.environ.get('CONTOUR_HELPER_INVITE')
-    if not origin or not invite:
+    if not origin and not invite:
+        origin = sponsored_origin()
+    if not origin:
         if action == 'status':
             return {}
-        raise ValueError('Helper is offline.')
+        raise ValueError('Sponsored tools are offline. Saved tools still work.')
     url = urlsplit(origin)
     if url.path not in ('', '/') or url.query or url.fragment or url.username or not url.hostname:
         raise ValueError('Use the helper origin only.')
@@ -28,7 +79,8 @@ def request(body):
     else:
         raise ValueError('Use HTTPS for the helper.')
     # No redirects, desktop paths, project data or provider credentials.
-    conn = transport(url.hostname, url.port, timeout=32)
+    invite = invite or installation_token(origin)
+    conn = transport(url.hostname, url.port, timeout=5 if action == 'status' else 32)
     try:
         data = json.dumps(body, ensure_ascii=False).encode()
         if len(data) > 4096:
@@ -40,5 +92,7 @@ def request(body):
         if response.status != 200:
             raise ValueError('Helper declined request. ' + str(result.get('error', ''))[:160])
         return result
+    except (OSError, http.client.HTTPException, json.JSONDecodeError):
+        raise ValueError('The Wizard host is offline. Try again later.') from None
     finally:
         conn.close()
