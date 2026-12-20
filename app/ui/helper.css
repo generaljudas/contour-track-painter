@@ -206,7 +206,6 @@ body:has(#workflowDock[data-edge=bottom]:not([hidden])) #helper{bottom:98px;max-
 #labForm:focus-within{border-color:#548871;box-shadow:0 0 0 2px #5082691a}
 #helper #labPrompt{border:none;outline:0;resize:none;margin:0;min-height:42px;max-height:150px;padding:5px;background:none;field-sizing:content}
 #helper #labSend{color:white;border:0;background:#174635;padding:0;flex:0 0 32px;height:32px;border-radius:50%;font-size:20px}
-#labPrivacy{display:block;font:12px/1.4 "Segoe UI",sans-serif;letter-spacing:normal;color:#52675c;line-height:1.4;margin:8px 4px 0}
 body #helper.personal.previewing:not([hidden]){inset:0;width:100vw;height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none}
 body:has(#helper.previewing)>:not(#helper){visibility:hidden}
 @media(max-width:350px){#helper.personal .helper-head{font-size:13px;gap:0;padding:7px}}
