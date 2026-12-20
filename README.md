@@ -17,19 +17,21 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 ![Contour Track Painter showing a gravel road in the editor](docs/images/contour-editor.png)
 
-**Updating from 0.3.1, 0.3.0 or beta.7?** Save your draft, reopen Contour and click **Update available** next to the logo. Version 0.3.2 brings the gold mountain from the stage download page to the editor and Windows icon. Your workspace and shortcuts stay in place. [Update instructions](docs/getting-started.md#update-contour)
+**Updating from 0.3.2 or earlier?** Save your draft, reopen Contour and click **Update available** next to the logo. Version 0.3.3 adds experimental Free Draw stage creation. Your workspace and shortcuts stay in place. [Update instructions](docs/getting-started.md#update-contour)
 
 ## Try your first stage
 
 You’ll need a Windows PC and a Steam copy of Assetto Corsa Rally on build **26756580**.
 
-1. Download the **0.3.2** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.2)
+1. Download the **0.3.3** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.3)
 2. Open **New Track → Showcase stages**, choose **El Habal – La Noria**, and click **Build & Install**. Contour prepares a 6.20 km gravel stage from your game files. Review the file list, close Assetto Corsa Rally, and click **Install this draft**.
 3. For new stages installed from the editor, look under **Wales** in Free Practice. Downloaded stages use **Contour Stages**. If you use the optional Quick Drive launcher, choose **Local stages** there. [Setup and driving guide](docs/getting-started.md)
 
 Try **Pánuco – Copala** for a longer run or **FENCING/CONES TEST** for a quick test. To edit a showcase, choose **Open editable copy**. Choose **Testing Area** to practise placing scenery on a short stretch of gravel. [Showcases and recovery](docs/beta.md)
 
 ## Make a stage from your own road
+
+To create an imaginary gravel route, choose **New Track → Open Free Draw**, draw the plan, elevation and banking, and save the sketch. Back in Contour, choose **New Track → Import sketch**, open the JSON and give the new stage a name. Apply **Greece Style Fill** for vegetation and keep **Desert Dunes Fill** for the skyline. Save a named draft, then build and review the installation. The experimental editor keeps the authored cross sections and adds start and finish space. [Free Draw controls](experiments/free-draw/README.md)
 
 1. **Pick a road.** Open **New Track → Import LiDAR** and load a supported ground survey. It gives Contour the heights that shape the terrain. Trace the road on the map or use an optional GPX file as a guide. Contour can fit the line to nearby flatter ground. [Files you can use](docs/survey-review.md#what-opens)
 2. **Shape the drive.** Mark the part you want to drive, pick a direction, and adjust its scale. Check the height profile for steep spots or dips.

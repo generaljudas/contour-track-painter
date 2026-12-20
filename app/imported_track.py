@@ -51,7 +51,8 @@ def refresh(stages):
         except (ValueError,TypeError,OSError):
             # A damaged project must not prevent the other tracks opening.
             continue
-        stages[metadata['key']] = (metadata['name'], 'LiDAR gravel alpha', str(file.parent), metadata['level'])
+        style = 'Free Draw gravel' if metadata['source'].get('kind') == 'contour-sketch/1' else 'LiDAR gravel alpha'
+        stages[metadata['key']] = (metadata['name'], style, str(file.parent), metadata['level'])
         stale.discard(key)
     for key in stale:
         stages.pop(key, None)
@@ -209,7 +210,8 @@ def load(instance, key):
     peak_camber = float(np.degrees(np.arctan(np.max(np.abs(right[:, 2]-left[:, 2])/separation))))
     from showcases import RETIRED_REVERSE_KEY, identify, retired_survey
     showcase = identify(instance)
-    instance.info = dict(key=key, name=metadata['name'], style='LiDAR gravel alpha',
+    style = 'Free Draw gravel' if metadata['source'].get('kind') == 'contour-sketch/1' else 'LiDAR gravel alpha'
+    instance.info = dict(key=key, name=metadata['name'], style=style,
                          revision=instance.revision, length=float(instance.station[-1]),
                          road=np.round(np.column_stack((instance.points, instance.width, instance.station)), 3).tolist(),
                          plants=[], new_stage=True,

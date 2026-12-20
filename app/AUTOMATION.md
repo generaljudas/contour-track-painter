@@ -27,11 +27,14 @@ For machine clients, use `--stdio` and send one JSON-RPC 2.0 request per line. T
 | `stage.starters` → `stage.create_starter` | List the four prepared roads, then pass a catalog `id` to create a fresh full-route project. Its new stage key is distinct from the catalog ID |
 | `stage.create_sample` | Create the independent short Gold Hill project |
 | `source.inspect` → `stage.create` | Inspect a ground GeoTIFF, then supply `path`, `name`, `route_pixels` and `lidar_confirmed: true`. Choose `mode: "full"` or `"test"` and optionally `width_m`. Route pixels use full-resolution image coordinates |
+| `stage.create_sketch` | Pass `sketch` as the saved Free Draw JSON text and `name` for a fresh authored gravel route. Preserves the source recipe and adds start and finish space. |
 | `stage.browse` | List editable tracks without opening any survey or painting. Returns `id`, `name` and `modified` (painting file modification time in Unix seconds, or null if unavailable). |
 | `stage.list`, `stage.geometry` | Discover local projects and read centreline, right vector, station and width. Geometry uses metres in the survey-local frame. Optional `from_m`, `to_m` and `step` limit returned samples |
 | `asset.search`, `asset.ecosystem` | Search the owner's installed asset catalog, or find references from the Wales ecosystem and tested palette. Asset IDs are exact `/Game/` paths. Search paginates with `offset`, `limit` and `next_offset` |
 
 `stage.create_starter`, `stage.create_sample` and `stage.create` create authoring projects. An install runs separately after cooking. [Supported input and limits](LIDAR-ALPHA.md)
+
+`stage.create_sketch` accepts `contour-sketch/1` input. Use the same project, foliage, draft and reviewed install calls as for an imported route. The source kind identifies the authored geometry. An unbuildable curve or crossing is reported before registration.
 
 If you resized a GeoTIFF uniformly before import, pass the multiplier as `survey_scale` to `stage.create`, for example `1.15`. The importer records the scale for Greece Style Fill and uses the dimensions already in the file. Shared projects carry the declaration with the terrain.
 

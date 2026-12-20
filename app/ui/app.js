@@ -1049,6 +1049,7 @@ function setCreatingTrack(busy){
  $('newTrackNotice').dataset.busy=String(busy);
  $('openSurvey').disabled=busy;
  $('createSample').disabled=busy;
+ $('openFreeDraw').disabled=$('importSketch').disabled=$('sketchName').disabled=busy;
  for(const id of ['showcaseChoice','driveShowcase','editShowcase'])$(id).disabled=busy||!$('showcaseChoice').value;
  $('newTrackDialog').querySelector('.close').disabled=busy;
 }
@@ -1097,6 +1098,35 @@ $('createSample').onclick=async()=>{
  finally{setCreatingTrack(false);}
 };
 $('newTrackDialog').addEventListener('cancel',e=>{if(creatingTrack)e.preventDefault();});
+
+$('openFreeDraw').onclick=()=>{
+ const host=window.chrome?.webview;
+ if(host)host.postMessage({type:'open-free-draw'});
+ else showNewTrackNotice('Open experiments/free-draw/index.html from your checkout.');
+};
+window.contourFreeDrawOpenError=message=>showNewTrackNotice(message);
+$('importSketch').onclick=()=>{if(!creatingTrack)$('sketchFile').click();};
+$('sketchFile').onchange=async e=>{
+ const file=e.target.files[0];
+ e.target.value='';
+ if(!file||creatingTrack||!$('newTrackDialog').open)return;
+ if(file.size>2000000){showNewTrackNotice('Open a Free Draw sketch below 2 MB.');return;}
+ if(loading||pendingChanges&&!confirm('Discard unsaved changes and open the new Free Draw stage?'))return;
+ const name=$('sketchName').value.trim()||file.name.replace(/\.json$/i,'').slice(0,70);
+ setCreatingTrack(true);
+ showNewTrackNotice('Preparing the drawn road, start and finish…');
+ try{
+  const result=await rpc('stage.create_sketch',{name,sketch:await file.text()});
+  await refreshStageList();
+  const pending=pendingChanges;
+  pendingChanges=false;
+  try{if(!await load(result.stage))throw Error('Finish opening the current painting first.');}
+  catch(error){pendingChanges=pending;throw error;}
+  $('newTrackDialog').close();
+  note('Free Draw road ready. Apply Greece Style Fill for foliage, then Save your draft.');
+ }catch(error){showNewTrackNotice(error.message);}
+ finally{setCreatingTrack(false);}
+};
 
 new CollaborationUI({rpc,current:()=>({doc,revision:savedRevision}),save:async()=>{if(pendingChanges)await checkpoint('Before combining shared work');},
  refresh:async key=>{pendingChanges=false;await load(key);},

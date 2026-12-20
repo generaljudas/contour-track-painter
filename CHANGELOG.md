@@ -1,5 +1,12 @@
 # Changes
 
+## 0.3.3
+
+- Open **New Track → Open Free Draw** to design an original gravel road, with freehand bends, hairpins, road banking and elevation. Save the JSON and choose **Import sketch** to open a new editable stage.
+- Free Draw uses the same road, collision, automatic dressing and desert surround builders as Contour. The import preserves the drawing's road sections and reserves approach and braking space outside them. Apply Greece Style Fill, save a named draft and choose **Build & Install**.
+- The elevation graph can zoom down to 2 m for small terrain changes. The forward preview follows the drawing and the banking tool allows up to 45° of lean in either direction.
+- Free Draw is experimental. Inspect the route and test it offline. Update through **Update available** or extract the complete Windows ZIP.
+
 ## 0.3.2
 
 - The editor header, Windows executable and app windows now use the gold mountain from the stage download page. Shortcuts that use the app icon pick up the new design.

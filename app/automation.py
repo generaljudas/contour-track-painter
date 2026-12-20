@@ -35,6 +35,7 @@ METHODS={
  "stage.starters":"List the bundled, ready-to-paint starter tracks.",
  "stage.create_starter":"Create an independent project from a bundled starter track. Required id.",
  "stage.create":"Create an independent LiDAR stage. Required path, name, route_pixels, lidar_confirmed true. Optional width_m, mode (test/full). Does not build or install.",
+ "stage.create_sketch":"Create an independent authored Free Draw stage. Required sketch (JSON text) and name. Does not build or install.",
  "guide.status":"Check whether the first-track guide was permanently dismissed for this user.",
  "guide.dismiss":"Permanently dismiss the first-track guide for this user, across workspaces.",
  "api.describe":"List available methods and input fields.",
@@ -220,6 +221,9 @@ def dispatch(method,p=None):
         return create_starter(p.get('id'))
     if method=='stage.create':
         from imported_track import create
+        return create(p)
+    if method=='stage.create_sketch':
+        from free_draw import create
         return create(p)
     if method in ("guide.status", "guide.dismiss"):
         from application import PROFILE
