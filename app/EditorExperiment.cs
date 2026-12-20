@@ -40,7 +40,7 @@ sealed class EditorExperiment : UserControl {
     }
     // Keep the normal editor layout usable even with the conversation docked.
     public void FitEditor() {
-        browser.ZoomFactor=Math.Max(.6,Math.Min(1.0,Math.Min(browser.Width/900.0,browser.Height/640.0)));
+        browser.ZoomFactor=Math.Max(.68,Math.Min(1.0,Math.Min(browser.Width/900.0,browser.Height/640.0)));
     }
     public async Task Start() {
         browser.CreationProperties=new CoreWebView2CreationProperties {
