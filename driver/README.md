@@ -2,6 +2,8 @@
 
 **[Download El Habal, Pánuco and Castle Creek](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.19)
 
+**[Free Draw Hairpin Test](https://github.com/generaljudas/contour-track-painter/releases/tag/free-draw-hairpin-v1)** is a separate experimental 1.31 km Forward stage with a 156 m descent, 92,406 autofill placements, 342 spectators and the 360° desert surround. It is built from the original Free Draw road. The release includes the editable project and sketch for Contour 0.3.3, plus Windows Setup and ACRLauncher Edition installers. Keep any editor-managed copy with Contour.
+
 ### ACRLauncher Edition
 
 Use this separate Windows download for a first install with [VictorLab75’s ACR Launcher](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/docs/README.md#install-mods). If you already installed this stage with the editor or standard Setup, keep managing it there. Installing both can create a duplicate.

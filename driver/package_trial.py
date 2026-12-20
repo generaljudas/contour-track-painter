@@ -27,6 +27,7 @@ LAYOUTS = {
     'el-habal': {'hafren.extended.layout.json.gz'},
     'panuco-forward': {'north-wales.approved.layout.json.gz', 'north-wales.hillside.json.gz'},
     'castle-creek': set(),
+    'free-draw-hairpin': set(),
 }
 # All three editions use the same reviewed world and crowd writers.
 WRITERS = {

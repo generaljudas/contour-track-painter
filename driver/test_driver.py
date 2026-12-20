@@ -58,8 +58,8 @@ class LauncherZipTests(unittest.TestCase):
             launcher_zip.write_zip(self.folder, path, self.expected, group)
             with self.assertRaises(stage_doctor.Issue):
                 launcher_zip.verify_zip(path, self.expected, 'Another Stage')
-        self.assertEqual(len(groups), 3)
-        self.assertEqual(len(names), 3)
+        self.assertEqual(len(groups), len(recipe.STAGES))
+        self.assertEqual(len(names), len(recipe.STAGES))
 
     def test_only_one_launcher_item_no_private_metadata(self):
         (self.folder/'private.json').write_bytes(b'secret')
@@ -167,7 +167,7 @@ class RecipeTests(unittest.TestCase):
         for slug in recipe.STAGES:
             row = source_recipe.reference(slug)
             castle = slug == 'castle-creek'
-            self.assertEqual(row['version'], 8 if castle else 7)
+            self.assertEqual(row['version'], 1 if slug == 'free-draw-hairpin' else 8 if castle else 7)
             if castle:
                 self.assertEqual(row['timing_gates_m'][::3], [40., 6740.])
             self.assertTrue(row['photo'])
@@ -185,7 +185,7 @@ class RecipeTests(unittest.TestCase):
             for name, f in row['files'].items():
                 target = source_recipe.release_name(name, f['role'], row['version'])
                 if f['role'] == 'paint':
-                    self.assertIn('_89_P.' if castle else '_88_P.', target)
+                    self.assertIn('_82_P.' if slug == 'free-draw-hairpin' else '_89_P.' if castle else '_88_P.', target)
                 else:
                     self.assertEqual(name, target)
 
@@ -204,11 +204,11 @@ class RecipeTests(unittest.TestCase):
                 check_castle_finish(audit | dict(native_world=world | change))
 
     def test_only_the_requested_forward_stages(self):
-        self.assertEqual(set(recipe.STAGES), {'el-habal','panuco-forward','castle-creek'})
+        self.assertEqual(set(recipe.STAGES), {'el-habal','panuco-forward','castle-creek','free-draw-hairpin'})
         for slug, (stage, name, km) in recipe.STAGES.items():
             row = dict(stage=stage, title=name, slug=slug, level='ContourLidar'+stage[6:],
                        game_build=recipe.BUILD, format=recipe.FORMAT, version=1, reverse=False,
-                       timing_gates_m=[0, 2000, 4000, km*1000])
+                       timing_gates_m=[0, km*1000/3, km*2000/3, km*1000])
             recipe.check_header(row)
             for change in (dict(stage='lidar-ffffffffffff'), dict(game_build='1'), dict(reverse=True),
                            dict(version=0), dict(timing_gates_m=[1, 3, 2, 4])):
@@ -1001,7 +1001,8 @@ class MenuAuditTests(unittest.TestCase):
 
     def test_same_index_coverage_different_combined_menus(self):
         owned = self.write('Local_1_P', self.levels, assets=True)
-        for count, expected, method in ((3, 'checked', None), (1, 'pending', 'gzip'), (3, 'checked', 'zlib')):
+        for count, expected, method in ((len(self.levels), 'checked', None), (1, 'pending', 'gzip'),
+                                        (len(self.levels), 'checked', 'zlib')):
             source = self.source(self.write('PRIVATE_9_P', self.levels[:count], compression=method))
             audit = self.audit.Audit(self.game, [source], True)
             audit.inspect([owned])

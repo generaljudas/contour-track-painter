@@ -17,6 +17,7 @@ SOURCES = {
     'e97f9e66c23abcfa6a41ea6a0ca2f400e0f49d77639ad03b6cbb4a84a1c32521': ('el-habal', 'hafren'),
     '86db6b2f5edb234e120561e9695409824daf61a06eb9fb93d34df9f3416efdbd': ('panuco-forward', 'north-wales'),
     '8d6c5f3a3e0ecc532b3a0f0d6979c94cd3483f74524034ed6eaaef685003b698': ('castle-creek', None),
+    'a8c55a8fdd95950e1c55a0e5d82bce0c3ae1cb3f2cd1be3201ee134e68e43a46': ('free-draw-hairpin', None),
 }
 
 
@@ -44,6 +45,9 @@ def read(stream):
     metadata = dict(format='contour-lidar-stage/1', key=key, name=title, mode='full',
                     level='ContourLidar'+key[6:], collaboration_revision=doc['revision'],
                     source={'showcase':showcase} if showcase else {})
+    if slug == 'free-draw-hairpin':
+        metadata['source'] = dict(kind='contour-sketch/1', source_type='Free Draw authored road',
+                                  sha256='3b2d066f21109a724d3f873c96d97778ff89aaf1a68d39700242100cf07595df')
     return slug, metadata, road, doc
 
 
@@ -60,12 +64,13 @@ def cook(path, folder, progress):
     writers = new_stage_cook.writers()
     require(writers['world'] == 5 and writers['dressing'] == 10)
     from crowd_banks import supplement
-    return new_stage_cook.build(doc, folder, progress, driver_trial=True, crowd_plan=supplement)
+    crowd_plan = None if slug == 'free-draw-hairpin' else supplement
+    return new_stage_cook.build(doc, folder, progress, driver_trial=True, crowd_plan=crowd_plan)
 
 
 # Stage editions advance independently. An unrelated installer must keep
 # its existing repair path and paint priority.
-EDITIONS = {'el-habal': 7, 'panuco-forward': 7, 'castle-creek': 8}
+EDITIONS = {'el-habal': 7, 'panuco-forward': 7, 'castle-creek': 8, 'free-draw-hairpin': 1}
 
 
 def release_name(name, role, edition):
