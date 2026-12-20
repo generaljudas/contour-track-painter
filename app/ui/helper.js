@@ -20,7 +20,10 @@ export function helper(editor){
  open.id='contourWizard';open.textContent='✦  Contour Wizard';
  open.setAttribute('aria-controls','helper');open.setAttribute('aria-expanded','false');
  document.querySelector('footer').append(open);
- const welcome=wizardWelcome(open);
+ const welcome=wizardWelcome(open,()=>{
+  toggle(true);
+  engine.then(()=>{if(studio&&!root.hidden)openLab()});
+ });
  const root=document.createElement('aside');
  root.hidden=true;root.id='helper';root.setAttribute('aria-label','Contour Wizard');
  root.innerHTML=`

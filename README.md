@@ -17,13 +17,13 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 ![Contour Track Painter showing a gravel road in the editor](docs/images/contour-editor.png)
 
-**Updating to 0.3.6?** Save your draft, reopen Contour and click **Update available** next to the logo. Choose **Edit road** on a Free Draw stage to change the route and elevation in a new copy. Tell **Contour Wizard** which steps feel awkward. Follow the pointers or try your own workflow bar. Your workspace and shortcuts stay in place. [Update instructions](docs/getting-started.md#update-contour)
+**Updating to 0.3.7?** Save your draft, reopen Contour and click **Update available** next to the logo. Open a painting, choose **Contour Wizard → My version** and try the free Halfway example. Describe an editor change, test it on a practice road and propose it for everyone without a GitHub account. Your workspace and shortcuts stay in place. [Update instructions](docs/getting-started.md#update-contour)
 
 ## Try your first stage
 
 You’ll need a Windows PC and a Steam copy of Assetto Corsa Rally on build **26756580**.
 
-1. Download the **0.3.6** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.6)
+1. Download the **0.3.7** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.7)
 2. Open **New Track → Showcase stages**, choose **El Habal – La Noria**, and click **Build & Install**. Contour prepares a 6.20 km gravel stage from your game files. Review the file list, close Assetto Corsa Rally, and click **Install this draft**.
 3. For new stages installed from the editor, look under **Wales** in Free Practice. Downloaded stages use **Contour Stages**. If you use the optional Quick Drive launcher, choose **Local stages** there. [Setup and driving guide](docs/getting-started.md)
 

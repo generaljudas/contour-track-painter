@@ -4,7 +4,7 @@ To drive El Habal, Pánuco Forward or Castle Creek without the editor, [pick a W
 
 Contour lets you make or decorate a rally stage and drive it offline in Assetto Corsa Rally. Try a finished stage first to see what Contour builds. Then open a copy to decorate or bring your own elevation map. You build the stage in Contour and drive it in Assetto Corsa Rally.
 
-Download the complete **0.3.6 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.6) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
+Download the complete **0.3.7 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.7) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
 
 ## First run and updates
 
@@ -25,7 +25,7 @@ In builds with the welcome screen, Contour opens with **No track open**. Choose 
 
 ### Update Contour
 
-Save your draft and click **Update available** to install 0.3.6. This update adds a [guided tour and personal workflow bar](#contour-wizard). If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
+Save your draft and click **Update available** to install 0.3.7. This update adds [My version](#my-version-037) to Contour Wizard. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
 
 Contour checks for releases in the background. When **Update available** appears next to the Contour logo and name at the top left, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
 
@@ -115,7 +115,7 @@ Give the revised road another name and choose **Create new stage**. Contour vali
 
 ## Contour Wizard
 
-### My version (0.3.7 preview)
+### My version (0.3.7)
 
 Open a painting and choose **Contour Wizard → My version**. Try the **Halfway** sample for free. Look beside Finish side on the practice road, click Halfway, then close that window to return to your painting.
 

@@ -1,6 +1,6 @@
 # Changes
 
-## 0.3.7-beta.1 (in development)
+## 0.3.7
 
 - **My version** can try changes to real editor source in a separate practice window. Compare the original, refine a change, undo it and reopen versions on the same device.
 - **Propose for everyone** sends an exact version to the sponsor's review inbox without a GitHub account. Only a maintainer can turn a reviewed version into a public draft pull request.
