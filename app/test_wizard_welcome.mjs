@@ -11,19 +11,28 @@ globalThis.document={
  addEventListener:(type,fn)=>listeners.set(type,fn),
  removeEventListener:type=>listeners.delete(type)
 };
-function start(guideVisible){
+function start(guideVisible,tryVersion){
  let opened=false,focused=false;
- const card=elements.wizardWelcome={hidden:true};
+ elements.wizardTitle={};
+ const card=elements.wizardWelcome={hidden:true,querySelector:()=>({})};
  elements.firstTrackGuide={hidden:!guideVisible};
  elements.guideExtra={after:element=>{assert.equal(element,card);card.inGuide=true}};
  for(const id of ['guideNext','guideBack','wizardDismiss','wizardTry']){
   elements[id]={addEventListener:(type,fn)=>{elements[id][type]=fn}};
  }
- const intro=wizardWelcome({click(){opened=true;intro.hide()},focus(){focused=true}});
+ const intro=wizardWelcome({click(){opened=true;intro.hide()},focus(){focused=true}},tryVersion);
  intro.show();
  return {card,intro,opened:()=>opened,focused:()=>focused};
 }
 saved.set('contour.firstTrackGuide.v1','already finished');
+saved.set('contour.wizardWelcome.v1','seen');
+let personal=false;
+const updated=start(false,()=>{personal=true});
+assert.ok(!updated.card.hidden);
+assert.match(elements.wizardTry.textContent,/Open My version/);
+elements.wizardTry.onclick();
+assert.ok(personal&&start(false).card.hidden);
+saved.delete('contour.wizardWelcome.v2');
 const returning=start(false);
 assert.equal(returning.card.hidden,false);
 assert.ok(!returning.card.inGuide);

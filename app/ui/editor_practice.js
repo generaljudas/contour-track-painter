@@ -6,7 +6,7 @@
  for(const name of ['RTCPeerConnection','webkitRTCPeerConnection','showOpenFilePicker','showSaveFilePicker','showDirectoryPicker'])
   Object.defineProperty(window,name,{value:undefined});
  if(self!==top)return;
- localStorage.setItem('contour.wizardWelcome.v1','seen');
+ localStorage.setItem('contour.wizardWelcome.v2','seen');
  const road=[],path=[];
  let distance=0;
  for(let i=0;i<=240;i++){
