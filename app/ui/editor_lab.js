@@ -49,8 +49,7 @@ export function editorLab(root,request,refresh,editor,workflow){
   <form id="labForm">
    <textarea id="labPrompt" aria-label="Message Contour Wizard" maxlength="3000" rows="2" required placeholder="Ask for a change…"></textarea>
    <button id="labSend" type="submit" aria-label="Send" title="Send (Enter)">↑</button>
-  </form>
-  <small id="labPrivacy">Chat and changes go to the host and OpenAI. Your painting stays here.</small>`;
+  </form>`;
  const get=id=>document.getElementById('lab'+id);
  const prompt=get('Prompt'),brief=get('Brief'),chat=conversation(get('Chat'),editor);
  const panel=root.closest('#helper'),thread=get('Thread');
