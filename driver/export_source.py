@@ -22,6 +22,9 @@ INPUTS = {
     'castle-creek': (
         '0150b45f644db44d4e4d7f843ac8d6f46b5e847e9f504be8af03c1188611d45c',
         '714edff306c1fc3cb2b6a6f64642498f779ce86e3ce832a2ed1f6082e6f0e9e6', 493847),
+    'free-draw-hairpin': (
+        '93143695249a3cec99a00f3d66b8da905d0985200ad93e7df6263aa914506682',
+        '5712eb60bb8903637c0773f7dce7bbcd68e840c964784b1e3a9e9317d8593058', 92406),
 }
 
 
@@ -41,8 +44,8 @@ def painting(doc, key, count):
 
 def loading_frame(slug, draft, photo):
     from loading_photo import import_photo, validate
-    if slug == 'castle-creek':
-        require(photo is not None, 'Provide the approved Castle Creek PNG with --photo.')
+    if slug in ('castle-creek', 'free-draw-hairpin'):
+        require(photo is not None, 'Provide the approved loading PNG with --photo.')
         frame = import_photo(photo)
     else:
         require(photo is None, 'Use the embedded photo from the approved showcase draft.')
@@ -80,6 +83,6 @@ if __name__ == '__main__':
     parser.add_argument('road', type=Path)
     parser.add_argument('painting', type=Path)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--photo', type=Path, help='Approved Castle Creek photo only.')
+    parser.add_argument('--photo', type=Path, help='Approved Castle Creek or Free Draw loading PNG.')
     args = parser.parse_args()
     export(args.stage, args.road, args.painting, args.output, args.photo)

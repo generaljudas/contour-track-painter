@@ -26,6 +26,9 @@ MENUS = {
     ('castle-creek', 8): (
         '82bc49e95d153faf20e12525719d283cbe2307d812d4873e2ea9de8575da3d74',
         70208, '282ee498ec6114d10a3c2733b70874d7e99435e1e16848faaa84eef2583799bb'),
+    ('free-draw-hairpin', 1): (
+        '215d33abe2026fb3e0bff5367bf584d74a43d6e4c5762b974656c0396403f5cd',
+        70208, '2e27dcd37832d6ed0697f3e01c25cecd94b77b2140094f886edd0c19fa93a01a'),
 }
 
 
