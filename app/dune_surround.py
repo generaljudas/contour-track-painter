@@ -115,8 +115,8 @@ def _exterior(track, rim, edges, ridge):
     return centre, radius, step, tree, circle, angle, exterior, elevations
 
 
-def _terrain(track, *, rim_normals=None, variation=0):
-    return prepare_terrain(track, rim_normals=rim_normals)(variation)
+def _terrain(track, *, rim_normals=None, variation=0, soft=False):
+    return prepare_terrain(track, rim_normals=rim_normals)(variation, soft=soft)
 
 
 def prepare_terrain(track, *, rim_normals=None):
@@ -167,7 +167,7 @@ def prepare_terrain(track, *, rim_normals=None):
     position_distance = tree.query(points[:, :2])[0]
     template = points
 
-    def render(variation):
+    def render(variation, *, soft=False):
         points = template.copy()
         heights = elevations(variation)
         points[len(rim):len(rim)+len(exterior), 2] = heights
@@ -185,6 +185,9 @@ def prepare_terrain(track, *, rim_normals=None):
         analytic /= np.linalg.norm(analytic, axis=1)[:, None]
         alpha = _smoothstep((position_distance-NORMAL_BLEND_START_M)/(RIM_BLEND_M-NORMAL_BLEND_START_M))
         normals = normals*(1-alpha[:, None])+analytic*alpha[:, None]
+        if soft:
+            # Leave the measured edge untouched and ease slope contrast outwards.
+            normals[:, :2] *= (1 - .8*alpha[:, None])
         normals[lower] = np.column_stack((np.cos(angle), np.sin(angle), np.zeros(SKIRT_POINTS)))
         if rim_normals is not None:
             seam = np.unique(constraints)
@@ -207,7 +210,7 @@ def prepare_terrain(track, *, rim_normals=None):
     return render
 
 
-def append_section(pk, section, world, faces, material, reference):
+def append_section(pk, section, world, faces, material, reference, *, replace=False):
     """Append a visual surround and verify the existing exports and geometry."""
     from cook import component
     from native import import_path
@@ -216,6 +219,8 @@ def append_section(pk, section, world, faces, material, reference):
     from stagegen.extract.zen import Package
 
     index, head, parts, border, box, refs, tail = component(pk, True)
+    if replace:
+        parts, refs = parts[:-1], refs[:-1]
     lo = np.minimum(box[:3]-box[3:6], world.min(axis=0))
     hi = np.maximum(box[:3]+box[3:6], world.max(axis=0))
     centre, extent = (lo+hi)/2, (hi-lo)/2

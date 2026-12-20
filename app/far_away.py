@@ -11,12 +11,14 @@ PRESETS={
 def validate_config(value):
     if value is None:return
     if isinstance(value,dict) and value.get('preset') in SURROUNDS:
-        if value['preset'] == 'elatia_360' and set(value) == {'preset', 'variation'}:
-            if type(value['variation']) is not int or not 0 <= value['variation'] <= 7:
+        if set(value) <= {'preset', 'variation', 'lighting'}:
+            if value.get('lighting', 'default') not in ('default', 'dynamic', 'soft'):
+                raise ValueError('Unknown dune lighting mode.')
+            if 'variation' in value and (value['preset'] != 'elatia_360'
+                    or type(value['variation']) is not int or not 0 <= value['variation'] <= 7):
                 raise ValueError('Choose one of the eight dune views.')
             return
-        if set(value) != {'preset'}:raise ValueError('A 360° background only needs its preset.')
-        return
+        raise ValueError('Unknown 360° background setting.')
     if not isinstance(value,dict) or value.get('preset') not in PRESETS:raise ValueError('Unknown far-away scenery preset.')
     if value.get('side') not in ('left','right'):raise ValueError('Far-away scenery side must be left or right.')
     for field,lo,hi in [('distance_m',400,2500),('scale',.1,1),('station_fraction',0,1),('height_offset_m',-300,300)]:

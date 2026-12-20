@@ -18,6 +18,31 @@ class IncrementalPaintTests(unittest.TestCase):
         self.records = [{'copy_id': 'one', 'mesh': '/Game/SM_Grass', 'placement_ids': ['a', 'b']},
                         {'copy_id': 'two', 'mesh': '/Game/SM_Tree', 'placement_ids': ['c']}]
 
+    def test_visual_dependencies(self):
+        from visual_revision import plan
+        sky = dict(preset='elatia_360')
+        before = dict(self.old, far_away=sky)
+        audit = dict(horizon=dict(variation=0, added_bytes=123, foreground_sections_sha256=['road']))
+        def change(**values):
+            return dict(before, far_away=dict(sky, **values))
+        dynamic = change(lighting='dynamic')
+        soft = change(lighting='soft')
+        self.assertEqual(plan(before, dynamic, audit), ['sun'])
+        self.assertEqual(plan(before, soft, audit), ['sun', 'dunes'])
+        self.assertEqual(plan(before, change(variation=1), audit), ['dunes'])
+        self.assertIsNone(plan(before, dict(soft, added=[]), audit))
+        self.assertIsNone(plan(before, dict(soft, road_texture_width_m=2), audit))
+        self.assertIsNone(plan(before, dict(soft, pace_note_edits=['different']), audit))
+        self.assertIsNone(plan(before, dict(soft, far_away=None), audit))
+        photo = dict(before, loading_photo=dict(name='same', png='one'))
+        self.assertIsNone(plan(before, photo, audit))
+        self.assertIsNone(plan(photo, before, audit))
+        self.assertEqual(plan(photo, dict(photo, loading_photo=dict(name='same', png='two')), audit), ['photo'])
+        audit['horizon'].update(dune_band_cells=3, precomputed_sun_shadows=False)
+        self.assertIsNone(plan(dynamic, change(variation=2), audit))
+        self.assertEqual(plan(dynamic, soft, audit), ['dunes'])
+        self.assertEqual(plan(dynamic, before, audit), ['sun'])
+
     def test_deletion_only_and_unchanged_coverage(self):
         new = {**self.old, 'added': [self.old['added'][0], self.old['added'][2]]}
         self.assertEqual(deletion_plan(self.old, new, self.records), {'one': ['b']})
@@ -191,6 +216,25 @@ class IncrementalPaintTests(unittest.TestCase):
                      patch('incremental_paint.build_edit_revision', return_value={'ok':True}) as encode:
                     def quiet(_):
                         pass
+                    with patch('incremental_paint.build_visual_revision', return_value={'fast':True}) as fast:
+                        old['far_away'] = {'preset':'elatia_360'}
+                        audit.update(ground_style={'style':'continuous-dirt-v1', 'material':'soil'},
+                                     horizon=dict(material='soil', preset='elatia_360', variation=0))
+                        audit['project_sha256'] = fingerprint(old)
+                        visual_plan = dict(painting_revision=fingerprint(old), audit_sha256=plan['audit_sha256'])
+                        receipt['plan_id'] = visual_plan['plan_id'] = fingerprint(visual_plan)[:16]
+                        values['install-plan.json'] = visual_plan
+                        sun = dict(old, far_away=dict(old['far_away'], lighting='dynamic'))
+                        self.assertEqual(try_build(sun, workspace/'out'), {'fast':True})
+                        self.assertEqual(fast.call_args.args[-2], ['sun'])
+                        encode.assert_not_called()
+                        audit['horizon']['dune_band_cells'] = 2
+                        with self.assertRaisesRegex(ValueError, 'foliage band'):
+                            try_build(dict(sun, far_away=dict(sun['far_away'], variation=1)), workspace/'out')
+                        old['far_away'] = None
+                        audit.update(ground_style={'style':'wales-fresh-v2'}, horizon=None, project_sha256=fingerprint(old))
+                        values['install-plan.json'] = plan
+                        receipt['plan_id'] = plan['plan_id']
                     self.assertEqual(select_parent(old, quiet, preview=True)['layout'], {'people':[]})
                     self.assertEqual(try_build(old, workspace/'out'), {'ok':True})
                     layout.assert_called_with(prior, audit, [])

@@ -40,6 +40,16 @@ class HorizonTests(unittest.TestCase):
         render = prepare_terrain(track)
         v, f, _, _ = render(0)
         other, faces, normals, report = render(3)
+        soft, connectivity, light, _ = render(3, soft=True)
+        np.testing.assert_array_equal(soft, other)
+        np.testing.assert_array_equal(connectivity, faces)
+        np.testing.assert_array_equal(light[:4], normals[:4])
+        np.testing.assert_allclose(np.linalg.norm(light, axis=1), 1.)
+        self.assertLess(np.mean(np.abs(light[:, :2])), np.mean(np.abs(normals[:, :2])))
+        for mode in ('default', 'soft', 'dynamic'):
+            validate_config(dict(preset='elatia_360', lighting=mode))
+        with self.assertRaises(ValueError):
+            validate_config(dict(preset='elatia_360', lighting='unknown'))
         np.testing.assert_array_equal(render(0)[0], v)
         np.testing.assert_array_equal(_terrain(track, variation=3)[0], other)
         np.testing.assert_array_equal(v[:, :2], other[:, :2])

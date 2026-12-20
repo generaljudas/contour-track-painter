@@ -134,7 +134,7 @@ def _incremental_ground_ready(record, approval):
         with audit_file.open('rb') as handle:
             if hashlib.file_digest(handle,'sha256').hexdigest()!=plan.get('audit_sha256'):return False
         audit=read(audit_file)
-        if (not (audit.get('incremental_deletion') or audit.get('incremental_edit'))
+        if (not (audit.get('incremental_deletion') or audit.get('incremental_edit') or audit.get('incremental_visual'))
                 or any(not isinstance(audit.get(k),str) or not audit[k] for k in
                        ('incremental_parent_source','incremental_parent_plan_id','incremental_parent_revision'))
                 or audit.get('stage') != record.get('stage')
@@ -201,7 +201,9 @@ def worker(identity,phase):
                  writers=audit.get('writers'),
                  ground_style=(audit.get('ground_style') or {}).get('style'),
                  stage_dressing={k:v for k,v in (audit.get('stage_dressing') or {}).items() if k != 'cells'},
-                 incremental_paint=bool(audit.get('incremental_edit') or audit.get('incremental_deletion')),
+                 incremental_paint=bool(audit.get('incremental_edit') or audit.get('incremental_deletion')
+                                        or audit.get('incremental_visual')),
+                 incremental_visual=audit.get('incremental_visual'),
                  incremental_edit=audit.get('incremental_edit'),
                  representation=audit.get('representation','baked'),
                  baseline_native=audit.get('baseline_native_instances',0),

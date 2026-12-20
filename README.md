@@ -57,6 +57,10 @@ Click **Road level** and drag the **Route position** slider to check the view fr
 
 Press **Ctrl+S** or click **Save** and name your draft. Saving is manual, so save again after further edits. **Build & Install** uses the saved draft to prepare the road, timing, pace notes, scenery and replay cameras. Review the file list, close the game and choose **Install this draft**.
 
+On a compatible installed LiDAR stage, Contour automatically reuses the road and scenery for a lighting change, a skyline change or replacement of an existing loading photo. The build summary shows what changed. The installer still verifies a complete replacement archive and keeps a rollback copy.
+
+Under **360° background**, choose **Lighting in ACR**. **Standard** keeps the original lighting. **Dynamic sun** disables precomputed sun shadows across the stage. **Dynamic sun + soft dunes** also reduces shading on distant slopes while keeping the foreground texture continuous. Check the lighting in ACR. Trees can still cast shadows.
+
 Drive the route in offline **Free Practice** to check the corners and sightlines. [Driving checks](docs/survey-review.md)
 
 ![A blue rally car rounding a gravel bend past spectators in Assetto Corsa Rally](docs/images/acr-gravel.jpg)

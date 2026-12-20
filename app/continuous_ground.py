@@ -194,7 +194,7 @@ def apply(raw, game, track, progress, width):
                         terrain_triangles_unchanged=True))
 
 
-def surround(raw, track, progress, material, *, variation=0):
+def surround(raw, track, progress, material, *, variation=0, soft=False, previous=None):
     from cook import component
     from dune_surround import _terrain, append_section, describe
     from elatia_road_shoulder import attrs
@@ -204,7 +204,12 @@ def surround(raw, track, progress, material, *, variation=0):
 
     progress('Continuing the surveyed soil and lighting onto the dunes.')
     pk = Package(raw)
-    parts = component(pk, True)[2]
+    mesh, _, parts, _, _, refs, _ = component(pk, True)
+    if previous is not None:
+        parts = parts[:-1]
+        if (previous.get('foreground_sections_sha256') != [sha256(p).hexdigest() for p in parts]
+                or previous.get('material') != import_path(pk, refs[-1])):
+            raise ValueError('The installed dune section or its foreground changed.')
     # Even if the author painted every soil face, the original import remains.
     reference, = [-(i+1) for i, obj in enumerate(pk.imports)
                   if obj >> 62 == 2 and import_path(pk, -(i+1)) == material]
@@ -219,13 +224,27 @@ def surround(raw, track, progress, material, *, variation=0):
             raise ValueError('The visual ground no longer meets the measured dune rim.')
         return np.vstack([a['normal'] for a in sections])[indices] @ rotation.T
 
-    points, faces, normals, report = _terrain(track, rim_normals=boundary, variation=variation)
+    points, faces, normals, report = _terrain(track, rim_normals=boundary, variation=variation, soft=soft)
     world = (points @ rotation + origin)*100
     section = write_section(world, faces, source_uv=terrain_uv(world), source_normals=normals @ rotation,
                             source_tangents=np.broadcast_to(rotation[0], world.shape),
                             source_colors=np.full(len(world), GROUND_COLOR, dtype=np.uint32))
-    result = append_section(pk, section, world, faces, material, reference)
+    if previous is not None and previous.get('variation') == variation:
+        # A lighting-only revision must never move the ground under foliage.
+        from procmesh import read_component
+        old_world, old_faces = read_component(pk.export_bytes(pk.exports[mesh]))[0][-1]
+        np.testing.assert_array_equal(old_world, world)
+        np.testing.assert_array_equal(old_faces, faces[:, [0, 2, 1]])
+    result = append_section(pk, section, world, faces, material, reference, replace=previous is not None)
     report.update(preset=GREECE_PRESET, label=DUNE_LABEL,
                   material=material, mapping='Shared world-space soil and survey rim normals',
                   tile_m=TILE_M)
-    return result, describe(report, parts, len(result)-len(raw))
+    if soft:
+        report['soft_dunes'] = True
+    added = len(result)-len(raw)
+    if previous is not None:
+        added += previous['added_bytes']
+        for key in ('dune_band_cells', 'dune_band_instances'):
+            if key in previous:
+                report[key] = previous[key]
+    return result, describe(report, parts, added)

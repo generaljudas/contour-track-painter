@@ -426,6 +426,10 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     phase = time.perf_counter()
     progress('Updating painting visibility and the selected road texture width.')
     main = stream_cells(prior, records + streams, track)
+    lighting = (doc.get('far_away') or {}).get('lighting', 'default')
+    if lighting != 'default':
+        from visual_revision import sunlight
+        main = sunlight(main, fs.build, False)
     if dressing:
         _verify_dressing(main, dressing['cells'])
     after = Package(main)
@@ -465,6 +469,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from replay_native import apply as apply_replay
         forward, replay = apply_replay(forward, track, placed,
                                        fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
+    if lighting != 'default':
+        horizon_report['precomputed_sun_shadows'] = False
     if visibility:
         replay['sightlines'] = visibility
     pid = headers.package_id(Package(forward).name)

@@ -336,6 +336,10 @@ export class WorkflowUI {
    +(plan.loading_photo?.action==='set'?'  ·  Loading photo '+plan.loading_photo.name:'')
    +(plan.loading_photo?.action==='clear'?'  ·  Removes loading photo':'');
   const dressing=job.stage_dressing;
+  if(job.incremental_visual){
+   const labels={sun:'sunlight',dunes:'dunes',photo:'loading photo',settings:'settings'};
+   $('buildSummary').textContent+=' · Updated '+job.incremental_visual.map(k=>labels[k]).join(', ')+' · Reused road and scenery';
+  }
   if(job.incremental_edit){
    const edit=job.incremental_edit;
    $('buildSummary').textContent+=' · Encoded '+edit.encoded_placements.toLocaleString()
