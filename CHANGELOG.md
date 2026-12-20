@@ -1,5 +1,11 @@
 # Changes
 
+## 0.3.8
+
+- **Contour Wizard** opens directly in chat. Describe a change, talk it through and try it on a practice road in the same window.
+- Type **undo** or **redo** to revisit a version. **Back to painting** returns to your work.
+- **Suggest for everyone** opens an editable message. Send your request with the change you tried. The team reviews it privately. No GitHub account is needed.
+
 ## 0.3.7
 
 - **My version** can try changes to real editor source in a separate practice window. Compare the original, refine a change, undo it and reopen versions on the same device.

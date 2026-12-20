@@ -21,7 +21,7 @@ The launchers default to 10,000 cents of cumulative estimated reservations with 
 
 Saving keeps only a validated title and program in local WebView storage. Saved tools run in the same isolated worker as new previews. They reopen read-only. Session history and temporary publisher tickets are separate.
 
-When you open your first painting after updating to 0.3.7, a short note appears in the first-track guide or above the bottom-right **Contour Wizard** button. In the development build choose **Open chat** and type your idea. The note appears once per local profile, including for people who turned off the guide. You can always reopen the Wizard from the footer. Use **••• → Quick tweaks** for local layouts, even while offline.
+When you open your first painting after updating from a version before 0.3.7, a short note appears in the first-track guide or above the bottom-right **Contour Wizard** button. In 0.3.8 choose **Open chat** and type your idea. The note appears once per local profile, including for people who turned off the guide. You can always reopen the Wizard from the footer. Use **••• → Quick tweaks** for local layouts, even while offline.
 
 ## Personal editor experiments (0.3.7)
 
