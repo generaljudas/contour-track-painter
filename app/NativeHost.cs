@@ -201,6 +201,17 @@ class ContourWindow : Form {
                             await core.ExecuteScriptAsync("window.contourLidarPicked("+json.Serialize(picker.FileNames)+")");
                     }
                 }
+                if(type=="open-free-draw") {
+                    string openError=null;
+                    try {
+                        string sketch=Path.Combine(root,"free-draw","index.html");
+                        if(!File.Exists(sketch)) throw new IOException("Free Draw is missing. Extract the complete Contour download.");
+                        Process.Start(new ProcessStartInfo(sketch){UseShellExecute=true});
+                    } catch(Exception ex) {
+                        openError=ex.Message;
+                    }
+                    if(openError!=null) await core.ExecuteScriptAsync("window.contourFreeDrawOpenError("+json.Serialize(openError)+")");
+                }
                 if(type=="pick-guide") {
                     using(var picker=new OpenFileDialog()) {
                         picker.Title="Follow a GPX route";

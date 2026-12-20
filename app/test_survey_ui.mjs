@@ -16,7 +16,8 @@ const html=await readFile(new URL('./ui/index.html',import.meta.url),'utf8');
 const chooser=html.match(/<dialog id="newTrackDialog"[\s\S]*?<\/dialog>/)?.[0];
 assert.ok(chooser,'New Track dialog is present');
 const actions=[...chooser.matchAll(/<button[^>]*\bid="([^"]+)"/g)].map(match=>match[1]);
-assert.deepEqual(actions,['driveShowcase','editShowcase','openSurvey','createSample']);
+assert.deepEqual(actions,['driveShowcase','editShowcase','openSurvey','openFreeDraw','importSketch','createSample']);
+assert.match(chooser,/id="sketchFile" type="file" accept=".json,application\/json"/);
 assert.doesNotMatch(chooser,/id="starterChoice"/);
 
 const controls=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,{}]));
