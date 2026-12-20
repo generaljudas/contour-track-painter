@@ -118,10 +118,18 @@ def main():
         if file.name in {'python.exe', 'pythonw.exe', 'python3.dll', 'python312.dll', 'LICENSE.txt'} or file.name.startswith('vcruntime') and file.suffix == '.dll':
             copy(file, runtime/file.name)
     tree(args.python_base/'DLLs', runtime/'DLLs')
+    # Some Windows runtimes load a distrust list beside ssl.py using a real
+    # filesystem path. Preserve that layout and the vendor's verification policy.
+    distrust = args.python_base/'Lib/codex-rejected-cas.pem'
+    if distrust.is_file():
+        copy(distrust, runtime/distrust.name)
+        copy(distrust.with_name('ssl.py'), runtime/'ssl.py')
     # Standard library only, excluding the build machine's unrelated packages.
     with zipfile.ZipFile(runtime/'python312.zip', 'w', zipfile.ZIP_STORED) as library:
         for file in (args.python_base/'Lib').rglob('*'):
             relative = file.relative_to(args.python_base/'Lib')
+            if relative.as_posix() == 'ssl.py' and distrust.is_file():
+                continue
             if file.is_file() and file.suffix == '.py' and not set(relative.parts) & {'site-packages', '__pycache__', 'test', 'tests', 'idlelib', 'tkinter', 'ensurepip', 'turtledemo'}:
                 library.write(file, relative.as_posix())
     site = runtime/'Lib/site-packages';site.mkdir(parents=True)
@@ -150,6 +158,9 @@ def main():
     import tempfile
     with tempfile.TemporaryDirectory(prefix='contour-package-check-') as profile:
         isolated=dict(env,LOCALAPPDATA=profile)
+        subprocess.run([str(runtime/'python.exe'), '-I', '-B', '-c',
+            'import ssl; ctx=ssl.create_default_context(); assert ctx.check_hostname and ctx.verify_mode==ssl.CERT_REQUIRED'],
+            cwd=output,env=isolated,check=True)
         subprocess.run([str(runtime/'python.exe'),'-I','-B','-c',
             'from automation import dispatch; import project; from lidar_native import fit_world; import new_stage_cook,new_stage_menu,new_stage_install,wales_ground; assert not dispatch("stage.list"); assert "collaboration.apply" in dispatch("api.describe")["methods"]; assert project.LAB.name=="engine"'],
             cwd=output,env=isolated,check=True)

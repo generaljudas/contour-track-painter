@@ -1,7 +1,6 @@
 // Run only on the sponsor's Windows PC. Expose just the helper, never the editor.
-import {createHash} from 'node:crypto';
-import {execFileSync,spawn} from 'node:child_process';
-import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
+import {spawn} from 'node:child_process';
+import {existsSync,mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
@@ -33,26 +32,23 @@ server.listen(4181,'127.0.0.1',()=>{
  const host='connect.us.ngrok-agent.com';
  const tools=join(process.env.SystemRoot,'System32','OpenSSH');
  const home=join(process.env.LOCALAPPDATA,'ContourWizardHost');
+ const domain=readFileSync(join(home,'domain.txt'),'utf8').trim();
+ if(!/^[a-z0-9][a-z0-9-]{0,62}\.ngrok-free\.(app|dev)$/.test(domain))throw Error('Check the public domain in domain.txt.');
  const key=join(home,'wizard_ed25519');
  if(!existsSync(key))throw Error('Set up the dedicated tunnel key before public hosting.');
- const env={SystemRoot:process.env.SystemRoot,USERPROFILE:process.env.USERPROFILE};
+ // Windows OpenSSH also requires ProgramData, even with -F none.
+ const env={SystemRoot:process.env.SystemRoot,USERPROFILE:process.env.USERPROFILE,ProgramData:process.env.ProgramData};
  // Verify the US endpoint against the published ngrok RSA fingerprint.
  // https://ngrok.com/docs/gateway/agent/ssh-reverse-tunnel-agent
- const records=execFileSync(join(tools,'ssh-keyscan.exe'),['-T','10','-t','rsa',host],
-  {env,windowsHide:true,timeout:25000,encoding:'utf8',stdio:['ignore','pipe','ignore']});
- const record=records.split(/\r?\n/).find(line=>{
-  if(!line.startsWith(host+' ssh-rsa '))return false;
-  const bytes=Buffer.from(line.split(' ')[2],'base64');
-  return createHash('sha256').update(bytes).digest('base64')==='WuVeeGNOGVrcMe/GcdsTUB135MFCe1/aaVYXrpCxSEM=';
- });
- if(!record)throw Error('Tunnel identity check failed. Check the published US fingerprint.');
+ // SHA256:WuVeeGNOGVrcMe/GcdsTUB135MFCe1/aaVYXrpCxSEM
+ const record='connect.us.ngrok-agent.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDbjGdaiFPk2k+akAjj7DJK8gGTzxAvFTNrDBWsbHMVMWdLZO9dWNhi97Akhem4rA4y6trqxiOM7aIFibqyCyQ1CpLQBqKOeUIy842RjIIjGcB+htnHtp5z0rPCHp6/Rw7udWu8R8yx4NjDBsNNeCIfGP9Y1Pm4g9eCi+ikqliQqq8oVwKcis65EBMHEWRZLqewkGpA1l0cS0GOVMEzxaapKJeJut2iOZwJSvakn53cl3QeNvc7HjVVhGClXcU/outfL+qFEp7veLAQzsPYoUL5G0RnjscYBW2wWctIu/ETuaLHJKvSO72fR8WEwbS+ml8/HljY0N1voA4HjFCjb+OD';
  writeFileSync(join(home,'wizard_known_hosts'),record+'\n');
  console.log('Connecting the public HTTPS tunnel. Check the address below.');
  const child=spawn(join(tools,'ssh.exe'),[
   '-F','none','-o','BatchMode=yes','-o','IdentitiesOnly=yes','-o','ExitOnForwardFailure=yes',
   '-o','ServerAliveInterval=30','-o','ServerAliveCountMax=3','-o','ConnectTimeout=15',
-  '-o','StrictHostKeyChecking=yes','-o','UserKnownHostsFile=wizard_known_hosts',
-  '-o','GlobalKnownHostsFile=none','-i',key,'-R','443:127.0.0.1:4181','v2@'+host,'http'
+  '-o','StrictHostKeyChecking=yes','-o','UserKnownHostsFile=wizard_known_hosts','-o','HostKeyAlgorithms=rsa-sha2-512,rsa-sha2-256',
+  '-o','GlobalKnownHostsFile=none','-i',key,'-R',domain+':443:127.0.0.1:4181','v2@'+host,'http'
  ],{cwd:home,env,stdio:['ignore','inherit','inherit'],windowsHide:true});
  child.on('exit',()=>{console.error('Tunnel closed. The public Wizard has stopped.');process.exit(1)});
  process.on('exit',()=>{if(child.exitCode===null)child.kill()});
