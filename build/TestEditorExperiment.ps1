@@ -25,12 +25,15 @@ class PracticeTest {
   files["app.js"]=File.ReadAllText(Path.Combine(root,"ui","app.js"))+
    "\nconst halfway=document.createElement('button');halfway.id='halfway';halfway.textContent='Halfway';"+
    "$('routeFinish').before(halfway);halfway.onclick=()=>jump(stage.length/2);";
-  var form=(Form)Activator.CreateInstance(type,root,files);
+  var form=new Form{Width=1400,Height=880};
+  var preview=(UserControl)Activator.CreateInstance(type,root,files);
+  preview.Dock=DockStyle.Fill;
+  form.Controls.Add(preview);
   form.ShowInTaskbar=false;form.Opacity=0;
   form.Shown+=async(s,e)=>{
    try {
-    await (System.Threading.Tasks.Task)type.GetMethod("Start").Invoke(form,null);
-    var view=(WebView2)type.GetField("browser",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(form);
+    await (System.Threading.Tasks.Task)type.GetMethod("Start").Invoke(preview,null);
+    var view=(WebView2)type.GetField("browser",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(preview);
     var core=view.CoreWebView2;
     if(core.Settings.IsWebMessageEnabled||core.Settings.AreHostObjectsAllowed||view.AllowExternalDrop)
       throw new Exception("Unexpected native integration");
@@ -47,7 +50,7 @@ class PracticeTest {
     for(int i=0;i<40;i++){
      await System.Threading.Tasks.Task.Delay(150);
      if(await core.ExecuteScriptAsync("!!document.querySelector('#roadFrame iframe[data-ready]')")=="true"){
-      Console.WriteLine("Practice window, modified workflow, Halfway, native settings and Free Draw passed.");
+      Console.WriteLine("Embedded practice editor, modified workflow, Halfway, native settings and Free Draw passed.");
       return;
      }
     }

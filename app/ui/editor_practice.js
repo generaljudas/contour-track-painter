@@ -41,7 +41,14 @@
  };
  addEventListener('DOMContentLoaded',()=>{
   const style=document.createElement('style');
-  style.textContent='#contourWizard, #appUpdate{display:none!important}';
+  // A revision can add controls to the route bar. Let them wrap beside chat.
+  style.textContent=`
+   #contourWizard, #appUpdate{display:none!important}
+   .station{flex-wrap:wrap}
+   @media(max-width:1030px){
+    .stagebar{flex-wrap:wrap}
+    .stagebar>.stage-identity:first-child{flex-basis:175px}
+   }`;
   document.head.append(style);
  });
 })();

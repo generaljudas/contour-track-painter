@@ -33,7 +33,7 @@ export function wizardWelcome(open,tryVersion){
  if(tryVersion){
   document.getElementById('wizardTitle').textContent='✦  Try your own version of Contour';
   card.querySelector('p').textContent='Describe an editor change in Contour Wizard. Test it on a practice road, undo it or propose it for everyone. No coding needed.';
-  action.textContent='Open My version →';
+  action.textContent='Open chat →';
  }
  action.onclick=tryVersion||(()=>open.click());
  document.getElementById('wizardDismiss').onclick=()=>{

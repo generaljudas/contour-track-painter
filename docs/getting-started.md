@@ -115,27 +115,27 @@ Give the revised road another name and choose **Create new stage**. Contour vali
 
 ## Contour Wizard
 
-### My version (0.3.7)
+### Chat and preview
 
-Open a painting and choose **Contour Wizard → My version**. Try the **Halfway** sample for free. Look beside Finish side on the practice road, click Halfway, then close that window to return to your painting.
+Open a painting and choose **Contour Wizard**. Type a question or describe a change. Press **Enter** to send and **Shift+Enter** for a new line. For an offline example, choose **••• → Try the Halfway example**.
 
-1. With a matching sponsor host, describe what got in your way and what you expected to happen. Discuss the design, then edit the proposed change.
-2. **Build my version** spends one build attempt after screening. The Wizard edits an experimental copy of the editor. You can try new behavior in the controls, map, painting, keyboard shortcuts, layers and workflow screens. Your normal app files and stages stay unchanged.
-3. Try it on Juniper Bend. This is an AI-generated practice window. Never enter personal details or credentials. Game assets, real drafts, cooking and installation are unavailable. Each window starts fresh.
-4. Describe a refinement, compare the original, or undo and redo versions. Revising an earlier version replaces later versions. **Start over** clears the local experiment history. It does not withdraw a proposal.
+1. Discuss one change at a time. Expand **Suggested change** to inspect or edit the plan. Reply **yes** or choose **Try it** to use a sponsored build after screening.
+2. Test the result beside the conversation. The preview uses the Juniper Bend practice road. Each revision starts fresh. Avoid entering private details. You can try changes to editor controls, painting, navigation, shortcuts, layers and workflow screens. Game assets, real drafts, cooking and installation are unavailable in the preview.
+3. Type a refinement, **undo** or **redo**. The arrow buttons also switch versions. **••• → Compare with original** shows the unchanged practice editor. Revising an earlier version replaces later versions.
+4. **Back to painting** restores your real editor. **View changes** reopens the preview. Closing the chat also returns to the painting. **••• → Start over** clears the local experiment history. Sent proposals stay with the team.
 5. To recommend a version, reopen it and choose **Propose for everyone**. Inspect the changes, confirm you tested them and choose **Send proposal**. Keep the receipt. The team reviews the proposal before opening a public draft on GitHub. You do not need a GitHub account.
 
 The host sends your request and editor source including prior changes to OpenAI. Avoid private details. The app remembers up to 21 versions on the device. Host versions expire after seven days. You can try a saved version offline with the matching app, but refining and proposing require a current host copy. Proposals retain the generated code, title, test confirmation and benefit for review. They do not include a separate chat transcript or stage data.
 
 ### Tools and layouts
 
-Try asking **Why are Edit road and Back to painting so far apart?** in **New feature**. Choose **Show me where** to highlight the real buttons. Open Edit road on a Free Draw stage to see the return button. Use **Done** to end the guide. For broader feedback choose **Discuss the full idea** when sponsored chat is online.
+Try asking **Why are Edit road and Back to painting so far apart?** in **••• → Saved tools & analysis**. Choose **Show me where** to highlight the real buttons. Open Edit road on a Free Draw stage to see the return button. Use **Done** to end the guide. For broader feedback choose **Discuss the full idea** when sponsored chat is online.
 
 **Redesign my layout** previews a workflow bar. On Free Draw stages, Edit road and Back to painting share the same corner. Choose top or bottom, add shortcuts, use the arrows or type **Move Save before Paint** in the workflow conversation. **Undo** steps back and **Discard** cancels the preview. **Keep for me** remembers it on this device. To remove a saved bar, use **Quick tweaks → Customize workflow bar → Try original layout → Keep for me**. The guide and layout preview use no builds. You still save, build and approve installation yourself.
 
-Open a painting and choose **Contour Wizard** in the footer. Try **Jump 50 m at a time** or **Show elevation & slope**. Compare the preview, undo it or keep the layout on this device. Your painting stays unchanged.
+Open a painting and choose **Contour Wizard → ••• → Quick tweaks**. Try **Jump 50 m at a time** or **Show elevation & slope**. Compare the preview, undo it or keep the layout on this device. Your painting stays unchanged.
 
-Choose **New feature**. Try Corner Scout offline. With sponsored access, type an idea and press **Enter** to send it. **Shift+Enter** inserts a line break. Ask a follow-up, decide what to keep and edit the build brief. Choose **Build my idea** to spend a build attempt if approved. Try the preview, describe a refinement and choose **Update my idea**. **Undo change** and **Redo** let you compare versions. **Keep for me** stores the tool in **My tools** for offline use on any road. Refine it before closing this session.
+Choose **••• → Saved tools & analysis**. Try Corner Scout offline. With sponsored access, type an idea and press **Enter** to send it. **Shift+Enter** inserts a line break. Ask a follow-up, decide what to keep and edit the build brief. Choose **Build my idea** to spend a build attempt if approved. Try the preview, describe a refinement and choose **Update my idea**. **Undo change** and **Redo** let you compare versions. **Keep for me** stores the tool in **My tools** for offline use on any road. Refine it before closing this session.
 
 The conversation stays in memory until **Start over** or app exit. Chat sends your message, the original goal, the current brief and recent discussion (up to 32,000 characters of context) to the host and OpenAI. Chat has a separate limit from the default 20 builds per rolling day. Older hosts offer local planning until upgraded. Asking to extend a Free Draw road opens a local shortcut without a model call.
 

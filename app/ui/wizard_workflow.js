@@ -129,7 +129,7 @@ export function workflowTools(root){
  road.before(anchor);document.body.prepend(dock);
  const panel=document.createElement('section');
  panel.id='workflowPanel';panel.hidden=true;
- root.querySelector('#helperModes').after(panel);
+ root.querySelector('.helper-head').after(panel);
  let saved=null,layout=null,stopGuide,undo=[];
  try{saved=validLayout(JSON.parse(localStorage.getItem(key)))}catch{}
  function apply(next){

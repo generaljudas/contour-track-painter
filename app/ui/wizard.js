@@ -75,7 +75,7 @@ export function wizard(root,editor,engine){
     <div class="helper-row"><button class="primary" id="featureSend">Yes, send it</button><button id="featureCancel">Cancel</button></div>
    </div>
   </div>
-  <button id="featurePersonal" hidden>Change the editor itself → My version</button>
+  <button id="featurePersonal" hidden>Change the editor in chat</button>
   <div id="featureExamples"><small>TRY A FINISHED IDEA</small><div id="featureGallery"></div></div>
   <details><summary>Preview engine credits</summary><pre id="featureLicense"></pre></details>`;
  const get=name=>root.querySelector('#feature'+name);
@@ -274,7 +274,7 @@ export function wizard(root,editor,engine){
     }:null);
     if(config.experimental){
      const button=document.createElement('button');
-     button.textContent='Try an editor change in My version';
+     button.textContent='Try an editor change in chat';
      button.onclick=()=>editor.openLab(text);
      choices.append(button);
     }
