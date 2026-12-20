@@ -60,6 +60,7 @@ def request(body):
               'plan': {'text', 'context'}, 'design': {'text', 'context'},
               'experiment': {'text', 'parent', 'base'}, 'experimentResult': {'id'},
               'propose': {'id', 'digest', 'tested', 'message'},
+              'createTool': {'text', 'parent', 'previous'},
               'create': {'text', 'parent'}, 'result': {'id'}, 'review': {'id', 'digest', 'benefit', 'tested'},
               'quota': set(), 'requestAllowance': {'nickname', 'note'}}
     if action not in fields or set(body) != fields[action] | {'action'}:
@@ -86,7 +87,7 @@ def request(body):
     conn = transport(url.hostname, url.port, timeout=5 if action == 'status' else 32)
     try:
         data = json.dumps(body, ensure_ascii=False).encode()
-        if len(data) > (160000 if action in ('plan', 'design') else 4096):
+        if len(data) > (160000 if action in ('plan', 'design') else 65536 if action == 'createTool' else 4096):
             raise ValueError('Helper request too long.')
         conn.request('POST', '/api/helper', data, {
             'Authorization': 'Bearer ' + invite, 'Content-Type': 'application/json'})

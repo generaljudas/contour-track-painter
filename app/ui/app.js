@@ -3,6 +3,7 @@ import {Driver} from "./driver.js";
 import {navigationDelta} from "./navigation.js";
 import {paintingTool,brushWheel} from "./shortcuts.js";
 import {roadEditor} from './road_editor.js';
+import {applyEdit} from './wizard_paint.js';
 import {helper} from "./helper.js";
 import {assetAdvisory} from "./asset_advisory.js";
 import {matchesTestingFilter,testingDescription} from "./asset_testing.js";
@@ -41,7 +42,24 @@ const road=roadEditor({
  hasChanges:()=>pendingChanges,
  note
 });
+function paintingContext(){
+ return {survey:view.survey,doc,rows:doc?.added,count:doc?.added.length,asset:chosen,serial,station:view.station,
+  blocked:!doc||loading||!!gesture||view.mode!=='plan'||!ctx.edits||!!workUI?.saving||!!workUI?.startingBuild||
+   !!document.querySelector('dialog[open]'),
+  canPlace,occupied:(x,y)=>view.painted(ctx).query(x-.03,y-.03,x+.03,y+.03).some(i=>{
+   const p=doc.added[i];
+   return Math.hypot(p.x-x,p.y-y)<.03;
+  })};
+}
 const assistant=helper({
+ paintingContext,
+ commitPainting(plan){
+  const next=applyEdit(plan,paintingContext());
+  const before=snapshot(true);
+  doc.added=next;
+  record(before);
+  note('Wizard edit applied · Undo to revert · Save to keep the painting');
+ },
  editRoad:road.open,
  read:()=>({survey:view.survey,station:view.station,mode:view.mode,tool:ctx.tool}),
  placements:()=>doc?.added||[],

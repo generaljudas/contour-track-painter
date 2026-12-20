@@ -1,0 +1,4 @@
+{
+  "title": "Nearby Cleanup",
+  "source": "if(event?.id==='radius')state.radius=event.value;\nconst radius=state.radius??30;\nconst here=road.reduce((a,b)=>Math.abs(a.m-station)<Math.abs(b.m-station)?a:b);\nconst items=[];\nobjects.forEach((p,i)=>{\n if(p.selectedAsset&&Math.hypot(p.x-here.x,p.y-here.y)<=radius)items.push(i);\n});\nreturn {state,marks:[{m:here.m,label:'Cleanup centre'}],\n view:h('div',null,h('p',null,'Remove the chosen asset around the marked road sample. Checks the last 500 painted objects.'),\n h('row',null,'Radius (m)',h('input',{id:'radius',min:1,max:100,step:1,value:radius})),\n items.length?h('button',{id:'preview'},'Preview removal of '+Math.min(items.length,128)):'No matching items nearby.'),\n edit:event?.id==='preview'&&items.length?{version:1,kind:'remove',items:items.slice(-128)}:undefined};"
+}

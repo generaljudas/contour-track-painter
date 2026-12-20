@@ -4,6 +4,7 @@ import {presets} from './helper_presets.js';
 import {workflowTools,workflowRequest,workflowQuestion} from './wizard_workflow.js';
 import {roadEditRequest} from './wizard_chat.js';
 import {editorLab} from './editor_lab.js';
+import {library as personalLibrary} from './wizard_library.js';
 import {wizard} from './wizard.js';
 import {wizardWelcome} from './wizard_welcome.js';
 import {allowancePanel} from './wizard_allowance.js';
@@ -37,7 +38,7 @@ export function helper(editor){
      <button id="labSample">Try the Halfway example</button>
      <button id="labOriginal">Compare with original</button>
      <button id="labReset">Start over</button>
-     <button id="featureMode" hidden>Saved tools &amp; analysis</button>
+     <button id="featureMode" hidden>Personal tools &amp; analysis</button>
      <button id="layoutMode">Quick tweaks</button>
      <button id="wizardInfo">How this works</button>
     </div>
@@ -84,7 +85,7 @@ export function helper(editor){
  const quota=allowancePanel($('wizardAllowance'),editor.request);
  async function trackedRequest(action,fields){
   try{return await editor.request(action,fields)}
-  finally{if(action==='create'||action==='idea'||action==='experiment')quota.refresh()}
+  finally{if(action==='create'||action==='createTool'||action==='idea'||action==='experiment')quota.refresh()}
  }
  const prompt=$('helperPrompt'),note=message=>{$('helperNote').textContent=message};
  let saved=defaults,compare=false,busy=false,config={},revision=0;
@@ -211,7 +212,8 @@ export function helper(editor){
      mode(false);
      if(text.length<=240){prompt.value=text;local(text)}
     }},bundle);studio.connect(config);
-    $('featureMode').hidden=false;
+    $('labTools').onclick=()=>mode(true);
+    $('labTools').hidden=$('featureMode').hidden=false;
    }).catch(()=>{}); // Standard builds can run the layout helper alone.
   }
   menu.open=false;
@@ -223,6 +225,19 @@ export function helper(editor){
   if(!show){workflow.stop();$('helperConfirm').hidden=true;if(compare){compare=false;render()}}
   (show?!$('labPage').hidden?$('labPrompt'):$('featurePage').hidden?prompt:$('featurePrompt'):open).focus();
  }
+ // Opening a tool never applies it. Avoid interrupting text input, modal
+ // workflows or an active conversation. Resolve against the current profile.
+ document.addEventListener('keydown',async e=>{
+  if(!root.hidden||!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||e.isComposing||
+     !/^Digit[1-9]$/.test(e.code)||e.target?.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName)||
+     document.querySelector('dialog[open]')||!editor.read().survey)return;
+  const digit=e.code.slice(-1);
+  try{
+   if(!personalLibrary(localStorage).shortcut(digit))return;
+   e.preventDefault();toggle(true);await engine;
+   if(!root.hidden&&studio?.shortcut(digit))mode(true);
+  }catch{note('Open My tools to check this shortcut.')}
+ });
  open.onclick=()=>root.classList.contains('pointing')?workflow.stop():toggle(root.hidden);
  $('helperClose').onclick=()=>toggle(false);
  root.onkeydown=e=>{

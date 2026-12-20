@@ -5,12 +5,12 @@ export const brief={
  clarify:'Unclear goal or missing information. Ask what the person was doing and what outcome would help.',
  roughness:'Building or modifying road geometry, bumps, dips or driving physics. Reading sample elevations or flagging grade changes is supported.',
  pavement:'Creating paved or mixed driving surfaces. Contour builds gravel. Measuring or marking possible sections is supported.',
- environment:'Building weather, puddles, forests, assets, or new scenery systems. Analyzing placement positions is supported.',
+ environment:'Building weather, puddles, new assets or new scenery systems. Tools placing the chosen scenery asset or removing recent matches with review are supported.',
  core:'Requires file access, a new import format, external data, persistent edits, native editor changes, cooking or installation.',
  smaller:'Several independent changes or too large for one preview. Ask for one testable action.',
  advanced:'A complex but feasible integrated tool combining several analyses with multiple interactive steps. Reserve for experienced contributors. Simple combinations such as plotting and jumping are ordinary tools.',
  tweaks:'In feature mode only, the entire request is already available in Quick tweaks.',
- feature:'In layout mode only, the request needs a custom read-only panel.',
+ feature:'In layout mode only, the request needs a custom personal tool.',
  slopes:'In feature mode only, the bundled Slope Changes tool satisfies a basic request to find the biggest grade changes and jump to them.',
  example:'In feature mode only, the existing Corner Scout example fully satisfies a basic request to find and jump between sharp bends.'
 };
@@ -37,7 +37,7 @@ export const guidance={
  roughness:['What should feel different?','The Wizard can inspect the elevation profile. Changing how the road feels under the tyres needs work on the stage builder. A profile cannot confirm individual bumps.','section'],
  pavement:['Pavement is still experimental','Contour builds a gravel driving surface. You can plan a transition on the map without changing the surface.','section'],
  environment:['That needs stage development','Weather and new environments are outside this preview. You can inspect the scenery you’ve already placed.','scenery','paint'],
- core:['This needs a change to Contour','The Wizard can read road samples, show controls and mark the map. It cannot change files, cook a stage or rewrite the editor.','problem'],
+ core:['This needs a change to Contour','Personal tools can analyze roads and preview scenery edits. They cannot write files, cook a stage or rewrite the editor.','problem'],
  smaller:['Pick one thing to try first','What single action would save you the most time? Edit your idea above.','problem'],
  advanced:['Start with one analysis','Multi-step analysis tools need team approval. Try a single measurement first or ask the team about access.','grades','progress'],
  tweaks:['Already in Quick tweaks','Open Quick tweaks to try layout, navigation or elevation controls locally.'],

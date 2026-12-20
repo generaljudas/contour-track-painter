@@ -1,5 +1,11 @@
 # Changes
 
+## 0.3.9
+
+- Open **Contour Wizard → Personal tools on this painting** to try Roadside Rows, Hillside Groves and Nearby Cleanup offline. Preview up to 128 additions or removals of the selected asset, then apply the result as one undoable edit. Save your painting manually.
+- Keep tools across stages, remember supported numeric controls, assign Alt + 1 through 9 and share tool code. Manage saved versions locally, disable a tool or revert a revision.
+- A compatible sponsor can generate new tools and refine or repair individual saved tools. Check the result before replacing a version. Compatibility checks compare API versions. Broader editor experiments still run on a practice road.
+
 ## 0.3.8
 
 - **Contour Wizard** opens directly in chat. Describe a change, talk it through and try it on a practice road in the same window.

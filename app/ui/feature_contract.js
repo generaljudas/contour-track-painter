@@ -7,6 +7,30 @@ export function checkFeature(value){
  return {title,source};
 }
 
+// Shared by the disposable worker and the trusted renderer. A button may
+// request a preview only. No paths, IDs or editor commands cross this boundary.
+export function checkEdit(edit,length,event){
+ if(edit==null)return;
+ const bad=()=>{throw Error('Unsupported painting proposal. Use a preview button and up to 128 items.')};
+ if(!event||event.value!==null||typeof event.id!=='string'||edit.version!==1||
+    !Array.isArray(edit.items)||edit.items.length<1||edit.items.length>128||
+    Object.keys(edit).some(k=>!['version','kind','items'].includes(k)))bad();
+ const {kind,items}=edit;
+ if(kind==='remove'){
+  if(items.some(i=>!Number.isInteger(i)||i<0||i>=500)||new Set(items).size!==items.length)bad();
+  return {version:1,kind,items:[...items]};
+ }
+ if(kind!=='place')bad();
+ const within=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b;
+ return {version:1,kind,items:items.map(item=>{
+  if(!item||Object.keys(item).some(k=>!['m','offset','angle','scale','maxSlope'].includes(k)))bad();
+  const {m,offset,angle=0,scale=1,maxSlope=90}=item;
+  if(!within(m,0,length)||!within(Math.abs(offset),.1,100)||!Number.isFinite(offset)||
+     !within(angle,-360,360)||!within(scale,.05,10)||!within(maxSlope,0,90))bad();
+  return {m,offset,angle,scale,maxSlope};
+ })};
+}
+
 export function checkResult(data,length,event){
  const bad=()=>{throw Error('Unsupported feature output. Ask Codex to simplify it.')};
  const ids=new Set();
@@ -40,7 +64,9 @@ export function checkResult(data,length,event){
     !Array.isArray(marks)||marks.length>40||jump!=null&&(!event||!onRoad(jump)))bad();
  const clean=node(view);
  if(!clean||typeof clean==='string'&&!clean.trim())bad();
- return {view:clean,state,marks:marks.map(({m,label})=>{
+ const edit=checkEdit(data.edit,length,event);
+ if(edit&&jump!=null)bad();
+ return {view:clean,state,...(edit?{edit}:{}),marks:marks.map(({m,label})=>{
   if(!onRoad(m)||typeof label!=='string'||label.length>16)bad();
   return {m,label};
  }),jump};

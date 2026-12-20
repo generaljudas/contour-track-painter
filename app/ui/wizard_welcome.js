@@ -32,7 +32,7 @@ export function wizardWelcome(open,tryVersion){
  const action=document.getElementById('wizardTry');
  if(tryVersion){
   document.getElementById('wizardTitle').textContent='✦  Try your own version of Contour';
-  card.querySelector('p').textContent='Describe an editor change in Contour Wizard. Test it on a practice road, undo it or propose it for everyone. No coding needed.';
+  card.querySelector('p').textContent='Choose Personal tools to preview scenery edits on your painting. Chat about bigger editor changes and try them on a practice road.';
   action.textContent='Open chat →';
  }
  action.onclick=tryVersion||(()=>open.click());

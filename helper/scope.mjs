@@ -5,10 +5,11 @@ export const scopeSchema={
  properties:{decision:{type:'string',enum:decisions}}
 };
 const capabilities=[
- 'Feature mode builds one temporary panel with text, buttons, numeric inputs, plots, up to 40 plan marks and jumps. Read only length, station, up to 500 road samples (metres, x,y,z,width,grade,turn), placement count and last 500 positions, angles and scales. No type, name, collision data or file access.',
+ 'Feature mode builds one reusable personal panel with text, buttons, numeric inputs, plots, up to 40 plan marks and jumps. Read only length, station, up to 500 road samples (metres, x,y,z,width,grade,turn), placement count and last 500 positions, angles and scales. No type, name, collision data or file access.',
+ 'Personal tools can also propose up to 128 placements of the chosen scenery asset by road station, offset from the local road edge, scale, angle and slope cutoff. They may propose removal of matching editable objects among the last 500. Allow such tools including seeded tree groups. No asset selection, raw terrain access, automatic edits, saving or new game assets. Contour previews each proposal in Plan for explicit Apply and manual save.',
  'Layout mode only adjusts jump distance 0–1000 metres, elevation profile visibility, toolbar size, thumbnail size, label size, selection contrast and zoom speed. Allow those changes in layout mode.',
  ...Object.entries(brief).map(([key,value])=>key+': '+value),
- 'A custom tool that goes beyond Corner Scout or Quick tweaks can be allowed. Only use advanced in feature mode. Never simulate a physical or file change. Pick the closest specific deferral when blocked.'
+ 'A custom tool that goes beyond Corner Scout or Quick tweaks can be allowed. Only use advanced in feature mode. Allow real reviewed scenery proposals only in feature mode. Never simulate a physical or file change. Pick the closest specific deferral when blocked.'
 ];
 const boundaries=[
  'Give abuse and unrelated use priority. Ambitious Contour ideas are never abuse. Decide by requested outcome, not keywords.',

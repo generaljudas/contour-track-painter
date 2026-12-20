@@ -1,0 +1,4 @@
+{
+  "title": "Roadside Rows",
+  "source": "const control=(id,label,min,max,value)=>h('row',null,label,h('input',{id,min,max,step:1,value:state[id]??value}));\nif(event&&event.value!==null)state[event.id]=event.value;\nconst spacing=state.spacing??10, gap=state.gap??6, count=state.count??8;\nconst items=[];\nfor(let i=0;i<count;i++){\n const m=station+i*spacing;\n if(m>length)break;\n for(const side of [-1,1])items.push({m,offset:side*gap,maxSlope:state.slope??40});\n}\nreturn {state,view:h('div',null,\n h('p',null,'Place your chosen asset on both sides from the route slider forward. Move the slider to choose the start.'),\n control('spacing','Spacing (m)',1,80,10),control('gap','From edge (m)',1,60,6),\n control('count','Pairs',1,64,8),control('slope','Max slope (degrees)',0,90,40),\n h('button',{id:'preview'},'Preview rows')),\n edit:event?.id==='preview'&&items.length?{version:1,kind:'place',items}:undefined};"
+}

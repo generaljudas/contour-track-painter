@@ -2,7 +2,8 @@ import {checkFeature,checkResult,sample} from './feature_contract.js';
 import {ideaGuide,reviewCheck} from './wizard_guidance.js';
 import {workflowRequest,workflowQuestion} from './wizard_workflow.js';
 import {conversation,localPlan,roadEditRequest} from './wizard_chat.js';
-import {library} from './wizard_library.js';
+import {drawEdit,previewEdit,unchanged} from './wizard_paint.js';
+import {library,toolApi,exportTool,importTool} from './wizard_library.js';
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fingerprint(feature){
@@ -40,8 +41,15 @@ function render(item,act){
 
 export function wizard(root,editor,engine){
  root.innerHTML=`
+  <p id="featureIntro">Choose a scenery asset in Plan. Try a tool below or ask for one like “Place the selected tree every 15 m along the next bend.” Review the map before applying.</p>
   <div id="featureConnection" role="status"><span></span><button id="featureRetry">Retry</button></div>
   <section id="featureLibrary" hidden><strong>My tools</strong><div id="featureSaved"></div></section>
+  <details id="featureImport">
+   <summary>Try a shared tool</summary>
+   <p>Review the code first. A tool can read local samples, mark the map, navigate and propose painting edits. Apply is always separate.</p>
+   <textarea id="featurePackage" maxlength="65536" aria-label="Shared tool code" placeholder="Paste a Contour tool here"></textarea>
+   <button id="featureLoad">Try locally</button>
+  </details>
   <section id="featureHelp">
    <div><strong>Help wanted</strong><small id="featureContext"></small></div>
    <div id="featureOptions"></div>
@@ -65,6 +73,13 @@ export function wizard(root,editor,engine){
   <div id="featureLive" hidden>
    <div class="helper-row"><strong id="featureName"></strong><button id="featureBack">Undo change</button><button id="featureRedo">Redo</button></div>
    <div id="featureOutput"></div>
+   <section id="featurePainting" hidden>
+    <strong>Review painting edit</strong>
+    <p id="featureSummary" role="status"></p>
+    <div class="helper-row"><button class="primary" id="featureApply">Apply</button><button id="featureDiscard">Discard</button></div>
+    <small>One undo step. Save the painting manually.</small>
+   </section>
+   <button id="featureSettings" hidden>Remember these settings</button>
    <button id="featureKeep">Keep for me</button>
    <button id="featureShare">Send for review</button>
    <div id="featureReview" hidden>
@@ -83,69 +98,191 @@ export function wizard(root,editor,engine){
  const prompt=get('Prompt'),output=get('Output');
  const chat=conversation(get('Chat'),editor),brief=get('Brief');
  const choices=get('Choices');
+ let repairEntry=null;
  let lastIdea='';
  get('Personal').onclick=()=>editor.openLab(prompt.value.trim()||brief.value.trim()||lastIdea);
  let workflowTopic;
  function clearChoices(){choices.hidden=true;choices.replaceChildren();workflowTopic=null}
- function resetChat(){lastIdea='';clearChoices();editor.workflow?.cancel();chat.clear();brief.value='';prompt.value='';guide.clear()}
+ function resetChat(){repairEntry=null;lastIdea='';clearChoices();editor.workflow?.cancel();chat.clear();brief.value='';prompt.value='';guide.clear()}
  const guide=ideaGuide(root,editor),review=reviewCheck(get('Check'),get('Send'));
  let active=false,config={},busy=false,job=0,worker,timeout,timer,survey,road,station,paintCount;
  let current=null,marks=[],ready=false,running=false;
  const history=[],future=[];
- let shelf,saved=[];
+ let shelf,saved=[],painting=null,lastSerial,lastAsset;
+ function discard(){
+  painting=null;get('Painting').hidden=true;
+ }
+ get('Discard').onclick=()=>{discard();editor.redraw();note('Preview discarded.')};
+ get('Apply').onclick=()=>{
+  if(!active||!painting||busy||running||!ready)return;
+  const plan=painting;
+  discard();
+  try{
+   editor.commitPainting(plan);
+   note('Applied to this painting. Undo to revert or save your draft to keep it.');
+   run();
+  }catch(error){note(error.message);editor.redraw()}
+ };
+ function reviewPainting(edit,event,context){
+  try{
+   if(!editor.paintingContext)throw Error('Open the desktop editor to preview painting changes.');
+   if(context.blocked)throw Error('Switch to Plan, show painted objects and finish other edits before previewing.');
+   if(!unchanged(context,editor.paintingContext()))throw Error('The painting changed. Preview again.');
+   painting=previewEdit(context,edit,event);
+   const {kind,points,skipped}=painting;
+   const verb=kind==='place'?'Add':'Remove';
+   const label=verb+' '+points.length+' × '+context.asset.name;
+   get('Summary').textContent=label+' on '+context.survey.stage.name+'. '+(kind==='place'?'Green +':'Red ×')+' in Plan.'+
+    (skipped?' Skipped '+skipped+' unavailable or protected spots.':'');
+   get('Apply').textContent='Apply · '+verb+' '+points.length;
+   get('Painting').hidden=false;
+   get('Painting').scrollIntoView({block:'nearest'});
+   note('');
+  }catch(error){note(error.message);get('Status').scrollIntoView({block:'nearest'})}
+ }
+ function openSaved(entry){
+  resetChat();
+  note('Saved on this device.');
+  select({feature:entry.feature,state:{...entry.settings},saved:true,entry});
+ }
+ // Save only explicit numeric control values that match the tool's state.
+ // Arbitrary runtime state, coordinates and the road sample stay out of the shelf.
+ function settings(){
+  return Object.fromEntries([...output.querySelectorAll('input')].flatMap(input=>{
+   const key=input.getAttribute('aria-label'),value=input.valueAsNumber;
+   return current?.state?.[key]===value?[[key,value]]:[];
+  }));
+ }
+ get('Settings').onclick=()=>{
+  if(!current?.saved||!ready||busy)return;
+  try{
+   const values=settings();
+   shelf.change(current.entry,'settings',values);
+   current.entry.settings=values;
+   refreshLibrary();note('Saved numeric controls on this device.');
+  }catch(error){note(error.message)}
+ };
  function refreshLibrary(){
   const list=get('Saved');
   list.replaceChildren();
+  let rows;
   try{
    shelf=library(window.localStorage);
-   saved=shelf.read();
+   rows=shelf.list();
+   saved=rows.filter(r=>!r.broken).map(r=>r.feature);
   }catch{
-   shelf=null;get('Library').hidden=true;return;
+   shelf=null;saved=[];list.textContent='My tools could not be read. Saved data was left in place.';return;
   }
-  saved.forEach(feature=>{
-   const row=document.createElement('div'),open=document.createElement('button'),remove=document.createElement('button');
+  const incompatible=rows.filter(r=>r.api!==toolApi).length;
+  list.textContent=rows.length? (rows.length-incompatible)+' compatible with tool API '+toolApi+
+    (incompatible?' · '+incompatible+' unavailable':''):'';
+  for(const entry of rows){
+   const {feature}=entry;
+   if(entry.broken){
+    const warning=document.createElement('p');
+    warning.textContent='A damaged tool was skipped. Its data is preserved.';
+    list.append(warning);continue;
+   }
+   const box=document.createElement('div'),row=document.createElement('div');
+   const manage=document.createElement('details'),summary=document.createElement('summary');
    row.className='helper-row';
-   open.textContent=feature.title;
-   open.onclick=()=>{
-    resetChat();
-    note('Saved on this device.');
-    select({feature,state:{},saved:true});
-   };
-   remove.textContent='Remove';
-   remove.setAttribute('aria-label','Remove '+feature.title);
-   remove.onclick=()=>{
-    if(!remove.dataset.confirm){
-     remove.dataset.confirm='yes';remove.textContent='Confirm';
-     remove.onblur=()=>{delete remove.dataset.confirm;remove.textContent='Remove'};
-     return;
-    }
-    try{shelf.remove(feature);refreshLibrary();controls();note('Removed from My tools.')}
-    catch{note('Could not update My tools.')}
-   };
-   row.append(open,remove);list.append(row);
-  });
+   function button(parent,text,action){
+    const b=document.createElement('button');b.textContent=text;b.type='button';
+    b.onclick=()=>{try{action()}catch(error){note(error.message)}};
+    parent.append(b);return b;
+   }
+   const compatible=entry.api===toolApi;
+   const open=button(row,feature.title+(entry.shortcut?' · Alt + '+entry.shortcut:''),()=>openSaved(entry));
+   open.disabled=!compatible||!entry.enabled;
+   summary.textContent=!compatible?'Needs repair':entry.enabled?'Manage':'Disabled';
+   manage.append(summary);
+   const info=document.createElement('p');
+   const collision=saved.filter(t=>t.title.toLowerCase()===feature.title.toLowerCase()).length>1;
+   info.textContent=(collision?'Another tool has this name. Review both before choosing one. ':'')+
+    'API '+entry.api+' · '+entry.history.length+' previous versions. '+entry.goal;
+   manage.append(info);
+   function change(action){
+    shelf.change(entry,action);refreshLibrary();controls();note('My tools updated.');
+   }
+   if(compatible){
+    const label=document.createElement('label'),binding=document.createElement('select');
+    label.textContent='Shortcut ';
+    binding.add(new Option('None',''));
+    for(let i=1;i<=9;i++)binding.add(new Option('Alt + '+i,String(i)));
+    binding.value=entry.shortcut||'';
+    binding.onchange=()=>{
+     try{
+      shelf.change(entry,'shortcut',binding.value);refreshLibrary();controls();note('Shortcut updated.');
+     }catch(error){binding.value=entry.shortcut||'';info.textContent=error.message}
+    };
+    label.append(binding);manage.append(label);
+    button(manage,entry.enabled?'Disable':'Enable',()=>change('toggle'));
+   }
+   if(entry.history.length)button(manage,'Revert',()=>change('revert'));
+   button(manage,'Refine or repair',()=>{
+    if(config.personalTools!==1)return note('Reconnect to an updated sponsor to repair saved tools.');
+    resetChat();repairEntry=entry;
+    brief.value=('Adapt this tool to the current personal tools API. Preserve its purpose and controls. '+entry.goal).slice(0,480);
+    chat.remember(brief.value);
+    chat.say('Review the brief for '+feature.title+'. Building sends this brief and saved code to the host and OpenAI. Try the new version before replacing the old one.');
+    note('');controls();brief.focus();
+   });
+   const remove=button(manage,'Remove',()=>{
+    if(remove.textContent==='Confirm removal')change('remove');
+    else remove.textContent='Confirm removal';
+   });
+   remove.onblur=()=>remove.textContent='Remove';
+   {
+    const code=document.createElement('textarea');
+    code.hidden=true;code.readOnly=true;code.setAttribute('aria-label','Portable tool code');
+    button(manage,compatible?'Show code to share':'Inspect source',()=>{
+     code.value=compatible?exportTool(feature):feature.source;
+     code.hidden=false;code.select();
+     note('Check the source for personal details before copying. This excludes settings, briefs and road data.');
+    });
+    manage.append(code);
+   }
+   box.append(row,manage);list.append(box);
+  }
  }
  refreshLibrary();
+ get('Load').onclick=()=>{
+  try{
+   const feature=importTool(get('Package').value);
+   resetChat();get('Import').open=false;
+   note('Shared tool running locally. Check the result before keeping it.');
+   select({feature,state:{},imported:true});
+  }catch{note('Invalid or incompatible shared tool. Check the complete code and version.')}
+ };
  get('Retry').onclick=()=>editor.refreshConnection();
  get('Keep').onclick=()=>{
   if(!ready||busy||!current||!shelf)return;
   try{
-   shelf.keep(current.feature);refreshLibrary();controls();
+   shelf.keep(current.feature,current.goal,current.replace,settings());
+   if(current.replace){
+    repairEntry=shelf.list().find(row=>row.id===current.replace.id);
+    current.replace=repairEntry;
+   }
+   refreshLibrary();controls();
    note('Saved in My tools on this device. The tool will reopen with fresh road data.');
   }catch(error){note(error.message)}
  };
  get('License').textContent=engine.license;
  function controls(){
   get('Live').hidden=!current;
-  get('Personal').hidden=!config.experimental||busy||!choices.hidden;
+  get('Apply').disabled=busy||running||!ready;
+  get('Personal').hidden=!!repairEntry||!config.experimental||busy||!choices.hidden;
   get('Connection').querySelector('span').textContent=config.checking?'Checking availability…':config.coding?
-   'Sponsored by Contour · No account needed':'AI is offline. Try saved tools, examples or Quick tweaks.';
+   config.personalTools===1?'Sponsored by Contour · Personal tools online':'Older host · Generate analysis only':'AI is offline. Try saved tools, examples or Quick tweaks.';
   get('Retry').hidden=!!config.coding||!!config.checking;
-  get('Library').hidden=!shelf||!saved.length||!!current||busy;
-  get('Keep').hidden=!shelf||!current?.id;
-  const kept=current&&saved.some(item=>shelf?.same(item,current.feature));
+  get('Library').hidden=!get('Saved').textContent||!!current||busy||!!repairEntry;
+  get('Import').hidden=!!current||busy||chat.active;
+  get('Settings').hidden=!current?.saved||!ready||!Object.keys(settings()).length;
+  get('Keep').hidden=!shelf||!current||!!current.saved;
+  const kept=current&&saved.some(item=>shelf?.same(item,current.feature))&&
+   !(current.replace?.api!==toolApi&&current.replace&&shelf?.same(current.replace.feature,current.feature));
   get('Keep').disabled=busy||!ready||!!kept;
-  get('Keep').textContent=kept?'✓ Saved in My tools':'Keep for me';
+  get('Keep').textContent=kept?'✓ Saved in My tools':current?.replace?'Replace saved version':'Keep for me';
   get('SendChat').disabled=busy||!config.coding;
   get('Plan').hidden=!brief.value||!!current?.saved;
   brief.disabled=busy;
@@ -156,7 +293,7 @@ export function wizard(root,editor,engine){
   get('Clear').hidden=!current&&!busy&&!chat.active;
   get('Back').hidden=!history.length||busy;
   get('Redo').hidden=!future.length||busy;
-  get('Share').hidden=!current?.id||!config.submit||!!current?.sent;
+  get('Share').hidden=!!repairEntry||!!current?.imported||!current?.id||!config.submit||!!current?.sent;
   get('Share').disabled=busy||!ready;
   get('Send').disabled=busy||!ready||!review.evidence();
   get('Help').hidden=!!current||busy||chat.active||!config.coding;
@@ -168,12 +305,13 @@ export function wizard(root,editor,engine){
   prompt.placeholder=chat.active?'Add a detail or ask a question…':current?'What would you change about this version?':'Find long straights where I could put a camera. Let me jump to each one.';
   get('Privacy').textContent=config.coding?
    (config.chat?'Chat and the brief go to the host and OpenAI. ':'Local planning. ')+
-   'Build sends the brief and prior code. Chat clears on restart.':
+   'Build sends the brief and prior code. Keeping a tool stores its brief locally.':
    'No build attempts are used while offline.';
   if(current)get('Name').textContent=current.feature.title;
  }
  function stop(){
-  clearTimeout(timeout);clearTimeout(timer);
+  if(painting)editor.redraw();
+  discard();clearTimeout(timeout);clearTimeout(timer);
   worker?.terminate();worker=null;running=false;
  }
  function fail(message){
@@ -188,12 +326,16 @@ export function wizard(root,editor,engine){
   try{
    if(survey!==here.survey){
     survey=here.survey;road=sample(survey);
-    for(const version of [...history,current,...future])version.state={};
+    for(const version of [...history,current,...future])version.state={...version.entry?.settings};
    }
+   const context=editor.paintingContext?.();
+   lastSerial=context?.serial;lastAsset=context?.asset;
    station=here.station;
    const placements=editor.placements();
    paintCount=placements.length;
-   const objects=placements.slice(-500).map(({x,y,angle,scale})=>({x,y,angle,scale}));
+   const objects=placements.slice(-500).map(({x,y,angle,scale,asset,id})=>({
+    x,y,angle,scale,selectedAsset:!!context&&asset===context.asset?.path&&typeof id==='string'&&!id.startsWith('event-')
+   }));
    const input={road,station,objects,painted:paintCount,length:survey.stage.length,state:current.state,event};
    const url=URL.createObjectURL(new Blob([engine.worker],{type:'text/javascript'}));
    try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
@@ -213,6 +355,7 @@ export function wizard(root,editor,engine){
      current.state=result.state;
      marks=result.marks.map(p=>({label:p.label,point:survey.at(p.m)}));
      ready=true;output.inert=false;controls();
+     if(result.edit)reviewPainting(result.edit,event,context);
      if(event&&event.value===null&&result.jump!=null)editor.jump(result.jump);
      editor.redraw();
     }catch(error){fail(error.message)}
@@ -311,11 +454,14 @@ export function wizard(root,editor,engine){
   if(!text)return note('Describe what to build first.');
   if(roadEditRequest(text)){brief.value='';chat.road();controls();return}
   const seq=++job,start=Date.now();
-  busy=true;guide.clear();get('Review').hidden=true;controls();note('Checking what the Wizard can build…');
+  discard();editor.redraw();busy=true;guide.clear();get('Review').hidden=true;controls();note('Checking what the Wizard can build…');
   try{
-   const parent=current?.id||(current?'example-'+await fingerprint(current.feature):null);
+   const previous=repairEntry&&!current?repairEntry.feature:(current?.imported?current.feature:null);
+   if(previous&&config.personalTools!==1)throw Error('Reconnect to an updated sponsor to revise this tool.');
+   const parent=current?.id||(current&&!previous?'example-'+await fingerprint(current.feature):null);
    if(seq!==job)return;
-   const result=await editor.request('create',{text,parent});
+   const result=config.personalTools===1?
+    await editor.request('createTool',{text,parent,previous}):await editor.request('create',{text,parent});
    if(seq!==job)return;
    if(result.guide){note('');guide.show(result.guide,text);return}
    const {id}=result;
@@ -332,7 +478,7 @@ export function wizard(root,editor,engine){
     if(seq!==job)return;
     brief.value='';note('');chat.remember(text);
     chat.say(feature.title+' is ready below. Try it and tell me what to change.');
-    select({id,digest:result.digest,feature,state:{}});
+    select({id,digest:result.digest,feature,state:{},goal:text,replace:repairEntry});
     get('Live').scrollIntoView({block:'nearest'});return;
    }
    if(seq===job)note('The build took too long. Try a smaller request.');
@@ -357,6 +503,12 @@ export function wizard(root,editor,engine){
   finally{if(seq===job){busy=false;controls()}}
  };
  return {
+  shortcut(digit){
+   if(busy||repairEntry||chat.active||prompt.value||current&&!current.saved)return false;
+   const entry=shelf?.shortcut(digit);
+   if(!entry)return false;
+   openSaved(entry);return true;
+  },
   connect(options){config=options;controls()},
   show(on){
    active=on;get('Review').hidden=true;
@@ -369,12 +521,18 @@ export function wizard(root,editor,engine){
    const here=editor.read();
    if(!here.survey)return;
    if(here.survey!==survey){clearTimeout(timer);run();return}
-   if(ready&&(here.station!==station||editor.placements().length!==paintCount)){
+   const context=editor.paintingContext?.();
+   if(painting&&!unchanged(painting.ctx,context)){
+    discard();note('The painting or view changed. Preview again.');
+   }
+   if(ready&&(here.station!==station||context?.serial!==lastSerial||context?.asset!==lastAsset||editor.placements().length!==paintCount)){
     clearTimeout(timer);timer=setTimeout(()=>run(),90);
    }
   },
   draw(view){
-   if(!active||survey!==view.survey||view.mode!=='plan'||!marks.length)return;
+   if(!active||survey!==view.survey||view.mode!=='plan')return;
+   drawEdit(view,painting);
+   if(!marks.length)return;
    const c=view.ctx;
    c.save();c.setTransform(view.dpr,0,0,view.dpr,0,0);
    c.font='600 12px "Segoe UI"';c.textBaseline='middle';c.textAlign='left';

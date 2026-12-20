@@ -4,7 +4,7 @@ To drive El Habal, Pánuco Forward or Castle Creek without the editor, [pick a W
 
 Contour lets you make or decorate a rally stage and drive it offline in Assetto Corsa Rally. Try a finished stage first to see what Contour builds. Then open a copy to decorate or bring your own elevation map. You build the stage in Contour and drive it in Assetto Corsa Rally.
 
-Download the complete **0.3.8 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.8) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
+Download the complete **0.3.9 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.9) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
 
 ## First run and updates
 
@@ -25,7 +25,7 @@ In builds with the welcome screen, Contour opens with **No track open**. Choose 
 
 ### Update Contour
 
-Save your draft and click **Update available** to install 0.3.8. This update adds [chat and previews](#chat-and-preview) in the same Contour window. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
+Save your draft and click **Update available** to install 0.3.9. This update adds [personal painting tools](#personal-tools). Your existing saved tools remain available. Earlier editor experiments may need a fresh preview on the new editor version. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
 
 Contour checks for releases in the background. When **Update available** appears next to the Contour logo and name at the top left, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
 
@@ -127,15 +127,27 @@ Open a painting and choose **Contour Wizard**. Type a question or describe a cha
 
 The host sends your request and editor source including prior changes to OpenAI. Avoid private details. The app remembers up to 21 versions and their agreed plans on the device. Host versions expire after seven days. You can try a saved version offline with the matching app, but refining and proposing require a current host copy. The team receives your message privately with the version you tried and your test confirmation. The request leaves out the rest of the chat and your stage. The team can share the change publicly after review.
 
+### Personal tools
+
+Open an editable painting, switch to **Plan** and make sure painted objects are visible. Select a tree or another scenery asset, then choose **Contour Wizard → Personal tools on this painting** or **••• → Personal tools & analysis**.
+
+1. Try **Roadside Rows**. Set the start with the route slider. Adjust the spacing, distance from the local road edge, pair count and slope limit. **Hillside Groves** offers seeded clusters. **Nearby Cleanup** looks for the selected asset near a marked sample among the last 500 painted objects. All three run offline.
+2. Choose the tool’s preview button. Review green plus signs for additions or red crosses for removals in Plan. Zoom out to see distant proposals. Check the asset, count and skipped spots. A proposal contains at most 128 items. Fixed event objects, baseline removals and terrain painting are excluded. Slope and setback estimates cannot guarantee collision clearance.
+3. Choose **Discard** or **Apply**. Changing the painting, asset or station invalidates the preview. A committed change takes one ordinary painting undo step. Save the painting manually. The saved objects travel with your draft and do not require the tool.
+4. **Keep for me** stores the tool separately on this device. Use **My tools → Manage** to disable, remove, revert, or set an **Alt + 1** through **Alt + 9** shortcut. Close the Wizard before using the shortcut. **Remember these settings** saves supported numeric controls. For sharing, review the source under **Show code to share** and copy it. The recipient can paste it under **Try a shared tool**. Review shared code before trying it.
+5. With an updated sponsor, ask for a tool such as “Preview groups of three of my selected asset every 25 m, starting at the slider.” For an existing tool, choose **Refine or repair**. Inspect the saved source and edit the proposed brief before building. The host and OpenAI receive the brief and prior tool code. Do not enter personal details. A build uses a sponsored attempt. Try the result, then choose **Replace saved version** to keep it. You can revert through five prior revisions.
+
+Compatibility refers to the tool API. Test the behavior yourself. No personal tool runs on startup. Changes to the editor source in the main chat still run on the practice road.
+
 ### Tools and layouts
 
-Try asking **Why are Edit road and Back to painting so far apart?** in **••• → Saved tools & analysis**. Choose **Show me where** to highlight the real buttons. Open Edit road on a Free Draw stage to see the return button. Use **Done** to end the guide. For broader feedback choose **Discuss the full idea** when sponsored chat is online.
+Try asking **Why are Edit road and Back to painting so far apart?** in **••• → Personal tools & analysis**. Choose **Show me where** to highlight the real buttons. Open Edit road on a Free Draw stage to see the return button. Use **Done** to end the guide. For broader feedback choose **Discuss the full idea** when sponsored chat is online.
 
 **Redesign my layout** previews a workflow bar. On Free Draw stages, Edit road and Back to painting share the same corner. Choose top or bottom, add shortcuts, use the arrows or type **Move Save before Paint** in the workflow conversation. **Undo** steps back and **Discard** cancels the preview. **Keep for me** remembers it on this device. To remove a saved bar, use **Quick tweaks → Customize workflow bar → Try original layout → Keep for me**. The guide and layout preview use no builds. You still save, build and approve installation yourself.
 
 Open a painting and choose **Contour Wizard → ••• → Quick tweaks**. Try **Jump 50 m at a time** or **Show elevation & slope**. Compare the preview, undo it or keep the layout on this device. Your painting stays unchanged.
 
-Choose **••• → Saved tools & analysis**. Try Corner Scout offline. With sponsored access, type an idea and press **Enter** to send it. **Shift+Enter** inserts a line break. Ask a follow-up, decide what to keep and edit the build brief. Choose **Build my idea** to spend a build attempt if approved. Try the preview, describe a refinement and choose **Update my idea**. **Undo change** and **Redo** let you compare versions. **Keep for me** stores the tool in **My tools** for offline use on any road. Refine it before closing this session.
+Choose **••• → Personal tools & analysis**. Try Corner Scout offline. With sponsored access, type an idea and press **Enter** to send it. **Shift+Enter** inserts a line break. Ask a follow-up, decide what to keep and edit the build brief. Choose **Build my idea** to spend a build attempt if approved. Try the preview, describe a refinement and choose **Update my idea**. **Undo change** and **Redo** let you compare versions. **Keep for me** stores the tool in **My tools** for offline use on any road. To revise a saved tool, open **Manage → Refine or repair**.
 
 The conversation stays in memory until **Start over** or app exit. Chat sends your message, the original goal, the current brief and recent discussion (up to 32,000 characters of context) to the host and OpenAI. Chat has a separate limit from the default 20 builds per rolling day. Older hosts offer local planning until upgraded. Asking to extend a Free Draw road opens a local shortcut without a model call.
 
