@@ -35,6 +35,8 @@ The offline suite runs the editor tests and selected Python checks for survey in
 
 On Windows the full suite also exercises the stage installer and maintenance screens with simulated failures. Follow the [Stage Doctor support guide](../driver/STAGE-DOCTOR.md) to keep the previews for visual review. Every new installer failure needs an actionable message, a support decision and an isolated reproduction test. Include combined failures so one problem cannot hide another.
 
+For changes to personal editor experiments, run `node app/test_editor_lab.mjs` and `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File build/TestEditorExperiment.ps1 -App <output>` against a fresh Windows build. The latter opens a hidden practice window using the compiled editor, with generated test changes and a synthetic road. It does not start setup or the game. See [host and review setup](../helper/README.md#personal-editor-experiments-037-preview).
+
 Windows CI runs the offline suite and `build/TestDesktopUpdate.ps1`. Use Windows and an extracted package for stock-asset decoding, native cooks, installer fixtures and in-game checks. Record the results separately from offline tests.
 
 ### Offline foliage studies

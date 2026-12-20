@@ -75,6 +75,7 @@ export function wizard(root,editor,engine){
     <div class="helper-row"><button class="primary" id="featureSend">Yes, send it</button><button id="featureCancel">Cancel</button></div>
    </div>
   </div>
+  <button id="featurePersonal" hidden>Change the editor itself → My version</button>
   <div id="featureExamples"><small>TRY A FINISHED IDEA</small><div id="featureGallery"></div></div>
   <details><summary>Preview engine credits</summary><pre id="featureLicense"></pre></details>`;
  const get=name=>root.querySelector('#feature'+name);
@@ -82,9 +83,11 @@ export function wizard(root,editor,engine){
  const prompt=get('Prompt'),output=get('Output');
  const chat=conversation(get('Chat'),editor),brief=get('Brief');
  const choices=get('Choices');
+ let lastIdea='';
+ get('Personal').onclick=()=>editor.openLab(prompt.value.trim()||brief.value.trim()||lastIdea);
  let workflowTopic;
  function clearChoices(){choices.hidden=true;choices.replaceChildren();workflowTopic=null}
- function resetChat(){clearChoices();editor.workflow?.cancel();chat.clear();brief.value='';prompt.value='';guide.clear()}
+ function resetChat(){lastIdea='';clearChoices();editor.workflow?.cancel();chat.clear();brief.value='';prompt.value='';guide.clear()}
  const guide=ideaGuide(root,editor),review=reviewCheck(get('Check'),get('Send'));
  let active=false,config={},busy=false,job=0,worker,timeout,timer,survey,road,station,paintCount;
  let current=null,marks=[],ready=false,running=false;
@@ -134,6 +137,7 @@ export function wizard(root,editor,engine){
  get('License').textContent=engine.license;
  function controls(){
   get('Live').hidden=!current;
+  get('Personal').hidden=!config.experimental||busy||!choices.hidden;
   get('Connection').querySelector('span').textContent=config.checking?'Checking availability…':config.coding?
    'Sponsored by Contour · No account needed':'AI is offline. Try saved tools, examples or Quick tweaks.';
   get('Retry').hidden=!!config.coding||!!config.checking;
@@ -251,6 +255,7 @@ export function wizard(root,editor,engine){
  async function sendMessage(text,discuss=false){
   if(busy||!config.coding||current?.saved||!text)return;
   const seq=++job;
+  if(!discuss)lastIdea=text;
   if(!config.chat&&text.length>480)return note('The host is in local planning mode. Use up to 480 characters.');
   const context=chat.context(current?.feature.title);
   prompt.value='';guide.clear();note('');chat.ask(text);
@@ -267,6 +272,12 @@ export function wizard(root,editor,engine){
      if(prompt.value.trim())return note('Send your reply first or clear the text box.');
      sendMessage('Discuss my original workflow feedback and suggest improvements beyond the workflow bar. Ask me one design question.',true);
     }:null);
+    if(config.experimental){
+     const button=document.createElement('button');
+     button.textContent='Try an editor change in My version';
+     button.onclick=()=>editor.openLab(text);
+     choices.append(button);
+    }
     controls();choices.scrollIntoView({block:'nearest'});prompt.focus({preventScroll:true});return;
    }
   }

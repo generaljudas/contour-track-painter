@@ -9,7 +9,7 @@ import {pilot} from './server.mjs';
 const tunnel=process.argv[2]==='--public';
 if(!tunnel&&process.argv[2]!=='--local')throw Error('Choose --local or --public.');
 const config={
- HELPER_ACCESS:'sponsored',HELPER_CODE:'enabled',
+ HELPER_ACCESS:'sponsored',HELPER_EDITOR:'enabled',HELPER_CODE:'enabled',
  HELPER_TRUST_PROXY:tunnel?'ngrok':'',
  HELPER_BUDGET_CENTS:process.env.HELPER_BUDGET_CENTS,
  OPENAI_API_KEY:process.env.OPENAI_API_KEY
@@ -20,7 +20,7 @@ const here=fileURLToPath(new URL('../.local/helper/',import.meta.url));
 mkdirSync(here,{recursive:true});
 const db=new DatabaseSync(join(here,'pilot.sqlite'));
 const server=pilot(config,db);
-const count=db.prepare("SELECT coalesce(sum(CASE action WHEN 'screen' THEN 1 WHEN 'plan' THEN 5 WHEN 'code' THEN 15 WHEN 'idea' THEN 2 ELSE 0 END),0) AS used FROM usage");
+const count=db.prepare("SELECT coalesce(sum(CASE action WHEN 'screen' THEN 1 WHEN 'plan' THEN 5 WHEN 'code' THEN CASE WHEN fingerprint='editor' THEN 45 ELSE 15 END WHEN 'idea' THEN 2 ELSE 0 END),0) AS used FROM usage");
 console.log('Reserved budget units: '+count.get().used+' of '+config.HELPER_BUDGET_CENTS+' cents. Ledger persists across restarts.');
 if(count.get().used>=Number(config.HELPER_BUDGET_CENTS))throw Error('Shared allowance exhausted.');
 server.requestTimeout=15000;

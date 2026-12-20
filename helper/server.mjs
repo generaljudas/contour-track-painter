@@ -6,6 +6,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {publish,suggest} from './providers.mjs';
 import {describe,validate} from '../app/ui/helper_model.js';
 import {presets} from '../app/ui/helper_presets.js';
+import {editorJobs} from './editor.mjs';
 import {featureJobs} from './features.mjs';
 import {guardrails,clientIp} from './guardrails.mjs';
 import {allowance,requestAllowance} from './allowance.mjs';
@@ -22,6 +23,7 @@ export function pilot(config,db,providers={publish,suggest}){
  const ai=!!config.OPENAI_API_KEY && budget>0;
  const coding=config.HELPER_CODE==='enabled'&&budget>0&&(ai||!!providers.generate);
  const chat=coding&&ai;
+ const experimental=chat&&config.HELPER_EDITOR==='enabled';
  const submit=config.HELPER_PUBLISH==='drafts' && !!config.HELPER_GITHUB_TOKEN;
  const count=(member,action,since)=>db.prepare(
   'SELECT count(*) AS n FROM usage WHERE action=? AND at>=? AND (member=? OR ? IS NULL)'
@@ -30,8 +32,9 @@ export function pilot(config,db,providers={publish,suggest}){
  function reserve(member,action,fingerprint){
   const since=Date.now()-day;
   if(['screen','idea','code','plan'].includes(action)){
-   const spent=count(null,'screen',0)+2*count(null,'idea',0)+15*count(null,'code',0)+5*count(null,'plan',0);
-   const cost={screen:1,idea:2,code:15,plan:5}[action];
+   const spent=count(null,'screen',0)+2*count(null,'idea',0)+15*count(null,'code',0)+5*count(null,'plan',0)
+    +30*db.prepare("SELECT count(*) n FROM usage WHERE action='code' AND fingerprint='editor'").get().n;
+   const cost={screen:1,idea:2,code:fingerprint==='editor'?45:15,plan:5}[action];
    if(spent+cost>budget)return false;
   }else if(!submit || count(member,action,since)>=2 || count(null,action,since)>=6 ||
     db.prepare('SELECT 1 FROM usage WHERE fingerprint=? AND at>=?').get(fingerprint,since))return false;
@@ -40,6 +43,7 @@ export function pilot(config,db,providers={publish,suggest}){
  }
  const guard=guardrails(config,db,providers,reserve);
  const features=featureJobs(config,providers,reserve,guard);
+ const editor=experimental&&editorJobs(config,db,providers,reserve,guard);
  const sponsored=config.HELPER_ACCESS==='sponsored';
  const trustProxy=config.HELPER_TRUST_PROXY==='ngrok'?'ngrok':config.HELPER_TRUST_PROXY==='1';
  return createServer(async(req,res)=>{
@@ -66,28 +70,31 @@ export function pilot(config,db,providers={publish,suggest}){
    }
    const raw=Buffer.concat(chunks);
    const data=JSON.parse(raw.toString());
-   if(data.action!=='plan'&&size>4096)return reject(413,'Too large.');
-   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true}:{}),...(chat?{chat:true}:{})});
+   const planning=data.action==='plan'||(experimental&&data.action==='design');
+   if(!planning&&size>4096)return reject(413,'Too large.');
+   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true}:{}),...(chat?{chat:true}:{}),...(experimental?{experimental:true}:{})});
    if(data.action==='quota'&&(ai||coding))return reply(200,allowance(db,member));
    if(data.action==='requestAllowance'&&(ai||coding)){
     try{return reply(200,requestAllowance(db,member,data.nickname,data.note))}
     catch(error){return reject(422,error.message)}
    }
-   if(data.action==='plan'&&chat&&(typeof data.context!=='string'||data.context.length>32000))
+   if(planning&&chat&&(typeof data.context!=='string'||data.context.length>32000))
     return reject(400,'Shorten the previous idea.');
-   if((chat&&data.action==='plan')||(coding&&data.action==='create')||(ai&&data.action==='idea')){
-    const max=data.action==='plan'?3000:data.action==='idea'?240:480;
+   if((chat&&planning)||(experimental&&data.action==='experiment')||(coding&&data.action==='create')||(ai&&data.action==='idea')){
+    const max=planning?3000:data.action==='experiment'?1000:data.action==='idea'?240:480;
     if(typeof data.text!=='string'||!data.text.trim()||data.text.length>max)return reject(400,'Describe a change in at most '+max+' characters.');
     if(!address)return reject(400,'The Wizard could not identify the network. Contact the Contour team.');
-    const denied=guard.begin(member,address,data.action==='plan');
+    const denied=guard.begin(member,address,planning);
     if(denied)return reject(denied.status,denied.message);
     admitted=true;
    }
-   if(chat&&data.action==='plan'){
-    const result=await guard.screen(member,data.text,{mode:'feature',chat:true,context:data.context});
+   if(chat&&planning){
+    const result=await guard.screen(member,data.text,{mode:data.action==='design'?'editor':'feature',chat:true,context:data.context});
     if(result?.status)return reject(result.status,result.message);
     return reply(200,result||{guide:'clarify'});
    }
+   if(experimental&&['experiment','experimentResult','propose'].includes(data.action))
+    return await editor(member,data,reply,reject);
    if(['submit','review'].includes(data.action)){
     const denied=guard.blocked(member);
     if(denied)return reject(denied.status,denied.message);

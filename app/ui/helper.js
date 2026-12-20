@@ -3,6 +3,7 @@ import {routeStrip} from './helper_strip.js';
 import {presets} from './helper_presets.js';
 import {workflowTools,workflowRequest,workflowQuestion} from './wizard_workflow.js';
 import {roadEditRequest} from './wizard_chat.js';
+import {editorLab} from './editor_lab.js';
 import {wizard} from './wizard.js';
 import {wizardWelcome} from './wizard_welcome.js';
 import {allowancePanel} from './wizard_allowance.js';
@@ -24,9 +25,10 @@ export function helper(editor){
  root.hidden=true;root.id='helper';root.setAttribute('aria-label','Contour Wizard');
  root.innerHTML=`
   <div class="helper-head"><strong>✦ &nbsp;Contour Wizard</strong><button id="helperClose" aria-label="Minimize Contour Wizard">×</button></div>
-  <div class="helper-row" id="helperModes" hidden><button id="featureMode">New feature</button><button id="layoutMode">Quick tweaks</button></div>
+  <div class="helper-row" id="helperModes" hidden><button id="featureMode">New feature</button><button id="labMode">My version</button><button id="layoutMode">Quick tweaks</button></div>
   <section id="wizardAllowance" hidden aria-label="Wizard usage allowance"></section>
   <div id="featurePage" hidden></div>
+  <div id="labPage" hidden></div>
   <div id="layoutPage">
   <form id="helperForm">
    <label for="helperPrompt">What would you change?</label>
@@ -64,7 +66,7 @@ export function helper(editor){
  const quota=allowancePanel($('wizardAllowance'),editor.request);
  async function trackedRequest(action,fields){
   try{return await editor.request(action,fields)}
-  finally{if(action==='create'||action==='idea')quota.refresh()}
+  finally{if(action==='create'||action==='idea'||action==='experiment')quota.refresh()}
  }
  const prompt=$('helperPrompt'),note=message=>{$('helperNote').textContent=message};
  let saved=defaults,compare=false,busy=false,config={},revision=0;
@@ -146,20 +148,29 @@ export function helper(editor){
  suggestion('Customize workflow bar',workflow.preview);
  for(const preset of presets)suggestion(describe(preset).join(' · '),()=>apply(preset));
  let studio,engine;
- function mode(feature){
-  $('featureMode').setAttribute('aria-pressed',String(feature));
-  $('layoutMode').setAttribute('aria-pressed',String(!feature));
-  $('layoutPage').hidden=feature;$('featurePage').hidden=!feature;
-  studio.show(feature&&!root.hidden);
-  if(!root.hidden)(feature?$('featurePrompt'):prompt).focus();
+ const lab=editorLab($('labPage'),trackedRequest,refreshConnection);
+ function openLab(text){
+  mode(false,true);
+  lab.focus(text);
  }
+ function mode(feature,personal=false){
+  $('labMode').setAttribute('aria-pressed',String(personal));
+  $('labPage').hidden=!personal;
+  root.classList.toggle('personal',personal);
+  $('featureMode').setAttribute('aria-pressed',String(feature));
+  $('layoutMode').setAttribute('aria-pressed',String(!feature&&!personal));
+  $('layoutPage').hidden=feature||personal;$('featurePage').hidden=!feature;
+  studio.show(feature&&!root.hidden);
+  if(!root.hidden&&!personal)(feature?$('featurePrompt'):prompt).focus();
+ }
+ $('labMode').onclick=()=>openLab();
  $('featureMode').onclick=()=>mode(true);
  $('layoutMode').onclick=()=>mode(false);
  let statusRequest=0;
  async function refreshConnection(){
   const seq=++statusRequest;
   function set(next){
-   config=next;render();studio?.connect(config);quota.connect(config);
+   config=next;render();studio?.connect(config);quota.connect(config);lab.connect(config);
   }
   set({checking:true});
   let next={};
@@ -171,7 +182,7 @@ export function helper(editor){
    welcome.hide();
    refreshConnection();
    engine??=import('./feature_engine.js').then(({default:bundle})=>{
-    studio=wizard($('featurePage'),{...editor,workflow,request:trackedRequest,refreshConnection,openTweaks(text){
+    studio=wizard($('featurePage'),{...editor,workflow,openLab,request:trackedRequest,refreshConnection,openTweaks(text){
      mode(false);
      if(text.length<=240){prompt.value=text;local(text)}
     }},bundle);studio.connect(config);
@@ -182,7 +193,7 @@ export function helper(editor){
   root.hidden=!show;open.setAttribute('aria-expanded',String(show));
   studio?.show(show&&!$('featurePage').hidden);
   if(!show){workflow.stop();$('helperConfirm').hidden=true;if(compare){compare=false;render()}}
-  (show?$('featurePage').hidden?prompt:$('featurePrompt'):open).focus();
+  (show?!$('labPage').hidden?$('labPrompt'):$('featurePage').hidden?prompt:$('featurePrompt'):open).focus();
  }
  open.onclick=()=>root.classList.contains('pointing')?workflow.stop():toggle(root.hidden);
  $('helperClose').onclick=()=>toggle(false);

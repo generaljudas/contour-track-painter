@@ -19,6 +19,7 @@ class ContourWindow : Form {
     readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = Int32.MaxValue };
     readonly Dictionary<int, TaskCompletionSource<Dictionary<string,object>>> pending = new Dictionary<int, TaskCompletionSource<Dictionary<string,object>>>();
     Process worker;
+    EditorExperiment experiment;
     readonly SemaphoreSlim requestWrites = new SemaphoreSlim(1,1);
     int sequence;
     bool allowClose, savingBeforeClose;
@@ -178,6 +179,24 @@ class ContourWindow : Form {
                 if(e.Source!="https://contour.local/")return;
                 var message=json.Deserialize<Dictionary<string,object>>(e.WebMessageAsJson);
                 string type=Convert.ToString(message["type"]);
+                if(type=="experiment-close"){
+                    if(experiment!=null)experiment.Close();
+                    experiment=null;return;
+                }
+                if(type=="experiment-open"){
+                    try {
+                        if(experiment!=null)experiment.Close();
+                        experiment=new EditorExperiment(root,(Dictionary<string,object>)message["files"]);
+                        var window=experiment;
+                        window.Show(this);
+                        await window.Start();
+                        if(window==experiment&&!window.IsDisposed)core.PostWebMessageAsString("experiment-opened");
+                    } catch(Exception) {
+                        if(experiment!=null)experiment.Close();
+                        core.PostWebMessageAsString("experiment-unavailable");
+                    }
+                    return;
+                }
                 if(type=="update-check" && !checkingUpdate && updater.Available) {
                     checkingUpdate=true;
                     try {

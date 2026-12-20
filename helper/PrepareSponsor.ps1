@@ -13,10 +13,11 @@ foreach ($dir in @('bin','helper','app\ui','helper\runtime')) {
 foreach ($name in @('node.exe','LICENSE.txt')) {
     Copy-Item -LiteralPath (Join-Path $NodeRuntime $name) -Destination (Join-Path $dest 'bin')
 }
-foreach ($name in @('StartHost.ps1','admin.mjs','sponsored.mjs','server.mjs','features.mjs','guardrails.mjs','allowance.mjs','scope.mjs','codex.mjs','providers.mjs')) {
+foreach ($name in @('StartHost.ps1','admin.mjs','review-editor.mjs','editor.mjs','sponsored.mjs','server.mjs','features.mjs','guardrails.mjs','allowance.mjs','scope.mjs','codex.mjs','providers.mjs')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $dest 'helper')
 }
-foreach ($name in @('feature_contract.js','wizard_brief.js','helper_model.js','helper_presets.js')) {
+foreach ($name in @('editor_patch.js','index.html','style.css','app.js','map.js','navigation.js','shortcuts.js',
+                    'layers_ui.js','road_editor.js','workflow_ui.js','feature_contract.js','wizard_brief.js','helper_model.js','helper_presets.js')) {
     Copy-Item -LiteralPath (Join-Path $root "app\ui\$name") -Destination (Join-Path $dest 'app\ui')
 }
 foreach ($name in @('verify.mjs','engine.mjs','package.json')) {
