@@ -11,11 +11,13 @@ Find your stage in **offline Free Practice → Change Rally Stage → Contour St
 
 ## Make and edit stages
 
-Contour is a Windows app for making rally stages you can drive in **Assetto Corsa Rally**. A stage is a timed drive from one place to another. Open a finished stage, decorate a copy, or bring an elevation map of a real place and choose your own road. You can make and install the stage in Contour without programming or 3D modeling.
+Contour is a Windows app for making rally stages you can drive in **Assetto Corsa Rally**. A stage is a timed drive from one place to another. Open a finished stage, sketch your own corners in Free Draw, or trace a real road on a LiDAR survey. You can make and install the stage in Contour without programming or 3D modeling.
 
 **Desert and Greece-style gravel are the styles we’ve tested.** Pavement, forests and other landscape styles are still rough and planned for future development. Custom stages are for offline driving.
 
-![Contour Track Painter showing a gravel road in the editor](docs/images/contour-editor.png)
+[Try a showcase](#try-your-first-stage) · [Draw a stage](#draw-a-stage-in-free-draw) · [Import a survey](#make-a-stage-from-your-own-road) · [Paint in 3D](#paint-in-3d)
+
+![Contour welcome screen with New Track, Drafts, Browse assets and Free Draw Hairpin Test under Your tracks](docs/images/contour-welcome.png)
 
 **Updating to 0.3.8?** Save your draft, reopen Contour and click **Update available** next to the logo. Open a painting and choose **Contour Wizard**. Chat opens directly, with the free Halfway example under **•••**. Describe an editor change, test it on a practice road in the same window and suggest it for everyone without a GitHub account. Your workspace and shortcuts stay in place. [Update instructions](docs/getting-started.md#update-contour)
 
@@ -29,20 +31,45 @@ You’ll need a Windows PC and a Steam copy of Assetto Corsa Rally on build **26
 
 Try **Pánuco – Copala** for a longer run or **FENCING/CONES TEST** for a quick test. To edit a showcase, choose **Open editable copy**. Choose **Testing Area** to practise placing scenery on a short stretch of gravel. [Showcases and recovery](docs/beta.md)
 
+## Draw a stage in Free Draw
+
+Choose **New Track → Open Free Draw** to open the experimental sketch editor in your browser. Try the **Free Draw Hairpin Test** example below. Drag a white point to reshape a bend or move the gold handle to tighten the 24 m hairpin. For a new route, choose **New sketch** and click to place points.
+
+![Free Draw route plan with a 24 m right hairpin, a road cross section and a downhill elevation profile](docs/images/free-draw-plan.png)
+
+Use the **Move along the road** slider to find the hairpin. Choose **Bank in 3D** and drag either end of the yellow line to tilt the road. Here the road leans 4.6° to the right on a 12% descent.
+
+![Banking handles across the road at the right-hand bend, with the same position marked on the route map](docs/images/free-draw-banking.png)
+
+Choose **Save sketch** to download the JSON file. Back in Contour, open **New Track**, enter a stage name and choose **Import sketch**. Contour keeps the road shape and adds space before the start and beyond the finish. [Free Draw controls](experiments/free-draw/README.md) · [Edit an imported road](docs/getting-started.md#edit-a-free-draw-road)
+
+## Paint in 3D
+
+Apply **Greece Style Fill** to add editable vegetation and choose **Desert Dunes Fill** for the skyline. In **Driver view**, click **+6 m** to look down on a bend. Pick a plant in the **Asset Library**, press **1** for **Paint** and drag along the verge. The yellow circle shows where the 3 m brush will plant low boxthorn.
+
+![Hairpin Test in Driver view with low boxthorn selected, a yellow brush circle on the inside verge and radius and density controls on the right](docs/images/contour-editor.png)
+
+Click **Road level** and drag the **Route position** slider to check the view from the car. Turn on **Show dressing** to preview the start gantry, signs, tape and spectators. The blue figures mark planned spectator positions. [Driver view controls](docs/driver-view.md)
+
+![Road-level preview of the Hairpin Test start gantry, cones and blue spectator markers with Show dressing enabled](docs/images/driver-view-start.png)
+
+## Save, build and drive
+
+Press **Ctrl+S** or click **Save** and name your draft. Saving is manual, so save again after further edits. **Build & Install** uses the saved draft to prepare the road, timing, pace notes, scenery and replay cameras. Review the file list, close the game and choose **Install this draft**.
+
+Drive the route in offline **Free Practice** to check the corners and sightlines. [Driving checks](docs/survey-review.md)
+
+![A blue rally car rounding a gravel bend past spectators in Assetto Corsa Rally](docs/images/acr-gravel.jpg)
+
 ## Make a stage from your own road
 
-To create an imaginary gravel route, choose **New Track → Open Free Draw**, draw the plan, elevation and banking, and save the sketch. Back in Contour, choose **New Track → Import sketch**, open the JSON and give the new stage a name. Apply **Greece Style Fill** for vegetation and keep **Desert Dunes Fill** for the skyline. Save a named draft, then build and review the installation. The experimental editor keeps the authored cross sections and adds start and finish space. [Free Draw controls](experiments/free-draw/README.md)
-
-1. **Pick a road.** Open **New Track → Import LiDAR** and load a supported ground survey. It gives Contour the heights that shape the terrain. Trace the road on the map or use an optional GPX file as a guide. Contour can fit the line to nearby flatter ground. [Files you can use](docs/survey-review.md#what-opens)
-2. **Shape the drive.** Mark the part you want to drive, pick a direction, and adjust its scale. Check the height profile for steep spots or dips.
-3. **Make it look like a stage.** Use **Greece Style Fill** to add editable plants and **Desert Dunes Fill** to choose a skyline. Inspect the road in **Driver view**, paint details if you like, and turn on **Show dressing** to see where Contour plans to put event signs, tape, and people.
-4. **Save, build, and drive.** Name your draft and save it. **Build & Install** prepares the road, timing, pace notes, scenery, and replay cameras. Review the installation, close the game, and install. Use your first drive to check the whole route. [Survey walkthrough and driving checks](docs/survey-review.md)
+For a real road, choose **New Track → Import LiDAR** and load a supported ground survey. Trace the road on the map or use a GPX file as a guide. Contour can fit the line to nearby flatter ground. Mark the section to drive, pick a direction, adjust the scale and check the height profile for steep spots or dips. [Files you can use](docs/survey-review.md#what-opens) · [Survey walkthrough](docs/survey-review.md)
 
 **Castle Creek, Arizona** is an example of building a stage from a new survey. The creator used a 2 m USGS ground elevation export and a GPX guide to make a 6.36 km gravel stage entirely through the Survey Lab editor. A driver tested and accepted that original route in Assetto Corsa Rally. [What the Castle Creek test covered](docs/survey-review.md#castle-creek-arizona)
 
 ## Keep working on your stage
 
-- **Save** updates your draft. **Save As** keeps a separate painting of the same route. Open **Drafts** to go back to a saved painting.
+- Open **Drafts** to go back to a saved painting. Use **Save As** to experiment on a separate copy of the same route.
 - **Share & Combine** lets friends paint the same road on their own PCs and combine their changes. [Team painting](docs/collaboration.md)
 - **Loading photo** lets you choose a picture for your stage’s loading screen. [Loading photos](docs/loading-screens.md)
 - **Quick Drive** can launch stages you’ve already installed. The optional Contour Stage Manager adds uninstall and recovery to Quick Drive. [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) · [Stage Manager setup](docs/beta.md#upgrade-remove-or-recover)
