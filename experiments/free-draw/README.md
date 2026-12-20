@@ -1,10 +1,12 @@
 # Free Draw
 
-Can someone invent a sequence of corners, change how it feels on a descent and get a continuous desert stage without finding a real road? This is a drawing experiment and an offline geometry check. It runs outside the released editor.
+Can someone invent a sequence of corners, change how it feels on a descent and get a continuous desert stage without finding a real road? Free Draw is a drawing experiment with an offline geometry check and a Contour editor import.
 
 ## Try it
 
 Open [index.html](index.html) in a desktop browser from a local checkout. Keep the CSS and JavaScript files beside it. No server, game or survey is required.
+
+In Contour 0.3.3, choose **New Track → Open Free Draw** to open the bundled editor. Save the drawing as JSON and use **New Track → Import sketch** to create an independent editable stage. Apply Greece Style Fill for foliage, retain Desert Dunes Fill, save a named draft and choose Build & Install. The import adds 40 m of approach and 25 m of braking road for short stages or 120 m for longer stages.
 
 1. Start with the example. Drag the gold dot at the hairpin exit toward the entry. The radius shrinks and the slope stays at −12%. Undo restores the bend.
 2. Choose **New sketch**. Click points for a smooth series of bends or draw a stroke. Drag white points to move them. Right-click a point to remove it. Zoom with the wheel, pan with Shift and drag, or use **Fit**.
@@ -70,6 +72,6 @@ The probe uses a temporary workspace with no game. It compares lane widths, cent
 
 The example produced 913 sections, 1,299.14 m in plan, 1,308.46 m in 3D and 155.90 m of descent. The 24 m right hairpin widens from 5.5 m to 8 m. The driving mesh had 10,944 faces. The non-colliding surround joined 1,860 edges with zero open seams. A second sketch drawn and reopened in the browser produced 492.53 m in 3D, 58.68 m of descent and 728 joined edges with zero open seams.
 
-## Before this becomes a New Track option
+## Further work
 
-Add a distinct authored source with a recipe, geometry hash and fresh project identity. Preserve normal manual saves, revision checks, recovery and collaboration. Decide how to anchor painted objects when the road changes. Reserve space for a start approach and finish runoff, then inspect the generated track in Driver view. Test native road contact, timing, replay cameras, pace notes, desert seams, installation and rollback in isolation. Follow with an offline drive, especially at the tightest inside verge and under braking over a crest. No native cook, released editor support or driving result is claimed here.
+An imported sketch has its own identity and saved source recipe, and follows the existing Contour manual save and reviewed installation workflow. A local native build of the example verified physical road geometry, timing, replay cameras, pace notes, desert seams and managed installation. Test the driving experience offline, especially at the tightest inside verge and under braking over a crest. Anchoring painted objects across later road edits remains future work.
