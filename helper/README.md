@@ -1,5 +1,18 @@
 # Contour Wizard
 
+## Sponsored access from a Windows PC
+
+The dedicated launcher serves the editor only. Nobody needs a GitHub account, an invitation, a personal API key or a local Codex installation. Public generation and GitHub publishing are separate. The sponsored launcher leaves publishing off.
+
+1. Install the pinned runtime dependencies below, then run `helper/PrepareSponsor.ps1 -NodeRuntime <folder>` with a Node 24 folder containing node.exe and LICENSE.txt. It stages the service in `%LOCALAPPDATA%\ContourWizardHost`. Stop the service before updating it. Keep this directory private and backed up. The database under `.local/helper` contains the cumulative spending ledger. Removing it loses the accounting history.
+2. Run **Start Wizard Local.cmd** and supply a dedicated project API key at the hidden prompt. For a local desktop test set `CONTOUR_HELPER_URL=http://127.0.0.1:4181` in the process launching Contour. Never forward the local test port.
+3. For public service, create a dedicated Windows OpenSSH Ed25519 key called `wizard_ed25519` in the host directory. Register only its .pub text on [ngrok SSH Public Keys](https://dashboard.ngrok.com/ssh-keys). Stop local mode. **Start Wizard Public.cmd** uses the [SSH reverse tunnel](https://ngrok.com/docs/gateway/agent/ssh-reverse-tunnel-agent) and pins the documented US RSA fingerprint. Keep the window open. Closing the service or tunnel stops access. The SSH child receives only Windows system and profile paths.
+4. Verify the assigned HTTPS domain using a test request. Set the public [Wizard directory](../docs/wizard-host.json) origin to that exact HTTPS origin without a trailing slash via reviewed change to main. Only a single ngrok-free.app or ngrok-free.dev hostname is accepted. Keep control of that domain. Set the origin to null before retiring it and allow for cache expiry. Clients discover the endpoint on Wizard open. Existing explicit environment settings override discovery.
+
+The launchers default to 10,000 cents of cumulative estimated reservations with no automatic refill. Lower it with `-BudgetCents` when calling StartHost.ps1. Check actual project billing and set alerts separately. The installation ID is resettable. Assume direct API callers can imitate the client. Public mode requires the final HTTPS and client IP values [appended by ngrok](https://ngrok.com/docs/gateway/endpoints/http). The shared ledger, network thresholds, moderation and concurrent-job limits still apply. Trust is granted manually, never from a client flag.
+
+Saving keeps only a validated title and program in local WebView storage. Saved tools run in the same isolated worker as new previews. They reopen read-only. Session history and temporary publisher tickets are separate.
+
 When you open your first painting after installing the version that introduces Contour Wizard, a short note appears in the first-track guide or above the bottom-right **Contour Wizard** button. Choose **Open Wizard** to type your idea. The note appears once per local profile, including for people who turned off the guide. You can always reopen the Wizard from the footer. Without a connected Codex host, the Wizard starts on **Quick tweaks** for local previews.
 
 ## New feature

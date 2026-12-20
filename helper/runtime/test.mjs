@@ -17,6 +17,11 @@ const road=Array.from({length:240},(_,i)=>({
 }));
 const input={road,length:2390,objects:[],painted:0,event:null,station:0,state:{}};
 const initial=await execute(scout,input);
+const slopes=list.find(x=>x.title==='Slope Changes');
+assert.equal((await execute(slopes,input)).marks.length,0);
+const climb={...input,road:road.map((p,i)=>({...p,grade:i<80?0:4}))};
+assert.equal((await execute(slopes,climb)).marks[0].m,800);
+assert.equal((await execute(slopes,{...climb,event:{id:'go0',value:null}})).jump,800);
 assert.equal(initial.marks.length,5);
 const next=await execute(scout,{...input,event:{id:'check_14',value:null},state:initial.state});
 assert.notDeepEqual(next.state,initial.state);

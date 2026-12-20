@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.3.3'
+VERSION = '0.3.4-beta.1'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -38,7 +38,8 @@ def main():
     for name in ('python-base', 'site-packages', 'node', 'webview-sdk', 'upstream', 'decoder-archive'):
         parser.add_argument('--'+name, required=True, type=Path)
     parser.add_argument('--node-license', type=Path)
-    parser.add_argument('--wizard', action='store_true', help='Include the optional Contour Wizard preview engine')
+    parser.add_argument('--wizard', action=argparse.BooleanOptionalAction, default=True,
+                        help='Include the Contour Wizard preview engine (default on)')
     parser.add_argument('--output', type=Path, default=ROOT/'dist'/('Contour-'+VERSION+'-windows'))
     args = parser.parse_args()
     output = args.output.resolve()

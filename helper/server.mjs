@@ -39,14 +39,21 @@ export function pilot(config,db,providers={publish,suggest}){
  }
  const guard=guardrails(config,db,providers,reserve);
  const features=featureJobs(config,providers,reserve,guard);
- const trustProxy=config.HELPER_TRUST_PROXY==='1';
+ const sponsored=config.HELPER_ACCESS==='sponsored';
+ const trustProxy=config.HELPER_TRUST_PROXY==='ngrok'?'ngrok':config.HELPER_TRUST_PROXY==='1';
  return createServer(async(req,res)=>{
   const reply=(n,obj)=>{res.writeHead(n,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(obj))};
   const reject=(n,error)=>reply(n,{error});
   if(req.method!=='POST'||req.url!=='/api/helper')return reject(404,'Unknown route.');
   if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return reject(415,'Expected JSON.');
-  const member=hash(req.headers.authorization?.match(/^Bearer ([a-zA-Z0-9_-]{32,128})$/)?.[1]||'');
-  if((member===hash('')||!invites.has(member)))return reject(401,'Invalid invitation.');
+  const token=req.headers.authorization?.match(/^Bearer ([a-zA-Z0-9_-]{32,128})$/)?.[1]||'';
+  const member=hash(token);
+  // Installation IDs give anonymous users separate counters. Anyone can
+  // generate another ID, so network and shared limits always apply.
+  if(!invites.has(member)&&!(sponsored&&/^ctw1_[a-f0-9]{64}$/.test(token)))
+   return reject(401,'Wizard access unavailable.');
+  const address=clientIp(req,trustProxy);
+  if(trustProxy==='ngrok'&&!address)return reject(403,'HTTPS tunnel required.');
   let admitted=false;
   try{
    let size=0;
@@ -67,7 +74,6 @@ export function pilot(config,db,providers={publish,suggest}){
    if((coding&&data.action==='create')||(ai&&data.action==='idea')){
     const max=data.action==='create'?480:240;
     if(typeof data.text!=='string'||!data.text.trim()||data.text.length>max)return reject(400,'Describe a change in at most '+max+' characters.');
-    const address=clientIp(req,trustProxy);
     if(!address)return reject(400,'The Wizard could not identify the network. Contact the Contour team.');
     const denied=guard.begin(member,address);
     if(denied)return reject(denied.status,denied.message);

@@ -11,6 +11,7 @@ export const brief={
  advanced:'A complex but feasible integrated tool combining several analyses with multiple interactive steps. Reserve for experienced contributors. Simple combinations such as plotting and jumping are ordinary tools.',
  tweaks:'In feature mode only, the entire request is already available in Quick tweaks.',
  feature:'In layout mode only, the request needs a custom read-only panel.',
+ slopes:'In feature mode only, the bundled Slope Changes tool satisfies a basic request to find the biggest grade changes and jump to them.',
  example:'In feature mode only, the existing Corner Scout example fully satisfies a basic request to find and jump between sharp bends.'
 };
 
@@ -33,14 +34,15 @@ export function opportunities({mode,tool},painted){
 // Responses use reviewed text. Never display arbitrary classifier output.
 export const guidance={
  clarify:['What were you trying to do?','Describe one place you got stuck and what you wanted to see or do.','problem'],
- roughness:['What should feel different?','The Wizard can inspect the elevation profile. Changing how the road feels under the tyres needs work on the stage builder. A profile cannot confirm individual bumps.','grades','section'],
+ roughness:['What should feel different?','The Wizard can inspect the elevation profile. Changing how the road feels under the tyres needs work on the stage builder. A profile cannot confirm individual bumps.','section'],
  pavement:['Pavement is still experimental','Contour builds a gravel driving surface. You can plan a transition on the map without changing the surface.','section'],
  environment:['That needs stage development','Weather and new environments are outside this preview. You can inspect the scenery you’ve already placed.','scenery','paint'],
  core:['This needs a change to Contour','The Wizard can read road samples, show controls and mark the map. It cannot change files, cook a stage or rewrite the editor.','problem'],
  smaller:['Pick one thing to try first','What single action would save you the most time? Edit your idea above.','problem'],
- advanced:['Start with one analysis','Multi-step analysis tools need a trusted invitation. Try a single measurement first or ask the team about access.','grades','progress'],
+ advanced:['Start with one analysis','Multi-step analysis tools need team approval. Try a single measurement first or ask the team about access.','grades','progress'],
  tweaks:['Already in Quick tweaks','Open Quick tweaks to try layout, navigation or elevation controls locally.'],
  feature:['Try a new feature','This needs a custom preview panel. Choose New feature on a Wizard-enabled build.'],
+ slopes:['Try Slope Changes','Open the finished tool to find grade changes on this road. You can refine it afterwards.'],
  example:['Try Corner Scout','Open the finished example to locate bends on this road. You can refine it afterwards.']
 };
 

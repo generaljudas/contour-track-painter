@@ -1,5 +1,6 @@
 import {checkFeature,checkResult,sample} from './feature_contract.js';
 import {ideaGuide,reviewCheck} from './wizard_guidance.js';
+import {library} from './wizard_library.js';
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fingerprint(feature){
@@ -37,6 +38,8 @@ function render(item,act){
 
 export function wizard(root,editor,engine){
  root.innerHTML=`
+  <div id="featureConnection" role="status"><span></span><button id="featureRetry">Retry</button></div>
+  <section id="featureLibrary" hidden><strong>My tools</strong><div id="featureSaved"></div></section>
   <section id="featureHelp">
    <div><strong>Help wanted</strong><small id="featureContext"></small></div>
    <div id="featureOptions"></div>
@@ -53,6 +56,7 @@ export function wizard(root,editor,engine){
   <div id="featureLive" hidden>
    <div class="helper-row"><strong id="featureName"></strong><button id="featureBack">Undo change</button><button id="featureRedo">Redo</button></div>
    <div id="featureOutput"></div>
+   <button id="featureKeep">Keep for me</button>
    <button id="featureShare">Send for review</button>
    <div id="featureReview" hidden>
     <strong>Share this version publicly?</strong>
@@ -71,10 +75,62 @@ export function wizard(root,editor,engine){
  let active=false,config={},busy=false,job=0,worker,timeout,timer,survey,road,station,paintCount;
  let current=null,marks=[],ready=false,running=false;
  const history=[],future=[];
+ let shelf,saved=[];
+ function refreshLibrary(){
+  const list=get('Saved');
+  list.replaceChildren();
+  try{
+   shelf=library(window.localStorage);
+   saved=shelf.read();
+  }catch{
+   shelf=null;get('Library').hidden=true;return;
+  }
+  saved.forEach(feature=>{
+   const row=document.createElement('div'),open=document.createElement('button'),remove=document.createElement('button');
+   row.className='helper-row';
+   open.textContent=feature.title;
+   open.onclick=()=>{
+    prompt.value='';
+    note('Saved on this device.');
+    select({feature,state:{},saved:true});
+   };
+   remove.textContent='Remove';
+   remove.setAttribute('aria-label','Remove '+feature.title);
+   remove.onclick=()=>{
+    if(!remove.dataset.confirm){
+     remove.dataset.confirm='yes';remove.textContent='Confirm';
+     remove.onblur=()=>{delete remove.dataset.confirm;remove.textContent='Remove'};
+     return;
+    }
+    try{shelf.remove(feature);refreshLibrary();controls();note('Removed from My tools.')}
+    catch{note('Could not update My tools.')}
+   };
+   row.append(open,remove);list.append(row);
+  });
+ }
+ refreshLibrary();
+ get('Retry').onclick=()=>editor.refreshConnection();
+ get('Keep').onclick=()=>{
+  if(!ready||busy||!current||!shelf)return;
+  try{
+   shelf.keep(current.feature);refreshLibrary();controls();
+   note('Saved in My tools on this device. The tool will reopen with fresh road data.');
+  }catch(error){note(error.message)}
+ };
  get('License').textContent=engine.license;
  function controls(){
   get('Live').hidden=!current;
-  get('Make').disabled=busy||!config.coding;
+  get('Connection').querySelector('span').textContent=config.checking?'Checking availability…':config.coding?
+   'Sponsored by Contour · No account needed':'AI is offline. Try saved tools, examples or Quick tweaks.';
+  get('Retry').hidden=!!config.coding||!!config.checking;
+  get('Library').hidden=!shelf||!saved.length||!!current||busy;
+  get('Keep').hidden=!shelf||!current?.id;
+  const kept=current&&saved.some(item=>shelf?.same(item,current.feature));
+  get('Keep').disabled=busy||!ready||!!kept;
+  get('Keep').textContent=kept?'✓ Saved in My tools':'Keep for me';
+  get('Make').disabled=busy||!config.coding||!!current?.saved;
+  get('Make').hidden=prompt.hidden=get('Question').hidden=get('Privacy').hidden=!!current?.saved||(!busy&&!config.coding);
+  get('Clear').textContent=current?.saved?'Back to My tools':'Start over';
   get('Make').textContent=busy?'Working…':current?.id?'Update my idea':current?'Make my version':'Build my idea';
   get('Clear').hidden=!current&&!busy;
   get('Back').hidden=!history.length||busy;
@@ -86,11 +142,11 @@ export function wizard(root,editor,engine){
   get('Question').textContent=current?'What would you change?':'What would make this easier?';
   guide.refresh();
   get('Examples').hidden=!!current||busy;
-  prompt.disabled=busy;
+  prompt.disabled=busy||!config.coding;
   prompt.placeholder=current?'What would you change about this version?':'Find long straights where I could put a camera. Let me jump to each one.';
   get('Privacy').textContent=config.coding?
-   'Checks use no attempts. Building uses one. Codex receives your idea and previous code. Your road stays on this device.':
-   'Connect a Codex host to build new ideas. You can try a finished feature below.';
+   'Checks use no attempts. Building uses one. Your idea and prior code go to the host and OpenAI. Your road stays here.':
+   'No build attempts are used while offline.';
   if(current)get('Name').textContent=current.feature.title;
  }
  function stop(){
@@ -157,6 +213,7 @@ export function wizard(root,editor,engine){
  for(const feature of engine.gallery){
   const b=document.createElement('button');b.textContent=feature.title+'  →';
   if(feature.title==='Corner Scout')b.dataset.scout='';
+  if(feature.title==='Slope Changes')b.dataset.slopes='';
   b.onclick=()=>{prompt.value='';note('Example from the team');select({feature:checkFeature(feature),state:{}})};
   get('Gallery').append(b);
  }
@@ -172,7 +229,7 @@ export function wizard(root,editor,engine){
  prompt.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();get('Form').requestSubmit()}};
  get('Form').onsubmit=async e=>{
   e.preventDefault();
-  if(busy||!config.coding||!prompt.value.trim())return;
+  if(busy||!config.coding||current?.saved||!prompt.value.trim())return;
   const seq=++job,start=Date.now(),text=prompt.value.trim();
   busy=true;guide.clear();get('Review').hidden=true;controls();note('Checking what the Wizard can build…');
   try{

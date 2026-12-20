@@ -24,7 +24,7 @@ export async function suggest(text,settings,key,fetcher=fetch){
  properties.step={type:['integer','null']};
  properties.profile={type:['boolean','null']};
  const answer=await call(fetcher,'https://api.openai.com/v1/responses',key,'POST',{
-  model:'gpt-4.1-mini-2025-04-14',store:false,max_output_tokens:160,
+  model:'gpt-6.1-terra',reasoning:{effort:'none'},store:false,max_output_tokens:160,
   instructions:[
    'Map a Contour interface request to specific layout changes. Return only supported controls.',
    'step adds two jump buttons in whole metres (1 to 1000, zero removes). profile shows a clickable road elevation chart and grade.',

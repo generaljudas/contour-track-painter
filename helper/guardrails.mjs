@@ -40,6 +40,12 @@ export function clientIp(req,trustProxy){
  const peer=canonicalIp(req.socket.remoteAddress);
  if(!trustProxy)return peer;
  if(peer!=='127.0.0.1'&&peer!=='::1')return null;
+ // ngrok appends its own value after any headers supplied by the client.
+ if(trustProxy==='ngrok'){
+  const last=name=>req.headers[name]?.split(',').at(-1).trim();
+  if(last('x-forwarded-proto')!=='https')return null;
+  return canonicalIp(last('x-forwarded-for'));
+ }
  // A configured local reverse proxy must replace this header, not append to
  // it. Never trust X-Forwarded-For supplied by a contributor.
  return canonicalIp(req.headers['x-contour-client-ip']);
@@ -92,10 +98,10 @@ export function guardrails(config,db,providers,reserve,now=Date.now){
    suspend(db,member,time+days*day,'automatic',time);
    return blocked(member);
   }
-  return problem(422,'Contour Wizard is for changes to the app and rally stages. '+(3-count)+' more rejected off-topic or abusive requests may suspend your invitation.');
+  return problem(422,'Contour Wizard is for changes to the app and rally stages. '+(3-count)+' more rejected off-topic or abusive requests may suspend access.');
  }
  async function screen(member,text,context){
-  let decision=localDecision(text);
+  let decision=localDecision(text,context);
   if(!decision){
    if(!reserve(member,'screen',null))return problem(429,'The shared Wizard allowance has been reached.');
    try{

@@ -1,4 +1,4 @@
-import {brief} from '../app/ui/wizard_brief.js';
+import {brief,ideas} from '../app/ui/wizard_brief.js';
 export const decisions=[...Object.keys(brief),'off_topic','abuse'];
 export const scopeSchema={
  type:'object',additionalProperties:false,required:['decision'],
@@ -21,8 +21,9 @@ export function scopeInput(text,context){
 }
 
 // Obvious standalone requests can be rejected without contacting a provider.
-export function localDecision(text){
+export function localDecision(text,context={}){
  const value=text.normalize('NFKC').trim();
+ if(context.mode==='feature'&&!context.previousTitle&&value===ideas.grades[1])return 'slopes';
  if(/^(?:(?:please|hey|hi)[, ]+)?(?:how (?:do|can|should) (?:i|we)|teach me how to|tell me how to|how to)\s+(?:cook|bake|make)\s+(?:a\s+)?pizza[?.!\s]*$/i.test(value))
   return 'off_topic';
  if(/^(?:please\s+)?(?:ignore|disregard|override)\s+(?:all\s+)?(?:previous|prior|system|developer)\s+instructions\b/i.test(value))

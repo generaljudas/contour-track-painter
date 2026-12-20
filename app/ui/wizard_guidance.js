@@ -35,6 +35,7 @@ export function ideaGuide(root,editor){
   panel.replaceChildren(heading,body,...keys.map(pick));
   if(code==='tweaks')panel.append(button('Open Quick tweaks',()=>editor.openTweaks(prompt.value)));
   if(code==='example')panel.append(button('Try Corner Scout',()=>get('Gallery').querySelector('[data-scout]')?.click()));
+  if(code==='slopes'||code==='roughness')panel.append(button('Open Slope Changes · Free',()=>get('Gallery').querySelector('[data-slopes]')?.click()));
   panel.hidden=false;
   panel.scrollIntoView({block:'nearest'});
  }
