@@ -51,7 +51,7 @@ export function editorLayout(editor){
  function restore(value){({layout,buttons}=value);render()}
  function change(next,message){
   history.push({layout,buttons});if(history.length>20)history.shift();
-  restore(next);return message+' Say “keep it” to save the layout or “undo” to go back.';
+  restore(next);return message+'\n\nSay “keep it” to save the layout or “undo” to go back.';
  }
  function tryText(text){
   if(/^(?:why|how|what|where|when|does|is|are|can i|would it|could i)\b/i.test(text))return;
@@ -66,7 +66,8 @@ export function editorLayout(editor){
   if(!Object.keys(patch).length||partial&&!text.startsWith('Contour/'))return;
   const updated=validate({...layout,...patch});
   const detail=describe(updated);
-  return change({layout:updated,buttons},detail.length?'Your editor now has these settings.\n'+detail.join(' · '):'I restored the default settings.');
+  if(patch.profile===true&&Object.keys(patch).length===1)return change({layout:updated,buttons},'I added the elevation profile below the map. Click the chart to move along the road.');
+  return change({layout:updated,buttons},detail.length?'Active in your editor\n'+detail.join(' · ')+'.':'I restored the default settings.');
  }
  render();
  return {

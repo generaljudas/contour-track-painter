@@ -159,7 +159,10 @@ export function wizard(editor,engine){
      if(data.error)throw Error();
      const result=checkResult(data.panel,input.length,event);
      const scroll=output.scrollTop;
-     output.replaceChildren(render(result.view,run));output.scrollTop=scroll;
+     output.replaceChildren(render(result.view,run));
+     const heading=output.querySelector(':scope > div > strong:first-child');
+     if(heading?.textContent.toLowerCase()===current.feature.title.toLowerCase())heading.remove();
+     output.scrollTop=scroll;
      current.state=result.state;
      marks=result.marks.map(p=>({label:p.label,point:survey.at(p.m)}));
      ready=true;output.inert=false;
@@ -230,7 +233,10 @@ export function wizard(editor,engine){
   await settled(current);
   const distance=text.match(/(?:every|spacing(?: of)?)\s*(\d+(?:\.\d+)?)\s*(?:m|meters?|metres?)\b/i);
   const message=title==='Roadside Rows'&&distance?await adjust('spacing '+distance[1]):
-   output.querySelector('[data-action="preview"]')?await preview():'Check the inspector and the map in Plan.';
+   output.querySelector('[data-action="preview"]')?await preview():
+   title==='Corner Scout'||title==='Slope Changes'?
+    (marks.length?'I marked '+marks.length+' locations on the map. Use Jump in the inspector to visit each one.':'I found no matching locations on this road.'):
+    'Check the inspector for the result.';
   return title+' is on your toolbar. '+message+(entry?'':' Say “keep it” to use it again.');
  }
  async function keep(){
@@ -369,8 +375,8 @@ export function wizard(editor,engine){
    for(const {point,label} of marks){
     const [x,y]=view.pixel(point[0],point[1]);
     if(x<0||x>view.w||y<0||y>view.h)continue;
-    const w=25+c.measureText(label).width,left=Math.min(x-8,view.w-w);
-    const offset=[0,-25,25,-50,50,-75,75].find(d=>y+d>=11&&y+d<view.h-11&&
+    const w=25+c.measureText(label).width,left=Math.max(0,Math.min(x+7,view.w-w));
+    const offset=[0,-25,25,-50,50,-75,75].find(d=>(d!==0||left>x+4)&&y+d>=11&&y+d<view.h-11&&
      labels.every(p=>Math.abs(y+d-p.y)>23||left>p.right||left+w<p.left));
     if(offset!=null){
      const v=y+offset;

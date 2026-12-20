@@ -71,6 +71,8 @@ body:has(#workflowDock[data-edge=bottom]:not([hidden])) #helper{bottom:98px;max-
 #featureName{font-size:16px}
 #personalInspector p{margin:7px 0;font:inherit;color:inherit}
 #featureOutput .featureRow{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin:7px 0}
+#featureOutput small{display:block;font:12px/1.42 "Segoe UI",sans-serif;letter-spacing:normal;color:#445e50;margin-top:2px}
+#featureOutput>div>div:not(.featureRow){border-top:1px solid #d1decb;padding-top:10px;margin-top:10px}
 #featureOutput input{width:76px;max-width:100%;padding:4px;background:white;border:1px solid #bbccbd;border-radius:5px}
 #featureOutput input[type=range]{flex:auto;accent-color:#194636}
 #featureOutput canvas{width:100%;background:#173e32;border-radius:6px}
