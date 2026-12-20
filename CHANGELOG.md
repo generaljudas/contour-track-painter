@@ -1,5 +1,12 @@
 # Changes
 
+## 0.3.10
+
+- Open **Contour Wizard** for one conversation. Ask for a change in plain language. The Wizard no longer asks you to review code or switch between modes.
+- See tools on the map toolbar, settings and charts in the inspector, and marks on your open stage. Try “Add a halfway button”, “Show elevation” or “Find the sharpest bends”.
+- Select a scenery asset in Plan and ask “Place trees every 15 m on both sides”. Check the preview, apply or discard it and save the draft manually. Say “keep it” to save a tool or layout on this device.
+- Existing saved personal tools remain available. The earlier practice editor and its suggestion form are no longer part of chat. Practice changes do not carry over. The Wizard can change supported controls and create personal tools within Contour’s editing limits.
+
 ## 0.3.9
 
 - Open **Contour Wizard → Personal tools on this painting** to try Roadside Rows, Hillside Groves and Nearby Cleanup offline. Preview up to 128 additions or removals of the selected asset, then apply the result as one undoable edit. Save your painting manually.
