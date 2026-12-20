@@ -211,8 +211,12 @@
     <p id="dragHint">Move nearby points along the route with a softer pull toward the edge of the radius.</p>
     <label>Driving width in metres<input type="number" id="surveyWidth" value="4.2" min="2" max="12" step=".1"></label>
     <label class="surveyCheck"><input type="checkbox" id="surveyGround">I confirm this is LiDAR ground with elevations in metres.</label>
-    <details><summary>Road fitting</summary>
+    <details><summary>Road fitting and smoothing</summary>
      <label class="surveyCheck"><input type="checkbox" id="surveyFollow" checked>Follow flatter ground nearby</label>
+     <label>Turn smoothing <output id="turnReadout" for="surveyTurns">Off</output><input id="surveyTurns" type="range" min="0" max="20" value="0" aria-describedby="turnHint"></label>
+     <p id="turnHint">Round kinks in the fitted line. Check that tight turns still follow the road.</p>
+     <label>Ground smoothing <output id="groundReadout" for="surveyHeights">Off</output><input id="surveyHeights" type="range" min="0" max="8" value="0" aria-describedby="groundHint"></label>
+     <p id="groundHint">Soften bumps along the road. Leave off to keep measured heights.</p>
      <label>Survey and guide credits (optional)<input id="surveyCredit" maxlength="350"></label>
     </details>
    </div>
@@ -222,6 +226,7 @@
     <label class="surveyCheck"><input type="checkbox" id="surveyReverse">Drive the other way</label>
     <label>Survey scale <output id="scaleReadout"></output><input type="range" min="100" max="150" step="1" id="surveyScale" value="100"></label>
     <p id="roadReadout"></p>
+    <p id="smoothingReadout"></p>
     <div id="surveyRepairs"></div>
     <button id="surveyWarning" hidden></button>
    </div>

@@ -4,7 +4,7 @@ import threading
 import uuid
 
 import numpy as np
-from scipy.interpolate import CubicSpline
+from scipy.interpolate import CubicSpline, interp1d
 from scipy.ndimage import gaussian_filter1d
 from scipy.signal import find_peaks
 from scipy.spatial import cKDTree
@@ -105,6 +105,28 @@ def refine(terrain, xy, width):
     return xy
 
 
+def smoothing_distance(p, key, maximum):
+    value = p.get(key, 0)
+    if type(value) not in (int, float) or not 0 <= value <= maximum:
+        raise ValueError(f'Choose {key} between 0 and {maximum} metres.')
+    return float(value)
+
+
+def smooth_along(xy, values, metres):
+    """Filter along plan distance only. Odd reflection preserves straight grades and endpoints."""
+    station = distances(xy)
+    if np.min(np.diff(station)) < .05:
+        raise ValueError('The guide doubles back. Move the points farther apart around the bend.')
+    grid = np.linspace(0, station[-1], len(station))
+    uniform = interp1d(station, values, axis=0, assume_sorted=True)(grid)
+    sigma = metres/grid[1]
+    pad = math.ceil(4*sigma)
+    extended = np.pad(uniform, ((pad, pad), (0, 0)), mode='reflect', reflect_type='odd')
+    delta = gaussian_filter1d(extended, sigma, axis=0)[pad:-pad]-uniform
+    delta[[0, -1]] = 0
+    return interp1d(grid, delta, axis=0, assume_sorted=True)(station)
+
+
 def fit(terrain, source, p):
     if p.get('lidar_confirmed') is not True:
         raise ValueError('Confirm this is LiDAR-derived ground with elevations in metres.')
@@ -116,26 +138,39 @@ def fit(terrain, source, p):
             or not np.isfinite(pixels).all() or np.any(pixels < 0)
             or np.any(pixels > [terrain.width-1, terrain.height-1])):
         raise ValueError('Mark at least two points within the survey.')
+    turns = smoothing_distance(p, 'turn_smoothing_m', 20)
+    ground = smoothing_distance(p, 'ground_smoothing_m', 8)
     xy = resample(terrain.world(pixels))
     assisted = p.get('follow', True)
     if type(assisted) is not bool:
         raise ValueError('Choose whether to follow the road bench.')
     if assisted:
         xy = follow_bench(terrain, xy, width)
+    if turns:
+        xy = resample(xy + smooth_along(xy, xy, turns))
     offsets = np.arange(-16., 17.)
     heights = probe(terrain, xy[:, None, :] + normals(xy)[:, None, :]*offsets[:, None])
     invalid = np.flatnonzero(~np.isfinite(heights).all(axis=1))
     if len(invalid):
         at = distances(xy)[invalid[0]]
         raise ValueError(f'Missing ground near {at:.0f} m. Leave 16 m of clear survey on both sides or add adjacent tiles.')
+    measured = None
+    if ground:
+        # Keep each cross-section column independent. Fade the vertical change
+        # out through the verge, leaving the outer terrain and road line fixed.
+        measured = heights[:, 16].tolist()
+        weight = taper(1-(abs(offsets)-math.ceil(width/2))/4)
+        heights = heights + smooth_along(xy, heights, ground)*weight
     credit = p.get('credit', '').strip()
     if len(credit) > 350 or any(ord(ch) < 32 for ch in credit):
         raise ValueError('Use one line of up to 350 characters for source credits.')
     source = dict(source, credit=credit, source_origin_xy=xy[0].tolist(), horizontal_units='metres', vertical_units='metres',
                   source_type='user-confirmed LiDAR-derived bare-earth DTM', test_window=None,
-                  guide_pixels=pixels.tolist(), fitted_to_bench=assisted)
-    return dict(center=np.column_stack((xy-xy[0], heights[:, 16])).tolist(), offsets=offsets.tolist(),
-                heights=heights.tolist(), width_m=width, source=source, surface='gravel')
+                  guide_pixels=pixels.tolist(), fitted_to_bench=assisted,
+                  turn_smoothing_m=turns, ground_smoothing_m=ground)
+    sample = dict(center=np.column_stack((xy-xy[0], heights[:, 16])).tolist(), offsets=offsets.tolist(),
+                  heights=heights.tolist(), width_m=width, source=source, surface='gravel')
+    return sample, measured
 
 
 def taper(t):
@@ -294,7 +329,11 @@ def dispatch(method, p):
             return guide(terrain, p['path'])
         if method == 'survey.fit' and terrain:
             _session.pop('version', None)
-            return review(fit(terrain, _session['source'], p), terrain)
+            sample, measured = fit(terrain, _session['source'], p)
+            route = review(sample, terrain)
+            if measured is not None:
+                route['measured_elevations'] = measured
+            return route
         if method == 'survey.create' and p.get('version') and p['version'] == _session.get('version'):
             result = create(p)
             _session.clear()
