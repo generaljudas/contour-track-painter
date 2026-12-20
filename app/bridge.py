@@ -28,6 +28,14 @@ def preview_args(query):
 
 def reply(method,url,body):
     u=urlsplit(url);q=parse_qs(u.query);key=q.get("key",["elatia"])[0]
+    if method=="GET" and u.path.startswith("/api/free-draw/"):
+        from free_draw import geometry_folder
+        name = u.path[len("/api/free-draw/"):]
+        if name not in ('index.html', 'sketch.css', 'geometry.js', 'banking.js',
+                        'drive-view.js', 'sketch.js', 'side-view.js', 'ride.js'):
+            raise ValueError('Unknown Free Draw asset.')
+        kind = {'.html':'text/html', '.css':'text/css', '.js':'text/javascript'}[Path(name).suffix]
+        return kind+'; charset=utf-8', (geometry_folder()/name).read_bytes()
     if method=="POST" and u.path=="/api/helper":
         from contour_helper import request
         return request(body)

@@ -85,7 +85,7 @@ try{
  assert.equal((await api({action:'quota'},1)).body.used,1);
 
  const {body:status}=await api({action:'status'},1);
- assert.deepEqual(status,{ai:true,submit:true,coding:true});
+ assert.deepEqual(status,{ai:true,submit:true,coding:true,chat:true});
  assert.equal(JSON.stringify(status).includes('fixture-key'),false);
  assert.equal((await api(create('unavailable'),2,{authorization:'Bearer invalid'})).status,401);
  assert.equal((await api(create('unavailable'),2)).status,503);

@@ -1,6 +1,7 @@
 import {defaults,describe,localChange,shareLayout,validate,zoomFactor} from './helper_model.js';
 import {routeStrip} from './helper_strip.js';
 import {presets} from './helper_presets.js';
+import {roadEditRequest} from './wizard_chat.js';
 import {wizard} from './wizard.js';
 import {wizardWelcome} from './wizard_welcome.js';
 import {allowancePanel} from './wizard_allowance.js';
@@ -108,6 +109,15 @@ export function helper(editor){
   change(next,partial?'I could only match part of that. Check the preview below.':'');
  }
  function local(text){
+  if(roadEditRequest(text)){
+   if(editor.read().survey?.stage?.source?.kind==='contour-sketch/1'&&editor.editRoad){
+    note('Reopen the original turns and elevation. Scenery stays on the original.');
+    const button=document.createElement('button');
+    button.type='button';button.textContent='Edit road';button.onclick=editor.editRoad;
+    $('helperNote').append(button);
+   }else note('For a new route, choose New Track → Open Free Draw or import the survey again.');
+   return;
+  }
   try{
    const {patch,partial}=localChange(text,preview);
    if(!Object.keys(patch).length){

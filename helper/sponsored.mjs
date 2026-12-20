@@ -20,7 +20,7 @@ const here=fileURLToPath(new URL('../.local/helper/',import.meta.url));
 mkdirSync(here,{recursive:true});
 const db=new DatabaseSync(join(here,'pilot.sqlite'));
 const server=pilot(config,db);
-const count=db.prepare("SELECT coalesce(sum(CASE action WHEN 'screen' THEN 1 WHEN 'code' THEN 15 WHEN 'idea' THEN 2 ELSE 0 END),0) AS used FROM usage");
+const count=db.prepare("SELECT coalesce(sum(CASE action WHEN 'screen' THEN 1 WHEN 'plan' THEN 5 WHEN 'code' THEN 15 WHEN 'idea' THEN 2 ELSE 0 END),0) AS used FROM usage");
 console.log('Reserved budget units: '+count.get().used+' of '+config.HELPER_BUDGET_CENTS+' cents. Ledger persists across restarts.');
 if(count.get().used>=Number(config.HELPER_BUDGET_CENTS))throw Error('Shared allowance exhausted.');
 server.requestTimeout=15000;

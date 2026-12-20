@@ -44,6 +44,29 @@ class FreeDrawImportTests(unittest.TestCase):
         self.assertRegex(first, r'^lidar-[0-9a-f]{12}$')
         self.assertNotEqual(first, second)
 
+    def test_reopen_original_profiles_and_legacy_sketch(self):
+        import tempfile
+        from pathlib import Path
+        text = self.example()
+        sketch = json.loads(text)
+        key = 'lidar-123456789abc'
+        with tempfile.TemporaryDirectory() as tmp, patch('imported_track.root', return_value=Path(tmp)):
+            folder = Path(tmp)/key
+            folder.mkdir()
+            source = dict(kind=sketch['format'], sha256=hashlib.sha256(text.encode()).hexdigest())
+            (folder/'stage.json').write_text(json.dumps(dict(key=key, source=source)))
+            (folder/'sample.json').write_text(json.dumps(dict(sketch=sketch)))
+            self.assertEqual(dispatch('stage.get_sketch', dict(stage=key)), sketch)
+            (folder/'sample.json').write_text('{}')
+            with self.assertRaises(ValueError):
+                dispatch('stage.get_sketch', dict(stage=key))
+            (folder/'Contour-sketch.json').write_bytes(text.encode())
+            self.assertEqual(dispatch('stage.get_sketch', dict(stage=key)), sketch)
+            (folder/'Contour-sketch.json').write_bytes(text.encode()+b' ')
+            for other in [key, '../'+key, 'hafren', None]:
+                with self.assertRaises(ValueError):
+                    dispatch('stage.get_sketch', dict(stage=other))
+
     def test_invalid_sketch_fails_before_storage(self):
         with patch('imported_track._store') as store:
             for sketch in ['{}', 'not json', 'x'*2_000_001,

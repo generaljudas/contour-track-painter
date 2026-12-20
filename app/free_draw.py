@@ -20,6 +20,30 @@ def geometry_folder():
     return packaged if packaged.is_dir() else APP.parent / 'experiments/free-draw'
 
 
+def saved_sketch(key):
+    """Read a drawing from the registered route, never from a client-supplied path."""
+    from imported_track import is_imported, root
+    if not is_imported(key):
+        raise ValueError('Choose a Free Draw stage.')
+    folder = root()/key
+    metadata = json.loads((folder/'stage.json').read_bytes())
+    source = metadata.get('source', {})
+    if metadata.get('key') != key or source.get('kind') != 'contour-sketch/1':
+        raise ValueError('This road has no Free Draw control points.')
+    sample = json.loads((folder/'sample.json').read_bytes())
+    sketch = sample.get('sketch')
+    # Early authored stages stored the original beside the sampled centreline.
+    if sketch is None:
+        original = folder/'Contour-sketch.json'
+        if original.is_file() and original.stat().st_size <= MAX_SKETCH_BYTES:
+            data = original.read_bytes()
+            if hashlib.sha256(data).hexdigest() == source.get('sha256'):
+                sketch = json.loads(data)
+    if not isinstance(sketch, dict) or sketch.get('format') != 'contour-sketch/1':
+        raise ValueError('Original drawing unavailable. Open your saved sketch in New Track → Open Free Draw.')
+    return sketch
+
+
 def evaluate(sketch):
     if not isinstance(sketch, str):
         raise ValueError('Open a Free Draw JSON sketch.')

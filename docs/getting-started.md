@@ -4,7 +4,7 @@ To drive El Habal, Pánuco Forward or Castle Creek without the editor, [pick a W
 
 Contour lets you make or decorate a rally stage and drive it offline in Assetto Corsa Rally. Try a finished stage first to see what Contour builds. Then open a copy to decorate or bring your own elevation map. You build the stage in Contour and drive it in Assetto Corsa Rally.
 
-Download the complete **0.3.4 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.4) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
+Download the complete **0.3.5 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.5) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
 
 ## First run and updates
 
@@ -25,7 +25,7 @@ In builds with the welcome screen, Contour opens with **No track open**. Choose 
 
 ### Update Contour
 
-Save your draft and click **Update available** to install 0.3.4. This update brings [Contour Wizard](#contour-wizard) to both stable and beta users. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
+Save your draft and click **Update available** to install 0.3.5. This update adds [Edit road](#edit-a-free-draw-road) and [Wizard chat](#contour-wizard). If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
 
 Contour checks for releases in the background. When **Update available** appears next to the Contour logo and name at the top left, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
 
@@ -107,11 +107,19 @@ Use **Skyline** on an imported survey to compare the original view and seven alt
 
 **Updating an older dune stage** takes one rebuild. Open its saved draft and use **Build & Install**. You can keep your existing foliage and saved width. For the [Hafren Ridge showcase settings](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab), choose 5.5 m per side. The former continuous dirt test option now appears as **Desert Dunes Fill**.
 
+## Edit a Free Draw road
+
+Save your painting. Choose **Edit road** above the map to reopen the original Free Draw points and elevation profile. Drag a point, click beyond the finish to extend the route, or choose **Edit elevation · 2D + 3D**. You can also adjust width and banking. **Back to painting** lets you cancel.
+
+Give the revised road another name and choose **Create new stage**. Contour validates the drawing and opens a separate road. Add scenery and save a draft. The previous painting, installed stage and its scenery stay on the original. This needs the original sketch. Survey roads have no Free Draw control points.
+
 ## Contour Wizard
 
 Open a painting and choose **Contour Wizard** in the footer. Try **Jump 50 m at a time** or **Show elevation & slope**. Compare the preview, undo it or keep the layout on this device. Your painting stays unchanged.
 
-Choose **New feature**. Try Corner Scout offline. When sponsored generation is online, pick a suggestion or type your own. No personal account or API key is needed. **Build my idea** checks whether the Wizard can make the tool. A suggestion to narrow the idea costs no generation attempt. Test the preview, refine it and use **Undo change** or **Redo**. **Keep for me** stores the tool in **My tools** on this device. Open it again on any road, even offline. Interactive state resets on reopening. Refine the tool before closing the session.
+Choose **New feature**. Try Corner Scout offline. With sponsored access, type an idea and press **Enter** to send it. **Shift+Enter** inserts a line break. Ask a follow-up, decide what to keep and edit the build brief. Choose **Build my idea** to spend a build attempt if approved. Try the preview, describe a refinement and choose **Update my idea**. **Undo change** and **Redo** let you compare versions. **Keep for me** stores the tool in **My tools** for offline use on any road. Refine it before closing this session.
+
+The conversation stays in memory until **Start over** or app exit. Chat sends your message, the original goal, the current brief and recent discussion (up to 32,000 characters of context) to the host and OpenAI. Chat has a separate limit from the default 20 builds per rolling day. Older hosts offer local planning until upgraded. Asking to extend a Free Draw road opens a local shortcut without a model call.
 
 Opening the Wizard checks the public project directory and contacts the sponsor service using a random local identifier. The tunnel provider and host process network requests. Generation sends your description and any prior feature code to the host and OpenAI. Keep personal information out of prompts. The host limits usage by installation and network. Your painting and road samples stay on your device.
 
