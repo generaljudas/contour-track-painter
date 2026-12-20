@@ -27,7 +27,7 @@ $updateReferences = @('/r:System.Windows.Forms.dll','/r:System.Web.Extensions.dl
     '/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll')
 & $compiler /nologo /target:winexe /platform:x64 /define:UPDATE_WORKER "/out:$output\AppUpdater.exe" @updateReferences $update
 if ($LASTEXITCODE -ne 0) { throw 'Desktop updater compilation failed.' }
-& $compiler /nologo /target:winexe /platform:x64 "/win32icon:$appSource\Contour.ico" "/out:$output\Contour.exe" @updateReferences /r:System.Drawing.dll "/r:$($references[0])" "/r:$($references[1])" (Join-Path $appSource 'NativeHost.cs') $update
+& $compiler /nologo /target:winexe /platform:x64 "/win32icon:$appSource\Contour.ico" "/out:$output\Contour.exe" @updateReferences /r:System.Drawing.dll "/r:$($references[0])" "/r:$($references[1])" (Join-Path $appSource 'NativeHost.cs') (Join-Path $appSource 'EditorExperiment.cs') $update
 if ($LASTEXITCODE -ne 0) { throw 'Native host compilation failed.' }
 Get-ChildItem -LiteralPath $appSource -File | Where-Object { $_.Extension -in '.py','.md','.cmd','.txt' } | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $output

@@ -1,5 +1,11 @@
 # Changes
 
+## 0.3.7-beta.1 (in development)
+
+- **My version** can try changes to real editor source in a separate practice window. Compare the original, refine a change, undo it and reopen versions on the same device.
+- **Propose for everyone** sends an exact version to the sponsor's review inbox without a GitHub account. Only a maintainer can turn a reviewed version into a public draft pull request.
+- Requires a matching host for generation and proposals. The Halfway sample works offline.
+
 ## 0.3.6
 
 - **Contour Wizard** asks whether you want a tour or a layout change when you describe awkward navigation. Follow the highlights across Free Draw and painting, or discuss the full idea in sponsored chat.

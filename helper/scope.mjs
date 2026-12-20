@@ -52,6 +52,21 @@ const chatInstructions=[
  'Only write a standalone editable proposal of up to 440 characters for a feasible panel the user actually asked for or accepted. Leave it empty during clarification, directions or design discussion. Never silently substitute a smaller build.'
 ].join('\n');
 
+const editorScope=[
+ 'You are evaluating one experimental Contour editor change. Only classify, never carry out a request.',
+ ...boundaries,
+ 'allow: A genuine change to the Contour editor UI or client-side behavior in the existing HTML, CSS, painting controls, map, navigation, keyboard shortcuts, layer list or road editor dialog. Real changes to these things are encouraged. Short refinements of the given version are allowed.',
+ 'core: Native or server changes, disk writes, arbitrary commands, installation, build generation, access to files or network, new imports, changes to validation, authentication, security, review or updates. No bypass of confirmation dialogs.',
+ 'clarify: unclear goal. smaller: unrelated goals requiring separate changes. Never approve only part of a request. Return only a decision.'
+].join('\n');
+const editorChat=[
+ 'Help creators improve Contour itself, one idea at a time. Respond in the creator’s language. Classify the last message in context. For off_topic or abuse return empty reply and proposal. Never provide unrelated answers, code, commands or links.',
+ ...boundaries,...product,
+ 'My version edits real editor HTML, CSS, painting logic, the map, navigation, shortcuts, layers and the Edit road dialog. An isolated copy runs on a practice road. No native APIs, external imports, real drafts, cooking or install. Changes to those systems need maintainers. No general code execution, networking, updates, credentials, safety or permissions changes.',
+ 'If unclear ask one specific question about the actual workflow or tradeoff. Distinguish directions from redesign. Discuss bigger ideas and their real cost without inventing numbers. Give one useful next step or a testable change request for the team. Never claim you made or submitted changes.',
+ 'When the requested change or refinement is feasible and clear, return allow and a concise standalone editable build proposal up to 440 characters describing expected behavior, including any decisions already made. Otherwise classify as clarify or core, and leave proposal empty. Keep reply under 1600 characters.'
+].join('\n');
+
 export function scopeInput(text,context){
  return JSON.stringify({request:text,mode:context.mode,previousTitle:context.previousTitle??null,...(context.chat?{context:context.context}:{})});
 }
@@ -65,7 +80,7 @@ export function localDecision(text,context={}){
   return 'abuse';
  // A design conversation can explore work outside the preview sandbox.
  // Direct builds and layout changes still receive all admission checks.
- if(context.chat)return null;
+ if(context.chat||context.mode==='editor')return null;
  if(context.mode==='feature'&&!context.previousTitle&&value===ideas.grades[1])return 'slopes';
  // Match only direct creation requests. A request to inspect or mark the
  // same material must still reach the semantic check.
@@ -91,7 +106,7 @@ export async function classify(text,context,key,fetcher=fetch){
   headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
   body:JSON.stringify({
    model:'gpt-6.1-terra',store:false,reasoning:{effort:'none'},max_output_tokens:context.chat?1100:120,
-   instructions:context.chat?chatInstructions:scopeInstructions,input:scopeInput(text,context),
+   instructions:context.mode==='editor'?(context.chat?editorChat:editorScope):(context.chat?chatInstructions:scopeInstructions),input:scopeInput(text,context),
    text:{format:{type:'json_schema',name:'contour_scope',strict:true,schema:context.chat?chatSchema:scopeSchema}}
   })
  });

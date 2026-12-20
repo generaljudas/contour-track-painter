@@ -15,6 +15,16 @@ Saving keeps only a validated title and program in local WebView storage. Saved 
 
 When you open your first painting after installing the version that introduces Contour Wizard, a short note appears in the first-track guide or above the bottom-right **Contour Wizard** button. Choose **Open Wizard** to type your idea. The note appears once per local profile, including for people who turned off the guide. You can always reopen the Wizard from the footer. Without a connected Codex host, the Wizard starts on **Quick tweaks** for local previews.
 
+## Personal editor experiments (0.3.7 preview)
+
+**My version** uses an independent desktop window. Preview changes to the real editor on a generated practice road. Try a sample offline or discuss an idea, edit its brief and choose **Build my version**. The desktop keeps up to 21 versions on this profile. Undo and redo switch copies. Building from an earlier version replaces the redo path. Close a preview to return to the painting. No patch is applied to the installed editor.
+
+The sponsored launcher enables experiments. For a private server, also set `HELPER_EDITOR=enabled` alongside normal coding and chat settings. Stage the matching UI sources with PrepareSponsor. A build uses one daily attempt and reserves 45 estimated cents plus screening. Chat and checking have separate reservations. Reservations are estimates, not provider invoices. The host sends only the requested change and current public editor source with prior edits to Codex. Versions are keyed by the installation and expire after seven days. Cleanup runs on editor requests. Locally stored previews can still open against a matching editor. Keep private content out of requests.
+
+**Propose for everyone** places the exact generated edits, title, test confirmation and benefit in the host's persistent private inbox. No client-supplied replacement source, project, session transcript or GitHub credentials. There is a three-per-installation and 30-total daily proposal limit. These proposals survive experiment expiry. No automatic merge or update.
+
+From the host root use `bin/node.exe helper/review-editor.mjs list` and `bin/node.exe helper/review-editor.mjs inspect ID`. Inspect every edit as untrusted source before publishing, including possible execution by CI. Only after approval, run `bin/node.exe helper/review-editor.mjs publish ID REVIEWED_DIGEST` in a separate owner process with a repository-scoped HELPER_GITHUB_TOKEN (contents and pull requests write). The tool checks the source on public main and creates one branch, commit and draft pull request. Check GitHub before retrying a failed publication. No publisher credentials are needed by the sponsored process. Never enable automatic execution of submitted code on the sponsor machine.
+
 ## New feature
 
 Sponsored chat can discuss changes to the editor itself, including work beyond preview tools. When a creator describes friction, clarify their goal and help them turn it into a testable change request. A change request in the reply is text the creator can copy. It does not submit anything. Building a tool remains a separate, independently checked action. Keep the product facts in [scope.mjs](scope.mjs) aligned with the [guide](../docs/getting-started.md) and [roadmap](../docs/roadmap.md).
