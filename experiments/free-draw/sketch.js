@@ -488,7 +488,8 @@ $('file').onchange=async e=>{
     paint();
   }
 };
-$('save').onclick=()=>{
+function serializeSketch(){
+  if (action) return;
   if (pendingHeights()) {
     if (heights.hidden) {
       if ($('ride').hidden) {layer='elevation';paint();}
@@ -497,7 +498,26 @@ $('save').onclick=()=>{
     heights.requestSubmit();
     if (pendingHeights()) return;
   }
-  const data=JSON.stringify(doc);
+  return JSON.stringify(doc);
+}
+// The desktop editor embeds the same drawing surface. Its parent owns the
+// route name, confirmation and creation of the independent stage.
+if (window.parent!==window) {
+  window.contourDrawing={
+    open(sketch){
+      if(!change(sketch))throw Error(message);
+      past.length=future.length=0;
+      saved=JSON.stringify(doc);
+      profileStart=null;
+      fitView();paint();
+    },
+    changed:()=>!!action||pendingHeights()||JSON.stringify(doc)!==saved,
+    serialize:serializeSketch
+  };
+}
+$('save').onclick=()=>{
+  const data=serializeSketch();
+  if(!data)return;
   const a=document.createElement('a');
   a.download='Contour-sketch.json';
   a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
@@ -505,7 +525,7 @@ $('save').onclick=()=>{
   saved=data;paint();
   $('saved').textContent='Download requested · Check your downloads';
 };
-window.onbeforeunload=e=>{
+if(window.parent===window)window.onbeforeunload=e=>{
   if (pendingHeights() || JSON.stringify(doc)!==saved) {e.preventDefault();e.returnValue=true;}
 };
 window.onkeydown=e=>{
