@@ -217,3 +217,10 @@ body:has(#helper.previewing)>:not(#helper){visibility:hidden}
 #helper #featurePainting small{display:block;margin-top:6px}
 #helper #featureSummary{overflow-wrap:anywhere}
 #helper #labTools{width:100%}
+#featureSaved details{margin:5px 0 10px}
+#featureSaved details label{display:block;margin:8px 0}
+#featureSaved details button{margin:2px}
+#featureSaved details p{overflow-wrap:anywhere}
+#featureSaved details summary,#featureImport summary{cursor:pointer;color:#1d5947;font-weight:600}
+#featureIntro{margin:8px 0}
+#featurePage:has(#featureLive:not([hidden])) #featureIntro{display:none}

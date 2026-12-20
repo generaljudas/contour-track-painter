@@ -41,7 +41,7 @@ function render(item,act){
 
 export function wizard(root,editor,engine){
  root.innerHTML=`
-  <p id="featureIntro">Personal tools work on your open painting. Choose a scenery asset in Plan, then preview a tool below. Only Apply changes the painting.</p>
+  <p id="featureIntro">Choose a scenery asset in Plan. Try a tool below or ask for one like “Place the selected tree every 15 m along the next bend.” Review the map before applying.</p>
   <div id="featureConnection" role="status"><span></span><button id="featureRetry">Retry</button></div>
   <section id="featureLibrary" hidden><strong>My tools</strong><div id="featureSaved"></div></section>
   <details id="featureImport">
@@ -79,6 +79,7 @@ export function wizard(root,editor,engine){
     <div class="helper-row"><button class="primary" id="featureApply">Apply</button><button id="featureDiscard">Discard</button></div>
     <small>One undo step. Save the painting manually.</small>
    </section>
+   <button id="featureSettings" hidden>Remember these settings</button>
    <button id="featureKeep">Keep for me</button>
    <button id="featureShare">Send for review</button>
    <div id="featureReview" hidden>
@@ -125,7 +126,8 @@ export function wizard(root,editor,engine){
  function reviewPainting(edit,event,context){
   try{
    if(!editor.paintingContext)throw Error('Open the desktop editor to preview painting changes.');
-   if(!unchanged(context,editor.paintingContext()))throw Error('Use Plan on an editable painting. Finish other edits and preview again.');
+   if(context.blocked)throw Error('Switch to Plan, show painted objects and finish other edits before previewing.');
+   if(!unchanged(context,editor.paintingContext()))throw Error('The painting changed. Preview again.');
    painting=previewEdit(context,edit,event);
    const {kind,points,skipped}=painting;
    const verb=kind==='place'?'Add':'Remove';
@@ -136,8 +138,30 @@ export function wizard(root,editor,engine){
    get('Painting').hidden=false;
    get('Painting').scrollIntoView({block:'nearest'});
    note('');
-  }catch(error){note(error.message)}
+  }catch(error){note(error.message);get('Status').scrollIntoView({block:'nearest'})}
  }
+ function openSaved(entry){
+  resetChat();
+  note('Saved on this device.');
+  select({feature:entry.feature,state:{...entry.settings},saved:true,entry});
+ }
+ // Save only explicit numeric control values that match the tool's state.
+ // Arbitrary runtime state, coordinates and the road sample stay out of the shelf.
+ function settings(){
+  return Object.fromEntries([...output.querySelectorAll('input')].flatMap(input=>{
+   const key=input.getAttribute('aria-label'),value=input.valueAsNumber;
+   return current?.state?.[key]===value?[[key,value]]:[];
+  }));
+ }
+ get('Settings').onclick=()=>{
+  if(!current?.saved||!ready||busy)return;
+  try{
+   const values=settings();
+   shelf.change(current.entry,'settings',values);
+   current.entry.settings=values;
+   refreshLibrary();note('Saved numeric controls on this device.');
+  }catch(error){note(error.message)}
+ };
  function refreshLibrary(){
   const list=get('Saved');
   list.replaceChildren();
@@ -168,10 +192,7 @@ export function wizard(root,editor,engine){
     parent.append(b);return b;
    }
    const compatible=entry.api===toolApi;
-   const open=button(row,feature.title,()=>{
-    resetChat();note('Saved on this device.');
-    select({feature,state:{},saved:true,entry});
-   });
+   const open=button(row,feature.title+(entry.shortcut?' · Alt + '+entry.shortcut:''),()=>openSaved(entry));
    open.disabled=!compatible||!entry.enabled;
    summary.textContent=!compatible?'Needs repair':entry.enabled?'Manage':'Disabled';
    manage.append(summary);
@@ -183,7 +204,20 @@ export function wizard(root,editor,engine){
    function change(action){
     shelf.change(entry,action);refreshLibrary();controls();note('My tools updated.');
    }
-   if(compatible)button(manage,entry.enabled?'Disable':'Enable',()=>change('toggle'));
+   if(compatible){
+    const label=document.createElement('label'),binding=document.createElement('select');
+    label.textContent='Shortcut ';
+    binding.add(new Option('None',''));
+    for(let i=1;i<=9;i++)binding.add(new Option('Alt + '+i,String(i)));
+    binding.value=entry.shortcut||'';
+    binding.onchange=()=>{
+     try{
+      shelf.change(entry,'shortcut',binding.value);refreshLibrary();controls();note('Shortcut updated.');
+     }catch(error){binding.value=entry.shortcut||'';info.textContent=error.message}
+    };
+    label.append(binding);manage.append(label);
+    button(manage,entry.enabled?'Disable':'Enable',()=>change('toggle'));
+   }
    if(entry.history.length)button(manage,'Revert',()=>change('revert'));
    button(manage,'Refine or repair',()=>{
     if(config.personalTools!==1)return note('Reconnect to an updated sponsor to repair saved tools.');
@@ -198,11 +232,12 @@ export function wizard(root,editor,engine){
     else remove.textContent='Confirm removal';
    });
    remove.onblur=()=>remove.textContent='Remove';
-   if(compatible){
+   {
     const code=document.createElement('textarea');
     code.hidden=true;code.readOnly=true;code.setAttribute('aria-label','Portable tool code');
-    button(manage,'Show code to share',()=>{
-     code.value=exportTool(feature);code.hidden=false;code.select();
+    button(manage,compatible?'Show code to share':'Inspect source',()=>{
+     code.value=compatible?exportTool(feature):feature.source;
+     code.hidden=false;code.select();
      note('Check the source for personal details before copying. This excludes settings, briefs and road data.');
     });
     manage.append(code);
@@ -223,7 +258,11 @@ export function wizard(root,editor,engine){
  get('Keep').onclick=()=>{
   if(!ready||busy||!current||!shelf)return;
   try{
-   shelf.keep(current.feature,current.goal,current.replace);
+   shelf.keep(current.feature,current.goal,current.replace,settings());
+   if(current.replace){
+    repairEntry=shelf.list().find(row=>row.id===current.replace.id);
+    current.replace=repairEntry;
+   }
    refreshLibrary();controls();
    note('Saved in My tools on this device. The tool will reopen with fresh road data.');
   }catch(error){note(error.message)}
@@ -238,8 +277,10 @@ export function wizard(root,editor,engine){
   get('Retry').hidden=!!config.coding||!!config.checking;
   get('Library').hidden=!get('Saved').textContent||!!current||busy||!!repairEntry;
   get('Import').hidden=!!current||busy||chat.active;
+  get('Settings').hidden=!current?.saved||!ready||!Object.keys(settings()).length;
   get('Keep').hidden=!shelf||!current||!!current.saved;
-  const kept=current&&saved.some(item=>shelf?.same(item,current.feature));
+  const kept=current&&saved.some(item=>shelf?.same(item,current.feature))&&
+   !(current.replace?.api!==toolApi&&current.replace&&shelf?.same(current.replace.feature,current.feature));
   get('Keep').disabled=busy||!ready||!!kept;
   get('Keep').textContent=kept?'✓ Saved in My tools':current?.replace?'Replace saved version':'Keep for me';
   get('SendChat').disabled=busy||!config.coding;
@@ -285,7 +326,7 @@ export function wizard(root,editor,engine){
   try{
    if(survey!==here.survey){
     survey=here.survey;road=sample(survey);
-    for(const version of [...history,current,...future])version.state={};
+    for(const version of [...history,current,...future])version.state={...version.entry?.settings};
    }
    const context=editor.paintingContext?.();
    lastSerial=context?.serial;lastAsset=context?.asset;
@@ -415,7 +456,7 @@ export function wizard(root,editor,engine){
   const seq=++job,start=Date.now();
   discard();editor.redraw();busy=true;guide.clear();get('Review').hidden=true;controls();note('Checking what the Wizard can build…');
   try{
-   const previous=repairEntry&&!current?repairEntry.feature:current?.imported||current?.saved?current.feature:null;
+   const previous=repairEntry&&!current?repairEntry.feature:(current?.imported?current.feature:null);
    if(previous&&config.personalTools!==1)throw Error('Reconnect to an updated sponsor to revise this tool.');
    const parent=current?.id||(current&&!previous?'example-'+await fingerprint(current.feature):null);
    if(seq!==job)return;
@@ -462,6 +503,12 @@ export function wizard(root,editor,engine){
   finally{if(seq===job){busy=false;controls()}}
  };
  return {
+  shortcut(digit){
+   if(busy||repairEntry||chat.active||prompt.value||current&&!current.saved)return false;
+   const entry=shelf?.shortcut(digit);
+   if(!entry)return false;
+   openSaved(entry);return true;
+  },
   connect(options){config=options;controls()},
   show(on){
    active=on;get('Review').hidden=true;

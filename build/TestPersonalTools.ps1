@@ -32,7 +32,7 @@ class PersonalTools {
     for(int i=0;i<200;i++){
      await Task.Delay(100);
      string result=await core.ExecuteScriptAsync("window.testResult");
-     if(result=="\"passed\""){Console.WriteLine("Plan preview, discard, apply, undo, redo, keep, reopen and cleanup passed.");return;}
+     if(result=="\"passed\""){Console.WriteLine("Plan preview, discard, apply, undo, redo, keep, reopen, cleanup, reload, shortcut and saved spacing passed.");return;}
      if(result!="null")throw new Exception(result);
     }
     throw new Exception("Personal tool test timed out");
@@ -62,6 +62,13 @@ addEventListener('DOMContentLoaded',async()=>{
  };
  try{
   await wait(()=>el('currentRoute')?.textContent.includes('Local fixture'),'stage');
+  if(sessionStorage.secondPass){
+   document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'3',code:'Digit3',altKey:true,bubbles:true}));
+   await wait(()=>el('featureOutput')?.querySelector('input')&&!el('featureOutput').inert,'shortcut');
+   check(el('featureOutput').querySelector('input').valueAsNumber===17,'Lost saved spacing');
+   check(count()===0,'A tool ran an edit without review');
+   window.testResult='passed';return;
+  }
   el('contourWizard').click();
   await wait(()=>el('labTools')&&!el('labTools').hidden,'personal tools');
   el('labTools').click();
@@ -82,11 +89,19 @@ addEventListener('DOMContentLoaded',async()=>{
   el('featureClear').click();
   el('featureSaved').querySelector('button').click();
   check(el('featureName').textContent==='Roadside Rows','Saved tool unavailable');
+  await wait(()=>el('featureOutput').querySelector('input')&&!el('featureOutput').inert,'spacing');
+  const spacing=el('featureOutput').querySelector('input');
+  spacing.value=17;spacing.dispatchEvent(new Event('change'));
+  await wait(()=>!el('featureSettings').hidden,'settings');
+  el('featureSettings').click();
   el('featureClear').click();example('Nearby Cleanup');
   await preview();el('featureApply').click();
   check(count()<added,'No cleanup applied');
   el('undo').click();check(count()===added,'Cleanup undo failed');
-  window.testResult='passed';
+  el('featureClear').click();
+  const binding=el('featureSaved').querySelector('select');
+  binding.value='3';binding.dispatchEvent(new Event('change'));
+  sessionStorage.secondPass='yes';window.onbeforeunload=null;location.reload();
  }catch(e){window.testResult=e.message}
 });
 '@ | Set-Content "$testDir\exercise.js" -Encoding Ascii

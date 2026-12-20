@@ -4,6 +4,7 @@ import {presets} from './helper_presets.js';
 import {workflowTools,workflowRequest,workflowQuestion} from './wizard_workflow.js';
 import {roadEditRequest} from './wizard_chat.js';
 import {editorLab} from './editor_lab.js';
+import {library as personalLibrary} from './wizard_library.js';
 import {wizard} from './wizard.js';
 import {wizardWelcome} from './wizard_welcome.js';
 import {allowancePanel} from './wizard_allowance.js';
@@ -224,6 +225,19 @@ export function helper(editor){
   if(!show){workflow.stop();$('helperConfirm').hidden=true;if(compare){compare=false;render()}}
   (show?!$('labPage').hidden?$('labPrompt'):$('featurePage').hidden?prompt:$('featurePrompt'):open).focus();
  }
+ // Opening a tool never applies it. Avoid interrupting text input, modal
+ // workflows or an active conversation. Resolve against the current profile.
+ document.addEventListener('keydown',async e=>{
+  if(!root.hidden||!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||e.isComposing||
+     !/^Digit[1-9]$/.test(e.code)||e.target?.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName)||
+     document.querySelector('dialog[open]')||!editor.read().survey)return;
+  const digit=e.code.slice(-1);
+  try{
+   if(!personalLibrary(localStorage).shortcut(digit))return;
+   e.preventDefault();toggle(true);await engine;
+   if(!root.hidden&&studio?.shortcut(digit))mode(true);
+  }catch{note('Open My tools to check this shortcut.')}
+ });
  open.onclick=()=>root.classList.contains('pointing')?workflow.stop():toggle(root.hidden);
  $('helperClose').onclick=()=>toggle(false);
  root.onkeydown=e=>{
