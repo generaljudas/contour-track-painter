@@ -213,3 +213,7 @@ body:has(#workflowDock[data-edge=bottom]:not([hidden])) #helper{bottom:98px;max-
 body #helper.personal.previewing:not([hidden]){inset:0;width:100vw;height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none}
 body:has(#helper.previewing)>:not(#helper){visibility:hidden}
 @media(max-width:350px){#helper.personal .helper-head{font-size:13px;gap:0;padding:7px}}
+#helper #featurePainting{background:#fff5d7;border:1px solid #c29434;border-radius:9px;padding:10px;margin:8px 0}
+#helper #featurePainting small{display:block;margin-top:6px}
+#helper #featureSummary{overflow-wrap:anywhere}
+#helper #labTools{width:100%}

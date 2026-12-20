@@ -37,7 +37,7 @@ export function helper(editor){
      <button id="labSample">Try the Halfway example</button>
      <button id="labOriginal">Compare with original</button>
      <button id="labReset">Start over</button>
-     <button id="featureMode" hidden>Saved tools &amp; analysis</button>
+     <button id="featureMode" hidden>Personal tools &amp; analysis</button>
      <button id="layoutMode">Quick tweaks</button>
      <button id="wizardInfo">How this works</button>
     </div>
@@ -84,7 +84,7 @@ export function helper(editor){
  const quota=allowancePanel($('wizardAllowance'),editor.request);
  async function trackedRequest(action,fields){
   try{return await editor.request(action,fields)}
-  finally{if(action==='create'||action==='idea'||action==='experiment')quota.refresh()}
+  finally{if(action==='create'||action==='createTool'||action==='idea'||action==='experiment')quota.refresh()}
  }
  const prompt=$('helperPrompt'),note=message=>{$('helperNote').textContent=message};
  let saved=defaults,compare=false,busy=false,config={},revision=0;
@@ -211,7 +211,8 @@ export function helper(editor){
      mode(false);
      if(text.length<=240){prompt.value=text;local(text)}
     }},bundle);studio.connect(config);
-    $('featureMode').hidden=false;
+    $('labTools').onclick=()=>mode(true);
+    $('labTools').hidden=$('featureMode').hidden=false;
    }).catch(()=>{}); // Standard builds can run the layout helper alone.
   }
   menu.open=false;

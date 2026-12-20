@@ -26,7 +26,8 @@ export function editorLab(root,request,refresh,editor,workflow){
   <div id="labThread">
    <div id="labIntro">
     <strong>What would you change?</strong>
-    <p>Tell me what’s getting in your way. We can talk it through or try a change here on a practice road.</p>
+    <p>Chat here to try editor changes on a practice road. For tools you can keep and use on this painting, choose Personal tools.</p>
+    <button id="labTools" class="primary" hidden>Personal tools on this painting →</button>
    </div>
    <div id="labChat" role="log" aria-label="Conversation"></div>
    <div id="labPlan" hidden>
