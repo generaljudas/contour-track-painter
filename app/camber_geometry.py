@@ -6,13 +6,21 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 
-def profile(stations, edits, gates):
+def profile(stations, edits, gates, *, widths=False):
     """Positive angles lower the right edge. Ramp from zero with a cubic ease."""
     if not isinstance(edits, list) or len(edits) > 256:
         raise ValueError('Use up to 256 camber edits.')
     angle = np.zeros(len(stations))
     passes = np.zeros(len(stations))
+    weight = np.zeros(len(stations))
+    width_sum = np.zeros(len(stations))
     for edit in edits:
+        width = 0
+        if isinstance(edit, dict) and 'width' in edit:
+            edit = edit.copy()
+            width = edit.pop('width')
+            if type(width) not in (float, int) or not 6 <= width <= 18:
+                raise ValueError('Select a bank width of 6–18 m.')
         if isinstance(edit, dict) and 'samples' in edit:
             if set(edit) != {'at', 'length', 'samples'} or not isinstance(edit['samples'], list):
                 raise ValueError('Invalid camber pass.')
@@ -20,32 +28,41 @@ def profile(stations, edits, gates):
             if (not 3 <= len(values) <= 50001 or
                     any(type(x) not in (float, int) or not math.isfinite(x) for x in [at, length, *values]) or
                     not 0 < length <= gates[-1]-gates[0] or values[0] != 0 or values[-1] != 0 or
-                    max(map(abs, values)) > 8 or length/(len(values)-1) > 2.001):
+                    max(map(abs, values)) > 16 or length/(len(values)-1) > 2.001):
                 raise ValueError('Invalid camber samples or transitions.')
             start = gates[0] + at - length/2
             if start < gates[0]+5-1e-6 or start+length > min(gates[-1], stations[-1])-5+1e-6:
                 raise ValueError('The camber pass crosses a timing line.')
-            passes += np.interp(stations, np.linspace(start, start+length, len(values)), values,
+            part = np.interp(stations, np.linspace(start, start+length, len(values)), values,
                                 left=0., right=0.)
+            passes += part
+            weight += abs(part)
+            width_sum += width * abs(part)
             continue
         if (not isinstance(edit, dict) or set(edit) != {'at', 'length', 'degrees'}
                 or any(type(x) not in (float, int) or not math.isfinite(x) for x in edit.values())):
             raise ValueError('Invalid camber edit.')
         at, length, degrees = edit['at'], edit['length'], edit['degrees']
-        if not 40 <= length <= 500 or not 0 < abs(degrees) <= 8:
-            raise ValueError('Choose a length of 40–500 m and up to 8° of added camber.')
+        if not 40 <= length <= 500 or not 0 < abs(degrees) <= 16:
+            raise ValueError('Choose a length of 40–500 m and up to 16° of added camber.')
         # Distances in the editor start at the green light.
         start = gates[0] + at - length / 2
         end = start + length
         if start < gates[0] + 5 or end > min(gates[-1], stations[-1]) - 5:
             raise ValueError('Keep the highlighted section at least 5 m inside both timing lines.')
         t = np.clip(np.minimum(stations-start, end-stations) / (length/3), 0, 1)
-        angle += degrees * t*t*(3-2*t)
-    if np.max(np.abs(angle)) > 8.000001:
-        raise ValueError('Overlapping edits add more than 8°. Reduce the angle or shorten the section.')
+        part = degrees * t*t*(3-2*t)
+        angle += part
+        weight += abs(part)
+        width_sum += width * abs(part)
+    if np.max(np.abs(angle)) > 16.000001:
+        raise ValueError('Overlapping edits add more than 16°. Reduce the angle or shorten the section.')
     # Hand-painted passes layer over the manually placed turns. Saturate only
     # the added tilt, never the measured road heights.
-    return np.clip(angle + passes, -8., 8.)
+    result = np.clip(angle + passes, -16., 16.)
+    if widths:
+        return result, np.divide(width_sum, weight, out=np.zeros_like(weight), where=weight > 0)
+    return result
 
 
 def sections(raw):
@@ -66,44 +83,59 @@ def corridor(raw):
                  (shoulder[0, :, 0], verge[0, :, -1]), (shoulder[1, :, 1], verge[1, :, 0])):
         if not np.array_equal(a, b):
             raise ValueError('This road has an unsupported shoulder layout.')
-    rows = np.concatenate((verge[0, :, -3:], lane, verge[1, :, :3]), axis=1) / 100
-    stations = np.r_[0., np.cumsum(np.linalg.norm(np.diff(rows[:, 6], axis=0), axis=1))]
+    rows = np.concatenate((verge[0], lane, verge[1]), axis=1) / 100
+    stations = np.r_[0., np.cumsum(np.linalg.norm(np.diff(rows[:, 9], axis=0), axis=1))]
     if not np.all(np.diff(stations) > 0):
         raise ValueError('Expected a continuous road.')
     return rows, stations
 
 
-def displacements(rows, angles):
-    """Preserve crown and centre height. Fade over shoulder and two verge intervals."""
-    delta = rows[:, :, :2] - rows[:, 6:7, :2]
-    # Project onto the actual local right vector. On the driving mesh the
-    # height increment is strictly linear in lateral position, never a new
-    # fitted plane or a smoothing pass on the measured heights.
-    across = delta[:, 9] - delta[:, 3]
-    width = np.linalg.norm(across, axis=1)
-    if np.any(width < 1):
+def displacements(rows, angles, widths=None):
+    """Tilt the measured surface, then ease the offset back to the outer seam."""
+    mid = rows.shape[1] // 2
+    delta = rows[:, :, :2] - rows[:, mid:mid+1, :2]
+    across = delta[:, mid+3] - delta[:, mid-3]
+    lane = np.linalg.norm(across, axis=1)
+    if np.any(lane < 1):
         raise ValueError('Invalid lane width.')
-    right = across / width[:, None]
-    arm = np.einsum('ijk,ik->ij', delta, right)
-    for outer, edge in ((slice(0, 3), 3), (slice(10, 13), 9)):
-        dist = arm[:, outer] - arm[:, edge:edge+1]
-        span = np.max(abs(dist), axis=1, keepdims=True)
-        t = np.clip(np.abs(dist) / np.maximum(span, 1e-8), 0, 1)
-        arm[:, outer] = arm[:, edge:edge+1] * (1 - t*t*(3 - 2*t))
+    arm = np.einsum('ijk,ik->ij', delta, across/lane[:, None])
+    if widths is None:
+        widths = np.zeros(len(rows))
+    for side in (-1, 1):
+        columns = np.arange(mid + side*4, mid + side*(mid+1), side)
+        distance = abs(arm[:, columns])
+        edge = abs(arm[:, mid + side*3:mid + side*3+1])
+        # Earlier drafts used three verge samples and held the lane edge
+        # offset through the shoulder. Reproduce that profile on reopen.
+        def fade(start, end):
+            t = np.clip((distance-start)/np.maximum(end-start, 1e-8), 0, 1)
+            return 1-t*t*(3-2*t)
+
+        legacy = edge * fade(edge, distance[:, 2:3])
+        radius = np.maximum(edge, widths[:, None]/2)
+        seam = distance[:, -1:]
+        # Tight hairpins can pinch one verge to avoid intersecting the next
+        # bend. Keep at least a third of the available verge for the blend.
+        radius = np.minimum(radius, edge + (seam-edge)*2/3)
+        wide = distance * fade(radius, seam)
+        mix = np.minimum(widths[:, None]/6, 1)
+        arm[:, columns] = side * ((1-mix)*legacy + mix*wide)
+        arm[:, columns[-1]] = 0
     return -arm * np.tan(np.radians(angles[:, None]))
 
 
 def verify_relief(before, after, angles):
     """Remove only the added tilt. Every measured lane height must be recoverable."""
+    mid = before.shape[1] // 2
     if (not np.array_equal(before[:, :, :2], after[:, :, :2])
-            or not np.array_equal(before[:, 6], after[:, 6])
+            or not np.array_equal(before[:, mid], after[:, mid])
             or not np.array_equal(before[angles == 0], after[angles == 0])):
         raise ValueError('The road alignment or an unedited sample changed.')
-    across = before[:, 9, :2] - before[:, 3, :2]
+    across = before[:, mid+3, :2] - before[:, mid-3, :2]
     right = across / np.linalg.norm(across, axis=1)[:, None]
-    lane = before[:, 3:10]
-    offsets = ((lane[:, :, :2] - before[:, 6:7, :2])*right[:, None, :]).sum(axis=2)
-    restored = after[:, 3:10, 2] + offsets*np.tan(np.radians(angles[:, None]))
+    lane = before[:, mid-3:mid+4]
+    offsets = ((lane[:, :, :2] - before[:, mid:mid+1, :2])*right[:, None, :]).sum(axis=2)
+    restored = after[:, mid-3:mid+4, 2] + offsets*np.tan(np.radians(angles[:, None]))
     error = float(np.abs(restored - lane[:, :, 2]).max())
     if error > 1e-9:
         raise ValueError('The camber edit changed the measured bumps or crown.')

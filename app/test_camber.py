@@ -51,10 +51,10 @@ class CamberTests(unittest.TestCase):
         self.assertEqual(angles[180], 2)
         self.assertEqual(angles[195], 0)
         with self.assertRaisesRegex(ValueError, 'Overlapping'):
-            profile(self.s, self.turns*3, self.gates)
+            profile(self.s, self.turns*5, self.gates)
 
     def test_reject_invalid_parameters_and_protect_gates(self):
-        for invalid in [dict(at=5), dict(at=355), dict(degrees=9), dict(length=10),
+        for invalid in [dict(at=5), dict(at=355), dict(degrees=17), dict(length=10),
                         dict(degrees=float('nan')), dict(length=True), dict(at='10')]:
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 profile(self.s, [self.turns[0] | invalid], self.gates)
@@ -62,10 +62,32 @@ class CamberTests(unittest.TestCase):
     def test_mouse_pass_with_manual_turns(self):
         stroke = dict(at=110, length=8, samples=[0, 6, 5, -4, 0])
         angles = profile(self.s, self.turns+[stroke], self.gates)
-        np.testing.assert_array_equal(angles[146:155], [4, 7, 8, 8, 8, 4.5, 0, 2, 4])
+        np.testing.assert_array_equal(angles[146:155], [4, 7, 10, 9.5, 9, 4.5, 0, 2, 4])
         for changes in [dict(samples=[1, 0, 0]), dict(length=9), dict(at=4)]:
             with self.assertRaises(ValueError):
                 profile(self.s, [stroke | changes], self.gates)
+
+    def test_wide_bank_retains_survey_and_outer_seams(self):
+        edits = [dict(at=110, length=90, degrees=15, width=12)]
+        angle, width = profile(self.s, edits, self.gates, widths=True)
+        dz = displacements(self.rows, angle, width)
+        np.testing.assert_array_equal(dz[:, [0, 6, 12]], 0)
+        self.assertAlmostEqual(dz[150, 10], -3.5*np.tan(np.deg2rad(15)))
+        self.assertGreater(abs(dz[150, 11]), abs(displacements(self.rows, angle)[150, 11]))
+        with self.assertRaises(ValueError):
+            profile(self.s, [edits[0] | dict(width=30)], self.gates)
+
+    def test_scenery_follows_triangle_and_preserves_original_offset(self):
+        from unittest.mock import patch
+        from camber_scenery import Ground
+        xyz = np.array([[0., 0., 3.], [2., 0., 4.], [0., 2., 5.]])
+        faces = np.array([[0, 1, 2]])
+        change = Surface(xyz[None], np.array([[0., 1., -.5]]))
+        with patch('camber_scenery.sections', return_value=[None]), \
+                patch('camber_scenery.arrays', return_value=(xyz*100, faces, None)):
+            terrain = Ground(None, change)
+        sites = [[1., .5, 4.], [1., .5, 4.4], [2., 0., 4.], [2., 2., 4.]]
+        np.testing.assert_allclose(terrain.offsets(sites), [.375, .375, 1., 0.])
 
     def test_duplicate_vertices_and_missing_samples(self):
         surface = Surface(self.rows, displacements(self.rows, profile(self.s, self.turns, self.gates)))

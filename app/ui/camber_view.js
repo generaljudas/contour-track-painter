@@ -1,25 +1,30 @@
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const rad=Math.PI/180;
 
-export function manualAngle(s,edits){
- let a=0;
- for(const e of edits){
-  if(e.samples)continue;
+function contribution(s,e){
+ if(Math.abs(s-e.at)>=e.length/2)return 0;
+ if(!e.samples){
   const t=clamp(1.5-3*Math.abs(s-e.at)/e.length,0,1);
-  a+=e.degrees*t*t*(3-2*t);
+  return e.degrees*t*t*(3-2*t);
  }
- return a;
+ const k=(.5+(s-e.at)/e.length)*(e.samples.length-1);
+ const i=clamp(Math.floor(k),0,e.samples.length-2);
+ return e.samples[i]+(e.samples[i+1]-e.samples[i])*(k-i);
 }
-export function angleAt(s,edits){
- let a=manualAngle(s,edits);
+export function manualAngle(s,edits){
+ return edits.reduce((a,e)=>e.samples?a:a+contribution(s,e),0);
+}
+function profileAt(s,edits){
+ let angle=0,weight=0,width=0;
  for(const e of edits){
-  if(!e.samples||Math.abs(s-e.at)>=e.length/2)continue;
-  const k=(.5+(s-e.at)/e.length)*(e.samples.length-1);
-  const i=clamp(Math.floor(k),0,e.samples.length-2);
-  a+=e.samples[i]+(e.samples[i+1]-e.samples[i])*(k-i);
+  const part=contribution(s,e);
+  angle+=part;
+  width+=(e.width??0)*Math.abs(part);
+  weight+=Math.abs(part);
  }
- return clamp(a,-8,8);
+ return {angle:clamp(angle,-16,16),width:weight?width/weight:0};
 }
+export function angleAt(s,edits){return profileAt(s,edits).angle}
 
 // Use the sketch editor's two-metre stroke sampler. Store one reversible
 // pass, including its eased ends, independently of the manual turn length.
@@ -27,7 +32,7 @@ export function movingPass(banking,length){
  const stroke=banking.stroke({length,curves:{camber:()=>0}});
  const spacing=length/Math.ceil(length/2);
  return {
-  add(s,value){stroke.add(s,clamp(value,-8,8))},
+  add(s,value){stroke.add(s,clamp(value,-16,16))},
   edit(){
    const keys=stroke.finish([]).filter(([t])=>t*length>=5&&(1-t)*length>=5);
    if(keys.length<3)return null;
@@ -52,18 +57,24 @@ export function nearest(stations,s){
  return s-stations[a]<=stations[b]-s?a:b;
 }
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-export function tilt(row,angle){
+export function tilt(row,angle,width=0){
  if(!angle)return row;
- const slope=Math.tan(angle*rad);
- const width=dist(row[9],row[3]);
- const right=[0,1].map(k=>(row[9][k]-row[3][k])/width);
- const arms=row.map(p=>right[0]*(p[0]-row[6][0])+right[1]*(p[1]-row[6][1]));
+ const slope=Math.tan(angle*rad),mid=Math.floor(row.length/2);
+ const left=row[mid-3],right=row[mid+3],lane=dist(right,left);
+ const arms=row.map(p=>((p[0]-row[mid][0])*(right[0]-left[0])+(p[1]-row[mid][1])*(right[1]-left[1]))/lane);
  return row.map(([x,y,z],j)=>{
-  const edge=clamp(j,3,9);
-  const arm=arms[edge];
-  const span=Math.max(1e-8,...(j<6?[0,1,2]:[10,11,12]).map(k=>Math.abs(arms[k]-arm)));
-  const t=j===edge?0:clamp(Math.abs(arms[j]-arm)/span,0,1);
-  return [x,y,z-slope*arm*(1-t*t*(3-2*t))];
+  if(Math.abs(j-mid)<=3)return [x,y,z-slope*arms[j]];
+  const side=Math.sign(j-mid),d=Math.abs(arms[j]);
+  const edge=Math.abs(arms[mid+3*side]),seam=Math.abs(arms[mid+mid*side]);
+  function fade(start,end){
+   const t=clamp((d-start)/Math.max(end-start,1e-8),0,1);
+   return 1-t*t*(3-2*t);
+  }
+  const legacy=edge*fade(edge,Math.abs(arms[mid+6*side]));
+  const radius=Math.min(Math.max(edge,width/2),edge+(seam-edge)*2/3);
+  const mix=Math.min(width/6,1);
+  const amount=side*((1-mix)*legacy+mix*d*fade(radius,seam));
+  return [x,y,j===0||j===row.length-1?z:z-slope*amount];
  });
 }
 
@@ -93,7 +104,7 @@ export function mapView(canvas,{rows,stations},i,edits){
  const {c,w,h}=context(canvas);
  let cache=maps.get(canvas);
  if(!cache||cache.rows!==rows||cache.w!==w||cache.h!==h){
-  const x=rows.map(row=>row[6][0]),y=rows.map(row=>row[6][1]);
+  const x=rows.map(row=>row[Math.floor(row.length/2)][0]),y=rows.map(row=>row[Math.floor(row.length/2)][1]);
   const left=Math.min(...x),top=Math.min(...y),dx=Math.max(...x)-left,dy=Math.max(...y)-top;
   const k=Math.min((w-28)/dx,(h-28)/dy);
   const path=x.map((v,i)=>[(v-left-dx/2)*k+w/2,(y[i]-top-dy/2)*k+h/2]);
@@ -132,8 +143,8 @@ export function sectionAt(rows,stations,s){
 }
 
 export function roadView(canvas,{rows,stations},at,edits,zoom){
- const {c,w,h}=context(canvas),section=sectionAt(rows,stations,at),o=section[6];
- const a=sectionAt(rows,stations,at-4)[6],b=sectionAt(rows,stations,at+4)[6];
+ const {c,w,h}=context(canvas),section=sectionAt(rows,stations,at),mid=Math.floor(section.length/2),o=section[mid];
+ const a=sectionAt(rows,stations,at-4)[mid],b=sectionAt(rows,stations,at+4)[mid];
  const dx=(b[0]-a[0])/dist(a,b),dy=(b[1]-a[1])/dist(a,b);
  const grade=(b[2]-a[2])/dist(a,b);
  const back=8*zoom,height=3.9*zoom, pitch=Math.atan(height/back*.68-grade);
@@ -151,23 +162,24 @@ export function roadView(canvas,{rows,stations},at,edits,zoom){
  c.fillStyle=sky;c.fillRect(0,0,w,h);
  const faces=[],ribbons=[];
  let previous;
- const here=tilt(section,angleAt(at,edits)).map(project);
+ const current=profileAt(at,edits);
+ const here=tilt(section,current.angle,current.width).map(project);
  const start=nearest(stations,at-back-15),end=nearest(stations,at+140*zoom);
  for(let j=start;j<=end;j++){
-  const angle=angleAt(stations[j],edits);
-  const v=tilt(rows[j],angle).map(project);
+  const {angle,width}=profileAt(stations[j],edits);
+  const v=tilt(rows[j],angle,width).map(project);
   if(previous){
-   for(let k=0;k<12;k++){
+   for(let k=0;k<v.length-1;k++){
     const quad=[previous[k],previous[k+1],v[k+1],v[k]];
     if(quad.every(p=>p[2]<.2))continue;
     const depth=quad.reduce((s,p)=>s+p[2],0)/4;
-    const lane=k>=3&&k<9;
-    const color=lane?(Math.abs(angle)>.001?'#dbad6e':'#c3ad8e'):k===2||k===9?'#b59f7d':k===1||k===10?'#a69873':'#919b75';
+    const lane=k>=mid-3&&k<mid+3||dist(rows[j][mid],rows[j][k<mid?k:k+1])<=width/2;
+    const color=lane?(Math.abs(angle)>.001?'#dbad6e':'#c3ad8e'):k===mid-4||k===mid+3?'#b59f7d':k===mid-5||k===mid+4?'#a69873':'#919b75';
     faces.push({depth,quad,color});
    }
-   if(previous[6][2]>.4&&v[6][2]>.4){
-    for(const k of [3,6,9])if(k!==6||Math.floor(stations[j]/5)%2===0)
-     ribbons.push([previous[k],v[k],k===6?'#fff7dc88':Math.abs(angle)>.001?'#f8d073':'#68594099']);
+   if(previous[mid][2]>.4&&v[mid][2]>.4){
+    for(const k of [mid-3,mid,mid+3])if(k!==mid||Math.floor(stations[j]/5)%2===0)
+     ribbons.push([previous[k],v[k],k===mid?'#fff7dc88':Math.abs(angle)>.001?'#f8d073':'#68594099']);
    }
   }
   previous=v;
@@ -179,14 +191,14 @@ export function roadView(canvas,{rows,stations},at,edits,zoom){
  }
  c.globalAlpha=1;
  for(const [p,q,color] of ribbons)line(c,[p,q],color,1.4);
- const handles=[here[3],here[9]];
- c.setLineDash([5,4]);line(c,section.slice(3,10).map(project),'#fff',2);c.setLineDash([]);
- line(c,here.slice(3,10),'#443d2a',6);line(c,here.slice(3,10),'#ffda50',3);
+ const handles=[here[mid-3],here[mid+3]];
+ c.setLineDash([5,4]);line(c,section.slice(mid-3,mid+4).map(project),'#fff',2);c.setLineDash([]);
+ line(c,here.slice(mid-3,mid+4),'#443d2a',6);line(c,here.slice(mid-3,mid+4),'#ffda50',3);
  for(const p of handles){
   circle(c,p,13,'#243d34');circle(c,p,10,'#ffdb4e');
   line(c,[[p[0]-4,p[1]-2],[p[0],p[1]-6],[p[0]+4,p[1]-2]],'#203b32',1.6);
   line(c,[[p[0]-4,p[1]+2],[p[0],p[1]+6],[p[0]+4,p[1]+2]],'#203b32',1.6);
  }
- circle(c,here[6],4,'#273f34');
+ circle(c,here[mid],4,'#273f34');
  return handles;
 }

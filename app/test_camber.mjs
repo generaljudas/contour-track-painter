@@ -16,6 +16,9 @@ for(let j=3;j<=9;j++){
  assert.ok(Math.abs(tilted[j][2]-row[j][2]+row[j][1]*Math.tan(4*Math.PI/180))<1e-10);
 }
 assert.deepEqual(tilt(row,0),row);
+const wide=tilt(row,16,12);
+assert.ok(Math.abs(wide[10][2]-row[10][2]+3.5*Math.tan(16*Math.PI/180))<1e-10);
+assert.deepEqual(wide.at(-1),row.at(-1));
 const next=row.map(([x,y,z])=>[x+2,y,z+1]);
 assert.deepEqual(sectionAt([row,next],[0,2],.5)[6],[100.5,0,370.25]);
 assert.deepEqual(sectionAt([row,next],[0,2],-1),row);
@@ -33,7 +36,7 @@ assert.equal(painted.samples[0],0);
 assert.equal(painted.samples.at(-1),0);
 assert.ok(painted.length>500);
 assert.ok(angleAt(706,[painted]) < -3);
-assert.equal(angleAt(350,[painted,{at:350,length:60,degrees:4}]),8);
+assert.equal(angleAt(350,[painted,{at:350,length:60,degrees:14}]),16);
 assert.equal(angleAt(350,[painted]),6);
 const cruise=camberCruise(banking);
 cruise.press('KeyW');

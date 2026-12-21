@@ -79,11 +79,14 @@
    <div class="cb-row"><strong id="cbMode">New turn</strong><button id="cbNew">+ New turn</button></div>
    <div id="cbManual">
    <label>Added camber <output id="cbAngleOut"></output></label>
-   <input type="range" min="-8" max="8" step="0.1" id="cbAngle" aria-label="Added camber">
+   <input type="range" min="-16" max="16" step="0.1" id="cbAngle" aria-label="Added camber">
    <div class="cb-row cb-small"><span>Lower left</span><span>Lower right</span></div>
    <label>Section length <output id="cbLengthOut"></output></label>
    <input type="range" min="40" max="500" step="2" id="cbLength" aria-label="Section length">
    </div>
+   <label for="cbWidth">Bank width <output id="cbWidthOut"></output></label>
+   <input type="range" min="5" max="18" step="1" value="10" id="cbWidth">
+   <div class="cb-row cb-small"><span>Original</span><span>18 m across</span></div>
    <p id="cbRange"></p>
    <div class="cb-row"><button id="cbApply">Add turn</button><button id="cbCancel">Cancel</button><button id="cbRemove">Remove</button></div>
    <div class="cb-row"><strong id="cbCount"></strong><button id="cbUndo">Undo</button><button id="cbRedo">Redo</button></div>

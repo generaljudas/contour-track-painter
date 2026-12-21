@@ -74,6 +74,7 @@ class Installed:
         if not self.baked or len(self.gates) != 4:
             raise ValueError('Missing collision or timing data.')
         self.installed = audit.get('camber', {}).get('edits', [])
+        self.repair = bool(self.installed and 'scenery' not in audit['camber'])
         self.file = DATA/'camber'/stage/(self.token+'.json')
 
     def archive(self, role):
@@ -102,7 +103,7 @@ class Installed:
         rows, stations = self.road()
         draft = self.draft()
         return dict(stage=self.stage, title=self.audit['title'], parent=self.token, revision=fingerprint(draft),
-                    edits=draft['edits'], installed=self.installed, length=self.gates[-1]-self.gates[0],
+                    edits=draft['edits'], installed=self.installed, repair=self.repair, length=self.gates[-1]-self.gates[0],
                     stations=(stations-self.gates[0]).round(4).tolist(), rows=rows.round(5).tolist())
 
     def save(self, revision, edits):
@@ -123,7 +124,7 @@ class Installed:
         with locked('__workflows__'):
             workflow._idle()
             draft = self.draft()
-            if not self.file.is_file() or fingerprint(draft) != revision or draft['edits'] == self.installed:
+            if fingerprint(draft) != revision or (draft['edits'] == self.installed and not self.repair):
                 raise ValueError('Save a changed camber draft before building.')
             identity = uuid.uuid4().hex
             workflow.emit(identity, id=identity, stage=self.stage, draft_id='camber', camber=draft,
@@ -152,7 +153,7 @@ def dispatch(method, p):
     raise ValueError('Unknown camber action.')
 
 
-def clone(archive, destination, original_pak, hashes, patches):
+def clone(archive, destination, original_pak, hashes, patches, scenery=None):
     """Keep package IDs, ordering, dependencies and every unrelated chunk intact."""
     from stagegen.build.cityhash import name_hash
     from stagegen.build.iostore_write import (ChunkIn, container_header_chunk_id,
@@ -170,6 +171,9 @@ def clone(archive, destination, original_pak, hashes, patches):
                 raise ValueError('Installed package changed during build.')
             if path in patches:
                 data = patches[path]
+                updated[path] = sha(data)
+            elif scenery:
+                data = scenery(path, data)
                 updated[path] = sha(data)
             yield ChunkIn(archive.chunk_ids[index], data, path)
         yield ChunkIn(container_header_chunk_id(cid), retarget_container_header(header, cid))
@@ -191,8 +195,9 @@ def build(record, directory, progress):
     for name, rec in parent.files.items():
         require_file(parent.mods/name, rec)
     rows, stations = parent.road()
-    angles = geometry.profile(stations, draft['edits'], parent.gates)
-    change = geometry.Surface(rows, geometry.displacements(rows, angles)) if angles.any() else None
+    import camber_scenery
+    angles, widths = geometry.profile(stations, draft['edits'], parent.gates, widths=True)
+    change = geometry.Surface(rows, geometry.displacements(rows, angles, widths)) if angles.any() else None
     prior = parent.audit
     paint = next_stem(parent.stage)
     world = parent.stems['world'][:-12] + record['id'][:8] + '_9_P'
@@ -200,7 +205,7 @@ def build(record, directory, progress):
     original, counts, chunks, hashes = {}, {}, {}, {}
     error = 0.
     for stem, role in roles.items():
-        progress('Checking road and tyre contact.' if role == 'world' else 'Preserving the installed scenery and replay cameras.')
+        progress('Checking road and tyre contact.' if role == 'world' else 'Fitting scenery, spectators and tape to the banked ground.')
         old = parent.archive(role)
         if change:
             geometry.check_physics(old.read('acr/Content/Levels/'+prior['level']+'.umap'), change)
@@ -217,8 +222,13 @@ def build(record, directory, progress):
                 after, _ = geometry.corridor(raw)
                 error = geometry.verify_relief(rows, after, angles)
             patches[path] = raw
-        chunks[stem] = clone(old, directory/stem, parent.mods/(source+'.pak'),
-                             prior['container_chunks'][source], patches)
+        def copy_archive(scenery=None):
+            return clone(old, directory/stem, parent.mods/(source+'.pak'),
+                         prior['container_chunks'][source], patches, scenery)
+        if role == 'paint':
+            chunks[stem], report = camber_scenery.transfer(parent, directory, change, copy_archive)
+        else:
+            chunks[stem] = copy_archive()
         for ext in EXTENSIONS:
             hashes[stem+ext] = digest(directory/(stem+ext))
     shutil.copyfile(parent.source/'project.trackpaint.json', directory/'project.trackpaint.json')
@@ -227,4 +237,4 @@ def build(record, directory, progress):
                 providers=[], representation=prior['representation'], timing_gates_m=parent.gates,
                 menu_tables_changed=0, ground_style=prior['ground_style'], writers=writers(),
                 files=list(hashes), file_hashes=hashes, container_roles=roles, container_chunks=chunks,
-                camber=dict(**draft, original=original, vertices=counts, max_relief_error_m=error))
+                camber=dict(**draft, original=original, scenery=report, vertices=counts, max_relief_error_m=error))
