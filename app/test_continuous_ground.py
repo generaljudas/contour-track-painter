@@ -180,25 +180,71 @@ class ContinuousGroundTests(unittest.TestCase):
         self.assertFalse(report['collision'])
         self.assertGreaterEqual(report['minimum_extent_m'], 2500)
 
+    def test_midpoints_and_split_edges_start_at_the_same_texture_column(self):
+        from sand_transition import sand_uv, FADE_M
+        rim = np.array([[0., 0., 0.], [25., 0., 1.], [25., 10., 2.], [0., 10., 2.]])
+        edges = np.array([[0, 1], [1, 2], [2, 3], [3, 0]])
+        x = np.arange(0., 25.01, .25)
+        bank = np.c_[x, 0*x, x/25.]
+        points = np.vstack([bank, bank-[0., 1., 0.]])
+        uv, phase = sand_uv(rim, points, None, rim[:2], edges=edges)
+        np.testing.assert_array_equal(uv[:len(x), 0, 0], .0625)
+        np.testing.assert_allclose(phase[len(x):], 1./FADE_M)
+
+    def test_bank_starts_at_survey_grade_and_rejoins_the_fill(self):
+        from imperial_dunes import continue_bank, cKDTree
+        rim = np.array([[0., 0., 2., 0., -.25, 1.], [2., 0., 2., 0., -.25, 1.]])
+        xy = np.array([[1., d] for d in (0., .001, 11., 20.)])
+        z = np.full(4, 7.)
+        continue_bank(rim, np.array([[0, 1]]), xy, z, cKDTree(rim[:, :2]))
+        self.assertEqual(z[0], 2.)
+        self.assertAlmostEqual((z[1]-z[0])/.001, .25, places=3)
+        np.testing.assert_array_equal(z[2:], 7.)
+
+    def test_steep_sand_keeps_its_aspect_and_eases_into_distant_light(self):
+        from imperial_dunes import sand_normals, unit
+        n = unit(np.tile([.3, -.4, 1.], (5, 1)))
+        lit = sand_normals(n, np.array([0., 40., 120., 220., 500.]))
+        np.testing.assert_allclose(lit[0], n[0])
+        np.testing.assert_allclose(np.linalg.norm(lit, axis=1), 1.)
+        np.testing.assert_allclose(lit[:, 0]/lit[:, 1], -.75)
+        grade = np.linalg.norm(lit[:, :2], axis=1)/lit[:, 2]
+        self.assertTrue((np.diff(grade) <= 0).all())
+        self.assertLess(grade[-1], .13)
+
     def test_one_sand_surface_has_a_uniform_tail_and_no_ridge_boundary(self):
-        from sand_transition import sand_colour, sand_uv, GOLD, FADE_M
+        from sand_transition import sand_maps, sand_uv, GOLD, FADE_M, DETAIL_M
         rim = np.array([[0., 0., 0.]])
-        d = np.array([0., 10., 20., FADE_M, 63., 64., 65., 2500.])
+        d = np.array([0., 10., 20., FADE_M, 63., 64., 65., DETAIL_M-1., DETAIL_M, 2500.])
         xyz = np.column_stack([d, d*0, d*0])
         up = np.tile([0., 0., 1.], (len(d), 1))
         uv, phase = sand_uv(rim, xyz, up, xyz)
         self.assertEqual(phase[0], 0.)
         self.assertTrue((np.diff(phase) >= 0).all())
         self.assertTrue((phase[d >= FADE_M] == 1).all())
-        self.assertTrue((uv[d >= FADE_M, :, 0] == .875).all())
+        self.assertTrue((np.diff(uv[:, 0, 0]) >= 0).all())
+        np.testing.assert_array_equal(uv[:, 0, 0] == .875, d >= DETAIL_M)
+        self.assertEqual(uv[0, 0, 0], .0625)
+        self.assertEqual(uv[3, 0, 0], .3125)
         np.testing.assert_array_equal(uv[:, 0], uv[:, 1])
-        texture = np.asarray(sand_colour(256))
-        self.assertTrue((texture[:, 224:] == GOLD).all())
-        self.assertGreater(texture[:, 32, 0].std(), 5.)
-        np.testing.assert_array_equal(texture, np.asarray(sand_colour(256)))
+        maps, repeat = sand_maps(512), sand_maps(512)
+        for name, channel, tail in [('BaseColor', 0, GOLD), ('Normal', 0, [128, 128, 255]),
+                                    ('Packed', 1, [255, 242, 0])]:
+            texture = np.asarray(maps[name])
+            self.assertTrue((texture[:, 448:] == tail).all())
+            if name == 'Packed':
+                self.assertTrue((texture == tail).all())
+            else:
+                self.assertGreater(texture[:, 200:352, channel].std(), 3.)
+            np.testing.assert_array_equal(texture, np.asarray(repeat[name]))
+        self.assertGreater(np.asarray(maps['BaseColor'])[:, 32, 0].std(), 5.)
+        # The coarse verge continues into the fill and loses relief before
+        # the dune ripples become dominant.
+        relief = np.asarray(maps['Normal'])[:, :, :2].astype(float)
+        self.assertGreater(relief[:, 32].std(), 2*relief[:, 96].std())
 
     def test_grain_stays_resolved_on_a_long_diagonal_and_both_caps(self):
-        from sand_transition import grain_v
+        from sand_transition import grain_v, GRAIN_M
         tangent = np.array([.8, -.6])
         side = np.array([.6, .8])
         line = np.arange(0., 15001., 2.)[:, None]*tangent
@@ -207,14 +253,19 @@ class ContinuousGroundTests(unittest.TestCase):
         self.assertTrue(((0 <= v) & (v <= 1)).all())
         self.assertGreater(np.count_nonzero(np.diff(v)), 195)
         for end in (line[0]-10*tangent, line[-1]+10*tangent):
-            self.assertGreater(np.ptp(grain_v(line, end+np.arange(9)[:, None]*side)), .05)
+            cap = grain_v(line, end+np.arange(9)[:, None]*side).astype('f2')
+            # Compare physical distance after UV quantization on both caps.
+            self.assertEqual(len(np.unique(cap)), 9)
+            self.assertAlmostEqual(float(np.ptp(cap))*GRAIN_M, 4.23, delta=.07)
 
     def test_only_a_verified_imperial_join_can_be_reused_for_scenery(self):
         from continuous_ground import STYLE
         from incremental_paint import _has_continuous_dunes
-        from imperial_dunes import SHA
+        from imperial_dunes import SHA, SCALE
+        from sand_transition import DETAIL_M
         horizon = dict(preset='imperial_360', near_material='soil', material='sand',
                        source_sha256=SHA, open_survey_edges=0,
+                       dune_scale=SCALE, wind_ripples=True, detail_fade_m=DETAIL_M,
                        continuous_sand=True, precomputed_sun_shadows=False)
         audit = dict(ground_style=dict(style=STYLE, material='soil'), horizon=horizon)
         self.assertTrue(_has_continuous_dunes(audit))

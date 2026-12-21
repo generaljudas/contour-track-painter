@@ -324,11 +324,15 @@ def _has_continuous_dunes(audit):
     if ground.get('style') != STYLE or not uses_dunes(horizon) or not ground.get('material'):
         return False
     if horizon['preset'] == IMPERIAL_PRESET:
-        from imperial_dunes import SHA
+        from imperial_dunes import SHA, SCALE
+        from sand_transition import DETAIL_M
         return (horizon.get('near_material') == ground['material']
                 and bool(horizon.get('material'))
                 and horizon.get('source_sha256') == SHA and horizon.get('open_survey_edges') == 0
                 and horizon.get('continuous_sand') is True
+                and horizon.get('dune_scale') == SCALE
+                and horizon.get('wind_ripples') is True
+                and horizon.get('detail_fade_m') == DETAIL_M
                 and horizon.get('precomputed_sun_shadows') is False)
     return horizon.get('material') == ground['material']
 

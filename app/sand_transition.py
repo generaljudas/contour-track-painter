@@ -6,29 +6,72 @@ from PIL import Image
 from scipy.spatial import cKDTree
 
 FADE_M = 42.
-RIM = np.array([158, 131, 94])
+RIM = np.array([165, 139, 103])
 GOLD = np.array([222, 174, 108])
+DETAIL_M = 265.
+# Reserve finer texels for the stones immediately outside the survey.
+DISTANCE = (0., 4., FADE_M, DETAIL_M)
+COLUMNS = (.0625, .109375, .3125, .875)
+GRAIN_M = 48.
 
 
-def sand_colour(size):
-    # Keep both endpoints away from the wrapping texture boundary. Mips blend
-    # grains out gradually. A wide solid tail covers all distant elevations.
-    u = ((np.arange(size, dtype='f')+.5)/size-.125)/.75
+def sand_maps(size):
+    # Keep the gold tail clear of the wrapping edge. The first quarter
+    # resolves the shoulder, the rest carries wind ripples up the faces.
+    metres = np.interp((np.arange(size)+.5)/size, COLUMNS, DISTANCE).astype('f')
+    u = metres/FADE_M
     t = np.clip(u, 0., 1.)
     t = t*t*(3.-2.*t)
     base = (1.-t[:, None])*RIM + t[:, None]*GOLD
     weight = np.maximum(0., 1.-np.clip(u, 0., 1.)*1.8)**2
     rgb = np.empty((size, size, 3), dtype='u1')
+    normal = np.empty_like(rgb)
     rng = np.random.default_rng(2917)
     detail = np.zeros((size, size), dtype='f')
     for scale, gain in [(4, 15), (12, 8), (52, 3)]:
         level = rng.standard_normal((size//scale, size//scale), dtype='f')
         detail += gain*np.asarray(Image.fromarray(level).resize((size, size), Image.Resampling.BILINEAR))
+    # Two scales of correlated drift interrupt parallel stripes without
+    # changing the overall colour or introducing large dark patches.
+    drift_map = np.zeros_like(detail)
+    for width, height, gain in [(55, 14, .28), (164, 33, .11)]:
+        level = rng.standard_normal((height, width), dtype='f')
+        drift_map += gain*np.asarray(Image.fromarray(level).resize(
+            (size, size), Image.Resampling.BICUBIC))
+    fade = smoothstep((metres-4.)/23.)*smoothstep((DETAIL_M-metres)/65.)
+    relief = fade*(1.-.76*smoothstep((metres-75.)/140.))
+    stones = 1.-smoothstep(metres/6.)
+    grit = np.random.default_rng(274)
     for start in range(0, size, 64):
         rows = detail[start:start+64]
-        grain = (rng.standard_normal(rows.shape, dtype='f')*28+rows)*weight
+        v = (np.arange(start, start+len(rows), dtype='f')[:, None]+.5)*GRAIN_M/size
+        # Break and fork the crests where the two ripple trains meet.
+        y = v*(2*np.pi/128.)
+        offset = drift_map[start:start+len(rows)]
+        angle = 2*np.pi*(metres/1.24 + .42*np.sin(6*y+.18*metres)
+                         + .19*np.sin(17*y-.09*metres) + offset)
+        secondary = 2*np.pi*(metres/1.03 - .27*np.sin(12*y+.31*metres) - offset*.6)
+        drift = .72+.28*np.sin(y*9+metres*.37)
+        ripple = (np.sin(angle)+.2*np.sin(2*angle))*drift + .45*np.sin(secondary)
+        noise = rng.standard_normal(rows.shape, dtype='f')
+        grain = (noise*16+rows*.27)*weight + fade*(ripple*7+noise*6+rows*.32)
+        grain += stones*(noise*11+rows*.25)
         rgb[start:start+64] = np.clip(np.rint(base+grain[..., None]), 0, 255)
-    return Image.fromarray(rgb)
+        slope = (np.cos(angle)+.4*np.cos(2*angle))*drift + .54*np.cos(secondary)
+        channels = normal[start:start+64]
+        dx = relief*(15*slope+noise*4)+weight*noise*9
+        dy = relief*(5*slope+rows*.5)+weight*rows*.45
+        for channel, value in enumerate((dx, dy)):
+            value += stones*grit.standard_normal(rows.shape, dtype='f')*16
+            channels[..., channel] = np.clip(np.rint(128+value), 0, 255)
+        channels[..., 2] = 255
+    return {'BaseColor': Image.fromarray(rgb), 'Normal': Image.fromarray(normal),
+            'Packed': Image.new('RGB', (size, size), (255, 242, 0))}
+
+
+def smoothstep(t):
+    x = np.clip(t, 0., 1.)
+    return x*x*(3.-2.*x)
 
 
 def grain_v(line, xy):
@@ -53,18 +96,25 @@ def grain_v(line, xy):
     over = along-np.clip(along, 0., length[-1])
     arc = np.hypot(side, over)*np.arctan2(over, side)
     station = along-over+arc
-    return 1.-np.abs((station/48.+.5) % 2.-1.)
+    # Mirror through the middle of a short stage to keep folds clear of the caps.
+    return 1.-np.abs(((station-length[-1]*.5)/GRAIN_M) % 2.-1.)
 
 
-def sand_uv(rim, points, normals, line):
-    """Follow both edges and end caps. Reach full sand sooner on steep dunes."""
+def sand_uv(rim, points, normals, line, *, edges=None):
+    """Fade colour first and then surface relief along both edges and caps."""
+    if edges is not None:
+        from imperial_dunes import project_rim, subdivide
+        data, edges = subdivide(rim, np.zeros_like(rim), edges)
+        rim = data[:, :3]
     distance = cKDTree(rim[:, :2]).query(points[:, :2])[0]
-    slope = np.hypot(normals[:, 0], normals[:, 1])
-    phase = np.clip(distance*(1.+np.minimum(.55, slope))/FADE_M, 0., 1.)
-    v = np.zeros_like(phase)
-    near = distance < FADE_M
-    v[near] = grain_v(line, points[near, :2])
-    uv = np.c_[.125+.75*phase, v]
+    if edges is not None:
+        near = distance < 12.
+        foot = project_rim(rim, edges, points[near, :2])
+        distance[near] = np.linalg.norm(points[near, :2]-foot[:, :2], axis=1)
+        distance[distance < 1.e-6] = 0.
+    phase = np.clip(distance/FADE_M, 0., 1.)
+    v = grain_v(line, points[:, :2])
+    uv = np.c_[np.interp(distance, DISTANCE, COLUMNS), v]
     return np.stack((uv, uv), axis=1), phase
 
 
@@ -78,9 +128,7 @@ def bind(pk, track, art):
 
     root = '/Game/Stagegen/' + track.level + '/DuneSurround/'
     name = 'MI_HafrenDuneSand'
-    images = {'BaseColor': sand_colour(SIZE),
-              'Normal': Image.new('RGB', (SIZE, SIZE), (128, 128, 255)),
-              'Packed': Image.new('RGB', (SIZE, SIZE), (255, 242, 0))}
+    images = sand_maps(SIZE)
     fs = project.game()
     art.update(materials(fs, images, lambda n: root+n, name))
     path = root+name

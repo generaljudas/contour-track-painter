@@ -226,13 +226,15 @@ def surround(raw, track, progress, material, *, variation=0, terrain=None, groun
                       tile_m=TILE_M)
     else:
         from horizon import IMPERIAL_PRESET, PRESETS, _rim
-        from sand_transition import bind, sand_uv, FADE_M
+        from sand_transition import bind, sand_uv, FADE_M, DETAIL_M
         points, faces, normals, report = terrain(track, rim_normals=boundary)
-        uv, phase = sand_uv(_rim(track.road)[0], points, normals, track.road['centre'])
+        rim, edges = _rim(track.road)
+        uv, phase = sand_uv(rim, points, normals, track.road['centre'], edges=edges)
         near = material
         pk, material, reference = bind(pk, track, ground_art)
         report.update(preset=IMPERIAL_PRESET, label=PRESETS[IMPERIAL_PRESET]['label'],
                       material=material, near_material=near, continuous_sand=True,
+                      wind_ripples=True, detail_fade_m=DETAIL_M,
                       precomputed_sun_shadows=False, texture_fade_m=[0., FADE_M],
                       transition_triangles=int((phase[faces] < 1).any(axis=1).sum()),
                       mapping='Single sand material with gradually fading soil colour and grain')

@@ -17,7 +17,10 @@ URL = ('https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/'
 SHA = 'e6cae0c6a40555b1789d4988ba7b0bcbb7b77281199380217f7593c535b3803e'
 SIZE = 390311515
 REACH = 2500.
-JOIN = 48.
+JOIN = 90.
+# Uniform enlargement retains measured slip-face angles and ridge proportions.
+SCALE = 3.2
+VALLEY = (267., 39.)
 
 
 def cache():
@@ -73,7 +76,7 @@ def _grid(path, stamp):
     # Keep the actual ridges. Prefilter each scale before sampling more distant ground.
     levels = []
     for _ in range(5):
-        levels.append(gaussian_filter(patch, 1.05))
+        levels.append(gaussian_filter(patch, max(1.05, 2.5 / (2**len(levels)))))
         n = 2*(len(patch)//2)
         patch = patch[:n, :n].reshape(n//2, 2, n//2, 2).mean((1, 3))
     return levels
@@ -156,12 +159,16 @@ def field(rim, tree, length, preview):
 def elevation(rim, tree, xy, pitch, centre, rotation, levels):
     # World coordinates, independent of nearest guide station. Blend a smooth
     # base elevation across adjacent bends, even where their heights differ.
-    source = sample(levels, (xy-centre)@rotation, pitch)
-    reference = sample(levels, (rim[:, :2]-centre)@rotation, np.ones(len(rim)))
     distance = tree.query(xy)[0]
+    # Suppress isolated sharp facets in the measured slip faces, retaining
+    # the full foreground and a continuous sampling footprint across rings.
+    footprint = np.maximum(pitch/SCALE, 1.+5.*smooth((distance-60.)/170.))
+    source = sample(levels, (xy-centre)@rotation/SCALE+VALLEY, footprint)
+    reference = sample(levels, (rim[:, :2]-centre)@rotation/SCALE+VALLEY, np.ones(len(rim)))
     values = np.zeros(len(xy))
     scale = np.clip(np.log2(np.maximum(1., distance/2)), 0., 9.)
-    small = np.ptp(rim[:, :2], axis=0).max() < 160
+    datum = sample(levels, np.array([VALLEY]), np.ones(1))[0]
+    local_weight = smooth((np.ptp(rim[:, :2], axis=0).max()-160.)/220.)
     for k in range(10):
         size = 2**k
         weight = np.maximum(0., 1-abs(scale-k))
@@ -181,15 +188,76 @@ def elevation(rim, tree, xy, pitch, centre, rotation, levels):
             w = np.exp(penalty[:, :1]-penalty)
             w /= w.sum(axis=1, keepdims=True)
             base, level = (w[:, :, None]*mean[ids, 2:]).sum(axis=1).T
-            if small:
-                # Elevation datum of the selected interdune valley (metres).
-                level = 69.
-            values[idx] += weight[idx]*(base+(source[idx]-level)*smooth(distance[idx]/JOIN))
-    return values
+            level = datum + local_weight*(level-datum)
+            values[idx] += weight[idx]*(base+SCALE*(source[idx]-level)*smooth(distance[idx]/JOIN))
+    # Set the track lower in the scanned basin. Ease the vertical datum
+    # out from the road, keeping the measured grades beyond the join.
+    return values + 6.*smooth(distance/155.)
 
 
 def unit(v):
     return v/np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1.e-12)
+
+
+def project_rim(data, edges, xy):
+    """Closest point and interpolated attributes along the subdivided rim."""
+    a, b = data[edges.T]
+    delta = b-a
+    vectors = delta[:, :2]
+    length2 = np.sum(vectors**2, axis=1)
+    if np.any(length2 < 1.e-12):
+        raise ValueError('Collapsed survey edge.')
+    mids = a[:, :2]+.5*vectors
+    max_radius = .5*np.sqrt(length2.max())
+    tree = cKDTree(mids)
+    best = np.empty((len(xy), data.shape[1]))
+    # A closer segment must have a midpoint within the current distance
+    # plus its half length. Expand only for densely sampled boundaries.
+    todo = np.arange(len(xy))
+    count = 8
+    while len(todo):
+        k = min(count, len(edges))
+        more = []
+        for start in range(0, len(todo), max(1, 65536//k)):
+            ids = todo[start:start+max(1, 65536//k)]
+            q = xy[ids, None, :2]
+            d, i = tree.query(q[:, 0], k=list(range(1, k+1)))
+            r = q-a[i, :2]
+            t = np.clip(np.sum(r*vectors[i], axis=2)/length2[i], 0., 1.)
+            error = np.sum((r-vectors[i]*t[..., None])**2, axis=2)
+            sel = np.arange(len(ids)), error.argmin(axis=1)
+            best[ids] = a[i[sel]]+delta[i[sel]]*t[sel][:, None]
+            if k < len(edges):
+                more.append(ids[d[:, -1] <= np.sqrt(error[sel])+max_radius])
+        if not more:
+            break
+        todo = np.concatenate(more)
+        count *= 2
+    return best
+
+
+def continue_bank(data, edges, xy, z, tree):
+    """Extend the measured bank grade into the first metres of scenery."""
+    near = tree.query(xy, distance_upper_bound=12.)[0] < 12.
+    foot = project_rim(data, edges, xy[near])
+    offset = xy[near]-foot[:, :2]
+    distance = np.linalg.norm(offset, axis=1)
+    grade = -foot[:, 3:5]/np.maximum(.5, foot[:, 5:6])
+    rise = np.sum(grade*offset, axis=1)
+    extended = foot[:, 2]+rise/(1.+(distance/5.)**2)
+    z[near] += (extended-z[near])*(1.-smooth(distance/11.))
+
+
+def sand_normals(n, distance):
+    """Roll off steep lighting angles gradually outside the verge."""
+    # Grazing sunlight can turn a small local change in a slip face into
+    # a dark streak. Compress the lighting slope without moving a vertex.
+    grade = np.linalg.norm(n[:, :2], axis=1)/np.maximum(n[:, 2], 1.e-8)
+    limit = .23 - .10*smooth((distance-75.)/145.)
+    factor = 1./np.sqrt(1.+(grade/limit)**2)
+    result = n.copy()
+    result[:, :2] *= (1.+smooth(distance/38.)*(factor-1.))[:, None]
+    return unit(result)
 
 
 def subdivide(rim, normals, edges):
@@ -220,7 +288,7 @@ def terrain(track, *, rim_normals=None, preview=False):
     line = np.asarray(track.points)[:, :2]
     length = np.linalg.norm(np.diff(line, axis=0), axis=1).sum()
     centre = (line.max(axis=0)+line.min(axis=0))/2
-    theta = np.deg2rad(125)-np.arctan2(*(line[-1]-line[0])[::-1])
+    theta = np.deg2rad(219)-np.arctan2(*(line[-1]-line[0])[::-1])
     rotation = np.array([[np.cos(theta), np.sin(theta)], [-np.sin(theta), np.cos(theta)]])
     xy, pitch = field(rim, tree, length, preview)
     # Keep a coarse apron around the bounding rectangle. This also fills the
@@ -236,6 +304,7 @@ def terrain(track, *, rim_normals=None, preview=False):
     keep[possible] = ~_inside(xy[possible], rim[edges, :2])
     xy, pitch = xy[keep], pitch[keep]
     z = elevation(rim, tree, xy, pitch, centre, rotation, levels)
+    continue_bank(data, edges, xy, z, tree)
     vertices, top, constraints = _triangulate(
         data, edges, np.c_[xy, z, np.zeros((len(z), 3))], exterior_only=True)
     p = vertices[:, :3]
@@ -253,6 +322,20 @@ def terrain(track, *, rim_normals=None, preview=False):
     for column in top.T:
         np.add.at(neighbours, column, total)
     n = unit(n+.38*unit(neighbours))
+    distance = tree.query(p[:, :2])[0]
+    # Blend toward the survey's wider gradients in the distance. Otherwise
+    # tiny steep faces can break long highlights into disconnected patches.
+    far = distance > 75.
+    if len(levels) >= 4 and far.any():
+        coords = (p[far, :2]-centre)@rotation/SCALE+VALLEY
+        pitch = np.full(len(coords), 8.)
+        gradients = []
+        for step in np.eye(2)*6.:
+            gradients.append((sample(levels, coords+step, pitch) -
+                              sample(levels, coords-step, pitch))/12.)
+        broad = unit(np.c_[-np.column_stack(gradients)@rotation.T, np.ones(len(coords))])
+        n[far] = unit(n[far]+(broad-n[far])*smooth((distance[far]-75.)/105.)[:, None])
+    n = sand_normals(n, distance)
     seam = np.unique(constraints)
     if rim_normals is not None:
         n[seam] = unit(vertices[seam, 3:])
@@ -288,5 +371,5 @@ def terrain(track, *, rim_normals=None, preview=False):
                   minimum_extent_m=REACH, joined_survey_edges=len(constraints)-len(missing),
                   interior_seam_edges_ignored=len(missing), open_survey_edges=0, collision=False,
                   shared_normal_vertices=len(seam), source_url=URL, source_sha256=SHA,
-                  source_pitch_m=1., join_m=JOIN, skirt_triangles=2*len(ring))
+                  source_pitch_m=1., dune_scale=SCALE, join_m=JOIN, skirt_triangles=2*len(ring))
     return p, faces, n, report
