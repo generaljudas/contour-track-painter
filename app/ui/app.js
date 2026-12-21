@@ -495,7 +495,9 @@ function syncFar(){
  const legacy=imported&&['wales_360','loutraki_360','continuous_dunes'].includes(f?.preset);
  $('farPreset').value=legacy?'elatia_360':(f?.preset||'');
  $('farControls').hidden=imported||!f;
- $('duneViews').hidden=!imported||!f;
+ $('duneViews').hidden=$('duneLights').hidden=!imported||!f;
+ $('duneLight').value=f?.lighting||'default';
+ $('farSurroundNote').textContent=f?'The sun setting affects the whole stage in ACR. Soft dunes also reduce distant slope shading. Save before building.':'Choose a background to compare skylines.';
  $('duneView').value=String(f?.variation||0);
  $('farSurroundNote').hidden=!imported;
  $('farDescription').textContent=imported?'Fit a distant landscape around the surveyed terrain.':'Place one distant Greece mountain model beyond the survey.';
@@ -508,10 +510,19 @@ function syncFar(){
  const src='/api/thumb?asset='+encodeURIComponent(farPaths[f.preset]);if($('farPreview').getAttribute('src')!==src)$('farPreview').src=src;
 }
 $('duneView').replaceChildren(...Array.from({length:8},(_,i)=>new Option(i?'View '+(i+1):'Original',i)));
+$('duneLight').onchange=()=>{
+ if(!doc?.far_away||loading)return;
+ const before=snapshot(),mode=$('duneLight').value;
+ if(mode==='default')delete doc.far_away.lighting;
+ else doc.far_away.lighting=mode;
+ syncFar();record(before);
+};
 $('duneView').onchange=()=>{
  if(!doc?.far_away||loading)return;
  const before=snapshot(),variation=Number($('duneView').value);
- doc.far_away=variation?{preset:'elatia_360',variation}:{preset:'elatia_360'};
+ doc.far_away={...doc.far_away,preset:'elatia_360'};
+ if(variation)doc.far_away.variation=variation;
+ else delete doc.far_away.variation;
  syncFar();record(before);
 };
 function changeFar(){

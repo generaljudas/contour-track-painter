@@ -11,6 +11,22 @@ import new_stage_cook as cooker
 
 
 class ImportedCookTests(unittest.TestCase):
+    def test_flying_finish_reserves_braking_space_and_invalidates_old_timing(self):
+        route = self.track()
+        route.road['station'] = [0., 4064.]
+        road, _ = cooker.world_road(route)
+        self.assertEqual(road['authored_runout_m'], 350.)
+        self.assertNotIn('authored_runout_m', route.road)
+        self.assertEqual(cooker.standard_runout({'station':[0., 3200.]}, None), 160.)
+        self.assertIsNone(cooker.standard_runout({'station':[0., 3000.]}, None))
+        self.assertIsNone(cooker.standard_runout(road, None))
+        self.assertIsNone(cooker.standard_runout(route.road, {'practice':True}))
+        self.assertIsNone(cooker.standard_runout(dict(route.road, event_timing_start_m=310), None))
+        report = dict(sector_stations_m=[40, 1264, 2488, 3714], surveyed_finish_runout_m=350.)
+        self.assertTrue(cooker.finish_matches(report, 4064., 350.))
+        self.assertFalse(cooker.finish_matches(dict(report, surveyed_finish_runout_m=120.), 4064., 350.))
+        self.assertFalse(cooker.finish_matches(dict(report, sector_stations_m=[40, 1341, 2642, 3944]), 4064., 350.))
+
     def test_structures_use_static_components_and_vegetation_stays_grouped(self):
         house = '/Game/Props/GreeceBuildings/Shed/SM_Shed'
         grass = '/Game/Foliage/GroundCover/Grass/SM_Grass'

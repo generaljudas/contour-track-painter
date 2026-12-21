@@ -190,10 +190,9 @@ def build_deletion_revision(prior_directory, current, directory, new_stem, progr
         raise ValueError('The frozen source plan does not match its audit.')
     if prior_plan.get('plan_id') != fingerprint({k:v for k,v in prior_plan.items() if k != 'plan_id'})[:16]:
         raise ValueError('The frozen source installation plan changed.')
-    # An identical dressed draft may already contain a retained layout. Replanning
-    # just because Build was clicked twice could move those same spectators.
+    # Repeat builds may reuse a verified draft even without spectator dressing.
     plan = deletion_plan(previous, current, audit.get('records', []),
-                         allow_empty=bool(audit.get('stage_dressing')))
+                         allow_empty=bool(audit.get('stage_dressing')) or not audit.get('experimental_notice'))
     roles = audit.get('container_roles', {})
     paints = [stem for stem, role in roles.items() if role == 'paint']
     worlds = [stem for stem, role in roles.items() if role == 'world']
@@ -287,6 +286,7 @@ def build_deletion_revision(prior_directory, current, directory, new_stem, progr
     result['menu_row_audit'] = []
     result.pop('menu', None)
     result.pop('incremental_edit', None)
+    result.pop('incremental_visual', None)
     result.pop('build_timings', None)
     result['placement_workers'] = 1
     result['incremental_parent_source'] = str(prior)
@@ -341,6 +341,95 @@ def _requires_ground_contact_cook(audit, current, edits):
     return _retains_outdated_contact_meshes(audit, current, edits)
 
 
+def _repack(prior, audit, prior_plan, current, directory, stem, progress,
+            old, old_stem, world, entries, patches, new_chunks):
+    from scene import fingerprint
+    from stagegen.build import container_header as headers
+    from stagegen.build.cityhash import name_hash
+    from stagegen.build.iostore_write import ChunkIn, container_header_chunk_id, write_container
+    from stagegen.extract.iostore import Container
+
+    old_hashes = audit['container_chunks'][old_stem]
+    if not patches.keys() <= old_hashes.keys():
+        raise ValueError('A revision attempted to replace a missing package.')
+    cid = name_hash(stem)
+    hashes = dict(old_hashes)
+    hashes.update({path: hashlib.sha256(data).hexdigest() for path, data in patches.items()})
+    hashes.update({path: hashlib.sha256(chunk.data).hexdigest() for path, chunk in new_chunks.items()})
+
+    def chunks():
+        for path, index in sorted(old.files.items(), key=lambda item: item[1]):
+            if path in patches:
+                data = patches[path]
+            else:
+                data = old.read_entry(index)
+                if hashlib.sha256(data).hexdigest() != old_hashes[path]:
+                    raise ValueError('A source package changed during the incremental build: '+path)
+            yield ChunkIn(old.chunk_ids[index], data, path)
+        yield from new_chunks.values()
+        yield ChunkIn(container_header_chunk_id(cid), headers.build(headers.ContainerHeader(cid, entries)))
+
+    progress(f'Reusing {len(old_hashes)-len(patches):,} unchanged packages. Writing the replacement archive.')
+    write_container(str(directory/stem), cid, chunks(), (prior/(old_stem+'.pak')).read_bytes())
+    check = Container(str(directory/(stem+'.utoc')))
+    if set(check.files) != set(hashes) or any(hashlib.sha256(check.read(path)).hexdigest() != sha
+                                             for path, sha in hashes.items()):
+        raise ValueError('Incremental painting archive readback failed.')
+    if headers.parse(check.read_entry(check.chunk_index[container_header_chunk_id(cid)])).entries != entries:
+        raise ValueError('Incremental painting dependencies changed during packaging.')
+    for ext in ('.pak', '.utoc', '.ucas'):
+        shutil.copyfile(prior/(world+ext), directory/(world+ext))
+    files = [name+ext for name in (world, stem) for ext in ('.pak', '.utoc', '.ucas')]
+    file_hashes = {}
+    for name in files:
+        with (directory/name).open('rb') as handle:
+            file_hashes[name] = hashlib.file_digest(handle, 'sha256').hexdigest()
+    return dict(audit, project_sha256=fingerprint(current),
+                  container_roles={world:'world', stem:'paint'},
+                  container_chunks={world:audit['container_chunks'][world], stem:hashes},
+                  chunks={**audit['container_chunks'][world], **hashes}, files=files, file_hashes=file_hashes,
+                  bytes=sum((directory/name).stat().st_size for name in files),
+                  painting_bytes=sum((directory/name).stat().st_size for name in files if Path(name).stem == stem),
+                  providers=[], menu_tables_changed=0, menu_row_audit=[], ground_cache_reused=True,
+                  incremental_parent_source=str(prior), incremental_parent_plan_id=prior_plan['plan_id'],
+                  incremental_parent_revision=prior_plan['painting_revision'])
+
+
+def build_visual_revision(prior, audit, prior_plan, current, directory, stem, roles, progress):
+    from project import track
+    from new_stage_install import _audit, _incremental_ground_unchanged
+    from scene import fingerprint
+    from stagegen.build import container_header as headers
+    from stagegen.build.iostore_write import container_header_chunk_id
+    from stagegen.extract.iostore import Container
+    from stagegen.extract.zen import Package
+    import visual_revision
+
+    started = time.perf_counter()
+    if directory.resolve() == prior or any(directory.iterdir()):
+        raise ValueError('Choose an empty, separate output folder.')
+    _audit(prior, audit)
+    old_stem, = (k for k, v in audit['container_roles'].items() if v == 'paint')
+    world, = (k for k, v in audit['container_roles'].items() if v == 'world')
+    old = Container(str(prior/(old_stem+'.utoc')))
+    entries = headers.parse(old.read_entry(old.chunk_index[container_header_chunk_id(old.container_id)])).entries
+    patches, report = visual_revision.patch(old, audit, current, roles, track(current['stage']), progress)
+    for path, data in patches.items():
+        original, replacement = Package(old.read(path)), Package(data)
+        if (original.name != replacement.name
+                or original.imported_package_names() != replacement.imported_package_names()):
+            raise ValueError('Visual edits must preserve native package identity and dependencies.')
+    result = _repack(prior, audit, prior_plan, current, directory, stem, progress,
+                     old, old_stem, world, entries, patches, {})
+    for key in ('menu', 'incremental_deletion', 'incremental_edit', 'build_timings'):
+        result.pop(key, None)
+    result.update(incremental_visual=roles, horizon=report, photo_sha256=fingerprint(current.get('loading_photo')),
+                  placement_workers=0, seconds=round(time.perf_counter()-started, 2),
+                  verification='Visual packages and unchanged scenery verified by archive readback.')
+    _incremental_ground_unchanged(audit, result, snapshot=current, visual=roles)
+    return result
+
+
 def build_edit_revision(prior, audit, prior_plan, current, directory, stem, changes, progress):
     """Stream a complete replacement archive while reusing untouched packages."""
     from project import game, scene_export, track
@@ -349,10 +438,8 @@ def build_edit_revision(prior, audit, prior_plan, current, directory, stem, chan
     from new_stage_cook import _shader_maps, encode_cells, stream_cells
     from new_stage_install import _audit, _incremental_ground_unchanged
     from native_foliage import SOURCE
-    from scene import fingerprint
     from stagegen.build import container_header as headers
-    from stagegen.build.cityhash import name_hash
-    from stagegen.build.iostore_write import ChunkIn, container_header_chunk_id, write_container
+    from stagegen.build.iostore_write import ChunkIn, container_header_chunk_id
     from stagegen.extract.iostore import Container
     from stagegen.extract.zen import Package
 
@@ -365,7 +452,6 @@ def build_edit_revision(prior, audit, prior_plan, current, directory, stem, chan
     _audit(prior, audit)
     old = Container(str(prior/(old_stem+'.utoc')))
     entries = headers.parse(old.read_entry(old.chunk_index[container_header_chunk_id(old.container_id)])).entries
-    old_hashes = audit['container_chunks'][old_stem]
     route = track(current['stage'])
     scene = scene_export({**current, 'added': edits})
     contact = apply_ground_contact(scene, route, progress)
@@ -409,57 +495,19 @@ def build_edit_revision(prior, audit, prior_plan, current, directory, stem, chan
         if any(headers.package_id(name) not in available for name in Package(data).imported_package_names()
                if not name.startswith('/Script/')):
             raise ValueError('An edited scenery package has unresolved dependencies.')
-    cid = name_hash(stem)
-    hashes = dict(old_hashes)
-    hashes.update({path: hashlib.sha256(data).hexdigest() for path, data in patches.items()})
-    hashes.update({path: hashlib.sha256(chunk.data).hexdigest() for path, chunk in new_chunks.items()})
-
-    def chunks():
-        for path, index in sorted(old.files.items(), key=lambda item: item[1]):
-            if path in patches:
-                data = patches[path]
-            else:
-                data = old.read_entry(index)
-                if hashlib.sha256(data).hexdigest() != old_hashes[path]:
-                    raise ValueError('A source package changed during the incremental build: '+path)
-            yield ChunkIn(old.chunk_ids[index], data, path)
-        yield from new_chunks.values()
-        yield ChunkIn(container_header_chunk_id(cid), headers.build(headers.ContainerHeader(cid, entries)))
-
-    progress(f'Reusing {len(prior_records)-len(retired):,} unchanged scenery groups.')
-    write_container(str(directory/stem), cid, chunks(), (prior/(old_stem+'.pak')).read_bytes())
-    check = Container(str(directory/(stem+'.utoc')))
-    if set(check.files) != set(hashes) or any(hashlib.sha256(check.read(path)).hexdigest() != sha
-                                             for path, sha in hashes.items()):
-        raise ValueError('Incremental painting archive readback failed.')
-    if headers.parse(check.read_entry(check.chunk_index[container_header_chunk_id(cid)])).entries != entries:
-        raise ValueError('Incremental painting dependencies changed during packaging.')
-    for ext in ('.pak', '.utoc', '.ucas'):
-        shutil.copyfile(prior/(world+ext), directory/(world+ext))
-    files = [name+ext for name in (world, stem) for ext in ('.pak', '.utoc', '.ucas')]
-    file_hashes = {}
-    for name in files:
-        with (directory/name).open('rb') as handle:
-            file_hashes[name] = hashlib.file_digest(handle, 'sha256').hexdigest()
-    result = dict(audit, project_sha256=fingerprint(current), changes=len(current['added']),
+    result = _repack(prior, audit, prior_plan, current, directory, stem, progress,
+                     old, old_stem, world, entries, patches, new_chunks)
+    result.update(changes=len(current['added']),
                   painted_instances=len(current['added']), saved_painted_instances=len(current['added']),
                   native_instances=len(current['added']), native_cells=len(records), records=records,
                   native_meshes=sorted({r['mesh'] for r in records if r['placement_ids']}),
-                  container_roles={world:'world', stem:'paint'},
-                  container_chunks={world:audit['container_chunks'][world], stem:hashes},
-                  chunks={**audit['container_chunks'][world], **hashes}, files=files, file_hashes=file_hashes,
-                  bytes=sum((directory/name).stat().st_size for name in files),
-                  painting_bytes=sum((directory/name).stat().st_size for name in files if Path(name).stem == stem),
-                  providers=[], menu_tables_changed=0, menu_row_audit=[], ground_cache_reused=True,
-                  incremental_parent_source=str(prior), incremental_parent_plan_id=prior_plan['plan_id'],
-                  incremental_parent_revision=prior_plan['painting_revision'],
                   incremental_edit={'encoded_placements':len(edits), 'new_cells':len(new_records),
                                     'patched_cells':len(retired), 'reused_cells':len(prior_records)-len(retired)},
                   ground_contact=contact, placement_workers=1, seconds=round(time.perf_counter()-started, 2),
                   verification='Existing road and ground, native cells, streaming and replacement archive verified.')
     if not _retains_outdated_contact_meshes(audit, current, edits):
         result['ground_contact_version'] = contact['version']
-    for key in ('menu', 'incremental_deletion', 'build_timings'):
+    for key in ('menu', 'incremental_deletion', 'incremental_visual', 'build_timings'):
         result.pop(key, None)
     _incremental_ground_unchanged(audit, result, changes=changes)
     return result
@@ -492,14 +540,33 @@ def select_parent(current, progress, *, preview=False):
     if audit.get('native_crowds') or audit.get('crowd_manifest_sha256'):
         raise ValueError('This showcase has a separate crowd recipe. Use its original builder or start a new route.')
     from scene import fingerprint
-    from new_stage_cook import writers
+    from new_stage_cook import writers, standard_runout, finish_matches
+    from showcases import identify
+    import visual_revision
+    visual = visual_revision.plan(previous, current, audit)
+
+    def fallback():
+        # A custom outer band cannot be recreated from the editable survey.
+        if not preview and (audit.get('horizon') or {}).get('dune_band_cells'):
+            raise ValueError('Use the original stage builder to preserve the outer foliage band for these edits.')
+        return None
+
+    route = track(current['stage'])
     if not audit.get('experimental_notice'):
-        if (audit.get('writers') != writers()
-                or audit.get('photo_sha256') != fingerprint(current.get('loading_photo'))):
-            return None
+        # Older paint writers are compatible only if their timing already
+        # matches the new policy. Pending old jobs still need a new plan.
+        expected = writers()
+        legacy = {k:v for k,v in expected.items() if k != 'finish'}
+        if (audit.get('writers') not in (expected, legacy)
+                or audit.get('photo_sha256') != fingerprint(previous.get('loading_photo'))):
+            return fallback()
+        runout = standard_runout(route.road, identify(route))
+        if not finish_matches(audit.get('native_world') or {}, route.road['station'][-1], runout):
+            progress('Rebuilding the timed finish to provide more braking space before the marshal.')
+            return fallback()
         approach = (audit.get('native_world') or {}).get('start_approach') or {}
         if approach.get('drive_to_line_m') != 35.:
-            return None
+            return fallback()
     dressing = audit.get('stage_dressing')
     if current.get('stage_dressing') is not None or dressing:
         from stage_dressing import VERSION
@@ -507,48 +574,50 @@ def select_parent(current, progress, *, preview=False):
             raise ValueError('Use a new full LiDAR project to dress this custom showcase.')
         if (not dressing or dressing.get('version') != VERSION
                 or dressing.get('settings') != current.get('stage_dressing')):
-            return None
-    # Both incremental paths retain the entire Forward cell. A pre-camera
-    # painting must replace that cell once, even for a one-object deletion.
+            return fallback()
+    # Every incremental path retains the installed replay camera exports.
     if (audit.get('replay_cameras') or {}).get('version') != replay_version and not audit.get('experimental_notice'):
-        return None
+        return fallback()
     # The saved preset ID can stay identical across the ground upgrade. Inspect
-    # the installed materials before either incremental path can reuse them.
+    # the installed materials before reusing the visual ground.
     if (uses_dunes(current.get('far_away')) and not audit.get('experimental_notice')
-            and not _has_continuous_dunes(audit)):
+            and not _has_continuous_dunes(audit)
+            and not (visual and visual_revision.sand_parent(audit))):
         progress('Updating the gravel, verge and dunes together for this stage.')
-        return None
+        return fallback()
     if not audit.get('fence_orientation') and any(p['asset'] in X_AXIS_FENCES for p in previous['added']):
-        return None
+        return fallback()
     if any(record.get('placement_ids') and uses_static_mesh(record['mesh'])
            and record.get('component') != STATIC_COMPONENT for record in audit.get('records', [])):
-        return None  # Rebuild buildings previously cooked through the foliage component.
+        return fallback()  # Rebuild buildings previously cooked through the foliage component.
     changes = None
     try:
-        deletion_plan(previous, current, audit.get('records', []), allow_empty=bool(dressing))
+        if visual is None:
+            deletion_plan(previous, current, audit.get('records', []),
+                          allow_empty=bool(dressing) or not audit.get('experimental_notice'))
     except ValueError as exc:
         if dressing and 'cells' not in dressing:
-            return None
+            return fallback()
         supported_research = ((audit.get('ground_style') or {}).get('style') == 'experimental-greece-gravel'
                               and (audit.get('horizon') or {}).get('experimental_mapping') == '96 m repeating planar Greek gravel'
                               and (current.get('far_away') or {}).get('preset') == 'elatia_360')
         if audit.get('experimental_notice') and not supported_research:
             raise ValueError('This experimental stage requires its original build helper for changes beyond deletion-only edits. Your draft is safe.') from exc
         if audit.get('test_window') or audit.get('terrain_faces'):
-            return None
+            return fallback()
         if ((audit.get('ground_style') or {}).get('style') not in ('wales-fresh-v2', 'greece-gravel-v1', CONTINUOUS_STYLE)
                 and not supported_research):
-            return None
+            return fallback()
         try:
             changes = edit_plan(previous, current, audit.get('records', []))
         except (ValueError, KeyError):
-            return None
+            return fallback()
     if _requires_ground_contact_cook(audit, current, changes[1] if changes is not None else ()):
-        return None
+        return fallback()
     if audit.get('course_markings') and previous['added'] != current['added']:
         from course_markings import plan as plan_markings
         if plan_markings(track(current['stage']), audit['timing_gates_m'], current['added']) != audit['course_markings']:
-            return None
+            return fallback()
     mods = validate_root(game().paks / '~mods')
     if Path(row['destination']).resolve() != mods.resolve() or row.get('build') != game().build:
         raise ValueError('The installed stage belongs to a different game or destination.')
@@ -568,7 +637,7 @@ def select_parent(current, progress, *, preview=False):
     plan = read(prior / 'install-plan.json')
     if receipt.get('state') != 'installed' or receipt.get('stage') != current['stage'] or receipt.get('plan_id') != plan.get('plan_id'):
         raise ValueError('The frozen source is not the current verified installation.')
-    if changes is not None or preview:
+    if changes is not None or visual or preview:
         with (prior/'audit.json').open('rb') as handle:
             audit_hash = hashlib.file_digest(handle, 'sha256').hexdigest()
         if (audit_hash != plan.get('audit_sha256')
@@ -579,14 +648,14 @@ def select_parent(current, progress, *, preview=False):
     layout = None
     if dressing and (changes is not None or preview):
         if 'cells' not in dressing:
-            return None
+            return fallback()
         from dressing_layout import installed_layout
         progress('Checking the edits against installed spectators, tape and replay views.')
         layout = installed_layout(prior, audit, changes[1] if changes else [])
         if layout is None:
             progress('The edits need a fresh dressing and camera plan. Rebuilding scenery.')
-            return None
-    return dict(prior=prior, audit=audit, plan=plan, changes=changes, layout=layout)
+            return fallback()
+    return dict(prior=prior, audit=audit, plan=plan, changes=changes, layout=layout, visual=visual)
 
 
 def try_build(current, directory, progress=lambda _: None):
@@ -596,6 +665,9 @@ def try_build(current, directory, progress=lambda _: None):
     if parent is None:
         return None
     prior, changes = parent['prior'], parent['changes']
+    if parent['visual']:
+        return build_visual_revision(prior, parent['audit'], parent['plan'], current, directory,
+                                     next_stem(current['stage']), parent['visual'], progress)
     if changes is not None:
         if parent['layout'] is not None:
             progress('Reusing the installed dressing, cameras and road.')

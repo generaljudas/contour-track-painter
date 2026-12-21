@@ -24,6 +24,8 @@ from scene import fingerprint
 
 
 WRITER_VERSION = 5
+# Leave 343 m to the end-sequence trigger when the survey permits.
+FINISH_RUNOUT_M = 350.
 
 
 def writers():
@@ -32,7 +34,7 @@ def writers():
     from replay_cameras import VERSION as replay
     from stage_dressing import VERSION as dressing
     from continuous_ground import STYLE
-    return dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=2)
+    return dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=2, finish=1)
 
 
 
@@ -121,11 +123,33 @@ def _safe_directory(directory, fs):
     return directory
 
 
+def standard_runout(road, row):
+    """Reserve braking space on measured long routes without inventing terrain."""
+    if row or any(k in road for k in ('authored_runout_m', 'event_timing_start_m',
+                                      'event_timing_runout_m', 'showcase_runout_m')):
+        return None
+    # Never shorten a standard long route below 3 km timed. Short routes
+    # and authored approaches retain their existing native timing.
+    available = float(road['station'][-1]) - 40. - 3000.
+    return min(FINISH_RUNOUT_M, available) if available > 120. else None
+
+
+def finish_matches(report, length, runout):
+    if runout is None:
+        return True
+    gates = report.get('sector_stations_m') or []
+    return (len(gates) == 4 and math.isclose(gates[-1], length-runout, abs_tol=1.e-5, rel_tol=0)
+            and math.isclose(report.get('surveyed_finish_runout_m', -1.), runout, abs_tol=1.e-5, rel_tol=0))
+
+
 def world_road(track):
     """Use the same timing and approach for a preview and the immutable world."""
     from showcases import identify
     row = identify(track)
     overrides = {}
+    runout = standard_runout(track.road, row)
+    if runout is not None:
+        overrides['authored_runout_m'] = runout
     if row and 'timing' in row.get('previous', {}):
         from showcases import previous_copy
         if previous_copy(row, track):
@@ -141,6 +165,10 @@ def _base_world(track, fs, progress, *, pace_note_edits=None):
     road, row = world_road(track)
     inputs = dict(writer=WRITER_VERSION, road=track.road, ridge=road['contour_ridge'], game_build=fs.build,
                   level=track.level, palette=PALETTE, restored_sequences=True, stock_scenery_eligible=False)
+    runout = standard_runout(track.road, row)
+    if runout is not None:
+        inputs['finish_runout_m'] = runout
+        progress(f'Reserving {runout-7:.0f} m between the flying finish and stop control.')
     if 'showcase_runout_m' in road:
         inputs['showcase_runout_m'] = road['showcase_runout_m']
     if not road['contour_long_start']:
@@ -157,6 +185,8 @@ def _base_world(track, fs, progress, *, pace_note_edits=None):
         saved = json.loads(manifest.read_text(encoding='utf-8'))
         if saved.get('cache_key') != key:
             raise ValueError('The cached ground belongs to a different survey or writer.')
+        if not finish_matches(saved.get('native_world', {}), road['station'][-1], runout):
+            raise ValueError('Cached finish timing does not match the braking distance.')
         if not saved.get('file_hashes'):
             raise ValueError('The cached ground is incomplete. Rebuild its local cache.')
         for name, sha in saved['file_hashes'].items():
@@ -178,6 +208,8 @@ def _base_world(track, fs, progress, *, pace_note_edits=None):
             report = build_world(fs, track.level, road, [], folder,
                                  archive_name=archive, restore_sequence_cells=True,
                                  stock_layer_eligibility=False, **note_options)
+            if not finish_matches(report, road['station'][-1], runout):
+                raise ValueError('The native flying finish does not leave the planned braking distance.')
             if row and not np.allclose(report['sector_stations_m'], row['timing'], rtol=0, atol=1e-6):
                 raise ValueError('Showcase timing failed verification.')
             from stagegen.extract.iostore import Container
@@ -426,6 +458,10 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     phase = time.perf_counter()
     progress('Updating painting visibility and the selected road texture width.')
     main = stream_cells(prior, records + streams, track)
+    lighting = (doc.get('far_away') or {}).get('lighting', 'default')
+    if lighting != 'default':
+        from visual_revision import sunlight
+        main = sunlight(main, fs.build, False)
     if dressing:
         _verify_dressing(main, dressing['cells'])
     after = Package(main)
@@ -465,6 +501,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from replay_native import apply as apply_replay
         forward, replay = apply_replay(forward, track, placed,
                                        fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
+    if lighting != 'default':
+        horizon_report['precomputed_sun_shadows'] = False
     if visibility:
         replay['sightlines'] = visibility
     pid = headers.package_id(Package(forward).name)

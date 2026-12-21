@@ -113,6 +113,51 @@ class InstallTests(unittest.TestCase):
         (source/'project.trackpaint.json').write_text(json.dumps({'stage':self.key,'added':[]}))
         return source,world,painting,menu
 
+    def test_visual_plan_rechecks_draft_preserves_cells_and_restores(self):
+        self.game.build = '26756580'
+        level = 'ContourLidar'+self.key[6:]
+        main = 'acr/Content/Levels/'+level+'.umap'
+        base = dict(stage=self.key, added=[], far_away={'preset':'elatia_360'})
+        current = dict(base, far_away=dict(base['far_away'], lighting='dynamic'))
+        def fixture(version, draft, menu=None):
+            folder, world, painting, tables = self.build(version, str(version).encode(), menu)
+            audit = install.read(folder/'audit.json')
+            payload = {main:str(version).encode(), 'trees':b'unchanged'}
+            self.container_data[painting] = payload
+            audit['container_chunks'][painting] = {p:sha(v) for p,v in payload.items()}
+            audit.update(title='Test stage', project_sha256=install.fingerprint(draft), photo_sha256=install.fingerprint(None),
+                         records=[], horizon=dict(preset='elatia_360', variation=0))
+            (folder/'project.trackpaint.json').write_text(json.dumps(draft))
+            return folder, audit, painting, tables
+
+        first, old, paint, menu = fixture(82, base)
+        (first/'audit.json').write_text(json.dumps(old))
+        parent = install.prepare(first)
+        self.assertNotIn('stage_management_error', install.apply(first/'install-plan.json', parent['plan_id']))
+        second, after, revision, _ = fixture(83, current, menu)
+        after.update(incremental_visual=['sun'], incremental_parent_source=str(first.resolve()),
+                     incremental_parent_plan_id=parent['plan_id'], incremental_parent_revision=parent['painting_revision'])
+        after['horizon']['precomputed_sun_shadows'] = False
+        (second/'audit.json').write_text(json.dumps(after))
+        with self.assertRaisesRegex(ValueError, 'unrelated'):
+            bad = dict(after, records=[{'copy_id':'new'}])
+            install._incremental_ground_unchanged(old, bad, snapshot=current, visual=['sun'])
+        with self.assertRaisesRegex(ValueError, 'unrelated'):
+            bad = dict(after, container_chunks={**after['container_chunks'], revision:{
+                **after['container_chunks'][revision], 'trees':'moved'}})
+            install._incremental_ground_unchanged(old, bad, snapshot=current, visual=['sun'])
+        plan = install.prepare(second)
+        self.assertEqual(set(plan['actions']['install']), {revision+x for x in install.EXTENSIONS})
+        self.assertEqual(set(plan['actions']['remove']), {paint+x for x in install.EXTENSIONS})
+        (first/'project.trackpaint.json').write_text(json.dumps(current))
+        with self.assertRaisesRegex(ValueError, 'snapshot'):
+            install.apply(second/'install-plan.json', plan['plan_id'])
+        (first/'project.trackpaint.json').write_text(json.dumps(base))
+        install.apply(second/'install-plan.json', plan['plan_id'])
+        install.restore(second/'install-plan.json', plan['plan_id'])
+        self.assertTrue((self.mods/(paint+'.ucas')).is_file())
+        self.assertFalse((self.mods/(revision+'.ucas')).exists())
+
     def test_repeat_reuses_world_skips_unchanged_menu_and_rolls_back(self):
         first,world,painting,menu = self.build(82)
         plan = install.prepare(first)

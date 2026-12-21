@@ -175,7 +175,7 @@ def _incremental_parent(audit, owner, mods, metadata, workspace=None, *, snapsho
     """
     keys = ('incremental_parent_source', 'incremental_parent_plan_id',
             'incremental_parent_revision')
-    if not any(k in audit for k in keys):
+    if not any(k in audit for k in keys) and 'incremental_visual' not in audit:
         return
     if any(not isinstance(audit.get(k), str) or not audit[k] for k in keys):
         raise ValueError('The incremental parent is incomplete. Build again.')
@@ -202,6 +202,18 @@ def _incremental_parent(audit, owner, mods, metadata, workspace=None, *, snapsho
         raise ValueError('The incremental parent audit changed. Build again.')
     before = read(parent_audit_file)
     changes = None
+    visual = None
+    if 'incremental_visual' in audit:
+        from visual_revision import plan as visual_plan
+        previous = read(parent/'project.trackpaint.json')
+        if (snapshot is None or fingerprint(snapshot) != audit['project_sha256']
+                or fingerprint(previous) != audit['incremental_parent_revision']
+                or before['project_sha256'] != audit['incremental_parent_revision']
+                or 'incremental_edit' in audit or 'incremental_deletion' in audit):
+            raise ValueError('The visual revision has an invalid parent or snapshot.')
+        visual = visual_plan(previous, snapshot, before)
+        if not visual or visual != audit['incremental_visual']:
+            raise ValueError('The selected visual edits changed. Build again.')
     if audit.get('incremental_edit'):
         from incremental_paint import edit_plan
         previous = read(parent/'project.trackpaint.json')
@@ -209,7 +221,7 @@ def _incremental_parent(audit, owner, mods, metadata, workspace=None, *, snapsho
                 or fingerprint(previous) != audit['incremental_parent_revision']):
             raise ValueError('An incremental painting snapshot changed.')
         changes = edit_plan(previous, snapshot, before['records'])
-    _incremental_ground_unchanged(before, audit, changes=changes, snapshot=snapshot)
+    _incremental_ground_unchanged(before, audit, changes=changes, snapshot=snapshot, visual=visual)
     prior = plan.get('actions', {}).get('install', {}) | plan.get('retain', {})
     expected = {name:record for name,record in prior.items()
                 if management.private_file(audit['stage'], name)}
@@ -222,11 +234,13 @@ def _incremental_parent(audit, owner, mods, metadata, workspace=None, *, snapsho
         require_file(mods/name, record)
 
 
-def _incremental_ground_unchanged(before, after, *, changes=None, snapshot=None):
+def _incremental_ground_unchanged(before, after, *, changes=None, snapshot=None, visual=None):
     """Compare reusable world and scenery against the frozen parent."""
     fields = ('stage', 'level', 'revision', 'ground_style', 'horizon',
               'road_appearance', 'terrain_faces', 'test_window', 'stage_dressing',
               'timing_gates_m', 'sector_stations_m', 'native_world', 'course_markings', 'course_cells')
+    if visual:
+        fields = tuple(k for k in fields if k != 'horizon')
     if any(before.get(k) != after.get(k) for k in fields):
         raise ValueError('An incremental build changed road or ground settings.')
     def role(audit, name):
@@ -239,6 +253,11 @@ def _incremental_ground_unchanged(before, after, *, changes=None, snapshot=None)
     if (old_world != new_world or before['container_chunks'][old_world] != after['container_chunks'][new_world]
             or any(before['file_hashes'].get(old_world + x) != after['file_hashes'].get(new_world + x) for x in EXTENSIONS)):
         raise ValueError('An incremental build changed the road or world archive.')
+    if visual:
+        from visual_revision import verify
+        verify(before, after, snapshot, visual, before['container_chunks'][old_paint],
+               after['container_chunks'][new_paint])
+        return
     old_records = {r['copy_id']:r for r in before.get('records', [])}
     new_records = {r['copy_id']:r for r in after.get('records', [])}
     if (len(old_records) != len(before.get('records', []))
@@ -284,10 +303,10 @@ def _incremental_ground_unchanged(before, after, *, changes=None, snapshot=None)
         changed.add(main)
     old_chunks, new_chunks = before['container_chunks'][old_paint], after['container_chunks'][new_paint]
     if not changed:
-        # An explicit repeat of a dressed draft can change the archive name
+        # An explicit repeat of a saved draft can change the archive name
         # without touching any packages. Bind that exception to both revisions.
         revision = after.get('incremental_parent_revision')
-        if (changes is not None or not before.get('stage_dressing') or snapshot is None
+        if (changes is not None or snapshot is None
                 or revision != before.get('project_sha256') or revision != after.get('project_sha256')
                 or revision != fingerprint(snapshot) or before.get('records') != after.get('records')
                 or (after.get('incremental_deletion') or {}).get('removed_ids') != 0):
@@ -313,7 +332,8 @@ def prepare(folder):
     if Path(owner['destination']) != mods:
         raise ValueError('Installed ownership directory differs.')
     # Reject a stale clone before copying a potentially large rollback archive.
-    if any(k in audit for k in ('incremental_parent_source', 'incremental_parent_plan_id', 'incremental_parent_revision')):
+    if any(k in audit for k in ('incremental_parent_source', 'incremental_parent_plan_id',
+                                'incremental_parent_revision', 'incremental_visual')):
         with management.management_lock():
             _incremental_parent(audit, owner, mods, _metadata({'stage':audit['stage']}), snapshot=snapshot)
     for provider in audit.get('providers', []):
@@ -471,7 +491,8 @@ def apply(file, approval):
 def _apply_locked(plan, source, g, mods, approval):
     owner = read(RECEIPT) if RECEIPT.exists() else {'destination':str(mods),'files':{},'created_directory':not mods.exists()}
     audit = read(source/'audit.json')
-    if any(k in audit for k in ('incremental_parent_source', 'incremental_parent_plan_id', 'incremental_parent_revision')):
+    if any(k in audit for k in ('incremental_parent_source', 'incremental_parent_plan_id',
+                                'incremental_parent_revision', 'incremental_visual')):
         _incremental_parent(audit, owner, mods, _metadata(plan), snapshot=read(source/'project.trackpaint.json'))
     outgoing, incoming = plan['actions']['remove'], plan['actions']['install']
     expected_owner = {n:r['sha256'] for n,r in (outgoing|plan['retain']).items()}
