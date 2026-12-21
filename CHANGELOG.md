@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.15
+
+- **Camber in 3D** selects the existing turn or pass when you stop on a bank. Adjusting **Bank width** keeps the section in place and preserves its angles, including on older saves. Use the list to pick between overlapping sections or **+ New turn** to add another one.
+
 ## 0.3.14
 
 - **Delete** and **Restore** now move older drafts even when their background settings prevent the editor from opening them. Both actions preserve the saved file exactly.
