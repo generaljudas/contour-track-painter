@@ -34,7 +34,11 @@ Sizes are decimal. Allow several minutes for local reconstruction. Build time de
 
 ## Driver experience
 
-Pánuco is the active public installer. El Habal and Castle Creek downloads are paused during compatibility testing. The recipe, packaging and maintenance instructions below also cover those stages for development and for drivers who already have a copy.
+### Temporary files during reconstruction
+
+If Stage Doctor reports `UNKNOWN-6C645F1D-REVIEW` with Windows error 145 during reconstruction, Setup stopped before changing your game. Close Setup, leave ACR closed, wait a moment and try once more. Keep your files in place. If it happens again, use **Copy report**.
+
+Setup 1.0.15 adds automatic retries for temporary folder cleanup in standard Setup and ACRLauncher Edition. Check the version in Stage Doctor. Older downloads and saved maintenance tools keep their original behavior. If you see `TEMP-CLEANUP` alongside another error, follow the first message in the report.
 
 ### Castle Creek Edition 8 in Setup 1.0.10.8
 

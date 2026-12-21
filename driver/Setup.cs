@@ -20,7 +20,7 @@ using System.Windows.Forms;
 #endif
 [assembly: AssemblyProduct("Contour Community Stages")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.14."+Pins.Version)]
+[assembly: AssemblyFileVersion("1.0.15."+Pins.Version)]
 
 internal sealed class Setup : Form {
     // Shared with the editor header and the stage cards in docs/stages.css.

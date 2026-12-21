@@ -1,5 +1,6 @@
 """Two source documents and an approved loading PNG. No game archives or patches."""
 import base64
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -7,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from recipe import BUILD, FORMAT, PHOTOS, STAGES, check_header, digest, require
@@ -119,6 +121,39 @@ def verify(result, expected):
             'The local stage differs from the reviewed build. Nothing installed.')
 
 
+def _cleanup(work):
+    # A Windows handle can delay deletion even after the child has exited.
+    # Retry only this directory, never the cook or the file moves.
+    for delay in (.1, .2, .4, .8, 1.6, None):
+        try:
+            work.cleanup()
+            return
+        except OSError as error:
+            if delay is None or getattr(error, 'winerror', None) not in (5, 32, 33, 145):
+                raise
+            time.sleep(delay)
+
+
+@contextmanager
+def build_directory(folder, prefix):
+    work = tempfile.TemporaryDirectory(prefix=prefix, dir=folder)
+    failure = None
+    try:
+        yield work.name
+    except BaseException as error:
+        failure = error
+        raise
+    finally:
+        try:
+            _cleanup(work)
+        except OSError as error:
+            if failure is None:
+                from stage_doctor import Issue
+                raise Issue('TEMP-CLEANUP') from error
+            # A failed cook or verification must remain the first diagnosis.
+            failure.add_note('TEMP-CLEANUP')
+
+
 def reconstruct(path, folder, game, row, progress, only=None):
     require(game.build == BUILD and row == inspect(path))
     if only is not None:
@@ -127,7 +162,7 @@ def reconstruct(path, folder, game, row, progress, only=None):
             return
     # In particular, keep the editor registry, cached ground and worker children
     # outside the live workspace. No game writes happen during this step.
-    with tempfile.TemporaryDirectory(prefix='assembly-', dir=folder) as tmp:
+    with build_directory(folder, 'assembly-') as tmp:
         root = Path(tmp)
         env = dict(os.environ, CONTOUR_SETUP_STOCK_ONLY='1', CONTOUR_DATA=tmp, CONTOUR_GAME_ROOT=str(game.paks.parents[2]),
                    OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')

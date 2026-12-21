@@ -82,6 +82,7 @@ HELP = {
     'VERSION': 'An installed stage uses a different recipe for the same edition. Use its original download.',
     'DEPENDENCIES': 'The stage needs game content that could not be verified. Check ACR files in Steam and retry.',
     'REBUILD': 'The local stage build stopped. Check ACR files in Steam and retry. If it repeats, send the report.',
+    'TEMP-CLEANUP': 'Windows could not clear temporary build files. Close Setup, wait a moment and try again. If it repeats, leave files in place and send the report.',
     'STAGE-ENTRY': 'Setup could not confirm the new stage listing. Keep ACR closed and check recovery.',
     'REPAIR-SET': 'The installed files differ from the expected edition. Use the download that installed this stage.',
     'SPACE': 'Free the additional space shown in Stage Doctor and reopen Setup. Temporary files and the safety reserve count too.',
@@ -300,9 +301,11 @@ class Report:
                     code = 'REGISTER'
                 elif self.step == 'installation lock':
                     code = 'BUSY'
-            failure = origin(error)
+            failure = origin(error.__cause__ if code == 'TEMP-CLEANUP' and error.__cause__ else error)
             evidence = issues.pop(code, '')
             issues = {code: evidence, **issues}
+            if 'TEMP-CLEANUP' in getattr(error, '__notes__', ()):
+                issues.setdefault('TEMP-CLEANUP', '')
         lines = ['Stage Doctor / 1', 'Step — '+(step or self.step)+' / '+self.phase+
                  (' / '+self.action if self.action != 'open' else '')]
         if failure and failure != 'Issue':
@@ -311,7 +314,7 @@ class Report:
             lines.append('Recovery marker after attempt — '+('pending' if journal else 'absent' if journal is False else 'unknown'))
         first, labels = '', []
         for index, (finding, evidence) in enumerate(issues.items()):
-            phase = self.phase if error is not None and index == 0 else 'OPEN'
+            phase = self.phase if error is not None and (index == 0 or finding == 'TEMP-CLEANUP') else 'OPEN'
             label = finding
             if finding == 'UNKNOWN':
                 # Group repeat faults by code site and operation, never by exception text or local state.

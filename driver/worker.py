@@ -803,8 +803,11 @@ def transaction(driver, report):
     report.action = command
     try:
         review = driver.prepare(command)
-    except Exception:
-        driver.cleanup()
+    except Exception as error:
+        try:
+            driver.cleanup()
+        except OSError:
+            error.add_note('TEMP-CLEANUP')
         raise
     if command != 'recover':
         driver.describe_menu(report)
