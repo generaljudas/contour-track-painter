@@ -99,6 +99,12 @@ The API and desktop editor use the same additive blend. The target keeps its pla
 
 Use `collaboration.export` with a project to create a portable authoring bundle. `collaboration.inspect` validates it and `collaboration.open` opens its shared track. To work from an existing draft, `collaboration.target` opens the selected target with a recovery checkpoint and an expected revision when replacing a saved painting. Review changes using `collaboration.preview` with the incoming bundle and target project. `collaboration.apply` takes the bundle and expected saved revision. Omit `choices`. An empty choices map from an older client is accepted. Contributors should branch from the same shared starting file, since independently opening the same starter creates distinct stage IDs. [User sharing guide](../docs/collaboration.md)
 
+## Camber on an installed road
+
+Call `camber.list`, then `camber.open` with `stage`. Returned `stations` are metres from the start. Each `rows` entry contains nineteen XYZ samples in world metres, with the lane in columns 6–12 and the centre at 9 (zero-based). The preview uses the original surface. Apply `edits` to see the saved version or `installed` for the current game version.
+
+Pass `stage`, `parent`, `revision` and the complete `edits` list to `camber.save`. A fixed-length edit has numeric `at` (centre in metres from the start), `length` (40–500 m including ramps) and `degrees` (positive lowers the right side). A mouse pass has numeric `at`, `length` and a `samples` array of added angles in degrees. Samples are equally spaced across the pass at up to 2 m intervals, with zero at both ends. Pass angles add to the fixed-length profile up to ±16°. Both forms accept a numeric `width` of 6–18 m across. Omit it for the original narrow profile. Use an empty list to restore the original. Pass the returned revision with the same stage and parent to `camber.build`. Use the existing workflow status and exact-plan installation calls. Reopen after installing to get the new parent. Camber saves are separate from painting drafts.
+
 ## Build and install a named draft
 
 1. Call `workflow.start` with `stage` and `draft_id`. This queues a build from the selected draft revision.

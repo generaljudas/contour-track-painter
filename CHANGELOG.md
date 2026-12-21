@@ -1,5 +1,12 @@
 # Changes
 
+## 0.3.12
+
+- Open **Camber in 3D** on a compatible installed Forward stage. Drag a handle to bank a section or cruise and hold the left mouse button to paint through a turn.
+- Set the bank width from 6 to 18 m across and add up to 16° in either direction. The tilt follows the surveyed surface and blends into the surrounding ground.
+- Build & Install updates tyre contact and moves roadside scenery, spectators and tape with the ground. Existing camber test drafts can be rebuilt to fit the scenery.
+- Keep the original stage build and the camber backups in your workspace so you can revise or remove the banking later.
+
 ## 0.3.11
 
 - Describe a navigation problem in **Contour Wizard**. On a Free Draw stage, the Wizard can put **Edit road** and **Back to painting** under the same cursor position. Try “Move them to the bottom right”, “undo” or “keep it”.

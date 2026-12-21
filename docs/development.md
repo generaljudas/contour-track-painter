@@ -292,6 +292,14 @@ The immutable ground cache can be reused. Older standard paintings get one full 
 
 Run `test_replay_cameras`, `test_incremental_paint` and the packaged cook. For long routes verify the new camera references past the template count and review a fresh offline automatic replay beyond the original 5.58 km. Check cut direction, framing, tracking, focus, hills, foliage and the finish runoff. Binary readback alone does not establish runtime behavior.
 
+## Installed road camber
+
+[Camber](../app/camber.py) reads the installed road through the ownership receipt, build plan and archive hashes. Keep the original three road payloads and the archive of affected scenery cells with each camber build. Changes are evaluated from that baseline so repeated adjustments never accumulate extra tilt. Each installation gets its own revision and separate camber saves. The installer checks that only the six previous private world and paint files will be replaced. Menu and Quick Drive descriptors stay in place.
+
+[Geometry checks](../app/camber_geometry.py) recover the driven lane, shoulder and full verge from the Forward mesh. Project each point onto the cross-section's local right axis and add a height offset proportional to the tangent of the eased angle. No elevation filtering is applied. Recheck the lane heights after subtracting the tilt, verify all coincident seam vertices and check native float32 tyre mesh readback. Fit affected native scenery to the change in height at its original triangle. Preserve the relative offsets of spectators, posts, contact boxes and tape particles. Unrelated packages retain their original hashes.
+
+Run the camber editor and Python tests through OfflineChecks. For local acceptance, use separate copies of the game overlays, ownership and registry under a disposable profile. Check several positive and negative edits, a split collision strip, an install and reopen, removing every edit, exact package restoration and rollback. Check verge contact, steering, bumps and timing in an offline drive before release.
+
 ## Incremental LiDAR scenery edits
 
 The full LiDAR cook fits the ten supported grass, plant debris and pebble meshes within 10 m of the physical road edge. For tall grass it samples every extracted root vertex and lowers the upright pose by the largest positive gap plus 4 mm. A steep or uneven footprint can require deeper burial. The low patches accept a rigid tilt or small lowering when it reduces the gap and passes support, clearance and burial checks. Their tilt is limited to 42 degrees and lowering is bounded by 6 cm and a quarter of the patch height. The pass works on temporary native transforms. The native encoder recomputes culling bounds. The audit records fit counts, maximum lowering and separate full-build timing.

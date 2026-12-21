@@ -230,7 +230,7 @@ export class WorkflowUI {
    const matches=drafts.filter(d=>d.revision===state.revision);
    this.lastDraft=matches.find(d=>d.id===remembered?.id&&d.revision===remembered?.revision)||(matches.length===1?matches[0]:null);
   }
-  this.job=jobs[0]||null;this.render();if(active(this.job))this.poll(this.job.id);
+  this.job=jobs[0]?.camber?null:jobs[0]||null;this.render();if(active(this.job))this.poll(this.job.id);
  }
  currentPlacementIssue(){
   const {doc,revision}=this.current(),job=this.job;

@@ -4,7 +4,7 @@ To drive El Habal, Pánuco Forward or Castle Creek without the editor, [pick a W
 
 Contour lets you make or decorate a rally stage and drive it offline in Assetto Corsa Rally. Try a finished stage first to see what Contour builds. Then open a copy to decorate or bring your own elevation map. You build the stage in Contour and drive it in Assetto Corsa Rally.
 
-Download the complete **0.3.11 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.11) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
+Download the complete **0.3.12 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.12) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
 
 ## First run and updates
 
@@ -25,7 +25,7 @@ In builds with the welcome screen, Contour opens with **No track open**. Choose 
 
 ### Update Contour
 
-Save your draft and click **Update available** to install 0.3.11. The [Wizard](#contour-wizard) now understands follow-up requests about your layout and can put **Edit road** and **Back to painting** in the same corner on Free Draw stages. Existing saved tools remain available. Practice editor experiments do not transfer into the live editor. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
+Save your draft and click **Update available** to install 0.3.12. The [Wizard](#contour-wizard) now understands follow-up requests about your layout and can put **Edit road** and **Back to painting** in the same corner on Free Draw stages. Existing saved tools remain available. Practice editor experiments do not transfer into the live editor. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
 
 Contour checks for releases in the background. When **Update available** appears next to the Contour logo and name at the top left, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
 
@@ -106,6 +106,19 @@ Use **Skyline** on an imported survey to compare the original view and seven alt
 **Road texture width → Custom width** places the center of the transition about **5.5 m beyond each road edge** on a new dune stage. Adjust it from 0 to 12 m per side. Zero or disabled starts the blend at the road edge. The survey sets the physical driving width. Terrain brush strokes still replace entire faces and can introduce sharp edges.
 
 **Updating an older dune stage** takes one rebuild. Open its saved draft and use **Build & Install**. You can keep your existing foliage and saved width. For the [Hafren Ridge showcase settings](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab), choose 5.5 m per side. The former continuous dirt test option now appears as **Desert Dunes Fill**.
+
+## Add camber to an installed road
+
+1. Choose **Camber in 3D** on the welcome screen. Select the installed Forward stage by name and timed distance. This opens the road from ACR even if a similarly named painting uses an older survey.
+2. Click the route map or type metres from the start. Press **W** to speed up and **S** to slow down or reverse. Release to cruise. Hold **Shift** for 5× speed, even while moving. Press **Space** to stop. Shift-click **±10 m** to jump 100 m. Scroll to zoom. The preview shows road geometry without scenery. The dashed white cross-section shows the original surface.
+3. While cruising, hold the left mouse button anywhere on the road preview. Drag right or left to vary the added angle as you travel. Release at the end of the turn. Contour blends the ends and records the whole pass as one edit. **Esc** cancels the current pass. **Undo** removes a completed pass.
+4. For a fixed-length adjustment, stop and drag a yellow handle or use **Added camber**. Right lowers the right edge as you look along the route. Set **Section length** and **Bank width**, then choose **Add turn**. Starting to cruise with a valid pending turn adds it to the unsaved list at that spot. Repeat for other turns. The angle eases in over the first third and out over the last third. The original bumps, crown and centre heights remain. The shoulders blend back into the existing ground.
+5. Select a turn to change it, then choose **Update turn** or **Remove**. Use **Save** or **Ctrl+S** to keep this camber draft. **Build & Install** saves pending adjustments and prepares a review. Close ACR and choose **Install this revision**. Only the selected stage's world and painting archives are replaced. Allow space for the build and a recovery copy.
+6. To return to the original road, remove all the turns and build and install again. A normal painting rebuild uses the original survey and can replace custom stage details. Keep using the camber editor for these changes.
+
+**Bank width** measures the full strip across the road. Choose 6–18 m before painting or select a saved pass and choose **Update width**. A wider setting carries the slope onto the measured shoulders and verges. Each side tapers independently where the terrain narrows. Existing test edits use **Original** until you adjust the slider. To fix floating scenery on a stage built with the earlier test editor, open the installed road and choose **Build & Install**. Keep the build folder with its road and scenery backups for later edits.
+
+This tool requires a managed full Forward installation with continuous dirt, the original build records and a supported seven-column road in this workspace. Each fixed-length edit covers 40–500 m, at least 5 m inside the timing lines. Overlapping adjustments add together up to 16° in either direction. The limit applies to the added tilt. The survey may already slope in either direction. Start small and check the result in offline Free Practice.
 
 ## Edit a Free Draw road
 

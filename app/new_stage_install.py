@@ -415,6 +415,13 @@ def prepare(folder):
         plan['length_km'] = (gates[-1] - gates[0]) / 1000
     with management.management_lock():
         plan['previous_metadata'] = _metadata(plan)
+        if 'camber' in audit:
+            from camber import Installed
+            parent = Installed(audit['stage'])
+            if (audit['camber']['parent'] != parent.token or outgoing != parent.files or len(incoming) != 6
+                    or set(audit['container_roles'].values()) != {'world', 'paint'}):
+                raise ValueError('The installed road changed or the camber update would affect other files.')
+            plan['camber_edits'] = audit['camber']['edits']
         if retired:
             plan['catalog_rebindings'] = _catalog_rebindings(
                 plan, source, retired, menu_stems[0]+'.utoc')

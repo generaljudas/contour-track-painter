@@ -69,6 +69,10 @@ METHODS={
  "draft.untrash":"Restore a deleted draft. Required stage, id.",
  "draft.delete_trashed":"Permanently delete one recovery draft. Required stage, id. Cannot be undone.",
  "draft.restore":"Open a saved draft, preserving current painting as a recovery draft. Required stage, id, expected_revision.",
+ "camber.list":"List compatible installed Forward stages.",
+ "camber.open":"Read the installed cross-sections and saved camber. Required stage.",
+ "camber.save":"Save edits in metres from the start. Required stage, parent, revision, edits.",
+ "camber.build":"Freeze a saved camber revision for workflow.install. Required stage, parent, revision.",
  "workflow.start":"Build one immutable draft and prepare its installation plan. Required stage, draft_id. Optional omit_from reuses a placement error from the same draft revision and omits unplaceable scenery from this build. Does not install.",
  "workflow.status":"Read durable build/install status and exact plan. Required id.",
  "workflow.list":"List recent draft build/install jobs. Optional stage, limit.",
@@ -319,6 +323,9 @@ def dispatch(method,p=None):
         if method=='draft.untrash':return drafts.untrash(p['stage'],p['id'])
         if method=='draft.delete_trashed':return drafts.delete_trashed(p['stage'],p['id'])
         if method=='draft.restore':return drafts.restore(p['stage'],p['id'],p['expected_revision'])
+    if method.startswith('camber.'):
+        import camber
+        return camber.dispatch(method, p)
     if method.startswith('workflow.'):
         import workflow
         if method=='workflow.start':return workflow.start(p['stage'],p['draft_id'],omit_from=p.get('omit_from'))
