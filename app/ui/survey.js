@@ -52,8 +52,8 @@ function pin(c,x,y,color,r=6) {
  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
  c.strokeStyle='white';c.lineWidth=2;c.stroke();
 }
-function graph(el,line,first,last,after=null) {
- const {c,w,h}=canvas(el),z=line.map(p=>p[3]),min=Math.min(...z),span=Math.max(.1,Math.max(...z)-min);
+function graph(el,line,first,last,after=null,measured=[]) {
+ const {c,w,h}=canvas(el),z=line.map(p=>p[3]),min=Math.min(...z,...measured),span=Math.max(.1,Math.max(...z,...measured)-min);
  const pos=(value,i)=>[10+(w-20)*line[i][2]/line.at(-1)[2],h-12-(h-24)*(value-min)/span];
  const pts=z.map(pos);
  if(after){
@@ -61,6 +61,7 @@ function graph(el,line,first,last,after=null) {
  }
  const x=pts[first][0],end=pts[last][0];
  c.fillStyle='#24583f12';c.fillRect(x,6,end-x,h-12);
+ if(measured.length)path(c,measured.map(pos),'#b9794b',2);
  path(c,pts,'#9fae9d',1.5);path(c,pts.slice(first,last+1),'#315c48',2);
  for(const i of [first,last]){
   path(c,[[pts[i][0],6],[pts[i][0],h-6]],'#315c48',2);
@@ -104,6 +105,14 @@ export class SurveyReview {
   for(const [tool,id] of Object.entries(tools))$(id).onclick=()=>this.chooseTool(tool);
   $('surveyWidth').oninput=()=>this.render();
   $('surveyRadius').oninput=()=>{$('radiusReadout').textContent=$('surveyRadius').value+' m'};
+  for(const [id,output] of [['surveyTurns','turnReadout'],['surveyHeights','groundReadout']]){
+   const slider=$(id);
+   slider.oninput=()=>{
+    const label=Number(slider.value)?slider.value+' m':'Off';
+    $(output).textContent=label;
+    slider.setAttribute('aria-valuetext',label);
+   };
+  }
   $('surveyBends').onclick=()=>this.inspectBend();
   $('surveyFit').onclick=()=>this.fitView();
   $('surveyNext').onclick=()=>this.next();
@@ -161,6 +170,7 @@ export class SurveyReview {
   $('surveyScale').value=100;$('surveyGround').checked=$('surveyReverse').checked=false;
   $('surveyCredit').value='';$('surveyFollow').checked=true;$('surveyWidth').value='4.2';
   $('surveyRadius').value=30;$('surveyRadius').oninput();
+  for(const id of ['surveyTurns','surveyHeights']){$(id).value=0;$(id).oninput()}
   $('surveyQuality').hidden=true;
   for(const id of ['traceOptions','reviewOptions','surveyStrip','surveyNext','surveyBack','surveyUndo',...Object.values(tools)])$(id).hidden=true;
   for(const id of ['surveyLength','surveyInfo','surveySource','surveyMapHint'])$(id).textContent='';
@@ -207,6 +217,7 @@ export class SurveyReview {
   if(!this.route){
    return this.run('Checking the road and measuring slopes…',async()=>{
     this.review(await this.call('fit',{route_pixels:this.curve.controls,width_m:Number($('surveyWidth').value),
+     turn_smoothing_m:Number($('surveyTurns').value),ground_smoothing_m:Number($('surveyHeights').value),
      credit:$('surveyCredit').value,follow:$('surveyFollow').checked,lidar_confirmed:$('surveyGround').checked}));
    });
   }
@@ -313,6 +324,9 @@ export class SurveyReview {
    $('surveyFrom').value=Math.round(line[a][2]);$('surveyTo').value=Math.round(line[b][2]);
    $('scaleReadout').textContent=Math.round(this.scale*100)+'%';
    $('roadReadout').textContent=(r.width*this.scale).toFixed(2)+' m driving width. Length, width and elevation scale together.';
+   $('smoothingReadout').textContent='Turn smoothing '+$('turnReadout').textContent.toLowerCase()+
+    ' · Ground smoothing '+$('groundReadout').textContent.toLowerCase()+
+    (r.measured_elevations?'. Orange shows the measured profile. Green shows the selected road.':'');
    const elevations=line.map(p=>p[3]);
    let length=line[b][2]-line[a][2];
    for(const [j,fix] of r.repairs.entries()){
@@ -343,7 +357,7 @@ export class SurveyReview {
    $('surveyLength').textContent=timed<1000?Math.round(timed)+' m timed':km(timed)+' timed';
    $('surveyInfo').textContent=length<80?'Keep at least 80 m of road.':Math.round(length)+' m total includes 40 m approach and '+Math.round(runoff)+' m runoff.';
    $('surveyNext').disabled=length<80||!$('surveyName').value.trim();
-   graph($('surveyProfile'),line.map((p,i)=>[p[0],p[1],p[2],elevations[i]]),a,b);
+   graph($('surveyProfile'),line.map((p,i)=>[p[0],p[1],p[2],elevations[i]]),a,b,null,r.measured_elevations);
   }else{
    $('surveyLength').textContent=blocked?'View only':this.points.length+' points';
    $('surveyInfo').textContent=s.view_only||this.curve.issue||(this.points.length>=10000?'10,000 point limit reached. Delete a point to add another.':

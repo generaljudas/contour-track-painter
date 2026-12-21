@@ -48,6 +48,8 @@ Use one persistent session for opening, fitting and creating the route. A new su
 3. `survey.create` needs the token, reviewed version and name. Optional `first` and `last` are inclusive source line indices. Set `reverse`, `scale` (1.0 to 1.5) and `repairs` (an array of accepted suggestion indices). Here scale changes actual geometry. Successful creation consumes the session. `survey.close` with the token discards an unused preview.
 4. For a new skyline, set `far_away` to `{"preset":"elatia_360","variation":3}`. Values 0–7 select the original and seven alternatives. Omitting variation keeps the original. Old editors require the original setting without a variation field.
 
+`survey.fit` accepts `turn_smoothing_m` (0–20) and `ground_smoothing_m` (0–8). Both default to 0, which bypasses the respective filter. Values are Gaussian standard deviations in horizontal survey metres. Turn smoothing follows the optional bench fit and precedes terrain sampling. Ground smoothing changes only heights. When enabled, `measured_elevations` lists the original centre heights at the same line indices. Refit with the original guide to compare settings. Create with the latest version. The saved source records both fields.
+
 ## Paint and save
 
 1. Call `project.get` with the stage ID and keep its top-level `revision` as `expected_revision`. It identifies the saved painting. The revision inside the project identifies its underlying route.

@@ -10,8 +10,17 @@ Desert and Greece-style gravel are the tested styles. Pavement, forests and othe
 
 1. In **New Track**, choose **Import LiDAR**. Open a ground GeoTIFF, matching neighbouring tiles together, or one LAS or LAZ point cloud file. Scroll to zoom and drag to pan across the shaded map. Empty areas have no usable height samples.
 2. Click along a road in driving order. Drag points to refine them. If you have a GPX file for the road, click **Use a GPX track** and open it. Contour takes the route line from the GPX and height from the survey.
-3. Check the box confirming the file shows LiDAR ground with elevations in metres. Adjust the 4.2 m starting width if needed. Under **Road fitting**, add credits or turn off **Follow flatter ground nearby**. Give Contour about 16 m of surveyed ground on each side of the road.
+3. Check the box confirming the file shows LiDAR ground with elevations in metres. Adjust the 4.2 m starting width if needed. Under **Road fitting and smoothing**, add credits or turn off **Follow flatter ground nearby**. Give Contour about 16 m of surveyed ground on each side of the road.
 4. Choose **Review road**. The solid line shows the fitted road and the dashed line shows the original guide. Fitting can shift the road onto nearby flatter terrain. Zoom in at junctions, banks and hairpins to check the result. Choose **Adjust guide** to make changes.
+
+### Keep bumps when rounding turns
+
+Both smoothing sliders start at **Off**. Choose **Review road** to see the result, then **Adjust guide** to try another setting. Each review starts from the same survey.
+
+- **Turn smoothing** rounds kinks in the fitted line over a distance of up to 20 m. Check tight bends against the dashed guide. Moving the line can put the wheels on different terrain.
+- **Ground smoothing** softens bumps along the road over a distance of up to 8 m. With it on, the orange profile shows the original heights along the fitted line and green shows your selected road. Start with it off. Increase it only if the source has unwanted spikes throughout the route. For one sharp dip, review the local repair instead.
+
+Distances describe the strength of the Gaussian filter in survey metres before scaling. Higher values affect longer features. To compare two surfaces, keep the guide, ground following and turn settings fixed. Open each result as a separate track. Use the original ground file because turning smoothing off cannot restore detail already removed from a survey.
 
 ### Refine a bend
 

@@ -24,7 +24,7 @@ METHODS={
  "collaboration.apply":"Add missing source placements in one operation with recovery and stale-save protection. Required bundle and expected_revision.",
  "survey.open":"Preview local paths (GeoTIFF tiles or one LAS/LAZ), or a starter id. Returns a temporary session.",
  "survey.guide":"Read one local GPX track or route into the open survey's pixel coordinates.",
- "survey.fit":"Fit route_pixels on the confirmed LiDAR ground and preview the measured road.",
+ "survey.fit":"Fit route_pixels on confirmed LiDAR ground. Optional turn_smoothing_m (0–20) and ground_smoothing_m (0–8) default to zero.",
  "survey.create":"Open the reviewed trim, scale, direction and selected dip repairs as a new full route.",
  "survey.close":"Discard the temporary survey session.",
  "source.inspect":"Inspect a required local LiDAR-derived projected-metre ground GeoTIFF and return a preview. Required path.",

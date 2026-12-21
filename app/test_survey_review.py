@@ -31,6 +31,57 @@ class SurveyTests(unittest.TestCase):
     def open(self, path=None):
         return dispatch('survey.open', dict(paths=[str(path or self.path)]))
 
+    def test_independent_smoothing_and_repeatable_review(self):
+        with Image.open(self.path) as image:
+            pixels = np.array(image)
+            tags = {k: image.tag_v2[k] for k in (33550, 33922, 34735, 42113)}
+        pixels[:, 180:183] += .12
+        Image.fromarray(pixels).save(self.path, tiffinfo=tags)
+        args = dict(token=self.open()['token'], route_pixels=[[40, 70], [160, 65], [185, 71],
+                    [210, 65], [370, 70]], follow=False, lidar_confirmed=True)
+        def fit(**options):
+            return dispatch('survey.fit', dict(args, **options))
+
+        base = fit()
+        turns = fit(turn_smoothing_m=12)
+        road = np.asarray(turns['line'])
+        self.assertFalse(np.array_equal(base['line'], road))
+        np.testing.assert_array_equal(road[[0, -1], :2], np.asarray(base['line'])[[0, -1], :2])
+        # Original planar slope plus the measured bump on the new line.
+        x, y = road[:, :2].T
+        bump = np.interp(x, [179, 180, 182, 183], [0, .12, .12, 0])
+        np.testing.assert_allclose(road[:, 3], 100+.02*x+.01*y+bump, atol=.0002)
+        self.assertNotIn('measured_elevations', turns)
+        both = fit(turn_smoothing_m=12, ground_smoothing_m=3)
+        filtered = np.asarray(both['line'])
+        np.testing.assert_array_equal(road[:, :2], filtered[:, :2])
+        np.testing.assert_allclose(road[:, 3], both['measured_elevations'], atol=.0001)
+        self.assertGreater(np.max(road[:, 3]-filtered[:, 3]), .04)
+        self.assertEqual(base['line'], fit(turn_smoothing_m=0, ground_smoothing_m=0)['line'])
+        with self.assertRaisesRegex(ValueError, 'Review'):
+            dispatch('survey.create', dict(token=args['token'], version=both['version'], name='Stale'))
+        fresh = fit(turn_smoothing_m=12, ground_smoothing_m=3)
+        self.assertEqual(both['line'], fresh['line'])
+        result = dispatch('survey.create', dict(token=args['token'], version=fresh['version'], name='Bumpy'))
+        sample = result['sample']
+        self.assertEqual(sample['source']['turn_smoothing_m'], 12)
+        self.assertEqual(sample['source']['ground_smoothing_m'], 3)
+        np.testing.assert_allclose(np.array(sample['center'])[:, 2], filtered[:, 3], atol=.0001)
+        np.testing.assert_allclose(np.array(result['road']['centre'])[:, 2],
+                                   filtered[:, 3]-filtered[0, 3], atol=.0002)
+
+    def test_ground_only_keeps_lateral_slope_and_rejects_invalid_settings(self):
+        args = dict(token=self.open()['token'], route_pixels=[[35, 70], [370, 70]],
+                    follow=False, lidar_confirmed=True)
+        for key, limit in [('turn_smoothing_m', 20), ('ground_smoothing_m', 8)]:
+            for bad in (True, -1, '1', None, np.nan, limit+1):
+                with self.assertRaisesRegex(ValueError, key):
+                    dispatch('survey.fit', dict(args, **{key: bad}))
+        raw = dispatch('survey.fit', args)
+        road = dispatch('survey.fit', dict(args, ground_smoothing_m=8))
+        np.testing.assert_array_equal(np.array(road['line'])[:, :2], np.array(raw['line'])[:, :2])
+        np.testing.assert_allclose(np.array(road['line'])[:, 3:], np.array(raw['line'])[:, 3:], atol=.001)
+
     def test_session_trim_scale_reverse_and_revision(self):
         source = self.open()
         self.assertTrue(source['preview'].startswith('data:image/png;base64,'))

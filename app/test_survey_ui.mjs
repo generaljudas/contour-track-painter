@@ -72,12 +72,21 @@ assert.ok(Math.hypot(editor.points[1][0]-69.375,editor.points[1][1]-5.3125)<.01)
 assert.deepEqual(editor.curve.controls,original);
 assert.deepEqual(editor.curve.line,before);
 // Even the default terrain-following fit must receive exactly the initial controls.
-let sent;
+let sent,fit;
 editor.run=(_,fn)=>fn();
-editor.rpc=async(method,args)=>{assert.equal(method,'survey.fit');sent=args.route_pixels};
+editor.rpc=async(method,args)=>{assert.equal(method,'survey.fit');sent=args.route_pixels;fit=args};
 editor.review=()=>{};
+const turns=controls.get('surveyTurns'),ground=controls.get('surveyHeights');
+turns.setAttribute=ground.setAttribute=()=>{};
+turns.value='12';turns.oninput();ground.value='0';ground.oninput();
 await editor.next();
 assert.deepEqual(sent,original);
+assert.deepEqual([fit.turn_smoothing_m,fit.ground_smoothing_m],[12,0]);
+assert.equal(controls.get('groundReadout').textContent,'Off');
+ground.value='3';ground.oninput();
+await editor.next();
+assert.deepEqual([fit.turn_smoothing_m,fit.ground_smoothing_m],[12,3]);
+assert.equal(controls.get('turnReadout').textContent,'12 m');
 assert.equal(insert['aria-pressed'],'true');
 map.onpointerdown(pointer(149,41));map.onpointermove(pointer(132,88));map.onpointercancel({});
 assert.deepEqual(editor.curve.line,before);

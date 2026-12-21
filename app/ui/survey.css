@@ -30,7 +30,7 @@
 .surveySide details{border-top:1px solid var(--line);padding-top:12px}
 .surveySide summary{cursor:pointer;margin-bottom:12px}
 #readGuide{margin:0 0 14px}
-#traceOptions #dragHint{margin-top:-8px}
+#traceOptions :is(#dragHint,#turnHint,#groundHint){margin-top:-8px}
 .bendKey{display:flex;flex-wrap:wrap;gap:5px 10px;font-size:12px;margin-bottom:8px}
 .bendKey span::before{content:'';display:inline-block;width:9px;height:9px;margin-right:4px;border-radius:50%;background:#55e4aa;box-shadow:inset 0 0 0 1px #203b3240}
 .bendKey span:nth-child(2)::before{background:#ffcb38}

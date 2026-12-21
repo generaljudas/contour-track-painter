@@ -32,6 +32,8 @@ The WebView loads UI through the host's private `https://contour.local/` resourc
 
 ## Survey review
 
+Guided import applies optional turn smoothing to the fitted horizontal line, then samples the survey on that line. Optional ground smoothing filters each elevation column separately along horizontal distance and tapers out across the verge. Both use Gaussian standard deviations in metres and preserve endpoints. The unfiltered centre heights travel only in the review response. The saved source records both settings and the road contains the reviewed geometry. Reopening a draft never reapplies the filters.
+
 The native host supplies selected survey and GPX paths. `survey_source.py` checks terrain coverage and projection. `survey_review.py` holds one survey and one reviewed version per worker. Opening another invalidates the previous token. The UI keeps the trim, direction, scale and accepted repairs until successful creation registers an independent track. [Survey workflow](survey-review.md)
 
 New raster imports record `sample_axes: east-north` in the source metadata. The review uses full-resolution image pixels. The saved sample keeps projected deltas and measures positive offsets to the left. At scene creation, `lidar_scene.projected_basis` maps an approach heading (east, north) to local forward and (north, −east) to driver right. The mesh builder reverses the cross-section columns and negates their offsets to match. The inverse transform locates hills on the source grid. Unmarked prepared samples retain their original basis. Opening or rebuilding an existing track uses its stored road.
