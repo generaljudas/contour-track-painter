@@ -94,3 +94,5 @@ The default Desert Dunes build, a saved `continuous_dunes` project and a project
 1. Compare a retained earlier build with the current surface on the same bare survey at 5.5 m per side. Hold the camera, time and weather fixed. Then compare 5.5 m and 12 m on the current build to isolate the width change. Check road readability, inside bends, the end caps and the view over a crest.
 2. On the 115% showcase, inspect the open right verge at 1.21, 3.36 and 5.64 km from green. Look for a bright line in side light, changes in grain, repeated patches and popping. Repeat in wet conditions. Contour uses four road UV channels while the sampled static meshes have five.
 3. Check crowd reactions, clipping, audio and replay cuts separately. Measure frame times in the busy 3.40–3.50 km section and in an open section. These checks and wider testing across routes remain open.
+
+See the [surveyed sand study](surveyed-sand-study.md) for the accepted Hairpin ripple pattern, the 54 m foliage experiment and low-sun comparisons.
