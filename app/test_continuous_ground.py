@@ -108,13 +108,14 @@ class ContinuousGroundTests(unittest.TestCase):
             if not normal:
                 self.assertGreater(np.ptp(a[..., 0]), 20)
 
-    def test_one_dune_choice_and_all_saved_ids_use_the_same_soil(self):
+    def test_survey_option_and_legacy_ids(self):
         from unittest.mock import patch
         from automation import dispatch
         from far_away import validate_config
         from horizon import apply, uses_dunes
         options = dispatch('far_away.presets', {})['surrounds']
-        self.assertEqual(options, {'elatia_360': {'label': 'Desert Dunes Fill'}})
+        self.assertEqual(options, {'elatia_360': {'label': 'Desert Dunes Fill'},
+                                   'imperial_360': {'label': 'Imperial Dunes (LiDAR)'}})
         with patch('continuous_ground.surround') as append:
             for preset in (GREECE_PRESET, 'wales_360', 'loutraki_360', 'continuous_dunes'):
                 config = {'preset': preset}
@@ -130,6 +131,68 @@ class ContinuousGroundTests(unittest.TestCase):
             self.assertEqual(apply(b'cell', 'route', None, print), (b'cell', None))
             self.assertFalse(uses_dunes({'preset': 'future_forest'}))
             append.assert_not_called()
+
+    def test_imperial_survey_is_opt_in_and_verified(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from automation import dispatch
+        from far_away import validate_config
+        from imperial_dunes import survey
+        validate_config({'preset': 'imperial_360'})
+        with TemporaryDirectory() as folder, patch('urllib.request.urlopen') as fetch:
+            path = Path(folder)/'local.tif'
+            with patch('imperial_dunes.cache', return_value=path):
+                with self.assertRaisesRegex(ValueError, 'Get the Imperial'):
+                    survey()
+                path.write_bytes(b'incomplete survey')
+                with self.assertRaisesRegex(ValueError, 'verification failed'):
+                    survey()
+                with self.assertRaisesRegex(ValueError, 'fixed source'):
+                    dispatch('far_away.prepare_imperial', {'url': 'unexpected'})
+            fetch.assert_not_called()
+
+    def test_imperial_crops_join_on_both_axes_and_at_corners(self):
+        from imperial_dunes import sample
+        ramp = np.arange(3420, dtype='f')
+        for axis in (0, 1):
+            level = np.broadcast_to(ramp, (3420, 3420))
+            for x in (-5600., -1120., 1120., 3360.):
+                xy = np.array([[x, 0], [0, x], [x, x], [x, -x]])
+                def height(delta):
+                    return sample([level if axis else level.T], xy+delta, np.ones(len(xy)))
+                np.testing.assert_allclose(height(-1.e-5), height(1.e-5), atol=.002, rtol=0)
+
+    def test_imperial_joins_every_edge_without_moving_the_rim(self):
+        from unittest.mock import patch
+        from horizon import _rim
+        from imperial_dunes import terrain
+        track, *_ = sample()
+        rim, _ = _rim(track.road)
+        level = np.broadcast_to(69., (3420, 3420))
+        with patch('imperial_dunes.survey', return_value=[level]):
+            points, faces, normals, report = terrain(
+                track, rim_normals=lambda v: np.tile([0., 0., 1.], (len(v), 1)), preview=True)
+        np.testing.assert_array_equal(points[:len(rim)], rim)
+        np.testing.assert_allclose(normals[:len(rim), 2], 1)
+        self.assertEqual(report['open_survey_edges'], 0)
+        self.assertEqual(report['triangles'], len(faces))
+        self.assertFalse(report['collision'])
+        self.assertGreaterEqual(report['minimum_extent_m'], 2500)
+
+    def test_only_a_verified_imperial_join_can_be_reused_for_scenery(self):
+        from continuous_ground import STYLE
+        from incremental_paint import _has_continuous_dunes
+        from imperial_dunes import SHA
+        horizon = dict(preset='imperial_360', near_material='soil', material='sand',
+                       blend_material='fade', source_sha256=SHA, open_survey_edges=0,
+                       precomputed_sun_shadows=False)
+        audit = dict(ground_style=dict(style=STYLE, material='soil'), horizon=horizon)
+        self.assertTrue(_has_continuous_dunes(audit))
+        for key in horizon:
+            incomplete = horizon.copy()
+            del incomplete[key]
+            self.assertFalse(_has_continuous_dunes(dict(audit, horizon=incomplete)))
 
     def test_changed_saved_setting_still_needs_a_full_build(self):
         from incremental_paint import edit_plan

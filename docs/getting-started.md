@@ -101,7 +101,9 @@ Contour builds a gravel driving surface, including on roads that are paved in re
 
 New routes start with **360° background → Desert Dunes Fill**. Save the draft and use **Build & Install**. Contour blends the gravel into the roadside soil and continues that soil onto the dunes, even without foliage. The distant landscape has no collision. **No added background** keeps the Wales ground and leaves the surround off.
 
-Use **Skyline** on an imported survey to compare the original view and seven alternatives from the same spot in **Driver view**. Save the one you want to see in the game.
+For measured sand ridges, choose **360° background → Imperial Dunes (LiDAR)** on an editable route. Click **Get or verify USGS survey (390 MB)** once per workspace. Driver view previews the shape at lower detail. Save the draft manually and build it to see the gravel, soil and sand under game lighting. The same survey wraps the full route automatically. [Survey and blending details](continuous-ground.md#imperial-dunes)
+
+For **Desert Dunes Fill**, use **Skyline** on an imported survey to compare the original view and seven alternatives from the same spot in **Driver view**. Save the one you want to see in the game.
 
 **Road texture width → Custom width** places the center of the transition about **5.5 m beyond each road edge** on a new dune stage. Adjust it from 0 to 12 m per side. Zero or disabled starts the blend at the road edge. The survey sets the physical driving width. Terrain brush strokes still replace entire faces and can introduce sharp edges.
 

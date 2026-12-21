@@ -329,6 +329,11 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     started = time.perf_counter()
     track = load_track(doc["stage"])
     window = _inputs(doc, track)
+    from horizon import apply as apply_horizon, uses_dunes, IMPERIAL_PRESET
+    imperial = (doc.get('far_away') or {}).get('preset') == IMPERIAL_PRESET
+    if imperial:
+        from imperial_dunes import survey
+        survey()
     fs = game()
     directory = _safe_directory(directory, fs)
     scene, workers = export_for_cook(doc, progress, omit_unplaceable=omit_unplaceable)
@@ -354,11 +359,10 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     from stagegen.extract.zen import Package
     from host import FORWARD
     from native_foliage import SOURCE
-    from horizon import apply as apply_horizon, uses_dunes
     from showcases import identify
     greece = uses_dunes(doc.get('far_away'))
     showcase = identify(track)
-    original_test = greece and showcase and showcase.get('practice') and track.key == showcase['key']
+    original_test = greece and not imperial and showcase and showcase.get('practice') and track.key == showcase['key']
     base = Container(str(cache/(saved['stem']+'.utoc')))
     base_header = headers.parse(base.read_entry(base.chunk_index[container_header_chunk_id(base.container_id)]))
     main_path = 'acr/Content/Levels/'+track.level+'.umap'
@@ -426,6 +430,9 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     phase = time.perf_counter()
     progress('Updating painting visibility and the selected road texture width.')
     main = stream_cells(prior, records + streams, track)
+    if imperial:
+        from sand_transition import sunlight
+        main = sunlight(main, fs.build, False)
     if dressing:
         _verify_dressing(main, dressing['cells'])
     after = Package(main)
@@ -436,9 +443,10 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     terrain_faces = 0
     forward_path = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
     if greece and not original_test:
-        from continuous_ground import apply as apply_continuous
+        from continuous_ground import apply as apply_continuous, BAND_M
         forward, ground_art, ground_report = apply_continuous(
-            base.read(forward_path), fs, track, progress, doc.get('road_texture_width_m'))
+            base.read(forward_path), fs, track, progress, doc.get('road_texture_width_m'),
+            band_m=6. if imperial else BAND_M)
         width_checks.append(ground_report['transition'])
     else:
         from wales_ground import apply as apply_ground
@@ -461,7 +469,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
                                                       ground_report['material'])
     else:
         forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress,
-                                                 ground_material=ground_report['material'])
+                                                 ground_material=ground_report['material'], ground_art=ground_art)
         from replay_native import apply as apply_replay
         forward, replay = apply_replay(forward, track, placed,
                                        fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
