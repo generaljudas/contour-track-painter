@@ -66,12 +66,12 @@
   <div class="cb-left">
    <div class="cb-view">
     <canvas id="cbScene" aria-label="Road preview with draggable left and right handles"></canvas>
-    <div class="cb-hud"><b id="cbDistance"></b><span id="cbSlope"></span></div>
+    <div class="cb-hud"><b id="cbDistance"></b><span id="cbPace">Stopped</span><span id="cbSlope"></span></div>
     <div class="cb-views"><button id="cbLow">Road level</button><button id="cbHigh">Overview</button></div>
-    <div class="cb-tip">Drag a yellow handle to bank the road · W / S to travel · Scroll to zoom</div>
+    <div class="cb-tip"><span><kbd>W</kbd> Faster</span><span><kbd>S</kbd> Slow / reverse</span><span><kbd>Shift</kbd> 5× speed</span><span><kbd>Space</kbd> Stop</span></div>
    </div>
-   <div class="cb-nav"><button id="cbBack">−10 m</button><input type="range" id="cbTravel" min="0" step="1" aria-label="Position from start"><button id="cbNext">+10 m</button>
-    <input id="cbAt" type="number" step="1" min="0" aria-label="Metres from start"> m</div>
+   <div class="cb-nav"><button id="cbStart">Start</button><button id="cbBack" title="Shift-click to jump back 100 m">−10 m</button><input type="range" id="cbTravel" min="0" step="1" aria-label="Position from start"><button id="cbNext" title="Shift-click to jump ahead 100 m">+10 m</button>
+    <input id="cbAt" type="number" step="1" min="0" aria-label="Metres from start"> m<button id="cbStop" disabled>Stop</button></div>
   </div>
   <div class="cb-side">
    <div class="cb-label">Route · click to travel</div>
@@ -86,7 +86,7 @@
    <div class="cb-row"><button id="cbApply">Add turn</button><button id="cbCancel">Cancel</button><button id="cbRemove">Remove</button></div>
    <div class="cb-row"><strong id="cbCount"></strong><button id="cbUndo">Undo</button><button id="cbRedo">Redo</button></div>
    <div id="cbList"></div>
-   <p>Edits tilt the existing surface around its centre. Bumps and crown stay in place. Each end blends over one third of the section.</p>
+   <p>Drag a yellow handle to bank the road. Scroll to zoom. Edits tilt the existing surface around its centre. Bumps and crown stay in place. Each end blends over one third of the section.</p>
   </div>
  </div>
  <div id="cbNotice" role="status"></div>
@@ -331,4 +331,5 @@
    <p>Try a layout change or describe a tool that would make editing easier. No coding needed.</p>
    <button type="button" id="wizardTry">Open Wizard <span aria-hidden="true">→</span></button>
   </section>
+  <script defer src="/api/free-draw/banking.js"></script>
   <script src="/app.js" type="module"></script></body></html>

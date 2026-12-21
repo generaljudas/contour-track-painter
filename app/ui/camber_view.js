@@ -19,6 +19,7 @@ export function nearest(stations,s){
 }
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 export function tilt(row,angle){
+ if(!angle)return row;
  const slope=Math.tan(angle*rad);
  const width=dist(row[9],row[3]);
  const right=[0,1].map(k=>(row[9][k]-row[3][k])/width);
@@ -53,26 +54,52 @@ function circle(c,p,r,color){
  c.beginPath();c.arc(p[0],p[1],r,0,Math.PI*2);c.fillStyle=color;c.fill();
 }
 
+const maps=new WeakMap();
 export function mapView(canvas,{rows,stations},i,edits){
  const {c,w,h}=context(canvas);
- const x=rows.map(row=>row[6][0]),y=rows.map(row=>row[6][1]);
- const left=Math.min(...x),top=Math.min(...y),dx=Math.max(...x)-left,dy=Math.max(...y)-top;
- const k=Math.min((w-28)/dx,(h-28)/dy);
- const path=x.map((v,i)=>[(v-left-dx/2)*k+w/2,(y[i]-top-dy/2)*k+h/2]);
- c.lineCap=c.lineJoin='round';
- line(c,path,'#3e6152',2);
- for(const e of edits){
-  const a=nearest(stations,e.at-e.length/2),b=nearest(stations,e.at+e.length/2);
-  line(c,path.slice(a,b+1),'#d77327',5);
+ let cache=maps.get(canvas);
+ if(!cache||cache.rows!==rows||cache.w!==w||cache.h!==h){
+  const x=rows.map(row=>row[6][0]),y=rows.map(row=>row[6][1]);
+  const left=Math.min(...x),top=Math.min(...y),dx=Math.max(...x)-left,dy=Math.max(...y)-top;
+  const k=Math.min((w-28)/dx,(h-28)/dy);
+  const path=x.map((v,i)=>[(v-left-dx/2)*k+w/2,(y[i]-top-dy/2)*k+h/2]);
+  cache={rows,w,h,path};
+  maps.set(canvas,cache);
  }
- circle(c,path[0],4,'#468664');circle(c,path.at(-1),4,'#6a5750');
+ const {path}=cache;
+ // On long stages draw the route once, then only move the cursor.
+ const key=JSON.stringify(edits);
+ if(cache.key!==key||cache.image.width!==canvas.width||cache.image.height!==canvas.height){
+  const image=document.createElement('canvas');
+  image.width=canvas.width;image.height=canvas.height;
+  const ctx=image.getContext('2d');
+  ctx.setTransform(c.getTransform());
+  ctx.lineCap=ctx.lineJoin='round';
+  line(ctx,path,'#3e6152',2);
+  for(const e of edits){
+   const a=nearest(stations,e.at-e.length/2),b=nearest(stations,e.at+e.length/2);
+   line(ctx,path.slice(a,b+1),'#d77327',5);
+  }
+  circle(ctx,path[0],4,'#468664');circle(ctx,path.at(-1),4,'#6a5750');
+  cache.image=image;cache.key=key;
+ }
+ c.drawImage(cache.image,0,0,w,h);
  circle(c,path[i],8,'#203b32');circle(c,path[i],5,'#ffd666');
  return path;
 }
 
-export function roadView(canvas,{rows,stations},i,edits,zoom){
- const {c,w,h}=context(canvas),o=rows[i][6];
- const a=rows[Math.max(0,i-2)][6],b=rows[Math.min(rows.length-1,i+2)][6];
+// Interpolate the camera and handle position only. The mesh and exported
+// edit remain on the exact installed survey samples.
+export function sectionAt(rows,stations,s){
+ const i=nearest(stations,s);
+ const j=clamp(s<stations[i]?i-1:i,0,rows.length-2);
+ const t=clamp((s-stations[j])/(stations[j+1]-stations[j]),0,1);
+ return rows[j].map((p,k)=>p.map((v,d)=>v+(rows[j+1][k][d]-v)*t));
+}
+
+export function roadView(canvas,{rows,stations},at,edits,zoom){
+ const {c,w,h}=context(canvas),section=sectionAt(rows,stations,at),o=section[6];
+ const a=sectionAt(rows,stations,at-4)[6],b=sectionAt(rows,stations,at+4)[6];
  const dx=(b[0]-a[0])/dist(a,b),dy=(b[1]-a[1])/dist(a,b);
  const grade=(b[2]-a[2])/dist(a,b);
  const back=8*zoom,height=3.9*zoom, pitch=Math.atan(height/back*.68-grade);
@@ -89,12 +116,12 @@ export function roadView(canvas,{rows,stations},i,edits,zoom){
  sky.addColorStop(0,'#c4d8d6');sky.addColorStop(.32,'#edf0df');sky.addColorStop(.55,'#bec8ab');sky.addColorStop(1,'#9ea987');
  c.fillStyle=sky;c.fillRect(0,0,w,h);
  const faces=[],ribbons=[];
- let previous,here;
- const start=nearest(stations,stations[i]-back-15),end=nearest(stations,stations[i]+140*zoom);
+ let previous;
+ const here=tilt(section,angleAt(at,edits)).map(project);
+ const start=nearest(stations,at-back-15),end=nearest(stations,at+140*zoom);
  for(let j=start;j<=end;j++){
   const angle=angleAt(stations[j],edits);
   const v=tilt(rows[j],angle).map(project);
-  if(j===i)here=v;
   if(previous){
    for(let k=0;k<12;k++){
     const quad=[previous[k],previous[k+1],v[k+1],v[k]];
@@ -119,7 +146,7 @@ export function roadView(canvas,{rows,stations},i,edits,zoom){
  c.globalAlpha=1;
  for(const [p,q,color] of ribbons)line(c,[p,q],color,1.4);
  const handles=[here[3],here[9]];
- c.setLineDash([5,4]);line(c,rows[i].slice(3,10).map(project),'#fff',2);c.setLineDash([]);
+ c.setLineDash([5,4]);line(c,section.slice(3,10).map(project),'#fff',2);c.setLineDash([]);
  line(c,here.slice(3,10),'#443d2a',6);line(c,here.slice(3,10),'#ffda50',3);
  for(const p of handles){
   circle(c,p,13,'#243d34');circle(c,p,10,'#ffdb4e');
