@@ -19,7 +19,7 @@
 .cb-top select{min-width:100px;max-width:40%;flex:1;margin-left:12px;padding:8px;border-radius:6px;background:#fffefa;color:#203b32}
 #cbSave{color:#203b32;background:#fffefa;border-color:#d0d8ca}
 #cbSave:enabled:hover{background:#e2eedd}
-#cbSave:disabled{color:#344b42;background:#c2cec7;border-color:#a7b9af;opacity:1}
+#camber #cbSave:disabled{color:#344b42;background:#c2cec7;border-color:#a7b9af;opacity:1}
 #cbClose{font-size:20px;padding:3px 10px;color:white;background:none;border:0}
 #cbState{margin-left:auto;color:#d6e7d0}
 .cb-body{display:grid;grid-template-columns:minmax(0,1fr) clamp(265px,24vw,325px);min-height:0}
