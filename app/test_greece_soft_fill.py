@@ -1,12 +1,64 @@
-"""Uniform survey scale changes the fill area and keeps physical spacing."""
+"""Greece Style Fill honours survey scale and excludes steep faces."""
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-from greece_soft_fill import _RoadProfiles, _requests
+from greece_soft_fill import _RoadProfiles, _requests, exclude_cliffs, generate_for_catalog
+from ground_sampling import sample_heights
 from imported_track import validate_survey_scale
+
+
+class CliffTests(unittest.TestCase):
+    def test_fill_keeps_flat_side_and_reports_rejections_after_softening(self):
+        from project import Ground
+
+        points = np.array([[0., 0., 0.], [50., 0., 0.], [100., 0., 0.]])
+        mesh = dict(vertices=[[x, y, max(0., -2*y)] for y in (-80., 0., 80.) for x in (0., 100.)],
+                    triangles=[[0, 1, 2], [1, 3, 2], [2, 3, 4], [3, 5, 4]])
+        road = dict(centre=points, station=points[:, 0], road_right=[[0, 1]]*3,
+                    driving_mesh=mesh, terrain={'verge': mesh})
+        track = SimpleNamespace(key='lidar-0123456789ab', metadata={'source': {}}, ground=Ground(road),
+                                station=points[:, 0], points=points, width=[4.2]*3, info={},
+                                index=cKDTree(points[:, :2]), road=road)
+        sides = ['left', 'right']
+        model = dict(nearest_xy_m=1., samples=[(side, 'gentle', 20.) for side in sides]*5,
+                     scale_proxy={'median': 1.})
+        block = {'class': 'gentle', 'turn_sign': 1, 'counts': [('grass', side, 'near', 10) for side in sides]}
+        profile = dict(assets={'grass': model}, band_bounds={'near': [15., 25.]},
+                       blocks=[block])
+        with patch('greece_soft_fill.load_profile', return_value=profile):
+            result = generate_for_catalog(track, lambda: {'grass'}, None)
+        self.assertEqual(result['stats']['rejected_cliff'], 30)
+        self.assertEqual(result['stats']['asset_counts'], {'grass': 30})
+        self.assertEqual(len(result['placements']), 30)
+        self.assertTrue(all(row['y'] > 0 for row in result['placements']))
+
+    def test_final_positions_use_actual_face_slope_in_both_directions(self):
+        from project import Ground
+
+        # A mild bank, a 45-degree face, reversed downhill face, diagonal cliff and flat.
+        faces = []
+        for i, (dx, dy) in enumerate(((0., .8), (1., 0.), (0., -2.), (.8, .8), (0., 0.))):
+            x = i * 2.
+            faces.append([[x, 0., 0.], [x+1, 0., dx], [x, 1., dy]])
+        faces[2].reverse()
+        # A flatter overlapping face must not hide the first hit.
+        faces.append([[2., 0., 0.], [3., 0., 0.], [2., 1., 0.]])
+        mesh = dict(vertices=np.vstack(faces), triangles=np.arange(18).reshape(-1, 3))
+        ground = Ground(dict(centre=[], station=[], terrain={'verge': mesh}))
+        rows = [dict(id=str(i), x=i*2+.2, y=.2, asset='tree' if i % 2 else 'grass')
+                for i in range(6)]
+        xy = np.array([[p['x'], p['y']] for p in rows])
+        slopes = np.empty(len(rows))
+        heights = sample_heights(ground, xy, grades=slopes)
+        np.testing.assert_allclose(heights, sample_heights(ground, xy))
+        np.testing.assert_allclose(slopes[:-1], [ground.sample(*q)[1] for q in xy[:-1]])
+        self.assertTrue(np.isnan(slopes[-1]))
+        self.assertEqual(exclude_cliffs(ground, rows), [rows[0], rows[4]])
+        self.assertEqual(exclude_cliffs(ground, []), [])
 
 
 class SurveyScaleTests(unittest.TestCase):

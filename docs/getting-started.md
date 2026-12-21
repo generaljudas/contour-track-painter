@@ -172,7 +172,9 @@ Under **Loading photo**, click **Choose photo…** and select a PNG, JPEG or Web
 
 ## Autofill
 
-Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour paints foliage across the survey and softens changes in vegetation between sections. It keeps your background and road width. Longer tracks and wider surveys can take more time to generate and build.
+Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour skips ground that slopes 45° or more from horizontal. It checks the ground beneath each plant, so a flat shelf beside a cliff can still grow grass. It keeps your background and road width. Longer tracks and wider surveys can take more time to generate and build.
+
+To apply the cliff filter to an older fill, run **Apply fill** again. Opening a draft leaves the saved plants in place. You can still paint by hand anywhere on the editable ground.
 
 Review the result in **Plan** or **Driver** view. **Undo** restores the previous foliage. Save the draft and use **Build & Install** when you're ready to drive. If you run the button again, Contour asks before replacing the earlier generated placements and keeps your hand-painted additions. To try it on an already dense route, start from a fresh copy of the starter or open a matching empty shared track.
 

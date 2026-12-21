@@ -15,7 +15,13 @@ Use the Gold Hill 69 m test and the 1.31 km Free Draw Hairpin as visual referenc
 1. Fit the Imperial terrain once with the final rim normals. Pass those local vertices and triangles into `encode(track, vertices, faces, fit, index_start, progress)` after the course markings. Set `index_start` to the next free cell index. Reuse the same terrain when writing the visual surface.
 2. The helper extends a temporary ground sampler, runs Contour's seeded Greece Soft Fill and excludes existing editable ground. For trial parity it uses the closest of ten nearby edge segments and a 5–72.75 m centreline window. Retention follows one minus smoothstep over 54 m with seed 7471. Keep asset IDs and transforms from the generator and fit ground contact against the new mesh.
 3. Append the returned records to generated streaming records and the cells to the package inputs. Keep the separate `dune-edge-` inventory out of the saved painting. Verify cell IDs and counts on readback. Reuse those cells for lighting changes. Refit on any change to the surface or autofill inputs.
-4. Before exposing this in the editor, respect the author's fill choice, test exact segment distances on long edges, and review tight switchbacks. The Hairpin start is 156 m higher than the finish just 100 m away in plan. The study retained 2,111 additions on slopes over 60°. Review slope limits separately from the lighting tests.
+4. Before exposing the outer band in the editor, respect the author's fill choice, test exact segment distances on long edges, and review tight switchbacks. The Hairpin start is 156 m higher than the finish just 100 m away in plan.
+
+## Cliff exclusion
+
+Greece Style Fill checks the first ground triangle beneath each final anchor, after dry grass replacement and section softening. Reject any face with a rise of at least one metre per horizontal metre (45°). Use the actual geometry because the lighting normals on steep sand deliberately soften the slope. For the outer band, run the seeded distance selection before this check to keep the remaining plants in place.
+
+On the revision 92 Hairpin geometry the filter kept all 92,406 editable placements. It excluded 2,436 of the 12,924 outer placements, including all 2,111 above 60°. Regenerating from the original fitted survey reproduced the 10,488 surviving outer records exactly. The steepest remaining anchor measured 44.88°. The lighting comparisons below used the original foliage.
 
 ## Hairpin lighting comparisons on build 26756580
 

@@ -69,8 +69,9 @@ def encode(track, vertices, faces, fit, index_start, progress):
     from new_stage_cook import encode_cells
 
     extended = extend(track, vertices, faces)
-    fill = greece_soft_fill.generate(extended, progress=progress)
-    rows = candidates(track, fill['placements'])
+    fill = greece_soft_fill.generate(extended, progress=progress,
+                                     select_candidates=lambda rows: candidates(track, rows))
+    rows = fill['placements']
     if not rows:
         return [], []
     if any(not row['id'].startswith('dune-edge-' + greece_soft_fill.PREFIX) for row in rows):

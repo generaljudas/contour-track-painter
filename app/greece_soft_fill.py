@@ -20,6 +20,7 @@ PROFILE_SHA256 = '2163d7e9a28137459c25e1ccee682ab3cadcde2d4b456e1370b6f60de28b2c
 BLOCK_M = 25.
 MAX_OFFSET_M = 72
 MIN_CLEARANCE_M = .7
+CLIFF_GRADE = 1.  # 45 degrees from horizontal
 MAX_STATION_ERROR_M = 10.
 SOFTEN_SIGMA_M = 22.
 BATCH_SIZE = 5000
@@ -326,7 +327,18 @@ def _soften(placements, road, tree_radii, progress):
                 mean_absolute_station_shift_m=total_shift/max(1, moved), sigma_m=SOFTEN_SIGMA_M)
 
 
-def generate(track, progress=lambda _: None):
+def exclude_cliffs(ground, placements):
+    """Keep the seeded layout on usable faces after grass refill and softening."""
+    if not placements:
+        return []
+    xy = np.asarray([(row['x'], row['y']) for row in placements])
+    grades = np.empty(len(xy))
+    heights = _sample_heights(ground, xy, grades=grades)
+    keep = np.isfinite(heights) & (grades < CLIFF_GRADE)
+    return [row for row, ok in zip(placements, keep, strict=True) if ok]
+
+
+def generate(track, progress=lambda _: None, *, select_candidates=None):
     """Produce an unsaved painting preview from the current surveyed road."""
     from assets import mesh
     from project import catalog
@@ -334,10 +346,10 @@ def generate(track, progress=lambda _: None):
     def tree_radius(asset):
         return float(np.max(np.linalg.norm(mesh(asset)[3][:, :2], axis=1))/100.)
 
-    return generate_for_catalog(track, catalog, tree_radius, progress)
+    return generate_for_catalog(track, catalog, tree_radius, progress, select_candidates=select_candidates)
 
 
-def generate_for_catalog(track, catalog, tree_radius, progress=lambda _: None):
+def generate_for_catalog(track, catalog, tree_radius, progress=lambda _: None, *, select_candidates=None):
     """Run the same seeded fill with either live or previously measured inputs."""
     from imported_track import is_imported, validate_survey_scale
 
@@ -368,6 +380,15 @@ def generate_for_catalog(track, catalog, tree_radius, progress=lambda _: None):
     if not placements:
         raise ValueError('No placements fit this road’s surveyed ground and clearance.')
     stats.update(_soften(placements, road, tree_radii, progress))
+    if select_candidates is not None:
+        # Run seeded distance fades before filtering so other plants keep their draws.
+        placements = select_candidates(placements)
+    progress('Checking the slope beneath the final foliage positions.')
+    count = len(placements)
+    placements = exclude_cliffs(track.ground, placements)
+    stats['rejected_cliff'] = count - len(placements)
+    if not placements and select_candidates is None:
+        raise ValueError('No foliage fits on ground gentler than 45° along this route.')
     stats.update(placed=len(placements), replaced_wide_grass=len(wide), refill_placed=len(refill),
                  refill_skipped=skipped, missing_assets=sorted(set(profile['assets'])-set(eligible)),
                  asset_counts=dict(Counter(row['asset'] for row in placements)))
