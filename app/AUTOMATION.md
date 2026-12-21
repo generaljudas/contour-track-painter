@@ -103,7 +103,7 @@ Use `collaboration.export` with a project to create a portable authoring bundle.
 
 Call `camber.list`, then `camber.open` with `stage`. Returned `stations` are metres from the start. Each `rows` entry contains thirteen XYZ samples in world metres, with the lane in columns 3–9 and the centre at 6 (zero-based). The preview uses the original surface. Apply `edits` to see the saved version or `installed` for the current game version.
 
-Pass `stage`, `parent`, `revision` and the complete `edits` list to `camber.save`. Each edit has numeric `at` (centre in metres from the start), `length` (40–500 m including ramps) and `degrees` (positive lowers the right side). Use an empty list to restore the original. Pass the returned revision with the same stage and parent to `camber.build`. Use the existing workflow status and exact-plan installation calls. Reopen after installing to get the new parent. Camber saves are separate from painting drafts.
+Pass `stage`, `parent`, `revision` and the complete `edits` list to `camber.save`. A fixed-length edit has numeric `at` (centre in metres from the start), `length` (40–500 m including ramps) and `degrees` (positive lowers the right side). A mouse pass has numeric `at`, `length` and a `samples` array of added angles in degrees. Samples are equally spaced across the pass at up to 2 m intervals, with zero at both ends. Pass angles add to the fixed-length profile up to ±8°. Use an empty list to restore the original. Pass the returned revision with the same stage and parent to `camber.build`. Use the existing workflow status and exact-plan installation calls. Reopen after installing to get the new parent. Camber saves are separate from painting drafts.
 
 ## Build and install a named draft
 

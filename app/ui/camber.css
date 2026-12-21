@@ -30,6 +30,8 @@
 .cb-views{left:auto;right:16px}
 .cb-views button{background:#fffef7}
 .cb-tip{top:auto;bottom:15px;left:50%;transform:translateX(-50%);width:max-content;max-width:93%;text-align:center}
+#cbMouseTip{color:#ffda78;font-weight:600}
+#cbRange.recording{padding:12px;background:#fff0cb;color:#543d0e;border-radius:7px}
 #cbPace{display:block;color:#ffda78;font:600 14px var(--mono);margin:4px 0}
 .cb-tip{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 16px}
 .cb-tip kbd{display:inline-block;background:#ffffff1c;padding:2px 6px;border:1px solid #ffffff70;border-radius:4px;font:600 12px var(--mono)}

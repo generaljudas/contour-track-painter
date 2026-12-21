@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {camberCruise} from './ui/camber.js';
-import {angleAt,nearest,tilt,sectionAt} from './ui/camber_view.js';
+import {angleAt,movingPass,nearest,tilt,sectionAt} from './ui/camber_view.js';
 
 const turn={at:110,length:90,degrees:4};
 assert.equal(angleAt(65,[turn]),0);
@@ -22,6 +22,19 @@ assert.deepEqual(sectionAt([row,next],[0,2],-1),row);
 assert.deepEqual(sectionAt([row,next],[0,2],3),next);
 
 const banking=createRequire(import.meta.url)('../experiments/free-draw/banking.js');
+const pass=movingPass(banking,15049.87);
+pass.add(120,0);
+assert.equal(pass.edit(),null);
+pass.add(180,6);
+pass.add(920,6);
+pass.add(700,-4);
+const painted=pass.edit();
+assert.equal(painted.samples[0],0);
+assert.equal(painted.samples.at(-1),0);
+assert.ok(painted.length>500);
+assert.ok(angleAt(706,[painted]) < -3);
+assert.equal(angleAt(350,[painted,{at:350,length:60,degrees:4}]),8);
+assert.equal(angleAt(350,[painted]),6);
 const cruise=camberCruise(banking);
 cruise.press('KeyW');
 cruise.press('KeyW');

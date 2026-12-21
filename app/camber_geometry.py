@@ -11,7 +11,23 @@ def profile(stations, edits, gates):
     if not isinstance(edits, list) or len(edits) > 256:
         raise ValueError('Use up to 256 camber edits.')
     angle = np.zeros(len(stations))
+    passes = np.zeros(len(stations))
     for edit in edits:
+        if isinstance(edit, dict) and 'samples' in edit:
+            if set(edit) != {'at', 'length', 'samples'} or not isinstance(edit['samples'], list):
+                raise ValueError('Invalid camber pass.')
+            at, length, values = edit['at'], edit['length'], edit['samples']
+            if (not 3 <= len(values) <= 50001 or
+                    any(type(x) not in (float, int) or not math.isfinite(x) for x in [at, length, *values]) or
+                    not 0 < length <= gates[-1]-gates[0] or values[0] != 0 or values[-1] != 0 or
+                    max(map(abs, values)) > 8 or length/(len(values)-1) > 2.001):
+                raise ValueError('Invalid camber samples or transitions.')
+            start = gates[0] + at - length/2
+            if start < gates[0]+5-1e-6 or start+length > min(gates[-1], stations[-1])-5+1e-6:
+                raise ValueError('The camber pass crosses a timing line.')
+            passes += np.interp(stations, np.linspace(start, start+length, len(values)), values,
+                                left=0., right=0.)
+            continue
         if (not isinstance(edit, dict) or set(edit) != {'at', 'length', 'degrees'}
                 or any(type(x) not in (float, int) or not math.isfinite(x) for x in edit.values())):
             raise ValueError('Invalid camber edit.')
@@ -27,7 +43,9 @@ def profile(stations, edits, gates):
         angle += degrees * t*t*(3-2*t)
     if np.max(np.abs(angle)) > 8.000001:
         raise ValueError('Overlapping edits add more than 8°. Reduce the angle or shorten the section.')
-    return angle
+    # Hand-painted passes layer over the manually placed turns. Saturate only
+    # the added tilt, never the measured road heights.
+    return np.clip(angle + passes, -8., 8.)
 
 
 def sections(raw):
@@ -115,12 +133,36 @@ class Surface:
             raise ValueError(f'{int((~covered).sum())} edited vertices are missing from a surface. Build stopped.')
 
 
+def expanded_bounds(box, heights):
+    """Grow the procedural component vertically, retaining the original centre."""
+    if not np.isfinite(heights).all() or not np.isfinite(box).all() or np.any(box[3:6] <= 0):
+        raise ValueError('Invalid camber surface or component bounds.')
+    result = box.copy()
+    half_z = np.max(np.abs(heights - box[2]))
+    if half_z > box[5]:
+        result[5] = half_z
+        result[6] = max(box[6], np.linalg.norm(result[3:6]))
+    return result
+
+
+def check_physics(raw, change):
+    """The mesh box may grow. The actual physics volume stays fixed."""
+    from lidar_bounds import physics_brush
+    from stagegen.extract.zen import Package
+    _, _, centre, half = physics_brush(Package(raw))
+    points = change.points.copy()
+    points[:, 2] = change.heights
+    if not np.isfinite(points).all() or np.any(np.abs(points*100-centre) > half):
+        raise ValueError('A camber edit leaves the playable physics volume. Reduce its angle.')
+
+
 def visual(raw, change):
     from cook import arrays, component
     from elatia_road_shoulder import attrs
     from stagegen.extract.zen import Package
     pk = Package(raw)
-    index, head, parts, _, box, _, _ = component(pk, True)
+    index, head, parts, border, box, _, _ = component(pk, True)
+    updated = expanded_bounds(box, change.heights*100)
     out = bytearray(raw)
     offset = pk.exports[index].data_offset + len(head) + 4
     covered = np.zeros(len(change.points), bool)
@@ -160,17 +202,24 @@ def visual(raw, change):
             rec['tangent'][active] = unit(tangent - normal*(normal*tangent).sum(axis=1)[:, None])
             struct.pack_into('<6d', buf, len(buf)-50, *v.min(axis=0), *v.max(axis=0))
             out[offset:offset+len(part)] = buf
-            if np.any(abs(v[ids]-box[:3]) > box[3:6]+1e-5):
-                raise ValueError('The camber extends beyond the original world bounds.')
+            if np.any(abs(v[ids]-updated[:3]) > updated[3:6]+1e-5):
+                raise ValueError('Edited vertices exceed the updated mesh bounds.')
         offset += len(part)
     change.check(covered)
+    if not np.array_equal(updated, box):
+        struct.pack_into('<7d', out, offset+len(border), *updated)
     result = bytes(out)
-    for old, new in zip(parts, sections(result), strict=True):
+    _, _, patched, _, actual_box, _, _ = component(Package(result), True)
+    if not np.array_equal(actual_box, updated):
+        raise ValueError('Edited mesh bounds failed readback.')
+    for old, new in zip(parts, patched, strict=True):
         source = arrays(old)[0]
         actual = arrays(new)[0]
         ids, ix = change.find(source/100, 1e-6)
         expected = source.copy()
         expected[ids, 2] = change.heights[ix]*100
+        if np.any(abs(actual-actual_box[:3]) > actual_box[3:6]+1e-5):
+            raise ValueError('A mesh section lies outside the component bounds.')
         if not np.array_equal(expected, actual):
             raise ValueError('Road surface readback failed.')
     return result, count

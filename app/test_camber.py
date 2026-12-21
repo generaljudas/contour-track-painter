@@ -1,10 +1,21 @@
 import unittest
 import numpy as np
 
-from camber_geometry import displacements, profile, verify_relief, Surface
+from camber_geometry import expanded_bounds, displacements, profile, verify_relief, Surface
 
 
 class CamberTests(unittest.TestCase):
+    def test_high_and_low_banks_expand_only_vertical_extent_and_radius(self):
+        box = np.array([10., 20., 41950., 300., 400., 5340., 5364.])
+        np.testing.assert_array_equal(expanded_bounds(box, np.array([41950.])), box)
+        for height in (47299.37, 36594.):
+            new = expanded_bounds(box, np.array([height]))
+            np.testing.assert_array_equal(new[:5], box[:5])
+            self.assertAlmostEqual(new[5], abs(height-box[2]))
+            self.assertAlmostEqual(new[6], np.linalg.norm(new[3:6]))
+        with self.assertRaises(ValueError):
+            expanded_bounds(box, np.array([np.nan]))
+
     def setUp(self):
         self.s = np.arange(0., 421.)
         self.gates = [40., 160., 280., 400.]
@@ -47,6 +58,14 @@ class CamberTests(unittest.TestCase):
                         dict(degrees=float('nan')), dict(length=True), dict(at='10')]:
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 profile(self.s, [self.turns[0] | invalid], self.gates)
+
+    def test_mouse_pass_with_manual_turns(self):
+        stroke = dict(at=110, length=8, samples=[0, 6, 5, -4, 0])
+        angles = profile(self.s, self.turns+[stroke], self.gates)
+        np.testing.assert_array_equal(angles[146:155], [4, 7, 8, 8, 8, 4.5, 0, 2, 4])
+        for changes in [dict(samples=[1, 0, 0]), dict(length=9), dict(at=4)]:
+            with self.assertRaises(ValueError):
+                profile(self.s, [stroke | changes], self.gates)
 
     def test_duplicate_vertices_and_missing_samples(self):
         surface = Surface(self.rows, displacements(self.rows, profile(self.s, self.turns, self.gates)))

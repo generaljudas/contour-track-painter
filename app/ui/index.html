@@ -68,7 +68,7 @@
     <canvas id="cbScene" aria-label="Road preview with draggable left and right handles"></canvas>
     <div class="cb-hud"><b id="cbDistance"></b><span id="cbPace">Stopped</span><span id="cbSlope"></span></div>
     <div class="cb-views"><button id="cbLow">Road level</button><button id="cbHigh">Overview</button></div>
-    <div class="cb-tip"><span><kbd>W</kbd> Faster</span><span><kbd>S</kbd> Slow / reverse</span><span><kbd>Shift</kbd> 5× speed</span><span><kbd>Space</kbd> Stop</span></div>
+    <div class="cb-tip"><span id="cbMouseTip">Hold + drag to bank</span><span><kbd>W</kbd> Faster</span><span><kbd>S</kbd> Slow / reverse</span><span><kbd>Shift</kbd> 5× speed</span><span><kbd>Space</kbd> Stop</span></div>
    </div>
    <div class="cb-nav"><button id="cbStart">Start</button><button id="cbBack" title="Shift-click to jump back 100 m">−10 m</button><input type="range" id="cbTravel" min="0" step="1" aria-label="Position from start"><button id="cbNext" title="Shift-click to jump ahead 100 m">+10 m</button>
     <input id="cbAt" type="number" step="1" min="0" aria-label="Metres from start"> m<button id="cbStop" disabled>Stop</button></div>
@@ -77,16 +77,18 @@
    <div class="cb-label">Route · click to travel</div>
    <canvas id="cbMap" aria-label="Stage map"></canvas>
    <div class="cb-row"><strong id="cbMode">New turn</strong><button id="cbNew">+ New turn</button></div>
+   <div id="cbManual">
    <label>Added camber <output id="cbAngleOut"></output></label>
    <input type="range" min="-8" max="8" step="0.1" id="cbAngle" aria-label="Added camber">
    <div class="cb-row cb-small"><span>Lower left</span><span>Lower right</span></div>
    <label>Section length <output id="cbLengthOut"></output></label>
    <input type="range" min="40" max="500" step="2" id="cbLength" aria-label="Section length">
+   </div>
    <p id="cbRange"></p>
    <div class="cb-row"><button id="cbApply">Add turn</button><button id="cbCancel">Cancel</button><button id="cbRemove">Remove</button></div>
    <div class="cb-row"><strong id="cbCount"></strong><button id="cbUndo">Undo</button><button id="cbRedo">Redo</button></div>
    <div id="cbList"></div>
-   <p>Drag a yellow handle to bank the road. Scroll to zoom. Edits tilt the existing surface around its centre. Bumps and crown stay in place. Each end blends over one third of the section.</p>
+   <p>While cruising, hold the left mouse button on the road and drag left or right to bank. Release to keep the pass. When stopped, drag a yellow handle for a fixed length. Scroll to zoom.</p>
   </div>
  </div>
  <div id="cbNotice" role="status"></div>

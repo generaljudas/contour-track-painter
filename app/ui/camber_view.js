@@ -1,13 +1,47 @@
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const rad=Math.PI/180;
 
-export function angleAt(s,edits){
+export function manualAngle(s,edits){
  let a=0;
  for(const e of edits){
+  if(e.samples)continue;
   const t=clamp(1.5-3*Math.abs(s-e.at)/e.length,0,1);
   a+=e.degrees*t*t*(3-2*t);
  }
  return a;
+}
+export function angleAt(s,edits){
+ let a=manualAngle(s,edits);
+ for(const e of edits){
+  if(!e.samples||Math.abs(s-e.at)>=e.length/2)continue;
+  const k=(.5+(s-e.at)/e.length)*(e.samples.length-1);
+  const i=clamp(Math.floor(k),0,e.samples.length-2);
+  a+=e.samples[i]+(e.samples[i+1]-e.samples[i])*(k-i);
+ }
+ return clamp(a,-8,8);
+}
+
+// Use the sketch editor's two-metre stroke sampler. Store one reversible
+// pass, including its eased ends, independently of the manual turn length.
+export function movingPass(banking,length){
+ const stroke=banking.stroke({length,curves:{camber:()=>0}});
+ const spacing=length/Math.ceil(length/2);
+ return {
+  add(s,value){stroke.add(s,clamp(value,-8,8))},
+  edit(){
+   const keys=stroke.finish([]).filter(([t])=>t*length>=5&&(1-t)*length>=5);
+   if(keys.length<3)return null;
+   const start=keys[0][0]*length,span=(keys.length-1)*spacing;
+   const samples=keys.map(([,a],i)=>{
+    // Near timing gates the normal run-in or run-out can be truncated.
+    const t=clamp(Math.min(i,keys.length-1-i)*spacing/16,0,1);
+    const weight=start<5+spacing||start+span>length-5-spacing?t*t*(3-2*t):1;
+    return Math.round(a*weight*10000)/10000;
+   });
+   samples[0]=samples[samples.length-1]=0;
+   return samples.some(Boolean)?{at:start+span/2,length:span,samples}:null;
+  }
+ };
 }
 export function nearest(stations,s){
  let a=0,b=stations.length-1;
@@ -68,7 +102,7 @@ export function mapView(canvas,{rows,stations},i,edits){
  }
  const {path}=cache;
  // On long stages draw the route once, then only move the cursor.
- const key=JSON.stringify(edits);
+ const key=edits.map(e=>nearest(stations,e.at-e.length/2)+"/"+nearest(stations,e.at+e.length/2)).join(",");
  if(cache.key!==key||cache.image.width!==canvas.width||cache.image.height!==canvas.height){
   const image=document.createElement('canvas');
   image.width=canvas.width;image.height=canvas.height;

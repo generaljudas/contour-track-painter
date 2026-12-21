@@ -192,7 +192,7 @@ def build(record, directory, progress):
         require_file(parent.mods/name, rec)
     rows, stations = parent.road()
     angles = geometry.profile(stations, draft['edits'], parent.gates)
-    change = geometry.Surface(rows, geometry.displacements(rows, angles)) if draft['edits'] else None
+    change = geometry.Surface(rows, geometry.displacements(rows, angles)) if angles.any() else None
     prior = parent.audit
     paint = next_stem(parent.stage)
     world = parent.stems['world'][:-12] + record['id'][:8] + '_9_P'
@@ -202,6 +202,8 @@ def build(record, directory, progress):
     for stem, role in roles.items():
         progress('Checking road and tyre contact.' if role == 'world' else 'Preserving the installed scenery and replay cameras.')
         old = parent.archive(role)
+        if change:
+            geometry.check_physics(old.read('acr/Content/Levels/'+prior['level']+'.umap'), change)
         source = parent.stems[role]
         patches = {}
         for path in ([parent.forward, parent.baked] if role == 'world' else [parent.forward]):
