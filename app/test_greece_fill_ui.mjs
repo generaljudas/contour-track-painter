@@ -21,7 +21,7 @@ for(const preset of [null,'elatia_360','continuous_dunes','wales_360','future_fo
  applyGreeceFill(doc,placements);
  assert.deepEqual(doc,expected);
 }
-const ready={id:'job',status:'ready',total:2,stage:state.doc.stage,revision:state.doc.revision};
+const ready={id:'job',status:'ready',total:2,stage:state.doc.stage,revision:state.doc.revision,summary:{rejected_cliff:7}};
 const applied=[],calls=[];
 let note='';
 const rpc=async(method,params)=>{
@@ -38,6 +38,7 @@ await ui.start();
 assert.deepEqual(applied,[placements]);
 assert.deepEqual(calls.map(({method})=>method),['greece_fill.start','greece_fill.page','greece_fill.page','greece_fill.close']);
 assert.match(note,/Save to keep the fill/);
+assert.match(note,/Skipped 7 on steep ground/);
 
 let finishPage;
 const pagePending=new Promise(resolve=>{finishPage=resolve;});

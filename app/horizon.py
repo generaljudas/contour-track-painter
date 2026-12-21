@@ -7,14 +7,16 @@ from scipy.spatial import Delaunay, cKDTree
 from scipy.sparse import coo_matrix
 
 GREECE_PRESET = 'elatia_360'
+IMPERIAL_PRESET = 'imperial_360'
 DUNE_LABEL = 'Desert Dunes Fill'
 # Resolve saved IDs at build time. Never rewrite a shared draft or its revision.
 DUNE_PRESETS = (GREECE_PRESET, 'wales_360', 'loutraki_360', 'continuous_dunes')
 PRESETS = {key: dict(label=DUNE_LABEL) for key in DUNE_PRESETS}
+PRESETS[IMPERIAL_PRESET] = dict(label='Imperial Dunes (LiDAR)')
 
 
 def uses_dunes(value):
-    return bool(value and value.get('preset') in DUNE_PRESETS)
+    return bool(value and value.get('preset') in PRESETS)
 
 
 def _internal_seam(road, points, edge):
@@ -87,7 +89,7 @@ def _rim(road):
     return np.column_stack([xy[used], z[used]]), remap.reshape(-1, 2)
 
 
-def _triangulate(rim, edges, outer):
+def _triangulate(rim, edges, outer, *, exterior_only=False):
     """Recover every survey edge before discarding triangles inside the survey."""
     points = np.vstack([rim, outer])
     constraints = edges.copy()
@@ -95,11 +97,23 @@ def _triangulate(rim, edges, outer):
     for _ in range(16):
         tess = Delaunay(points[:, :2])
         tris = tess.simplices
-        present = set(map(tuple, np.sort(np.vstack([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)))
+        # Only edges with two survey vertices can be constraints. A long
+        # surround can otherwise create millions of irrelevant Python tuples.
+        marked = np.zeros(len(points), dtype=bool)
+        marked[constraints] = True
+        near = tris[marked[tris].sum(axis=1) >= 2]
+        present = set(map(tuple, np.sort(np.vstack([near[:, [0, 1]], near[:, [1, 2]], near[:, [2, 0]]]), axis=1)))
         missing = [i for i, edge in enumerate(constraints) if tuple(sorted(edge)) not in present]
         if not missing:
-            centres = points[tris, :2].mean(axis=1)
-            return points, tris[~_inside(centres, original_segments)], constraints
+            if not exterior_only:
+                centres = points[tris, :2].mean(axis=1)
+                return points, tris[~_inside(centres, original_segments)], constraints
+            # Recovered edges prevent a triangle crossing the boundary.
+            # All non-boundary points supplied by the caller are exterior.
+            candidate = np.flatnonzero(marked[tris].all(axis=1))
+            keep = np.ones(len(tris), dtype=bool)
+            keep[candidate] = ~_inside(points[tris[candidate], :2].mean(axis=1), original_segments)
+            return points, tris[keep], constraints
         split = set(missing)
         new_constraints, added = [], []
         lookup = {tuple(np.round(p[:2], 8)): i for i, p in enumerate(points)}
@@ -142,8 +156,12 @@ def _normals(xyz, faces, adjacency, counts):
 
 def apply(raw, track, value, progress, *, ground_material=None, ground_art=None):
     """Use the material already built for the verge, including on older drafts."""
-    # The frozen Hafren verifier also passes ground_art. No extra maps are needed.
+    # Only Imperial Dunes needs additional stage-local materials.
     if not uses_dunes(value):
         return raw, None
     from continuous_ground import surround
+    if value['preset'] == IMPERIAL_PRESET:
+        from imperial_dunes import terrain
+        progress('Fitting surveyed dunes around the full route.')
+        return surround(raw, track, progress, ground_material, terrain=terrain, ground_art=ground_art)
     return surround(raw, track, progress, ground_material, variation=value.get('variation', 0))

@@ -131,8 +131,12 @@ def landscape(t):
 
 
 @lru_cache(1)
-def surround(t, variation=0):
-    v, f, normal, _ = landscape(t)(variation)
+def surround(t, variation=0, imperial=False):
+    if imperial:
+        from imperial_dunes import terrain
+        v, f, normal, _ = terrain(t, preview=True)
+    else:
+        v, f, normal, _ = landscape(t)(variation)
     return packet(dict(vertices=len(v), indices=f.size), v.astype('<f4'),
                   f.astype('<u4'), normal.astype('<f4'))
 
@@ -173,7 +177,8 @@ def request(method, path, query, body, get_track):
         t = get_track(query['key'][0])
         if not t.info.get('new_stage') or t.revision != query['revision'][0]:
             raise ValueError('Reopen the LiDAR route to refresh the survey.')
-        return 'application/octet-stream', (surface(t) if path == 'surface' else surround(t, int(query.get('variation', ['0'])[0])))
+        return 'application/octet-stream', (surface(t) if path == 'surface' else surround(
+            t, int(query.get('variation', ['0'])[0]), query.get('imperial') == ['1']))
     asset = query['asset'][0]
     if path == 'model':
         return 'application/octet-stream', model(asset, greece)

@@ -479,7 +479,22 @@ $('roadWidthEnabled').onchange=changeRoadWidth;
 $('roadWidth').oninput=()=>{$('roadWidthOut').textContent=$('roadWidth').value+' m per side';};
 $('roadWidth').onchange=changeRoadWidth;
 const farPaths={elatia_a:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountA',elatia_b:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountB'};
-const surroundOptions=[['','No added background'],['elatia_360','Desert Dunes Fill']];
+const surroundOptions=[['','No added background'],['elatia_360','Desert Dunes Fill'],['imperial_360','Imperial Dunes (LiDAR)']];
+const getImperial=document.createElement('button');
+getImperial.type='button';
+getImperial.textContent='Get or verify USGS survey (390 MB)';
+getImperial.hidden=true;
+$('farSurroundNote').after(getImperial);
+getImperial.onclick=async()=>{
+ getImperial.disabled=true;
+ getImperial.textContent='Preparing survey…';
+ try{
+  await rpc('far_away.prepare_imperial',{});
+  note('Imperial survey verified. Save your painting when ready.');
+  if(live&&driver.survey&&driver.greece&&doc?.far_away?.preset==='imperial_360')driver.horizon(doc);
+ }catch(e){note(e.message)}
+ finally{getImperial.disabled=false;getImperial.textContent='Get or verify USGS survey (390 MB)'}
+};
 bindDressing(()=>({doc,stage,loading}),value=>{
  const before=snapshot();
  doc.stage_dressing=value;
@@ -493,11 +508,14 @@ function syncFar(){
  const legacy=imported&&['wales_360','loutraki_360','continuous_dunes'].includes(f?.preset);
  $('farPreset').value=legacy?'elatia_360':(f?.preset||'');
  $('farControls').hidden=imported||!f;
- $('duneViews').hidden=!imported||!f;
+ const imperial=imported&&f?.preset==='imperial_360';
+ getImperial.hidden=!imperial;
+ $('duneViews').hidden=!imported||!f||imperial;
  $('duneView').value=String(f?.variation||0);
- $('farSurroundNote').hidden=!imported;
+ $('farSurroundNote').hidden=!imported||imperial;
  $('farDescription').textContent=imported?'Fit a distant landscape around the surveyed terrain.':'Place one distant Greece mountain model beyond the survey.';
  if(imported&&$('farPreset').value==='elatia_360')$('farDescription').textContent='Gravel blends into the surrounding soil when you build. The same soil continues onto the dunes.';
+ if(imperial)$('farDescription').textContent='Get the USGS survey once to fit measured dunes around the entire route. The preview shows shape. The build blends roadside soil into golden sand.';
  if(!f||imported)return;
  $('farSide').value=f.side;$('farDistance').value=f.distance_m;$('farSize').value=Math.round(f.scale*100);
  $('farStation').value=Math.round(f.station_fraction*100);$('farHeight').value=f.height_offset_m;

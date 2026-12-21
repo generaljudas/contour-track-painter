@@ -317,12 +317,25 @@ def _retains_outdated_contact_meshes(audit, current, edits):
 
 def _has_continuous_dunes(audit):
     from continuous_ground import STYLE
-    from horizon import uses_dunes
+    from horizon import uses_dunes, IMPERIAL_PRESET
 
     ground = audit.get('ground_style') or {}
     horizon = audit.get('horizon')
-    return (ground.get('style') == STYLE and uses_dunes(horizon)
-            and bool(ground.get('material')) and horizon.get('material') == ground['material'])
+    if ground.get('style') != STYLE or not uses_dunes(horizon) or not ground.get('material'):
+        return False
+    if horizon['preset'] == IMPERIAL_PRESET:
+        from imperial_dunes import SHA, SCALE
+        from sand_transition import DETAIL_M
+        return (horizon.get('near_material') == ground['material']
+                and bool(horizon.get('material'))
+                and horizon.get('source_sha256') == SHA and horizon.get('open_survey_edges') == 0
+                and horizon.get('continuous_sand') is True
+                and horizon.get('dune_scale') == SCALE
+                and horizon.get('wind_ripples') is True
+                and horizon.get('detail_fade_m') == DETAIL_M
+                and horizon.get('sand_lighting') == 2
+                and horizon.get('precomputed_sun_shadows') is False)
+    return horizon.get('material') == ground['material']
 
 
 def _requires_ground_contact_cook(audit, current, edits):

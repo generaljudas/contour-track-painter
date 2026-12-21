@@ -42,6 +42,7 @@ METHODS={
  "api.describe":"List available methods and input fields.",
  "stage.browse":"List editable tracks by name and ID with the saved painting's modification time in Unix seconds, without loading surveys.",
  "stage.list":"Return stage identifiers, names and survey lengths. editor hides official stages unless include_official is true.",
+ "far_away.prepare_imperial":"Fetch or verify the fixed 390 MB USGS Imperial survey. No parameters.",
  "far_away.presets":"List automatic 360-degree LiDAR backgrounds and legacy single-mountain placement controls.",
  "stage.geometry":"Return road centre, right vector, width and station samples. Required stage. Optional from_m, to_m, step.",
  "project.summary":"Return saved edit counts and station coverage without the full document. Required stage.",
@@ -276,10 +277,15 @@ def dispatch(method,p=None):
                 row.update(official=True,showcase=info.get('showcase'),installed=installed.get(k,False) if installed is not None else None)
             rows.append(row)
         return rows
+    if method=='far_away.prepare_imperial':
+        if p:
+            raise ValueError('The Imperial survey has a fixed source and destination.')
+        from imperial_dunes import prepare
+        return prepare()
     if method=='far_away.presets':
         from far_away import PRESETS
-        from horizon import PRESETS as SURROUNDS, GREECE_PRESET
-        return {'surrounds':{GREECE_PRESET:SURROUNDS[GREECE_PRESET]}, 'surround_config':{'preset':'<surround ID>'},
+        from horizon import PRESETS as SURROUNDS, GREECE_PRESET, IMPERIAL_PRESET
+        return {'surrounds':{k:SURROUNDS[k] for k in (GREECE_PRESET, IMPERIAL_PRESET)}, 'surround_config':{'preset':'<surround ID>'},
             'presets':PRESETS,'fields':{'side':['left','right'],'distance_m':[400,2500],
             'scale':[.1,1],'station_fraction':[0,1],'height_offset_m':[-300,300]},
             'limitations':'360-degree presets fit imported LiDAR tracks automatically. Legacy controls place one model on prepared stages. Visual-only; appearance, streaming and FPS need an ACR test.'}

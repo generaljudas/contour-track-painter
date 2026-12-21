@@ -39,7 +39,7 @@ def shared_normals(road, ground):
     return grouped[group], int(seam.sum())
 
 
-def _profile(track, road, world, width):
+def _profile(track, road, world, width, band_m=BAND_M):
     """Find each vertex by survey row, not by proximity to a neighbouring turn."""
     origin = np.asarray(track.fit['origin_ue_m'])
     rows = road.reshape(-1, 7)
@@ -67,8 +67,8 @@ def _profile(track, road, world, width):
             raise ValueError('The surveyed verge has no space for a gravel transition.')
         s = track.station
         drift = .32*np.sin(.29*s + sign) + .16*np.cos(.83*s - 2*sign)
-        end = np.minimum(outside, np.maximum(BAND_M, (width or 0.) + BAND_M/2 + drift))
-        start = np.maximum(0., end - BAND_M)
+        end = np.minimum(outside, np.maximum(band_m, (width or 0.) + band_m/2 + drift))
+        start = np.maximum(0., end - band_m)
         strip = np.concatenate((shoulder, verge), axis=1)
         distance = np.linalg.norm(strip[..., :2] - edge_xyz[:, None, :2], axis=2)
         distance[distance < 1e-5] = 0.
@@ -132,7 +132,7 @@ def _layers(road, ground, faces, normals, alpha, uv):
         yield 'soil', section, outside
 
 
-def apply(raw, game, track, progress, width):
+def apply(raw, game, track, progress, width, *, band_m=BAND_M):
     from cook import arrays, component
     from elatia_road_shoulder import attrs
     from goldhill_bend_native import with_dependencies
@@ -160,7 +160,7 @@ def apply(raw, game, track, progress, width):
     offsets = np.cumsum([0] + [len(a) for a in records[:-1]])
     faces = np.vstack([arrays(section)[1] + offset for section, offset in zip(parts[1:], offsets, strict=True)])
     normals, welded = shared_normals(road, ground)
-    alpha, uv = _profile(track, road, ground['position'], width)
+    alpha, uv = _profile(track, road, ground['position'], width, band_m)
     if not (np.isfinite(alpha).all() and np.isfinite(uv).all()):
         raise ValueError('Nonfinite road texture coordinates.')
     art, trim, soil, masks = materials(game, track.level)
@@ -189,12 +189,12 @@ def apply(raw, game, track, progress, width):
     return result, art, dict(
         style=STYLE, material=soil, roadside_material=trim, shared_inputs=masks,
         road_section_sha256=sha256(parts[0]).hexdigest(), terrain_sections=len(layers),
-        transition=dict(extra_width_per_side_m=width, nominal_blend_m=BAND_M,
+        transition=dict(extra_width_per_side_m=width, nominal_blend_m=band_m,
                         shared_road_vertices=welded, triangles=counts, driving_section_unchanged=True,
                         terrain_triangles_unchanged=True))
 
 
-def surround(raw, track, progress, material, *, variation=0):
+def surround(raw, track, progress, material, *, variation=0, terrain=None, ground_art=None):
     from cook import component
     from dune_surround import _terrain, append_section, describe
     from elatia_road_shoulder import attrs
@@ -219,13 +219,33 @@ def surround(raw, track, progress, material, *, variation=0):
             raise ValueError('The visual ground no longer meets the measured dune rim.')
         return np.vstack([a['normal'] for a in sections])[indices] @ rotation.T
 
-    points, faces, normals, report = _terrain(track, rim_normals=boundary, variation=variation)
+    if terrain is None:
+        points, faces, normals, report = _terrain(track, rim_normals=boundary, variation=variation)
+        report.update(preset=GREECE_PRESET, label=DUNE_LABEL,
+                      material=material, mapping='Shared world-space soil and survey rim normals',
+                      tile_m=TILE_M)
+    else:
+        from horizon import IMPERIAL_PRESET, PRESETS, _rim
+        from sand_transition import bind, sand_uv, ease_hollow, DISTANCE, COLUMNS, FADE_M, DETAIL_M
+        points, faces, normals, report = terrain(track, rim_normals=boundary)
+        rim, edges = _rim(track.road)
+        uv, phase = sand_uv(rim, points, normals, track.road['centre'], edges=edges)
+        normals = ease_hollow(normals, np.interp(uv[:, 0, 0], COLUMNS, DISTANCE))
+        near = material
+        pk, material, reference = bind(pk, track, ground_art)
+        report.update(preset=IMPERIAL_PRESET, label=PRESETS[IMPERIAL_PRESET]['label'],
+                      material=material, near_material=near, continuous_sand=True,
+                      wind_ripples=True, detail_fade_m=DETAIL_M,
+                      sand_lighting=2, precomputed_sun_shadows=False, texture_fade_m=[0., FADE_M],
+                      transition_triangles=int((phase[faces] < 1).any(axis=1).sum()),
+                      mapping='Single sand material with gradually fading soil colour and grain')
     world = (points @ rotation + origin)*100
-    section = write_section(world, faces, source_uv=terrain_uv(world), source_normals=normals @ rotation,
+    section = write_section(world, faces, source_uv=terrain_uv(world) if terrain is None else uv,
+                            source_normals=normals @ rotation,
                             source_tangents=np.broadcast_to(rotation[0], world.shape),
                             source_colors=np.full(len(world), GROUND_COLOR, dtype=np.uint32))
     result = append_section(pk, section, world, faces, material, reference)
-    report.update(preset=GREECE_PRESET, label=DUNE_LABEL,
-                  material=material, mapping='Shared world-space soil and survey rim normals',
-                  tile_m=TILE_M)
-    return result, describe(report, parts, len(result)-len(raw))
+    report = describe(report, parts, len(result)-len(raw))
+    if terrain is not None:
+        report['smoothing'] = 'Survey pyramid and area-weighted mesh normals with a shared rim'
+    return result, report

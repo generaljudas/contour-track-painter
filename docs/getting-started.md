@@ -101,7 +101,9 @@ Contour builds a gravel driving surface, including on roads that are paved in re
 
 New routes start with **360° background → Desert Dunes Fill**. Save the draft and use **Build & Install**. Contour blends the gravel into the roadside soil and continues that soil onto the dunes, even without foliage. The distant landscape has no collision. **No added background** keeps the Wales ground and leaves the surround off.
 
-Use **Skyline** on an imported survey to compare the original view and seven alternatives from the same spot in **Driver view**. Save the one you want to see in the game.
+For measured sand ridges, choose **360° background → Imperial Dunes (LiDAR)** on an editable route. Click **Get or verify USGS survey (390 MB)** once per workspace. Driver view previews the shape at lower detail. Save the draft manually and build it to see the gravel, soil and sand under game lighting. The same survey wraps the full route automatically. [Survey and blending details](continuous-ground.md#imperial-dunes)
+
+For **Desert Dunes Fill**, use **Skyline** on an imported survey to compare the original view and seven alternatives from the same spot in **Driver view**. Save the one you want to see in the game.
 
 **Road texture width → Custom width** places the center of the transition about **5.5 m beyond each road edge** on a new dune stage. Adjust it from 0 to 12 m per side. Zero or disabled starts the blend at the road edge. The survey sets the physical driving width. Terrain brush strokes still replace entire faces and can introduce sharp edges.
 
@@ -170,7 +172,9 @@ Under **Loading photo**, click **Choose photo…** and select a PNG, JPEG or Web
 
 ## Autofill
 
-Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour paints foliage across the survey and softens changes in vegetation between sections. It keeps your background and road width. Longer tracks and wider surveys can take more time to generate and build.
+Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour skips ground that slopes 45° or more from horizontal. It checks the ground beneath each plant, so a flat shelf beside a cliff can still grow grass. It keeps your background and road width. Longer tracks and wider surveys can take more time to generate and build.
+
+To apply the cliff filter to an older fill, run **Apply fill** again. Opening a draft leaves the saved plants in place. You can still paint by hand anywhere on the editable ground.
 
 Review the result in **Plan** or **Driver** view. **Undo** restores the previous foliage. Save the draft and use **Build & Install** when you're ready to drive. If you run the button again, Contour asks before replacing the earlier generated placements and keeps your hand-painted additions. To try it on an already dense route, start from a fresh copy of the starter or open a matching empty shared track.
 
