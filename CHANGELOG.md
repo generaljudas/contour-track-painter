@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.14
+
+- **Delete** and **Restore** now move older drafts even when their background settings prevent the editor from opening them. Both actions preserve the saved file exactly.
+
 ## 0.3.13
 
 - The **Save** button in **Camber in 3D** now has a readable label while choosing a stage, editing turns and after saving.
