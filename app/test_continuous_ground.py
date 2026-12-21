@@ -180,13 +180,35 @@ class ContinuousGroundTests(unittest.TestCase):
         self.assertFalse(report['collision'])
         self.assertGreaterEqual(report['minimum_extent_m'], 2500)
 
+    def test_surround_layers_use_far_sand_controls_and_preserve_soil(self):
+        import struct
+        from sand_transition import match_sand
+
+        def entry(index, values):
+            return struct.pack('<IIBi4f', index, 0, 2, -1, *values)
+
+        controls = (1., .25, .75, 0.)
+        white = (1., 1., 1., .5)
+        far = SimpleNamespace(names=['Simple_AlbedoControls'], exports=[0],
+                              export_bytes=lambda _: entry(0, controls))
+        names = ['Soil']
+        data = bytearray(entry(0, (2., 3., 4., 5.)))
+        expected = data.copy()
+        for layer in range(1, 4):
+            for suffix, values in [('AlbedoControls', controls), ('Color', white)]:
+                data += entry(len(names), (1.8, .7, 1.4, .5))
+                expected += entry(len(names), values)
+                names.append(f'Layer{layer}{suffix}')
+        match_sand(names, data, far)
+        self.assertEqual(data, expected)
+
     def test_only_a_verified_imperial_join_can_be_reused_for_scenery(self):
         from continuous_ground import STYLE
         from incremental_paint import _has_continuous_dunes
         from imperial_dunes import SHA
         horizon = dict(preset='imperial_360', near_material='soil', material='sand',
                        blend_material='fade', source_sha256=SHA, open_survey_edges=0,
-                       precomputed_sun_shadows=False)
+                       matched_sand_albedo=True, precomputed_sun_shadows=False)
         audit = dict(ground_style=dict(style=STYLE, material='soil'), horizon=horizon)
         self.assertTrue(_has_continuous_dunes(audit))
         for key in horizon:

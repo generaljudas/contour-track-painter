@@ -328,6 +328,7 @@ def _has_continuous_dunes(audit):
         return (horizon.get('near_material') == ground['material']
                 and bool(horizon.get('blend_material')) and bool(horizon.get('material'))
                 and horizon.get('source_sha256') == SHA and horizon.get('open_survey_edges') == 0
+                and horizon.get('matched_sand_albedo') is True
                 and horizon.get('precomputed_sun_shadows') is False)
     return horizon.get('material') == ground['material']
 

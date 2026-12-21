@@ -20,9 +20,33 @@ from cook import component
 from procmesh import read_component
 
 START, END = 3.0, 64.0
+SAND_NAME = 'MI_HafrenDuneSand'
 
 
-def clone(fs, original, path, mapping, art, *, layers=False, template=None):
+def parameter(names, body, name):
+    sig = struct.pack('<IIBi', names.index(name), 0, 2, -1)
+    if body.count(sig) != 1:
+        raise ValueError(f'Expected one dune material slot for {name}.')
+    return body.index(sig) + len(sig)
+
+
+def match_sand(names, body, far):
+    """Carry the distant sand response through all three gravel layer weights."""
+    source = far.export_bytes(far.exports[0])
+    offset = parameter(far.names, source, 'Simple_AlbedoControls')
+    controls = struct.unpack_from('<4f', source, offset)
+    if not np.isfinite(controls).all():
+        raise ValueError('Invalid distant sand albedo controls.')
+    for layer in range(1, 4):
+        # The stock gravel layers have distinct gain and contrast, and the
+        # third has a pink tint. Reusing just the texture leaves a bright rim.
+        slot = parameter(names, body, f'Layer{layer}AlbedoControls')
+        struct.pack_into('<4f', body, slot, *controls)
+        slot = parameter(names, body, f'Layer{layer}Color')
+        struct.pack_into('<3f', body, slot, 1., 1., 1.)
+
+
+def clone(fs, original, path, mapping, art, *, far=None, template=None):
     # Keep the cooked permutation and the terrain side of the stock trim.
     key = asset_file(original)
     pk = Package(art[key][1] if key in art else fs.read(key))
@@ -47,16 +71,14 @@ def clone(fs, original, path, mapping, art, *, layers=False, template=None):
         checked[old] = (-i - 1, new, public)
     if set(checked) != set(mapping):
         raise ValueError('Missing texture or parent reference in the dune material.')
-    if layers:
+    if far is not None:
         # All road layers sample the same distant sand textures, never a gravel
         # or wheel-rut normal. The nine terrain inputs on the child stay intact.
         body = bytearray(other.export_bytes(other.exports[0]))
+        match_sand(other.names, body, far)
 
         def slot(n):
-            sig = struct.pack('<IIBi', other.names.index(n), 0, 2, -1)
-            if body.count(sig) != 1:
-                raise ValueError(f'Expected one dune material slot for {n}.')
-            return body.index(sig) + len(sig)
+            return parameter(other.names, body, n)
 
         for dst, src in [('BaseColor', 'Color'), ('Normal', 'Normal'), ('Packed', 'Packed')]:
             ref = struct.unpack_from('<i', body, slot('Base_Tex' + src))[0]
@@ -79,7 +101,7 @@ def clone(fs, original, path, mapping, art, *, layers=False, template=None):
             == public
         ):
             raise ValueError('Unsupported dune material dependency.')
-    if layers and saved.export_bytes(saved.exports[0]) != body:
+    if far is not None and saved.export_bytes(saved.exports[0]) != body:
         raise ValueError('Dune material layer overrides failed to round-trip.')
     if asset_file(path) in art:
         raise ValueError('Duplicate dune material path.')
@@ -102,7 +124,8 @@ def transition(fs, track, art):
             result[orig] = sand + 'T_GoldHillGround_' + channel
         return result
 
-    clone(fs, base, dest + 'Base', replacements(base, ['_C', '_N', '_L']), art, layers=True)
+    far = Package(art[asset_file(sand + SAND_NAME)][1])
+    clone(fs, base, dest + 'Base', replacements(base, ['_C', '_N', '_L']), art, far=far)
     remap = replacements(edge, ['Gravel3_C', 'Gravel3_N', 'Gravel3_L'])
     clone(fs, edge, dest + 'Parent', {**remap, base: dest + 'Base'}, art)
     clone(fs, trim, dest, {edge: dest + 'Parent'}, art, template=ground_masks.TRIM)
@@ -121,7 +144,7 @@ def sand(fs, track, art):
             ('Normal', (128, 128, 255)),
         ]
     }
-    mat = 'MI_HafrenDuneSand'
+    mat = SAND_NAME
     art.update(materials(fs, images, lambda n: root + n, mat))
     return root + mat
 
@@ -214,6 +237,7 @@ def finish(raw, track, art, report):
         blend_material=material,
         transition_triangles=int(blend.sum()),
         texture_fade_m=[START, END],
+        matched_sand_albedo=True,
         mapping='Gravel to native soil then native trim to uniform sand',
         added_bytes=report['added_bytes'] + len(output) - len(raw),
     )

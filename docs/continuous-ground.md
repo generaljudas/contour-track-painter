@@ -33,6 +33,8 @@ The fill reuses overlapping crops of the same measured dunefield in a common ori
 
 An abrupt end to extra gravel was visible beside the road on a short practice route. [sand_transition.py](../app/sand_transition.py) uses a nominal 6 m gravel blend on the existing verge, carries the same soil across the survey edge and fades it into sand from 3 to 64 m outside the survey. Terrain relief joins over 48 m. The build disables precomputed sun shadows for this choice. Real slopes and objects can still cast shadows.
 
+In a practice drive, sharing textures alone left a pale ring where the blend ended. The three sand layers in the transition now copy the distant material's albedo controls and use a neutral tint. Check this boundary under low sunlight as well as from above. A painting built with the earlier transition needs one rebuild before incremental placement edits can reuse its dunes.
+
 Switching backgrounds requires rebuilding the painting. Compatible placement edits can reuse the verified result. To revert, select the previous background, save and rebuild. The preview uses a coarser surface and approximate materials. Check the join from the car, turns, both end views, distant detail and frame time in the game.
 
 ### Default ground implementation
