@@ -1,0 +1,131 @@
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const rad=Math.PI/180;
+
+export function angleAt(s,edits){
+ let a=0;
+ for(const e of edits){
+  const t=clamp(1.5-3*Math.abs(s-e.at)/e.length,0,1);
+  a+=e.degrees*t*t*(3-2*t);
+ }
+ return a;
+}
+export function nearest(stations,s){
+ let a=0,b=stations.length-1;
+ while(a+1<b){
+  const m=(a+b)>>1;
+  if(stations[m]<s)a=m;else b=m;
+ }
+ return s-stations[a]<=stations[b]-s?a:b;
+}
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+export function tilt(row,angle){
+ const slope=Math.tan(angle*rad);
+ const width=dist(row[9],row[3]);
+ const right=[0,1].map(k=>(row[9][k]-row[3][k])/width);
+ const arms=row.map(p=>right[0]*(p[0]-row[6][0])+right[1]*(p[1]-row[6][1]));
+ return row.map(([x,y,z],j)=>{
+  const edge=clamp(j,3,9);
+  const arm=arms[edge];
+  const span=Math.max(1e-8,...(j<6?[0,1,2]:[10,11,12]).map(k=>Math.abs(arms[k]-arm)));
+  const t=j===edge?0:clamp(Math.abs(arms[j]-arm)/span,0,1);
+  return [x,y,z-slope*arm*(1-t*t*(3-2*t))];
+ });
+}
+
+function context(canvas){
+ const w=canvas.clientWidth,h=canvas.clientHeight,r=window.devicePixelRatio||1;
+ if(canvas.width!==Math.round(w*r)||canvas.height!==Math.round(h*r)){
+  canvas.width=Math.round(w*r);canvas.height=Math.round(h*r);
+ }
+ const c=canvas.getContext('2d');
+ c.setTransform(r,0,0,r,0,0);
+ c.clearRect(0,0,w,h);
+ return {c,w,h};
+}
+
+function line(c,points,color,width=1,fill=false){
+ c.beginPath();
+ for(const p of points)c.lineTo(p[0],p[1]);
+ if(fill){c.closePath();c.fillStyle=color;c.fill()}
+ c.strokeStyle=color;c.lineWidth=width;c.stroke();
+}
+function circle(c,p,r,color){
+ c.beginPath();c.arc(p[0],p[1],r,0,Math.PI*2);c.fillStyle=color;c.fill();
+}
+
+export function mapView(canvas,{rows,stations},i,edits){
+ const {c,w,h}=context(canvas);
+ const x=rows.map(row=>row[6][0]),y=rows.map(row=>row[6][1]);
+ const left=Math.min(...x),top=Math.min(...y),dx=Math.max(...x)-left,dy=Math.max(...y)-top;
+ const k=Math.min((w-28)/dx,(h-28)/dy);
+ const path=x.map((v,i)=>[(v-left-dx/2)*k+w/2,(y[i]-top-dy/2)*k+h/2]);
+ c.lineCap=c.lineJoin='round';
+ line(c,path,'#3e6152',2);
+ for(const e of edits){
+  const a=nearest(stations,e.at-e.length/2),b=nearest(stations,e.at+e.length/2);
+  line(c,path.slice(a,b+1),'#d77327',5);
+ }
+ circle(c,path[0],4,'#468664');circle(c,path.at(-1),4,'#6a5750');
+ circle(c,path[i],8,'#203b32');circle(c,path[i],5,'#ffd666');
+ return path;
+}
+
+export function roadView(canvas,{rows,stations},i,edits,zoom){
+ const {c,w,h}=context(canvas),o=rows[i][6];
+ const a=rows[Math.max(0,i-2)][6],b=rows[Math.min(rows.length-1,i+2)][6];
+ const dx=(b[0]-a[0])/dist(a,b),dy=(b[1]-a[1])/dist(a,b);
+ const grade=(b[2]-a[2])/dist(a,b);
+ const back=8*zoom,height=3.9*zoom, pitch=Math.atan(height/back*.68-grade);
+ const cos=Math.cos(pitch),sin=Math.sin(pitch),f=Math.min(w*.92,h*1.08);
+ function project([x,y,z]){
+  const lateral=(y-o[1])*dx-(x-o[0])*dy;
+  const ahead=(x-o[0])*dx+(y-o[1])*dy+back;
+  const drop=o[2]+height-grade*back-z;
+  const depth=ahead*cos+drop*sin;
+  const k=f/Math.max(.2,depth);
+  return [w/2+lateral*k,h*.5+(drop*cos-ahead*sin)*k,depth];
+ }
+ const sky=c.createLinearGradient(0,0,0,h);
+ sky.addColorStop(0,'#c4d8d6');sky.addColorStop(.32,'#edf0df');sky.addColorStop(.55,'#bec8ab');sky.addColorStop(1,'#9ea987');
+ c.fillStyle=sky;c.fillRect(0,0,w,h);
+ const faces=[],ribbons=[];
+ let previous,here;
+ const start=nearest(stations,stations[i]-back-15),end=nearest(stations,stations[i]+140*zoom);
+ for(let j=start;j<=end;j++){
+  const angle=angleAt(stations[j],edits);
+  const v=tilt(rows[j],angle).map(project);
+  if(j===i)here=v;
+  if(previous){
+   for(let k=0;k<12;k++){
+    const quad=[previous[k],previous[k+1],v[k+1],v[k]];
+    if(quad.every(p=>p[2]<.2))continue;
+    const depth=quad.reduce((s,p)=>s+p[2],0)/4;
+    const lane=k>=3&&k<9;
+    const color=lane?(Math.abs(angle)>.001?'#dbad6e':'#c3ad8e'):k===2||k===9?'#b59f7d':k===1||k===10?'#a69873':'#919b75';
+    faces.push({depth,quad,color});
+   }
+   if(previous[6][2]>.4&&v[6][2]>.4){
+    for(const k of [3,6,9])if(k!==6||Math.floor(stations[j]/5)%2===0)
+     ribbons.push([previous[k],v[k],k===6?'#fff7dc88':Math.abs(angle)>.001?'#f8d073':'#68594099']);
+   }
+  }
+  previous=v;
+ }
+ faces.sort((a,b)=>b.depth-a.depth);
+ for(const q of faces){
+  c.globalAlpha=clamp(1.12-q.depth/(150*zoom),.08,1);
+  line(c,q.quad,q.color,1,true);
+ }
+ c.globalAlpha=1;
+ for(const [p,q,color] of ribbons)line(c,[p,q],color,1.4);
+ const handles=[here[3],here[9]];
+ c.setLineDash([5,4]);line(c,rows[i].slice(3,10).map(project),'#fff',2);c.setLineDash([]);
+ line(c,here.slice(3,10),'#443d2a',6);line(c,here.slice(3,10),'#ffda50',3);
+ for(const p of handles){
+  circle(c,p,13,'#243d34');circle(c,p,10,'#ffdb4e');
+  line(c,[[p[0]-4,p[1]-2],[p[0],p[1]-6],[p[0]+4,p[1]-2]],'#203b32',1.6);
+  line(c,[[p[0]-4,p[1]+2],[p[0],p[1]+6],[p[0]+4,p[1]+2]],'#203b32',1.6);
+ }
+ circle(c,here[6],4,'#273f34');
+ return handles;
+}

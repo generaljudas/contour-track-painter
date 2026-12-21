@@ -77,6 +77,8 @@ def requires_rebuild(job):
     from new_stage_cook import writers
     if job.get('writers') != writers() or (job.get('plan') or {}).get('reverse'):
         return True
+    if 'camber' in job:
+        return False
     row = _showcase(job['stage'])
     return bool(row and ((job.get('plan') or {}).get('title') != row['title']
                          or (('previous' in row or row.get('practice'))
@@ -96,6 +98,11 @@ def start(stage,draft_id,*,omit_from=None):
         row = registry()['stages'].get(stage, {})
         if row.get('state') == 'installed':
             owner = Path(row['workspace']).resolve(strict=True)
+            if (Path(row['source'])/'original-world.bin').is_file():
+                installed = read(Path(row['source'])/'audit.json')
+                if installed.get('camber', {}).get('edits'):
+                    raise ValueError('This stage has installed camber edits. Use Camber in 3D to change them. '
+                                     'Remove them there and install the original camber before replacing the road with a painting build.')
             if Path(row['owner']) != owner/'engine-state'/'installed.json' or not Path(row['owner']).is_file():
                 raise ValueError('The installed stage ownership record needs repair.')
     with locked('__workflows__'):
@@ -177,21 +184,28 @@ def worker(identity,phase):
         parent=DATA/'builds';parent.mkdir(parents=True,exist_ok=True)
         tmp=parent/('.working-'+identity);dest=parent/(record['stage']+'-'+identity)
         try:
-            draft = draft_get(record['stage'], record['draft_id'], workspace=AUTHOR_WORKSPACE) if AUTHOR_WORKSPACE else draft_get(record['stage'], record['draft_id'])
-            if record.get('road_hash'):
-                from project import track
-                from deployment import discover, validate_root
-                validate_root(discover()[1]/'~mods')
-                if track(record['stage']).hash != record['road_hash']:
-                    raise ValueError('The installed stage and this painting use different surveyed roads.')
-            tmp.mkdir()
-            if draft['revision']!=record['revision']:raise ValueError('The queued draft changed before the build. Start a new build from its current version.')
-            emit(identity,status='building',message='Building the saved draft. You can keep painting.')
-            from build_modes import build
-            doc=draft['project']
-            audit=build(draft['project'],tmp,lambda message:emit(identity,message=message),draft_name=record['draft_name'],
-                        omit_unplaceable=record.get('omit_unplaceable',False),custom_timing=_configure_stage_cook(doc,tmp))
-            (tmp/'audit.json').write_bytes(packed(audit));(tmp/'project.trackpaint.json').write_bytes(packed(draft['project']))
+            if 'camber' in record:
+                import camber
+                tmp.mkdir()
+                emit(identity,status='building',message='Reading installed stage.')
+                audit=camber.build(record,tmp,lambda message:emit(identity,message=message))
+                (tmp/'audit.json').write_bytes(packed(audit))
+            else:
+                draft = draft_get(record['stage'], record['draft_id'], workspace=AUTHOR_WORKSPACE) if AUTHOR_WORKSPACE else draft_get(record['stage'], record['draft_id'])
+                if record.get('road_hash'):
+                    from project import track
+                    from deployment import discover, validate_root
+                    validate_root(discover()[1]/'~mods')
+                    if track(record['stage']).hash != record['road_hash']:
+                        raise ValueError('The installed stage and this painting use different surveyed roads.')
+                tmp.mkdir()
+                if draft['revision']!=record['revision']:raise ValueError('The queued draft changed before the build. Start a new build from its current version.')
+                emit(identity,status='building',message='Building the saved draft. You can keep painting.')
+                from build_modes import build
+                doc=draft['project']
+                audit=build(draft['project'],tmp,lambda message:emit(identity,message=message),draft_name=record['draft_name'],
+                            omit_unplaceable=record.get('omit_unplaceable',False),custom_timing=_configure_stage_cook(doc,tmp))
+                (tmp/'audit.json').write_bytes(packed(audit));(tmp/'project.trackpaint.json').write_bytes(packed(draft['project']))
             tmp.rename(dest)
             emit(identity,folder=str(dest),message='Verifying the installation plan.')
             from install_plan import prepare

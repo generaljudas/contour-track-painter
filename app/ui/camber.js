@@ -1,0 +1,253 @@
+import {angleAt,nearest,roadView,mapView} from './camber_view.js';
+
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const angleLabel=a=>a===0?'0°':Math.abs(a).toFixed(1)+'° '+(a>0?'right':'left');
+
+export function camberEditor(rpc,current){
+ const $=s=>document.getElementById('cb'+s);
+ const dialog=document.getElementById('camber'),scene=$('Scene'),map=$('Map'),review=$('Review');
+ let road,at=100,zoom=1,selection=-1,draft=[],past=[],future=[],busy=false,drag,handles=[],path=[];
+ let playing=0,frame=0,job;
+ const length=()=>Number($('Length').value),degrees=()=>Number($('Angle').value);
+ const proposed=()=>({at, length:length(),degrees:degrees()});
+ const pending=()=>selection<0?degrees()!==0:
+  draft[selection].at!==at||draft[selection].length!==length()||draft[selection].degrees!==degrees();
+ const dirty=()=>road&&(pending()||!same(draft,road.edits));
+ function tell(message,error=false){$('Notice').textContent=message;$('Notice').dataset.error=String(error)}
+ function canClose(){
+  if(!dialog.open)return true;
+  if(busy||review.open)return false;
+  return !dirty()||confirm('Discard unsaved camber changes?');
+ }
+ function clear(){
+  selection=-1;$('Angle').value=0;
+ }
+ function update(next){
+  past.push(draft);future=[];draft=next;clear();list();draw();
+ }
+ function cancel(){
+  if(selection>=0)at=draft[selection].at;
+  clear();list();draw();
+ }
+ function edits(){
+  const all=draft.slice();
+  if(selection>=0)all.splice(selection,1);
+  if(degrees())all.push(proposed());
+  return all;
+ }
+ function issue(){
+  if(!degrees())return selection>=0?'Choose an angle or use Remove to delete this turn.':'';
+  if(at-length()/2<5||at+length()/2>road.length-5)return 'Keep the section 5 m inside the start and finish.';
+  const all=edits();
+  for(let j=nearest(road.stations,at-length()/2);j<=nearest(road.stations,at+length()/2);j++){
+   if(Math.abs(angleAt(road.stations[j],all))>8.000001)return 'Overlapping changes exceed 8°. Reduce the angle or section length.';
+  }
+  return '';
+ }
+ function apply(){
+  if(!pending())return true;
+  const error=issue();
+  if(error){tell(error,true);return false}
+  const next=edits().sort((a,b)=>a.at-b.at);
+  update(next);
+  return true;
+ }
+ function choose(i){
+  if(pending()&&!confirm('Discard the pending adjustment and select another turn?'))return;
+  const e=draft[i];selection=i;at=e.at;
+  $('Angle').value=e.degrees;$('Length').value=e.length;
+  list();draw();
+ }
+ function list(){
+  $('List').replaceChildren();
+  $('Count').textContent=draft.length+(draft.length===1?' turn':' turns');
+  draft.forEach((e,i)=>{
+   const button=document.createElement('button');
+   button.textContent=Math.round(e.at)+' m · '+angleLabel(e.degrees)+' · '+e.length+' m';
+   button.classList.toggle('selected',selection===i);
+   button.onclick=()=>choose(i);$('List').append(button);
+  });
+ }
+ function draw(){
+  if(!road||!dialog.open)return;
+  const i=nearest(road.stations,at),all=edits();
+  handles=roadView(scene,road,i,all,zoom);
+  path=mapView(map,road,i,all);
+  $('Travel').value=at;
+  if(document.activeElement!==$('At'))$('At').value=Math.round(at);
+  $('Distance').textContent=(at/1000).toFixed(3)+' km';
+  const a=angleAt(road.stations[i],all);
+  $('Slope').textContent='Added here · '+angleLabel(a);
+  $('AngleOut').textContent=angleLabel(degrees());
+  $('LengthOut').textContent=length()+' m';
+  $('Range').textContent=Math.round(at-length()/2)+' – '+Math.round(at+length()/2)+' m from start';
+  $('Mode').textContent=selection<0?'New turn':'Turn '+(selection+1);
+  $('New').disabled=selection<0&&!pending();
+  $('Remove').hidden=selection<0;
+  $('Apply').textContent=selection<0?'Add turn':'Update turn';
+  $('Apply').disabled=!pending()||!!issue();
+  $('Cancel').disabled=selection<0&&!pending();
+  $('Undo').disabled=!past.length||pending();
+  $('Redo').disabled=!future.length||pending();
+  $('Save').disabled=busy||!dirty()||!!issue();
+  $('Build').disabled=busy||!!issue()||(!dirty()&&same(draft,road.installed));
+  $('State').textContent=dirty()?'Unsaved':same(draft,road.installed)?'Installed':'Saved';
+  const error=issue();
+  tell(error||'Editing the installed road only. Painting drafts stay separate. Select a saved turn to adjust or remove it.',!!error);
+ }
+ function travel(s){
+  if(!road||busy)return;
+  if(selection>=0&&!pending()){clear();list()}
+  at=clamp(Math.round(s),0,Math.floor(road.length));
+  draw();
+ }
+ function lock(value){
+  busy=value;$('Road').disabled=value;$('Close').disabled=value;
+  dialog.querySelector('.cb-body').inert=value||!road;
+  $('Save').disabled=$('Build').disabled=true;
+ }
+ async function load(key){
+  lock(true);road=null;draft=[];clear();list();
+  $('Picker').hidden=false;
+  $('Choices').inert=true;
+  tell('Reading the installed road and saved camber…');
+  try{
+   road=await rpc('camber.open',{stage:key});
+   draft=road.edits;past=[];future=[];
+   $('Picker').hidden=true;
+   $('Travel').max=$('At').max=Math.floor(road.length);
+   at=Math.min(150,Math.floor(road.length/2));
+   $('Length').value=Math.min(80,Math.floor((road.length-10)/2)*2);
+   zoom=1;list();
+  }catch(e){tell(e.message,true)}
+  finally{$('Choices').inert=false;lock(false);draw()}
+ }
+ async function open(key){
+  if(dialog.open)return;
+  dialog.showModal();lock(true);road=null;draft=[];clear();list();
+  $('State').textContent='';$('Picker').hidden=false;$('Choices').replaceChildren();
+  $('Road').replaceChildren(new Option('Choose an installed stage…',''));
+  tell('Checking installed stages…');
+  try{
+   const roads=await rpc('camber.list',{});
+   for(const r of roads){
+    const distance=(r.length/1000).toFixed(2)+' km';
+    $('Road').add(new Option(r.title+' · '+distance,r.stage));
+    const b=document.createElement('button'),s=document.createElement('span');
+    b.textContent=r.title;s.textContent=distance;b.append(s);
+    b.onclick=()=>{$('Road').value=r.stage;load(r.stage)};
+    $('Choices').append(b);
+   }
+   if(key&&roads.some(r=>r.stage===key)){
+    $('Road').value=key;await load(key);
+   }else{
+    lock(false);
+    tell(roads.length?'Choose the installed stage above. Use the route map or type a distance to find a corner.':'No supported Forward stages with continuous dirt were found in this workspace.');
+    $('Road').focus();
+   }
+  }catch(e){lock(false);tell(e.message,true)}
+ }
+ async function save(){
+  if(!road||busy||!apply())return false;
+  if(same(road.edits,draft))return true;
+  lock(true);
+  try{
+   const saved=await rpc('camber.save',{stage:road.stage,parent:road.parent,revision:road.revision,edits:draft});
+   road.revision=saved.revision;road.edits=draft;
+   lock(false);draw();tell('Camber saved. Build & Install when you’re ready to drive.');return true;
+  }catch(e){lock(false);draw();tell(e.message,true);return false}
+ }
+ async function monitor(action){
+  lock(true);$('Return').disabled=true;$('Install').hidden=true;
+  $('Plan').replaceChildren();$('Progress').textContent=road.title;
+  $('ReviewTitle').textContent=action==='build'?'Building camber':'Installing camber';
+  if(!review.open)review.showModal();
+  try{
+   job=action==='build'?await rpc('camber.build',{stage:road.stage,parent:road.parent,revision:road.revision}):
+    await rpc('workflow.install',{id:job.id,approval:job.plan.plan_id});
+   while(['queued','building','installing'].includes(job.status)){
+    $('Progress').textContent=job.message;
+    await new Promise(r=>setTimeout(r,1300));
+    job=await rpc('workflow.status',{id:job.id});
+   }
+   if(job.status==='ready'){
+    $('ReviewTitle').textContent='Review · '+road.title;
+    $('Progress').textContent=job.install_error||'Close ACR before installing. Only this stage’s road and painting archives will be replaced. The originals are backed up.';
+    const p=job.plan,pre=document.createElement('pre');
+    pre.textContent=[p.physical_destination||p.destination,'Plan '+p.plan_id,...(draft.length?draft.map(e=>e.at+' m · '+angleLabel(e.degrees)+' over '+e.length+' m'):['Restore the original camber']),
+     '', 'Remove',...Object.keys(p.actions.remove),'','Install',...Object.keys(p.actions.install)].join('\n');
+    $('Plan').append(pre);$('Install').hidden=false;
+   }else if(job.status==='installed'){
+    $('ReviewTitle').textContent='Installed · '+road.title;
+    $('Progress').textContent=job.receipt?.stage_management_error||'Ready for offline driving. The original painting drafts are unchanged.';
+    const position=at;
+    await load(road.stage);at=position;
+   }else throw Error(job.message);
+  }catch(e){$('ReviewTitle').textContent='Camber update stopped';$('Progress').textContent=e.message}
+  finally{lock(false);$('Return').disabled=false;draw()}
+ }
+ document.getElementById('startCamber').onclick=()=>open();
+ document.getElementById('openCamber').onclick=()=>open(current());
+ $('Road').onchange=()=>{
+  if(!$('Road').value||!canClose()){$('Road').value=road?.stage||'';return}
+  load($('Road').value);
+ };
+ $('Close').onclick=()=>{if(canClose()){dialog.close();road=null;playing=0;drag=null}};
+ dialog.oncancel=e=>{e.preventDefault();$('Close').click()};
+ review.oncancel=e=>{e.stopPropagation();if(busy)e.preventDefault()};
+ $('Return').onclick=()=>review.close();
+ $('Save').onclick=save;
+ $('Build').onclick=async()=>{if(await save())await monitor('build')};
+ $('Install').onclick=()=>monitor('install');
+ $('Angle').oninput=$('Length').oninput=draw;
+ $('Travel').oninput=e=>travel(+e.target.value);
+ $('At').onchange=e=>{travel(+e.target.value);e.target.value=at};
+ $('At').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+ $('Next').onclick=()=>travel(at+10);$('Back').onclick=()=>travel(at-10);
+ $('Low').onclick=()=>{zoom=.77;draw()};$('High').onclick=()=>{zoom=2.7;draw()};
+ $('Apply').onclick=apply;$('Cancel').onclick=cancel;
+ $('New').onclick=()=>{if(apply()){clear();list();draw()}};
+ $('Remove').onclick=()=>update(draft.filter((_,i)=>i!==selection));
+ function history(from,to){
+  if(from.length&&!pending()){to.push(draft);draft=from.pop();clear();list();draw()}
+ }
+ $('Undo').onclick=()=>history(past,future);$('Redo').onclick=()=>history(future,past);
+ map.onpointerdown=e=>{
+  let best=Infinity,index=0;
+  path.forEach(([x,y],i)=>{const d=Math.hypot(x-e.offsetX,y-e.offsetY);if(d<best){best=d;index=i}});
+  travel(road.stations[index]);
+ };
+ const handle=e=>handles.findIndex(p=>Math.hypot(e.offsetX-p[0],e.offsetY-p[1])<23);
+ scene.onpointerdown=e=>{
+  const j=handle(e);if(j<0)return;
+  drag={y:e.clientY,angle:degrees(),sign:j?1:-1};scene.setPointerCapture(e.pointerId);
+ };
+ scene.onpointermove=e=>{
+  scene.style.cursor=drag||handle(e)>=0?'ns-resize':'default';
+  if(!drag)return;
+  $('Angle').value=clamp(drag.angle+drag.sign*(e.clientY-drag.y)/11,-8,8);draw();
+ };
+ scene.onlostpointercapture=()=>{drag=null};
+ scene.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.001),.74,3.5);draw()};
+ function step(){
+  if(!playing||!road||busy||review.open){playing=0;return}
+  travel(at+playing);frame=setTimeout(step,55);
+ }
+ dialog.addEventListener('keydown',e=>{
+  if(!road||busy||review.open)return;
+  const k=e.key.toLowerCase();
+  if(e.ctrlKey&&['s','z','y'].includes(k)){
+   e.preventDefault();e.stopPropagation();
+   if(k==='s')save();else $(k==='y'||e.shiftKey?'Redo':'Undo').click();
+  }else if(['w','s'].includes(k)&&!e.altKey&&!e.ctrlKey&&e.target!==$('At')){
+   e.preventDefault();e.stopPropagation();
+   if(!playing){playing=(k==='w'?1:-1)*(e.shiftKey?5:1);step()}
+  }
+ });
+ function stop(){playing=0;clearTimeout(frame)}
+ window.addEventListener('keyup',e=>{if(['w','s'].includes(e.key.toLowerCase()))stop()});
+ window.addEventListener('blur',stop);
+ new ResizeObserver(draw).observe(scene);
+ return {canClose};
+}

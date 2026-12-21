@@ -107,6 +107,16 @@ Use **Skyline** on an imported survey to compare the original view and seven alt
 
 **Updating an older dune stage** takes one rebuild. Open its saved draft and use **Build & Install**. You can keep your existing foliage and saved width. For the [Hafren Ridge showcase settings](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab), choose 5.5 m per side. The former continuous dirt test option now appears as **Desert Dunes Fill**.
 
+## Add camber to an installed road
+
+1. Choose **Camber in 3D** on the welcome screen. Select the installed Forward stage by name and timed distance. This opens the road from ACR even if a similarly named painting uses an older survey.
+2. Click the route map or type metres from the start. Move with **W/S**, hold **Shift** for faster travel and use the wheel to zoom. The preview shows road geometry without scenery. The dashed white cross-section shows the original surface.
+3. Drag a yellow handle or use **Added camber**. Right lowers the right edge as you look along the route. Adjust **Section length** and choose **Add turn**. Repeat for other turns. The angle eases in over the first third and out over the last third. The original bumps, crown and centre heights remain. The shoulders blend back into the existing ground.
+4. Select a turn to change it, then choose **Update turn** or **Remove**. Use **Save** or **Ctrl+S** to keep this camber draft. **Build & Install** saves pending adjustments and prepares a review. Close ACR and choose **Install this revision**. Only the selected stage's world and painting archives are replaced. Allow space for the build and a recovery copy.
+5. To return to the original road, remove all the turns and build and install again. A normal painting rebuild uses the original survey and can replace custom stage details. Keep using the camber editor for these changes.
+
+This tool requires a managed full Forward installation with continuous dirt, the original build records and a supported seven-column road in this workspace. Each edit covers 40–500 m, at least 5 m inside the timing lines. Overlapping adjustments add together up to 8° in either direction. The limit applies to the added tilt. The survey may already slope in either direction. Start small and check the result in offline Free Practice.
+
 ## Edit a Free Draw road
 
 Save your painting. Choose **Edit road** above the map to reopen the original Free Draw points and elevation profile. Drag a point, click beyond the finish to extend the route, or choose **Edit elevation · 2D + 3D**. You can also adjust width and banking. **Back to painting** lets you cancel.

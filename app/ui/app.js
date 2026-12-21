@@ -2,6 +2,7 @@ import {TransformBar,changeTransform,stepTransform,dragTransform,nudge,samePoint
 import {Driver} from "./driver.js";
 import {navigationDelta} from "./navigation.js";
 import {paintingTool,brushWheel} from "./shortcuts.js";
+import {camberEditor} from './camber.js';
 import {roadEditor} from './road_editor.js';
 import {applyEdit} from './wizard_paint.js';
 import {helper} from "./helper.js";
@@ -35,6 +36,7 @@ const layersUI=new LayersUI({
 });
 async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:body instanceof Blob?body:JSON.stringify(body)});if(!r.ok){let t=await r.text();try{t=JSON.parse(t).error}catch{}throw Error(t)}return r}
 const json=async(u,d)=>(await api(u,d)).json();
+const camber=camberEditor(rpc,()=>stage?.key);
 const road=roadEditor({
  rpc,refreshStageList,load,
  current:()=>stage,
@@ -97,7 +99,7 @@ async function restoreDraft(id){
  doc=result.project;savedRevision=result.revision;serial++;pendingChanges=false;history=[];future=[];refresh();syncFar();syncRoadWidth();syncLoadingPhoto();$('saveStatus').textContent='Draft opened';return result;
 }
 window.contourClose=async()=>{
- if(!road.canClose()){window.chrome.webview.postMessage({type:'close-cancelled'});return}
+ if(!camber.canClose()||!road.canClose()){window.chrome.webview.postMessage({type:'close-cancelled'});return}
  if(gesture)finish(null,false);
  await saveChain.catch(()=>{});
  if(pendingChanges&&!confirm('Discard unsaved changes and close? Choose Cancel to keep painting or save your draft.')){
@@ -668,6 +670,7 @@ async function load(key,imported=null){
   stage=s;view.survey=survey;savedRevision=d.revision;doc=imported||d.project;ctx.doc=doc;
   pendingChanges=false;syncPalette();history=[];future=[];gesture=null;serial++;
   $('stage').value=key;$('currentRoute').textContent=s.name;
+  $('openCamber').hidden=!key.startsWith('lidar-')||s.source?.kind==='contour-sketch/1';
   $('editRoad').hidden=s.source?.kind!=='contour-sketch/1';
   try{localStorage.setItem('contour.lastStage',key)}catch{}
   $('station').max=s.length;$('total').textContent=(s.length/1000).toFixed(2)+' km';
@@ -911,7 +914,7 @@ $('testingFilter').onchange=()=>{const filter=$('testingFilter').value;$('testin
 $('sizeFilter').onchange=()=>{if($('sizeFilter').value==='details')$('collection').value='local';limit=36;$('assetList').scrollTop=0;library()};
 document.onkeydown=e=>{
  const k=e.key.toLowerCase();
- if(e.isComposing||$('roadEditor').open||$('appUpdateDialog').open||$('assetBrowser').open||$('newTrackDialog').open||
+ if(e.isComposing||$('camber').open||$('roadEditor').open||$('appUpdateDialog').open||$('assetBrowser').open||$('newTrackDialog').open||
     $('collabDialog').open||$('previewDialog').open||$('greeceFillDialog').open)return;
  if(workUI?.handleSaveShortcut(e)||!doc||navigationBlocked())return;
  const nextTool=paintingTool(e,live);

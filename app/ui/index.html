@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contour Track Painter</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/survey.css"><link rel="stylesheet" href="/helper.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contour Track Painter</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/survey.css"><link rel="stylesheet" href="/helper.css"><link rel="stylesheet" href="/camber.css"></head>
 <body class="at-start">
 <header><div class="header-brand"><div class="brand"><svg class="mark" viewBox="0 0 42 38" width="36" height="33" fill="none" aria-hidden="true"><path d="M3 31 16 8c3-5 8-5 11 0l12 23M10 31l10-17q1.5-3 3 0l10 17m-16 0 4.5-8 4.5 8" stroke="#ffc340" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/></svg>Contour<span class="brand-sub">Track Painter</span></div><button id="appUpdate" hidden>Update available</button></div>
 <div class="head-actions"><button id="startImport">Import painting…</button><button id="newTrack">New Track</button><button id="collaborate">Share &amp; Combine</button><span id="saveStatus" aria-live="polite">No track open</span><button id="drafts">Drafts</button><button id="saveDraft" title="Update current draft (Ctrl+S)">Save</button><button id="saveAs" title="Create another named draft (Ctrl+Shift+S)">Save As…</button><button id="build" class="orange">Build &amp; Install</button><button id="projectMenu" aria-expanded="false">Project</button></div>
@@ -34,6 +34,7 @@
     <div class="start-actions">
      <button id="startNew"><span aria-hidden="true">＋</span> New Track</button>
      <button id="startDrafts">Drafts</button>
+     <button id="startCamber">Camber in 3D</button>
      <button id="browseAssets">Browse assets</button>
     </div>
    </div>
@@ -48,6 +49,53 @@
   </div>
  </div>
 </section>
+<dialog id="camber" aria-labelledby="camberHeading">
+ <div class="cb-top">
+  <h2 id="camberHeading">Camber in 3D</h2>
+  <select id="cbRoad" aria-label="Installed stage"></select>
+  <span id="cbState"></span>
+  <button id="cbSave">Save</button><button id="cbBuild" class="orange">Build &amp; Install</button>
+  <button id="cbClose" aria-label="Close camber editor">×</button>
+ </div>
+ <div id="cbPicker">
+  <h2>Choose an installed stage</h2>
+  <p>Open the road you drive in ACR. Your painting drafts stay separate.</p>
+  <div id="cbChoices"></div>
+ </div>
+ <div class="cb-body">
+  <div class="cb-left">
+   <div class="cb-view">
+    <canvas id="cbScene" aria-label="Road preview with draggable left and right handles"></canvas>
+    <div class="cb-hud"><b id="cbDistance"></b><span id="cbSlope"></span></div>
+    <div class="cb-views"><button id="cbLow">Road level</button><button id="cbHigh">Overview</button></div>
+    <div class="cb-tip">Drag a yellow handle to bank the road · W / S to travel · Scroll to zoom</div>
+   </div>
+   <div class="cb-nav"><button id="cbBack">−10 m</button><input type="range" id="cbTravel" min="0" step="1" aria-label="Position from start"><button id="cbNext">+10 m</button>
+    <input id="cbAt" type="number" step="1" min="0" aria-label="Metres from start"> m</div>
+  </div>
+  <div class="cb-side">
+   <div class="cb-label">Route · click to travel</div>
+   <canvas id="cbMap" aria-label="Stage map"></canvas>
+   <div class="cb-row"><strong id="cbMode">New turn</strong><button id="cbNew">+ New turn</button></div>
+   <label>Added camber <output id="cbAngleOut"></output></label>
+   <input type="range" min="-8" max="8" step="0.1" id="cbAngle" aria-label="Added camber">
+   <div class="cb-row cb-small"><span>Lower left</span><span>Lower right</span></div>
+   <label>Section length <output id="cbLengthOut"></output></label>
+   <input type="range" min="40" max="500" step="2" id="cbLength" aria-label="Section length">
+   <p id="cbRange"></p>
+   <div class="cb-row"><button id="cbApply">Add turn</button><button id="cbCancel">Cancel</button><button id="cbRemove">Remove</button></div>
+   <div class="cb-row"><strong id="cbCount"></strong><button id="cbUndo">Undo</button><button id="cbRedo">Redo</button></div>
+   <div id="cbList"></div>
+   <p>Edits tilt the existing surface around its centre. Bumps and crown stay in place. Each end blends over one third of the section.</p>
+  </div>
+ </div>
+ <div id="cbNotice" role="status"></div>
+ <dialog id="cbReview" aria-label="Camber installation review">
+  <h2 id="cbReviewTitle">Building camber</h2>
+  <p id="cbProgress"></p><div id="cbPlan"></div>
+  <div class="cb-row"><button id="cbReturn">Back</button><button id="cbInstall" class="orange">Install this revision</button></div>
+ </dialog>
+</dialog>
 <dialog id="assetBrowser" aria-labelledby="browserTitle">
  <form method="dialog"><button class="close" aria-label="Close asset library">×</button></form>
  <h2 id="browserTitle">Asset Library</h2>
@@ -71,7 +119,7 @@
 <ul id="paintLayersList" aria-label="Painted assets"></ul>
 <div class="paint-layers-actions"><button type="button" id="removePaintLayer" disabled>Remove all placements</button><p>Select an asset to highlight it in Plan view and edit its placements.</p></div>
 </div></aside>
-<section id="mapPanel"><div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">No draft open</strong><span id="currentDraftState" role="status"></span><div class="route-choice">Road <span id="currentRoute">No track open</span><select id="stage" hidden aria-label="Road"></select></div></div><button type="button" id="editRoad" hidden>Edit road</button><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on">Plan</button><button id="driverMode">Driver view</button></div></div>
+<section id="mapPanel"><div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">No draft open</strong><span id="currentDraftState" role="status"></span><div class="route-choice">Road <span id="currentRoute">No track open</span><select id="stage" hidden aria-label="Road"></select></div></div><button type="button" id="openCamber" hidden>Camber in 3D</button><button type="button" id="editRoad" hidden>Edit road</button><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on">Plan</button><button id="driverMode">Driver view</button></div></div>
 <div class="viewport" id="viewport">
 <canvas id="perspective" aria-hidden="true" hidden></canvas>
 <canvas id="map" tabindex="0" aria-label="Track painting canvas"></canvas><div class="floating tools">
