@@ -154,6 +154,47 @@ class DraftListingTests(unittest.TestCase):
         with self.assertRaises(json.JSONDecodeError):
             drafts.listing(stage)
 
+    def test_delete_and_recover_draft_with_unsupported_background(self):
+        key = imported_track.create_sample()['stage']
+        doc = project.blank(key)
+        current = drafts.create(doc, drafts.fingerprint(doc), 'Keep')['draft']
+        legacy = dict(doc, far_away=dict(preset='elatia_360', variation=4, lighting='soft'))
+        row = drafts._checkpoint(legacy, 'Older background')
+        params = dict(stage=key, id=row['id'])
+        file = drafts.path(key, row['id'])
+        original = file.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'background only needs its preset'):
+            automation.dispatch('draft.get', params)
+        self.assertEqual(automation.dispatch('draft.trash', params), row)
+        self.assertEqual(drafts.listing(key), [current])
+        self.assertEqual(drafts.trashed(key), [row])
+        self.assertEqual(automation.dispatch('draft.untrash', params), row)
+        self.assertEqual(file.read_bytes(), original)
+        with self.assertRaisesRegex(ValueError, 'background only needs its preset'):
+            drafts.restore(key, row['id'], current['revision'])
+        self.assertEqual(drafts.current(key), doc)
+
+    def test_draft_moves_reject_mismatched_identity_stage_or_revision(self):
+        key = 'lidar-123456789abc'
+        project.STAGES[key] = ('Forest',)
+        doc = dict(stage=key, added=[], removed=[])
+        row = drafts._checkpoint(doc, 'Draft')
+        file = drafts.path(key, row['id'])
+        deleted = file.parent/'.trash'/file.name
+        deleted.parent.mkdir()
+        other = dict(doc, stage='lidar-111111111111')
+        entry = dict(row, project=doc)
+        for move, source, target in [(drafts.trash, file, deleted), (drafts.untrash, deleted, file)]:
+            for bad in [dict(entry, id='0'*32), dict(entry, stage=other['stage']),
+                        dict(entry, project=other, revision=drafts.fingerprint(other)),
+                        dict(entry, revision='0'*64)]:
+                source.write_bytes(painter.packed(bad))
+                with self.assertRaisesRegex(ValueError, 'integrity'):
+                    move(key, row['id'])
+                self.assertTrue(source.exists())
+                self.assertFalse(target.exists())
+            source.unlink()
+
     def test_listing_never_substitutes_for_validation_or_revision_checks(self):
         key = imported_track.create_sample()['stage']
         doc = project.blank(key)

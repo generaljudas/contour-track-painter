@@ -108,14 +108,22 @@ def browse(*, include_official=False):
         rows.extend(dict(row, **labels) for row in listing(key, 200))
     return rows
 
+def _read_verified(file, stage, identity):
+    """Check the saved snapshot without requiring this editor to open it."""
+    entry = read(file)
+    doc = entry['project']
+    if (entry['stage'] != stage or entry['id'] != identity or
+            not isinstance(doc, dict) or doc.get('stage') != stage or
+            fingerprint(doc) != entry['revision']):
+        raise ValueError('Draft integrity check failed.')
+    return entry
+
 def get(stage,identity,*,workspace=None):
     file = path(stage,identity)
     if workspace is not None:
         file = workspace / file.relative_to(DATA)
-    entry = read(file)
+    entry = _read_verified(file, stage, identity)
     validate(entry['project'])
-    if entry['stage']!=stage or entry['id']!=identity or fingerprint(entry['project'])!=entry['revision']:
-        raise ValueError('Draft integrity check failed.')
     return entry
 
 def rename(stage, identity, name):
@@ -130,11 +138,12 @@ def rename(stage, identity, name):
 
 def trash(stage, identity):
     with locked(stage):
-        entry=get(stage, identity)
-        target=folder(stage)/'.trash'/path(stage, identity).name
+        source=path(stage, identity)
+        entry=_read_verified(source, stage, identity)
+        target=source.parent/'.trash'/source.name
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.exists():raise ValueError('A deleted draft with this ID already exists.')
-        os.rename(path(stage, identity), target)
+        os.rename(source, target)
     return {k:v for k,v in entry.items() if k!='project'}
 
 def trashed(stage):
@@ -144,9 +153,7 @@ def untrash(stage, identity):
     target=path(stage, identity)
     source=folder(stage)/'.trash'/target.name
     with locked(stage):
-        entry=read(source);validate(entry['project'])
-        if entry['stage']!=stage or entry['id']!=identity or fingerprint(entry['project'])!=entry['revision']:
-            raise ValueError('Draft integrity check failed.')
+        entry=_read_verified(source, stage, identity)
         if target.exists():raise ValueError('This draft already exists.')
         os.rename(source,target)
     return {k:v for k,v in entry.items() if k!='project'}

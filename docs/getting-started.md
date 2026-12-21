@@ -4,7 +4,7 @@ To drive El Habal, Pánuco Forward or Castle Creek without the editor, [pick a W
 
 Contour lets you make or decorate a rally stage and drive it offline in Assetto Corsa Rally. Try a finished stage first to see what Contour builds. Then open a copy to decorate or bring your own elevation map. You build the stage in Contour and drive it in Assetto Corsa Rally.
 
-Download the complete **0.3.13 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.13) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
+Download the complete **0.3.14 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.14) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
 
 ## First run and updates
 
@@ -25,7 +25,7 @@ In builds with the welcome screen, Contour opens with **No track open**. Choose 
 
 ### Update Contour
 
-Save your draft and click **Update available** to install 0.3.13. The [Wizard](#contour-wizard) now understands follow-up requests about your layout and can put **Edit road** and **Back to painting** in the same corner on Free Draw stages. Existing saved tools remain available. Practice editor experiments do not transfer into the live editor. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
+Save your draft and click **Update available** to install 0.3.14. The [Wizard](#contour-wizard) now understands follow-up requests about your layout and can put **Edit road** and **Back to painting** in the same corner on Free Draw stages. Existing saved tools remain available. Practice editor experiments do not transfer into the live editor. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
 
 Contour checks for releases in the background. When **Update available** appears next to the Contour logo and name at the top left, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
 
@@ -198,6 +198,7 @@ Before building a texture test, use **Copy asset list** to capture the current p
 - **Save** or Ctrl+S updates the **Current draft** shown above the route. The button reads **Saving…** while the update is in progress. Your first save asks for a name. Save before closing or switching if you want to keep your edits.
 - **Save As.** or Ctrl+Shift+S creates a named copy of the painting on screen and makes it current. Use it before trying a new variation you want to keep separately.
 - **Drafts** lists painting summaries across editable routes. Protected showcases appear first with their installation status when available. Choose **Open editable copy** to create a separate stage. **Open draft** loads and checks the full painting. **Rename** changes its label, and **Overwrite** replaces a draft on the current route with the painting on screen.
+- **Delete** moves the saved file to **Deleted drafts** without changing your current painting or installed stage. You can delete and restore an older draft even if its background settings prevent it from opening.
 - Expand **Deleted drafts for current route** to load recovery copies. These include the painting saved before you opened another draft, earlier versions of updated drafts and drafts moved with **Delete**. Click **Restore** to return a draft to the saved list, then open it there. Use **Delete permanently** only to discard a recovery copy you no longer need. This cannot be undone.
 
 Use **Share & Combine** to share your route and painting. Blending is additive. Choose a target to keep its existing placements and track settings, then add missing placements from the source in one action. The review counts different versions and keeps the target's version automatically. Make final removals after blending and save the result. The **Project** menu's **Export painting file** and **Import painting file** work with painting data for a route already available on the machine. **Export builder scene** saves a scene description for the build tools. [Team files and blending](collaboration.md)
