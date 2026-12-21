@@ -333,6 +333,7 @@ def _has_continuous_dunes(audit):
                 and horizon.get('dune_scale') == SCALE
                 and horizon.get('wind_ripples') is True
                 and horizon.get('detail_fade_m') == DETAIL_M
+                and horizon.get('sand_lighting') == 2
                 and horizon.get('precomputed_sun_shadows') is False)
     return horizon.get('material') == ground['material']
 

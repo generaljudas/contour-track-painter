@@ -74,6 +74,21 @@ def smoothstep(t):
     return x*x*(3.-2.*x)
 
 
+def ease_hollow(normals, distance):
+    """Limit the lighting slope through the steep return without flattening distant ridges."""
+    n = normals.copy()
+    ramp = smoothstep(distance / 10.)
+    near = 1. - smoothstep((distance - 42.) / 63.)
+    grade = np.linalg.norm(n[:, :2], axis=1) / np.maximum(n[:, 2], 1.e-8)
+    # Fourth-order saturation keeps modest grades close to their measured slope.
+    factor = (1. + (grade / .105)**4)**(-.25)
+    blend = ramp * near
+    active = blend > 0.
+    n[active, :2] *= (1. + blend[active] * (factor[active] - 1.))[:, None]
+    n[active] /= np.linalg.norm(n[active], axis=1, keepdims=True)
+    return n
+
+
 def grain_v(line, xy):
     """Run the grain along the route, keeping precision on long stages."""
     line = np.asarray(line)[:, :2]
@@ -136,6 +151,68 @@ def bind(pk, track, art):
     enriched, refs = add_materials(pk, resolver, [path])
     idx = component(pk, True)[0]
     return with_dependencies(enriched, {idx: [refs[path]]}), path, refs[path]
+
+
+# ACR 26756580. Both Wales sky lights sample the same donor volume.
+# Keep all texture references and grid dimensions intact. Move the lighting
+# volume below the stage so its forest occlusion cannot fall on the sand.
+PROBE_SHIFT_CM = -1_000_000.
+PROBE_HEIGHTS = (58700., 26300.)
+SKY_PROBES = {'Captured Scene Sky Light': (41, 65), 'Cubemap Sky Light': (11, 53)}
+
+
+def _shift_probes(body, name, resolve):
+    import struct
+
+    start, refs_at = SKY_PROBES[name]
+    grid = struct.pack('<8i6d', 2, 8, 8, 4, 8, 8, 4, 2, 1400., 1400., 4000., 5600., 5600., 4000.)
+    pos = start + len(grid)
+    if body[start:pos] != grid or len(body) < pos + refs_at + 24:
+        raise ValueError('Unsupported sky probe grid.')
+    refs = struct.unpack_from('<ii', body, pos + refs_at)
+    root = '/Game/Levels/WalesS4HafrenSouthBakedOcclusionTextures/'
+    expected = (root + 'T_IndirectionTexture_M', root + 'T_ProbeColumnsHeightAtlas_M')
+    if any(i >= 0 for i in refs) or tuple(map(resolve, refs)) != expected:
+        raise ValueError('Unexpected sky probe textures.')
+    pos += refs_at + 8
+    moved = tuple(x + PROBE_SHIFT_CM for x in PROBE_HEIGHTS)
+    bounds = struct.unpack_from('<2d', body, pos)
+    if bounds == moved:
+        return body
+    if bounds != PROBE_HEIGHTS:
+        raise ValueError('Unexpected Wales probe heights.')
+    return body[:pos] + struct.pack('<2d', *moved) + body[pos+16:]
+
+
+def isolate_sky(raw, build):
+    """Keep the template's static occlusion volume clear of the surveyed sand."""
+    from native import export_index, import_path
+    from stagegen.build.zen_write import rewrite_package
+    from stagegen.extract.zen import Package
+
+    if build != '26756580':
+        raise ValueError('Unsupported sky probe layout for this ACR build.')
+    pk = Package(raw)
+    changed = {}
+    for name in SKY_PROBES:
+        i = export_index(pk, name)
+        export = pk.exports[i]
+        if export.class_index != 0x697FBE5A3DBB9CC5:
+            raise ValueError('Unexpected sky light class.')
+        body = pk.export_bytes(export)
+        shifted = _shift_probes(body, name, lambda ref: import_path(pk, ref))
+        if shifted != body:
+            changed[i] = shifted
+    if not changed:
+        return raw
+    result = rewrite_package(pk, changed)
+    after = Package(result)
+    if (after.imported_package_names() != pk.imported_package_names()
+            or len(after.exports) != len(pk.exports)
+            or any(after.export_bytes(after.exports[i]) != (changed[i] if i in changed else pk.export_bytes(e))
+                   for i, e in enumerate(pk.exports))):
+        raise ValueError('Sky probe adjustment failed readback.')
+    return result
 
 
 # DirectionalLightComponent fields in the verified Wales template.

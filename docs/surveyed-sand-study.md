@@ -16,3 +16,16 @@ Use the Gold Hill 69 m test and the 1.31 km Free Draw Hairpin as visual referenc
 2. The helper extends a temporary ground sampler, runs Contour's seeded Greece Soft Fill and excludes existing editable ground. For trial parity it uses the closest of ten nearby edge segments and a 5–72.75 m centreline window. Retention follows one minus smoothstep over 54 m with seed 7471. Keep asset IDs and transforms from the generator and fit ground contact against the new mesh.
 3. Append the returned records to generated streaming records and the cells to the package inputs. Keep the separate `dune-edge-` inventory out of the saved painting. Verify cell IDs and counts on readback. Reuse those cells for lighting changes. Refit on any change to the surface or autofill inputs.
 4. Before exposing this in the editor, respect the author's fill choice, test exact segment distances on long edges, and review tight switchbacks. The Hairpin start is 156 m higher than the finish just 100 m away in plan. The study retained 2,111 additions on slopes over 60°. Review slope limits separately from the lighting tests.
+
+## Hairpin lighting comparisons on build 26756580
+
+Revision 86 was the visual baseline. With clear weather and a fixed view of the descent at 15:45, the same mottled marks persisted after reducing the horizontal component of every sand normal to 6% (87), switching off ground shadow casting (88), removing baked sun references (89) and lowering the sky grid box (90). Moving the grid sideways by 10 km cleared the streaks (91), but made the grass too bright. The hollow still had its own dark patch.
+
+Revision 92 keeps the baseline sun, ground shadows, survey geometry and vegetation. It changes two things for Imperial Dunes.
+
+* In both Wales sky lights, shift the column height atlas bounds down 10 km to keep the borrowed level's baked sky occlusion off the desert. Leave the grid dimensions, texture references and light settings intact. Check the donor build, export classes, grid layout, texture paths and original bounds before writing. Verify all exports on readback. Repeating this operation must leave the package unchanged.
+* Soften steep lighting normals locally with a smooth grade limit of 0.105. The effect starts at zero at the shared rim, reaches full strength at 10 m and fades from 42 to 105 m. Keep the original ripple coordinates. The shaded fold at the foot of the hill should remain visible.
+
+The incremental study reused 2,582 packages and changed two. The production functions reproduced the installed main package and all 368,221 sand normals. Of those, 158,384 changed from the baseline. All other sand vertex fields stayed identical. The audit now requires `sand_lighting=2` for Imperial scenery reuse, so older projects refresh on the next cook.
+
+The distant streaks were absent in the clear morning, noon and evening descent views. The concentrated black patch behind the finish arch softened to a crease. The slope still casts broad shade, and the vegetation keeps its shadows. These observations apply to the fixed Hairpin camera views above. Recheck other templates and game builds before extending the adjustment.

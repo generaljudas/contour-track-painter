@@ -258,6 +258,42 @@ class ContinuousGroundTests(unittest.TestCase):
             self.assertEqual(len(np.unique(cap)), 9)
             self.assertAlmostEqual(float(np.ptp(cap))*GRAIN_M, 4.23, delta=.07)
 
+    def test_isolate_only_the_two_template_sky_probe_heights(self):
+        import struct
+        from sand_transition import _shift_probes, PROBE_HEIGHTS, SKY_PROBES
+
+        paths = {-7: '/Game/Levels/WalesS4HafrenSouthBakedOcclusionTextures/T_IndirectionTexture_M',
+                 -8: '/Game/Levels/WalesS4HafrenSouthBakedOcclusionTextures/T_ProbeColumnsHeightAtlas_M'}
+        for name, (start, refs) in SKY_PROBES.items():
+            grid = struct.pack('<8i6d', 2, 8, 8, 4, 8, 8, 4, 2, 1400., 1400., 4000., 5600., 5600., 4000.)
+            head = bytes(start) + grid
+            tail = bytes(refs) + struct.pack('<ii', -7, -8)
+            head += tail
+            tail = b'end'
+            raw = head + struct.pack('<2d', *PROBE_HEIGHTS) + tail
+            shifted = _shift_probes(raw, name, paths.get)
+            expected = list(PROBE_HEIGHTS)
+            for k in (0, 1):
+                expected[k] -= 1_000_000.
+            self.assertEqual(shifted, head + struct.pack('<2d', *expected) + tail)
+            self.assertEqual(_shift_probes(shifted, name, paths.get), shifted)
+            for bad in (raw[:start], head + bytes(16) + tail, raw[:-9]):
+                with self.assertRaises(ValueError):
+                    _shift_probes(bad, name, paths.get)
+            with self.assertRaises(ValueError):
+                _shift_probes(raw, name, lambda _: 'other')
+
+    def test_hollow_preserves_rim_and_distant_faces(self):
+        from sand_transition import ease_hollow
+        steep = np.array([.8, 0., .6])
+        old = np.array([steep, steep, steep, steep, [0., 0., 1.]])
+        lit = ease_hollow(old, np.array([0., 10., 42., 105., 20.]))
+        np.testing.assert_array_equal(lit[[0, 3, 4]], old[[0, 3, 4]])
+        np.testing.assert_allclose(np.linalg.norm(lit, axis=1), 1.)
+        self.assertTrue(np.all(lit[1:3, 0] / lit[1:3, 2] <= .105))
+        self.assertTrue(np.all(lit[1:3, 0] > 0.))
+
+
     def test_only_a_verified_imperial_join_can_be_reused_for_scenery(self):
         from continuous_ground import STYLE
         from incremental_paint import _has_continuous_dunes
@@ -266,7 +302,7 @@ class ContinuousGroundTests(unittest.TestCase):
         horizon = dict(preset='imperial_360', near_material='soil', material='sand',
                        source_sha256=SHA, open_survey_edges=0,
                        dune_scale=SCALE, wind_ripples=True, detail_fade_m=DETAIL_M,
-                       continuous_sand=True, precomputed_sun_shadows=False)
+                       continuous_sand=True, sand_lighting=2, precomputed_sun_shadows=False)
         audit = dict(ground_style=dict(style=STYLE, material='soil'), horizon=horizon)
         self.assertTrue(_has_continuous_dunes(audit))
         for key in horizon:

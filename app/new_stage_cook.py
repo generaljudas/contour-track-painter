@@ -431,8 +431,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     progress('Updating painting visibility and the selected road texture width.')
     main = stream_cells(prior, records + streams, track)
     if imperial:
-        from sand_transition import sunlight
-        main = sunlight(main, fs.build, False)
+        from sand_transition import isolate_sky, sunlight
+        main = isolate_sky(sunlight(main, fs.build, False), fs.build)
     if dressing:
         _verify_dressing(main, dressing['cells'])
     after = Package(main)
