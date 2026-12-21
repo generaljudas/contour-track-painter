@@ -180,35 +180,42 @@ class ContinuousGroundTests(unittest.TestCase):
         self.assertFalse(report['collision'])
         self.assertGreaterEqual(report['minimum_extent_m'], 2500)
 
-    def test_surround_layers_use_far_sand_controls_and_preserve_soil(self):
-        import struct
-        from sand_transition import match_sand
+    def test_one_sand_surface_has_a_uniform_tail_and_no_ridge_boundary(self):
+        from sand_transition import sand_colour, sand_uv, GOLD, FADE_M
+        rim = np.array([[0., 0., 0.]])
+        d = np.array([0., 10., 20., FADE_M, 63., 64., 65., 2500.])
+        xyz = np.column_stack([d, d*0, d*0])
+        up = np.tile([0., 0., 1.], (len(d), 1))
+        uv, phase = sand_uv(rim, xyz, up, xyz)
+        self.assertEqual(phase[0], 0.)
+        self.assertTrue((np.diff(phase) >= 0).all())
+        self.assertTrue((phase[d >= FADE_M] == 1).all())
+        self.assertTrue((uv[d >= FADE_M, :, 0] == .875).all())
+        np.testing.assert_array_equal(uv[:, 0], uv[:, 1])
+        texture = np.asarray(sand_colour(256))
+        self.assertTrue((texture[:, 224:] == GOLD).all())
+        self.assertGreater(texture[:, 32, 0].std(), 5.)
+        np.testing.assert_array_equal(texture, np.asarray(sand_colour(256)))
 
-        def entry(index, values):
-            return struct.pack('<IIBi4f', index, 0, 2, -1, *values)
-
-        controls = (1., .25, .75, 0.)
-        white = (1., 1., 1., .5)
-        far = SimpleNamespace(names=['Simple_AlbedoControls'], exports=[0],
-                              export_bytes=lambda _: entry(0, controls))
-        names = ['Soil']
-        data = bytearray(entry(0, (2., 3., 4., 5.)))
-        expected = data.copy()
-        for layer in range(1, 4):
-            for suffix, values in [('AlbedoControls', controls), ('Color', white)]:
-                data += entry(len(names), (1.8, .7, 1.4, .5))
-                expected += entry(len(names), values)
-                names.append(f'Layer{layer}{suffix}')
-        match_sand(names, data, far)
-        self.assertEqual(data, expected)
+    def test_grain_stays_resolved_on_a_long_diagonal_and_both_caps(self):
+        from sand_transition import grain_v
+        tangent = np.array([.8, -.6])
+        side = np.array([.6, .8])
+        line = np.arange(0., 15001., 2.)[:, None]*tangent
+        xy = line[-1]+np.arange(-20., 0., .1)[:, None]*tangent+12*side
+        v = grain_v(line, xy).astype('f2')
+        self.assertTrue(((0 <= v) & (v <= 1)).all())
+        self.assertGreater(np.count_nonzero(np.diff(v)), 195)
+        for end in (line[0]-10*tangent, line[-1]+10*tangent):
+            self.assertGreater(np.ptp(grain_v(line, end+np.arange(9)[:, None]*side)), .05)
 
     def test_only_a_verified_imperial_join_can_be_reused_for_scenery(self):
         from continuous_ground import STYLE
         from incremental_paint import _has_continuous_dunes
         from imperial_dunes import SHA
         horizon = dict(preset='imperial_360', near_material='soil', material='sand',
-                       blend_material='fade', source_sha256=SHA, open_survey_edges=0,
-                       matched_sand_albedo=True, precomputed_sun_shadows=False)
+                       source_sha256=SHA, open_survey_edges=0,
+                       continuous_sand=True, precomputed_sun_shadows=False)
         audit = dict(ground_style=dict(style=STYLE, material='soil'), horizon=horizon)
         self.assertTrue(_has_continuous_dunes(audit))
         for key in horizon:

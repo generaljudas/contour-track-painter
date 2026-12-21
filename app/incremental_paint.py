@@ -326,9 +326,9 @@ def _has_continuous_dunes(audit):
     if horizon['preset'] == IMPERIAL_PRESET:
         from imperial_dunes import SHA
         return (horizon.get('near_material') == ground['material']
-                and bool(horizon.get('blend_material')) and bool(horizon.get('material'))
+                and bool(horizon.get('material'))
                 and horizon.get('source_sha256') == SHA and horizon.get('open_survey_edges') == 0
-                and horizon.get('matched_sand_albedo') is True
+                and horizon.get('continuous_sand') is True
                 and horizon.get('precomputed_sun_shadows') is False)
     return horizon.get('material') == ground['material']
 

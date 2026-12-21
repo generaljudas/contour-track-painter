@@ -194,7 +194,7 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M):
                         terrain_triangles_unchanged=True))
 
 
-def surround(raw, track, progress, material, *, variation=0, terrain=None):
+def surround(raw, track, progress, material, *, variation=0, terrain=None, ground_art=None):
     from cook import component
     from dune_surround import _terrain, append_section, describe
     from elatia_road_shoulder import attrs
@@ -221,14 +221,28 @@ def surround(raw, track, progress, material, *, variation=0, terrain=None):
 
     if terrain is None:
         points, faces, normals, report = _terrain(track, rim_normals=boundary, variation=variation)
+        report.update(preset=GREECE_PRESET, label=DUNE_LABEL,
+                      material=material, mapping='Shared world-space soil and survey rim normals',
+                      tile_m=TILE_M)
     else:
+        from horizon import IMPERIAL_PRESET, PRESETS, _rim
+        from sand_transition import bind, sand_uv, FADE_M
         points, faces, normals, report = terrain(track, rim_normals=boundary)
+        uv, phase = sand_uv(_rim(track.road)[0], points, normals, track.road['centre'])
+        near = material
+        pk, material, reference = bind(pk, track, ground_art)
+        report.update(preset=IMPERIAL_PRESET, label=PRESETS[IMPERIAL_PRESET]['label'],
+                      material=material, near_material=near, continuous_sand=True,
+                      precomputed_sun_shadows=False, texture_fade_m=[0., FADE_M],
+                      transition_triangles=int((phase[faces] < 1).any(axis=1).sum()),
+                      mapping='Single sand material with gradually fading soil colour and grain')
     world = (points @ rotation + origin)*100
-    section = write_section(world, faces, source_uv=terrain_uv(world), source_normals=normals @ rotation,
+    section = write_section(world, faces, source_uv=terrain_uv(world) if terrain is None else uv,
+                            source_normals=normals @ rotation,
                             source_tangents=np.broadcast_to(rotation[0], world.shape),
                             source_colors=np.full(len(world), GROUND_COLOR, dtype=np.uint32))
     result = append_section(pk, section, world, faces, material, reference)
-    report.update(preset=GREECE_PRESET, label=DUNE_LABEL,
-                  material=material, mapping='Shared world-space soil and survey rim normals',
-                  tile_m=TILE_M)
-    return result, describe(report, parts, len(result)-len(raw))
+    report = describe(report, parts, len(result)-len(raw))
+    if terrain is not None:
+        report['smoothing'] = 'Survey pyramid and area-weighted mesh normals with a shared rim'
+    return result, report

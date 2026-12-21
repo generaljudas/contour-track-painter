@@ -162,8 +162,6 @@ def apply(raw, track, value, progress, *, ground_material=None, ground_art=None)
     from continuous_ground import surround
     if value['preset'] == IMPERIAL_PRESET:
         from imperial_dunes import terrain
-        from sand_transition import finish
         progress('Fitting surveyed dunes around the full route.')
-        data, report = surround(raw, track, progress, ground_material, terrain=terrain)
-        return finish(data, track, ground_art, report)
+        return surround(raw, track, progress, ground_material, terrain=terrain, ground_art=ground_art)
     return surround(raw, track, progress, ground_material, variation=value.get('variation', 0))
