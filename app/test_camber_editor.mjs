@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {camberEditor} from './ui/camber.js';
+import {camberEditor,widthStroke} from './ui/camber.js';
+import {widthGuide} from './ui/camber_view.js';
 
 // Exercise the editor's navigation, buttons and save payload with a short
 // synthetic road. Canvas drawing is covered separately by the view tests.
@@ -9,6 +10,7 @@ const listeners={};
 function element(){
  return {
   style:{},dataset:{},children:[],classList:{toggle(){}},clientWidth:300,clientHeight:200,
+  setAttribute(k,v){this[k]=v},setPointerCapture(){},hasPointerCapture(){return false},
   getContext:()=>ctx,getBoundingClientRect:()=>({top:0}),addEventListener(){},querySelector:()=>({}),
   showModal(){this.open=true},close(){this.open=false},replaceChildren(){this.children=[]},
   append(child){this.children.push(child);child.remove=()=>this.children.splice(this.children.indexOf(child),1)},
@@ -24,7 +26,8 @@ globalThis.ResizeObserver=class{observe(){}};
 globalThis.Option=class{};
 globalThis.Banking=createRequire(import.meta.url)('../experiments/free-draw/banking.js');
 globalThis.cancelAnimationFrame=()=>{};
-globalThis.requestAnimationFrame=()=>1;
+let tick;
+globalThis.requestAnimationFrame=fn=>{tick=fn;return 1};
 const turns=[
  {at:100.25,length:80,degrees:4},
  {at:120.5,length:40,degrees:-2},
@@ -95,3 +98,72 @@ await get('openCamber').click();
 assert.equal(cb('WidthOut').textContent,'16 m');
 assert.equal(writes,2);
 console.log('Editing old camber turns and passes in place, navigation, undo and reopen passed.');
+
+const guide=widthGuide(rows[0],11.4);
+assert.deepEqual(guide[0],[0,-5.7,0]);
+assert.deepEqual(guide.at(-1),[0,5.7,0]);
+const short={at:191,length:4,samples:[0,1,0],width:8};
+const stroke=widthStroke([...turns,short],200);
+stroke.add(184,12.5);
+assert.deepEqual(stroke.preview,[...turns,{...short,width:12.5}]);
+stroke.add(200,8);
+assert.equal(stroke.changed.size,0);
+
+// A held stroke spans several banks, including overlaps, in a single undo.
+const pointer={pointerId:1,button:0,clientX:100,clientY:50};
+function ride(code,until){
+ key(code);key('ShiftLeft');
+ for(let t=0;t<6000&&!until(+cb('Travel').value);t+=80)tick(t);
+ assert.ok(until(+cb('Travel').value));
+}
+go(50);
+click('PaintWidth');
+input('Width',11.5);
+cb('Scene').onpointerdown(pointer);
+cb('Scene').onpointermove({...pointer,clientX:144});
+ride('KeyW',s=>s>180);
+cb('Scene').onpointerup(pointer);
+assert.equal(cb('WidthOut').textContent,'13.5 m');
+assert.match(cb('Pace').textContent,/Forward/);
+key('Space');
+assert.equal(cb('Count').textContent,'3 edits');
+assert.equal(writes,2);
+click('Undo');
+assert.equal(cb('Save').disabled,true);
+click('Redo');
+await click('Save');
+assert.deepEqual(saved,turns.map(e=>({...e,width:13.5})));
+click('PaintWidth');
+
+// Slider drag during reverse cruise must neither stop nor add a turn.
+go(195);
+ride('KeyS',s=>s<177);
+cb('Width').onpointerdown(pointer);
+input('Width',9.7);
+for(let t=1600;t<5000&&+cb('Travel').value>80;t+=80)tick(t);
+listeners.pointerup(pointer);
+assert.match(cb('Pace').textContent,/Reverse/);
+key('Space');
+await click('Save');
+assert.deepEqual(saved,turns.map(e=>({...e,width:9.7})));
+go(120);click('PaintWidth');
+input('Width',16);
+cb('Scene').onpointerdown(pointer);
+key('Escape');
+assert.equal(cb('Save').disabled,true);
+go(250);
+cb('Scene').onpointerdown(pointer);
+cb('Scene').onpointerup(pointer);
+assert.equal(cb('Save').disabled,true);
+assert.equal(writes,4);
+click('PaintWidth');
+go(90);
+cb('Width').onpointerdown(pointer);
+input('Width',15.4);
+ride('KeyW',s=>s>175);
+listeners.pointerup(pointer);
+key('Space');
+assert.equal(cb('Save').disabled,false);
+click('Undo');
+assert.equal(cb('Save').disabled,true);
+console.log('Continuous bank width, reverse slider, skipped frames, gaps, cancellation and undo passed.');

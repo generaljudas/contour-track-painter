@@ -66,8 +66,8 @@
   <div class="cb-left">
    <div class="cb-view">
     <canvas id="cbScene" aria-label="Road preview with draggable left and right handles"></canvas>
-    <div class="cb-hud"><b id="cbDistance"></b><span id="cbPace">Stopped</span><span id="cbSlope"></span></div>
-    <div class="cb-views"><button id="cbLow">Road level</button><button id="cbHigh">Overview</button></div>
+    <div class="cb-hud"><b id="cbDistance"></b><span id="cbPace">Stopped</span><span id="cbSlope"></span><b id="cbBrush" hidden></b></div>
+    <div class="cb-views"><button id="cbPaintWidth" aria-pressed="false">Paint width</button><button id="cbLow">Road level</button><button id="cbHigh">Overview</button></div>
     <div class="cb-tip"><span id="cbMouseTip">Hold + drag to bank</span><span><kbd>W</kbd> Faster</span><span><kbd>S</kbd> Slow / reverse</span><span><kbd>Shift</kbd> 5× speed</span><span><kbd>Space</kbd> Stop</span></div>
    </div>
    <div class="cb-nav"><button id="cbStart">Start</button><button id="cbBack" title="Shift-click to jump back 100 m">−10 m</button><input type="range" id="cbTravel" min="0" step="1" aria-label="Position from start"><button id="cbNext" title="Shift-click to jump ahead 100 m">+10 m</button>
@@ -85,13 +85,13 @@
    <input type="range" min="40" max="500" step="2" id="cbLength" aria-label="Section length">
    </div>
    <label for="cbWidth">Bank width <output id="cbWidthOut"></output></label>
-   <input type="range" min="5" max="18" step="1" value="10" id="cbWidth">
-   <div class="cb-row cb-small"><span>Original</span><span>18 m across</span></div>
+   <input type="range" min="5.9" max="18" step="0.1" value="10" id="cbWidth">
+   <div class="cb-row cb-small"><span id="cbWidthMin">Original</span><span>18 m across</span></div>
    <p id="cbRange"></p>
    <div class="cb-row"><button id="cbApply">Add turn</button><button id="cbCancel">Cancel</button><button id="cbRemove">Remove</button></div>
    <div class="cb-row"><strong id="cbCount"></strong><button id="cbUndo">Undo</button><button id="cbRedo">Redo</button></div>
    <div id="cbList"></div>
-   <p>Stop on a bank to edit it. Where sections overlap, pick a turn or pass from the list. Use + New turn to add another. While cruising, hold and drag to paint a pass.</p>
+   <p>Stop to edit one bank. While cruising, hold the width slider or choose Paint width and drag on the road to resize the banks you cross. Release to keep the changes.</p>
   </div>
  </div>
  <div id="cbNotice" role="status"></div>

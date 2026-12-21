@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.16
+
+- In **Camber in 3D**, choose **Paint width** and hold the mouse on the road while cruising, or drag **Bank width** as you move. Resize successive turns and passes in one stroke, with a live width guide and a single **Undo**. Gaps stay clear and the angles stay unchanged.
+
 ## 0.3.15
 
 - **Camber in 3D** selects the existing turn or pass when you stop on a bank. Adjusting **Bank width** keeps the section in place and preserves its angles, including on older saves. Use the list to pick between overlapping sections or **+ New turn** to add another one.
