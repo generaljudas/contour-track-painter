@@ -100,7 +100,7 @@ function circle(c,p,r,color){
 }
 
 const maps=new WeakMap();
-export function mapView(canvas,{rows,stations},i,edits){
+export function mapView(canvas,{rows,stations},i,edits,selection=-1){
  const {c,w,h}=context(canvas);
  let cache=maps.get(canvas);
  if(!cache||cache.rows!==rows||cache.w!==w||cache.h!==h){
@@ -129,6 +129,11 @@ export function mapView(canvas,{rows,stations},i,edits){
   cache.image=image;cache.key=key;
  }
  c.drawImage(cache.image,0,0,w,h);
+ const selected=edits[selection];
+ if(selected){
+  const a=nearest(stations,selected.at-selected.length/2),b=nearest(stations,selected.at+selected.length/2);
+  line(c,path.slice(a,b+1),'#006c68',7);
+ }
  circle(c,path[i],8,'#203b32');circle(c,path[i],5,'#ffd666');
  return path;
 }
