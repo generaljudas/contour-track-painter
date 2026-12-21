@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.13
+
+- The **Save** button in **Camber in 3D** now has a readable label while choosing a stage, editing turns and after saving.
+
 ## 0.3.12
 
 - Open **Camber in 3D** on a compatible installed Forward stage. Drag a handle to bank a section or cruise and hold the left mouse button to paint through a turn.
