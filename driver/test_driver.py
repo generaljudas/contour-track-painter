@@ -2,6 +2,7 @@
 import base64
 import io
 import json
+import os
 import subprocess
 import zlib
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -101,6 +102,101 @@ class LauncherZipTests(unittest.TestCase):
             with self.assertRaises(stage_doctor.Issue) as stop:
                 launcher_zip.export(stage_doctor.Report(), self.folder)
             self.assertEqual(stop.exception.code, 'ZIP-EXISTS')
+
+
+class BuildDirectoryTests(unittest.TestCase):
+    @staticmethod
+    def windows_error(number):
+        error = OSError('PRIVATE')
+        error.winerror = number
+        return error
+
+    def test_late_file_retries_only_assembly_cleanup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp).resolve()
+            game = SimpleNamespace(build=recipe.BUILD, paks=folder/'acr/Content/Paks')
+            data = b'checked output'
+            files = {'test.pak':dict(role='world', bytes=len(data), sha256=recipe.digest(data))}
+            row = dict(slug='el-habal', version=7, files=files)
+            rmdir = os.rmdir
+            attempts = []
+
+            def late_file(path, *args, **kwargs):
+                root = Path(path)
+                if root.parent == folder and root.name.startswith('assembly-'):
+                    attempts.append(root)
+                    if len(attempts) == 1:
+                        (root/'late').touch()
+                        if os.name != 'nt':
+                            raise self.windows_error(145)
+                return rmdir(path, *args, **kwargs)
+
+            def cook():
+                root, = folder.glob('assembly-*')
+                (root/'output').mkdir()
+                (root/'output/test.pak').write_bytes(data)
+                return 0
+
+            with (patch.object(source_recipe, 'inspect', return_value=row),
+                  patch.object(source_recipe, 'reference', return_value=row),
+                  patch.object(subprocess, 'Popen') as start,
+                  patch.object(os, 'rmdir', late_file), patch.object(source_recipe.time, 'sleep') as sleep):
+                start.return_value.__enter__.return_value.wait.side_effect = cook
+                source_recipe.reconstruct(folder/'stage.recipe', folder, game, row, Mock())
+                start.assert_called_once()
+                sleep.assert_called_once()
+            self.assertEqual(len(attempts), 2)
+            self.assertEqual(attempts[0], attempts[1])
+            self.assertEqual(list(folder.iterdir()), [folder/'test.pak'])
+            self.assertEqual((folder/'test.pak').read_bytes(), data)
+
+    def test_export_handles_transient_locks_and_bounds_persistent_failure(self):
+        with patch.object(source_recipe.time, 'sleep') as sleep, patch.object(tempfile, 'TemporaryDirectory') as temp:
+            cleanup = temp.return_value.cleanup
+            cleanup.side_effect = [self.windows_error(n) for n in (5, 32, 33)] + [None]
+            with source_recipe.build_directory('exports', 'build-'):
+                pass
+            self.assertEqual(sleep.call_count, 3)
+            sleep.reset_mock()
+            cleanup.side_effect = self.windows_error(145)
+            with self.assertRaises(stage_doctor.Issue) as caught:
+                with source_recipe.build_directory('exports', 'build-'):
+                    pass
+            self.assertEqual(sleep.call_count, 5)
+            report = stage_doctor.Report()
+            report.phase = 'EXPORT'
+            result = report.result(caught.exception)
+            self.assertEqual(result['labels'], ['TEMP-CLEANUP-EXPORT'])
+            self.assertIn('win32=145', result['report'])
+            self.assertNotIn('PRIVATE', result['report'])
+
+    def test_original_build_error_survives_both_cleanup_failures(self):
+        report = stage_doctor.Report()
+        report.issue('SPACE')
+        driver = Mock()
+        driver.cleanup.side_effect = self.windows_error(32)
+        def prepare(action):
+            with source_recipe.build_directory('fixture', 'assembly-'):
+                raise stage_doctor.BuildFailure('doctor-site new_stage_cook.py 123')
+        driver.prepare.side_effect = prepare
+        with (patch.object(tempfile, 'TemporaryDirectory') as temp,
+              patch.object(sys, 'stdin', io.StringIO('install\n')), patch.object(source_recipe.time, 'sleep') as sleep,
+              self.assertRaises(stage_doctor.BuildFailure) as caught):
+            temp.return_value.cleanup.side_effect = self.windows_error(145)
+            worker.transaction(driver, report)
+        self.assertEqual(sleep.call_count, 5)
+        result = report.result(caught.exception)
+        self.assertEqual(result['labels'], ['REBUILD-REVIEW', 'SPACE-OPEN', 'TEMP-CLEANUP-REVIEW'])
+        self.assertIn('new_stage_cook.py line 123', result['report'])
+        self.assertNotIn('PRIVATE', result['report'])
+        driver.apply.assert_not_called()
+
+    def test_other_errors_are_not_retried(self):
+        work = Mock()
+        work.cleanup.side_effect = self.windows_error(112)
+        with self.assertRaises(OSError):
+            source_recipe._cleanup(work)
+        work.cleanup.assert_called_once()
 
 
 class RecipeTests(unittest.TestCase):

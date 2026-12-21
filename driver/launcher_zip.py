@@ -3,7 +3,6 @@ import hashlib
 import os
 from pathlib import Path
 import sys
-import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED, BadZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -132,7 +131,7 @@ def export(report, kit):
                              else 'free another '+stage_doctor.gb(needed-free)))
         check(free >= needed, 'SPACE')
     target.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='build-', dir=target) as temp:
+    with source_recipe.build_directory(target, 'build-') as temp:
         folder = Path(temp)
         os.environ.update(CONTOUR_DATA=str(folder/'workspace'), CONTOUR_GAME_ROOT=str(root))
         application.configure()

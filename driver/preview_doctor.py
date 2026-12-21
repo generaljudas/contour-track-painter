@@ -63,6 +63,10 @@ def preview(root, destination, slug):
         doctor=exported.result()))
     example('menu-input', 'OPEN', ['MENU-INPUT-READ-OPEN', 'ACRLauncher Edition'],
             dict(state='error', doctor=Report().result(Issue('MENU-INPUT-READ'))))
+    cleanup = Report()
+    cleanup.step, cleanup.phase, cleanup.action = 'reconstruction', 'REVIEW', 'install'
+    example('cleanup', 'REVIEW', ['TEMP-CLEANUP-REVIEW', 'temporary build files'],
+            dict(state='error', doctor=cleanup.result(Issue('TEMP-CLEANUP'))))
     report.issue('TABLES-PACKAGES')
     report.facts += [slug+' — other workspace', 'Merged table entries — 1 PAK, 1 UTOC, 1 UCAS, 0 other',
                      'AcrLauncher Merged Tables — review needed']

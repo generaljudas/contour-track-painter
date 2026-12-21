@@ -8,6 +8,8 @@ The standalone installer can select a [dedicated ACR Launcher group](../driver/S
 
 The [Windows stage installers](../driver/README.md) share the editor’s local writer and managed menu code. Each installer pairs a fixed recipe and approved loading image with a pinned runtime and six expected file digests. The child build uses a temporary workspace. The parent validates the result and the local menu before offering a specific install plan. Per-user maintenance lives in ContourDrivers. Only the stage installer opts into returning to the stock menu when the final owned set is removed. The editor keeps its existing removal behavior and project format.
 
+Standard Setup and ACRLauncher Edition retry cleanup of their own temporary directories after transient Windows errors. They never repeat reconstruction or move verified files again during a retry. Persistent cleanup errors stop review or export and appear in Stage Doctor alongside any earlier build failure. See the [support guide](../driver/STAGE-DOCTOR.md).
+
 See [stage generation decisions](integration.md) for the build sequence, clearance checks, official stage identity, Driver view and the rollback boundary. [Showcase inputs](../app/sample-data/showcases/README.md) describe the versioned collection.
 
 

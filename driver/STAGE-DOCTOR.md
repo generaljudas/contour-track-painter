@@ -4,6 +4,10 @@ Stage Doctor runs inside Stage Setup and its Windows maintenance copy starting w
 
 ## First reply
 
+For `UNKNOWN-6C645F1D-REVIEW` in Setup 1.0.14.7, check for `win32=145 source_recipe.py line 125` during reconstruction. Windows still saw a nonempty temporary directory during cleanup. The report cannot identify what kept it nonempty or whether the build itself succeeded. Setup had not applied any game changes. Ask the driver to close Setup, keep ACR closed, wait a moment and retry once. Leave all files and Windows protections in place.
+
+Setup 1.0.15 retries temporary cleanup for about three seconds. If a build or verification failure also occurred, address the first code in the report before retrying. An ACRLauncher Edition export can have a verified ZIP already in place when cleanup fails. Reopening the exporter checks that ZIP before reuse.
+
 For `MENU-READ` with an unreadable levels table on 1.0.8.7 or earlier, retry with Setup 1.0.9.7 or later. A valid combined entry could look like a second row in the previous reader. If the new download still reports this code, collect the report and keep the files in place.
 
 > Please leave your files where they are. Click **Copy report** and paste it here. If you want to see what it contains first, click **Stage Doctor**.
@@ -76,6 +80,7 @@ Use the phase suffix as above. These are starting points for support. Only offer
 | `MISSING`, `CHANGED`, `REPAIR-SET`, `VERSION` | For verified missing files use the matching stage's **Verify and repair** if offered. Preserve modified files. Compare the original edition and recipe for mismatches. Stop if ownership is unclear. |
 | `SPACE`, `FULL` | Use the reported additional space for each group of folders. Windows may also run out of temporary space. Free space without touching stage or recovery files and reopen. |
 | `BUSY`, `ACCESS`, `STALE` | Let any other setup finish, close tools using the files, reopen and review again. Preserve Windows protections. Check the Windows number if it repeats. |
+| `TEMP-CLEANUP` | Windows could not clear private build files. If this is the only issue, close Setup, wait briefly and retry once. On recurrence collect the report and check the phase and Windows number. Never ask for manual cleanup. |
 | `ZIP-VERIFY` | ACRLauncher Edition could not confirm all nine files. Keep installed mods in place and collect the EXPORT report. Verify the download and game build before retrying. |
 | `ZIP-EXISTS` | A different or damaged ZIP occupies the export path. Preserve it by moving it out of `%LOCALAPPDATA%\ContourDrivers\Exports`, then choose **Create launcher ZIP** again. No stage was installed. |
 | `DEPENDENCIES`, `REBUILD`, `LOCAL-VERIFY` | Verify ACR through Steam. For a repeat failure, reproduce with the exact release kit and compare the build step, source location and output hashes. |
