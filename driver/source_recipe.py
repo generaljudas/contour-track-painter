@@ -18,13 +18,13 @@ from recipe import BUILD, FORMAT, PHOTOS, STAGES, check_header, digest, require
 SOURCES = {
     'e7cc4ac8370ab055be60bcb60d0bfd04d526ba6574eeaf39cea93436dd8d040f': ('gold-hill', 'fencing-cones'),
     '5f3662148200554ae1ab925e1aba623f9d2d4658261ef8ee119030e45018a8fa': ('el-habal', 'hafren'),
-    'c97bac1ab546e9dff4c28e1cc6147d847ab447f30842fcf5d35ebb38fbc2951b': ('panuco-forward', 'north-wales'),
+    '59a63f386491fee793dab8ccceb7b536ebdef6c57b63605bd91360cccb1f8b11': ('panuco-forward', 'north-wales'),
     '8d6c5f3a3e0ecc532b3a0f0d6979c94cd3483f74524034ed6eaaef685003b698': ('castle-creek', None),
     'a054437d29b9ac67b029b2e1447411eb008a4f7829813728f34295705ecb6903': ('free-draw-hairpin', None),
 }
 
 
-IMPERIAL = {'el-habal': (725074, 8023, 0), 'panuco-forward': (1315956, 147249, 0),
+IMPERIAL = {'el-habal': (725074, 8023, 0), 'panuco-forward': (1315956, 147249, 36),
             'free-draw-hairpin': (92406, 10488, 11)}
 
 
@@ -111,7 +111,7 @@ def cook(path, folder, progress):
 
 # Stage editions advance independently. An unrelated installer must keep
 # its existing repair path and paint priority.
-EDITIONS = {'el-habal': 8, 'panuco-forward': 8, 'castle-creek': 8, 'free-draw-hairpin': 2, 'gold-hill': 1}
+EDITIONS = {'el-habal': 8, 'panuco-forward': 9, 'castle-creek': 8, 'free-draw-hairpin': 2, 'gold-hill': 1}
 
 
 def release_name(name, role, edition):

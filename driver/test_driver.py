@@ -307,7 +307,7 @@ class RecipeTests(unittest.TestCase):
                 export_source.painting(doc | extra, 'test', 1)
 
     def test_imperial_menu_and_output_priorities(self):
-        for slug, old in [('el-habal', 7), ('panuco-forward', 7), ('free-draw-hairpin', 1)]:
+        for slug, old in [('el-habal', 7), ('panuco-forward', 8), ('free-draw-hairpin', 1)]:
             row = source_recipe.reference(slug)
             self.assertEqual(row['version'], old+1)
             self.assertEqual(launcher_zip.MENUS[slug, old], launcher_zip.MENUS[slug, old+1])
@@ -363,7 +363,7 @@ class RecipeTests(unittest.TestCase):
         for slug in recipe.STAGES:
             row = source_recipe.reference(slug)
             castle = slug == 'castle-creek'
-            version = {'gold-hill': 1, 'free-draw-hairpin': 2}.get(slug, 8)
+            version = {'gold-hill': 1, 'free-draw-hairpin': 2, 'panuco-forward': 9}.get(slug, 8)
             self.assertEqual(row['version'], version)
             if castle:
                 self.assertEqual(row['timing_gates_m'][::3], [40., 6740.])

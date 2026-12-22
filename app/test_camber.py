@@ -201,6 +201,44 @@ class CamberTests(unittest.TestCase):
         sites = [[1., .5, 4.], [1., .5, 4.4], [2., 0., 4.], [2., 2., 4.]]
         np.testing.assert_allclose(terrain.offsets(sites), [.375, .375, 1., 0.])
 
+    def test_banked_hairpin_blends_through_pinched_verges_on_both_sides(self):
+        rows = np.zeros((11, 19, 3))
+        rows[:, :, 0] = np.arange(len(rows))[:, None]
+        rows[:, :, 1] = np.arange(-9, 10)
+        rows[5, :6, 1] = np.linspace(-3.07, -3.01, 6)
+        rows[5, -6:, 1] = -rows[5, 5::-1, 1]
+        angles = np.array([0.]*2 + [9.]*7 + [0.]*2)
+        for widths in (None, np.full(len(rows), 12.)):
+            before = displacements(rows, angles, widths, fit_verges=False)
+            after = displacements(rows, angles, widths)
+            np.testing.assert_array_equal(after[:, 6:13], before[:, 6:13])
+            np.testing.assert_array_equal(after[angles == 0], 0)
+            np.testing.assert_array_equal(after[[4, 6], [0, 18]], 0)
+            for lane, edge in [(6, 0), (12, 18)]:
+                self.assertGreater(abs(before[5, lane]-before[5, edge]), .4)
+                self.assertLess(abs(after[5, lane]-after[5, edge]), .03)
+            change = Surface(rows, after)
+            self.assertEqual(len(change.notches), 2)
+            self.assertEqual(len(change.splits), 12)
+            x, y, z, shift = change.splits[0]
+            self.assertAlmostEqual(z, 0)
+            self.assertAlmostEqual(shift, after[5, 0]/4)
+
+    def test_verge_contact_requires_visible_coverage_and_two_open_edges(self):
+        import camber_verge
+        from types import SimpleNamespace
+        tri = np.array([[0., 0., 0.], [1., 2., 0.], [2., 0., 0.]])
+        xyz = np.vstack([tri, (tri[0]+tri[1])/2, (tri[1]+tri[2])/2])
+        faces = np.array([[0, 3, 2], [3, 4, 2], [3, 1, 4]])
+        self.assertFalse(camber_verge.caps(xyz, faces[:-1], [(tri, -.3)]))
+        caps = camber_verge.caps(xyz, faces, [(tri, -.3)])
+        self.assertEqual(len(caps), 1)
+        mesh = SimpleNamespace(vertices=tri[:, [0, 2, 1]].astype('<f4'),
+                               indices=np.array([0, 3, 1, 1, 4, 2]))
+        np.testing.assert_array_equal(camber_verge.bridge(mesh, caps), [[0, 1, 2]])
+        mesh.indices = np.r_[mesh.indices, 0, 1, 2]
+        self.assertFalse(camber_verge.bridge(mesh, caps))
+
     def test_duplicate_vertices_and_missing_samples(self):
         surface = Surface(self.rows, displacements(self.rows, profile(self.s, self.turns, self.gates)))
         sample = surface.points[[0, 3, 3, 0]].astype('f4')

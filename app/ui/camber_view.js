@@ -103,6 +103,11 @@ export function tilt(row,angle,width=0){
   if(Math.abs(j-mid)<=3)return [x,y,z-slope*arms[j]];
   const side=Math.sign(j-mid),d=Math.abs(arms[j]);
   const edge=Math.abs(arms[mid+3*side]),seam=Math.abs(arms[mid+mid*side]);
+  // Approximate the build's triangle fit for interactive scrubbing. A
+  // squeezed verge follows the lane instead of drawing a vertical wall.
+  if(mid===9&&seam-edge<1.5){
+   return [x,y,z-slope*side*edge*clamp(1-(d-edge)/3,0,1)];
+  }
   function fade(start,end){
    const t=clamp((d-start)/Math.max(end-start,1e-8),0,1);
    return 1-t*t*(3-2*t);

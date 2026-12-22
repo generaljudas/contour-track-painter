@@ -65,7 +65,7 @@ def imperial_runtime(base, destination, slug, launcher):
         for name in sorted(files):
             if '/' not in name and name.endswith('.py') and not name.startswith('test_'):
                 kit.write(app/name, name)
-        for name in ('imperial_dunes.py', 'sand_transition.py', 'dune_fade.py'):
+        for name in ('imperial_dunes.py', 'sand_transition.py', 'dune_fade.py', 'camber_verge.py'):
             if name not in files:
                 kit.write(app/name, name)
         for name in sorted(LAYOUTS[slug] | {'catalog.json', 'README.md'}):
