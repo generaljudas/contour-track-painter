@@ -11,7 +11,7 @@ function element(){
  return {
   style:{},dataset:{},children:[],classList:{toggle(){}},clientWidth:300,clientHeight:200,
   setAttribute(k,v){this[k]=v},setPointerCapture(){},hasPointerCapture(){return false},
-  getContext:()=>ctx,getBoundingClientRect:()=>({top:0}),addEventListener(){},querySelector:()=>({}),
+  getContext:()=>ctx,getBoundingClientRect:()=>({top:0}),addEventListener(name,fn){this[name]=fn},querySelector:()=>({}),
   showModal(){this.open=true},close(){this.open=false},replaceChildren(){this.children=[]},
   append(child){this.children.push(child);child.remove=()=>this.children.splice(this.children.indexOf(child),1)},
   get lastChild(){return this.children.at(-1)},add(){},click(){if(!this.disabled)return this.onclick({})}
@@ -218,3 +218,62 @@ click('Apply');
 await click('Save');
 assert.ok(saved[0].widths.includes(16));
 console.log('Variable width within one turn survives save, reopen and a local adjustment.');
+
+// A fast sideways move has a smooth transition even on a straight road.
+const jump=widthStroke([{at:100,length:100,degrees:4}],60);
+jump.add(60,8);jump.add(98,8);jump.add(100,16);jump.add(140,16);
+assert.deepEqual(jump.finish()[0].widths.slice(22,28),[8,8.5,10.5,13.5,15.5,16]);
+
+const down=id=>{
+ const target=cb(id);
+ get('camber').pointerdown({target});
+ target.onpointerdown(pointer);
+};
+const advance=(end,check)=>{
+ for(let t=0;t<6000&&+cb('Travel').value<end;t+=40){tick(t);check?.()}
+ assert.ok(+cb('Travel').value>=end);
+};
+const before=writes;
+go(65);key('KeyW');
+advance(169,()=>{
+ const here=profileAt(+cb('Travel').value,saved);
+ assert.ok(Math.abs(+cb('Angle').value-here.angle)<=.051);
+ assert.ok(Math.abs(+cb('Width').value-here.width)<=.051);
+ assert.equal(cb('Save').disabled,true);
+});
+key('Space');
+assert.equal(cb('Save').disabled,true);
+assert.equal(writes,before);
+
+go(82);key('KeyW');advance(89);
+down('Angle');input('Angle',6);
+advance(102,()=>{
+ assert.equal(+cb('Angle').value,6);
+ assert.equal(cb('Angle').disabled,false);
+ assert.match(cb('Pace').textContent,/Forward/);
+});
+input('Angle',8);advance(116);listeners.pointerup(pointer);
+advance(125);
+assert.match(cb('Pace').textContent,/Forward/);
+assert.equal(writes,before);
+key('Space');click('Undo');assert.equal(cb('Save').disabled,true);
+click('Redo');const old=saved;await click('Save');
+assert.equal(saved.length,old.length+1);
+for(const [s,a] of [[96,6],[110,8]]){
+ const here=profileAt(s,saved);
+ assert.ok(Math.abs(here.angle-a)<.001);
+ assert.ok(Math.abs(here.width-profileAt(s,old).width)<.001);
+}
+go(105);click('PaintWidth');key('KeyS');tick(0);
+down('Angle');input('Angle',-4);tick(80);
+assert.match(cb('Pace').textContent,/Reverse/);
+listeners.pointercancel(pointer);key('Space');
+assert.equal(cb('Save').disabled,true);
+click('PaintWidth');
+go(92);down('Angle');input('Angle',-15);key('KeyW');advance(116);
+listeners.pointerup(pointer);key('Space');click('Undo');
+assert.equal(cb('Save').disabled,true);
+click('Redo');await click('Save');
+assert.ok(saved.every(e=>!e.samples||e.samples.every(v=>Math.abs(v)<=16)));
+assert.ok(Math.abs(profileAt(96,saved).angle+15)<.001);
+console.log('Live knobs, continuous angle slider, reversal, cancellation and undo passed.');

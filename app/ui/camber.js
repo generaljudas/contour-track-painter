@@ -64,7 +64,7 @@ export function widthStroke(edits,from,onChange){
     if(!grids.has(i)){
      const count=Math.max(2,Math.ceil(e.length/2));
      const values=e.widths?.slice()??Array(count+1).fill(e.width??0);
-     grids.set(i,{values,different:new Set(),first:values.length,last:-1});
+     grids.set(i,{values,raw:[],different:new Set(),first:values.length,last:-1});
     }
     const grid=grids.get(i),{values,different}=grid,n=values.length-1;
     const index=s=>clamp(Math.round((s-start)*n/e.length),0,n);
@@ -81,11 +81,20 @@ export function widthStroke(edits,from,onChange){
     for(let j=first;j<=last;j++){
      const s=start+j*e.length/n;
      const t=from===at?1:clamp((s-from)/(at-from),0,1);
-     put(j,previous===undefined?width:previous+(width-previous)*t);
+     grid.raw[j]=previous===undefined?width:previous+(width-previous)*t;
+    }
+    // Soften a sudden slider jump over neighbouring samples. Read only
+    // raw targets so frame rate and repeated previews cannot erode a peak.
+    grid.first=Math.min(first,grid.first);grid.last=Math.max(last,grid.last);
+    const get=j=>grid.raw[clamp(j,grid.first,grid.last)];
+    for(let j=Math.max(grid.first,first-2);j<=Math.min(grid.last,last+2);j++){
+     const a=get(j-2),b=get(j-1),c=get(j),d=get(j+1),f=get(j+2);
+     const jump=Math.max(Math.abs(a-b),Math.abs(b-c),Math.abs(c-d),Math.abs(d-f));
+     const blend=clamp(jump-1,0,1);
+     put(j,c+blend*((a+4*b+6*c+4*d+f)/16-c));
     }
     // Ease the two samples beyond either end back to the untouched profile.
     // Always blend from the pre-stroke values, never the last preview.
-    grid.first=Math.min(first,grid.first);grid.last=Math.max(last,grid.last);
     for(const [edge,step] of [[grid.first,-1],[grid.last,1]]){
      for(let k=1;k<=2;k++){
       const j=edge+k*step;
@@ -122,7 +131,9 @@ export function camberEditor(rpc,current){
  const dialog=document.getElementById('camber'),scene=$('Scene'),map=$('Map'),review=$('Review');
  let road,at=100,zoom=1,selection=-1,draft=[],past=[],future=[],busy=false,drag,handles=[],path=[];
  let cruise,paintWidth=false,sliderPointer=null;
- let frame=0,clock=null,job;
+ let frame=0,clock=null,job,rideWidth=null;
+ // Keep the brush setting for gaps separate from the live readouts.
+ const moving=()=>rideWidth!==null;
  const length=()=>Number($('Length').value),degrees=()=>Number($('Angle').value);
  // Reserve the first slider stop for the legacy shoulder profile.
  const original=5.9;
@@ -158,6 +169,7 @@ export function camberEditor(rpc,current){
  }
  const selectedPass=()=>draft[selection]?.samples?draft[selection]:null;
  function pending(){
+  if(moving()||paintWidth)return false;
   if(selection<0)return degrees()!==0;
   return width()!==initial.width||(!selectedPass()&&(length()!==initial.length||degrees()!==initial.degrees));
  }
@@ -252,13 +264,23 @@ export function camberEditor(rpc,current){
  function draw(){
   if(!road||!dialog.open)return;
   const i=nearest(road.stations,at),all=edits();
-  const stroke=drag?.stroke,painting=paintWidth||!!stroke;
-  handles=roadView(scene,road,at,all,zoom,painting?width():0);
+  const stroke=drag?.stroke,recording=!!drag?.pass,pass=selectedPass();
+  const painting=!!stroke||paintWidth&&!recording;
+  const here=profileAt(at,all);
+  if(moving()&&!stroke){
+   const bank=bankAt(draft,at);
+   const local=here.width||(bank<0?0:widthAt(at,draft[bank]));
+   $('Width').value=bank<0?rideWidth:local?Math.max(6,Math.round(local*10)/10):original;
+  }
+  if(recording)$('Angle').value=drag.value;
+  else if(moving()?sliderPointer?.control!=='Angle':pass||paintWidth){
+   $('Angle').value=Math.round(here.angle*10)/10;
+  }
+  handles=roadView(scene,road,at,all,zoom,painting&&width()!==original?width():0);
   path=mapView(map,road,i,all,selection);
   $('Travel').value=at;
   if(document.activeElement!==$('At'))$('At').value=Math.round(at);
   $('Distance').textContent=(at/1000).toFixed(3)+' km';
-  const here=profileAt(at,all);
   $('Slope').textContent='Added here · '+angleLabel(here.angle);
   if(here.width>=6)$('Slope').textContent+=' · '+here.width.toFixed(1)+' m';
   $('AngleOut').textContent=angleLabel(degrees());
@@ -269,17 +291,18 @@ export function camberEditor(rpc,current){
   $('WidthMin').textContent=painting?'6 m':'Original';
   $('Width').setAttribute('aria-valuetext',widthLabel());
   $('Width').disabled=!!drag?.pass;
-  const recording=!!drag?.pass,pass=selectedPass();
-  $('Manual').hidden=recording||!!pass||paintWidth;
+  $('Angle').disabled=!!stroke||!moving()&&(!!pass||paintWidth);
+  $('Length').disabled=moving()||!!pass||painting;
   $('Brush').hidden=!painting;
   $('Brush').textContent=painting?'Width · '+widthLabel()+(bankAt(draft,at)<0?' · gap':''):'';
   $('Range').classList.toggle('recording',recording||!!stroke);
   $('Range').textContent=stroke?stroke.changed.size+(stroke.changed.size===1?' bank':' banks')+' changed · release to keep':
-   paintWidth?'Hold on the road to apply this width. Drag left to narrow or right to widen.':
    recording?'Recording · '+angleLabel(drag.value)+' · release to keep':
-   pass?describeEdit(all[selection])+' · Remove to redraw this pass.':
+   moving()?'Drag either slider to paint as you cruise. Release to follow the road.':
+   paintWidth?'Hold on the road to apply this width. Drag left to narrow or right to widen.':
+   pass?describeEdit(all[selection])+' · Cruise to adjust the angle.':
    Math.round(centre()-length()/2)+' – '+Math.round(centre()+length()/2)+' m from start';
-  $('Mode').textContent=painting?'Paint width':recording?'Live pass':pass?'Pass '+(selection+1):selection<0?'New turn':'Turn '+(selection+1);
+  $('Mode').textContent=painting?'Paint width':recording?'Live pass':moving()?'Cruising':pass?'Pass '+(selection+1):selection<0?'New turn':'Turn '+(selection+1);
   $('MouseTip').textContent=recording||stroke?'Release to keep · Esc to cancel':paintWidth?'Hold + drag to resize banks':clock!==null?'Hold + drag to bank':
    pass?'Use Bank width to edit this pass':'Cruise to paint · drag handles here';
   $('New').hidden=paintWidth;
@@ -417,7 +440,15 @@ export function camberEditor(rpc,current){
  $('Save').onclick=save;
  $('Build').onclick=async()=>{if(await save())await monitor('build')};
  $('Install').onclick=()=>monitor('install');
- $('Angle').oninput=$('Length').oninput=()=>{stop();draw()};
+ $('Length').oninput=()=>{stop();draw()};
+ $('Angle').oninput=()=>{
+  if(!moving()){draw();return}
+  if(drag?.pass){drag.value=degrees();samplePass()}
+  else if(!drag){
+   beginAngle(sliderPointer?.id);
+   if(!sliderPointer)finishDrag();
+  }
+ };
  $('PaintWidth').onclick=()=>{
   if(drag||!apply())return;
   const target=width();
@@ -434,18 +465,23 @@ export function camberEditor(rpc,current){
    button.textContent=describeEdit(edit);
    button.classList.toggle('resizing',changed);
   });
-  drag={id:e.pointerId,x:e.clientX,start:width(),slider,stroke};
+  drag={id:e.pointerId,x:e.clientX,start:width(),previousWidth:rideWidth??width(),slider,stroke};
   if(!slider)scene.setPointerCapture(e.pointerId);
   sampleWidth();draw();
  }
  function sampleWidth(){
   if(width()===original)$('Width').value=6;
+  if(moving())rideWidth=width();
   drag.stroke.add(at,width());
  }
- $('Width').onpointerdown=e=>{
+ function beginAngle(id){
+  drag={id,slider:true,value:degrees()};
+  beginPass();draw();
+ }
+ for(const control of ['Angle','Width'])$(control).onpointerdown=e=>{
   if(drag||e.button!==0)return;
-  sliderPointer=e.pointerId;
-  if(frame)beginWidth(e,true);
+  sliderPointer={id:e.pointerId,control};
+  if(moving()&&control==='Width')beginWidth(e,true);
  };
  $('Width').oninput=()=>{
   if(drag?.stroke)sampleWidth();
@@ -455,14 +491,14 @@ export function camberEditor(rpc,current){
  // Let the browser capture the native range thumb. A release can land
  // outside the slider, including beyond the edge of the stage window.
  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{
-  if(e.pointerId===sliderPointer)sliderPointer=null;
+  if(e.pointerId===sliderPointer?.id)sliderPointer=null;
   if(drag?.slider&&drag.id===e.pointerId)finishDrag(type==='pointercancel');
  },true);
  $('Start').onclick=()=>travel(0);
  $('Stop').onclick=stop;
  $('At').onfocus=stop;
  dialog.addEventListener('pointerdown',e=>{
-  if(e.target!==scene&&e.target!==$('Width')&&!e.target.closest('.cb-views'))stop();
+  if(e.target!==scene&&e.target!==$('Width')&&e.target!==$('Angle')&&!e.target.closest('.cb-views'))stop();
  },true);
  $('Travel').oninput=e=>travel(+e.target.value);
  $('At').onchange=e=>{travel(+e.target.value);e.target.value=at};
@@ -487,33 +523,40 @@ export function camberEditor(rpc,current){
  const handle=e=>handles.findIndex(p=>Math.hypot(e.offsetX-p[0],e.offsetY-p[1])<23);
  function samplePass(){
   drag.pass.add(at,drag.value);
-  const stroke=drag.pass.edit();
-  drag.preview=stroke?withWidth(stroke):null;
+  drag.preview=drag.pass.edit();
  }
  function beginPass(){
-  if(selection>=0){
-   drag.value-=drag.start;
-   drag.start=0;
-  }
   clear();list();
-  drag.pass=movingPass(Banking,road.length);
+  const target=rideWidth??width();
+  drag.pass=movingPass(Banking,road.length,draft,target===original?0:target);
   samplePass();
  }
  function finishDrag(cancel=false){
   if(!drag)return;
   const old=drag;drag=null;
-  if(scene.hasPointerCapture(old.id))scene.releasePointerCapture(old.id);
+  if(!old.slider&&scene.hasPointerCapture(old.id))scene.releasePointerCapture(old.id);
   if(old.stroke){
-   if(cancel)$('Width').value=old.start;
-   const i=frame?-1:bankAt(draft,at);
+   if(cancel){
+    $('Width').value=old.start;
+    if(moving())rideWidth=old.previousWidth;
+   }
+   const i=moving()?-1:bankAt(draft,at);
    if(!cancel&&old.stroke.changed.size)update(old.stroke.finish(),i);
    else{select(i);list();draw()}
    return;
   }
   if(cancel&&!old.pass)$('Angle').value=old.start;
   if(!cancel&&old.preview){
-   const next=[...draft,old.preview].sort((a,b)=>a.at-b.at);
-   update(next,clock===null?next.indexOf(old.preview):-1);
+   // Reversing an existing bank can require more than 16° of correction.
+   // Keep each saved pass within the file limit and undo the gesture once.
+   const {samples}=old.preview;
+   const count=Math.ceil(samples.reduce((n,v)=>Math.max(n,Math.abs(v)),0)/16);
+   if(draft.length+count>256){
+    draw();tell('This pass would exceed 256 edits. Remove an edit and try again.',true);return;
+   }
+   const layers=Array.from({length:count},()=>({...old.preview,samples:samples.map(v=>v/count)}));
+   const next=[...draft,...layers].sort((a,b)=>a.at-b.at);
+   update(next);
   }else draw();
  }
  scene.onpointerdown=e=>{
@@ -530,10 +573,9 @@ export function camberEditor(rpc,current){
  };
  scene.onpointermove=e=>{
   scene.style.cursor=paintWidth?'ew-resize':drag?'grabbing':!selectedPass()&&handle(e)>=0?'ns-resize':frame?'grab':'default';
-  if(!drag||e.pointerId!==drag.id)return;
+  if(!drag||drag.slider||e.pointerId!==drag.id)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(drag.stroke){
-   if(drag.slider)return;
    $('Width').value=Math.round(clamp(drag.start+dx/22,6,18)*10)/10;
    sampleWidth();if(!frame)draw();return;
   }
@@ -550,10 +592,13 @@ export function camberEditor(rpc,current){
  scene.onlostpointercapture=scene.onpointerup;
  scene.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.001),.74,3.5);draw()};
  function stop(){
-  const moving=!!frame||clock!==null;
   cancelAnimationFrame(frame);frame=0;clock=null;cruise?.stop();
   $('Pace').textContent='Stopped';$('Stop').disabled=true;
-  if(moving&&road&&!drag&&!pending()){select(bankAt(draft,at));list();draw()}
+  if(moving()){
+   finishDrag();
+   $('Width').value=rideWidth;rideWidth=null;
+   if(road){select(bankAt(draft,at));list();draw()}
+  }
  }
  function tick(time){
   frame=0;
@@ -599,17 +644,22 @@ export function camberEditor(rpc,current){
   if(drag&&!drag.pass&&!drag.stroke){
    if(selection>=0&&pending())return;
    beginPass();
-  }else if(!frame&&!drag){
-   const target=width();
+  }else if(!moving()&&!drag){
+   const target=width(),angle=degrees();
    // A slider drag started at rest joins the same undo step as the ride.
-   if(sliderPointer!==null&&selection>=0)$('Width').value=initial.width;
-   if(!apply()){$('Width').value=target;return}
+   if(sliderPointer?.control==='Width'&&selection>=0)$('Width').value=initial.width;
+   if(sliderPointer?.control==='Angle')$('Angle').value=selection<0?0:initial.degrees;
+   if(!apply()){$('Width').value=target;$('Angle').value=angle;return}
    if(selection>=0){clear();list()}
-   if(sliderPointer!==null){
+   rideWidth=width();
+   if(sliderPointer?.control==='Width'){
     $('Width').value=target;
-    beginWidth({pointerId:sliderPointer},true);
+    beginWidth({pointerId:sliderPointer.id},true);
+   }else if(sliderPointer?.control==='Angle'){
+    $('Angle').value=angle;beginAngle(sliderPointer.id);
    }
   }
+  rideWidth??=width();
   if(e.shiftKey)cruise.syncShift();
   cruise.press(e.code);
   if(!frame)frame=requestAnimationFrame(tick);

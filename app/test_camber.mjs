@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {camberCruise} from './ui/camber.js';
-import {angleAt,movingPass,nearest,tilt,sectionAt} from './ui/camber_view.js';
+import {angleAt,bankRow,movingPass,nearest,tilt,sectionAt} from './ui/camber_view.js';
 
 const turn={at:110,length:90,degrees:4};
 assert.equal(angleAt(65,[turn]),0);
@@ -19,6 +19,19 @@ assert.deepEqual(tilt(row,0),row);
 const wide=tilt(row,16,12);
 assert.ok(Math.abs(wide[10][2]-row[10][2]+3.5*Math.tan(16*Math.PI/180))<1e-10);
 assert.deepEqual(wide.at(-1),row.at(-1));
+// Move the coloured edge through a sparse verge without snapping to a
+// column. The bank and the unpainted shoulder meet at the same 3D point.
+for(const width of [7.1,8,8.2,9.5,10.8,11.9]){
+ const {outside,extensions}=bankRow(wide,width);
+ const edge=extensions[1].at(-1);
+ assert.equal(edge[1],width/2);
+ assert.equal(extensions[0].at(-1)[1],-width/2);
+ assert.equal(outside[9],edge);
+ assert.equal(outside[10],edge);
+ assert.equal(outside[11],wide[11]);
+ assert.ok(Math.abs(edge[2]-(wide[10][2]+(wide[11][2]-wide[10][2])*(width/2-3.5)/2.5))<1e-9);
+}
+assert.deepEqual(bankRow(wide,0).outside,wide);
 const next=row.map(([x,y,z])=>[x+2,y,z+1]);
 assert.deepEqual(sectionAt([row,next],[0,2],.5)[6],[100.5,0,370.25]);
 assert.deepEqual(sectionAt([row,next],[0,2],-1),row);

@@ -25,7 +25,7 @@ function contribution(s,e){
 export function manualAngle(s,edits){
  return edits.reduce((a,e)=>e.samples?a:a+contribution(s,e),0);
 }
-export function profileAt(s,edits){
+function combined(s,edits){
  let angle=0,weight=0,width=0;
  for(const e of edits){
   const part=contribution(s,e);
@@ -33,14 +33,25 @@ export function profileAt(s,edits){
   if(part)width+=widthAt(s,e)*Math.abs(part);
   weight+=Math.abs(part);
  }
- return {angle:clamp(angle,-16,16),width:weight?width/weight:0};
+ return {angle,width:weight?width/weight:0,weight};
+}
+export function profileAt(s,edits){
+ const {angle,width}=combined(s,edits);
+ return {angle:clamp(angle,-16,16),width};
 }
 export function angleAt(s,edits){return profileAt(s,edits).angle}
 
 // Use the sketch editor's two-metre stroke sampler. Store one reversible
 // pass, including its eased ends, independently of the manual turn length.
-export function movingPass(banking,length){
- const stroke=banking.stroke({length,curves:{camber:()=>0}});
+export function movingPass(banking,length,underlying=[],defaultWidth=0){
+ // The brush sets the desired angle. Store only the difference from the
+ // existing banks, so picking up their current angle doesn't double it.
+ const cache=new Map();
+ function base(t){
+  if(!cache.has(t))cache.set(t,combined(t*length,underlying));
+  return cache.get(t);
+ }
+ const stroke=banking.stroke({length,curves:{camber:t=>base(t).angle}});
  const spacing=length/Math.ceil(length/2);
  return {
   add(s,value){stroke.add(s,clamp(value,-16,16))},
@@ -48,14 +59,23 @@ export function movingPass(banking,length){
    const keys=stroke.finish([]).filter(([t])=>t*length>=5&&(1-t)*length>=5);
    if(keys.length<3)return null;
    const start=keys[0][0]*length,span=(keys.length-1)*spacing;
-   const samples=keys.map(([,a],i)=>{
+   const samples=keys.map(([position,a],i)=>{
     // Near timing gates the normal run-in or run-out can be truncated.
     const t=clamp(Math.min(i,keys.length-1-i)*spacing/16,0,1);
     const weight=start<5+spacing||start+span>length-5-spacing?t*t*(3-2*t):1;
-    return Math.round(a*weight*10000)/10000;
+    const delta=a-base(position).angle;
+    return Math.round(delta*weight*10000)/10000;
    });
    samples[0]=samples[samples.length-1]=0;
-   return samples.some(Boolean)?{at:start+span/2,length:span,samples}:null;
+   if(!samples.some(Boolean))return null;
+   const edit={at:start+span/2,length:span,samples};
+   const widths=keys.map(([t])=>{
+    const {weight,width}=base(t);
+    return weight?clamp(width,0,18):defaultWidth;
+   });
+   if(!widths.every(w=>w===widths[0])||widths[0]>0&&widths[0]<6)edit.widths=widths;
+   else if(widths[0])edit.width=widths[0];
+   return edit;
   }
  };
 }
@@ -178,6 +198,27 @@ export function widthGuide(row,width){
  return [...side(-1).reverse(),origin,...side(1)];
 }
 
+// Split both verges on the tilted surface before projection. Each row
+// owns its fractional edge, even if it crosses several columns in a frame.
+export function bankRow(row,width){
+ const mid=Math.floor(row.length/2),origin=row[mid];
+ const outside=row.slice(),extensions=[];
+ const guide=width>0?widthGuide(row,width):null;
+ for(const step of [-1,1]){
+  const lane=mid+3*step,edge=guide&&(step===-1?guide[0]:guide.at(-1));
+  const extension=[row[lane]];
+  if(edge&&dist(origin,edge)>dist(origin,row[lane])){
+   for(let k=lane+step;row[k]&&dist(origin,row[k])<width/2;k+=step){
+    extension.push(row[k]);outside[k]=edge;
+   }
+   extension.push(edge);
+   outside[lane]=edge;
+  }
+  extensions.push(extension);
+ }
+ return {outside,extensions};
+}
+
 export function roadView(canvas,{rows,stations},at,edits,zoom,brushWidth=0){
  const {c,w,h}=context(canvas),section=sectionAt(rows,stations,at),mid=Math.floor(section.length/2),o=section[mid];
  const a=sectionAt(rows,stations,at-4)[mid],b=sectionAt(rows,stations,at+4)[mid];
@@ -197,33 +238,44 @@ export function roadView(canvas,{rows,stations},at,edits,zoom,brushWidth=0){
  sky.addColorStop(0,'#c4d8d6');sky.addColorStop(.32,'#edf0df');sky.addColorStop(.55,'#bec8ab');sky.addColorStop(1,'#9ea987');
  c.fillStyle=sky;c.fillRect(0,0,w,h);
  const faces=[],ribbons=[];
+ function face(points,color){
+  if(points.every(p=>p[2]<.2))return;
+  const depth=points.reduce((s,p)=>s+p[2],0)/points.length;
+  faces.push({depth,points,color});
+ }
  let previous;
  const current=profileAt(at,edits);
  const tilted=tilt(section,current.angle,current.width);
  const start=nearest(stations,at-back-15),end=nearest(stations,at+140*zoom);
  for(let j=start;j<=end;j++){
   const {angle,width}=profileAt(stations[j],edits);
-  const v=tilt(rows[j],angle,width).map(project);
+  const row=tilt(rows[j],angle,width),v=row.map(project);
+  const {outside,extensions}=bankRow(row,width);
+  const verge=outside.map((p,k)=>p===row[k]?v[k]:project(p));
+  const banks=extensions.map(side=>side.map(project));
   if(previous){
+   const color=Math.abs(angle)>.001?'#dbad6e':'#c3ad8e';
    for(let k=0;k<v.length-1;k++){
-    const quad=[previous[k],previous[k+1],v[k+1],v[k]];
-    if(quad.every(p=>p[2]<.2))continue;
-    const depth=quad.reduce((s,p)=>s+p[2],0)/4;
-    const lane=k>=mid-3&&k<mid+3||dist(rows[j][mid],rows[j][k<mid?k:k+1])<=width/2;
-    const color=lane?(Math.abs(angle)>.001?'#dbad6e':'#c3ad8e'):k===mid-4||k===mid+3?'#b59f7d':k===mid-5||k===mid+4?'#a69873':'#919b75';
-    faces.push({depth,quad,color});
+    const lane=k>=mid-3&&k<mid+3;
+    const a=lane?previous.v:previous.verge,b=lane?v:verge;
+    if(!lane&&previous.outside[k]===previous.outside[k+1]&&outside[k]===outside[k+1])continue;
+    face([a[k],a[k+1],b[k+1],b[k]],lane?color:k===mid-4||k===mid+3?'#b59f7d':k===mid-5||k===mid+4?'#a69873':'#919b75');
    }
-   if(previous[mid][2]>.4&&v[mid][2]>.4){
+   for(let side=0;side<2;side++){
+    const a=previous.banks[side],b=banks[side];
+    if(a.length+b.length>2)face([...a,...b.slice().reverse()],color);
+   }
+   if(previous.v[mid][2]>.4&&v[mid][2]>.4){
     for(const k of [mid-3,mid,mid+3])if(k!==mid||Math.floor(stations[j]/5)%2===0)
-     ribbons.push([previous[k],v[k],k===mid?'#fff7dc88':Math.abs(angle)>.001?'#f8d073':'#68594099']);
+     ribbons.push([previous.v[k],v[k],k===mid?'#fff7dc88':Math.abs(angle)>.001?'#f8d073':'#68594099']);
    }
   }
-  previous=v;
+  previous={v,verge,banks,outside};
  }
  faces.sort((a,b)=>b.depth-a.depth);
  for(const q of faces){
   c.globalAlpha=clamp(1.12-q.depth/(150*zoom),.08,1);
-  line(c,q.quad,q.color,1,true);
+  line(c,q.points,q.color,1,true);
  }
  c.globalAlpha=1;
  for(const [p,q,color] of ribbons)line(c,[p,q],color,1.4);
