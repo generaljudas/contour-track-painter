@@ -1,6 +1,6 @@
 # ACR community stages · Windows public beta
 
-**[Download El Habal, Pánuco and Castle Creek](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.19)
+**[Download El Habal and Pánuco](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.19)
 
 **[Free Draw Hairpin Test](https://github.com/generaljudas/contour-track-painter/releases/tag/free-draw-hairpin-v1)** is a separate experimental 1.31 km Forward stage with a 156 m descent, 92,406 autofill placements, 342 spectators and the 360° desert surround. It is built from the original Free Draw road. The release includes the editable project and sketch for Contour 0.3.3, plus Windows Setup and ACRLauncher Edition installers. Keep any editor-managed copy with Contour.
 
@@ -36,7 +36,6 @@ Use the public installers only. Earlier trials, binary differences, cooked game 
 | --- | ---: | ---: | ---: | ---: |
 | El Habal – La Noria | 6.20 km | 41.2 MB | 157.6 MB | 2.57 GB |
 | Pánuco – Copala | 13.35 km | 73.1 MB | 188.5 MB | 2.21 GB |
-| Castle Creek, Arizona | 6.70 km | 31.3 MB | 146.2 MB | 2.19 GB |
 
 Sizes are decimal. Allow several minutes for local reconstruction. Build time depends on the processor, memory and storage. Verification, copying, menu work, caching and backups take additional time and space.
 
@@ -50,7 +49,7 @@ Setup 1.0.15 adds automatic retries for temporary folder cleanup in standard Set
 
 ### Castle Creek Edition 8 in Setup 1.0.10.8
 
-Open the new Castle Creek download and choose **Update stage**. The 6.70 km timed stage now continues through the downhill bends to a gently rising finish straight. Allow 350 m after the line to brake for the marshal. Updated desert autofill covers the whole route. The stage ID and loading photo are unchanged.
+Castle Creek downloads are paused. Manage existing copies with the original installation tool. The 6.70 km timed stage now continues through the downhill bends to a gently rising finish straight. Allow 350 m after the line to brake for the marshal. Updated desert autofill covers the whole route. The stage ID and loading photo are unchanged.
 
 Drivers who already have El Habal or Pánuco under Contour Stages can leave their Edition 7 stages installed.
 
@@ -110,7 +109,7 @@ Setup shows the first two findings on the error screen and includes the full set
 
 ## Edition 7 spectators
 
-All three routes keep their stage IDs. To get the extra spectators on an earlier standalone installation, download the stage again and choose **Update stage**.
+El Habal and Pánuco keep their stage IDs. To get the extra spectators on an earlier standalone installation, download the stage again and choose **Update stage**.
 
 The [crowd planner](crowd_banks.py) adds standing groups after the base layout is complete. It ranks bends, crests and dips along the timed road, prefers the inside bank and tries the approach and exit if the turn itself has little safe ground. It then looks for longer gaps. Existing people, runner paths, boards, tape, painted objects and replay sightlines take priority. The stage-wide budget is 340 standing spectators per timed kilometre, including the original crowd. An unsuitable site stays empty. The default editor preview and new projects keep their original plans.
 
@@ -118,7 +117,7 @@ For historical Edition 7 comparisons with edition 6, preserve the previous relea
 
 ## Maintainer workflow
 
-For Gold Hill, extract the embedded `kit.zip` resource from [Castle Creek Setup 1.0.14.8](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.19/Contour-Castle-Creek-Setup.exe) without running it. Check its [pinned hash](gold_hill_kit.py). Pass this ZIP as the first argument and the published `gold-hill.source` as the recipe. Build each variant into a new folder.
+For Gold Hill, extract the embedded `kit.zip` resource from the archived [Castle Creek Setup 1.0.14.8](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.19/Contour-Castle-Creek-Setup.exe) without running it. Check its [pinned hash](gold_hill_kit.py). Pass this ZIP as the first argument and the published `gold-hill.source` as the recipe. Build each variant into a new folder.
 
 ```powershell
 & $python -I -B driver/package_trial.py $castleKit "$out/setup" "$out/gold-hill.source"
