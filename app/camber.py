@@ -19,15 +19,56 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def list_roads():
-    items = []
-    for key, row in registry()['stages'].items():
+def _same_lane(track, parent):
+    # A showcase copy has its own stage ID. Compare all seven lane columns in
+    # driving order to the unbanked installation, even after a camber rebuild.
+    import numpy as np
+    if track.metadata.get('mode') != 'full' or track.metadata.get('test_window'):
+        return False
+    rows, stations = parent.road()
+    vertices = np.asarray(track.road['driving_mesh']['vertices'], dtype=float)
+    if track.road['driving_columns'] != 7 or vertices.shape != (len(rows)*7, 3):
+        return False
+    lane = vertices.reshape(len(rows), 7, 3) + track.fit['origin_ue_m']
+    return (np.allclose(lane, rows[:, 6:13], rtol=0, atol=1e-6)
+            and np.allclose(track.station, stations, rtol=0, atol=1e-4))
+
+
+def _installed_copy(stage, parents):
+    from imported_track import is_imported
+    if not is_imported(stage):
+        return None
+    from project import track
+    from showcases import identify
+    route = track(stage)
+    row = identify(route)
+    if not row or row['reverse'] or row['key'] == stage:
+        return None
+    parent = parents.get(row['key'])
+    if parent and _same_lane(route, parent):
+        return row['key']
+    return None
+
+
+def list_roads(stage=None):
+    items, parents = [], {}
+    stages = registry()['stages']
+    for key, row in stages.items():
         if row.get('state') == 'installed' and Path(row['workspace']).resolve() == DATA:
             try:
                 parent = Installed(key)
             except (ValueError, KeyError, OSError):
                 continue
+            parents[key] = parent
             items.append(dict(stage=key, title=row['title'], length=parent.gates[-1]-parent.gates[0]))
+    if stage and stage not in parents and stages.get(stage, {}).get('state') != 'installed':
+        try:
+            match = _installed_copy(stage, parents)
+        except (ValueError, KeyError, OSError, TypeError):
+            match = None
+        for item in items:
+            if item['stage'] == match:
+                item['matches_draft'] = True
     return sorted(items, key=lambda row: row['title'].casefold())
 
 
@@ -65,6 +106,7 @@ class Installed:
                 self.files[name] = rec
         self.mods = Path(row['destination'])
         self.source, self.audit = source, audit
+        self.plan_id = plan['plan_id']
         self.token = fingerprint([plan['plan_id'], self.files])
         self.stage = stage
         self.gates = audit['timing_gates_m']
@@ -98,6 +140,16 @@ class Installed:
 
     def draft(self):
         return read(self.file) if self.file.exists() else dict(parent=self.token, edits=self.installed)
+
+    def verify_install(self, plan_id):
+        if not plan_id or plan_id != self.plan_id:
+            raise ValueError('The installed stage changed. Reopen Camber in 3D to check it.')
+        for role, paths in [('world', (self.forward, self.baked)), ('paint', (self.forward,))]:
+            archive = self.archive(role)
+            expected = self.audit['container_chunks'][self.stems[role]]
+            for path in paths:
+                if sha(archive.read(path)) != expected[path]:
+                    raise ValueError('The installed road or tyre surface differs from the reviewed build.')
 
     def open(self):
         rows, stations = self.road()
@@ -140,9 +192,11 @@ class Installed:
 
 def dispatch(method, p):
     if method == 'camber.list':
-        return list_roads()
+        return list_roads(p.get('stage'))
     parent = Installed(p['stage'])
     if method == 'camber.open':
+        if 'verify_plan' in p:
+            parent.verify_install(p['verify_plan'])
         return parent.open()
     if parent.token != p['parent']:
         raise ValueError('The installed stage changed. Reopen it before continuing.')

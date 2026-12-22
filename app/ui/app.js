@@ -700,7 +700,7 @@ async function load(key,imported=null){
   parked=null;stampPose={angle:0,scale:settings.size/100};driver.resetScene();
   stage=s;view.survey=survey;savedRevision=d.revision;doc=imported||d.project;ctx.doc=doc;
   pendingChanges=false;syncPalette();history=[];future=[];gesture=null;serial++;
-  $('stage').value=key;$('currentRoute').textContent=s.name;
+  $('stage').value=key;
   road.stageLoaded(s);
   try{localStorage.setItem('contour.lastStage',key)}catch{}
   $('station').max=s.length;$('total').textContent=(s.length/1000).toFixed(2)+' km';

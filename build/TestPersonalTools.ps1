@@ -101,7 +101,7 @@ addEventListener('DOMContentLoaded',async()=>{
   await wait(()=>!el('featurePainting').hidden,'review');
  };
  try{
-  await wait(()=>el('currentRoute')?.textContent.includes('Local fixture'),'stage');
+  await wait(()=>el('stage').selectedOptions[0]?.textContent.includes('Local fixture'),'stage');
   if(sessionStorage.secondPass){
    await wait(()=>el('personalTool')&&!el('personalTool').hidden,'toolbar at restart');
    check(!el('routeHalfway').hidden&&el('helper').hidden&&el('personalInspector').hidden,'Layout or startup failed');

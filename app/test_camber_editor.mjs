@@ -41,11 +41,27 @@ const preferences=new Map([['contour.camber.widthSmoothing','99']]);
 globalThis.localStorage={getItem:k=>preferences.get(k)??null,setItem:(k,v)=>preferences.set(k,v)};
 let current={key:'test'};
 const opened=[];
+let installed=turns,badReadback=false,verified=0;
+const plan={plan_id:'approved',actions:{remove:{},install:{}}};
 cb('PickerHint').textContent='Choose an installation';
 const camber=camberEditor(async(method,p)=>{
- if(method==='camber.list')return ['test','lidar-survey','lidar-drawing'].map(stage=>({stage,title:stage,length:300}));
+ if(method==='camber.list')return ['test','lidar-survey','lidar-drawing'].map(stage=>({
+  stage,title:stage,length:300,matches_draft:stage==='lidar-survey'&&p.stage==='lidar-copy'
+ }));
  if(method==='camber.open')opened.push(p.stage);
- if(method==='camber.open')return {stage:p.stage,length:300,stations,rows,edits:structuredClone(saved),installed:turns};
+ if(method==='camber.open'){
+  if(p.verify_plan){
+   assert.equal(p.verify_plan,plan.plan_id);verified++;
+   if(badReadback)throw Error('Tyre surface changed');
+  }
+  return {stage:p.stage,title:p.stage,length:300,stations,rows,edits:structuredClone(saved),installed};
+ }
+ if(method==='camber.build')return {status:'ready',id:'job',plan};
+ if(method==='workflow.install'){
+  assert.deepEqual(p,{id:'job',approval:plan.plan_id});
+  installed=structuredClone(saved);
+  return {status:'installed',plan,receipt:{plan_id:plan.plan_id}};
+ }
  assert.equal(method,'camber.save');
  saved=structuredClone(p.edits);writes++;
  return {revision:String(writes)};
@@ -74,7 +90,21 @@ await get('openCamber').click();
 assert.equal(cb('Picker').hidden,false);
 assert.match(cb('PickerHint').textContent,/Build & Install/);
 assert.deepEqual(opened,['lidar-drawing','lidar-survey']);
-click('Close');
+assert.doesNotMatch(cb('PickerHint').textContent,/compatible|continuous dirt/);
+assert.ok(!cb('BuildDraft').hidden);
+let builds=0;
+get('build').onclick=()=>builds++;
+click('BuildDraft');
+assert.equal(builds,1);
+assert.equal(get('camber').open,false);
+current={key:'lidar-copy'};
+for(let attempt=0;attempt<2;attempt++){
+ await get('openCamber').click();
+ assert.equal(cb('Picker').hidden,true);
+ assert.equal(cb('Road').value,'lidar-survey');
+ assert.equal(opened.at(-1),'lidar-survey');
+ click('Close');
+}
 await get('startCamber').click();
 assert.equal(cb('PickerHint').textContent,'Choose an installation');
 click('Close');
@@ -524,3 +554,17 @@ click('Redo');await click('Save');
 assert.ok(saved.every(e=>!e.samples||e.samples.every(v=>Math.abs(v)<=16)));
 assert.ok(Math.abs(profileAt(96,saved).angle+15)<.001);
 console.log('Live knobs, continuous angle slider, reversal, cancellation and undo passed.');
+
+await click('Build');
+assert.equal(cb('Install').hidden,false);
+await click('Install');
+assert.equal(verified,1);
+assert.match(cb('ReviewTitle').textContent,/Installed .*Forward/);
+assert.match(cb('Progress').textContent,/Verified the road and tyre surface/);
+click('Return');
+go(150);click('Remove');
+badReadback=true;
+await click('Build');await click('Install');
+assert.equal(verified,2);
+assert.match(cb('ReviewTitle').textContent,/Could not confirm/);
+assert.match(cb('Progress').textContent,/Tyre surface changed/);

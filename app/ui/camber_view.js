@@ -88,6 +88,12 @@ export function nearest(stations,s){
  return s-stations[a]<=stations[b]-s?a:b;
 }
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+// The brush adds a gradient to an already banked road. Measure across the
+// lane edges so changing the shoulder width cannot change the reading.
+export function crossSlope(row){
+ const mid=Math.floor(row.length/2),left=row[mid-3],right=row[mid+3];
+ return Math.atan2(left[2]-right[2],dist(left,right))/rad;
+}
 export function tilt(row,angle,width=0){
  if(!angle)return row;
  const slope=Math.tan(angle*rad),mid=Math.floor(row.length/2);

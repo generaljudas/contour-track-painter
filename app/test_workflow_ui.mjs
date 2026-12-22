@@ -151,7 +151,7 @@ const pendingSave=ui.saveCurrent();await ui.saveCurrent();assert.equal(elements.
 const beforePending=savedCount;release();await pendingSave;assert.equal(savedCount,beforePending+1);
 
 const html=await readFile(new URL('./ui/index.html',import.meta.url),'utf8');
-assert.match(html,/<span id="currentRoute">/);
+assert.doesNotMatch(html,/currentRoute|route-choice/);
 assert.match(html,/<select id="stage" hidden/);
 assert.match(html,/<button id="saveDraft"[^>]*>Save<\/button>/);
 assert.match(html,/<button id="saveAs"[^>]*>Save As…<\/button>/);
