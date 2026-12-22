@@ -37,7 +37,7 @@ const turns=[
 const stations=Array.from({length:151},(_,i)=>2*i);
 const rows=stations.map(s=>Array.from({length:19},(_,i)=>[s,i-9,0]));
 let saved=structuredClone(turns),writes=0;
-const preferences=new Map();
+const preferences=new Map([['contour.camber.widthSmoothing','99']]);
 globalThis.localStorage={getItem:k=>preferences.get(k)??null,setItem:(k,v)=>preferences.set(k,v)};
 let current={key:'test'};
 const opened=[];
@@ -104,14 +104,20 @@ current={key:'test'};road.stageLoaded(current);
 assert.ok(get('openCamber').hidden&&get('editRoad').hidden);
 await get('openCamber').click();
 assert.equal(cb('SmoothingOut').textContent,'40 m each way');
-input('Smoothing',16);
-assert.equal(preferences.get('contour.camber.widthSmoothing'),'16');
+input('Smoothing',0);
+assert.equal(cb('SmoothingOut').textContent,'Off');
+assert.equal(preferences.get('contour.camber.widthSmoothing'),'99');
+assert.equal(cb('Build').disabled,true);
+assert.equal(cb('Save').disabled,false);
+click('Undo');
+assert.equal(cb('SmoothingOut').textContent,'40 m each way');
 assert.equal(cb('Mode').textContent,'Pass 3');
 assert.equal(cb('Save').disabled,true);
 // Straight 300 m route with 14 pixels of padding at each end of the map.
 cb('Map').onpointerdown({offsetX:14+94*272/300,offsetY:100});
 assert.equal(cb('Mode').textContent,'Turn 1');
 assert.equal(cb('WidthOut').textContent,'Original');
+input('Smoothing',16);
 input('Width',12);
 click('Apply');
 assert.equal(cb('Count').textContent,'3 edits');
@@ -119,14 +125,17 @@ assert.equal(cb('Mode').textContent,'Turn 1');
 input('Width',14);
 go(119);
 assert.equal(cb('Mode').textContent,'Turn 2');
+assert.equal(cb('SmoothingOut').textContent,'40 m each way');
+input('Smoothing',0);
 assert.equal(writes,0);
 await click('Save');
-assert.deepEqual(saved,[{...turns[0],width:14},...turns.slice(1)]);
+assert.deepEqual(saved,[{...turns[0],width:14,smoothing:16},{...turns[1],smoothing:0},turns[2]]);
 go(109);
 key('KeyW');key('Space');
 assert.equal(cb('Mode').textContent,'Turn 1');
 go(137);
 assert.equal(cb('Mode').textContent,'Pass 3');
+input('Smoothing',72);
 input('Width',16);
 cb('Scene').onpointerdown({button:0,offsetX:0,offsetY:0});
 assert.equal(cb('Mode').textContent,'Pass 3');
@@ -135,16 +144,20 @@ click('Undo');
 assert.equal(cb('WidthOut').textContent,'10 m');
 click('Redo');
 await click('Save');
-assert.deepEqual(saved,[{...turns[0],width:14},turns[1],{...turns[2],width:16}]);
+const configured=turns.map((e,i)=>({...e,smoothing:[16,0,72][i]}));
+assert.deepEqual(saved,[{...configured[0],width:14},configured[1],{...configured[2],width:16}]);
 cb('List').children[1].click();
 input('Width',18);
 click('Cancel');
 assert.equal(cb('WidthOut').textContent,'Original');
 assert.equal(cb('Save').disabled,true);
 click('New');
+assert.equal(cb('SmoothingOut').textContent,'40 m each way');
+input('Smoothing',8);
 input('Angle',1);
 click('Apply');
 assert.equal(cb('Count').textContent,'4 edits');
+assert.equal(cb('SmoothingOut').textContent,'8 m each way');
 click('Undo');
 assert.equal(cb('Count').textContent,'3 edits');
 go(250);
@@ -154,6 +167,9 @@ click('Close');
 await get('openCamber').click();
 assert.equal(cb('WidthOut').textContent,'16 m');
 assert.equal(writes,2);
+assert.equal(cb('SmoothingOut').textContent,'72 m each way');
+go(120);assert.equal(cb('SmoothingOut').textContent,'Off');
+go(90);assert.equal(cb('SmoothingOut').textContent,'16 m each way');
 console.log('Editing old camber turns and passes in place, navigation, undo and reopen passed.');
 
 const guide=widthGuide(rows[0],11.4);
@@ -174,7 +190,7 @@ assert.equal(stroke.changed.size,0);
 for(const bank of [{at:100,length:100,degrees:4,width:10},
                    {at:100,length:100,samples:[0,...Array(49).fill(4),0]}]){
  const source=structuredClone(bank);
- const paint=widthStroke([bank],70,null,16);
+ const paint=widthStroke([{...bank,smoothing:16}],70);
  paint.add(70,8);paint.add(100,16);paint.add(130,9);
  const [edit]=paint.finish();
  assert.equal(edit.width,undefined);
@@ -188,7 +204,7 @@ for(const bank of [{at:100,length:100,degrees:4,width:10},
   assert.equal(profileAt(s,[bank]).angle,profileAt(s,[edit]).angle);
  }
  const beforeReverse=structuredClone(edit);
- const reverse=widthStroke([edit],110,null,16);
+ const reverse=widthStroke([edit],110);
  reverse.add(110,7);reverse.add(90,13);
  const [again]=reverse.finish();
  assert.equal(widthAt(100,again),10);
@@ -221,7 +237,7 @@ click('Undo');
 assert.equal(cb('Save').disabled,true);
 click('Redo');
 await click('Save');
-assert.deepEqual(saved,turns.map(e=>({...e,width:13.5})));
+assert.deepEqual(saved,configured.map(e=>({...e,width:13.5})));
 click('PaintWidth');
 
 // Slider drag during reverse cruise must neither stop nor add a turn.
@@ -234,7 +250,7 @@ listeners.pointerup(pointer);
 assert.match(cb('Pace').textContent,/Reverse/);
 key('Space');
 await click('Save');
-assert.deepEqual(saved,turns.map(e=>({...e,width:9.7})));
+assert.deepEqual(saved,configured.map(e=>({...e,width:9.7})));
 go(120);click('PaintWidth');
 input('Width',16);
 cb('Scene').onpointerdown(pointer);
@@ -291,7 +307,7 @@ const base={at:100,length:140,degrees:4,width:8};
 for(const target of [8.5,16]){
  const points=[[60,8],[98,8],[100,target],[140,target]];
  function paint(points,repeats){
-  const stroke=widthStroke([base],points[0][0],null,16);
+  const stroke=widthStroke([{...base,smoothing:16}],points[0][0]);
   for(const p of points)for(let i=0;i<repeats;i++)stroke.add(...p);
   return stroke.finish()[0];
  }
@@ -309,7 +325,7 @@ for(const target of [8.5,16]){
  }
 }
 for(const step of [-2,0,2,6]){
- const flick=widthStroke([base],100,null,16);
+ const flick=widthStroke([{...base,smoothing:16}],100);
  flick.add(100,8);flick.add(100+step,16);
  const [edit]=flick.finish();
  if(!step)assert.equal(widthAt(100,edit),16);
@@ -320,7 +336,7 @@ for(const step of [-2,0,2,6]){
 // An uneven or denser saved grid must not produce overshoot at the ends.
 for(const spacing of [1.99,1.78,1.5,1,.5]){
  const bank={at:120,length:100*spacing,degrees:4,widths:Array(101).fill(8)};
- const paint=widthStroke([bank],120,null,16);
+ const paint=widthStroke([{...bank,smoothing:16}],120);
  for(let j=0;j<36;j++){
   paint.add(120+j*spacing,j%3?18:6);
   assert.ok(paint.preview[0].widths.every(w=>w>=6&&w<=18));
@@ -332,7 +348,7 @@ console.log('Gradual width changes, short strokes and nonuniform stage spacing p
 // A width change must already be gradual in the live preview, before
 // the mouse is released. Travel direction cannot change the footprint.
 for(const radius of [0,10,40,60]){
- const dab=widthStroke([base],100,null,radius);
+ const dab=widthStroke([{...base,smoothing:radius}],100);
  dab.add(100,16);
  const [bank]=dab.preview;
  assert.equal(widthAt(100,bank),16);
@@ -346,15 +362,39 @@ for(const radius of [0,10,40,60]){
 }
 // Blend into touching banks on both sides, including a pass that has
 // not been reached yet. A gap stops the brush.
-const chain=[50,90,130,174].map(at=>({at,length:40,width:8,degrees:2}));
-const joined=widthStroke(chain,90,null,80);
+const chain=[50,90,130,174].map(at=>({at,length:40,width:8,degrees:2,smoothing:80}));
+const joined=widthStroke(chain,90);
 joined.add(90,16);
 assert.deepEqual([...joined.changed],[0,1,2]);
 assert.equal(widthAt(70,joined.preview[0]),widthAt(70,joined.preview[1]));
 assert.equal(widthAt(110,joined.preview[1]),widthAt(110,joined.preview[2]));
 assert.equal(widthAt(130,joined.preview[2]),12);
 assert.equal(joined.preview[3],chain[3]);
-const live=widthStroke([base],40,null,40);
+// A single held stroke applies the local reach, including Off. A dab on
+// a neighbouring bank cannot import its smoothing into an untouched bank.
+const mixed=chain.slice(0,3).map((e,i)=>({...e,smoothing:[20,0,10][i]}));
+const dab=widthStroke(mixed,65);dab.add(65,16);
+assert.equal(dab.preview[1],mixed[1]);
+const cross=widthStroke(mixed,50);
+cross.add(50,16);cross.add(130,16);
+const across=cross.finish();
+assert.equal(widthAt(40,across[0]),12);
+assert.equal(widthAt(90,across[1]),16);
+assert.equal(widthAt(140,across[2]),8);
+assert.deepEqual(across.map(e=>e.smoothing),[20,0,10]);
+// Touching sections with different distances must agree at the join.
+for(const second of [0,10]){
+ const pair=[{at:60,length:80,width:8,degrees:3,smoothing:50},
+             {at:140,length:80,width:8,degrees:3,smoothing:second}];
+ for(const points of [[[40,8],[100,15],[160,15]],[[160,15],[110,15],[90,13],[40,8]]]){
+  const paint=widthStroke(pair,points[0][0]);
+  for(const point of points)paint.add(...point);
+  const [left,right]=paint.finish();
+  assert.equal(widthAt(100,left),widthAt(100,right));
+  assert.ok(Math.abs(widthAt(98,left)-widthAt(102,right))<.4);
+ }
+}
+const live=widthStroke([base],40);
 live.add(40,8);live.add(98,8);live.add(100,16);
 assert.ok(widthAt(90,live.preview[0])>8);
 assert.ok(widthAt(110,live.preview[0])>8);
@@ -372,12 +412,21 @@ const advance=(end,check)=>{
 };
 const before=writes;
 go(65);key('KeyW');tick(0);
-get('camber').pointerdown({target:cb('Smoothing')});
-input('Smoothing',52);
+down('Smoothing');input('Smoothing',32);input('Smoothing',52);
 assert.match(cb('Pace').textContent,/Forward/);
+assert.equal(cb('Save').disabled,false);
+advance(116,()=>assert.equal(+cb('Smoothing').value,52));
+input('Smoothing',55);listeners.pointerup(pointer);
+assert.equal(cb('SmoothingOut').textContent,'Off');
+key('Space');click('Undo');
 assert.equal(cb('Save').disabled,true);
+go(65);assert.equal(+cb('Smoothing').value,16);
+down('Smoothing');input('Smoothing',80);listeners.pointercancel(pointer);
+assert.equal(cb('Redo').disabled,false);
+key('KeyW');
 advance(169,()=>{
- assert.equal(cb('Smoothing').value,52);
+ const s=+cb('Travel').value;
+ assert.equal(+cb('Smoothing').value,s<110.375?16:s<135.25?0:72);
  const here=profileAt(+cb('Travel').value,saved);
  assert.ok(Math.abs(+cb('Angle').value-here.angle)<=.051);
  assert.ok(Math.abs(+cb('Width').value-here.width)<=.051);
@@ -386,7 +435,9 @@ advance(169,()=>{
 key('Space');
 assert.equal(cb('Save').disabled,true);
 assert.equal(writes,before);
-input('Smoothing',16);
+down('Smoothing');input('Smoothing',3);listeners.pointercancel(pointer);
+assert.equal(+cb('Smoothing').value,72);
+assert.equal(cb('Save').disabled,true);
 
 go(82);key('KeyW');advance(89);
 down('Angle');input('Angle',6);
@@ -402,6 +453,7 @@ assert.equal(writes,before);
 key('Space');click('Undo');assert.equal(cb('Save').disabled,true);
 click('Redo');const old=saved;await click('Save');
 assert.equal(saved.length,old.length+1);
+assert.equal(saved.find(e=>!old.some(o=>o.at===e.at)).smoothing,16);
 for(const [s,a] of [[96,6],[110,8]]){
  const here=profileAt(s,saved);
  assert.ok(Math.abs(here.angle-a)<.001);

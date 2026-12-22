@@ -27,6 +27,13 @@ def profile(stations, edits, gates, *, widths=False):
     width_sum = np.zeros(len(stations))
     for edit in edits:
         width = 0
+        # The editor filters width samples while painting. Keep the brush
+        # distance in the draft and audit without filtering a second time.
+        if isinstance(edit, dict) and 'smoothing' in edit:
+            edit = edit.copy()
+            radius = edit.pop('smoothing')
+            if type(radius) is not int or not 0 <= radius <= 100:
+                raise ValueError('Choose a whole width smoothing distance from 0 to 100 m.')
         if isinstance(edit, dict) and 'widths' in edit:
             edit = edit.copy()
             width = edit.pop('widths')
