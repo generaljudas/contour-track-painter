@@ -87,11 +87,15 @@
    <label for="cbWidth">Bank width <output id="cbWidthOut"></output></label>
    <input type="range" min="5.9" max="18" step="0.1" value="10" id="cbWidth">
    <div class="cb-row cb-small"><span id="cbWidthMin">Original</span><span>18 m across</span></div>
+   <label for="cbSmoothing">Width smoothing <output id="cbSmoothingOut"></output></label>
+   <input type="range" min="0" max="100" step="1" value="40" id="cbSmoothing" aria-describedby="cbSmoothingHint">
+   <div id="cbSmoothingHint" class="cb-small">Metres before and after each width change</div>
+   <button id="cbSmoothBank" hidden>Smooth selected width</button>
    <p id="cbRange"></p>
    <div class="cb-row"><button id="cbApply">Add turn</button><button id="cbCancel">Cancel</button><button id="cbRemove">Remove</button></div>
    <div class="cb-row"><strong id="cbCount"></strong><button id="cbUndo">Undo</button><button id="cbRedo">Redo</button></div>
    <div id="cbList"></div>
-   <p>Both sliders follow the road while cruising. Drag one to adjust that stretch and release to keep gliding. Stop to edit one bank.</p>
+   <p>Angle and width follow the road while cruising. Drag either to paint. Width smoothing stays where you set it.</p>
   </div>
  </div>
  <div id="cbNotice" role="status"></div>

@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.20
+
+- **Width smoothing** remembers your choice of 0–100 m before and after each width change. It starts at 40 m each way. Width painting blends across connected banks as you glide.
+- Use **Smooth selected width** to soften an existing variable-width turn or pass with one undoable edit. The yellow road highlight also tapers into the lane at bank ends.
+
 ## 0.3.19
 
 - **Bank width** and **Paint width** now ease even small adjustments over up to 32 m as you cruise. The ends taper into the surrounding bank over up to 16 m on each side. Existing edits keep their shape until you repaint them.

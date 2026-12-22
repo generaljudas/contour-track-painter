@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {camberCruise} from './ui/camber.js';
-import {angleAt,bankRow,movingPass,nearest,tilt,sectionAt} from './ui/camber_view.js';
+import {angleAt,bankHighlight,bankRow,movingPass,nearest,tilt,sectionAt} from './ui/camber_view.js';
 
 const turn={at:110,length:90,degrees:4};
 assert.equal(angleAt(65,[turn]),0);
@@ -32,6 +32,17 @@ for(const width of [7.1,8,8.2,9.5,10.8,11.9]){
  assert.ok(Math.abs(edge[2]-(wide[10][2]+(wide[11][2]-wide[10][2])*(width/2-3.5)/2.5))<1e-9);
 }
 assert.deepEqual(bankRow(wide,0).outside,wide);
+// A 10 m pass ending on a 5 m lane must not lose its entire yellow
+// shoulder between adjacent rows, even when its angle drops to zero.
+const distances=Array.from({length:55},(_,i)=>i);
+const banks=distances.map(s=>({width:s>4&&s<50?10:0}));
+const edges=distances.map((_,i)=>bankHighlight(distances,banks,i,5));
+assert.equal(edges[22],10);
+assert.equal(edges[13],7.5);
+assert.ok(edges[5]<5.2);
+assert.deepEqual(edges,edges.slice().reverse());
+banks[27].width=0;
+assert.equal(bankHighlight(distances,banks,27,5),10);
 const next=row.map(([x,y,z])=>[x+2,y,z+1]);
 assert.deepEqual(sectionAt([row,next],[0,2],.5)[6],[100.5,0,370.25]);
 assert.deepEqual(sectionAt([row,next],[0,2],-1),row);
