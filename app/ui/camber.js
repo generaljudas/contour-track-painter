@@ -52,6 +52,15 @@ function bankAt(edits,at){
 // Smooth in metres along the road. A bank boundary inside an overlap
 // must not restart the filter or shorten the blend at the cursor.
 const defaultSmoothing=40;
+// Brush settings are saved with the edit but do not change installed geometry.
+const roadShape=edits=>edits.map(({smoothing,...shape})=>shape);
+const radiusOf=edit=>edit?.smoothing??defaultSmoothing;
+function withSmoothing(edit,radius){
+ if(radiusOf(edit)===radius)return edit;
+ const next={...edit,smoothing:radius};
+ if(radius===defaultSmoothing)delete next.smoothing;
+ return next;
+}
 const ease=t=>t*t*(3-2*t);
 function widthFilter(reach){
  if(!reach)return [1];
@@ -81,13 +90,15 @@ function smoothBank(edit,radius){
  return {...edit,widths};
 }
 
-function bankRuns(edits,radius){
+function bankRuns(edits){
  const runs=[];
- const banks=edits.map((e,i)=>({e,i,start:e.at-e.length/2,end:e.at+e.length/2}));
- for(const bank of banks.sort((a,b)=>a.start-b.start)){
+ const banks=edits.map((e,i)=>({e,i,start:e.at-e.length/2,end:e.at+e.length/2,radius:radiusOf(e)}));
+ // Keep the continuous blend across banks with the same setting. A
+ // longer brush must not extend into a bank set to a shorter reach or Off.
+ for(const bank of banks.sort((a,b)=>a.radius-b.radius||a.start-b.start)){
   let run=runs.at(-1);
-  if(!run||bank.start>run.end+1e-6){
-   run={start:bank.start,end:bank.end,banks:[]};
+  if(!run||bank.radius!==run.radius||bank.start>run.end+1e-6){
+   run={start:bank.start,end:bank.end,radius:bank.radius,banks:[]};
    runs.push(run);
   }
   run.end=Math.max(run.end,bank.end);
@@ -97,7 +108,9 @@ function bankRuns(edits,radius){
   const length=run.end-run.start;
   run.count=Math.max(2,Math.ceil(length/2));
   run.spacing=length/run.count;
-  run.weights=widthFilter(Math.min(run.count,radius/run.spacing));
+  run.joinsStart=runs.some(other=>Math.abs(other.end-run.start)<1e-6);
+  run.joinsEnd=runs.some(other=>Math.abs(other.start-run.end)<1e-6);
+  run.weights=widthFilter(Math.min(run.count,run.radius/run.spacing));
   run.raw=[];run.first=run.count;run.last=0;
  }
  return runs;
@@ -105,8 +118,8 @@ function bankRuns(edits,radius){
 
 // Keep one raw stroke across connected turns, then resample each bank on
 // its own saved grid. Leave gaps, saved edits and earlier undo steps alone.
-export function widthStroke(edits,from,onChange,radius=defaultSmoothing){
- const preview=edits.slice(),changed=new Set(),runs=bankRuns(edits,radius);
+export function widthStroke(edits,from,onChange){
+ const preview=edits.slice(),changed=new Set(),runs=bankRuns(edits);
  let previous;
  return {
   preview,changed,
@@ -114,7 +127,7 @@ export function widthStroke(edits,from,onChange,radius=defaultSmoothing){
    const lo=Math.min(from,at),hi=Math.max(from,at);
    for(const run of runs){
     if(run.end<=lo||run.start>=hi)continue;
-    const {start,spacing,count,raw,weights}=run;
+    const {start,spacing,count,raw,weights,radius}=run;
     const index=s=>clamp(Math.round((s-start)/spacing),0,count);
     const first=index(lo),last=index(hi);
     for(let j=first;j<=last;j++){
@@ -122,14 +135,23 @@ export function widthStroke(edits,from,onChange,radius=defaultSmoothing){
      const t=from===at?1:clamp((s-from)/(at-from),0,1);
      raw[j]=previous===undefined?width:previous+(width-previous)*t;
     }
+    // Different filters can give two answers at a shared endpoint.
+    // Pin the crossing sample on both sides, even on a skipped frame.
+    if(run.joinsStart&&lo<=start)run.left=raw[0];
+    if(run.joinsEnd&&hi>=run.end)run.right=raw[count];
     run.first=Math.min(first,run.first);run.last=Math.max(last,run.last);
     // Extend the target at each end, keeping the full filter active even
     // when the slider just moved. Only recompute the affected neighbourhood.
     const get=j=>raw[clamp(j,run.first,run.last)];
     const cache=new Map();
     function smooth(j){
-     if(!cache.has(j))cache.set(j,filteredWidth(get,weights,j));
-     return cache.get(j);
+     if(cache.has(j))return cache.get(j);
+     let value=filteredWidth(get,weights,j);
+     const reach=Math.min(count/2,Math.max(1,radius/spacing));
+     if(run.left!==undefined&&j<reach)value=run.left+(value-run.left)*ease(j/reach);
+     if(run.right!==undefined&&count-j<reach)value=run.right+(value-run.right)*ease((count-j)/reach);
+     cache.set(j,value);
+     return value;
     }
     for(const bank of run.banks){
      if(bank.end<lo-radius-2||bank.start>hi+radius+2)continue;
@@ -141,10 +163,10 @@ export function widthStroke(edits,from,onChange,radius=defaultSmoothing){
      const base=j=>e.widths?.[j]??e.width??0;
      let touched=false;
      for(let j=begin;j<=end;j++){
-      const s=bank.start+j*step,x=(s-start)/spacing;
+      const s=bank.start+j*step,x=clamp((s-start)/spacing,0,count);
       const distance=Math.max(run.first-x,x-run.last,0)*spacing;
       if(radius?distance>=radius:distance>step/2+1e-6)continue;
-      const a=Math.floor(x);
+      const a=Math.min(count-1,Math.floor(x));
       const target=smooth(a)+(smooth(a+1)-smooth(a))*(x-a);
       const mix=radius?ease(distance/radius):0;
       const value=Math.round((target+mix*(base(j)-target))*1000)/1000;
@@ -195,25 +217,45 @@ export function camberEditor(rpc,current){
  const original=5.9;
  const width=()=>Number($('Width').value);
  const widthLabel=()=>width()===original?'Original':width()+' m';
- // A local brush preference, independent of the stage and its undo history.
- const smoothingKey='contour.camber.widthSmoothing';
- const smoothing=()=>Number($('Smoothing').value);
- $('Smoothing').value=defaultSmoothing;
- try{
-  const saved=localStorage.getItem(smoothingKey);
-  if(saved!==null&&/^\d{1,3}$/.test(saved)&&Number(saved)<=100)$('Smoothing').value=Number(saved);
- }catch{}
- function showSmoothing(){
-  const text=smoothing()?smoothing()+' m each way':'Off';
+ // A turn or pass owns its brush distance. Pin a slider drag to the
+ // starting bank so cruising across a boundary cannot edit its neighbour.
+ let newSmoothing=defaultSmoothing,smoothingDrag;
+ const smoothingIndex=(bank=bankAt(draft,at))=>moving()||paintWidth?bank:selection;
+ function showSmoothing(bank){
+  const i=smoothingDrag?.index??smoothingIndex(bank);
+  const edit=draft[i],radius=edit?radiusOf(edit):newSmoothing;
+  const text=radius?radius+' m each way':'Off';
+  $('Smoothing').value=radius;
   $('SmoothingOut').textContent=text;
   $('Smoothing').setAttribute('aria-valuetext',text);
+  $('Smoothing').disabled=!!drag||!edit&&(moving()||paintWidth)&&!smoothingDrag;
+  $('SmoothingHint').textContent=edit?(edit.samples?'Pass ':'Turn ')+(i+1)+' · smoothing for this segment':
+   moving()||paintWidth?'Move onto a bank to set its smoothing':'For this new turn or pass';
  }
- showSmoothing();
+ $('Smoothing').onpointerdown=e=>{
+  if(e.button===0&&!drag)smoothingDrag={id:e.pointerId,index:smoothingIndex(),before:draft,future,newSmoothing};
+ };
  $('Smoothing').oninput=()=>{
-  showSmoothing();
-  try{localStorage.setItem(smoothingKey,String(smoothing()))}catch{}
+  if(!road||busy||drag)return;
+  const i=smoothingDrag?.index??smoothingIndex(),radius=Number($('Smoothing').value);
+  if(i<0)newSmoothing=radius;
+  else if(radius!==radiusOf(draft[i])){
+   if(!smoothingDrag||draft===smoothingDrag.before)past.push(draft);
+   future=[];
+   draft=draft.with(i,withSmoothing(draft[i],radius));
+  }
   draw();
  };
+ function finishSmoothing(cancel=false){
+  if(!smoothingDrag)return;
+  const {before,index,future:redo,newSmoothing:prior}=smoothingDrag;
+  smoothingDrag=null;
+  if(cancel&&index<0)newSmoothing=prior;
+  if(past.at(-1)===before&&(cancel||radiusOf(draft[index])===radiusOf(before[index]))){
+   draft=past.pop();future=redo;
+  }
+  draw();
+ }
  function withWidth(edit){
   const next={...edit};
   delete next.widths;
@@ -225,7 +267,7 @@ export function camberEditor(rpc,current){
  const centre=()=>draft[selection]?.at??at;
  function proposed(){
   const edit=draft[selection];
-  if(!edit)return withWidth({at,length:length(),degrees:degrees()});
+  if(!edit)return withSmoothing(withWidth({at,length:length(),degrees:degrees()}),newSmoothing);
   const next={...edit};
   // A slider can round a value loaded from an earlier editor. Preserve
   // everything the user hasn't changed, including recorded pass samples.
@@ -238,7 +280,7 @@ export function camberEditor(rpc,current){
   }
   if(width()===initial.width)return next;
   if(!next.widths)return withWidth(next);
-  const stroke=widthStroke([next],at,undefined,smoothing());
+  const stroke=widthStroke([next],at);
   stroke.add(at,width()===original?0:width());
   return stroke.finish()[0];
  }
@@ -248,11 +290,22 @@ export function camberEditor(rpc,current){
   if(selection<0)return degrees()!==0;
   return width()!==initial.width||(!selectedPass()&&(length()!==initial.length||degrees()!==initial.degrees));
  }
+ // Draft arrays are replaced on commit. Avoid comparing all samples on
+ // every animation frame while cruising.
+ let checkedDraft,matchesInstallation;
+ function installedShape(){
+  if(drag||pending())return false;
+  if(checkedDraft!==draft){
+   checkedDraft=draft;
+   matchesInstallation=same(roadShape(draft),roadShape(road.installed));
+  }
+  return matchesInstallation;
+ }
  const dirty=()=>road&&(!!drag?.preview||!!drag?.stroke?.changed.size||pending()||!same(draft,road.edits));
  function tell(message,error=false){$('Notice').textContent=message;$('Notice').dataset.error=String(error)}
  function canClose(){
   if(!dialog.open)return true;
-  finishDrag();stop();
+  finishSmoothing();finishDrag();stop();
   if(busy||review.open)return false;
   return !dirty()||confirm('Discard unsaved camber changes?');
  }
@@ -265,6 +318,7 @@ export function camberEditor(rpc,current){
  function select(i){
   if(i<0||paintWidth){clear();return}
   if(selection<0)defaults={width:width(),length:length()};
+  newSmoothing=defaultSmoothing;
   const e=draft[i];selection=i;
   const local=widthAt(at,e);
   $('Width').value=local?Math.max(6,Math.round(local*10)/10):original;
@@ -367,9 +421,9 @@ export function camberEditor(rpc,current){
   $('WidthMin').textContent=painting?'6 m':'Original';
   $('Width').setAttribute('aria-valuetext',widthLabel());
   $('Width').disabled=!!drag?.pass;
-  $('Smoothing').disabled=!!drag;
+  showSmoothing(bank);
   $('SmoothBank').hidden=!draft[selection]?.widths;
-  $('SmoothBank').disabled=!smoothing()||!!drag||pending();
+  $('SmoothBank').disabled=!radiusOf(draft[selection])||!!drag||pending();
   $('Angle').disabled=!!stroke||!moving()&&(!!pass||paintWidth);
   $('Length').disabled=moving()||!!pass||painting;
   $('Brush').hidden=!painting;
@@ -395,7 +449,7 @@ export function camberEditor(rpc,current){
   $('Cancel').disabled=!pending()&&(selection>=0||bankAt(draft,at)<0);
   $('Undo').disabled=!past.length||pending();
   $('Redo').disabled=!future.length||pending();
-  const unsaved=dirty(),installed=!unsaved&&same(draft,road.installed);
+  const unsaved=dirty(),installed=installedShape();
   $('Save').disabled=busy||!unsaved||!!error;
   $('Build').disabled=busy||!!error||(!road.repair&&installed);
   $('State').textContent=unsaved?'Unsaved':installed?'Installed':'Saved';
@@ -423,7 +477,7 @@ export function camberEditor(rpc,current){
   $('Save').disabled=$('Build').disabled=true;
  }
  async function load(key){
-  lock(true);road=null;draft=[];paintWidth=false;clear();list();
+  lock(true);road=null;draft=[];paintWidth=false;newSmoothing=defaultSmoothing;clear();list();
   $('Picker').hidden=false;
   $('Choices').inert=true;
   tell('Reading the installed road and saved camber…');
@@ -475,7 +529,9 @@ export function camberEditor(rpc,current){
   try{
    const saved=await rpc('camber.save',{stage:road.stage,parent:road.parent,revision:road.revision,edits:draft});
    road.revision=saved.revision;road.edits=draft;
-   lock(false);draw();tell(road.title+' saved · '+$('Count').textContent+'. Build & Install when you’re ready to drive.');return true;
+   lock(false);draw();
+   const next=installedShape()&&!road.repair?'No rebuild needed.':'Build & Install when you’re ready to drive.';
+   tell(road.title+' saved · '+$('Count').textContent+'. '+next);return true;
   }catch(e){lock(false);draw();tell(e.message,true);return false}
  }
  async function monitor(action){
@@ -524,8 +580,8 @@ export function camberEditor(rpc,current){
  $('Length').oninput=()=>{stop();draw()};
  $('SmoothBank').onclick=()=>{
   const edit=draft[selection];
-  if(!edit?.widths||pending()||drag||!smoothing())return;
-  const next=smoothBank(edit,smoothing());
+  if(!edit?.widths||pending()||drag||!radiusOf(edit))return;
+  const next=smoothBank(edit,radiusOf(edit));
   if(!same(edit,next))update(draft.with(selection,next),selection);
  };
  $('Angle').oninput=()=>{
@@ -551,7 +607,7 @@ export function camberEditor(rpc,current){
    const button=$('List').children[i];
    button.textContent=describeEdit(edit);
    button.classList.toggle('resizing',changed);
-  },smoothing());
+  });
   drag={id:e.pointerId,x:e.clientX,start:width(),previousWidth:rideWidth??width(),slider,stroke};
   if(!slider)scene.setPointerCapture(e.pointerId);
   sampleWidth();draw();
@@ -578,6 +634,7 @@ export function camberEditor(rpc,current){
  // Let the browser capture the native range thumb. A release can land
  // outside the slider, including beyond the edge of the stage window.
  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{
+  if(smoothingDrag&&e.pointerId===smoothingDrag.id)finishSmoothing(type==='pointercancel');
   if(e.pointerId===sliderPointer?.id)sliderPointer=null;
   if(drag?.slider&&drag.id===e.pointerId)finishDrag(type==='pointercancel');
  },true);
@@ -610,9 +667,12 @@ export function camberEditor(rpc,current){
  const handle=e=>handles.findIndex(p=>Math.hypot(e.offsetX-p[0],e.offsetY-p[1])<23);
  function samplePass(){
   drag.pass.add(at,drag.value);
-  drag.preview=drag.pass.edit();
+  const edit=drag.pass.edit();
+  drag.preview=edit&&withSmoothing(edit,drag.smoothing);
  }
  function beginPass(){
+  const bank=draft[bankAt(draft,at)];
+  drag.smoothing=bank?radiusOf(bank):newSmoothing;
   clear();list();
   const target=rideWidth??width();
   drag.pass=movingPass(Banking,road.length,draft,target===original?0:target);
@@ -643,6 +703,7 @@ export function camberEditor(rpc,current){
    }
    const layers=Array.from({length:count},()=>({...old.preview,samples:samples.map(v=>v/count)}));
    const next=[...draft,...layers].sort((a,b)=>a.at-b.at);
+   newSmoothing=defaultSmoothing;
    update(next);
   }else draw();
  }
@@ -708,12 +769,15 @@ export function camberEditor(rpc,current){
   if(!dialog.open||!road||busy||review.open||e.isComposing)return;
   const k=e.key.toLowerCase();
   if(e.ctrlKey&&['s','z','y'].includes(k)){
-   e.preventDefault();e.stopPropagation();stop();
+   e.preventDefault();e.stopPropagation();finishSmoothing();stop();
    finishDrag();
    if(k==='s')save();else $(k==='y'||e.shiftKey?'Redo':'Undo').click();
    return;
   }
   if(e.altKey||e.metaKey||e.ctrlKey||e.target===$('At'))return;
+  if(smoothingDrag&&e.code==='Escape'){
+   e.preventDefault();e.stopPropagation();finishSmoothing(true);return;
+  }
   if(drag&&e.code==='Escape'){
    e.preventDefault();e.stopPropagation();finishDrag(true);stop();return;
   }
@@ -752,7 +816,7 @@ export function camberEditor(rpc,current){
   if(!frame)frame=requestAnimationFrame(tick);
  },true);
  window.addEventListener('keyup',e=>cruise?.release(e.code,e.shiftKey),true);
- function pause(){sliderPointer=null;if(dialog.open){stop();finishDrag()}}
+ function pause(){finishSmoothing();sliderPointer=null;if(dialog.open){stop();finishDrag()}}
  window.addEventListener('blur',pause);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
  new ResizeObserver(draw).observe(scene);

@@ -67,6 +67,18 @@ class CamberTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 profile(self.s, [stroke | changes], self.gates)
 
+    def test_segment_smoothing_is_validated_without_refiltering_samples(self):
+        for edit in [dict(at=110, length=80, degrees=8, width=12),
+                     dict(at=110, length=80, samples=[0]+[8]*39+[0], widths=[8, 16]*20+[8])]:
+            expected = profile(self.s, [edit], self.gates, widths=True)
+            for radius in [0, 27, 100]:
+                saved = dict(edit, smoothing=radius)
+                np.testing.assert_array_equal(profile(self.s, [saved], self.gates, widths=True), expected)
+                self.assertEqual(saved, dict(edit, smoothing=radius))
+            for bad in [True, None, '40', 0.5, -1, 101, float('nan')]:
+                with self.assertRaisesRegex(ValueError, 'smoothing'):
+                    profile(self.s, [dict(edit, smoothing=bad)], self.gates)
+
     def test_wide_bank_retains_survey_and_outer_seams(self):
         edits = [dict(at=110, length=90, degrees=15, width=12)]
         angle, width = profile(self.s, edits, self.gates, widths=True)

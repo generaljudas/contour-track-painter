@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.22
+
+- Set **Width smoothing** separately on each turn or pass. The knob follows your position while cruising. Save to keep the distances with the road.
+- Existing widths stay intact. Older segments start at 40 m each way. Use **Smooth selected width** to soften a variable-width segment with its own distance.
+
 ## 0.3.21
 
 - **Camber in 3D** now opens the same angle, bank width and smoothing controls above the map for Free Draw and LiDAR drafts. Existing edits load from the installed road.
