@@ -1,8 +1,8 @@
 # ACR community stages · Windows public beta
 
-**[Download El Habal, Pánuco and Free Draw Hairpin Test](https://generaljudas.github.io/contour-track-painter/)** · [Stage checksums and source](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.22)
+**[Download El Habal, Pánuco and Free Draw Hairpin Test](https://generaljudas.github.io/contour-track-painter/)** · [Pánuco checksums and source](https://github.com/generaljudas/contour-track-painter/releases/tag/panuco-forward-v1.0.20.9) · [El Habal and Hairpin checksums and source](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.22)
 
-El Habal and Pánuco Forward use 1.0.20.8. Free Draw Hairpin Test uses 1.0.20.2. Both installer types include the Imperial Dunes survey crop, lighting fixes, slope checks and gradual foliage transition. Hairpin includes 11 banking edits. The [original Hairpin release](https://github.com/generaljudas/contour-track-painter/releases/tag/free-draw-hairpin-v1) contains the earlier sketch and project.
+Pánuco Forward 1.0.20.9 includes 36 camber edits and repairs three gaps in the verge, including both raised edges on the inside of the last hairpin. El Habal uses 1.0.20.8. Free Draw Hairpin Test uses 1.0.20.2. Both installer types include the Imperial Dunes survey crop, lighting fixes, slope checks and gradual foliage transition. Hairpin includes 11 banking edits. The [original Hairpin release](https://github.com/generaljudas/contour-track-painter/releases/tag/free-draw-hairpin-v1) contains the earlier sketch and project.
 
 ### Gold Hill short installer test
 
@@ -52,7 +52,7 @@ Setup 1.0.15 adds automatic retries for temporary folder cleanup in standard Set
 
 Castle Creek downloads are paused. Manage existing copies with the original installation tool. The 6.70 km timed stage now continues through the downhill bends to a gently rising finish straight. Allow 350 m after the line to brake for the marshal. Updated desert autofill covers the whole route. The stage ID and loading photo are unchanged.
 
-To get the new dunes, update Edition 7 of El Habal or Pánuco and Edition 1 of Hairpin with the same installation method you used before.
+For the latest terrain, update to El Habal Edition 8, Pánuco Edition 9 and Hairpin Edition 2 with the same installation method you used before.
 
 ### Oodle-compressed source tables in Setup 1.0.12.7
 
