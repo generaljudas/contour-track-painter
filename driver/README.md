@@ -1,6 +1,6 @@
 # ACR community stages · Windows public beta
 
-**[Download El Habal and Pánuco](https://generaljudas.github.io/contour-track-painter/)** · [Release and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.21)
+**[Download El Habal and Pánuco](https://generaljudas.github.io/contour-track-painter/)** · [El Habal 1.0.19.7 checksums and source](https://github.com/generaljudas/contour-track-painter/releases/tag/el-habal-v1.0.19.7) · [Pánuco 1.0.16.7 checksums and source](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.21)
 
 **[Free Draw Hairpin Test](https://github.com/generaljudas/contour-track-painter/releases/tag/free-draw-hairpin-v1)** is a separate experimental 1.31 km Forward stage with a 156 m descent, 92,406 autofill placements, 342 spectators and the 360° desert surround. It is built from the original Free Draw road. The release includes the editable project and sketch for Contour 0.3.3, plus Windows Setup and ACRLauncher Edition installers. Keep any editor-managed copy with Contour.
 
@@ -43,7 +43,7 @@ Sizes are decimal. Allow several minutes for local reconstruction. Build time de
 
 ### Temporary files during reconstruction
 
-If Stage Doctor reports `UNKNOWN-6C645F1D-REVIEW` with Windows error 145 during reconstruction, Setup stopped before changing your game. Close Setup and ACR. Download the matching 1.0.16.7 installer for El Habal or Pánuco above and try again. Both editions now handle long temporary paths on Windows and retry cleanup. Keep your files in place. If it happens again, use **Copy report**.
+If Stage Doctor reports `UNKNOWN-6C645F1D-REVIEW` with Windows error 145 during reconstruction, Setup stopped before changing your game. Close Setup and ACR. Download the matching installer above for El Habal (1.0.19.7) or Pánuco (1.0.16.7) and try again. Both editions now handle long temporary paths on Windows and retry cleanup. Keep your files in place. If it happens again, use **Copy report**.
 
 Setup 1.0.15 adds automatic retries for temporary folder cleanup in standard Setup and ACRLauncher Edition. Check the version in Stage Doctor. Older downloads and saved maintenance tools keep their original behavior. If you see `TEMP-CLEANUP` alongside another error, follow the first message in the report.
 
