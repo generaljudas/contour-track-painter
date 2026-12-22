@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.18
+
+- In **Camber in 3D**, both sliders follow the road as you glide. Grab **Added camber** or **Bank width** to adjust the stretch you travel. Release to keep moving. Passing over existing edits leaves them untouched.
+- The preview draws bank edges between survey points. New width strokes ease sudden jumps across nearby samples for smoother transitions.
+
 ## 0.3.17
 
 - **Paint width** now follows your movement along the road. Widen at the apex and narrow at the exit within one turn or recorded pass. Repaint a short stretch without replacing the rest. Older constant-width edits still open. Use 0.3.17 or later for saved variable widths.
