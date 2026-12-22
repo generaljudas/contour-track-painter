@@ -49,10 +49,9 @@ function bankAt(edits,at){
  return index;
 }
 
-// Spread each change over 16 m on either side, including the small
-// increments of a slow drag. Integrate the kernel over the sample cells
-// so spacing, speed and the number of input events don't set the taper.
-const radius=16;
+// Smooth in metres along the road. A bank boundary inside an overlap
+// must not restart the filter or shorten the blend at the cursor.
+const defaultSmoothing=40;
 const ease=t=>t*t*(3-2*t);
 function widthFilter(reach){
  if(!reach)return [1];
@@ -66,80 +65,108 @@ function widthFilter(reach){
  return weights;
 }
 
-// Sample each bank on its own grid, including every position crossed
-// between frames. Never mutate the saved edit or a previous undo step.
-export function widthStroke(edits,from,onChange){
- const preview=edits.slice(),changed=new Set(),grids=new Map();
+function filteredWidth(get,weights,j){
+ let value=get(j)*weights[0];
+ for(let k=1;k<weights.length;k++)value+=weights[k]*(get(j-k)+get(j+k));
+ return value;
+}
+
+// Existing variable-width edits can be softened once, explicitly, without
+// repainting the angle or changing any other edit in the list.
+function smoothBank(edit,radius){
+ const n=edit.widths.length-1;
+ const weights=widthFilter(Math.min(n,100,radius*n/edit.length));
+ const get=j=>edit.widths[clamp(j,0,n)];
+ const widths=edit.widths.map((_,j)=>Math.round(filteredWidth(get,weights,j)*1000)/1000);
+ return {...edit,widths};
+}
+
+function bankRuns(edits,radius){
+ const runs=[];
+ const banks=edits.map((e,i)=>({e,i,start:e.at-e.length/2,end:e.at+e.length/2}));
+ for(const bank of banks.sort((a,b)=>a.start-b.start)){
+  let run=runs.at(-1);
+  if(!run||bank.start>run.end+1e-6){
+   run={start:bank.start,end:bank.end,banks:[]};
+   runs.push(run);
+  }
+  run.end=Math.max(run.end,bank.end);
+  run.banks.push(bank);
+ }
+ for(const run of runs){
+  const length=run.end-run.start;
+  run.count=Math.max(2,Math.ceil(length/2));
+  run.spacing=length/run.count;
+  run.weights=widthFilter(Math.min(run.count,radius/run.spacing));
+  run.raw=[];run.first=run.count;run.last=0;
+ }
+ return runs;
+}
+
+// Keep one raw stroke across connected turns, then resample each bank on
+// its own saved grid. Leave gaps, saved edits and earlier undo steps alone.
+export function widthStroke(edits,from,onChange,radius=defaultSmoothing){
+ const preview=edits.slice(),changed=new Set(),runs=bankRuns(edits,radius);
  let previous;
  return {
   preview,changed,
   add(at,width){
    const lo=Math.min(from,at),hi=Math.max(from,at);
-   edits.forEach((e,i)=>{
-    const start=e.at-e.length/2;
-    if(start+e.length<=lo||start>=hi)return;
-    if(!grids.has(i)){
-     const count=Math.max(2,Math.ceil(e.length/2));
-     const values=e.widths?.slice()??Array(count+1).fill(e.width??0);
-     const spacing=e.length/(values.length-1);
-     // Limit work for externally authored, sub-25 cm sample grids.
-     const reach=Math.min(64,radius/spacing);
-     grids.set(i,{values,raw:[],spacing,reach,filter:widthFilter(reach),different:new Set(),first:values.length,last:-1});
-    }
-    const grid=grids.get(i),{values,different,spacing,reach,raw}=grid,n=values.length-1;
-    const index=s=>clamp(Math.round((s-start)*n/e.length),0,n);
+   for(const run of runs){
+    if(run.end<=lo||run.start>=hi)continue;
+    const {start,spacing,count,raw,weights}=run;
+    const index=s=>clamp(Math.round((s-start)/spacing),0,count);
     const first=index(lo),last=index(hi);
-    let touched=false;
-    const base=j=>e.widths?.[j]??e.width??0;
-    function put(j,target){
-     const value=Math.round(target*1000)/1000;
-     if(values[j]===value)return;
-     values[j]=value;touched=true;
-     if(value===base(j))different.delete(j);
-     else different.add(j);
-    }
     for(let j=first;j<=last;j++){
-     const s=start+j*e.length/n;
+     const s=start+j*spacing;
      const t=from===at?1:clamp((s-from)/(at-from),0,1);
      raw[j]=previous===undefined?width:previous+(width-previous)*t;
     }
-    // Always filter raw targets, never a previous preview. Mirror the
-    // slope at the ends to retain the chosen entry and release widths.
-    grid.first=Math.min(first,grid.first);grid.last=Math.max(last,grid.last);
-    const span=grid.last-grid.first;
-    const get=j=>{
-     if(j<grid.first)return 2*raw[grid.first]-raw[2*grid.first-j];
-     if(j>grid.last)return 2*raw[grid.last]-raw[2*grid.last-j];
-     return raw[j];
-    };
-    // On a short flick, keep the release width and let the outer taper
-    // carry more of the change. Bring in the full filter as we travel.
-    const end=raw[index(at)],mix=ease(Math.min(1,span/reach));
-    const weights=span>=reach?grid.filter:widthFilter(span);
-    const margin=weights.length-1;
-    for(let j=Math.max(grid.first,first-margin);j<=Math.min(grid.last,last+margin);j++){
-     let target=raw[j]*weights[0];
-     for(let k=1;k<=margin;k++)target+=weights[k]*(get(j-k)+get(j+k));
-     put(j,end+mix*(target-end));
+    run.first=Math.min(first,run.first);run.last=Math.max(last,run.last);
+    // Extend the target at each end, keeping the full filter active even
+    // when the slider just moved. Only recompute the affected neighbourhood.
+    const get=j=>raw[clamp(j,run.first,run.last)];
+    const cache=new Map();
+    function smooth(j){
+     if(!cache.has(j))cache.set(j,filteredWidth(get,weights,j));
+     return cache.get(j);
     }
-    // Ease both ends into the original bank over the same distance.
-    for(const [edge,step] of [[grid.first,-1],[grid.last,1]]){
-     for(let k=1;k*spacing<radius;k++){
-      const j=edge+k*step;
-      if(j<0||j>n)break;
-      const t=k*spacing/radius;
-      put(j,values[edge]+(base(j)-values[edge])*ease(t));
+    for(const bank of run.banks){
+     if(bank.end<lo-radius-2||bank.start>hi+radius+2)continue;
+     const {e,i}=bank;
+     const n=e.widths?e.widths.length-1:Math.max(2,Math.ceil(e.length/2));
+     const step=e.length/n;
+     const begin=Math.max(0,Math.floor((lo-radius-2-bank.start)/step));
+     const end=Math.min(n,Math.ceil((hi+radius+2-bank.start)/step));
+     const base=j=>e.widths?.[j]??e.width??0;
+     let touched=false;
+     for(let j=begin;j<=end;j++){
+      const s=bank.start+j*step,x=(s-start)/spacing;
+      const distance=Math.max(run.first-x,x-run.last,0)*spacing;
+      if(radius?distance>=radius:distance>step/2+1e-6)continue;
+      const a=Math.floor(x);
+      const target=smooth(a)+(smooth(a+1)-smooth(a))*(x-a);
+      const mix=radius?ease(distance/radius):0;
+      const value=Math.round((target+mix*(base(j)-target))*1000)/1000;
+      if(value===(bank.values?.[j]??base(j)))continue;
+      if(!bank.values){
+       bank.values=e.widths?.slice()??Array(n+1).fill(e.width??0);
+       bank.different=new Set();
+      }
+      bank.values[j]=value;touched=true;
+      if(value===base(j))bank.different.delete(j);
+      else bank.different.add(j);
      }
+     if(!touched)continue;
+     if(!bank.different.size){preview[i]=e;changed.delete(i)}
+     else{
+      const next={...e,widths:bank.values};
+      delete next.width;
+      preview[i]=next;changed.add(i);
+     }
+     onChange?.(i,preview[i],changed.has(i));
     }
-    if(!touched)return;
-    if(!different.size){preview[i]=e;changed.delete(i)}
-    else{
-     const next={...e,widths:values};
-     delete next.width;
-     preview[i]=next;changed.add(i);
-    }
-    onChange?.(i,preview[i],changed.has(i));
-   });
+   }
    from=at;previous=width;
   },
   finish(){
@@ -167,6 +194,25 @@ export function camberEditor(rpc,current){
  const original=5.9;
  const width=()=>Number($('Width').value);
  const widthLabel=()=>width()===original?'Original':width()+' m';
+ // A local brush preference, independent of the stage and its undo history.
+ const smoothingKey='contour.camber.widthSmoothing';
+ const smoothing=()=>Number($('Smoothing').value);
+ $('Smoothing').value=defaultSmoothing;
+ try{
+  const saved=localStorage.getItem(smoothingKey);
+  if(saved!==null&&/^\d{1,3}$/.test(saved)&&Number(saved)<=100)$('Smoothing').value=Number(saved);
+ }catch{}
+ function showSmoothing(){
+  const text=smoothing()?smoothing()+' m each way':'Off';
+  $('SmoothingOut').textContent=text;
+  $('Smoothing').setAttribute('aria-valuetext',text);
+ }
+ showSmoothing();
+ $('Smoothing').oninput=()=>{
+  showSmoothing();
+  try{localStorage.setItem(smoothingKey,String(smoothing()))}catch{}
+  draw();
+ };
  function withWidth(edit){
   const next={...edit};
   delete next.widths;
@@ -191,7 +237,7 @@ export function camberEditor(rpc,current){
   }
   if(width()===initial.width)return next;
   if(!next.widths)return withWidth(next);
-  const stroke=widthStroke([next],at);
+  const stroke=widthStroke([next],at,undefined,smoothing());
   stroke.add(at,width()===original?0:width());
   return stroke.finish()[0];
  }
@@ -295,16 +341,17 @@ export function camberEditor(rpc,current){
   const stroke=drag?.stroke,recording=!!drag?.pass,pass=selectedPass();
   const painting=!!stroke||paintWidth&&!recording;
   const here=profileAt(at,all);
+  const bank=bankAt(draft,at);
+  const local=here.width||(bank<0?0:widthAt(at,all[bank]));
   if(moving()&&!stroke){
-   const bank=bankAt(draft,at);
-   const local=here.width||(bank<0?0:widthAt(at,draft[bank]));
    $('Width').value=bank<0?rideWidth:local?Math.max(6,Math.round(local*10)/10):original;
   }
   if(recording)$('Angle').value=drag.value;
   else if(moving()?sliderPointer?.control!=='Angle':pass||paintWidth){
    $('Angle').value=Math.round(here.angle*10)/10;
   }
-  handles=roadView(scene,road,at,all,zoom,painting&&width()!==original?width():0);
+  const guide=stroke&&local?local:width();
+  handles=roadView(scene,road,at,all,zoom,painting&&width()!==original?guide:0);
   path=mapView(map,road,i,all,selection);
   $('Travel').value=at;
   if(document.activeElement!==$('At'))$('At').value=Math.round(at);
@@ -319,14 +366,17 @@ export function camberEditor(rpc,current){
   $('WidthMin').textContent=painting?'6 m':'Original';
   $('Width').setAttribute('aria-valuetext',widthLabel());
   $('Width').disabled=!!drag?.pass;
+  $('Smoothing').disabled=!!drag;
+  $('SmoothBank').hidden=!draft[selection]?.widths;
+  $('SmoothBank').disabled=!smoothing()||!!drag||pending();
   $('Angle').disabled=!!stroke||!moving()&&(!!pass||paintWidth);
   $('Length').disabled=moving()||!!pass||painting;
   $('Brush').hidden=!painting;
-  $('Brush').textContent=painting?'Width · '+widthLabel()+(bankAt(draft,at)<0?' · gap':''):'';
+  $('Brush').textContent=painting?'Target · '+widthLabel()+(bank<0?' · gap':''):'';
   $('Range').classList.toggle('recording',recording||!!stroke);
   $('Range').textContent=stroke?stroke.changed.size+(stroke.changed.size===1?' bank':' banks')+' changed · release to keep':
    recording?'Recording · '+angleLabel(drag.value)+' · release to keep':
-   moving()?'Drag either slider to paint as you cruise. Release to follow the road.':
+   moving()?'Drag angle or width to paint as you cruise. Release to follow the road.':
    paintWidth?'Hold on the road to apply this width. Drag left to narrow or right to widen.':
    pass?describeEdit(all[selection])+' · Cruise to adjust the angle.':
    Math.round(centre()-length()/2)+' – '+Math.round(centre()+length()/2)+' m from start';
@@ -348,8 +398,8 @@ export function camberEditor(rpc,current){
   $('Save').disabled=busy||!unsaved||!!error;
   $('Build').disabled=busy||!!error||(!road.repair&&installed);
   $('State').textContent=unsaved?'Unsaved':installed?'Installed':'Saved';
-  tell(error||(painting?'Drag to vary width. The ends blend into the bank over 16 m. Undo reverses the whole stroke.':
-   draft[selection]?.widths?'Variable width. Adjust the width here or use Paint width while cruising.':
+  tell(error||(painting?'The yellow line shows the blended width while painting. Undo reverses the whole stroke.':
+   draft[selection]?.widths?'Adjust width here or smooth the selected bank. Undo reverses one edit.':
    recording?'Drag sideways or lift an edge. Added camber is limited to 16° in either direction.':
    road.repair?'Build & Install to fit scenery to your existing camber.':
    'Bank width includes both sides. The blend narrows where the terrain pinches. Save before leaving.'),!!error);
@@ -469,6 +519,12 @@ export function camberEditor(rpc,current){
  $('Build').onclick=async()=>{if(await save())await monitor('build')};
  $('Install').onclick=()=>monitor('install');
  $('Length').oninput=()=>{stop();draw()};
+ $('SmoothBank').onclick=()=>{
+  const edit=draft[selection];
+  if(!edit?.widths||pending()||drag||!smoothing())return;
+  const next=smoothBank(edit,smoothing());
+  if(!same(edit,next))update(draft.with(selection,next),selection);
+ };
  $('Angle').oninput=()=>{
   if(!moving()){draw();return}
   if(drag?.pass){drag.value=degrees();samplePass()}
@@ -492,7 +548,7 @@ export function camberEditor(rpc,current){
    const button=$('List').children[i];
    button.textContent=describeEdit(edit);
    button.classList.toggle('resizing',changed);
-  });
+  },smoothing());
   drag={id:e.pointerId,x:e.clientX,start:width(),previousWidth:rideWidth??width(),slider,stroke};
   if(!slider)scene.setPointerCapture(e.pointerId);
   sampleWidth();draw();
@@ -526,7 +582,7 @@ export function camberEditor(rpc,current){
  $('Stop').onclick=stop;
  $('At').onfocus=stop;
  dialog.addEventListener('pointerdown',e=>{
-  if(e.target!==scene&&e.target!==$('Width')&&e.target!==$('Angle')&&!e.target.closest('.cb-views'))stop();
+  if(e.target!==scene&&e.target!==$('Width')&&e.target!==$('Angle')&&e.target!==$('Smoothing')&&!e.target.closest('.cb-views'))stop();
  },true);
  $('Travel').oninput=e=>travel(+e.target.value);
  $('At').onchange=e=>{travel(+e.target.value);e.target.value=at};

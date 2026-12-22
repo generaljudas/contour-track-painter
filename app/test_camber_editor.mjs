@@ -36,6 +36,8 @@ const turns=[
 const stations=Array.from({length:151},(_,i)=>2*i);
 const rows=stations.map(s=>Array.from({length:19},(_,i)=>[s,i-9,0]));
 let saved=structuredClone(turns),writes=0;
+const preferences=new Map();
+globalThis.localStorage={getItem:k=>preferences.get(k)??null,setItem:(k,v)=>preferences.set(k,v)};
 camberEditor(async(method,p)=>{
  if(method==='camber.list')return [{stage:'test',title:'Test',length:300}];
  if(method==='camber.open')return {stage:'test',length:300,stations,rows,edits:structuredClone(saved),installed:turns};
@@ -49,6 +51,9 @@ const click=id=>cb(id).click();
 const key=code=>listeners.keydown({code,key:code,preventDefault(){},stopPropagation(){}});
 
 await get('openCamber').click();
+assert.equal(cb('SmoothingOut').textContent,'40 m each way');
+input('Smoothing',16);
+assert.equal(preferences.get('contour.camber.widthSmoothing'),'16');
 assert.equal(cb('Mode').textContent,'Pass 3');
 assert.equal(cb('Save').disabled,true);
 // Straight 300 m route with 14 pixels of padding at each end of the map.
@@ -117,7 +122,7 @@ assert.equal(stroke.changed.size,0);
 for(const bank of [{at:100,length:100,degrees:4,width:10},
                    {at:100,length:100,samples:[0,...Array(49).fill(4),0]}]){
  const source=structuredClone(bank);
- const paint=widthStroke([bank],70);
+ const paint=widthStroke([bank],70,null,16);
  paint.add(70,8);paint.add(100,16);paint.add(130,9);
  const [edit]=paint.finish();
  assert.equal(edit.width,undefined);
@@ -126,18 +131,18 @@ for(const bank of [{at:100,length:100,degrees:4,width:10},
  assert.equal(widthAt(54,edit),bank.width??0);
  assert.equal(widthAt(146,edit),bank.width??0);
  // The long linear approach remains linear. A momentary peak is rounded.
- for(const [s,w] of [[70,8],[85,12],[100,14.5],[130,9]]){
+ for(const [s,w] of [[70,8.8],[85,12],[100,14.5],[130,9.7]]){
   assert.ok(Math.abs(profileAt(s,[edit]).width-w)<.01);
   assert.equal(profileAt(s,[bank]).angle,profileAt(s,[edit]).angle);
  }
  const beforeReverse=structuredClone(edit);
- const reverse=widthStroke([edit],110);
+ const reverse=widthStroke([edit],110,null,16);
  reverse.add(110,7);reverse.add(90,13);
  const [again]=reverse.finish();
  assert.equal(widthAt(100,again),10);
  assert.deepEqual(edit,beforeReverse);
- assert.equal(widthAt(70,again),8);
- assert.equal(widthAt(130,again),9);
+ assert.equal(widthAt(70,again),widthAt(70,edit));
+ assert.equal(widthAt(130,again),widthAt(130,edit));
  assert.equal(resizeWidths(again,200)[50],10);
 }
 
@@ -210,7 +215,8 @@ for(let t=1600;t<5000&&+cb('Travel').value<125;t+=80)tick(t);
 cb('Scene').onpointerup(pointer);key('Space');
 await click('Save');
 assert.equal(saved.length,3);
-assert.ok(saved[0].widths.includes(7)&&saved[0].widths.includes(16));
+const high=Math.max(...saved[0].widths);
+assert.ok(saved[0].widths.includes(7)&&high>15.5&&high<=16);
 assert.equal(saved[0].degrees,turns[0].degrees);
 click('Close');await get('openCamber').click();
 go(90);
@@ -218,7 +224,13 @@ assert.equal(cb('WidthOut').textContent,'7 m');
 go(90);input('Width',11);
 click('Apply');
 await click('Save');
-assert.ok(saved[0].widths.includes(16));
+assert.equal(Math.max(...saved[0].widths),high);
+assert.equal(cb('SmoothingOut').textContent,'16 m each way');
+click('SmoothBank');
+assert.equal(cb('Save').disabled,false);
+assert.equal(cb('Count').textContent,'3 edits');
+click('Undo');
+assert.equal(cb('Save').disabled,true);
 console.log('Variable width within one turn survives save, reopen and a local adjustment.');
 
 // Both fine and large changes ease over 32 m. Smaller steps used to
@@ -227,7 +239,7 @@ const base={at:100,length:140,degrees:4,width:8};
 for(const target of [8.5,16]){
  const points=[[60,8],[98,8],[100,target],[140,target]];
  function paint(points,repeats){
-  const stroke=widthStroke([base],points[0][0]);
+  const stroke=widthStroke([base],points[0][0],null,16);
   for(const p of points)for(let i=0;i<repeats;i++)stroke.add(...p);
   return stroke.finish()[0];
  }
@@ -245,17 +257,18 @@ for(const target of [8.5,16]){
  }
 }
 for(const step of [-2,0,2,6]){
- const flick=widthStroke([base],100);
+ const flick=widthStroke([base],100,null,16);
  flick.add(100,8);flick.add(100+step,16);
  const [edit]=flick.finish();
- assert.equal(widthAt(100+step,edit),16);
+ if(!step)assert.equal(widthAt(100,edit),16);
+ else assert.ok(widthAt(100+step,edit)>8&&widthAt(100+step,edit)<16);
  assert.ok(edit.widths.every((w,j,a)=>w>=8&&w<=16&&(!j||Math.abs(a[j-1]-w)<1.5)));
 }
 
 // An uneven or denser saved grid must not produce overshoot at the ends.
 for(const spacing of [1.99,1.78,1.5,1,.5]){
  const bank={at:120,length:100*spacing,degrees:4,widths:Array(101).fill(8)};
- const paint=widthStroke([bank],120);
+ const paint=widthStroke([bank],120,null,16);
  for(let j=0;j<36;j++){
   paint.add(120+j*spacing,j%3?18:6);
   assert.ok(paint.preview[0].widths.every(w=>w>=6&&w<=18));
@@ -263,6 +276,38 @@ for(const spacing of [1.99,1.78,1.5,1,.5]){
  assert.equal(widthAt(100,paint.finish()[0]),8);
 }
 console.log('Gradual width changes, short strokes and nonuniform stage spacing passed.');
+
+// A width change must already be gradual in the live preview, before
+// the mouse is released. Travel direction cannot change the footprint.
+for(const radius of [0,10,40,60]){
+ const dab=widthStroke([base],100,null,radius);
+ dab.add(100,16);
+ const [bank]=dab.preview;
+ assert.equal(widthAt(100,bank),16);
+ if(radius){
+  for(const sign of [-1,1]){
+   assert.ok(Math.abs(widthAt(100+sign*radius/2,bank)-12)<.01);
+   assert.ok(Math.abs(widthAt(100+sign*radius,bank)-8)<1e-9);
+  }
+ }else assert.equal(widthAt(102,bank),8);
+ assert.deepEqual(dab.finish()[0],bank);
+}
+// Blend into touching banks on both sides, including a pass that has
+// not been reached yet. A gap stops the brush.
+const chain=[50,90,130,174].map(at=>({at,length:40,width:8,degrees:2}));
+const joined=widthStroke(chain,90,null,80);
+joined.add(90,16);
+assert.deepEqual([...joined.changed],[0,1,2]);
+assert.equal(widthAt(70,joined.preview[0]),widthAt(70,joined.preview[1]));
+assert.equal(widthAt(110,joined.preview[1]),widthAt(110,joined.preview[2]));
+assert.equal(widthAt(130,joined.preview[2]),12);
+assert.equal(joined.preview[3],chain[3]);
+const live=widthStroke([base],40,null,40);
+live.add(40,8);live.add(98,8);live.add(100,16);
+assert.ok(widthAt(90,live.preview[0])>8);
+assert.ok(widthAt(110,live.preview[0])>8);
+assert.ok(widthAt(100,live.preview[0])<13);
+assert.deepEqual(live.preview[0].degrees,base.degrees);
 
 const down=id=>{
  const target=cb(id);
@@ -274,8 +319,13 @@ const advance=(end,check)=>{
  assert.ok(+cb('Travel').value>=end);
 };
 const before=writes;
-go(65);key('KeyW');
+go(65);key('KeyW');tick(0);
+get('camber').pointerdown({target:cb('Smoothing')});
+input('Smoothing',52);
+assert.match(cb('Pace').textContent,/Forward/);
+assert.equal(cb('Save').disabled,true);
 advance(169,()=>{
+ assert.equal(cb('Smoothing').value,52);
  const here=profileAt(+cb('Travel').value,saved);
  assert.ok(Math.abs(+cb('Angle').value-here.angle)<=.051);
  assert.ok(Math.abs(+cb('Width').value-here.width)<=.051);
@@ -284,6 +334,7 @@ advance(169,()=>{
 key('Space');
 assert.equal(cb('Save').disabled,true);
 assert.equal(writes,before);
+input('Smoothing',16);
 
 go(82);key('KeyW');advance(89);
 down('Angle');input('Angle',6);

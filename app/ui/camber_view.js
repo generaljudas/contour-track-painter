@@ -219,6 +219,32 @@ export function bankRow(row,width){
  return {outside,extensions};
 }
 
+// A pass can have a full bank width right up to its last non-zero
+// angle. Ease the coloured shoulder into the lane at that boundary
+// instead of dropping the entire highlight in a single survey row.
+// The tilt, width readout and editing guide still use the exact profile.
+const highlightTaper=18;
+export function bankHighlight(stations,profiles,j,lane){
+ const width=profiles[j].width;
+ if(!width&&profiles[j-1]?.width&&profiles[j+1]?.width){
+  return (profiles[j-1].width+profiles[j+1].width)/2;
+ }
+ if(width<=lane)return width;
+ let edge=width;
+ for(const step of [-1,1]){
+  for(let k=j+step;profiles[k];k+=step){
+   const t=Math.abs(stations[k]-stations[j])/highlightTaper;
+   if(t>=1)break;
+   if(profiles[k].width>lane)continue;
+   // A single level sample inside a pass is not a bank boundary.
+   if(profiles[k+step]?.width>lane)continue;
+   edge=Math.min(edge,lane+(width-lane)*t*t*(3-2*t));
+   break;
+  }
+ }
+ return edge;
+}
+
 export function roadView(canvas,{rows,stations},at,edits,zoom,brushWidth=0){
  const {c,w,h}=context(canvas),section=sectionAt(rows,stations,at),mid=Math.floor(section.length/2),o=section[mid];
  const a=sectionAt(rows,stations,at-4)[mid],b=sectionAt(rows,stations,at+4)[mid];
@@ -247,14 +273,20 @@ export function roadView(canvas,{rows,stations},at,edits,zoom,brushWidth=0){
  const current=profileAt(at,edits);
  const tilted=tilt(section,current.angle,current.width);
  const start=nearest(stations,at-back-15),end=nearest(stations,at+140*zoom);
+ const profiles=[];
+ const lo=Math.max(0,nearest(stations,stations[start]-highlightTaper)-2);
+ const hi=Math.min(rows.length-1,nearest(stations,stations[end]+highlightTaper)+2);
+ for(let j=lo;j<=hi;j++)profiles[j]=profileAt(stations[j],edits);
  for(let j=start;j<=end;j++){
-  const {angle,width}=profileAt(stations[j],edits);
+  const {angle,width}=profiles[j];
   const row=tilt(rows[j],angle,width),v=row.map(project);
-  const {outside,extensions}=bankRow(row,width);
+  const laneWidth=dist(row[mid-3],row[mid+3]);
+  const highlight=bankHighlight(stations,profiles,j,laneWidth);
+  const {outside,extensions}=bankRow(row,highlight);
   const verge=outside.map((p,k)=>p===row[k]?v[k]:project(p));
   const banks=extensions.map(side=>side.map(project));
   if(previous){
-   const color=Math.abs(angle)>.001?'#dbad6e':'#c3ad8e';
+   const color=Math.abs(angle)>.001||highlight>0?'#dbad6e':'#c3ad8e';
    for(let k=0;k<v.length-1;k++){
     const lane=k>=mid-3&&k<mid+3;
     const a=lane?previous.v:previous.verge,b=lane?v:verge;
