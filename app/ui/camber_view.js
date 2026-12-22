@@ -1,25 +1,36 @@
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const rad=Math.PI/180;
 
+function interpolate(values,t){
+ const k=clamp(t,0,1)*(values.length-1);
+ const i=Math.min(Math.floor(k),values.length-2);
+ return values[i]+(values[i+1]-values[i])*(k-i);
+}
+export function widthAt(s,e){
+ return e.widths?interpolate(e.widths,.5+(s-e.at)/e.length):e.width??0;
+}
+export function resizeWidths(e,length){
+ const count=Math.max(2,Math.ceil(length/2));
+ return Array.from({length:count+1},(_,i)=>interpolate(e.widths,i/count));
+}
+
 function contribution(s,e){
  if(Math.abs(s-e.at)>=e.length/2)return 0;
  if(!e.samples){
   const t=clamp(1.5-3*Math.abs(s-e.at)/e.length,0,1);
   return e.degrees*t*t*(3-2*t);
  }
- const k=(.5+(s-e.at)/e.length)*(e.samples.length-1);
- const i=clamp(Math.floor(k),0,e.samples.length-2);
- return e.samples[i]+(e.samples[i+1]-e.samples[i])*(k-i);
+ return interpolate(e.samples,.5+(s-e.at)/e.length);
 }
 export function manualAngle(s,edits){
  return edits.reduce((a,e)=>e.samples?a:a+contribution(s,e),0);
 }
-function profileAt(s,edits){
+export function profileAt(s,edits){
  let angle=0,weight=0,width=0;
  for(const e of edits){
   const part=contribution(s,e);
   angle+=part;
-  width+=(e.width??0)*Math.abs(part);
+  if(part)width+=widthAt(s,e)*Math.abs(part);
   weight+=Math.abs(part);
  }
  return {angle:clamp(angle,-16,16),width:weight?width/weight:0};

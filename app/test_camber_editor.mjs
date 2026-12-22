@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {camberEditor,widthStroke} from './ui/camber.js';
-import {widthGuide} from './ui/camber_view.js';
+import {profileAt,widthAt,widthGuide,resizeWidths} from './ui/camber_view.js';
 
 // Exercise the editor's navigation, buttons and save payload with a short
 // synthetic road. Canvas drawing is covered separately by the view tests.
@@ -105,9 +105,39 @@ assert.deepEqual(guide.at(-1),[0,5.7,0]);
 const short={at:191,length:4,samples:[0,1,0],width:8};
 const stroke=widthStroke([...turns,short],200);
 stroke.add(184,12.5);
-assert.deepEqual(stroke.preview,[...turns,{...short,width:12.5}]);
+assert.deepEqual(stroke.preview[3].widths,[12.5,12.5,12.5]);
+assert.equal(stroke.preview[3].width,undefined);
+assert.deepEqual(stroke.preview.slice(0,3),turns);
+stroke.add(184,8);
 stroke.add(200,8);
 assert.equal(stroke.changed.size,0);
+
+// A single section can taper both ways. Interpolate through skipped frames,
+// and repaint only the part crossed when reversing through the same bank.
+for(const bank of [{at:100,length:100,degrees:4,width:10},
+                   {at:100,length:100,samples:[0,...Array(49).fill(4),0]}]){
+ const source=structuredClone(bank);
+ const paint=widthStroke([bank],70);
+ paint.add(70,8);paint.add(100,16);paint.add(130,9);
+ const [edit]=paint.finish();
+ assert.equal(edit.width,undefined);
+ assert.deepEqual(bank,source);
+ assert.equal(edit.widths.length,51);
+ assert.equal(widthAt(54,edit),bank.width??0);
+ assert.equal(widthAt(146,edit),bank.width??0);
+ for(const [s,w] of [[70,8],[85,12],[100,16],[130,9]]){
+  assert.ok(Math.abs(profileAt(s,[edit]).width-w)<.001);
+  assert.equal(profileAt(s,[bank]).angle,profileAt(s,[edit]).angle);
+ }
+ const reverse=widthStroke([edit],110);
+ reverse.add(110,7);reverse.add(90,13);
+ const [again]=reverse.finish();
+ assert.equal(widthAt(100,again),10);
+ assert.equal(widthAt(100,edit),16);
+ assert.equal(widthAt(70,again),8);
+ assert.equal(widthAt(130,again),9);
+ assert.equal(resizeWidths(again,200)[50],10);
+}
 
 // A held stroke spans several banks, including overlaps, in a single undo.
 const pointer={pointerId:1,button:0,clientX:100,clientY:50};
@@ -140,7 +170,7 @@ go(195);
 ride('KeyS',s=>s<177);
 cb('Width').onpointerdown(pointer);
 input('Width',9.7);
-for(let t=1600;t<5000&&+cb('Travel').value>80;t+=80)tick(t);
+for(let t=1600;t<5000&&+cb('Travel').value>50;t+=80)tick(t);
 listeners.pointerup(pointer);
 assert.match(cb('Pace').textContent,/Reverse/);
 key('Space');
@@ -167,3 +197,24 @@ assert.equal(cb('Save').disabled,false);
 click('Undo');
 assert.equal(cb('Save').disabled,true);
 console.log('Continuous bank width, reverse slider, skipped frames, gaps, cancellation and undo passed.');
+
+go(90);
+click('PaintWidth');
+input('Width',7);
+cb('Scene').onpointerdown(pointer);
+ride('KeyW',s=>s>=110);
+cb('Scene').onpointermove({...pointer,clientX:298});
+for(let t=1600;t<5000&&+cb('Travel').value<125;t+=80)tick(t);
+cb('Scene').onpointerup(pointer);key('Space');
+await click('Save');
+assert.equal(saved.length,3);
+assert.ok(saved[0].widths.includes(7)&&saved[0].widths.includes(16));
+assert.equal(saved[0].degrees,turns[0].degrees);
+click('Close');await get('openCamber').click();
+go(100);
+assert.equal(cb('WidthOut').textContent,'7 m');
+go(90);input('Width',11);
+click('Apply');
+await click('Save');
+assert.ok(saved[0].widths.includes(16));
+console.log('Variable width within one turn survives save, reopen and a local adjustment.');

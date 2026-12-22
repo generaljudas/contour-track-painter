@@ -1,4 +1,4 @@
-import {angleAt,manualAngle,movingPass,nearest,roadView,mapView} from './camber_view.js';
+import {profileAt,widthAt,resizeWidths,manualAngle,movingPass,nearest,roadView,mapView} from './camber_view.js';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -33,7 +33,7 @@ export function camberCruise(banking){
 }
 
 function describeEdit(e){
- const width=e.width?' · '+e.width+' m wide':'';
+ const width=e.widths?' · variable width':e.width?' · '+e.width+' m wide':'';
  if(e.samples)return 'Pass · '+Math.round(e.at-e.length/2)+'–'+Math.round(e.at+e.length/2)+' m'+width;
  return Math.round(e.at)+' m · '+angleLabel(e.degrees)+' · '+e.length+' m'+width;
 }
@@ -49,21 +49,70 @@ function bankAt(edits,at){
  return index;
 }
 
-// Each existing bank owns one width. Cover the entire interval between
-// frames so short passes survive fast travel, in either direction.
+// Sample each bank on its own grid, including every position crossed
+// between frames. Never mutate the saved edit or a previous undo step.
 export function widthStroke(edits,from,onChange){
- const preview=edits.slice(),changed=new Set();
+ const preview=edits.slice(),changed=new Set(),grids=new Map();
+ let previous;
  return {
   preview,changed,
   add(at,width){
    const lo=Math.min(from,at),hi=Math.max(from,at);
    edits.forEach((e,i)=>{
-    if(e.at+e.length/2<=lo||e.at-e.length/2>=hi||preview[i].width===width)return;
-    if(e.width===width){preview[i]=e;changed.delete(i)}
-    else{preview[i]={...e,width};changed.add(i)}
+    const start=e.at-e.length/2;
+    if(start+e.length<=lo||start>=hi)return;
+    if(!grids.has(i)){
+     const count=Math.max(2,Math.ceil(e.length/2));
+     const values=e.widths?.slice()??Array(count+1).fill(e.width??0);
+     grids.set(i,{values,different:new Set(),first:values.length,last:-1});
+    }
+    const grid=grids.get(i),{values,different}=grid,n=values.length-1;
+    const index=s=>clamp(Math.round((s-start)*n/e.length),0,n);
+    const first=index(lo),last=index(hi);
+    let touched=false;
+    const base=j=>e.widths?.[j]??e.width??0;
+    function put(j,target){
+     const value=Math.round(target*1000)/1000;
+     if(values[j]===value)return;
+     values[j]=value;touched=true;
+     if(value===base(j))different.delete(j);
+     else different.add(j);
+    }
+    for(let j=first;j<=last;j++){
+     const s=start+j*e.length/n;
+     const t=from===at?1:clamp((s-from)/(at-from),0,1);
+     put(j,previous===undefined?width:previous+(width-previous)*t);
+    }
+    // Ease the two samples beyond either end back to the untouched profile.
+    // Always blend from the pre-stroke values, never the last preview.
+    grid.first=Math.min(first,grid.first);grid.last=Math.max(last,grid.last);
+    for(const [edge,step] of [[grid.first,-1],[grid.last,1]]){
+     for(let k=1;k<=2;k++){
+      const j=edge+k*step;
+      if(j<0||j>n)break;
+      const t=k/3;
+      put(j,values[edge]+(base(j)-values[edge])*t*t*(3-2*t));
+     }
+    }
+    if(!touched)return;
+    if(!different.size){preview[i]=e;changed.delete(i)}
+    else{
+     const next={...e,widths:values};
+     delete next.width;
+     preview[i]=next;changed.add(i);
+    }
     onChange?.(i,preview[i],changed.has(i));
    });
-   from=at;
+   from=at;previous=width;
+  },
+  finish(){
+   // A uniform stroke can still be read as a single width by older editors.
+   for(const i of changed){
+    const {widths,...edit}=preview[i];
+    if(widths.every(w=>w===0))preview[i]=edit;
+    else if(widths[0]>=6&&widths.every(w=>w===widths[0]))preview[i]={...edit,width:widths[0]};
+   }
+   return preview;
   }
  };
 }
@@ -81,6 +130,7 @@ export function camberEditor(rpc,current){
  const widthLabel=()=>width()===original?'Original':width()+' m';
  function withWidth(edit){
   const next={...edit};
+  delete next.widths;
   if(width()===original)delete next.width;
   else next.width=width();
   return next;
@@ -94,10 +144,17 @@ export function camberEditor(rpc,current){
   // A slider can round a value loaded from an earlier editor. Preserve
   // everything the user hasn't changed, including recorded pass samples.
   if(!edit.samples){
-   if(length()!==initial.length)next.length=length();
+   if(length()!==initial.length){
+    next.length=length();
+    if(edit.widths)next.widths=resizeWidths(edit,next.length);
+   }
    if(degrees()!==initial.degrees)next.degrees=degrees();
   }
-  return width()===initial.width?next:withWidth(next);
+  if(width()===initial.width)return next;
+  if(!next.widths)return withWidth(next);
+  const stroke=widthStroke([next],at);
+  stroke.add(at,width()===original?0:width());
+  return stroke.finish()[0];
  }
  const selectedPass=()=>draft[selection]?.samples?draft[selection]:null;
  function pending(){
@@ -122,7 +179,8 @@ export function camberEditor(rpc,current){
   if(i<0||paintWidth){clear();return}
   if(selection<0)defaults={width:width(),length:length()};
   const e=draft[i];selection=i;
-  $('Width').value=e.width??original;
+  const local=widthAt(at,e);
+  $('Width').value=local?Math.max(6,Math.round(local*10)/10):original;
   $('Angle').value=e.degrees??0;if(!e.samples)$('Length').value=e.length;
   initial={width:width(),length:length(),degrees:degrees()};
  }
@@ -200,8 +258,9 @@ export function camberEditor(rpc,current){
   $('Travel').value=at;
   if(document.activeElement!==$('At'))$('At').value=Math.round(at);
   $('Distance').textContent=(at/1000).toFixed(3)+' km';
-  const a=angleAt(at,all);
-  $('Slope').textContent='Added here · '+angleLabel(a);
+  const here=profileAt(at,all);
+  $('Slope').textContent='Added here · '+angleLabel(here.angle);
+  if(here.width>=6)$('Slope').textContent+=' · '+here.width.toFixed(1)+' m';
   $('AngleOut').textContent=angleLabel(degrees());
   $('LengthOut').textContent=length()+' m';
   $('PaintWidth').setAttribute('aria-pressed',String(paintWidth));
@@ -238,7 +297,8 @@ export function camberEditor(rpc,current){
   $('Save').disabled=busy||!unsaved||!!error;
   $('Build').disabled=busy||!!error||(!road.repair&&installed);
   $('State').textContent=unsaved?'Unsaved':installed?'Installed':'Saved';
-  tell(error||(painting?'Changes the full width of every bank you cross, including overlaps. Gaps stay clear. Undo reverses the whole stroke.':
+  tell(error||(painting?'Drag to vary width along the road. Only the stretch you paint changes. Undo reverses the whole stroke.':
+   draft[selection]?.widths?'Variable width. Adjust the width here or use Paint width while cruising.':
    recording?'Drag sideways or lift an edge. Added camber is limited to 16° in either direction.':
    road.repair?'Build & Install to fit scenery to your existing camber.':
    'Bank width includes both sides. The blend narrows where the terrain pinches. Save before leaving.'),!!error);
@@ -250,7 +310,7 @@ export function camberEditor(rpc,current){
   at=clamp(Math.round(s),0,Math.floor(road.length));
   if(!pending()){
    const i=bankAt(draft,at);
-   if(selection!==i){select(i);list()}
+   if(selection!==i||draft[i]?.widths){select(i);list()}
   }
   draw();
  }
@@ -446,7 +506,7 @@ export function camberEditor(rpc,current){
   if(old.stroke){
    if(cancel)$('Width').value=old.start;
    const i=frame?-1:bankAt(draft,at);
-   if(!cancel&&old.stroke.changed.size)update(old.stroke.preview,i);
+   if(!cancel&&old.stroke.changed.size)update(old.stroke.finish(),i);
    else{select(i);list();draw()}
    return;
   }
