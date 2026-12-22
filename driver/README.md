@@ -1,8 +1,8 @@
 # ACR community stages · Windows public beta
 
-**[Download El Habal and Pánuco](https://generaljudas.github.io/contour-track-painter/)** · [El Habal 1.0.19.7 checksums and source](https://github.com/generaljudas/contour-track-painter/releases/tag/el-habal-v1.0.19.7) · [Pánuco 1.0.16.7 checksums and source](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.21)
+**[Download El Habal, Pánuco and Free Draw Hairpin Test](https://generaljudas.github.io/contour-track-painter/)** · [Stage checksums and source](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.22)
 
-**[Free Draw Hairpin Test](https://github.com/generaljudas/contour-track-painter/releases/tag/free-draw-hairpin-v1)** is a separate experimental 1.31 km Forward stage with a 156 m descent, 92,406 autofill placements, 342 spectators and the 360° desert surround. It is built from the original Free Draw road. The release includes the editable project and sketch for Contour 0.3.3, plus Windows Setup and ACRLauncher Edition installers. Keep any editor-managed copy with Contour.
+El Habal and Pánuco Forward use 1.0.20.8. Free Draw Hairpin Test uses 1.0.20.2. Both installer types include the Imperial Dunes survey crop, lighting fixes, slope checks and gradual foliage transition. Hairpin includes 11 banking edits. The [original Hairpin release](https://github.com/generaljudas/contour-track-painter/releases/tag/free-draw-hairpin-v1) contains the earlier sketch and project.
 
 ### Gold Hill short installer test
 
@@ -14,7 +14,7 @@ Use offline Free Practice → Change Rally Stage → Contour Stages. Check the s
 
 ### ACRLauncher Edition
 
-Use this separate Windows download for a first install with [VictorLab75’s ACR Launcher](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/docs/README.md#install-mods). If you already installed this stage with the editor or standard Setup, keep managing it there. Installing both can create a duplicate.
+Use this separate Windows download for installs and updates with [VictorLab75’s ACR Launcher](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/docs/README.md#install-mods). If you already installed this stage with the editor or standard Setup, keep managing it there. Installing both can create a duplicate.
 
 1. Close ACR. Run the ACRLauncher Edition EXE and choose **Create launcher ZIP**. Allow several minutes.
 2. Choose **Show ZIP**. In ACR Launcher, choose **Install mods…** and open the ZIP without extracting it. Confirm the single matching Contour mod and choose **Install**.
@@ -34,8 +34,9 @@ Use the public installers only. Earlier trials, binary differences, cooked game 
 
 | Stage | Forward | Recipe | Windows EXE | Six local files |
 | --- | ---: | ---: | ---: | ---: |
-| El Habal – La Noria | 6.20 km | 41.2 MB | 157.6 MB | 2.57 GB |
-| Pánuco – Copala | 13.35 km | 73.1 MB | 188.5 MB | 2.21 GB |
+| El Habal – La Noria | 6.20 km | 80.1 MB | 196.6 MB | 2.79 GB |
+| Pánuco – Copala | 13.35 km | 118.2 MB | 233.6 MB | 2.92 GB |
+| Free Draw Hairpin Test | 1.31 km | 44.6 MB | 159.6 MB | 0.86 GB |
 
 Sizes are decimal. Allow several minutes for local reconstruction. Build time depends on the processor, memory and storage. Verification, copying, menu work, caching and backups take additional time and space.
 
@@ -43,7 +44,7 @@ Sizes are decimal. Allow several minutes for local reconstruction. Build time de
 
 ### Temporary files during reconstruction
 
-If Stage Doctor reports `UNKNOWN-6C645F1D-REVIEW` with Windows error 145 during reconstruction, Setup stopped before changing your game. Close Setup and ACR. Download the matching installer above for El Habal (1.0.19.7) or Pánuco (1.0.16.7) and try again. Both editions now handle long temporary paths on Windows and retry cleanup. Keep your files in place. If it happens again, use **Copy report**.
+If Stage Doctor reports `UNKNOWN-6C645F1D-REVIEW` with Windows error 145 during reconstruction, Setup stopped before changing your game. Close Setup and ACR. Download the matching installer above for your stage and try again. Both editions now handle long temporary paths on Windows and retry cleanup. Keep your files in place. If it happens again, use **Copy report**.
 
 Setup 1.0.15 adds automatic retries for temporary folder cleanup in standard Setup and ACRLauncher Edition. Check the version in Stage Doctor. Older downloads and saved maintenance tools keep their original behavior. If you see `TEMP-CLEANUP` alongside another error, follow the first message in the report.
 
@@ -51,7 +52,7 @@ Setup 1.0.15 adds automatic retries for temporary folder cleanup in standard Set
 
 Castle Creek downloads are paused. Manage existing copies with the original installation tool. The 6.70 km timed stage now continues through the downhill bends to a gently rising finish straight. Allow 350 m after the line to brake for the marshal. Updated desert autofill covers the whole route. The stage ID and loading photo are unchanged.
 
-Drivers who already have El Habal or Pánuco under Contour Stages can leave their Edition 7 stages installed.
+To get the new dunes, update Edition 7 of El Habal or Pánuco and Edition 1 of Hairpin with the same installation method you used before.
 
 ### Oodle-compressed source tables in Setup 1.0.12.7
 
@@ -63,11 +64,11 @@ If an earlier Pánuco installer stopped with `MENU-READ`, open Setup 1.0.11.7 wi
 
 ### Worldlaps and ACR Launcher in Setup 1.0.9.7
 
-If Setup 1.0.8.7 reported `MENU-READ` for levels after ACR Launcher combined your stages, close the game and launcher and open the latest download. Leave the other stages installed. Stage Doctor now reads the fixed-size world references in the combined levels table. Edition 7 recipes, loading photos and installed routes are unchanged.
+If Setup 1.0.8.7 reported `MENU-READ` for levels after ACR Launcher combined your stages, close the game and launcher and open the latest download. Leave the other stages installed. Stage Doctor now reads the fixed-size world references in the combined levels table.
 
 ### Contour Stages in Setup 1.0.8.7
 
-The menu update adds a **Contour Stages** rally card to offline Free Practice. It is a dedicated category alongside the existing game and other stage makers' rallies. Stage Doctor accepts earlier Wales entries and reports which category the game menu currently uses. Drivers with a verified edition 7 Wales entry can review **Update stage** using the newer installer, which reuses their verified world and paint files. In the ACR Launcher layout, the update replaces superseded owned menu inputs so the older Wales membership cannot be reintroduced by a merge. Other stage registrations and Quick Drive catalogs are preserved.
+The menu update adds a **Contour Stages** rally card to offline Free Practice. It is a dedicated category alongside the existing game and other stage makers' rallies. Stage Doctor accepts earlier Wales entries and reports which category the game menu currently uses. Choose **Update stage** to rebuild earlier editions. A menu-only update within the same edition can reuse verified world and paint files. In the ACR Launcher layout, the update replaces superseded owned menu inputs so the older Wales membership cannot be reintroduced by a merge. Other stage registrations and Quick Drive catalogs are preserved.
 
 Update each older stage separately. Contour does not use the launcher's generated Mod Stages row, which can replace explicitly registered stage links when it discovers unlisted worlds.
 
@@ -99,7 +100,7 @@ For a Setup installation, **Already installed** shows the installed edition. Cho
 
 If Setup stops, click **Copy report** and paste it into your reply. Click **Stage Doctor** to see the report first. Nothing is sent automatically. Older downloads with **Copy support code** can still share that code.
 
-Stage Doctor is built into Setup and the Windows maintenance tool it installs. If you already have edition 7, open the new download for checks without reinstalling. Older downloads and previously saved maintenance tools keep their original screens. See the [support guide](STAGE-DOCTOR.md) for the checks, sample reply, code reference and Windows screen previews.
+Stage Doctor is built into Setup and the Windows maintenance tool it installs. Open the latest download for checks without reinstalling. Older downloads and previously saved maintenance tools keep their original screens. See the [support guide](STAGE-DOCTOR.md) for the checks, sample reply, code reference and Windows screen previews.
 
 ## Storage and ownership
 
