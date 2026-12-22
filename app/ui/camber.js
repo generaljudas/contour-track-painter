@@ -49,6 +49,23 @@ function bankAt(edits,at){
  return index;
 }
 
+// Spread each change over 16 m on either side, including the small
+// increments of a slow drag. Integrate the kernel over the sample cells
+// so spacing, speed and the number of input events don't set the taper.
+const radius=16;
+const ease=t=>t*t*(3-2*t);
+function widthFilter(reach){
+ if(!reach)return [1];
+ const weights=[];
+ let prior=.5;
+ for(let k=0;k<reach+.5;k++){
+  const next=ease(Math.min(1,.5+(k+.5)/(2*reach)));
+  weights.push((next-prior)*(k===0?2:1));
+  prior=next;
+ }
+ return weights;
+}
+
 // Sample each bank on its own grid, including every position crossed
 // between frames. Never mutate the saved edit or a previous undo step.
 export function widthStroke(edits,from,onChange){
@@ -64,9 +81,12 @@ export function widthStroke(edits,from,onChange){
     if(!grids.has(i)){
      const count=Math.max(2,Math.ceil(e.length/2));
      const values=e.widths?.slice()??Array(count+1).fill(e.width??0);
-     grids.set(i,{values,raw:[],different:new Set(),first:values.length,last:-1});
+     const spacing=e.length/(values.length-1);
+     // Limit work for externally authored, sub-25 cm sample grids.
+     const reach=Math.min(64,radius/spacing);
+     grids.set(i,{values,raw:[],spacing,reach,filter:widthFilter(reach),different:new Set(),first:values.length,last:-1});
     }
-    const grid=grids.get(i),{values,different}=grid,n=values.length-1;
+    const grid=grids.get(i),{values,different,spacing,reach,raw}=grid,n=values.length-1;
     const index=s=>clamp(Math.round((s-start)*n/e.length),0,n);
     const first=index(lo),last=index(hi);
     let touched=false;
@@ -81,26 +101,34 @@ export function widthStroke(edits,from,onChange){
     for(let j=first;j<=last;j++){
      const s=start+j*e.length/n;
      const t=from===at?1:clamp((s-from)/(at-from),0,1);
-     grid.raw[j]=previous===undefined?width:previous+(width-previous)*t;
+     raw[j]=previous===undefined?width:previous+(width-previous)*t;
     }
-    // Soften a sudden slider jump over neighbouring samples. Read only
-    // raw targets so frame rate and repeated previews cannot erode a peak.
+    // Always filter raw targets, never a previous preview. Mirror the
+    // slope at the ends to retain the chosen entry and release widths.
     grid.first=Math.min(first,grid.first);grid.last=Math.max(last,grid.last);
-    const get=j=>grid.raw[clamp(j,grid.first,grid.last)];
-    for(let j=Math.max(grid.first,first-2);j<=Math.min(grid.last,last+2);j++){
-     const a=get(j-2),b=get(j-1),c=get(j),d=get(j+1),f=get(j+2);
-     const jump=Math.max(Math.abs(a-b),Math.abs(b-c),Math.abs(c-d),Math.abs(d-f));
-     const blend=clamp(jump-1,0,1);
-     put(j,c+blend*((a+4*b+6*c+4*d+f)/16-c));
+    const span=grid.last-grid.first;
+    const get=j=>{
+     if(j<grid.first)return 2*raw[grid.first]-raw[2*grid.first-j];
+     if(j>grid.last)return 2*raw[grid.last]-raw[2*grid.last-j];
+     return raw[j];
+    };
+    // On a short flick, keep the release width and let the outer taper
+    // carry more of the change. Bring in the full filter as we travel.
+    const end=raw[index(at)],mix=ease(Math.min(1,span/reach));
+    const weights=span>=reach?grid.filter:widthFilter(span);
+    const margin=weights.length-1;
+    for(let j=Math.max(grid.first,first-margin);j<=Math.min(grid.last,last+margin);j++){
+     let target=raw[j]*weights[0];
+     for(let k=1;k<=margin;k++)target+=weights[k]*(get(j-k)+get(j+k));
+     put(j,end+mix*(target-end));
     }
-    // Ease the two samples beyond either end back to the untouched profile.
-    // Always blend from the pre-stroke values, never the last preview.
+    // Ease both ends into the original bank over the same distance.
     for(const [edge,step] of [[grid.first,-1],[grid.last,1]]){
-     for(let k=1;k<=2;k++){
+     for(let k=1;k*spacing<radius;k++){
       const j=edge+k*step;
       if(j<0||j>n)break;
-      const t=k/3;
-      put(j,values[edge]+(base(j)-values[edge])*t*t*(3-2*t));
+      const t=k*spacing/radius;
+      put(j,values[edge]+(base(j)-values[edge])*ease(t));
      }
     }
     if(!touched)return;
@@ -320,7 +348,7 @@ export function camberEditor(rpc,current){
   $('Save').disabled=busy||!unsaved||!!error;
   $('Build').disabled=busy||!!error||(!road.repair&&installed);
   $('State').textContent=unsaved?'Unsaved':installed?'Installed':'Saved';
-  tell(error||(painting?'Drag to vary width along the road. Only the stretch you paint changes. Undo reverses the whole stroke.':
+  tell(error||(painting?'Drag to vary width. The ends blend into the bank over 16 m. Undo reverses the whole stroke.':
    draft[selection]?.widths?'Variable width. Adjust the width here or use Paint width while cruising.':
    recording?'Drag sideways or lift an edge. Added camber is limited to 16° in either direction.':
    road.repair?'Build & Install to fit scenery to your existing camber.':
