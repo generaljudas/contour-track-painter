@@ -114,6 +114,36 @@ class BuildDirectoryTests(unittest.TestCase):
         error.winerror = number
         return error
 
+    @unittest.skipUnless(os.name == 'nt', 'Windows path handling')
+    def test_assembly_can_reopen_and_remove_deep_world_after_cache_rename(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            for layout in ('builds/'+'b'*32, 'Exports/build-12345678'):
+                folder = base/'profile-for-the-gold-hill-test'/'ContourDrivers'/layout
+                folder.mkdir(parents=True)
+                with source_recipe.build_directory(source_recipe._assembly_parent(folder), 'assembly-') as name:
+                    self.assertTrue(name.startswith('\\\\?\\'))
+                    cache = Path(name)/'tracks/lidar-8c25e502748d/native-cache'
+                    staging = cache/'ground-12345678'
+                    staging.mkdir(parents=True)
+                    index = 'pakchunk99-ContourLidarWorld8c25e502748df817624e_9_P.utoc'
+                    (staging/index).write_bytes(b'world')
+                    final = cache/('c'*64)
+                    staging.rename(final)
+                    self.assertGreaterEqual(len(str(final/index)[4:]), 260)
+                    self.assertEqual((final/index).read_bytes(), b'world')
+                self.assertEqual(list(folder.iterdir()), [])
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows path handling')
+    def test_assembly_rejects_noncanonical_or_nonlocal_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for folder in (Path('relative'), root/'..', Path(r'\\server\share\build'),
+                           Path('\\\\?\\'+str(root))):
+                with self.assertRaises(stage_doctor.Issue) as error:
+                    source_recipe._assembly_parent(folder)
+                self.assertEqual(error.exception.code, 'REDIRECT')
+
     def test_late_file_retries_only_assembly_cleanup(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp).resolve()
@@ -126,7 +156,7 @@ class BuildDirectoryTests(unittest.TestCase):
 
             def late_file(path, *args, **kwargs):
                 root = Path(path)
-                if root.parent == folder and root.name.startswith('assembly-'):
+                if root.name.startswith('assembly-') and root.parent.samefile(folder):
                     attempts.append(root)
                     if len(attempts) == 1:
                         (root/'late').touch()
@@ -135,7 +165,9 @@ class BuildDirectoryTests(unittest.TestCase):
                 return rmdir(path, *args, **kwargs)
 
             def cook():
-                root, = folder.glob('assembly-*')
+                root = Path(start.call_args.kwargs['env']['CONTOUR_DATA'])
+                self.assertEqual(start.call_args.args[0][-1], str(root))
+                self.assertTrue(root.parent.samefile(folder))
                 (root/'output').mkdir()
                 (root/'output/test.pak').write_bytes(data)
                 return 0

@@ -20,7 +20,7 @@ using System.Windows.Forms;
 #endif
 [assembly: AssemblyProduct("Contour Community Stages")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.15."+Pins.Version)]
+[assembly: AssemblyFileVersion("1.0.16."+Pins.Version)]
 
 internal sealed class Setup : Form {
     // Shared with the editor header and the stage cards in docs/stages.css.
@@ -227,7 +227,7 @@ internal sealed class Setup : Form {
         download.Text = "Find ACRLauncher Edition for "+Pins.Title+" ↗";
         download.LinkClicked += delegate {
             const string url = Pins.Slug == "gold-hill"
-                ? "https://github.com/generaljudas/contour-track-painter/releases/tag/gold-hill-v1"
+                ? "https://github.com/generaljudas/contour-track-painter/releases/tag/gold-hill-v1.1"
                 : "https://generaljudas.github.io/contour-track-painter/#"+Pins.Slug;
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
             catch (System.ComponentModel.Win32Exception) { detail.Text = "Open this page in your browser:\r\n"+url; }

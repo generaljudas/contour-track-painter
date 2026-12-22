@@ -6,7 +6,9 @@
 
 ### Gold Hill short installer test
 
-[Gold Hill Edition 1](https://github.com/generaljudas/contour-track-painter/releases/tag/gold-hill-v1) is the 69 m **FENCING/CONES TEST - Dunes (Forward)** copy with six tables on each side. Choose **Contour-Gold-Hill-Setup.exe** for direct installation or **Contour-Gold-Hill-ACRLauncher-Edition.exe** to create an ACR Launcher ZIP. Use one method only. Keep any editor-managed copy in Contour. The original 24-placement showcase is separate.
+[Gold Hill Edition 1](https://github.com/generaljudas/contour-track-painter/releases/tag/gold-hill-v1.1) is the 69 m **FENCING/CONES TEST - Dunes (Forward)** copy with six tables on each side. Choose **Contour-Gold-Hill-Setup.exe** for direct installation or **Contour-Gold-Hill-ACRLauncher-Edition.exe** to create an ACR Launcher ZIP. Use one method only. Keep any editor-managed copy in Contour. The original 24-placement showcase is separate.
+
+If 1.0.15.1 stopped at reconstruction with both REBUILD and TEMP-CLEANUP, close it and use the matching 1.0.16.1 download above. The new installer can reopen and remove its temporary files on Windows with the classic path limit. Leave Windows settings and existing files alone. An already working installation needs no change.
 
 Use offline Free Practice → Change Rally Stage → Contour Stages. Check the stage name, both rows of tables, the start and the finish. If setup stops, send **Copy report** and the installer name. Keep generated files on your PC.
 

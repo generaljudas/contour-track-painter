@@ -155,6 +155,18 @@ def build_directory(folder, prefix):
             failure.add_note('TEMP-CLEANUP')
 
 
+def _assembly_parent(folder):
+    """Use extended paths only inside the private build, including its cleanup."""
+    if os.name != 'nt':
+        return folder
+    # Extended Windows paths bypass normalization. Only prefix an existing,
+    # canonical local directory, never a relative, redirected or device path.
+    from stage_doctor import check
+    check(folder.is_absolute() and len(folder.drive) == 2 and
+          folder.resolve(strict=True) == folder and folder.is_dir(), 'REDIRECT')
+    return Path('\\\\?\\' + str(folder))
+
+
 def reconstruct(path, folder, game, row, progress, only=None):
     require(game.build == BUILD and row == inspect(path))
     if only is not None:
@@ -163,7 +175,7 @@ def reconstruct(path, folder, game, row, progress, only=None):
             return
     # In particular, keep the editor registry, cached ground and worker children
     # outside the live workspace. No game writes happen during this step.
-    with build_directory(folder, 'assembly-') as tmp:
+    with build_directory(_assembly_parent(folder), 'assembly-') as tmp:
         root = Path(tmp)
         env = dict(os.environ, CONTOUR_SETUP_STOCK_ONLY='1', CONTOUR_DATA=tmp, CONTOUR_GAME_ROOT=str(game.paks.parents[2]),
                    OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
