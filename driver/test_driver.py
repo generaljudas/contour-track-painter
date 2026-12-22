@@ -8,6 +8,7 @@ import zlib
 from zipfile import ZipFile, ZIP_DEFLATED
 from pathlib import Path
 import sys
+import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -23,6 +24,8 @@ import worker
 import stage_doctor
 import launcher_compat
 import launcher_zip
+import gold_hill_kit
+import unpack_runtime
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'app'))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'app/engine/remixer'))
 import stage_management as management
@@ -200,6 +203,52 @@ class BuildDirectoryTests(unittest.TestCase):
 
 
 class RecipeTests(unittest.TestCase):
+    def test_gold_hill_is_the_twelve_table_copy(self):
+        key, title, km = recipe.STAGES['gold-hill']
+        self.assertEqual((key, title), ('lidar-8c25e502748d', 'FENCING/CONES TEST - Dunes'))
+        row = source_recipe.reference('gold-hill')
+        start, _, _, finish = row['timing_gates_m']
+        self.assertEqual(start, 16)
+        self.assertAlmostEqual(finish-start, km*1000)
+        self.assertEqual(round(1000*km), 69)
+        table = dict(asset='/Game/Props/Dressing/OutdoorTableA/SM_OutdoorTableA',
+                     x=0, y=0, scale=1, angle=0, radius=1, id='table')
+        doc = dict(stage=key, format='elatia-painter/1', revision='rev', removed=[],
+                   far_away=dict(preset='elatia_360', variation=0, lighting='soft'),
+                   added=[table | dict(id=str(i)) for i in range(12)], road_texture_width_m=5.5)
+        count = export_source.INPUTS['gold-hill'][2]
+        clean = export_source.painting(doc, key, count)
+        self.assertEqual(clean['far_away'], dict(preset='elatia_360', variation=0))
+        self.assertEqual(clean['added'], doc['added'])
+        self.assertIn('lighting', doc['far_away'])
+        for change in (dict(added=doc['added'][:-1]), dict(stage_dressing={}),
+                       dict(added=doc['added'][:-1]+[table | dict(asset='/Game/Other')])):
+            with self.assertRaises(ValueError):
+                export_source.painting(doc | change, key, count)
+
+    def test_compact_runtime_only_creates_new_library_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            def extract(name, kind=tarfile.REGTYPE):
+                with tarfile.open(root/'libraries.tar.xz', 'w:xz') as archive:
+                    member = tarfile.TarInfo(name)
+                    member.type = kind
+                    archive.addfile(member)
+                unpack_runtime.unpack(root)
+            extract('runtime/node/fixture')
+            self.assertTrue((root/'runtime/node/fixture').is_file())
+            with self.assertRaises(FileExistsError):
+                extract('runtime/node/fixture')
+            with self.assertRaises(ValueError):
+                extract('runtime/link', tarfile.SYMTYPE)
+            for name in ('worker.py', 'runtime/../worker.py', 'runtime/data:stream'):
+                with self.assertRaises(ValueError):
+                    extract(name)
+            self.assertFalse((root/'worker.py').exists())
+            with self.assertRaises(ValueError):
+                gold_hill_kit.assemble(root/'libraries.tar.xz', root/'kit.zip', False)
+            self.assertFalse((root/'kit.zip').exists())
+
     def test_setup_uses_each_download_page_route(self):
         routes = [tuple(package_trial.route_points(slug)) for slug in recipe.STAGES]
         self.assertEqual(len(set(routes)), len(recipe.STAGES))
@@ -263,7 +312,8 @@ class RecipeTests(unittest.TestCase):
         for slug in recipe.STAGES:
             row = source_recipe.reference(slug)
             castle = slug == 'castle-creek'
-            self.assertEqual(row['version'], 1 if slug == 'free-draw-hairpin' else 8 if castle else 7)
+            first = slug in ('free-draw-hairpin', 'gold-hill')
+            self.assertEqual(row['version'], 1 if first else 8 if castle else 7)
             if castle:
                 self.assertEqual(row['timing_gates_m'][::3], [40., 6740.])
             self.assertTrue(row['photo'])
@@ -281,7 +331,7 @@ class RecipeTests(unittest.TestCase):
             for name, f in row['files'].items():
                 target = source_recipe.release_name(name, f['role'], row['version'])
                 if f['role'] == 'paint':
-                    self.assertIn('_82_P.' if slug == 'free-draw-hairpin' else '_89_P.' if castle else '_88_P.', target)
+                    self.assertIn('_82_P.' if first else '_89_P.' if castle else '_88_P.', target)
                 else:
                     self.assertEqual(name, target)
 
@@ -300,7 +350,7 @@ class RecipeTests(unittest.TestCase):
                 check_castle_finish(audit | dict(native_world=world | change))
 
     def test_only_the_requested_forward_stages(self):
-        self.assertEqual(set(recipe.STAGES), {'el-habal','panuco-forward','castle-creek','free-draw-hairpin'})
+        self.assertEqual(set(recipe.STAGES), {'el-habal','panuco-forward','castle-creek','free-draw-hairpin','gold-hill'})
         for slug, (stage, name, km) in recipe.STAGES.items():
             row = dict(stage=stage, title=name, slug=slug, level='ContourLidar'+stage[6:],
                        game_build=recipe.BUILD, format=recipe.FORMAT, version=1, reverse=False,

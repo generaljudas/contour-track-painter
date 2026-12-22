@@ -6,4 +6,6 @@ El Habal – La Noria and Pánuco – Copala use Welsh survey geometry. Contains
 
 See [component notices](docs/licensing.md), [project license](LICENSE), the bundled runtime licenses, engine notices and source references. This independent community project has no endorsement from the game publisher.
 
+Gold Hill uses 45 cross-sections from USGS CO_DRCOG_3_2020 and the Imperial Dunes surround from USGS CA_SaltonSea_EarthMRI_2021_D21. Road alignment © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), way 944673384 version 5. The derived Gold Hill road database is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) in the [stage release](https://github.com/generaljudas/contour-track-painter/releases/tag/gold-hill-v1). The diagram uses the same road and the twelve authored table positions. See the [survey credit](sample-data/README.md).
+
 Free Draw Hairpin Test uses the original Contour Free Draw example and an authored terrain corridor. Its loading card traces the same original road. No survey data or extracted game images are included in that recipe. Its authored sketch and editable project are available with the stage release.

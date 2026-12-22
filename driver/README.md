@@ -4,6 +4,12 @@
 
 **[Free Draw Hairpin Test](https://github.com/generaljudas/contour-track-painter/releases/tag/free-draw-hairpin-v1)** is a separate experimental 1.31 km Forward stage with a 156 m descent, 92,406 autofill placements, 342 spectators and the 360° desert surround. It is built from the original Free Draw road. The release includes the editable project and sketch for Contour 0.3.3, plus Windows Setup and ACRLauncher Edition installers. Keep any editor-managed copy with Contour.
 
+### Gold Hill short installer test
+
+[Gold Hill Edition 1](https://github.com/generaljudas/contour-track-painter/releases/tag/gold-hill-v1) is the 69 m **FENCING/CONES TEST - Dunes (Forward)** copy with six tables on each side. Choose **Contour-Gold-Hill-Setup.exe** for direct installation or **Contour-Gold-Hill-ACRLauncher-Edition.exe** to create an ACR Launcher ZIP. Use one method only. Keep any editor-managed copy in Contour. The original 24-placement showcase is separate.
+
+Use offline Free Practice → Change Rally Stage → Contour Stages. Check the stage name, both rows of tables, the start and the finish. If setup stops, send **Copy report** and the installer name. Keep generated files on your PC.
+
 ### ACRLauncher Edition
 
 Use this separate Windows download for a first install with [VictorLab75’s ACR Launcher](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/docs/README.md#install-mods). If you already installed this stage with the editor or standard Setup, keep managing it there. Installing both can create a duplicate.
@@ -109,6 +115,15 @@ The [crowd planner](crowd_banks.py) adds standing groups after the base layout i
 For historical Edition 7 comparisons with edition 6, preserve the previous release's audit before rebuilding. Compare the original dressing cell hashes in order. Every original package must retain its digest except the painting's level map, which links the extra cells. The additions must be complete groups with crowd audio and matching contact boxes. Check each previous replay camera, photo, gate, runner and tape run. See [the verification notes](AUDIT.md) for the driving checks that still need a person.
 
 ## Maintainer workflow
+
+For Gold Hill, extract the embedded `kit.zip` resource from [Castle Creek Setup 1.0.14.8](https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.19/Contour-Castle-Creek-Setup.exe) without running it. Check its [pinned hash](gold_hill_kit.py). Pass this ZIP as the first argument and the published `gold-hill.source` as the recipe. Build each variant into a new folder.
+
+```powershell
+& $python -I -B driver/package_trial.py $castleKit "$out/setup" "$out/gold-hill.source"
+& $python -I -B driver/package_trial.py $castleKit "$out/launcher" "$out/gold-hill.source" --launcher-zip
+```
+
+Use `--verify` on both EXEs. For isolated worker tests extract the new kit and run its `runtime/python/python.exe -I -B unpack_runtime.py` once in the extraction directory. The embedded interpreter expands the XZ archive before either worker starts. No external Python or Node installation is required. See the [audit](AUDIT.md) for the exact source and the compact runtime.
 
 Use the public checkout and the verified [Windows 0.3.0](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0) extraction. Use private output folders outside Git and a disposable profile. Each source pair consists of the track's `road.json` and the frozen `project.trackpaint.json`. The exporter uses the approved saved photographs for El Habal and Pánuco. Supply the separate Castle Creek PNG as `$castlePhoto`. The exporter and packager need no access to the game. Each recipe includes exactly one checked 1920 × 1080 PNG. The packager verifies the base manifest and uses the Windows x64 .NET Framework compiler. Each stage gets a separate kit and output directory.
 

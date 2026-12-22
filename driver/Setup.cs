@@ -72,6 +72,19 @@ internal sealed class Setup : Form {
 #endif
         step = "UNPACK";
         ZipFile.ExtractToDirectory(Path.Combine(folder, "kit.zip"), folder);
+#if COMPACT_RUNTIME
+        // The verified kit contains a small Python bootstrap and the compressed libraries.
+        var unpack = new ProcessStartInfo(Path.Combine(folder, @"runtime\python\python.exe"),
+                                          "-I -B unpack_runtime.py");
+        unpack.WorkingDirectory = folder;
+        unpack.UseShellExecute = false;
+        unpack.CreateNoWindow = true;
+        unpack.EnvironmentVariables["PATH"] = Environment.SystemDirectory;
+        using (var child = Process.Start(unpack)) {
+            child.WaitForExit();
+            if (child.ExitCode != 0) throw new InvalidDataException("Could not unpack the stage tools.");
+        }
+#endif
     }
 
     void SetText(Label field, int x, int y, int w, int h, float size, bool bold) {
@@ -183,7 +196,7 @@ internal sealed class Setup : Form {
 #endif
         SetText(new Label { Text = "Offline Free Practice", ForeColor = Color.White,
                 TextAlign = ContentAlignment.MiddleRight }, 410, 17, 244, 32, 10, true);
-        SetText(new Label { Text = Pins.Title }, 23, 78, 484, 49, 24, true);
+        SetText(new Label { Text = Pins.Title }, 23, 78, 484, 49, Pins.Title.Length > 24 ? 21 : 24, true);
         SetText(new Label { Text = "Assetto Corsa Rally    ·    "+Pins.Distance+"    ·    Forward    ·    Edition "+Pins.Version,
                 ForeColor = muted }, 26, 129, 480, 28, 10, true);
         SetText(heading, 42, 183, 595, 34, 15, true);
@@ -213,7 +226,9 @@ internal sealed class Setup : Form {
         download.LinkColor = green;
         download.Text = "Find ACRLauncher Edition for "+Pins.Title+" ↗";
         download.LinkClicked += delegate {
-            const string url = "https://generaljudas.github.io/contour-track-painter/#"+Pins.Slug;
+            const string url = Pins.Slug == "gold-hill"
+                ? "https://github.com/generaljudas/contour-track-painter/releases/tag/gold-hill-v1"
+                : "https://generaljudas.github.io/contour-track-painter/#"+Pins.Slug;
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
             catch (System.ComponentModel.Win32Exception) { detail.Text = "Open this page in your browser:\r\n"+url; }
         };

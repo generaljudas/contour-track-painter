@@ -16,6 +16,9 @@ from worker import game_root, inventory, send
 # One independent stock-based menu per reviewed stage and edition.
 # Index digest, data length and data digest. Each has the same empty PAK.
 MENUS = {
+    ('gold-hill', 1): (
+        '0915c2a9ee48e6b5355ada07517814274d14c62602ddb473ffc375cbe26e961d',
+        70208, 'bfc30c4aba9814a3aff2d1d9355d9dc0482902e65b504353aca7561142d90295'),
     ('el-habal', 7): (
         '6d8f499e0194a2f0a4e30f4b209a019931622fbf972439a77a1e475d47dcc816',
         70272, '6be37f3b3843e1cef61034f6e347d759ffe4b49b413f9be07606ecad2b9cd68f'),

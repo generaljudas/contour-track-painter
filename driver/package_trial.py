@@ -42,6 +42,9 @@ WRITERS = {
 
 
 def runtime(base, destination, slug, *, launcher=False):
+    if slug == 'gold-hill':
+        from gold_hill_kit import assemble
+        return assemble(base, destination, launcher)
     manifest = base/'PACKAGE-MANIFEST.json'
     recipe.require(sha(manifest) == MANIFEST, 'Use the verified Windows 0.3.0 package.')
     files = json.loads(manifest.read_bytes())['files']
@@ -121,8 +124,11 @@ def compile_stage(base, payload, root, *, launcher=False):
                str(HERE/'Setup.cs')]
     host = destination/'Maintain.exe'
     source = destination/'Pins.cs'
+    km = recipe.STAGES[row['slug']][2]
     pins = dict(Kit=sha(kit), Recipe=sha(payload), Title=row['title'], Version=str(row['version']),
-                Distance=f"{recipe.STAGES[row['slug']][2]:.2f} km")
+                Distance=f'{km*1000:.0f} m' if km < 1 else f'{km:.2f} km')
+    if row['slug'] == 'gold-hill':
+        command.insert(-1, '/define:COMPACT_RUNTIME')
     def build(target, resources):
         write_pins(source, row['slug'], pins)
         subprocess.run(command[:-1]+['/out:'+str(target)]+resources+[command[-1], str(source)], check=True)

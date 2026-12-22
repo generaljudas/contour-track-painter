@@ -21,7 +21,7 @@ def preview(root, destination, slug):
     edition = str(source_recipe.EDITIONS[slug])
     pins = root/'Pins.cs'
     package_trial.write_pins(pins, slug, dict(Kit='', Host='', Recipe='', Title=title, Version=edition,
-                                               Distance=f'{distance:.2f} km'))
+                                               Distance=f'{distance*1000:.0f} m' if distance < 1 else f'{distance:.2f} km'))
     def example(name, phase, codes, state):
         (root/(name+'.fixture')).write_text(
             phase+'\n'+'|'.join(codes)+'\n'+json.dumps(state), encoding='utf8')

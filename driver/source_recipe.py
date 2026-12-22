@@ -16,6 +16,7 @@ from recipe import BUILD, FORMAT, PHOTOS, STAGES, check_header, digest, require
 # Pin the entire ZIP, including comments, metadata and any bytes outside its entries.
 # The exporter runs without a configured game or engine. See export_source.py.
 SOURCES = {
+    'e7cc4ac8370ab055be60bcb60d0bfd04d526ba6574eeaf39cea93436dd8d040f': ('gold-hill', 'fencing-cones'),
     'e97f9e66c23abcfa6a41ea6a0ca2f400e0f49d77639ad03b6cbb4a84a1c32521': ('el-habal', 'hafren'),
     '86db6b2f5edb234e120561e9695409824daf61a06eb9fb93d34df9f3416efdbd': ('panuco-forward', 'north-wales'),
     '8d6c5f3a3e0ecc532b3a0f0d6979c94cd3483f74524034ed6eaaef685003b698': ('castle-creek', None),
@@ -66,13 +67,13 @@ def cook(path, folder, progress):
     writers = new_stage_cook.writers()
     require(writers['world'] == 5 and writers['dressing'] == 10)
     from crowd_banks import supplement
-    crowd_plan = None if slug == 'free-draw-hairpin' else supplement
+    crowd_plan = None if slug in ('free-draw-hairpin', 'gold-hill') else supplement
     return new_stage_cook.build(doc, folder, progress, driver_trial=True, crowd_plan=crowd_plan)
 
 
 # Stage editions advance independently. An unrelated installer must keep
 # its existing repair path and paint priority.
-EDITIONS = {'el-habal': 7, 'panuco-forward': 7, 'castle-creek': 8, 'free-draw-hairpin': 1}
+EDITIONS = {'el-habal': 7, 'panuco-forward': 7, 'castle-creek': 8, 'free-draw-hairpin': 1, 'gold-hill': 1}
 
 
 def release_name(name, role, edition):

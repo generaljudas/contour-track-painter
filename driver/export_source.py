@@ -13,6 +13,9 @@ from recipe import PHOTOS, STAGES, digest, require
 
 # (survey, saved painting including any original photo, number of placements)
 INPUTS = {
+    'gold-hill': (
+        '23a9d3e5e4a0e7d4ca4ffef862cb29d2642e6a6e3468c1f657b18b07c20c74cc',
+        '586a0bc58d18bdfb17ba5f0cabc0deee82e2bdf9fc4df015dc03e0fc73949842', 12),
     'el-habal': (
         'b4492dd4fa8569a0ee4b0babec323ffc7c21e0faa0c27476954c3b3e2ec4d339',
         '4d3f4c225f6cb03755acc12541028e54cedd413e3dca9b3057dd4abffe76e5d2', 729483),
@@ -31,6 +34,12 @@ INPUTS = {
 def painting(doc, key, count):
     fields = {'format', 'stage', 'revision', 'added', 'removed', 'far_away',
               'stage_dressing', 'road_texture_width_m'}
+    if key == STAGES['gold-hill'][0]:
+        # The installed tables-only copy predates the public background schema.
+        fields.remove('stage_dressing')
+        require(doc['far_away'] == dict(preset='elatia_360', variation=0, lighting='soft'))
+        require(all(p['asset'] == '/Game/Props/Dressing/OutdoorTableA/SM_OutdoorTableA' for p in doc['added']))
+        doc = dict(doc, far_away=dict(preset='elatia_360', variation=0))
     require(fields <= doc.keys() <= fields | {'pace_note_edits', 'loading_photo'})
     require(doc['stage'] == key and doc['format'] == 'elatia-painter/1' and
             doc['removed'] == [] and len(doc['added']) == count)
@@ -44,7 +53,7 @@ def painting(doc, key, count):
 
 def loading_frame(slug, draft, photo):
     from loading_photo import import_photo, validate
-    if slug in ('castle-creek', 'free-draw-hairpin'):
+    if slug in ('castle-creek', 'free-draw-hairpin', 'gold-hill'):
         require(photo is not None, 'Provide the approved loading PNG with --photo.')
         frame = import_photo(photo)
     else:
@@ -83,6 +92,6 @@ if __name__ == '__main__':
     parser.add_argument('road', type=Path)
     parser.add_argument('painting', type=Path)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--photo', type=Path, help='Approved Castle Creek or Free Draw loading PNG.')
+    parser.add_argument('--photo', type=Path, help='Approved loading PNG for stages without an embedded image.')
     args = parser.parse_args()
     export(args.stage, args.road, args.painting, args.output, args.photo)
