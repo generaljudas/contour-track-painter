@@ -1,4 +1,4 @@
-"""Replay the authored Hairpin edits on a fresh stock reconstruction only."""
+"""Replay reviewed camber edits on a fresh stock reconstruction only."""
 import camber
 from host import FORWARD
 from recipe import STAGES, require
@@ -22,13 +22,18 @@ class Fresh:
 
 
 def apply(result, edits, source, folder, progress):
-    require(result['stage'] == STAGES['free-draw-hairpin'][0] and len(edits) == 11)
+    panuco = result['stage'] == STAGES['panuco-forward'][0]
+    require((panuco and len(edits) == 36) or
+            (result['stage'] == STAGES['free-draw-hairpin'][0] and len(edits) == 11))
     parent = Fresh(result, source)
     paint = parent.stems['paint']
     world = parent.stems['world'][:-12] + camber.fingerprint(edits)[:8] + '_9_P'
     folder.mkdir()
     roles = {world: 'world', paint: 'paint'}
-    updated = camber.fit_archives(parent, edits, roles, folder, progress)
+    # Preserve the pinned Hairpin edition 2 reconstruction.
+    updated = camber.fit_archives(parent, edits, roles, folder, progress, fit_verges=panuco)
+    if panuco:
+        require(updated['camber']['filled_notches'] >= 2)
     result.update(updated)
     result['chunks'] = {p: h for chunks in updated['container_chunks'].values()
                         for p, h in chunks.items()}

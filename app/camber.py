@@ -116,7 +116,7 @@ class Installed:
         if not self.baked or len(self.gates) != 4:
             raise ValueError('Missing collision or timing data.')
         self.installed = audit.get('camber', {}).get('edits', [])
-        self.repair = bool(self.installed and 'scenery' not in audit['camber'])
+        self.repair = bool(self.installed and not audit['camber'].get('verge_fit'))
         self.file = DATA/'camber'/stage/(self.token+'.json')
 
     def archive(self, role):
@@ -262,12 +262,20 @@ def build(record, directory, progress):
                 **result)
 
 
-def fit_archives(parent, edits, roles, directory, progress):
+def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True):
     """Apply a checked profile to road geometry, physics and attached scenery."""
     rows, stations = parent.road()
     import camber_scenery
     angles, widths = geometry.profile(stations, edits, parent.gates, widths=True)
-    change = geometry.Surface(rows, geometry.displacements(rows, angles, widths)) if angles.any() else None
+    change = None
+    if angles.any():
+        dz = geometry.displacements(rows, angles, widths, fit_verges=fit_verges)
+        change = geometry.Surface(rows, dz)
+        if change.notches:
+            _, world = parent.original('world', parent.forward, parent.archive('world'))
+            _, paint = parent.original('paint', parent.forward, parent.archive('paint'))
+            change.inspect_fill(world, paint, len(rows))
+            del world, paint
     prior = parent.audit
     original, counts, chunks, hashes = {}, {}, {}, {}
     error = 0.
@@ -283,8 +291,10 @@ def fit_archives(parent, edits, roles, directory, progress):
             original[label] = sha(raw)
             (directory/('original-'+label+'.bin')).write_bytes(raw)
             if change:
-                patch = geometry.collision if label == 'collision' else geometry.visual
-                raw, counts[label] = patch(raw, change)
+                if label == 'collision':
+                    raw, counts[label] = geometry.collision(raw, change)
+                else:
+                    raw, counts[label] = geometry.visual(raw, change, paint=role == 'paint')
             if label == 'world':
                 after, _ = geometry.corridor(raw)
                 error = geometry.verify_relief(rows, after, angles)
@@ -300,4 +310,5 @@ def fit_archives(parent, edits, roles, directory, progress):
             hashes[stem+ext] = digest(directory/(stem+ext))
     return dict(files=list(hashes), file_hashes=hashes, container_roles=roles, container_chunks=chunks,
                 camber=dict(edits=edits, original=original, scenery=report, vertices=counts,
+                            verge_fit=fit_verges, filled_notches=change.bridged if change else 0,
                             max_relief_error_m=error))

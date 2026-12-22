@@ -19,6 +19,10 @@ for(let j=3;j<=9;j++){
  assert.ok(Math.abs(tilted[j][2]-row[j][2]+row[j][1]*Math.tan(4*Math.PI/180))<1e-10);
 }
 assert.deepEqual(tilt(row,0),row);
+const pinch=Array.from({length:19},(_,j)=>[0,j<6?-3.07+j*.01:j-9,0]);
+const banked=tilt(pinch,-9,12);
+assert.ok(Math.abs(banked[0][2]-banked[6][2])<.03);
+assert.equal(banked[18][2],0);
 const wide=tilt(row,16,12);
 assert.ok(Math.abs(wide[10][2]-row[10][2]+3.5*Math.tan(16*Math.PI/180))<1e-10);
 assert.deepEqual(wide.at(-1),row.at(-1));

@@ -487,7 +487,7 @@ export function camberEditor(rpc,current){
   tell(error||(painting?'The yellow line shows the blended width while painting. Undo reverses the whole stroke.':
    draft[selection]?.widths?'Drag Width smoothing to preview this segment. Undo reverses one drag. Save to keep it.':
    recording?'Drag sideways or lift an edge. Added camber is limited to 16° in either direction.':
-   road.repair?'Build & Install to fit scenery to your existing camber.':
+   road.repair?'Build & Install to refit the verges and scenery to your camber.':
    'Bank width includes both sides. The blend narrows where the terrain pinches. Save before leaving.'),!!error);
  }
  function travel(s){

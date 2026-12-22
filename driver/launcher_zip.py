@@ -37,6 +37,7 @@ MENUS = {
 # Identical stage IDs, timing, loading image and stock-based menu rows.
 MENUS['el-habal', 8] = MENUS['el-habal', 7]
 MENUS['panuco-forward', 8] = MENUS['panuco-forward', 7]
+MENUS['panuco-forward', 9] = MENUS['panuco-forward', 8]
 MENUS['free-draw-hairpin', 2] = MENUS['free-draw-hairpin', 1]
 
 

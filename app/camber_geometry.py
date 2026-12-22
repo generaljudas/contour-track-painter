@@ -3,6 +3,8 @@ import math
 import struct
 
 import numpy as np
+
+import camber_verge
 from scipy.spatial import cKDTree
 
 
@@ -123,7 +125,7 @@ def corridor(raw):
     return rows, stations
 
 
-def displacements(rows, angles, widths=None):
+def displacements(rows, angles, widths=None, *, fit_verges=True):
     """Tilt the measured surface, then ease the offset back to the outer seam."""
     mid = rows.shape[1] // 2
     delta = rows[:, :, :2] - rows[:, mid:mid+1, :2]
@@ -154,7 +156,10 @@ def displacements(rows, angles, widths=None):
         mix = np.minimum(widths[:, None]/6, 1)
         arm[:, columns] = side * ((1-mix)*legacy + mix*wide)
         arm[:, columns[-1]] = 0
-    return -arm * np.tan(np.radians(angles[:, None]))
+    dz = -arm * np.tan(np.radians(angles[:, None]))
+    if fit_verges:
+        camber_verge.fit(rows, dz)
+    return dz
 
 
 def verify_relief(before, after, angles):
@@ -183,6 +188,28 @@ class Surface:
         self.points = rows[mask]
         self.heights = self.points[:, 2] + dz[mask]
         self.tree = cKDTree(self.points)
+        self.splits, self.notches = camber_verge.rim(rows, dz)
+        self.caps = []
+        self.bridged = 0
+
+    def inspect_fill(self, world, paint, stations):
+        from cook import arrays
+        # Extra surveyed ground can already provide contact beyond the strip.
+        if len(arrays(sections(world)[2])[0]) == 12*stations:
+            for part in sections(paint)[4:]:
+                xyz, faces, _ = arrays(part)
+                self.caps.extend(camber_verge.caps(xyz/100, faces, self.notches))
+
+    def for_paint(self):
+        from copy import copy
+        if not self.splits:
+            return self
+        result = copy(self)
+        extra = np.asarray(self.splits)
+        result.points = np.vstack((self.points, extra[:, :3]))
+        result.heights = np.r_[self.heights, extra[:, 2]+extra[:, 3]]
+        result.tree = cKDTree(result.points)
+        return result
 
     def find(self, xyz, tolerance):
         # Query only points in the affected area, including duplicates at cell joins.
@@ -221,12 +248,17 @@ def check_physics(raw, change):
         raise ValueError('A camber edit leaves the playable physics volume. Reduce its angle.')
 
 
-def visual(raw, change):
+def visual(raw, change, *, paint=False):
     from cook import arrays, component
     from elatia_road_shoulder import attrs
     from stagegen.extract.zen import Package
     pk = Package(raw)
     index, head, parts, border, box, _, _ = component(pk, True)
+    required = len(change.points)
+    if paint:
+        change = change.for_paint()
+    # Survey rim XY coordinates are welded on a 10 micrometre grid.
+    tolerance = 1e-5 if paint and change.splits else 1e-6
     updated = expanded_bounds(box, change.heights*100)
     out = bytearray(raw)
     offset = pk.exports[index].data_offset + len(head) + 4
@@ -234,7 +266,7 @@ def visual(raw, change):
     count = 0
     for part in parts:
         xyz, faces, _ = arrays(part)
-        ids, ix = change.find(xyz/100, 1e-6)
+        ids, ix = change.find(xyz/100, tolerance)
         if len(ids):
             buf = bytearray(part)
             rec = attrs(buf)
@@ -270,7 +302,9 @@ def visual(raw, change):
             if np.any(abs(v[ids]-updated[:3]) > updated[3:6]+1e-5):
                 raise ValueError('Edited vertices exceed the updated mesh bounds.')
         offset += len(part)
-    change.check(covered)
+    change.check(covered[:required])
+    if paint and change.caps and not covered.all():
+        raise ValueError('The subdivided dune edge is incomplete.')
     if not np.array_equal(updated, box):
         struct.pack_into('<7d', out, offset+len(border), *updated)
     result = bytes(out)
@@ -280,7 +314,7 @@ def visual(raw, change):
     for old, new in zip(parts, patched, strict=True):
         source = arrays(old)[0]
         actual = arrays(new)[0]
-        ids, ix = change.find(source/100, 1e-6)
+        ids, ix = change.find(source/100, tolerance)
         expected = source.copy()
         expected[ids, 2] = change.heights[ix]*100
         if np.any(abs(actual-actual_box[:3]) > actual_box[3:6]+1e-5):
@@ -308,13 +342,21 @@ def collision(raw, change):
         if len(ids):
             if not np.array_equal(v[ids], change.points[ix][:, [0, 2, 1]].astype('<f4')):
                 raise ValueError('Ambiguous collision sample near this turn.')
+            added = camber_verge.bridge(mesh, change.caps)
+            if added:
+                mesh.indices = np.concatenate((mesh.indices, np.asarray(added, dtype='<u4').ravel()))
+                change.bridged += len(added)
             v[ids, 1] = change.heights[ix].astype('<f4')
             covered[ix] = True
             count += len(ids)
     change.check(covered)
     payload = W.baked_payload_full(bf, bf.meshes)
     at = pk.exports[0].data_offset
-    result = raw[:at] + payload + raw[at+len(original):]
+    if change.bridged:
+        from stagegen.build.zen_write import rewrite_package
+        result = rewrite_package(pk, {0: payload})
+    else:
+        result = raw[:at] + payload + raw[at+len(original):]
     after = Package(result)
     W.check_baked(after)
     for a, b in zip(bf.meshes, W.read_baked_full(after).meshes, strict=True):

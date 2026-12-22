@@ -2,7 +2,7 @@
 
 ## Imperial Dunes on Steam 26756580
 
-The regular and ACRLauncher installers for each route use the same pinned source and reconstruction code. Editions 8 for El Habal and Pánuco Forward and Edition 2 for Hairpin retain the original stage identities, loading images and timing. Both long stages reuse the authored replay paths and spectator layouts after removing only steep foliage. The editor’s official painting check stays in effect. The driver separately accepts the exact cleaned scene hashes with stock-only reconstruction and the crowd supplement.
+The regular and ACRLauncher installers for each route use the same pinned source and reconstruction code. Edition 8 for El Habal, Edition 9 for Pánuco Forward and Edition 2 for Hairpin retain the original stage identities, loading images and timing. Both long stages reuse the authored replay paths and spectator layouts after removing only steep foliage. The editor’s official painting check stays in effect. The driver separately accepts the exact cleaned scene hashes with stock-only reconstruction and the crowd supplement.
 
 | Route | Original plants and props | Steep anchors removed | Saved placements | Extra plants on sand |
 | --- | ---: | ---: | ---: | ---: |
@@ -10,7 +10,9 @@ The regular and ACRLauncher installers for each route use the same pinned source
 | Pánuco Forward | 1,338,083 | 22,127 | 1,315,956 | 147,249 |
 | Hairpin | 92,406 | 0 | 92,406 | 10,488 |
 
-The 54 m outer strip uses separate placements and checks the final triangle slopes. The Hairpin strip omits 2,436 steep positions from the previous experiment. The driver applies 11 authored bank edits to fresh road, collision and scenery files in its temporary workspace.
+The 54 m outer strip uses separate placements and checks the final triangle slopes. The Hairpin strip omits 2,436 steep positions from the previous experiment. The driver applies 36 authored bank edits for Pánuco and 11 for Hairpin to fresh road, collision and scenery files in its temporary workspace.
+
+Pánuco Edition 9 fits the inside verge through the last hairpin at 13.162 and 13.165 km from the green light. The recipe checks for new tyre contact at the cutouts, then verifies all six output file hashes. Compare the actual inside line and the spectator side under dry and snow conditions during the driving check.
 
 The [USGS elevation tile](../docs/continuous-ground.md#imperial-dunes) supplies pixels [4771, 8191) × [2946, 6366) as little-endian float32 values in row order. The matching editor crop and driver data use the same filtering and fitting functions. The driver verifies the crop and never downloads terrain. The ZIP order is road.json, painting.json, loading.png, imperial.f32, edge.json and camber.json. The source, elevation, approved loading image, stage files and launcher menu all have separate verification checks. No cooked routes or game files are release artifacts.
 
