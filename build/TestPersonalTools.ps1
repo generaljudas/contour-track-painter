@@ -37,7 +37,7 @@ class PersonalTools {
     for(int i=0;i<200;i++){
      await Task.Delay(100);
      string result=await core.ExecuteScriptAsync("window.testResult");
-     if(result=="\"passed\""){Console.WriteLine("Conversation, paired buttons, native controls, stale preview, discard, apply, undo, redo, keep, reopen, cleanup, chart, reload, shortcut and saved spacing passed.");return;}
+     if(result=="\"passed\""){Console.WriteLine("Project menu, header alignment, conversation, paired buttons, native controls, stale preview, discard, apply, undo, redo, keep, reopen, cleanup, chart, reload, shortcut and saved spacing passed.");return;}
      if(result!="null")throw new Exception(result);
     }
     throw new Exception("Personal tool test timed out");
@@ -112,6 +112,41 @@ addEventListener('DOMContentLoaded',async()=>{
    check(count()===0,'A tool ran an edit without review');
    window.testResult='passed';return;
   }
+  const project=el('projectMenu'),menu=el('menu');
+  const rect=id=>el(id).getBoundingClientRect();
+  const header=project.closest('header');
+  const topRow=['projectMenu','openCamber','editRoad','build'];
+  for(const id of topRow){
+   const r=rect(id);
+   check(header.contains(el(id))&&r.top===rect('build').top&&r.height===rect('build').height,'Header alignment: '+id);
+   check(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el(id),'Header target: '+id);
+  }
+  check(rect('saveStatus').right<=rect('projectMenu').left&&rect('saveStatus').width>0,'Draft status placement');
+  check(menu.hidden&&!el('save')&&!el('saveAsMenu'),'Duplicate project actions');
+  project.click();
+  check(!menu.hidden&&project.getAttribute('aria-expanded')==='true','Project did not expand');
+  for(const id of ['newTrack','drafts','saveDraft','saveAs','collaborate','open','download','exportScene']){
+   const r=rect(id);
+   check(menu.contains(el(id))&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el(id),'Project target: '+id);
+  }
+  const key=(target,key)=>target.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+  key(project,'ArrowDown');
+  check(document.activeElement===el('newTrack'),'Project focus');
+  key(el('newTrack'),'Escape');
+  check(menu.hidden&&document.activeElement===project,'Project dismissal');
+  for(const [id,dialog] of [['saveDraft','saveAsDialog'],['saveAs','saveAsDialog'],['collaborate','collabDialog']]){
+   project.click();el(id).click();
+   check(menu.hidden&&el(dialog).open,'Project action: '+id);
+   el(dialog).close();
+  }
+  for(const shiftKey of [false,true]){
+   project.click();
+   project.dispatchEvent(new KeyboardEvent('keydown',{key:'s',ctrlKey:true,shiftKey,bubbles:true}));
+   check(el('saveAsDialog').open&&menu.hidden,'Unnamed draft save shortcut');
+   el('saveAsDialog').close();
+  }
+  project.click();document.body.click();
+  check(menu.hidden&&project.getAttribute('aria-expanded')==='false','Outside click');
   el('contourWizard').click();
   const ask=async text=>{
    const n=el('helperChat').children.length;
@@ -150,6 +185,9 @@ addEventListener('DOMContentLoaded',async()=>{
   await checkPair('top-right');
   await ask('Add my shortcuts');
   check(!el('workflowDock').hidden,'Missing shortcuts');
+  el('workflowDock').querySelector('[data-action="saveDraft"]').click();
+  check(menu.hidden&&el('saveAsDialog').open,'Workflow Save with Project closed');
+  el('saveAsDialog').close();
   await checkPair('top-right');
   for(const corner of ['top-left','bottom-left','top-right']){
    await ask('Put them at the '+corner.replace('-',' ')+' instead');

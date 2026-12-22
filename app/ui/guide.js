@@ -2,11 +2,11 @@ const $=id=>document.getElementById(id);
 const KEY='contour.firstTrackGuide.v1';
 const steps=[
  {title:'Try the practice road',text:'This optional guide walks you through painting a short section of Gold Hill Road, saving a draft and installing it for a drive. Choose Next to begin.'},
- {title:'Start a new track',text:"Choose New Track. We'll use a prepared road so you can start without finding or importing LiDAR.",target:'newTrack'},
+ {title:'Start a new track',text:"Choose New Track on the welcome screen or Project → New Track in the editor. We'll use a prepared road so you can start without finding or importing LiDAR.",target:'newTrack'},
  {title:'Try Gold Hill',text:'In New Track, choose Testing Area to open the Practice Area. This short surveyed section is a useful first test and is quicker to build than a full route.',target:'createSample'},
  {title:'Choose your scenery',text:'Pick an asset in the library on the left. The selected asset appears in Brush settings on the right. You can search or change the collection to explore.',target:'assetList'},
  {title:'Paint beside the road',text:'Press 1 to paint beside the road. Hold Ctrl and scroll for radius, or Alt and scroll for density. Press 2 to sample scenery and 3 to erase. Scroll to zoom or hold Space and drag to pan.',target:'viewport'},
- {title:'Save your painting',text:'Choose Save at the top, give your draft a name, and confirm Save As. Saving is manual; use Save again after further changes.',target:'saveDraft'},
+ {title:'Save your painting',text:'Choose Project → Save, give your draft a name, and confirm Save As. Press Ctrl+S to save further changes.',target:'saveDraft'},
  {title:'Build your track',text:'Open Build & Install. Choose Build current draft (or Save & build current draft if you changed it). Contour builds from a saved snapshot; you can keep painting while it runs.',target:'build'},
  {title:'Start the build',text:'Choose Build current draft (or Save & build current draft). The build may take a little while. Its status appears here and in the footer if you close this window. When it is ready, check the built draft before installing.',target:'runBuild'},
  {title:'Review and install',text:'Close ACR, review the built draft and Installation details, then choose Install this draft. The button approves the displayed file plan. Wait for the installed status before driving.',target:'installBuild'},
@@ -52,7 +52,8 @@ export class FirstTrackGuide{
   if(this.el.parentElement!==parent)parent.appendChild(this.el);
   this.clearTarget();
   const id=steps[this.step].target;
-  const target=$(home&&id==='newTrack'?'startNew':id);
+  const action=$(home&&id==='newTrack'?'startNew':id);
+  const target=action?.closest('#menu[hidden]')?$('projectMenu'):action;
   if(target&&(!dialogs.length||parent.contains(target)))target.classList.add('guide-target');
  }
  render(){

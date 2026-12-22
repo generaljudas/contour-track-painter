@@ -2,8 +2,30 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contour Track Painter</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/survey.css"><link rel="stylesheet" href="/helper.css"><link rel="stylesheet" href="/camber.css"></head>
 <body class="at-start">
 <header><div class="header-brand"><div class="brand"><svg class="mark" viewBox="0 0 42 38" width="36" height="33" fill="none" aria-hidden="true"><path d="M3 31 16 8c3-5 8-5 11 0l12 23M10 31l10-17q1.5-3 3 0l10 17m-16 0 4.5-8 4.5 8" stroke="#ffc340" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/></svg>Contour<span class="brand-sub">Track Painter</span></div><button id="appUpdate" hidden>Update available</button></div>
-<div class="head-actions"><button id="startImport">Import painting…</button><button id="newTrack">New Track</button><button id="collaborate">Share &amp; Combine</button><span id="saveStatus" aria-live="polite">No track open</span><button id="drafts">Drafts</button><button id="saveDraft" title="Update current draft (Ctrl+S)">Save</button><button id="saveAs" title="Create another named draft (Ctrl+Shift+S)">Save As…</button><button id="build" class="orange">Build &amp; Install</button><button id="projectMenu" aria-expanded="false">Project</button></div>
-<div id="menu" hidden><button id="save">Save</button><button id="saveAsMenu">Save As…</button><button id="download">Export painting file</button><button id="open">Import painting file</button><button id="exportScene">Export builder scene</button></div><input type="file" id="file" accept=".json" hidden></header>
+<div class="head-actions">
+ <span id="saveStatus" aria-live="polite">No track open</span>
+ <div class="project-actions">
+  <button id="projectMenu" aria-expanded="false" aria-controls="menu">Project</button>
+  <div id="menu" role="group" aria-labelledby="projectMenu" hidden>
+   <button id="newTrack">New Track</button>
+   <button id="drafts">Drafts</button>
+   <div class="draft-actions">
+    <button id="saveDraft" aria-keyshortcuts="Control+s" title="Update current draft (Ctrl+S)">Save</button>
+    <button id="saveAs" aria-keyshortcuts="Control+Shift+s" title="Create another named draft (Ctrl+Shift+S)">Save As…</button>
+   </div>
+   <div class="file-actions">
+    <button id="collaborate">Share &amp; Combine</button>
+    <button id="open">Import painting file</button>
+    <button id="download">Export painting file</button>
+    <button id="exportScene">Export builder scene</button>
+   </div>
+  </div>
+ </div>
+ <button type="button" id="openCamber" title="Adjust camber, bank width and smoothing on the installed road" hidden>Camber in 3D</button>
+ <button type="button" id="editRoad" title="Edit the original Free Draw sketch to create a new stage" hidden>Edit sketch</button>
+ <button id="build" class="orange">Build &amp; Install</button>
+</div>
+<input type="file" id="file" accept=".json" hidden></header>
 <section id="startScreen" aria-labelledby="startTitle">
  <div class="start-content">
   <div class="start-banner">
@@ -127,10 +149,7 @@
 <ul id="paintLayersList" aria-label="Painted assets"></ul>
 <div class="paint-layers-actions"><button type="button" id="removePaintLayer" disabled>Remove all placements</button><p>Select an asset to highlight it in Plan view and edit its placements.</p></div>
 </div></aside>
-<section id="mapPanel"><div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">No draft open</strong><span id="currentDraftState" role="status"></span><div class="route-choice">Road <span id="currentRoute">No track open</span><select id="stage" hidden aria-label="Road"></select></div></div><div class="stage-tools">
- <button type="button" id="openCamber" title="Adjust camber, bank width and smoothing on the installed road" hidden>Camber in 3D</button>
- <button type="button" id="editRoad" title="Edit the original Free Draw sketch to create a new stage" hidden>Edit sketch</button>
-</div><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on">Plan</button><button id="driverMode">Driver view</button></div></div>
+<section id="mapPanel"><div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">No draft open</strong><span id="currentDraftState" role="status"></span><div class="route-choice">Road <span id="currentRoute">No track open</span><select id="stage" hidden aria-label="Road"></select></div></div><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on">Plan</button><button id="driverMode">Driver view</button></div></div>
 <div class="viewport" id="viewport">
 <canvas id="perspective" aria-hidden="true" hidden></canvas>
 <canvas id="map" tabindex="0" aria-label="Track painting canvas"></canvas><div class="floating tools">
