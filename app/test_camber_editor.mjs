@@ -125,15 +125,17 @@ for(const bank of [{at:100,length:100,degrees:4,width:10},
  assert.equal(edit.widths.length,51);
  assert.equal(widthAt(54,edit),bank.width??0);
  assert.equal(widthAt(146,edit),bank.width??0);
- for(const [s,w] of [[70,8],[85,12],[100,16],[130,9]]){
-  assert.ok(Math.abs(profileAt(s,[edit]).width-w)<.001);
+ // The long linear approach remains linear. A momentary peak is rounded.
+ for(const [s,w] of [[70,8],[85,12],[100,14.5],[130,9]]){
+  assert.ok(Math.abs(profileAt(s,[edit]).width-w)<.01);
   assert.equal(profileAt(s,[bank]).angle,profileAt(s,[edit]).angle);
  }
+ const beforeReverse=structuredClone(edit);
  const reverse=widthStroke([edit],110);
  reverse.add(110,7);reverse.add(90,13);
  const [again]=reverse.finish();
  assert.equal(widthAt(100,again),10);
- assert.equal(widthAt(100,edit),16);
+ assert.deepEqual(edit,beforeReverse);
  assert.equal(widthAt(70,again),8);
  assert.equal(widthAt(130,again),9);
  assert.equal(resizeWidths(again,200)[50],10);
@@ -211,7 +213,7 @@ assert.equal(saved.length,3);
 assert.ok(saved[0].widths.includes(7)&&saved[0].widths.includes(16));
 assert.equal(saved[0].degrees,turns[0].degrees);
 click('Close');await get('openCamber').click();
-go(100);
+go(90);
 assert.equal(cb('WidthOut').textContent,'7 m');
 go(90);input('Width',11);
 click('Apply');
@@ -219,10 +221,48 @@ await click('Save');
 assert.ok(saved[0].widths.includes(16));
 console.log('Variable width within one turn survives save, reopen and a local adjustment.');
 
-// A fast sideways move has a smooth transition even on a straight road.
-const jump=widthStroke([{at:100,length:100,degrees:4}],60);
-jump.add(60,8);jump.add(98,8);jump.add(100,16);jump.add(140,16);
-assert.deepEqual(jump.finish()[0].widths.slice(22,28),[8,8.5,10.5,13.5,15.5,16]);
+// Both fine and large changes ease over 32 m. Smaller steps used to
+// bypass the filter entirely. No dependence on repeated pointer events.
+const base={at:100,length:140,degrees:4,width:8};
+for(const target of [8.5,16]){
+ const points=[[60,8],[98,8],[100,target],[140,target]];
+ function paint(points,repeats){
+  const stroke=widthStroke([base],points[0][0]);
+  for(const p of points)for(let i=0;i<repeats;i++)stroke.add(...p);
+  return stroke.finish()[0];
+ }
+ const edit=paint(points,1);
+ assert.deepEqual(edit,paint(points,5));
+ assert.deepEqual(edit,paint(points.slice().reverse(),1));
+ assert.equal(widthAt(82,edit),8);
+ assert.equal(widthAt(116,edit),target);
+ assert.equal(widthAt(124,edit),target);
+ assert.equal(widthAt(148,edit),(8+target)/2);
+ assert.equal(widthAt(156,edit),8);
+ for(let s=84;s<=116;s+=2){
+  const step=widthAt(s,edit)-widthAt(s-2,edit);
+  assert.ok(step>0&&step<=(target-8)*.1+.001);
+ }
+}
+for(const step of [-2,0,2,6]){
+ const flick=widthStroke([base],100);
+ flick.add(100,8);flick.add(100+step,16);
+ const [edit]=flick.finish();
+ assert.equal(widthAt(100+step,edit),16);
+ assert.ok(edit.widths.every((w,j,a)=>w>=8&&w<=16&&(!j||Math.abs(a[j-1]-w)<1.5)));
+}
+
+// An uneven or denser saved grid must not produce overshoot at the ends.
+for(const spacing of [1.99,1.78,1.5,1,.5]){
+ const bank={at:120,length:100*spacing,degrees:4,widths:Array(101).fill(8)};
+ const paint=widthStroke([bank],120);
+ for(let j=0;j<36;j++){
+  paint.add(120+j*spacing,j%3?18:6);
+  assert.ok(paint.preview[0].widths.every(w=>w>=6&&w<=18));
+ }
+ assert.equal(widthAt(100,paint.finish()[0]),8);
+}
+console.log('Gradual width changes, short strokes and nonuniform stage spacing passed.');
 
 const down=id=>{
  const target=cb(id);

@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.19
+
+- **Bank width** and **Paint width** now ease even small adjustments over up to 32 m as you cruise. The ends taper into the surrounding bank over up to 16 m on each side. Existing edits keep their shape until you repaint them.
+
 ## 0.3.18
 
 - In **Camber in 3D**, both sliders follow the road as you glide. Grab **Added camber** or **Bank width** to adjust the stretch you travel. Release to keep moving. Passing over existing edits leaves them untouched.
