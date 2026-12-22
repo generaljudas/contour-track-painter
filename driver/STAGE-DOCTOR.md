@@ -4,6 +4,10 @@ Stage Doctor runs inside Stage Setup and its Windows maintenance copy starting w
 
 ## First reply
 
+Setup 1.0.18 shows **Already installed** when this stage has a recognized installation. The edition at the top identifies the download. The heading identifies the current copy. An editor copy can have different scenery from a published edition. **Keep copy** exits, **Review replacement** prepares a plan, and **Replace editor copy** applies it. The local painting priority advances independently of the public edition. Repair reuses that local priority and still verifies the edition’s hashes.
+
+An existing editor workspace can contain additional registered stages and a separate ACR Launcher merge. Check the workspace and receipt together. Setup reads the merge as an external input, keeps the editor destination, and requires all five tables with a recognized priority. Other verified editor stages may lack loading photos. Their existing links must survive review. Leave conflicting, incomplete or unrecognized packages in place.
+
 Gold Hill 1.0.15.1 can show both `REBUILD-REVIEW` and `TEMP-CLEANUP-REVIEW` at `new_stage_cook.py line 362` when Windows enforces its classic path limit. The cook verified the new ground files before renaming their containing directory. The longer name prevented reopening and cleanup in an isolated reproduction. Review made no game changes. Ask the driver to close the old download and retry with [1.0.16.1](https://github.com/generaljudas/contour-track-painter/releases/tag/gold-hill-v1.1). Keep existing files and system settings in place. For a repeat on the new version collect the report and last progress line.
 
 For `UNKNOWN-6C645F1D-REVIEW` in Setup 1.0.14.7, check for `win32=145 source_recipe.py line 125` during reconstruction. Windows still saw a nonempty temporary directory during cleanup. The report cannot identify what kept it nonempty or whether the build itself succeeded. Setup had not applied any game changes. Ask the driver to close Setup, keep ACR closed, wait a moment and retry once. Leave all files and Windows protections in place.

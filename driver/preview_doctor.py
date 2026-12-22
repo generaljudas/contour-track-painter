@@ -35,6 +35,22 @@ def preview(root, destination, slug):
         state='ready', actions=['install'], title=title, version=edition, location='Fixture / PRIVATE',
         size=sum(v['bytes'] for v in row['files'].values()), doctor=report.result()))
     report.step = 'opening checks'
+    for action in ('replace', 'repair', 'update', 'uninstall'):
+        installed = Report()
+        installed.installation = 'editor' if action == 'replace' else 'setup'
+        installed.edition = {'repair':int(edition), 'update':int(edition)-1 or 1,
+                             'uninstall':int(edition)+1}.get(action)
+        installed.menu_state = 'checked'
+        installed.facts = ['Opening checks completed']
+        example('installed-'+action, 'OPEN', ['Opening checks'], dict(
+            state='ready', actions=[action]+(['uninstall'] if action in ('repair','update') else []),
+            launcher=action == 'replace', title=title, version=edition, location='Fixture / PRIVATE',
+            size=sum(v['bytes'] for v in row['files'].values()), doctor=installed.result()))
+    blocked = Report()
+    blocked.installation = 'editor'
+    blocked.issue('MANAGED-NAME')
+    example('blocked-editor', 'OPEN', ['TABLES-PACKAGES-OPEN', 'MANAGED-NAME-OPEN'],
+            dict(state='error', doctor=blocked.result(Issue('TABLES-PACKAGES'))))
     launcher = Report()
     launcher.facts = report.facts + ['ACR Launcher layout — separate Contour stage group',
                                     'Merged tables — launcher package detected']
