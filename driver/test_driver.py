@@ -868,6 +868,40 @@ class DriverTests(unittest.TestCase):
         d.install.apply.assert_not_called()
         self.assertFalse(d.journal.exists())
 
+    def test_editor_replacement_advances_local_priority_then_repairs_same_names(self):
+        row = source_recipe.reference('el-habal')
+        row['files'] = {source_recipe.release_name(n, f['role'], row['version']):f
+                        for n,f in row['files'].items()}
+        before = json.dumps(row)
+        prior = {n.replace('_88_P.', '_89_P.') for n in row['files']}
+        names = worker.placement_names(row, prior, reuse=False)
+        self.assertEqual(sum('_90_P.' in n for n in names.values()), 3)
+        self.assertEqual(worker.placement_names(row, names.values(), reuse=True), names)
+        self.assertEqual(sum('_91_P.' in n for n in
+                             worker.placement_names(row, names.values(), reuse=False).values()), 3)
+        self.assertEqual(json.dumps(row), before)
+        with self.assertRaises(stage_doctor.Issue):
+            worker.placement_names(row, prior | set(names.values()), reuse=True)
+
+    def test_editor_neighbor_needs_matching_registration_and_receipt(self):
+        d, _ = self.doctor_fixture()
+        d.sm.KEY = management.KEY
+        d.home = d.sm.profile()/'Workspace'
+        d.install.RECEIPT = d.home/'engine-state/installed.json'
+        key = 'lidar-123456789abc'
+        names = ['pakchunk99-ContourPaintLidar123456789abc_82_P'+ext for ext in management.EXTENSIONS]
+        row = dict(stage=key, level='ContourLidar123456789abc', state='installed', build=d.game.build,
+                   owner=str(d.install.RECEIPT), workspace=str(d.home), destination=str(d.mods),
+                   physical_destination=str(d.mods), source=str(d.home/'builds'/'local'),
+                   files={n:dict(sha256='hash') for n in names})
+        d.sm.registry.return_value = dict(stages={key:row})
+        owned = dict.fromkeys(names, 'hash')
+        self.assertEqual(d.editor_neighbors(owned, True), (set(names), {row['level']}))
+        d.sm._verify_private_packages.assert_called_once_with(row, d.mods)
+        self.assertEqual(d.editor_neighbors(owned | {names[0]:'changed'}, False), (set(), set()))
+        row['workspace'] = 'other'
+        self.assertEqual(d.editor_neighbors(owned, False), (set(), set()))
+
     def test_version_order_and_immutable_release(self):
         for version, expected in [(1, 'update'), (2, 'repair'), (3, 'uninstall')]:
             self.driver.apps.existing = lambda stage: None
@@ -960,6 +994,27 @@ class LauncherTests(unittest.TestCase):
         self.assertNotIn(str(self.root), result['report'])
         self.assertFalse(self.dest.exists())
         self.assertEqual(before, snapshot())
+
+    def test_existing_editor_directory_requires_a_complete_recognized_launcher_merge(self):
+        import menu_audit
+        from stagegen.build.iostore_write import ChunkIn, write_container
+        self.game.contour_launcher = False
+        with self.assertRaises(stage_doctor.Issue) as error:
+            launcher_compat.scan(self.game, self.root, root_merge=True)
+        self.assertEqual(error.exception.code, 'TABLES-PACKAGES')
+        for ext in launcher_compat.PARTS:
+            self.merge.with_suffix(ext).unlink()
+        stem = self.merge.with_name('AcrLauncherTables_1000_P')
+        write_container(str(stem), 42, [ChunkIn(bytes([i])*12, b'fixture', p)
+                                        for i,p in enumerate(menu_audit.PATHS)], b'fixture')
+        sources = []
+        launcher_compat.scan(self.game, self.root, root_merge=True, sources=sources)
+        self.assertEqual([(p.kind, p.rank) for p in sources], [('launcher', 1000)])
+        self.assertEqual(management.stage_directory(self.game), self.root)
+        self.write(self.root/'Stages/Private_1001_P', self.table)
+        with self.assertRaises(stage_doctor.Issue) as error:
+            launcher_compat.scan(self.game, self.root, root_merge=True)
+        self.assertEqual(error.exception.code, 'LAUNCHER-PRIORITY')
 
     def test_launcher_destination_is_pinned_and_editor_is_unchanged(self):
         self.assertEqual(self.dest, self.root/'Stages/Contour Community Stages')
@@ -1303,6 +1358,17 @@ class MenuAuditTests(unittest.TestCase):
         self.assertEqual(audit.effective.locations['Wales'], ('TestStock',))
         self.assertEqual(audit.effective.locations[self.audit.COMMUNITY_LOCATION], (level,))
         self.assertIn('rally category: Contour Stages', str(audit.notes))
+
+    def test_editor_stage_without_photo_can_only_be_preserved(self):
+        other = self.levels[0]
+        old = self.write('Local_1_P', [other], 'texture', indexes=range(4), assets=True)
+        audit = self.audit.Audit(self.game, [], False)
+        self.expect('MENU-CONTENT', audit.inspect, [old])
+        audit = self.audit.Audit(self.game, [], False)
+        audit.inspect([old], editor_levels={other})
+        self.expect('MENU-LINK', audit.validate, [old], other, False)
+        self.expect('MENU-LOSS', audit.validate, [], self.levels[1], True)
+        audit.validate([old], self.levels[1], True)
 
     def test_bad_links_or_missing_texture_cannot_be_approved(self):
         audit = self.audit.Audit(self.game, [], False)

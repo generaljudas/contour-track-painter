@@ -93,7 +93,9 @@ Open the same download to **Verify and repair** or **Uninstall**. To upgrade, do
 
 ## When Setup says another installation owns the stage
 
-Keep ACR closed. If Setup finds a verified editor copy, choose **Review update** and read the changes. **Update editor copy** replaces the playable copy with the downloaded edition and preserves your drafts and projects. You do not need to reinstall the editor.
+Keep ACR closed. Setup identifies an existing installation even if another check prevents changes. For an editor installation, **Keep copy** closes Setup. **Review replacement** prepares the download and shows the exact changes. Only **Replace editor copy** replaces the playable version, including its local edits. Your drafts and projects stay intact. Use Setup to manage the replacement.
+
+For a Setup installation, **Already installed** shows the installed edition. Choose **Review update** for an available update or **Verify and repair** to check the same edition and restore missing private files. Older downloads cannot downgrade a newer edition. If ACR Launcher supplies the combined menu, close it before review and choose **Launch** in ACR Launcher after installation to refresh the menu.
 
 If Setup stops, click **Copy report** and paste it into your reply. Click **Stage Doctor** to see the report first. Nothing is sent automatically. Older downloads with **Copy support code** can still share that code.
 

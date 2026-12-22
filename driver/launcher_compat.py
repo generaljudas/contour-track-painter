@@ -229,12 +229,12 @@ def inspect_set(stem, parts, merged, counts, sources=None):
     return tables
 
 
-def scan(game, destination, report=None, *, owned=(), sources=None):
+def scan(game, destination, report=None, *, owned=(), sources=None, root_merge=False):
     """Return an in-memory snapshot only. Never emit user filenames or follow reparse points."""
     from stage_management import stage_directory
     root = game.paks/'~mods'
     check(stage_directory(game) == destination, 'REDIRECT')
-    launcher = destination != root
+    launcher = destination != root or root_merge
     snapshot = []
     issues = {}
     details = {}
@@ -336,6 +336,10 @@ def scan(game, destination, report=None, *, owned=(), sources=None):
     counts['tie'] = priorities.count(9)
     counts['higher'] = sum(p > 9 for p in priorities)
     counts['competing'] = sum(p >= counts['merge_priority'] for p in priorities)
+    if root_merge and (not merged or counts['alternate'] or counts['merge_tables'] != len(MENU)):
+        issues['TABLES-PACKAGES'] = None
+    if root_merge and counts['competing']:
+        issues['LAUNCHER-PRIORITY'] = None
     if launcher and (counts['tie'] or counts['higher'] or counts['alternate']):
         if not merged and not any(code.startswith('LAUNCHER-MERGE') for code in issues):
             issues['LAUNCHER-PRIORITY'] = None
@@ -347,7 +351,7 @@ def scan(game, destination, report=None, *, owned=(), sources=None):
             report.issue(code, details.get(code, ''))
     elif report is not None:
         report.facts += [
-            'ACR Launcher layout — separate Contour stage group',
+            'ACR Launcher layout — '+('existing editor folder' if root_merge else 'separate Contour stage group'),
             'Launcher folders — {folders} checked, {empty} without packages'.format(**counts),
             'External packages — {sets} indexed, {incomplete} incomplete, {legacy} PAK only, {unreadable} need review'.format(**counts),
             'Outside mods — {overlays} extra entries checked. Standalone PAKs verified — {pak}'.format(**counts),

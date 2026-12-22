@@ -191,6 +191,8 @@ class Report:
         self.menu_state = 'unverified'
         self.phase = 'OPEN'
         self.action = 'open'
+        self.installation = ''
+        self.edition = None
 
     def issue(self, code, evidence=''):
         if code not in HELP:
@@ -246,8 +248,11 @@ class Report:
         current = self.probe('Stage ownership', driver.current)
         if isinstance(current, dict) and current:
             version = current.get('version')
+            self.installation = 'setup'
+            self.edition = version if type(version) is int and 0 < version < 10000 else None
             self.facts.append('Installed edition — '+(str(version) if type(version) is int and 0 < version < 10000 else 'unknown'))
         elif driver.editor:
+            self.installation = 'editor'
             self.facts.append('Editor record — matches this stage')
         elif driver.stale:
             self.facts.append('Inactive listing — replacement requires review')
@@ -334,5 +339,6 @@ class Report:
             lines.append('Checks unavailable. Setup stopped before inspection.')
         if self.menu:
             lines += ['', 'Menu check — '+self.menu_state]+self.menu
-        return dict(menu_state=self.menu_state, report='\n'.join(lines), issues=len(issues), phase=self.phase, labels=labels,
+        return dict(menu_state=self.menu_state, installation=self.installation, installed_edition=self.edition,
+                    report='\n'.join(lines), issues=len(issues), phase=self.phase, labels=labels,
                     code=first, advice=HELP[next(iter(issues))] if issues else '')

@@ -135,6 +135,25 @@ def make_plan(game, mods, folder, row):
     return install.prepare(folder)
 
 
+def placement_names(row, owned, *, reuse):
+    """Keep the signed-off bytes. The local paint priority must advance independently of the edition."""
+    names = {name:name for name in row['files']}
+    prefix = 'pakchunk99-ContourPaintLidar'+row['stage'][6:]+'_'
+    prior = {Path(name).stem for name in owned if name.startswith(prefix)}
+    if not prior:
+        return names
+    check(len(prior) == 1, 'REPAIR-SET')
+    stem, = prior
+    check(re.fullmatch(re.escape(prefix)+r'[0-9]{1,10}_P', stem), 'REPAIR-SET')
+    current = int(stem.rsplit('_', 2)[1])
+    priority = current if reuse else max(81+row['version'], current+1)
+    check(80 <= current and priority <= 2147483647, 'REPAIR-SET')
+    for name, item in row['files'].items():
+        if item['role'] == 'paint':
+            names[name] = prefix+str(priority)+'_P'+Path(name).suffix
+    return names
+
+
 def installation_home(base, root, sm, configured):
     """Reuse a verified editor receipt in place. Never follow a registry path into arbitrary storage."""
     mods = root/'acr/Content/Paks/~mods'
@@ -199,6 +218,7 @@ class Driver:
                 and self.game.build == recipe.BUILD and install.RECEIPT.parent.parent == home,
                 'REDIRECT')
         self.base = base or home
+        self.uses_launcher = self.launcher
         self.journal = self.base/'pending.json'
         self.components = {name:sm.digest(sm.regular(kit/name))
                            for name in ('stage.recipe', 'kit.zip', 'Maintain.exe')}
@@ -363,6 +383,36 @@ class Driver:
         check(saved['stage'] == self.stage, 'RECORD')
         return saved
 
+    def editor_neighbors(self, owned, check_files):
+        """Recognize other editor builds only when their entire registration matches this receipt."""
+        files, levels = set(), set()
+        if not owned or self.home == self.base:
+            return files, levels
+        for key, row in self.sm.registry()['stages'].items():
+            if key == self.stage or not isinstance(row, dict) or row.get('state') != 'installed':
+                continue
+            if (not self.sm.KEY.fullmatch(key) or row.get('stage') != key
+                    or row.get('level') != 'ContourLidar'+key[6:] or row.get('build') != self.game.build
+                    or row.get('workspace') != str(self.home) or row.get('owner') != str(self.install.RECEIPT)
+                    or row.get('destination') != str(self.mods) or row.get('physical_destination') != str(self.mods)):
+                continue
+            if not isinstance(row.get('source'), str):
+                continue
+            source = Path(row['source'])
+            if (source.parent != self.home/'builds' or source.resolve() != source
+                    or exists(source/'driver.json') or not isinstance(row.get('files'), dict)):
+                continue
+            private = {n:h for n,h in owned.items() if self.sm.private_file(key, n)}
+            if (not private or set(private) != set(row['files'])
+                    or any(row['files'][n]['sha256'] != h for n,h in private.items())):
+                continue
+            self.sm.complete(private)
+            if check_files:
+                self.sm._verify_private_packages(row, self.mods)
+            files.update(private)
+            levels.add(row['level'])
+        return files, levels
+
     def check_mods(self, allow_missing=False, check_files=False, report=None):
         # Only the read-only pass collects and continues. Every transaction
         # still reruns this check without a report and stops at the first conflict.
@@ -382,19 +432,30 @@ class Driver:
         folders = packages = 0
         tables = 'absent'
         launcher = getattr(self, 'launcher', False)
-        if launcher:
+        # Keep an existing editor receipt pinned to ~mods. A launcher merge
+        # beside it is an input to inspect, never a destination or a replacement.
+        merge = self.mods/launcher_compat.TABLES
+        root_merge = bool(not launcher and owned and self.home != self.base
+                          and exists(merge) and merge.resolve() == merge and merge.is_dir()
+                          and any(launcher_compat.OUTPUT.fullmatch(p.stem) for p in merge.glob('*.utoc')))
+        self.uses_launcher = launcher or root_merge
+        if self.uses_launcher:
             if report is not None:
                 report.probe('ACR Launcher process', launcher_compat.process_closed, 'LAUNCHER-CHECK')
             else:
                 launcher_compat.process_closed()
         sources = []
-        snapshot = launcher_compat.scan(self.game, self.mods, report, owned=owned or (), sources=sources)
+        snapshot = launcher_compat.scan(self.game, self.mods, report, owned=owned or (), sources=sources,
+                                        root_merge=root_merge)
         if report is None:
             check(snapshot == getattr(self, 'external_snapshot', snapshot), 'LAUNCHER-CHANGED')
             self.external_snapshot = snapshot
         if self.mods.exists():
             for path in self.mods.iterdir():
                 if not launcher and path.name.casefold() == 'acrlauncher merged tables':
+                    if root_merge:
+                        tables = 'checked as launcher input'
+                        continue
                     try:
                         check_merged_tables(path, report)
                         tables = 'empty or notes only'
@@ -418,16 +479,22 @@ class Driver:
                                     (str(packages) if owned is not None else 'not checked'))
             if owned is None:
                 return None
+        neighbors, editor_levels = self.editor_neighbors(owned, check_files)
+        if report is not None and editor_levels:
+            report.facts.append(f'Other registered editor stages — {len(editor_levels)}')
         missing = {}
         for name, sha in owned.items():
             menu = self.sm.MENU_FILE.fullmatch(name)
             slug = next((slug for slug, (key, _, _) in recipe.STAGES.items()
                          if self.sm.private_file(key, name)), None)
-            if Path(name).name != name or not (menu or slug):
+            if Path(name).name != name or not (menu or slug or name in neighbors):
                 conflict('MANAGED-NAME')
                 continue
             file = self.mods/name
             if not exists(file):
+                if not (menu or slug):
+                    conflict('EDITOR-FILES')
+                    continue
                 label = 'shared menu' if menu else slug
                 missing[label] = missing.get(label, 0) + 1
                 continue
@@ -453,14 +520,14 @@ class Driver:
         if not launcher and report is None:
             self.game.contour_unrelated = {p.name for p in self.mods.iterdir() if p.name not in owned} if self.mods.exists() else set()
         if hasattr(self.game, 'index'):
-            audit = self.menu = menu_audit.Audit(self.game, sources, launcher)
+            audit = self.menu = menu_audit.Audit(self.game, sources, self.uses_launcher)
             try:
                 if report is not None and any(code.startswith(('LAUNCHER-', 'TABLES-', 'MOD-', 'MANAGED-', 'MISSING'))
                                               for code in report.findings):
                     audit.notes.append('Package inspection incomplete. No menu verification.')
                 else:
                     editor = self.editor.get('level') if getattr(self, 'editor', None) else None
-                    audit.inspect((self.mods/name for name in owned), editor=editor,
+                    audit.inspect((self.mods/name for name in owned), editor=editor, editor_levels=editor_levels,
                                   incomplete=missing.keys(), report_all_inputs=report is not None)
             except Exception as error:
                 code = error.code if isinstance(error, Issue) else 'MENU-READ'
@@ -498,7 +565,7 @@ class Driver:
         self.step = 'installed menu readback'
         self.check_mods()
         check((self.menu.local.links, self.menu.effective.links) == self.expected_menu, 'MENU-LOSS')
-        self.menu.state = 'waiting' if self.launcher else 'verified'
+        self.menu.state = 'waiting' if self.uses_launcher else 'verified'
         self.menu.notes.append('Installed menu matches the reviewed links.')
 
     def status(self):
@@ -558,8 +625,9 @@ class Driver:
                 self.cancel()
                 raise
             return self.review
-        files = self.row['files']
         menu_update = (action == 'update' and old['version'] == self.record['version'])
+        names = placement_names(self.row, owned, reuse=menu_update or action == 'repair')
+        files = self.placed = {names[n]:item for n,item in self.row['files'].items()}
         missing = None
         if action == 'repair':
             check({n:v['sha256'] for n, v in files.items()} ==
@@ -586,14 +654,19 @@ class Driver:
             for name, item in files.items():
                 self.sm.copy_atomic(self.mods/name, self.folder/name, item)
         else:
-            source_recipe.reconstruct(self.path, self.folder, self.game, self.row, self.progress, missing)
+            only = None if missing is None else [n for n,target in names.items() if target in missing]
+            source_recipe.reconstruct(self.path, self.folder, self.game, self.row, self.progress, only)
+            for name, target in names.items():
+                if name != target and (only is None or name in only):
+                    check(not exists(self.folder/target), 'CHANGED')
+                    (self.folder/name).rename(self.folder/target)
         self.step = 'menu and plan'
         self.progress('Checking the stage and Free Practice menu…')
         if action == 'repair':
             self.review = dict(action=action, id=fingerprint([old, missing]), old=old,
                                files=['Restore '+n for n in missing], missing=missing)
         else:
-            plan = make_plan(self.game, self.mods, self.folder, self.row)
+            plan = make_plan(self.game, self.mods, self.folder, dict(self.row, files=files))
             check(Path(plan['physical_destination']) == self.mods, 'REDIRECT')
             check(plan['previous_metadata']['registration'] == self.registration, 'STALE')
             if action == 'install':
@@ -622,7 +695,8 @@ class Driver:
         if self.folder.parent != self.home/'builds' or self.folder.resolve() != self.folder:
             return
         for path in self.folder.iterdir():
-            if path.name in self.row['files'] or self.sm.MENU_FILE.fullmatch(path.name):
+            if (path.name in self.row['files'] or path.name in getattr(self, 'placed', {})
+                    or self.sm.MENU_FILE.fullmatch(path.name)):
                 self.sm.regular(path).unlink()
 
     def cancel(self):
@@ -647,7 +721,7 @@ class Driver:
             self.recheck_menu(repair=True)
             for name in review['missing']:
                 require(not os.path.lexists(self.mods/name))
-                self.sm.copy_atomic(self.folder/name, self.mods/name, self.row['files'][name])
+                self.sm.copy_atomic(self.folder/name, self.mods/name, self.placed[name])
             self.verify_menu()
             # Recreate a missing maintenance cache from the same immutable download.
             if self.record == review['old']:
@@ -803,7 +877,8 @@ def session(report):
     report.scan(driver)
     # The normal status check is authoritative, even when a diagnostic probe failed.
     actions = driver.status()
-    send('ready', actions=actions, title=driver.row['title'], version=driver.row['version'], launcher=driver.launcher,
+    send('ready', actions=actions, title=driver.row['title'], version=driver.row['version'],
+         launcher=driver.uses_launcher,
          menu_risk=report.menu_risk, location=str(driver.mods), size=driver.record['bytes'], doctor=report.result())
     try:
         transaction(driver, report)

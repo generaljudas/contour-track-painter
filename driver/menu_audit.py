@@ -339,7 +339,8 @@ class Audit:
             self.notes.append(f'Unreadable table references — input {contribution}')
             raise Issue('MENU-INPUT-READ') from error
 
-    def inspect(self, files, *, editor=None, incomplete=(), report_all_inputs=False):
+    def inspect(self, files, *, editor=None, editor_levels=(), incomplete=(), report_all_inputs=False):
+        self.no_photo = set()
         files = list(files)
         local, assets = managed(files)
         if any(p.kind == 'unknown' for p in self.external):
@@ -365,14 +366,18 @@ class Audit:
             if not installed and own == status == 'absent' and content == 'world missing':
                 self.notes.append(f'{slug} — absent')
                 continue
+            # Preserve older editor rows without requiring an unrelated photo upgrade.
+            if ((level == editor or level in editor_levels) and own == 'photo link broken'
+                    and level not in self.local.photos and content == 'photo texture missing'):
+                self.no_photo.add(level)
+                self.notes.append(f'{slug} — editor copy without a loading photo')
+                if status != own:
+                    pending = True
+                continue
             self.notes.append(f'{slug} — menu {status}, files {content}, Contour menu {own}')
             if status == 'linked':
                 category = effective.tracks[level][2][0]
                 self.notes.append(f'{slug} — rally category: '+('Contour Stages' if category == COMMUNITY_LOCATION else 'Wales'))
-            # A verified editor copy can predate loading photos. The replacement
-            # still needs all five rows and the texture in the proposed menu.
-            if level == editor and own == 'photo link broken' and level not in self.local.photos:
-                continue
             if (installed and own == 'absent') or (own != 'absent' and (own != 'linked' or content != 'present')) or (
                     own == 'absent' and content != 'world missing'):
                 self.code = 'MENU-CONTENT'
@@ -437,6 +442,9 @@ class Audit:
         check(self.read([]).links <= menu.links, 'MENU-LOSS')
         for other in LEVELS.values():
             if menu.status(other) != 'absent':
+                if (other != level and other in self.no_photo and menu.status(other) == 'photo link broken'
+                        and other not in menu.photos and payload(other, assets) == 'photo texture missing'):
+                    continue
                 check(menu.status(other) == 'linked', 'MENU-LINK')
                 check(payload(other, assets) == 'present', 'MENU-CONTENT')
         after = self.read(self.external+local)

@@ -58,14 +58,21 @@ internal static class DoctorScreens {
                 if (name == "launcher-done" && !form.Controls.OfType<Label>().Any(label =>
                         label.Text.Contains("Waiting for ACR Launcher")))
                     throw new Exception("Setup reported success before the external refresh");
-                if (name.StartsWith("launcher") && (!form.Controls.OfType<Label>().Any(label =>
-                        label.Text.Contains("ACR Launcher")) || buttons.Any(b => b.Text == "Open ACR")))
+                if (name.StartsWith("launcher") && (!(form.Controls.OfType<Label>().Any(label =>
+                        label.Text.Contains("ACR Launcher")) || form.Controls.OfType<Panel>().SelectMany(p =>
+                        p.Controls.OfType<TextBox>()).Any(t => t.Text.Contains("ACR Launcher"))) || buttons.Any(b => b.Text == "Open ACR")))
                     throw new Exception("Launcher instructions missing or Steam shortcut still offered");
+                if ((name.StartsWith("installed-") || name == "blocked-editor") &&
+                    !form.Controls.OfType<Label>().Any(label => label.Text.StartsWith("Already installed")))
+                    throw new Exception("Missing existing stage status on "+name);
+                if (name == "installed-replace" && (!buttons.Any(b => b.Text == "Review replacement") ||
+                        !buttons.Any(b => b.Text == "Keep copy")))
+                    throw new Exception("Missing editor copy choice");
                 if (name == "exported" && (!buttons.Any(b => b.Text == "Show ZIP") ||
                         buttons.Any(b => b.Text == "Open ACR")))
                     throw new Exception("Missing handoff to launcher");
                 if (!buttons.Any(b => b.Text == "Stage Doctor") ||
-                    (name != "ready" && name != "exported" && !name.StartsWith("launcher") && (!buttons.Any(b => b.Text == "Copy report") ||
+                    (name != "ready" && name != "exported" && !name.StartsWith("launcher") && !name.StartsWith("installed-") && (!buttons.Any(b => b.Text == "Copy report") ||
                      buttons.Any(b => b.Text != "Copy report" && b.Text != "Stage Doctor" && b.Text != "Close"))))
                     throw new Exception("Missing diagnostics or unsafe action on "+name);
                 using (var dialog = form.ReportWindow()) {

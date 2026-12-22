@@ -20,7 +20,7 @@ using System.Windows.Forms;
 #endif
 [assembly: AssemblyProduct("Contour Community Stages")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.17."+Pins.Version)]
+[assembly: AssemblyFileVersion("1.0.18."+Pins.Version)]
 
 internal sealed class Setup : Form {
     // Shared with the editor header and the stage cards in docs/stages.css.
@@ -443,7 +443,7 @@ internal sealed class Setup : Form {
         case "install": return "Install stage";
         case "uninstall": return "Uninstall stage";
         case "update": return "Update stage";
-        case "replace": return "Update editor copy";
+        case "replace": return "Replace editor copy";
         case "repair": return "Verify and repair";
         case "recover": return "Recover";
         default: throw new InvalidDataException("Unknown stage action.");
@@ -484,9 +484,20 @@ internal sealed class Setup : Form {
             report = ReportHeader()+((string)result["report"]).Replace("\n", "\r\n");
             string menu = result.ContainsKey("menu_state") ? (string)result["menu_state"] : "unverified";
             int issues = Convert.ToInt32(result["issues"]);
+            string owner = result.ContainsKey("installation") ? (string)result["installation"] : "";
+            string edition = result.ContainsKey("installed_edition") ? Convert.ToString(result["installed_edition"]) : "";
+            string installed = owner == "editor" ? "Already installed by the Contour editor" :
+                "Already installed"+(String.IsNullOrEmpty(edition) ? "" : "  ·  Edition "+edition);
             if (state == "error") {
                 string[] labels = json.ConvertToType<string[]>(result["labels"]);
                 Failure((string)result["code"], (string)result["advice"], issues, issues > 1 ? labels[1] : "");
+                if (phase == "OPEN" && (owner == "editor" || owner == "setup")) {
+                    heading.Text = installed;
+                    download.Visible = false;
+                    detail.Text = "Setup couldn’t safely change this copy. Your game files are untouched.\r\n\r\n"+
+                        (owner == "editor" ? "Keep using the editor to manage this copy. " : "")+
+                        "Open Stage Doctor for details.";
+                }
                 return;
             }
             Idle();
@@ -507,40 +518,44 @@ internal sealed class Setup : Form {
                 var actions = json.ConvertToType<string[]>(row["actions"]);
                 selected = actions[0];
                 location = (string)row["location"];
-                heading.Text = selected == "install" ? "Your Steam game is compatible" :
-                               selected == "recover" ? "An interrupted change needs recovery" :
-                               selected == "update" ? "An update is available" : "Manage this stage";
-                message.Text = String.Format("{0:0.00} GB installed   ·   Steam build 26756580\r\n\r\n"+
-                    "Close ACR first. Preparation can take several minutes. You’ll review changes before installation or removal.",
-                    Convert.ToDouble(row["size"])/1e9);
-                detail.Text = location+"\r\n\r\n"+
-                    "Reopen this download to repair or remove the stage. You can also remove it from Windows Settings → Apps → Installed apps.";
+                heading.Text = selected == "install" ? "Ready to install" :
+                               selected == "recover" ? "An interrupted change needs recovery" : installed;
+                message.Text = selected == "replace" ?
+                    "You can keep your playable editor copy or replace it with Edition "+Pins.Version+
+                    ". Replacing it will overwrite any local changes in the game. Your drafts and projects stay intact." :
+                    selected == "update" ? (edition == Pins.Version ? "An updated stage menu is available." :
+                        "Edition "+Pins.Version+" is available. Review the update before replacing your current edition.") :
+                    selected == "repair" ? "You have this edition. Verify and repair checks the installed files and restores missing stage files. You can also uninstall this stage." :
+                    selected == "uninstall" ? "Your installed edition is newer than this download. Setup won’t downgrade it." :
+                    selected == "recover" ? "Review the interrupted change before continuing." :
+                    String.Format("Edition {0} needs {1:0.00} GB of game storage. You’ll review changes before installation.",
+                                  Pins.Version, Convert.ToDouble(row["size"])/1e9);
+                detail.Text = "Keep ACR closed. Preparation can take several minutes.\r\n\r\n"+location;
                 other.Visible = actions.Length > 1;
-                primary.Text = selected == "install" ? "Review installation" :
+                primary.Text = selected == "replace" ? "Review replacement" :
+                               selected == "update" ? "Review update" :
+                               selected == "install" ? "Review installation" :
                                selected == "uninstall" ? "Review removal" : Caption(selected);
                 if (selected == "replace") {
-                    heading.Text = "Found a copy installed by Contour";
-                    primary.Text = "Review update";
-                    detail.Text = "You can update this stage without reinstalling the editor. " +
-                        "Setup will check the existing files before you decide. Your saved projects stay in place.";
+                    close.Text = "Keep copy";
+                    detail.Text = "Review replacement shows the exact file changes before you decide. "+
+                        "If you replace this copy, use Setup to manage it in the future.";
                 }
-                if (menu == "checked" && selected == "repair")
-                    heading.Text = "Stage menu checked";
                 if (launcher && selected != "recover") {
-                    heading.Text = "ACR Launcher compatibility";
-                    detail.Text = "Keep ACR Launcher closed until Setup finishes. Your stage files stay in a separate Contour folder. " +
-                        "Afterwards, reopen ACR Launcher and choose Launch. Wait for the game to start.";
+                    detail.Text = (selected == "replace" ? detail.Text+"\r\n\r\n" : "")+
+                        "Keep ACR Launcher closed until Setup finishes. Afterwards, reopen ACR Launcher and choose Launch to refresh the menu.";
                     if (menu == "pending")
-                        detail.Text = "The combined list differs from your stage files. Open Stage Doctor for the missing links. " +
+                        detail.Text = "The ACR Launcher list differs from your stage files. Open Stage Doctor for the missing links. " +
                             "Keep your mods in place. Reinstalling alone may not fix the list.";
                     else if (menu == "checked" && selected == "repair")
                         detail.Text = "Stage Doctor checked the menu links and loading photo. Keep ACR Launcher closed during changes.";
                 }
                 if (issues > 0 && selected != "recover") {
-                    heading.Text = "Check Stage Doctor before continuing";
+                    if (selected == "install") heading.Text = "Check Stage Doctor before continuing";
                     message.Text = (string)result["advice"]+"\r\n\r\nChoose Stage Doctor for details.";
                 }
             } else if (state == "review") {
+                close.Text = "Cancel";
                 approval = (string)row["id"];
                 heading.Text = "Review changes";
                 message.Text = (selected == "uninstall" ?
