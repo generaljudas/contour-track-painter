@@ -1,6 +1,6 @@
 # Setup and first track
 
-To drive El Habal, Pánuco Forward or Castle Creek without the editor, [pick a Windows stage installer](https://generaljudas.github.io/contour-track-painter/). If you already installed that stage in Contour, keep managing it in Contour.
+To drive El Habal or Pánuco Forward without the editor, [pick a Windows stage installer](https://generaljudas.github.io/contour-track-painter/). If you already installed that stage in Contour, keep managing it in Contour.
 
 Contour lets you make or decorate a rally stage and drive it offline in Assetto Corsa Rally. Try a finished stage first to see what Contour builds. Then open a copy to decorate or bring your own elevation map. You build the stage in Contour and drive it in Assetto Corsa Rally.
 

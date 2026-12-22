@@ -1,6 +1,6 @@
 # Contour Track Painter
 
-**[Download El Habal, Pánuco and Castle Creek for Windows](https://generaljudas.github.io/contour-track-painter/)**
+**[Download El Habal and Pánuco for Windows](https://generaljudas.github.io/contour-track-painter/)**
 
 Choose one download per stage. Keep existing copies with the tool that installed them.
 
