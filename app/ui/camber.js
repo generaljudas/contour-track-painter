@@ -49,17 +49,39 @@ function bankAt(edits,at){
  return index;
 }
 
+// Each existing bank owns one width. Cover the entire interval between
+// frames so short passes survive fast travel, in either direction.
+export function widthStroke(edits,from,onChange){
+ const preview=edits.slice(),changed=new Set();
+ return {
+  preview,changed,
+  add(at,width){
+   const lo=Math.min(from,at),hi=Math.max(from,at);
+   edits.forEach((e,i)=>{
+    if(e.at+e.length/2<=lo||e.at-e.length/2>=hi||preview[i].width===width)return;
+    if(e.width===width){preview[i]=e;changed.delete(i)}
+    else{preview[i]={...e,width};changed.add(i)}
+    onChange?.(i,preview[i],changed.has(i));
+   });
+   from=at;
+  }
+ };
+}
+
 export function camberEditor(rpc,current){
  const $=s=>document.getElementById('cb'+s);
  const dialog=document.getElementById('camber'),scene=$('Scene'),map=$('Map'),review=$('Review');
  let road,at=100,zoom=1,selection=-1,draft=[],past=[],future=[],busy=false,drag,handles=[],path=[];
- let cruise;
+ let cruise,paintWidth=false,sliderPointer=null;
  let frame=0,clock=null,job;
  const length=()=>Number($('Length').value),degrees=()=>Number($('Angle').value);
+ // Reserve the first slider stop for the legacy shoulder profile.
+ const original=5.9;
  const width=()=>Number($('Width').value);
+ const widthLabel=()=>width()===original?'Original':width()+' m';
  function withWidth(edit){
   const next={...edit};
-  if(width()===5)delete next.width;
+  if(width()===original)delete next.width;
   else next.width=width();
   return next;
  }
@@ -82,7 +104,7 @@ export function camberEditor(rpc,current){
   if(selection<0)return degrees()!==0;
   return width()!==initial.width||(!selectedPass()&&(length()!==initial.length||degrees()!==initial.degrees));
  }
- const dirty=()=>road&&(!!drag?.preview||pending()||!same(draft,road.edits));
+ const dirty=()=>road&&(!!drag?.preview||!!drag?.stroke?.changed.size||pending()||!same(draft,road.edits));
  function tell(message,error=false){$('Notice').textContent=message;$('Notice').dataset.error=String(error)}
  function canClose(){
   if(!dialog.open)return true;
@@ -97,10 +119,10 @@ export function camberEditor(rpc,current){
   selection=-1;$('Angle').value=0;
  }
  function select(i){
-  if(i<0){clear();return}
+  if(i<0||paintWidth){clear();return}
   if(selection<0)defaults={width:width(),length:length()};
   const e=draft[i];selection=i;
-  $('Width').value=e.width??5;
+  $('Width').value=e.width??original;
   $('Angle').value=e.degrees??0;if(!e.samples)$('Length').value=e.length;
   initial={width:width(),length:length(),degrees:degrees()};
  }
@@ -111,6 +133,7 @@ export function camberEditor(rpc,current){
   select(selection>=0?selection:bankAt(draft,at));list();draw();
  }
  function edits(){
+  if(drag?.stroke)return drag.stroke.preview;
   if(drag?.pass)return drag.preview?[...draft,drag.preview]:draft;
   if(!pending())return draft;
   if(selection<0)return [...draft,proposed()];
@@ -143,6 +166,7 @@ export function camberEditor(rpc,current){
  function choose(i){
   stop();
   if(pending()&&!confirm('Discard the pending adjustment and select another turn?'))return;
+  paintWidth=false;
   at=draft[i].at;select(i);
   list();draw();
  }
@@ -159,6 +183,7 @@ export function camberEditor(rpc,current){
    const label=describeEdit(e);
    if(button.textContent!==label)button.textContent=label;
    button.classList.toggle('selected',selection===i);
+   button.classList.toggle('resizing',false);
   });
   const selected=list.children[selection];
   if(selected){
@@ -169,7 +194,8 @@ export function camberEditor(rpc,current){
  function draw(){
   if(!road||!dialog.open)return;
   const i=nearest(road.stations,at),all=edits();
-  handles=roadView(scene,road,at,all,zoom);
+  const stroke=drag?.stroke,painting=paintWidth||!!stroke;
+  handles=roadView(scene,road,at,all,zoom,painting?width():0);
   path=mapView(map,road,i,all,selection);
   $('Travel').value=at;
   if(document.activeElement!==$('At'))$('At').value=Math.round(at);
@@ -178,30 +204,42 @@ export function camberEditor(rpc,current){
   $('Slope').textContent='Added here · '+angleLabel(a);
   $('AngleOut').textContent=angleLabel(degrees());
   $('LengthOut').textContent=length()+' m';
-  $('WidthOut').textContent=width()===5?'Original':width()+' m';
+  $('PaintWidth').setAttribute('aria-pressed',String(paintWidth));
+  $('PaintWidth').disabled=!!drag;
+  $('WidthOut').textContent=widthLabel();
+  $('WidthMin').textContent=painting?'6 m':'Original';
+  $('Width').setAttribute('aria-valuetext',widthLabel());
   $('Width').disabled=!!drag?.pass;
   const recording=!!drag?.pass,pass=selectedPass();
-  $('Manual').hidden=recording||!!pass;
-  $('Range').classList.toggle('recording',recording);
-  $('Range').textContent=recording?'Recording · '+angleLabel(drag.value)+' · release to keep':
+  $('Manual').hidden=recording||!!pass||paintWidth;
+  $('Brush').hidden=!painting;
+  $('Brush').textContent=painting?'Width · '+widthLabel()+(bankAt(draft,at)<0?' · gap':''):'';
+  $('Range').classList.toggle('recording',recording||!!stroke);
+  $('Range').textContent=stroke?stroke.changed.size+(stroke.changed.size===1?' bank':' banks')+' changed · release to keep':
+   paintWidth?'Hold on the road to apply this width. Drag left to narrow or right to widen.':
+   recording?'Recording · '+angleLabel(drag.value)+' · release to keep':
    pass?describeEdit(all[selection])+' · Remove to redraw this pass.':
    Math.round(centre()-length()/2)+' – '+Math.round(centre()+length()/2)+' m from start';
-  $('Mode').textContent=recording?'Live pass':pass?'Pass '+(selection+1):selection<0?'New turn':'Turn '+(selection+1);
-  $('MouseTip').textContent=recording?'Release to keep · Esc to cancel':clock!==null?'Hold + drag to bank':
+  $('Mode').textContent=painting?'Paint width':recording?'Live pass':pass?'Pass '+(selection+1):selection<0?'New turn':'Turn '+(selection+1);
+  $('MouseTip').textContent=recording||stroke?'Release to keep · Esc to cancel':paintWidth?'Hold + drag to resize banks':clock!==null?'Hold + drag to bank':
    pass?'Use Bank width to edit this pass':'Cruise to paint · drag handles here';
+  $('New').hidden=paintWidth;
   $('New').disabled=selection<0&&!pending();
   $('Remove').hidden=selection<0;
-  $('Apply').hidden=recording;
+  $('Apply').hidden=recording||painting;
+  $('Cancel').hidden=painting;
   $('Apply').textContent=selection<0?'Add turn':pass?'Update width':'Update turn';
   const error=issue();
   $('Apply').disabled=!pending()||!!error;
   $('Cancel').disabled=!pending()&&(selection>=0||bankAt(draft,at)<0);
   $('Undo').disabled=!past.length||pending();
   $('Redo').disabled=!future.length||pending();
-  $('Save').disabled=busy||!dirty()||!!error;
-  $('Build').disabled=busy||!!error||(!road.repair&&!dirty()&&same(draft,road.installed));
-  $('State').textContent=dirty()?'Unsaved':same(draft,road.installed)?'Installed':'Saved';
-  tell(error||(recording?'Drag sideways or lift an edge. Added camber is limited to 16° in either direction.':
+  const unsaved=dirty(),installed=!unsaved&&same(draft,road.installed);
+  $('Save').disabled=busy||!unsaved||!!error;
+  $('Build').disabled=busy||!!error||(!road.repair&&installed);
+  $('State').textContent=unsaved?'Unsaved':installed?'Installed':'Saved';
+  tell(error||(painting?'Changes the full width of every bank you cross, including overlaps. Gaps stay clear. Undo reverses the whole stroke.':
+   recording?'Drag sideways or lift an edge. Added camber is limited to 16° in either direction.':
    road.repair?'Build & Install to fit scenery to your existing camber.':
    'Bank width includes both sides. The blend narrows where the terrain pinches. Save before leaving.'),!!error);
  }
@@ -223,7 +261,7 @@ export function camberEditor(rpc,current){
   $('Save').disabled=$('Build').disabled=true;
  }
  async function load(key){
-  lock(true);road=null;draft=[];clear();list();
+  lock(true);road=null;draft=[];paintWidth=false;clear();list();
   $('Picker').hidden=false;
   $('Choices').inert=true;
   tell('Reading the installed road and saved camber…');
@@ -319,12 +357,52 @@ export function camberEditor(rpc,current){
  $('Save').onclick=save;
  $('Build').onclick=async()=>{if(await save())await monitor('build')};
  $('Install').onclick=()=>monitor('install');
- $('Width').oninput=$('Angle').oninput=$('Length').oninput=()=>{stop();draw()};
+ $('Angle').oninput=$('Length').oninput=()=>{stop();draw()};
+ $('PaintWidth').onclick=()=>{
+  if(drag||!apply())return;
+  const target=width();
+  paintWidth=!paintWidth;
+  if(paintWidth){
+   clear();
+   $('Width').value=target===original?10:target;
+  }else if(!frame)select(bankAt(draft,at));
+  list();draw();
+ };
+ function beginWidth(e,slider){
+  const stroke=widthStroke(draft,at,(i,edit,changed)=>{
+   const button=$('List').children[i];
+   button.textContent=describeEdit(edit);
+   button.classList.toggle('resizing',changed);
+  });
+  drag={id:e.pointerId,x:e.clientX,start:width(),slider,stroke};
+  if(!slider)scene.setPointerCapture(e.pointerId);
+  sampleWidth();draw();
+ }
+ function sampleWidth(){
+  if(width()===original)$('Width').value=6;
+  drag.stroke.add(at,width());
+ }
+ $('Width').onpointerdown=e=>{
+  if(drag||e.button!==0)return;
+  sliderPointer=e.pointerId;
+  if(frame)beginWidth(e,true);
+ };
+ $('Width').oninput=()=>{
+  if(drag?.stroke)sampleWidth();
+  else if(paintWidth&&width()===original)$('Width').value=6;
+  if(!frame)draw();
+ };
+ // Let the browser capture the native range thumb. A release can land
+ // outside the slider, including beyond the edge of the stage window.
+ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{
+  if(e.pointerId===sliderPointer)sliderPointer=null;
+  if(drag?.slider&&drag.id===e.pointerId)finishDrag(type==='pointercancel');
+ },true);
  $('Start').onclick=()=>travel(0);
  $('Stop').onclick=stop;
  $('At').onfocus=stop;
  dialog.addEventListener('pointerdown',e=>{
-  if(e.target!==scene&&!e.target.closest('.cb-views'))stop();
+  if(e.target!==scene&&e.target!==$('Width')&&!e.target.closest('.cb-views'))stop();
  },true);
  $('Travel').oninput=e=>travel(+e.target.value);
  $('At').onchange=e=>{travel(+e.target.value);e.target.value=at};
@@ -365,6 +443,13 @@ export function camberEditor(rpc,current){
   if(!drag)return;
   const old=drag;drag=null;
   if(scene.hasPointerCapture(old.id))scene.releasePointerCapture(old.id);
+  if(old.stroke){
+   if(cancel)$('Width').value=old.start;
+   const i=frame?-1:bankAt(draft,at);
+   if(!cancel&&old.stroke.changed.size)update(old.stroke.preview,i);
+   else{select(i);list();draw()}
+   return;
+  }
   if(cancel&&!old.pass)$('Angle').value=old.start;
   if(!cancel&&old.preview){
    const next=[...draft,old.preview].sort((a,b)=>a.at-b.at);
@@ -373,6 +458,7 @@ export function camberEditor(rpc,current){
  }
  scene.onpointerdown=e=>{
   if(drag||e.button!==0||!road||busy)return;
+  if(paintWidth){beginWidth(e,false);return}
   const j=handle(e);
   if(!frame&&j<0&&pending())return;
   if(selectedPass())return;
@@ -383,9 +469,14 @@ export function camberEditor(rpc,current){
   draw();
  };
  scene.onpointermove=e=>{
-  scene.style.cursor=drag?'grabbing':!selectedPass()&&handle(e)>=0?'ns-resize':frame?'grab':'default';
+  scene.style.cursor=paintWidth?'ew-resize':drag?'grabbing':!selectedPass()&&handle(e)>=0?'ns-resize':frame?'grab':'default';
   if(!drag||e.pointerId!==drag.id)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(drag.stroke){
+   if(drag.slider)return;
+   $('Width').value=Math.round(clamp(drag.start+dx/22,6,18)*10)/10;
+   sampleWidth();if(!frame)draw();return;
+  }
   if(!drag.axis&&Math.hypot(dx,dy)>=2)drag.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';
   if(!drag.axis)return;
   const delta=drag.axis==='x'?dx/14:drag.sign*dy/11;
@@ -411,6 +502,7 @@ export function camberEditor(rpc,current){
   clock=time;
   at=next.s;
   if(drag?.pass)samplePass();
+  if(drag?.stroke)sampleWidth();
   draw();
   if(!next.speed){stop();finishDrag();return}
   $('Pace').textContent=Math.max(1,Math.round(Math.abs(next.velocity)*3.6))+' km/h · '+
@@ -444,19 +536,26 @@ export function camberEditor(rpc,current){
   e.preventDefault();e.stopPropagation();
   if(e.repeat)return;
   // Leave pending turns at their chosen station when cruising away.
-  if(drag&&!drag.pass){
+  if(drag&&!drag.pass&&!drag.stroke){
    if(selection>=0&&pending())return;
    beginPass();
   }else if(!frame&&!drag){
-   if(!apply())return;
+   const target=width();
+   // A slider drag started at rest joins the same undo step as the ride.
+   if(sliderPointer!==null&&selection>=0)$('Width').value=initial.width;
+   if(!apply()){$('Width').value=target;return}
    if(selection>=0){clear();list()}
+   if(sliderPointer!==null){
+    $('Width').value=target;
+    beginWidth({pointerId:sliderPointer},true);
+   }
   }
   if(e.shiftKey)cruise.syncShift();
   cruise.press(e.code);
   if(!frame)frame=requestAnimationFrame(tick);
  },true);
  window.addEventListener('keyup',e=>cruise?.release(e.code,e.shiftKey),true);
- function pause(){if(dialog.open){stop();finishDrag()}}
+ function pause(){sliderPointer=null;if(dialog.open){stop();finishDrag()}}
  window.addEventListener('blur',pause);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
  new ResizeObserver(draw).observe(scene);

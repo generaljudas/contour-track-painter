@@ -147,7 +147,27 @@ export function sectionAt(rows,stations,s){
  return rows[j].map((p,k)=>p.map((v,d)=>v+(rows[j+1][k][d]-v)*t));
 }
 
-export function roadView(canvas,{rows,stations},at,edits,zoom){
+// Follow the tilted cross-section right up to the requested brush edges.
+// Interpolate between vertices so the guide moves even on a sparse verge.
+export function widthGuide(row,width){
+ const mid=Math.floor(row.length/2),origin=row[mid];
+ function side(step){
+  const points=[];
+  for(let j=mid+step;row[j];j+=step){
+   const p=row[j-step],q=row[j],d=dist(origin,q);
+   if(d>=width/2){
+    const start=dist(origin,p),t=(width/2-start)/(d-start);
+    points.push(p.map((v,k)=>v+t*(q[k]-v)));
+    break;
+   }
+   points.push(q);
+  }
+  return points;
+ }
+ return [...side(-1).reverse(),origin,...side(1)];
+}
+
+export function roadView(canvas,{rows,stations},at,edits,zoom,brushWidth=0){
  const {c,w,h}=context(canvas),section=sectionAt(rows,stations,at),mid=Math.floor(section.length/2),o=section[mid];
  const a=sectionAt(rows,stations,at-4)[mid],b=sectionAt(rows,stations,at+4)[mid];
  const dx=(b[0]-a[0])/dist(a,b),dy=(b[1]-a[1])/dist(a,b);
@@ -168,7 +188,7 @@ export function roadView(canvas,{rows,stations},at,edits,zoom){
  const faces=[],ribbons=[];
  let previous;
  const current=profileAt(at,edits);
- const here=tilt(section,current.angle,current.width).map(project);
+ const tilted=tilt(section,current.angle,current.width);
  const start=nearest(stations,at-back-15),end=nearest(stations,at+140*zoom);
  for(let j=start;j<=end;j++){
   const {angle,width}=profileAt(stations[j],edits);
@@ -196,6 +216,16 @@ export function roadView(canvas,{rows,stations},at,edits,zoom){
  }
  c.globalAlpha=1;
  for(const [p,q,color] of ribbons)line(c,[p,q],color,1.4);
+ if(brushWidth){
+  const guide=widthGuide(tilted,brushWidth).map(project);
+  line(c,guide,'#203b32',7);line(c,guide,'#ffda50',3);
+  for(const p of [guide[0],guide.at(-1)]){
+   circle(c,p,12,'#203b32');circle(c,p,9,'#ffda50');
+   line(c,[[p[0]-5,p[1]],[p[0]+5,p[1]]],'#203b32',2);
+  }
+  return [];
+ }
+ const here=tilted.map(project);
  const handles=[here[mid-3],here[mid+3]];
  c.setLineDash([5,4]);line(c,section.slice(mid-3,mid+4).map(project),'#fff',2);c.setLineDash([]);
  line(c,here.slice(mid-3,mid+4),'#443d2a',6);line(c,here.slice(mid-3,mid+4),'#ffda50',3);

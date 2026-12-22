@@ -32,6 +32,10 @@
 .cb-hud b{display:block;font:600 21px var(--mono);margin-bottom:3px}
 .cb-views{left:auto;right:16px}
 .cb-views button{background:#fffef7}
+#camber #cbPaintWidth[aria-pressed=true]{background:#ffda78;border-color:#af7b25;color:#203b32;opacity:1}
+#cbList button.resizing{background:#fff0cb;border-color:#d8973b}
+#cbBrush:not([hidden]){color:#ffda78;font:600 15px var(--mono);margin:6px 0 0}
+#cbBrush[hidden]{display:none}
 .cb-tip{top:auto;bottom:15px;left:50%;transform:translateX(-50%);width:max-content;max-width:93%;text-align:center}
 #cbMouseTip{color:#ffda78;font-weight:600}
 #cbRange.recording{padding:12px;background:#fff0cb;color:#543d0e;border-radius:7px}
