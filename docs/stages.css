@@ -46,6 +46,7 @@ h2 { font-size: 1.64rem }
 .stats span { padding: 0 10px; border-inline: 1px solid #c4d1c6 }
 .desc { margin: 16px 0 22px; font-size: .98rem; color: var(--muted); flex: 1 }
 .get { gap: 9px; padding: 14px 16px; text-decoration: none; background: var(--gold); color: #15251b; font-weight: 700; border-radius: 8px }
+.version { margin-top: 10px; text-align: center; font-size: .83rem; color: var(--muted) }
 .get span { margin-left: auto; font-size: .83rem; font-weight: 600 }
 .get:hover { background: #ffcf68; box-shadow: 0 2px 6px #3924001f }
 .get:active { background: #ffae14 }
