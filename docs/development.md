@@ -276,6 +276,8 @@ Run `test_horizon` and the packaged cook with `test_new_stage_cook`, `test_colla
 
 ## Greece Style Fill
 
+An existing custom Imperial edge layout can live in the authoring workspace under `foliage-layouts/<stage>/`. The editor reads a local `profile.json` containing the survey hash (`survey`), the Greece fill count and digest (`source`), and the `count` and `sha256` for the adjacent `edge.json` placement list. Reuse requires identical surveyed geometry and ordered Greece fill records. Manual detailing leaves that selection intact. New or changed fills use the standard generator. Driver builds use their own pinned recipes. Back up this folder with the workspace.
+
 The autofill samples the open LiDAR route and reads the bundled, versioned [statistical profile](../app/sample-data/greece-soft-fill/README.md). It generates editable placement records using the [Hafren survey and placement method](research-greece-fill.md), including the independent 22 m shifts that soften the 25 m transitions. The editor replaces only generated foliage in one undo step. Background and road width remain independent. Saving, cooking and installation use the existing draft workflow.
 
 The `greece_fill.*` API methods share one temporary job per running worker. Keep the API session open from start through paging and close. No workflow recovery file or game package is produced by this step.

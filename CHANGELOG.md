@@ -1,5 +1,12 @@
 # Changes
 
+## 0.3.24
+
+- Open saved Imperial Dunes drafts and choose surveyed dunes in the 360° background controls. Contour prepares the survey on demand and removes inherited Wales sun shadows from the sand.
+- Greece Style Fill skips slopes of 45° or more and fades into Imperial Dunes over 54 m at build time. Existing fitted layouts can stay with their workspace.
+- Find track, draft, save and sharing actions under Project. The toolbar shows the active draft and keeps the road and camber controls together.
+- Camber in 3D recognizes matching installed roads for editable showcase copies. Builds smooth narrow inside verges and add tyre contact across verified triangular cutouts.
+
 ## 0.3.23
 
 - Drag **Width smoothing** to preview the selected segment in 3D. Release to keep the result and use **Undo** to reverse the drag. **Off** restores the underlying painted widths even after saving and reopening.

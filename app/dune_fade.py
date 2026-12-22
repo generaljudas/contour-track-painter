@@ -1,6 +1,8 @@
 """Generate a visual-only foliage band from saved Greece Style Fill along the survey rim."""
 from copy import copy
-from hashlib import blake2b
+from hashlib import blake2b, sha256
+import json
+import re
 from itertools import zip_longest
 
 import numpy as np
@@ -16,6 +18,39 @@ SOURCE_DEPTH = 9.
 
 def sources(rows):
     return (p for p in rows if p['id'].startswith(PREFIX))
+
+
+def source_signature(rows):
+    """Match the original authored Greece placements independently of hand painting."""
+    digest = sha256()
+    count = 0
+    for row in sources(rows):
+        digest.update(json.dumps(row, sort_keys=True, separators=(',', ':')).encode())
+        count += 1
+    return [count, digest.hexdigest()]
+
+
+def workspace_band(root, track, placed):
+    """Keep an existing fitted layout across upgrades of the portable editor."""
+    if not re.fullmatch(r'lidar-[0-9a-f]{12}', track.key):
+        return None
+    folder = root / 'foliage-layouts' / track.key
+    profile = folder / 'profile.json'
+    if not profile.is_file():
+        return None
+    spec = json.loads(profile.read_bytes())
+    if spec['survey'] != track.hash or spec['source'] != source_signature(placed):
+        return None
+    # Only use a complete, verified local copy. The normal terrain, clearance
+    # and placement checks below still apply to every row.
+    layout = folder / 'edge.json'
+    raw = layout.read_bytes() if layout.is_file() else b''
+    if not raw or sha256(raw).hexdigest() != spec['sha256']:
+        raise ValueError('The saved foliage layout changed. Restore its edge.json from your workspace backup.')
+    rows = json.loads(raw)
+    if not isinstance(rows, list) or len(rows) != spec['count']:
+        raise ValueError('The saved foliage layout has an unexpected number of plants.')
+    return rows
 
 
 def reusable(previous, current, report):

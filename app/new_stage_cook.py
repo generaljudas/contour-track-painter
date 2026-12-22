@@ -470,6 +470,9 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
                                        fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
     if fade:
         mesh, = sand
+        if not driver_trial and dune_band is None:
+            from painter import DATA
+            dune_band = dune_fade.workspace_band(DATA, track, placed)
         edge, extra, cliffs = dune_fade.encode(
             track, mesh, placed, fit, len(records)+len(course_records), progress, band=dune_band)
         streams.extend(edge)

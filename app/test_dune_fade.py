@@ -32,6 +32,34 @@ class FadeTests(unittest.TestCase):
         self.assertEqual(fade.candidates([dict(rows[0], id='paint-1'), plant(1, 50., 20.)],
                                          self.rim, self.edges), [])
 
+    def test_workspace_layout_follows_survey_and_fill_not_manual_details(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        import json
+        import hashlib
+        track = SimpleNamespace(key='lidar-0123456789ab', hash='survey')
+        source = [plant(1, 2., 3.)]
+        band = [dict(source[0], id='dune-edge-1', y=-3.)]
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            self.assertIsNone(fade.workspace_band(root, track, source))
+            folder = root/'foliage-layouts'/track.key
+            folder.mkdir(parents=True)
+            raw = json.dumps(band).encode()
+            spec = dict(survey=track.hash, source=fade.source_signature(source),
+                        count=1, sha256=hashlib.sha256(raw).hexdigest())
+            (folder/'profile.json').write_text(json.dumps(spec))
+            (folder/'edge.json').write_bytes(raw)
+            manual = dict(source[0], id='paint-1')
+            self.assertEqual(fade.workspace_band(root, track, source+[manual]), band)
+            self.assertIsNone(fade.workspace_band(root, track, [plant(1, 4., 3.)]))
+            track.hash = 'different'
+            self.assertIsNone(fade.workspace_band(root, track, source))
+            track.hash = 'survey'
+            (folder/'edge.json').write_bytes(b'[]')
+            with self.assertRaisesRegex(ValueError, 'foliage layout changed'):
+                fade.workspace_band(root, track, source)
+
     def test_hairpin_stops_at_nearest_bank(self):
         rim = np.vstack([self.rim, self.rim-[0., 60., 0.]])
         plants = fade.candidates([plant(i, 70., 2.) for i in range(100)],
