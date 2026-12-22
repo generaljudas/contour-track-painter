@@ -95,7 +95,8 @@ export class GreeceFillUI {
    this.dialog.close();
    const skipped=status.summary?.rejected_cliff;
    const cliffs=skipped?` Skipped ${skipped.toLocaleString()} on steep ground.`:'';
-   this.note(`${placements.length.toLocaleString()} Greece foliage placements added.${cliffs} Save to keep the fill, or use Undo.`);
+   const fade=doc.far_away?.preset==='imperial_360'?' Foliage will fade into the dunes when you build.':'';
+   this.note(`${placements.length.toLocaleString()} Greece foliage placements added.${cliffs}${fade} Save to keep the fill, or use Undo.`);
   }catch(error){
    if(!job.cancelled){this.message.textContent=error.message;this.cancelButton.textContent='Close';}
   }finally{

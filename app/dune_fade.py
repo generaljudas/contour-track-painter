@@ -1,0 +1,120 @@
+"""Generate a visual-only foliage band from saved Greece Style Fill along the survey rim."""
+from copy import copy
+from hashlib import blake2b
+from itertools import zip_longest
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+from greece_soft_fill import PREFIX, CLIFF_GRADE, MIN_CLEARANCE_M
+from ground_sampling import sample_heights
+
+VERSION = 1
+WIDTH = 54.
+SOURCE_DEPTH = 9.
+
+
+def sources(rows):
+    return (p for p in rows if p['id'].startswith(PREFIX))
+
+
+def reusable(previous, current, report):
+    """An incremental paint edit can retain the fade only if its source is unchanged."""
+    if (current.get('far_away') or {}).get('preset') != 'imperial_360':
+        return True
+    if (previous.get('far_away') or {}).get('preset') != 'imperial_360':
+        return False
+    if any(a != b for a, b in zip_longest(sources(previous['added']), sources(current['added']))):
+        return False
+    return not any(sources(current['added'])) or (report or {}).get('fade_version') == VERSION
+
+
+def candidates(rows, rim, edges):
+    """Continue the local mix without mirroring strips or crossing a second bank."""
+    from imperial_dunes import subdivide, project_rim
+    data, edges = subdivide(rim, np.zeros_like(rim), edges)
+    data = data[:, :2]
+    tree = cKDTree(data)
+    rows = list(sources(rows))
+    if not rows:
+        return []
+    xy = np.array([(p['x'], p['y']) for p in rows])
+    # After subdivision the nearest vertex is within 1.05 m of any point on an edge.
+    ids = np.flatnonzero(tree.query(xy, distance_upper_bound=SOURCE_DEPTH+1.1)[0] < np.inf)
+    if not len(ids):
+        return []
+    foot = project_rim(data, edges, xy[ids])
+    delta = foot - xy[ids]
+    depth = np.linalg.norm(delta, axis=1)
+    ok = (depth <= SOURCE_DEPTH) & (depth > 1.e-6)
+    ids, foot = ids[ok], foot[ok]
+    if not len(ids):
+        return []
+    # Inverse CDF for density (1 - d/54)^5. Its integral is 9 m, matching
+    # density at the seam. Stable per-ID draws keep later edits local.
+    seeds = [blake2b(rows[i]['id'].encode(), digest_size=8).digest() for i in ids]
+    u = np.frombuffer(b''.join(seeds), '<u8').astype(float) / 2.**64
+    distance = WIDTH * (1. - (1. - u)**(SOURCE_DEPTH / WIDTH))
+    points = foot + delta[ok]*(distance/depth[ok])[:, None]
+    nearest = project_rim(data, edges, points)
+    # Stop at the halfway line on switchbacks. Never extend a plant into a
+    # different bank's territory just because its centreline happens to be near.
+    keep = (distance > .01) & (distance < WIDTH) & (
+        np.linalg.norm(points-nearest, axis=1) >= distance-1.e-5)
+    return [dict(rows[ids[i]], id='dune-edge-'+seeds[i].hex(),
+                 x=float(points[i, 0]), y=float(points[i, 1])) for i in np.flatnonzero(keep)]
+
+
+def fit_band(track, vertices, faces, rim, edges, rows):
+    """Test actual faces, never the deliberately softened lighting normals."""
+    from project import Ground
+    from imperial_dunes import subdivide
+    if not rows:
+        return track, [], 0
+    data, _ = subdivide(rim, np.zeros_like(rim), edges)
+    # Include the apron and a margin for root and alignment samples.
+    near = cKDTree(data[:, :2]).query(vertices[:, :2], distance_upper_bound=WIDTH+12.)[0] < np.inf
+    apron = dict(vertices=vertices, triangles=faces[near[faces].any(axis=1)])
+    sand = Ground(dict(track.road, terrain={'dune_fade': apron}))
+    xy = np.asarray([(p['x'], p['y']) for p in rows])
+    grades = np.empty(len(rows))
+    heights = sample_heights(sand, xy, grades=grades)
+    outside = ~np.isfinite(sample_heights(track.ground, xy))
+    keep = outside & np.isfinite(heights) & (grades < CLIFF_GRADE)
+    extended = copy(track)
+    extended.road = dict(track.road, terrain=dict(track.road['terrain'], dune_fade=apron))
+    extended.ground = Ground(extended.road)
+    return extended, [rows[i] for i in np.flatnonzero(keep)], int(np.sum(outside & (grades >= CLIFF_GRADE)))
+
+
+def encode(track, mesh, placed, fit, start, progress):
+    import project
+    from assets import mesh as asset_mesh
+    from ground_contact import apply_ground_contact
+    from new_stage_cook import encode_cells
+    vertices, faces, rim, edges = mesh
+    progress('Fading Greece Style Fill into the first 54 m of surveyed dunes.')
+    rows = candidates(placed, rim, edges)
+    extended, rows, cliffs = fit_band(track, vertices, faces, rim, edges, rows)
+    radii = {}
+    accepted, locations = [], []
+    for row, location in zip(rows, project._locate_placements(extended, rows), strict=True):
+        if isinstance(location, project.PlacementError):
+            continue
+        asset = row['asset']
+        if '/Trees/' in asset and asset not in radii:
+            radii[asset] = float(np.linalg.norm(asset_mesh(asset)[3][:, :2], axis=1).max()/100.)
+        if location[2] >= max(MIN_CLEARANCE_M, radii.get(asset, 0.)*row['scale']):
+            accepted.append(row)
+            locations.append(location)
+    if not accepted:
+        return [], [], cliffs
+    doc = project.blank(track.key)
+    doc.update(added=accepted, far_away=dict(preset='imperial_360'))
+    scene = project.scene_export(doc, locate=lambda *_: locations)
+    apply_ground_contact(scene, extended, progress)
+    records, cells = encode_cells(scene['instances'], scene['assets'], fit, track, True,
+                                  progress, index_start=start)
+    if sorted(p['id'] for p in accepted) != sorted(i for rec in records for i in rec['placement_ids']):
+        raise ValueError('The Imperial foliage fade changed during native encoding.')
+    return records, cells, cliffs

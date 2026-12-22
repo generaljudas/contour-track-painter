@@ -32,7 +32,7 @@ def writers():
     from replay_cameras import VERSION as replay
     from stage_dressing import VERSION as dressing
     from continuous_ground import STYLE
-    return dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=2)
+    return dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4)
 
 
 
@@ -332,8 +332,9 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     from horizon import apply as apply_horizon, uses_dunes, IMPERIAL_PRESET
     imperial = (doc.get('far_away') or {}).get('preset') == IMPERIAL_PRESET
     if imperial:
-        from imperial_dunes import survey
-        survey()
+        from imperial_dunes import ensure_survey
+        progress('Preparing the Imperial Dunes survey.')
+        ensure_survey()
     fs = game()
     directory = _safe_directory(directory, fs)
     scene, workers = export_for_cook(doc, progress, omit_unplaceable=omit_unplaceable)
@@ -429,16 +430,6 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         raise ValueError('A painted native instance was lost or duplicated during grouping.')
     phase = time.perf_counter()
     progress('Updating painting visibility and the selected road texture width.')
-    main = stream_cells(prior, records + streams, track)
-    if imperial:
-        from sand_transition import isolate_sky, sunlight
-        main = isolate_sky(sunlight(main, fs.build, False), fs.build)
-    if dressing:
-        _verify_dressing(main, dressing['cells'])
-    after = Package(main)
-    main_pid = headers.package_id(after.name)
-    main_index = base.files[main_path]
-    outputs.append((main_path, main, base_header.entries[main_pid].shader_maps, base.chunk_ids[main_index][8:]))
     width_checks = []
     terrain_faces = 0
     forward_path = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
@@ -463,16 +454,41 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     # This Forward override wins over the cached world, including on an
     # existing route. Leave the immutable road and collision cache alone.
     replay = None
+    import dune_fade
+    fade = imperial and not window and not driver_trial and any(dune_fade.sources(placed))
+    sand = []
     if original_test:
         from dune_surround import apply_original_test
         forward, horizon_report = apply_original_test(forward, fs, track, progress, ground_art,
                                                       ground_report['material'])
     else:
         forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress,
-                                                 ground_material=ground_report['material'], ground_art=ground_art)
+                                                 ground_material=ground_report['material'], ground_art=ground_art,
+                                                 on_sand=sand.append if fade else None)
         from replay_native import apply as apply_replay
         forward, replay = apply_replay(forward, track, placed,
                                        fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
+    if fade:
+        mesh, = sand
+        edge, extra, cliffs = dune_fade.encode(
+            track, mesh, placed, fit, len(records)+len(course_records), progress)
+        streams.extend(edge)
+        course_records.extend(edge)
+        outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
+        horizon_report.update(fade_version=dune_fade.VERSION, dune_fade_m=dune_fade.WIDTH,
+                              dune_band_cells=len(edge), dune_cliff_exclusions=cliffs,
+                              dune_band_instances=sum(len(r['placement_ids']) for r in edge))
+        del mesh, sand
+    main = stream_cells(prior, records + streams, track)
+    if imperial:
+        from sand_transition import isolate_sky, sunlight
+        main = isolate_sky(sunlight(main, fs.build, False), fs.build)
+    if dressing:
+        _verify_dressing(main, dressing['cells'])
+    after = Package(main)
+    main_pid = headers.package_id(after.name)
+    main_index = base.files[main_path]
+    outputs.append((main_path, main, base_header.entries[main_pid].shader_maps, base.chunk_ids[main_index][8:]))
     if visibility:
         replay['sightlines'] = visibility
     pid = headers.package_id(Package(forward).name)

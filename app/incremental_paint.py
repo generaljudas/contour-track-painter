@@ -531,6 +531,10 @@ def select_parent(current, progress, *, preview=False):
             and not _has_continuous_dunes(audit)):
         progress('Updating the gravel, verge and dunes together for this stage.')
         return None
+    from dune_fade import reusable
+    if not reusable(previous, current, audit.get('horizon')):
+        progress('Rebuilding the foliage fade to match Greece Style Fill.')
+        return None
     if not audit.get('fence_orientation') and any(p['asset'] in X_AXIS_FENCES for p in previous['added']):
         return None
     if any(record.get('placement_ids') and uses_static_mesh(record['mesh'])
