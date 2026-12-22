@@ -41,7 +41,51 @@ WRITERS = {
 }
 
 
+IMPERIAL_MANIFEST = '872cd906ff485793041f7b045d691a3a1fa089b1bad6b0043667a758cab9c2c3'
+
+
+def imperial_runtime(base, destination, slug, launcher):
+    """Use the Windows 0.3.23 runtime with the reviewed public cook and driver."""
+    manifest = base/'PACKAGE-MANIFEST.json'
+    recipe.require(sha(manifest) == IMPERIAL_MANIFEST, 'Use the verified Windows 0.3.23 package.')
+    files = json.loads(manifest.read_bytes())['files']
+    app = HERE.parent/'app'
+    with ZipFile(destination, 'x', ZIP_DEFLATED, compresslevel=3) as kit:
+        for name, expected in files.items():
+            rel = Path(name)
+            if rel.parts[0] not in ('runtime', 'engine') or name == 'runtime/python/codex-rejected-cas.pem':
+                continue
+            file = (base/rel).resolve(strict=True)
+            recipe.require(file.is_relative_to(base) and sha(file) == expected, 'Changed dependency: '+name)
+            if rel.suffix.lower() in {'.pak', '.utoc', '.ucas', '.uexp', '.umap', '.uasset', '.ubulk',
+                                      '.png', '.jpg', '.jpeg', '.dds'}:
+                recipe.require(name == 'engine/remixer/stagegen/build/empty_mod.pak' and
+                               expected == '75e7144577253917f6da7312ef5e585b12fb728226a22b0938323751a6b555cd')
+            kit.write(file, name)
+        for name in sorted(files):
+            if '/' not in name and name.endswith('.py') and not name.startswith('test_'):
+                kit.write(app/name, name)
+        for name in ('imperial_dunes.py', 'sand_transition.py', 'dune_fade.py'):
+            if name not in files:
+                kit.write(app/name, name)
+        for name in sorted(LAYOUTS[slug] | {'catalog.json', 'README.md'}):
+            rel = 'sample-data/showcases/'+name
+            kit.write(app/rel, rel)
+        for name in ('worker.py', 'stage_doctor.py', 'launcher_compat.py', 'menu_audit.py', 'recipe.py',
+                     'source_recipe.py', 'crowd_banks.py', 'imperial_banks.py', 'maintenance.py',
+                     'checksums/'+slug+'.json'):
+            kit.write(HERE/name, name)
+        if launcher:
+            kit.write(HERE/'launcher_zip.py', 'launcher_zip.py')
+        for name in ('LICENSE', 'docs/licensing.md'):
+            kit.write(HERE.parent/name, name)
+        kit.write(HERE/'NOTICE.md', 'STAGE-NOTICE.md')
+    print('runtime', destination.stat().st_size, sha(destination), flush=True)
+
+
 def runtime(base, destination, slug, *, launcher=False):
+    if slug in source_recipe.IMPERIAL:
+        return imperial_runtime(base, destination, slug, launcher)
     if slug == 'gold-hill':
         from gold_hill_kit import assemble
         return assemble(base, destination, launcher)

@@ -89,6 +89,21 @@ class FadeTests(unittest.TestCase):
                     dunes.ensure_survey()
                 self.assertFalse(target.exists())
 
+    def test_stock_only_driver_never_fetches_a_missing_or_changed_crop(self):
+        import imperial_dunes
+        import os
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as root, patch.dict(os.environ, CONTOUR_DATA=root,
+                                                      CONTOUR_SETUP_STOCK_ONLY='1'), patch(
+                'urllib.request.urlopen') as fetch:
+            with self.assertRaises(FileNotFoundError):
+                imperial_dunes.ensure_survey()
+            (Path(root)/'imperial.f32').write_bytes(b'damaged')
+            with self.assertRaisesRegex(ValueError, 'Incorrect Imperial elevation'):
+                imperial_dunes.ensure_survey()
+            fetch.assert_not_called()
+
     def test_survey_repair_on_demand(self):
         import imperial_dunes
         with patch.object(imperial_dunes,'survey',side_effect=[ValueError(),42,42]), patch.object(

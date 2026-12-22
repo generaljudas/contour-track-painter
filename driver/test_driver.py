@@ -306,10 +306,18 @@ class RecipeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 export_source.painting(doc | extra, 'test', 1)
 
+    def test_imperial_menu_and_output_priorities(self):
+        for slug, old in [('el-habal', 7), ('panuco-forward', 7), ('free-draw-hairpin', 1)]:
+            row = source_recipe.reference(slug)
+            self.assertEqual(row['version'], old+1)
+            self.assertEqual(launcher_zip.MENUS[slug, old], launcher_zip.MENUS[slug, old+1])
+            self.assertNotEqual(launcher_zip.identity(row)[1], launcher_zip.identity(dict(row, version=old))[1])
+            self.assertEqual(len(launcher_zip.expected_files(row)), 9)
+
     def test_two_pinned_documents_and_exact_stage_image(self):
         key = recipe.STAGES['el-habal'][0]
         frame = b'approved frame'
-        def sample(extra=False, photo=False, png=frame):
+        def sample(extra=False, photo=False, png=frame, crop=True):
             stream = io.BytesIO()
             with ZipFile(stream, 'w', ZIP_DEFLATED) as archive:
                 archive.writestr('road.json', b'{}')
@@ -319,6 +327,10 @@ class RecipeTests(unittest.TestCase):
                 archive.writestr('painting.json', json.dumps(doc))
                 if png is not None:
                     archive.writestr('loading.png', png)
+                if crop:
+                    archive.writestr('imperial.f32', b'elevation')
+                archive.writestr('edge.json', b'[]')
+                archive.writestr('camber.json', b'[]')
                 if extra:
                     archive.writestr('extra.pak', b'unexpected')
             return stream.getvalue()
@@ -334,7 +346,7 @@ class RecipeTests(unittest.TestCase):
         slug, metadata, road, doc = read_pinned(good)
         self.assertEqual((slug, metadata['source'], road), ('el-habal', {'showcase':'hafren'}, b'{}'))
         self.assertEqual(doc['loading_photo'], dict(name='test.png', png=base64.b64encode(frame).decode()))
-        for payload in (sample(extra=True), sample(photo=True), sample(png=None), sample(png=b'wrong')):
+        for payload in (sample(crop=False), sample(extra=True), sample(photo=True), sample(png=None), sample(png=b'wrong')):
             with self.assertRaises(ValueError):
                 read_pinned(payload)
 
@@ -351,8 +363,8 @@ class RecipeTests(unittest.TestCase):
         for slug in recipe.STAGES:
             row = source_recipe.reference(slug)
             castle = slug == 'castle-creek'
-            first = slug in ('free-draw-hairpin', 'gold-hill')
-            self.assertEqual(row['version'], 1 if first else 8 if castle else 7)
+            version = {'gold-hill': 1, 'free-draw-hairpin': 2}.get(slug, 8)
+            self.assertEqual(row['version'], version)
             if castle:
                 self.assertEqual(row['timing_gates_m'][::3], [40., 6740.])
             self.assertTrue(row['photo'])
@@ -370,7 +382,7 @@ class RecipeTests(unittest.TestCase):
             for name, f in row['files'].items():
                 target = source_recipe.release_name(name, f['role'], row['version'])
                 if f['role'] == 'paint':
-                    self.assertIn('_82_P.' if first else '_89_P.' if castle else '_88_P.', target)
+                    self.assertIn(f'_{81+version}_P.', target)
                 else:
                     self.assertEqual(name, target)
 

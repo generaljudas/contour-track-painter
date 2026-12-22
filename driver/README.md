@@ -22,7 +22,7 @@ Use this separate Windows download for a first install with [VictorLab75’s ACR
 
 The ZIP contains local game data. Keep it on this PC. You can delete it after importing. Reopen the EXE to find or rebuild it. A valid ZIP can be reused. If the EXE stops, use **Copy report**. Once imported, use the launcher’s merge report for missing stages.
 
-For a maintainer build pass `--launcher-zip` to `driver/package_trial.py` with the approved sources for El Habal and Pánuco (Edition 7) and Castle Creek (Edition 8), using a separate output directory. Test the resulting private ZIP with ModInstaller.Plan, Install and TableMerge.Run against an isolated game. Compare all previous menu links, one new Forward route and photo, the nine file hashes and unrelated files before publishing the EXE. Keep the ZIP out of the release.
+For a maintainer build, follow the [Imperial package instructions](#imperial-stage-installers). Test the generated ZIP with ModInstaller.Plan, Install and TableMerge.Run against an isolated game. Compare all previous menu links, one new Forward route and photo, the nine file hashes and unrelated files before publishing the EXE.
 
 If the car revs but stays still at the start, try **Complete start** with handbrake assist off. This helped during a keyboard test on Pánuco. ACR’s Quick start setting is separate from the optional Quick Drive app. Use the same tool for installation, updates and removal. Quick Drive can start a session for a recognized stage. It cannot repair an installation.
 
@@ -128,24 +128,18 @@ For Gold Hill, extract the embedded `kit.zip` resource from the archived [Castle
 
 Use `--verify` on both EXEs. For isolated worker tests extract the new kit and run its `runtime/python/python.exe -I -B unpack_runtime.py` once in the extraction directory. The embedded interpreter expands the XZ archive before either worker starts. No external Python or Node installation is required. See the [audit](AUDIT.md) for the exact source and the compact runtime.
 
-Use the public checkout and the verified [Windows 0.3.0](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0) extraction. Use private output folders outside Git and a disposable profile. Each source pair consists of the track's `road.json` and the frozen `project.trackpaint.json`. The exporter uses the approved saved photographs for El Habal and Pánuco. Supply the separate Castle Creek PNG as `$castlePhoto`. The exporter and packager need no access to the game. Each recipe includes exactly one checked 1920 × 1080 PNG. The packager verifies the base manifest and uses the Windows x64 .NET Framework compiler. Each stage gets a separate kit and output directory.
+### Imperial stage installers
+
+Use the public checkout and the verified Windows [0.3.23 runtime](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.23). Supply the three reviewed `stage.recipe` resources as `el-habal.source`, `panuco-forward.source` and `free-draw-hairpin.source`. Each is a standard ZIP embedded in its matching EXE. Confirm the full SHA-256 against [the source pins](source_recipe.py). The recipe contains a road, painting, loading image, survey crop, edge foliage and camber instructions. The historical three-file export tool only produces earlier inputs.
 
 ```powershell
 $python = Join-Path $base 'runtime/python/python.exe'
-& $python -I -B driver/export_source.py el-habal $habalRoad $habalDraft "$out/el-habal.source"
-& $python -I -B driver/export_source.py panuco-forward $panucoRoad $panucoDraft "$out/panuco-forward.source"
-& $python -I -B driver/export_source.py castle-creek $castleRoad $castleDraft "$out/castle-creek.source" --photo $castlePhoto
-& $python -I -B driver/package_trial.py $base "$out/installers" "$out/el-habal.source" "$out/panuco-forward.source" "$out/castle-creek.source"
+$recipes = @("$out/el-habal.source", "$out/panuco-forward.source", "$out/free-draw-hairpin.source")
+& $python -I -B driver/package_trial.py $base "$out/setup" @recipes
+& $python -I -B driver/package_trial.py $base "$out/launcher" @recipes --launcher-zip
 ```
 
-Use `--verify` on each EXE to unpack and check embedded resources without starting the install worker. To reproduce the package comparison, extract the corresponding `kit.zip` to an empty directory. Use its Python, set `LOCALAPPDATA` to a disposable profile and `CONTOUR_GAME_ROOT` to the supported read-only game source. Give the comparison tool the archive, reference build directory for the same edition, new private rebuild directory and new report path.
-
-```powershell
-& "$kit/runtime/python/python.exe" -I -B driver/verify_photos.py "$out/el-habal.source" "$out/panuco-forward.source" "$out/castle-creek.source"
-& "$kit/runtime/python/python.exe" -I -B driver/compare_source.py "$out/el-habal.source" $habalBuild "$out/check-habal" "$out/habal.json" --cook
-```
-
-The photo check verifies every visible pixel against its recipe and all three menu entries in a temporary directory. Compare the rebuild JSON with the matching [checksums](checksums) as parsed objects. These files contain only hashes, sizes, identifiers, timing and roles. Any new edition requires a fresh provenance review, input and output pins, a new version and a separate install trial. Keep installer archives, generated game files, private output and Windows binaries outside the repository. The public page in [docs](../docs/index.html) uses the three approved frames and route outlines derived from the road data. Publish its companion materials with the versioned stage release, keeping the latest Contour editor release separate.
+Use `--verify` on each EXE. Compare the shared runtime files, six rebuilt output sizes and hashes, and each launcher's independent menu. Keep the nine-file ZIP generated for ACR Launcher on the test PC. Verify its menu merge and the standard installer’s installation and removal against isolated fixtures.
 
 ## Tests
 

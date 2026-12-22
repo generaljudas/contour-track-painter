@@ -194,14 +194,27 @@ def build(record, directory, progress):
     progress('Verifying the installed road, collision and scenery.')
     for name, rec in parent.files.items():
         require_file(parent.mods/name, rec)
-    rows, stations = parent.road()
-    import camber_scenery
-    angles, widths = geometry.profile(stations, draft['edits'], parent.gates, widths=True)
-    change = geometry.Surface(rows, geometry.displacements(rows, angles, widths)) if angles.any() else None
-    prior = parent.audit
     paint = next_stem(parent.stage)
     world = parent.stems['world'][:-12] + record['id'][:8] + '_9_P'
     roles = {world:'world', paint:'paint'}
+    result = fit_archives(parent, draft['edits'], roles, directory, progress)
+    result['camber'].update(draft)
+    prior = parent.audit
+    shutil.copyfile(parent.source/'project.trackpaint.json', directory/'project.trackpaint.json')
+    return dict(stage=parent.stage, new_stage=True, level=prior['level'], title=prior['title'], reverse=False,
+                game_build=prior['game_build'], revision=prior['revision'], project_sha256=prior['project_sha256'],
+                providers=[], representation=prior['representation'], timing_gates_m=parent.gates,
+                menu_tables_changed=0, ground_style=prior['ground_style'], writers=writers(),
+                **result)
+
+
+def fit_archives(parent, edits, roles, directory, progress):
+    """Apply a checked profile to road geometry, physics and attached scenery."""
+    rows, stations = parent.road()
+    import camber_scenery
+    angles, widths = geometry.profile(stations, edits, parent.gates, widths=True)
+    change = geometry.Surface(rows, geometry.displacements(rows, angles, widths)) if angles.any() else None
+    prior = parent.audit
     original, counts, chunks, hashes = {}, {}, {}, {}
     error = 0.
     for stem, role in roles.items():
@@ -231,10 +244,6 @@ def build(record, directory, progress):
             chunks[stem] = copy_archive()
         for ext in EXTENSIONS:
             hashes[stem+ext] = digest(directory/(stem+ext))
-    shutil.copyfile(parent.source/'project.trackpaint.json', directory/'project.trackpaint.json')
-    return dict(stage=parent.stage, new_stage=True, level=prior['level'], title=prior['title'], reverse=False,
-                game_build=prior['game_build'], revision=prior['revision'], project_sha256=prior['project_sha256'],
-                providers=[], representation=prior['representation'], timing_gates_m=parent.gates,
-                menu_tables_changed=0, ground_style=prior['ground_style'], writers=writers(),
-                files=list(hashes), file_hashes=hashes, container_roles=roles, container_chunks=chunks,
-                camber=dict(**draft, original=original, scenery=report, vertices=counts, max_relief_error_m=error))
+    return dict(files=list(hashes), file_hashes=hashes, container_roles=roles, container_chunks=chunks,
+                camber=dict(edits=edits, original=original, scenery=report, vertices=counts,
+                            max_relief_error_m=error))
