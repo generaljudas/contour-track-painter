@@ -5,7 +5,7 @@ export function roadEditRequest(text){
  if(workflowRequest(text))return false;
  const s=text.toLowerCase().replace(/\s+/g,' ');
  if(/\b(count|list|measure|highlight|find|flag|jump|show|mark|detect|identify|display|plot|rank|counter|panel|button|markers?)\b/.test(s))return false;
- return /\b(?:add|insert|remove|draw|change|edit|move|reshape|adjust|redo|delete|create|want)\s+(?:(?:some|a|an|my|the|more|extra|new|another|additional|sharper|tighter|road|control|stage|\d+)\s+){0,4}(?:turns?|curves?|bends?|hairpins?|corners?|points?|elevation|route|road|path|length)\b/.test(s)||
+ return /\b(?:add|insert|remove|draw|change|edit|move|reshape|adjust|redo|delete|create|want)\s+(?:(?:some|a|an|my|the|more|extra|new|another|additional|sharper|tighter|road|control|stage|\d+)\s+){0,4}(?:turns?|curves?|bends?|hairpins?|corners?|points?|elevation|route|road|sketch|path|length)\b/.test(s)||
   /\b(?:lengthen|lenghten|shorten|extend|redraw|reshape|reroute|reopen)\b.*\b(?:stage|route|road|track|sketch)\b/.test(s)||
   /\b(?:stage|route|road|track|make it)\b.{0,42}\b(?:longer|shorter|more turns)\b/.test(s)||
   /\b(?:back to|return to|reopen)\b.{0,18}\b(?:drawing board|free draw)\b/.test(s);
@@ -39,7 +39,7 @@ export function conversation(log,editor){
    'This road has no editable Free Draw sketch. For a measured route, import the survey again and trace a new line. For an invented route, choose New Track → Open Free Draw.');
   if(available){
    const b=document.createElement('button');
-   b.type='button';b.textContent='Edit road';
+   b.type='button';b.textContent='Edit sketch';
    b.onclick=()=>{if(editor.read().survey?.stage?.key===key)editor.editRoad();else say('The open road has changed. Ask again on this road.')};
    log.lastChild.append(b);
    log.scrollTop=log.scrollHeight;

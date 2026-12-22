@@ -503,6 +503,9 @@ function serializeSketch(){
 // The desktop editor embeds the same drawing surface. Its parent owns the
 // route name, confirmation and creation of the independent stage.
 if (window.parent!==window) {
+  // The parent offers Camber in 3D for the installed road separately.
+  $('enterRide').textContent=$('bankMode').textContent=$('bankShortcut').textContent='Sketch tilt';
+  $('enterRide').title='Tilt the road in this sketch only';
   window.contourDrawing={
     open(sketch){
       if(!change(sketch))throw Error(message);

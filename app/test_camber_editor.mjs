@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {roadEditor} from './ui/road_editor.js';
 import {createRequire} from 'node:module';
 import {camberEditor,widthStroke} from './ui/camber.js';
 import {profileAt,widthAt,widthGuide,resizeWidths} from './ui/camber_view.js';
@@ -14,7 +15,7 @@ function element(){
   getContext:()=>ctx,getBoundingClientRect:()=>({top:0}),addEventListener(name,fn){this[name]=fn},querySelector:()=>({}),
   showModal(){this.open=true},close(){this.open=false},replaceChildren(){this.children=[]},
   append(child){this.children.push(child);child.remove=()=>this.children.splice(this.children.indexOf(child),1)},
-  get lastChild(){return this.children.at(-1)},add(){},click(){if(!this.disabled)return this.onclick({})}
+  get lastChild(){return this.children.at(-1)},add(){},focus(){},click(){if(!this.disabled)return this.onclick({})}
  };
 }
 const nodes=new Map();
@@ -38,18 +39,69 @@ const rows=stations.map(s=>Array.from({length:19},(_,i)=>[s,i-9,0]));
 let saved=structuredClone(turns),writes=0;
 const preferences=new Map();
 globalThis.localStorage={getItem:k=>preferences.get(k)??null,setItem:(k,v)=>preferences.set(k,v)};
-camberEditor(async(method,p)=>{
- if(method==='camber.list')return [{stage:'test',title:'Test',length:300}];
- if(method==='camber.open')return {stage:'test',length:300,stations,rows,edits:structuredClone(saved),installed:turns};
+let current={key:'test'};
+const opened=[];
+cb('PickerHint').textContent='Choose an installation';
+const camber=camberEditor(async(method,p)=>{
+ if(method==='camber.list')return ['test','lidar-survey','lidar-drawing'].map(stage=>({stage,title:stage,length:300}));
+ if(method==='camber.open')opened.push(p.stage);
+ if(method==='camber.open')return {stage:p.stage,length:300,stations,rows,edits:structuredClone(saved),installed:turns};
  assert.equal(method,'camber.save');
  saved=structuredClone(p.edits);writes++;
  return {revision:String(writes)};
-},()=>'test');
+},()=>current.key);
 const input=(id,value)=>{const el=cb(id);el.value=value;el.oninput({target:el})};
 const go=s=>input('Travel',s);
 const click=id=>cb(id).click();
 const key=code=>listeners.keydown({code,key:code,preventDefault(){},stopPropagation(){}});
 
+// Both map entries target the current installation, even when it isn't first.
+const sketch={key:'lidar-drawing',name:'Drawing',source:{kind:'contour-sketch/1'}};
+const road=roadEditor({current:()=>current,openCamber:camber.open,canOpen:()=>true,hasChanges:()=>false,
+ rpc:async method=>{assert.equal(method,'stage.get_sketch');return {}}});
+for(const stage of [sketch,{key:'lidar-survey'}]){
+ current=stage;road.stageLoaded(stage);
+ assert.equal(get('openCamber').hidden,false);
+ assert.equal(get('editRoad').hidden,stage!==sketch);
+ await get('openCamber').click();
+ assert.equal(cb('Road').value,stage.key);
+ assert.equal(cb('Picker').hidden,true);
+ assert.equal(cb('Count').textContent,'3 edits');
+ click('Close');
+}
+current={key:'lidar-missing'};road.stageLoaded(current);
+await get('openCamber').click();
+assert.equal(cb('Picker').hidden,false);
+assert.match(cb('PickerHint').textContent,/Build & Install/);
+assert.deepEqual(opened,['lidar-drawing','lidar-survey']);
+click('Close');
+await get('startCamber').click();
+assert.equal(cb('PickerHint').textContent,'Choose an installation');
+click('Close');
+// Opening camber on top of a modified drawing must keep the frame alive.
+current=sketch;road.stageLoaded(current);
+const slot=get('roadFrame');
+const drawing={open(){},changed:()=>true};
+slot.replaceChildren=frame=>{
+ slot.frame=frame;
+ if(frame){frame.contentWindow={contourDrawing:drawing};frame.onload()}
+};
+await get('editRoad').click();
+const frame=slot.frame;
+await get('roadCamber').click();
+assert.equal(cb('Road').value,sketch.key);
+click('Close');
+assert.equal(get('roadEditor').open,true);
+assert.equal(slot.frame,frame);
+globalThis.confirm=()=>false;
+get('roadBack').click();
+assert.equal(get('roadEditor').open,true);
+globalThis.confirm=()=>true;
+get('roadBack').click();
+assert.equal(get('roadEditor').open,false);
+delete globalThis.confirm;
+current={key:'test'};road.stageLoaded(current);
+assert.ok(get('openCamber').hidden&&get('editRoad').hidden);
 await get('openCamber').click();
 assert.equal(cb('SmoothingOut').textContent,'40 m each way');
 input('Smoothing',16);

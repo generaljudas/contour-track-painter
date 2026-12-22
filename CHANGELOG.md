@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.21
+
+- **Camber in 3D** now opens the same angle, bank width and smoothing controls above the map for Free Draw and LiDAR drafts. Existing edits load from the installed road.
+- **Edit sketch** opens the original Free Draw drawing for creating a new stage. You can open **Camber in 3D** from the drawing and return without losing your sketch edits.
+
 ## 0.3.20
 
 - **Width smoothing** remembers your choice of 0–100 m before and after each width change. It starts at 40 m each way. Width painting blends across connected banks as you glide.

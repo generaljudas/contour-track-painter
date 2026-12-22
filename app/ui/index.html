@@ -59,7 +59,7 @@
  </div>
  <div id="cbPicker">
   <h2>Choose an installed stage</h2>
-  <p>Open the road you drive in ACR. Your painting drafts stay separate.</p>
+  <p id="cbPickerHint">Open the road you drive in ACR. Your painting drafts stay separate.</p>
   <div id="cbChoices"></div>
  </div>
  <div class="cb-body">
@@ -128,7 +128,10 @@
 <ul id="paintLayersList" aria-label="Painted assets"></ul>
 <div class="paint-layers-actions"><button type="button" id="removePaintLayer" disabled>Remove all placements</button><p>Select an asset to highlight it in Plan view and edit its placements.</p></div>
 </div></aside>
-<section id="mapPanel"><div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">No draft open</strong><span id="currentDraftState" role="status"></span><div class="route-choice">Road <span id="currentRoute">No track open</span><select id="stage" hidden aria-label="Road"></select></div></div><button type="button" id="openCamber" hidden>Camber in 3D</button><button type="button" id="editRoad" hidden>Edit road</button><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on">Plan</button><button id="driverMode">Driver view</button></div></div>
+<section id="mapPanel"><div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">No draft open</strong><span id="currentDraftState" role="status"></span><div class="route-choice">Road <span id="currentRoute">No track open</span><select id="stage" hidden aria-label="Road"></select></div></div><div class="stage-tools">
+ <button type="button" id="openCamber" title="Adjust camber, bank width and smoothing on the installed road" hidden>Camber in 3D</button>
+ <button type="button" id="editRoad" title="Edit the original Free Draw sketch to create a new stage" hidden>Edit sketch</button>
+</div><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on">Plan</button><button id="driverMode">Driver view</button></div></div>
 <div class="viewport" id="viewport">
 <canvas id="perspective" aria-hidden="true" hidden></canvas>
 <canvas id="map" tabindex="0" aria-label="Track painting canvas"></canvas><div class="floating tools">
@@ -296,10 +299,11 @@
   </div>
  </div>
 </dialog>
-<dialog id="roadEditor" aria-label="Edit road in Free Draw">
+<dialog id="roadEditor" aria-label="Edit sketch in Free Draw">
   <div id="roadFrame"></div>
   <div class="road-actions">
     <button id="roadBack">Back to painting</button>
+    <button id="roadCamber" title="Open the installed road and keep this sketch open">Camber in 3D</button>
     <div class="road-copy"><label for="roadName">New stage name</label><input id="roadName" maxlength="70" required></div>
     <p id="roadNotice" role="status"></p>
     <button id="roadCreate" class="primary" disabled>Create new stage</button>
