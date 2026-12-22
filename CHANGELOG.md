@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.23
+
+- Drag **Width smoothing** to preview the selected segment in 3D. Release to keep the result and use **Undo** to reverse the drag. **Off** restores the underlying painted widths even after saving and reopening.
+
 ## 0.3.22
 
 - Set **Width smoothing** separately on each turn or pass. The knob follows your position while cruising. Save to keep the distances with the road.
