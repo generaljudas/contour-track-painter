@@ -321,7 +321,7 @@ def _verify_dressing(main, rows):
             raise ValueError('A stage dressing cell is missing from the Forward layer.')
 
 
-def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=False, crowd_plan=None):
+def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=False, crowd_plan=None, dune_band=None):
     """Cook one frozen imported-stage draft locally; return an install audit."""
     from placement_workers import export_for_cook
     from ground_contact import apply_ground_contact
@@ -455,7 +455,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     # existing route. Leave the immutable road and collision cache alone.
     replay = None
     import dune_fade
-    fade = imperial and not window and not driver_trial and any(dune_fade.sources(placed))
+    fade = imperial and not window and (not driver_trial or dune_band is not None) and any(dune_fade.sources(placed))
     sand = []
     if original_test:
         from dune_surround import apply_original_test
@@ -471,7 +471,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     if fade:
         mesh, = sand
         edge, extra, cliffs = dune_fade.encode(
-            track, mesh, placed, fit, len(records)+len(course_records), progress)
+            track, mesh, placed, fit, len(records)+len(course_records), progress, band=dune_band)
         streams.extend(edge)
         course_records.extend(edge)
         outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)

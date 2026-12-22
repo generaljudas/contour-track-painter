@@ -97,6 +97,10 @@ def _grid(path, stamp):
             if im.size != (10012, 10012) or im.tag_v2[33550][:2] != (1., 1.):
                 raise ValueError('Unsupported Imperial survey grid.')
             patch = np.array(im.crop((4771, 2946, 8191, 6366)), dtype='f')
+    return _levels(patch)
+
+
+def _levels(patch):
     # Keep the actual ridges. Prefilter each scale before sampling more distant ground.
     levels = []
     for _ in range(5):
@@ -106,7 +110,18 @@ def _grid(path, stamp):
     return levels
 
 
+@lru_cache(1)
+def _driver_grid(path):
+    # Lossless little-endian crop of the pinned USGS survey. No network in Setup.
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != '4fe7787a3d96830d2eb20167b8a30e27298495868afacc433185054e05901a59':
+        raise ValueError('Incorrect Imperial elevation data.')
+    return _levels(np.frombuffer(raw, '<f4').reshape(3420, 3420))
+
+
 def survey():
+    if os.environ.get('CONTOUR_SETUP_STOCK_ONLY') == '1':
+        return _driver_grid(Path(os.environ['CONTOUR_DATA'])/'imperial.f32')
     path = cache()
     if not path.is_file():
         raise ValueError('Get the Imperial survey before fitting terrain.')
@@ -119,6 +134,8 @@ def ensure_survey():
     try:
         return survey()
     except (ValueError, FileNotFoundError):
+        if os.environ.get('CONTOUR_SETUP_STOCK_ONLY') == '1':
+            raise
         prepare()
         return survey()
 

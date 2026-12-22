@@ -8,6 +8,21 @@ from host import FORWARD
 from stagegen.extract.zen import Package
 
 
+def _driver_layout(row, doc, crowd_plan):
+    # The two audited driver recipes only remove steep foliage. Neither
+    # introduces a new obstacle, so both keep their original camera layouts.
+    import os
+    if crowd_plan is None or os.environ.get('CONTOUR_SETUP_STOCK_ONLY') != '1':
+        return False
+    from showcases import scene_hash
+    approved = {
+        'hafren': '980f0b87be204c2c240b308c75c37d774a094a27fb3155781619d519f4bc43ff',
+        'north-wales': '63cc568e221779079643d0eb58afa76bfc586959aff8c855ae3a2b724ac44469',
+    }
+    return (not doc['removed'] and doc.get('far_away') == {'preset': 'imperial_360'}
+            and scene_hash(doc['added']) == approved.get(row['id']))
+
+
 def plan_dressing(track, doc, placed, base, info, progress, *, crowd_plan=None):
     """Use the same obstacles, authored layouts and final camera checks in both paths."""
     from replay_cameras import plan
@@ -20,7 +35,7 @@ def plan_dressing(track, doc, placed, base, info, progress, *, crowd_plan=None):
     if row and doc['stage_dressing'] == DENSE:
         recipe = edition_layout(row, track)
         if track.key == row['key']:
-            if len(placed) != len(doc['added']) or not curated(row, doc):
+            if len(placed) != len(doc['added']) or not (curated(row, doc) or _driver_layout(row, doc, crowd_plan)):
                 raise ValueError('The official painting changed. Open an editable copy.')
             edition = recipe
         else:

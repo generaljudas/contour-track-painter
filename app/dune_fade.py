@@ -87,14 +87,14 @@ def fit_band(track, vertices, faces, rim, edges, rows):
     return extended, [rows[i] for i in np.flatnonzero(keep)], int(np.sum(outside & (grades >= CLIFF_GRADE)))
 
 
-def encode(track, mesh, placed, fit, start, progress):
+def encode(track, mesh, placed, fit, start, progress, *, band=None):
     import project
     from assets import mesh as asset_mesh
     from ground_contact import apply_ground_contact
     from new_stage_cook import encode_cells
     vertices, faces, rim, edges = mesh
     progress('Fading Greece Style Fill into the first 54 m of surveyed dunes.')
-    rows = candidates(placed, rim, edges)
+    rows = candidates(placed, rim, edges) if band is None else band
     extended, rows, cliffs = fit_band(track, vertices, faces, rim, edges, rows)
     radii = {}
     accepted, locations = [], []

@@ -34,6 +34,12 @@ MENUS = {
 }
 
 
+# Identical stage IDs, timing, loading image and stock-based menu rows.
+MENUS['el-habal', 8] = MENUS['el-habal', 7]
+MENUS['panuco-forward', 8] = MENUS['panuco-forward', 7]
+MENUS['free-draw-hairpin', 2] = MENUS['free-draw-hairpin', 1]
+
+
 def identity(row):
     slug, version = row['slug'], row['version']
     check((slug, version) in MENUS, 'LOCAL-VERIFY')

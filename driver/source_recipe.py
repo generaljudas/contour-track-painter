@@ -1,4 +1,4 @@
-"""Two source documents and an approved loading PNG. No game archives or patches."""
+"""Pinned road, painting, photo and optional surveyed terrain. No game archives or patches."""
 import base64
 from contextlib import contextmanager
 import hashlib
@@ -14,14 +14,18 @@ from zipfile import ZipFile, ZIP_DEFLATED
 from recipe import BUILD, FORMAT, PHOTOS, STAGES, check_header, digest, require
 
 # Pin the entire ZIP, including comments, metadata and any bytes outside its entries.
-# The exporter runs without a configured game or engine. See export_source.py.
+# See AUDIT.md for the six-part Imperial inputs and export_source.py for older stages.
 SOURCES = {
     'e7cc4ac8370ab055be60bcb60d0bfd04d526ba6574eeaf39cea93436dd8d040f': ('gold-hill', 'fencing-cones'),
-    'e97f9e66c23abcfa6a41ea6a0ca2f400e0f49d77639ad03b6cbb4a84a1c32521': ('el-habal', 'hafren'),
-    '86db6b2f5edb234e120561e9695409824daf61a06eb9fb93d34df9f3416efdbd': ('panuco-forward', 'north-wales'),
+    '5f3662148200554ae1ab925e1aba623f9d2d4658261ef8ee119030e45018a8fa': ('el-habal', 'hafren'),
+    'c97bac1ab546e9dff4c28e1cc6147d847ab447f30842fcf5d35ebb38fbc2951b': ('panuco-forward', 'north-wales'),
     '8d6c5f3a3e0ecc532b3a0f0d6979c94cd3483f74524034ed6eaaef685003b698': ('castle-creek', None),
-    'a8c55a8fdd95950e1c55a0e5d82bce0c3ae1cb3f2cd1be3201ee134e68e43a46': ('free-draw-hairpin', None),
+    'a054437d29b9ac67b029b2e1447411eb008a4f7829813728f34295705ecb6903': ('free-draw-hairpin', None),
 }
+
+
+IMPERIAL = {'el-habal': (725074, 8023, 0), 'panuco-forward': (1315956, 147249, 0),
+            'free-draw-hairpin': (92406, 10488, 11)}
 
 
 def identity(stream):
@@ -35,8 +39,13 @@ def read(stream):
     slug, showcase = identity(stream)
     key, title, _ = STAGES[slug]
     with ZipFile(stream) as archive:
-        require(archive.namelist() == ['road.json', 'painting.json', 'loading.png'])
-        for entry, limit in zip(archive.infolist(), (16, 300, 7), strict=True):
+        names = ['road.json', 'painting.json', 'loading.png']
+        limits = [16, 300, 7]
+        if slug in IMPERIAL:
+            names.extend(['imperial.f32', 'edge.json', 'camber.json'])
+            limits.extend([45, 34, 1])
+        require(archive.namelist() == names)
+        for entry, limit in zip(archive.infolist(), limits, strict=True):
             require(entry.compress_type == ZIP_DEFLATED and 0 < entry.file_size <= limit*1024**2)
         road = archive.read('road.json')
         doc = json.loads(archive.read('painting.json'))
@@ -78,12 +87,31 @@ def cook(path, folder, progress):
     require(writers['world'] == 5 and writers['dressing'] == 10)
     from crowd_banks import supplement
     crowd_plan = None if slug in ('free-draw-hairpin', 'gold-hill') else supplement
-    return new_stage_cook.build(doc, folder, progress, driver_trial=True, crowd_plan=crowd_plan)
+    band, edits = None, []
+    if slug in IMPERIAL:
+        with ZipFile(path) as archive:
+            with (track.parents[1]/'imperial.f32').open('xb') as file:
+                file.write(archive.read('imperial.f32'))
+            band = json.loads(archive.read('edge.json'))
+            edits = json.loads(archive.read('camber.json'))
+        require(doc.get('far_away') == {'preset': 'imperial_360'} and
+                (len(doc['added']), len(band), len(edits)) == IMPERIAL[slug])
+    target = folder.parent/'unbanked' if edits else folder
+    result = new_stage_cook.build(doc, target, progress, driver_trial=True,
+                                  crowd_plan=crowd_plan, dune_band=band)
+    if band is not None:
+        horizon = result['horizon']
+        require(horizon['open_survey_edges'] == 0 and horizon['sand_lighting'] == 2 and
+                horizon['precomputed_sun_shadows'] is False and horizon['dune_band_instances'] > 0)
+    if edits:
+        from imperial_banks import apply
+        result = apply(result, edits, target, folder, progress)
+    return result
 
 
 # Stage editions advance independently. An unrelated installer must keep
 # its existing repair path and paint priority.
-EDITIONS = {'el-habal': 7, 'panuco-forward': 7, 'castle-creek': 8, 'free-draw-hairpin': 1, 'gold-hill': 1}
+EDITIONS = {'el-habal': 8, 'panuco-forward': 8, 'castle-creek': 8, 'free-draw-hairpin': 2, 'gold-hill': 1}
 
 
 def release_name(name, role, edition):
