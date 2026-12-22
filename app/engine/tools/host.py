@@ -29,6 +29,8 @@ def discover():
         from bootstrap import game_info
         info=game_info(selected)
         return info['build'], Path(info['game'])/'acr/Content/Paks'
+    if os.environ.get('CONTOUR_SETUP_STOCK_ONLY') == '1':
+        raise RuntimeError('Stage Setup must select a validated Steam installation first.')
     import winreg
     roots = []
     for hive, key, value in [(winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam', 'SteamPath'),
@@ -93,7 +95,8 @@ class StageFiles:
                 reader.seek(block.offset)
                 data.extend(struct.pack('<IIB', block.csize, block.usize, int(method == 'Oodle')))
                 data.extend(reader.read(block.csize))
-        decoded = subprocess.run(['node', str(ROOT / 'tools/blocks.mjs')], input=data,
+        node = ROOT.parent/'runtime/node/node.exe' if os.environ.get('CONTOUR_SETUP_STOCK_ONLY') == '1' else 'node'
+        decoded = subprocess.run([str(node), str(ROOT / 'tools/blocks.mjs')], input=data,
                                  stdout=subprocess.PIPE, check=True).stdout
         result = decoded[offset % bs:offset % bs + size]
         if len(result) != size:

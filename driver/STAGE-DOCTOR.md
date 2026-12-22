@@ -71,7 +71,9 @@ Use the phase suffix as above. These are starting points for support. Only offer
 | `LAUNCHER-PRIORITY`, `LAUNCHER-DUPLICATE` | A competing menu could override the launcher or another package contains a private Contour level. Check priority counts or duplicate ownership. |
 | `MENU-WARNING` | Check the individual stage links. A pending listing can reflect an old merge, missing inputs or a removed stage. Do not force a refresh on unidentified output. Equal or higher competing menu packages stop changes in 1.0.6.7. |
 | `LAUNCHER-DISABLED`, `LAUNCHER-MOVED` | An existing Contour package may have been moved or switched off. Avoid creating a duplicate. Reproduce the ownership state before recommending a change. |
-| `STEAM-NONE`, `STEAM-MULTIPLE`, `STEAM-MANIFEST` | Confirm Steam can see one usable installation. Reconnect the library or verify ACR in Steam as indicated. Stop if more than one remains. |
+| `STEAM-NONE`, `STEAM-MULTIPLE`, `STEAM-MANIFEST` | In Steam, right-click ACR and select Manage → Browse local files. In Setup 1.0.19 or later use **Choose ACR folder** to select that folder for this session. Both editions recheck the Steam manifest, build and stock archives. |
+| `STEAM-FILES` | Setup found a matching build with incomplete or inaccessible stock archives. Reconnect the game drive, verify installed files in Steam or choose another installation. Leave mods in place. |
+| `HOST-TEMP` | Setup could not create a short local working folder using TMP, TEMP or the Windows profile’s Temp directory. Check that a local temporary directory is available and writable. |
 | `STEAM-BUILD`, `OLD-BUILD` | Compare the detected game or saved listing with the supported build. Supply a compatible edition if available. Never force the check. |
 | `RUNNING`, `GAME-CHECK` | Close ACR, wait for Steam to show Play, then reopen Setup. Investigate process detection if the check still fails. |
 | `REDIRECT`, `GAME`, `LOCATION`, `OFFLINE`, `SOURCE` | Check whether the original game library, Windows account or project drive is available. Keep ownership intact. Reproduce a missing, moved or redirected location if unresolved. |
@@ -91,6 +93,7 @@ Use the phase suffix as above. These are starting points for support. Only offer
 | `ZIP-VERIFY` | ACRLauncher Edition could not confirm all nine files. Keep installed mods in place and collect the EXPORT report. Verify the download and game build before retrying. |
 | `ZIP-EXISTS` | A different or damaged ZIP occupies the export path. Preserve it by moving it out of `%LOCALAPPDATA%\ContourDrivers\Exports`, then choose **Create launcher ZIP** again. No stage was installed. |
 | `DEPENDENCIES`, `REBUILD`, `LOCAL-VERIFY` | Verify ACR through Steam. For a repeat failure, reproduce with the exact release kit and compare the build step, source location and output hashes. |
+| `STOCK-SCENERY` | A painted object was absent from the stock index before the world build. Verify ACR through Steam. This check covers direct painting references. It does not check every template or texture. |
 | `RECOVER-OTHER`, `PENDING`, `REMOVAL` | Recover the named stage or finish the interrupted operation in its original tool first. If unavailable, investigate recovery privately before suggesting more changes. |
 | `STAGE-ENTRY`, `REGISTER`, `RECOVERY` | Keep ACR closed. Check the marker and corresponding recovery screen. For a missing recovery option or a repeat failure, reproduce the failed menu, registration or rollback step and preserve all copies. |
 | `HOST-EXTRACT`, `HOST-KIT`, `HOST-RECIPE`, `HOST-MAINTENANCE`, `HOST-UNPACK` | Check the Windows error for access or space first. Otherwise compare the release checksum and retry with a fresh official copy once. Reproduce extraction of the named component. |

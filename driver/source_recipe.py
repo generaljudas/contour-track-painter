@@ -54,6 +54,14 @@ def read(stream):
     return slug, metadata, road, doc
 
 
+def check_scenery(doc, index):
+    """Use the cook's stock index once, before building the world or painting any cells."""
+    from stage_doctor import Issue
+    assets = {item['asset'] for item in doc['added']}
+    if any('acr/Content/'+asset.removeprefix('/Game/')+'.uasset' not in index for asset in assets):
+        raise Issue('STOCK-SCENERY')
+
+
 def cook(path, folder, progress):
     """Run only in a fresh, isolated child workspace, before project discovery."""
     with path.open('rb') as stream:
@@ -63,7 +71,9 @@ def cook(path, folder, progress):
     (track/'road.json').write_bytes(road)
     (track/'stage.json').write_text(json.dumps(metadata), encoding='utf-8')
     import new_stage_cook
-    require(new_stage_cook.game().build == BUILD)
+    game = new_stage_cook.game()
+    require(game.build == BUILD)
+    check_scenery(doc, game.index)
     writers = new_stage_cook.writers()
     require(writers['world'] == 5 and writers['dressing'] == 10)
     from crowd_banks import supplement
@@ -189,7 +199,9 @@ def reconstruct(path, folder, game, row, progress, only=None):
                 if last.startswith('progress '):
                     progress(last[9:])
             if process.wait() != 0:
-                from stage_doctor import BuildFailure
+                from stage_doctor import BuildFailure, Issue
+                if last == 'doctor-code STOCK-SCENERY':
+                    raise Issue('STOCK-SCENERY')
                 raise BuildFailure(last)
         for name, info in reference(row['slug'])['files'].items():
             target = release_name(name, info['role'], row['version'])
@@ -218,8 +230,10 @@ if __name__ == '__main__':
     try:
         main()
     except Exception as error:
-        from stage_doctor import source_location
+        from stage_doctor import Issue, source_location
         site = source_location(error)
-        if site:
+        if isinstance(error, Issue) and error.code == 'STOCK-SCENERY':
+            print('doctor-code STOCK-SCENERY', flush=True)
+        elif site:
             print('doctor-site', *site, flush=True)
         sys.exit(1)

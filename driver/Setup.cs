@@ -20,7 +20,7 @@ using System.Windows.Forms;
 #endif
 [assembly: AssemblyProduct("Contour Community Stages")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.18."+Pins.Version)]
+[assembly: AssemblyFileVersion("1.0.19."+Pins.Version)]
 
 internal sealed class Setup : Form {
     // Shared with the editor header and the stage cards in docs/stages.css.
@@ -29,13 +29,14 @@ internal sealed class Setup : Form {
     static readonly Color muted = Color.FromArgb(73, 94, 85), line = Color.FromArgb(215, 222, 214);
     readonly Label heading = new Label(), message = new Label();
     readonly Button primary = new Button(), other = new Button(), close = new Button(), copy = new Button();
-    readonly Button doctor = new Button();
+    readonly Button doctor = new Button(), browse = new Button();
     readonly LinkLabel download = new LinkLabel();
     readonly LinkLabel showFiles = new LinkLabel();
     readonly TextBox detail = new TextBox();
     readonly ProgressBar progress = new ProgressBar();
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
-    readonly string folder = Path.Combine(Path.GetTempPath(), "Contour-"+Guid.NewGuid().ToString("N"));
+    readonly string tempName = "Contour-"+Guid.NewGuid().ToString("N");
+    string folder;
     Process process;
     bool busy, canLaunch, launcher;
     string location, approval, selected, summary, exact;
@@ -61,8 +62,29 @@ internal sealed class Setup : Form {
             throw new InvalidDataException("A required file has changed. Download the stage again.");
     }
 
+    string NewTempFolder() {
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        foreach (string parent in new[] { Environment.GetEnvironmentVariable("TMP"),
+                 Environment.GetEnvironmentVariable("TEMP"), String.IsNullOrEmpty(local) ? null : Path.Combine(local, "Temp") }) {
+            try {
+                if (String.IsNullOrEmpty(parent) || parent.Length < 3 || parent[1] != ':' ||
+                    (parent[2] != '\\' && parent[2] != '/') || !Directory.Exists(parent)) continue;
+                string candidate = Path.Combine(Path.GetFullPath(parent), tempName);
+                // Leave room for the deepest runtime library under classic Windows path limits.
+                if (candidate.Length > 150 || Directory.Exists(candidate)) continue;
+                Directory.CreateDirectory(candidate);
+                return candidate;
+            } catch (IOException) { }
+              catch (UnauthorizedAccessException) { }
+              catch (ArgumentException) { }
+              catch (NotSupportedException) { }
+        }
+        throw new IOException("No usable temporary folder.");
+    }
+
     void Unpack() {
-        Directory.CreateDirectory(folder);
+        step = "TEMP";
+        folder = NewTempFolder();
         Extract("kit.zip", Pins.Kit);
         Extract("stage.recipe", Pins.Recipe);
 #if MAINTENANCE
@@ -80,6 +102,7 @@ internal sealed class Setup : Form {
         unpack.UseShellExecute = false;
         unpack.CreateNoWindow = true;
         unpack.EnvironmentVariables["PATH"] = Environment.SystemDirectory;
+        unpack.EnvironmentVariables["TMP"] = unpack.EnvironmentVariables["TEMP"] = folder;
         using (var child = Process.Start(unpack)) {
             child.WaitForExit();
             if (child.ExitCode != 0) throw new InvalidDataException("Could not unpack the stage tools.");
@@ -244,13 +267,15 @@ internal sealed class Setup : Form {
         Controls.Add(progress);
         AddButton(close, "Cancel", 24, 112);
         AddButton(other, "Uninstall", 284, 150);
+        AddButton(browse, "Choose ACR folder", 284, 150);
+        browse.Visible = false;
         AddButton(primary, "Continue", 446, 210);
         AddButton(copy, "Copy report", 446, 210);
         AddButton(doctor, "Stage Doctor", 148, 124);
         copy.Visible = false;
         close.TabIndex = 0;
         doctor.TabIndex = 1;
-        other.TabIndex = 2;
+        other.TabIndex = browse.TabIndex = 2;
         primary.TabIndex = copy.TabIndex = 3;
         showFiles.TabIndex = 4;
         foreach (Button action in new[] { primary, copy }) {
@@ -261,6 +286,20 @@ internal sealed class Setup : Form {
             action.Font = new Font("Segoe UI", 11, FontStyle.Bold);
         }
         copy.Click += delegate { CopyReport(copy); };
+        browse.Click += async delegate {
+            using (var dialog = new FolderBrowserDialog {
+                Description = "Choose the Assetto Corsa Rally folder shown by Steam’s Browse local files.",
+                ShowNewFolderButton = false
+            }) {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                Busy("Checking the selected game folder…");
+                heading.ForeColor = ink;
+                detail.Parent.BackColor = detail.BackColor = Color.FromArgb(241, 245, 239);
+                detail.ForeColor = green;
+                close.Text = "Cancel";
+                await StartWorker(dialog.SelectedPath);
+            }
+        };
         doctor.Click += delegate {
             using (var window = ReportWindow()) window.ShowDialog(this);
         };
@@ -307,7 +346,7 @@ internal sealed class Setup : Form {
     void Busy(string text) {
         busy = true;
         progress.Visible = true;
-        showFiles.Visible = doctor.Visible = copy.Visible = false;
+        showFiles.Visible = doctor.Visible = copy.Visible = browse.Visible = false;
         primary.Visible = other.Visible = close.Enabled = false;
         heading.Text = text;
         message.Text = "Keep ACR closed until this finishes.";
@@ -387,6 +426,10 @@ internal sealed class Setup : Form {
         showFiles.Visible = false;
         download.Visible = phase == "OPEN" && code == "MENU-INPUT-READ" && count == 1;
         copy.Visible = true;
+        bool canBrowse = (phase == "OPEN" || phase == "EXPORT") &&
+            (code == "STEAM-NONE" || code == "STEAM-MULTIPLE" || code == "STEAM-MANIFEST" ||
+             code == "STEAM-BUILD" || code == "STEAM-FILES");
+        browse.Visible = canBrowse;
         heading.Text = count > 1 ? "Stage Doctor found "+count+" issues" : "Stage Doctor needs your attention";
         heading.ForeColor = Color.FromArgb(142, 57, 28);
         detail.Parent.BackColor = detail.BackColor = Color.FromArgb(250, 239, 229);
@@ -398,6 +441,10 @@ internal sealed class Setup : Form {
                        phase == "LAUNCH" ? "Your installation is complete." : "Setup made no changes to game files.")+
             "\r\n\r\nChoose Stage Doctor to see "+(count > 1 ? "all findings" : "the checks")+
             ". For help, copy the report and paste it into your reply. Nothing is sent automatically.";
+        if (canBrowse) {
+            heading.Text = "Check your ACR installation";
+            detail.Text = "In Steam, right-click Assetto Corsa Rally and select Manage → Browse local files.\r\n\r\nChoose that same folder here. Setup will check the game files and build again. This choice applies only to this session.";
+        }
         close.Text = "Close";
     }
 
@@ -406,6 +453,7 @@ internal sealed class Setup : Form {
         // exception text, the command line, stdout or the private on-screen location.
         string code = "HOST-"+step;
         string advice = step == "LAUNCH" ? "Open ACR from your Steam library." :
+            step == "TEMP" ? "Windows could not create a short working folder. Check that your local Temp folder is writable and retry." :
             error is UnauthorizedAccessException ? "Windows denied access. Close other setup windows and retry. Keep Windows protections on." :
             (error.HResult & 0xffff) == 112 ? "Free space on the Windows drive and reopen this download." :
             step == "WORKER" || step == "REPLY" ? "Setup lost contact with the stage worker. Send this report before retrying." :
@@ -416,9 +464,15 @@ internal sealed class Setup : Form {
         Failure(code, advice, 1);
     }
 
-    async Task StartWorker() {
+    async Task StartWorker(string selectedFolder = null) {
         try {
-            await Task.Run((Action)Unpack);
+            if (selectedFolder == null) await Task.Run((Action)Unpack);
+            else {
+                // A discovery failure ends the worker. Reuse the already verified kit.
+                await Task.Run(() => process.WaitForExit());
+                process.Dispose();
+                process = null;
+            }
             step = "WORKER";
             var info = new ProcessStartInfo(Path.Combine(folder, @"runtime\python\python.exe"),
 #if LAUNCHER_ZIP
@@ -431,6 +485,9 @@ internal sealed class Setup : Form {
             info.CreateNoWindow = true;
             info.RedirectStandardOutput = info.RedirectStandardInput = true;
             info.StandardOutputEncoding = Encoding.UTF8;
+            info.EnvironmentVariables["TMP"] = info.EnvironmentVariables["TEMP"] = folder;
+            info.EnvironmentVariables.Remove("CONTOUR_SETUP_FOLDER");
+            if (selectedFolder != null) info.EnvironmentVariables["CONTOUR_SETUP_FOLDER"] = selectedFolder;
             info.EnvironmentVariables["PATH"] = Path.Combine(folder, @"runtime\node")+";"+
                 Environment.SystemDirectory+";"+Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0");
             process = Process.Start(info);
@@ -636,9 +693,8 @@ internal sealed class Setup : Form {
             } finally {
                 if (setup.process != null) setup.process.WaitForExit();
                 try {
-                    var root = Path.GetFullPath(Path.GetTempPath());
-                    var temp = Path.GetFullPath(setup.folder);
-                    if (temp.StartsWith(root, StringComparison.OrdinalIgnoreCase) &&
+                    var temp = setup.folder;
+                    if (temp != null && Path.GetFileName(temp) == setup.tempName &&
                         Directory.Exists(temp) && (File.GetAttributes(temp) & FileAttributes.ReparsePoint) == 0)
                         Directory.Delete(temp, true);
                 } catch (IOException) { /* Windows can still have a scanner lock. */ }

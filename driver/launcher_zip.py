@@ -11,7 +11,7 @@ import recipe
 import source_recipe
 import stage_doctor
 from stage_doctor import Issue, check
-from worker import game_root, inventory, send
+from worker import editor_hints, game_root, inventory, send
 
 # One independent stock-based menu per reviewed stage and edition.
 # Index digest, data length and data digest. Each has the same empty PAK.
@@ -109,7 +109,7 @@ def export(report, kit):
     os.environ.pop('ACR_STAGE_LAB', None)
     import application
     report.step = 'Steam discovery'
-    root = game_root(report)
+    root = game_root(report, editor_hints(report).get('game'))
     path = kit/'stage.recipe'
     row = source_recipe.inspect(path)
     group, name = identity(row)

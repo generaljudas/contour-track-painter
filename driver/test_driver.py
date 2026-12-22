@@ -235,6 +235,13 @@ class BuildDirectoryTests(unittest.TestCase):
 
 
 class RecipeTests(unittest.TestCase):
+    def test_painted_scenery_must_exist_in_stock_index(self):
+        doc = dict(added=[dict(asset='/Game/Props/Table')]*12)
+        source_recipe.check_scenery(doc, {'acr/Content/Props/Table.uasset': 1})
+        with self.assertRaises(stage_doctor.Issue) as missing:
+            source_recipe.check_scenery(doc, {'acr/Content/Other/Table.uasset': 1})
+        self.assertEqual(missing.exception.code, 'STOCK-SCENERY')
+
     def test_gold_hill_is_the_twelve_table_copy(self):
         key, title, km = recipe.STAGES['gold-hill']
         self.assertEqual((key, title), ('lidar-8c25e502748d', 'FENCING/CONES TEST - Dunes'))
@@ -464,7 +471,7 @@ class CrowdTests(unittest.TestCase):
 class DriverTests(unittest.TestCase):
     def test_doctor_every_code_has_support_guidance(self):
         guide = Path(__file__).with_name('STAGE-DOCTOR.md').read_text(encoding='utf8')
-        host = {'HOST-'+step for step in ('EXTRACT', 'KIT', 'RECIPE', 'MAINTENANCE',
+        host = {'HOST-'+step for step in ('TEMP', 'EXTRACT', 'KIT', 'RECIPE', 'MAINTENANCE',
                                           'UNPACK', 'WORKER', 'REPLY', 'LAUNCH')}
         for code in set(stage_doctor.HELP) | host:
             with self.subTest(code=code):
@@ -680,23 +687,74 @@ class DriverTests(unittest.TestCase):
             error = stage_doctor.BuildFailure(tail)
             self.assertNotIn('PRIVATE', json.dumps(stage_doctor.Report().result(error)))
 
+    @patch.dict(os.environ, CONTOUR_SETUP_FOLDER='')
     def test_doctor_game_detection_and_error_protocol(self):
-        for choices, why in [([], 'STEAM-NONE'), (['.','..'], 'STEAM-MULTIPLE'),
-                             (['.'], 'STEAM-BUILD')]:
-            bootstrap = SimpleNamespace(discover=lambda: choices, game_info=Mock(
-                side_effect=ValueError('This preview supports ACR. Found 12345.')))
+        import bootstrap
+        def library(name, build=recipe.BUILD):
+            game = self.driver.home/name/'steamapps/common/ACR'
+            paks = game/'acr/Content/Paks'
+            paks.mkdir(parents=True)
+            for stem in ('global', 'pakchunk0-Windows'):
+                for ext in ('.ucas', '.utoc'):
+                    (paks/(stem+ext)).write_bytes(b'fixture')
+            (game.parent.parent/'appmanifest_3917090.acf').write_text(
+                f'"appid" "3917090" "installdir" "ACR" "buildid" "{build}"')
+            return game
+
+        good, other, old = library('Pánuco [SSD]'), library('other'), library('old', '12345')
+        broken = library('broken')
+        (broken/'acr/Content/Paks/pakchunk0-Windows.ucas').unlink()
+        for choices, why in [([], 'STEAM-NONE'), ([good, other], 'STEAM-MULTIPLE'),
+                             ([old], 'STEAM-BUILD'), ([broken], 'STEAM-FILES')]:
             report = stage_doctor.Report()
-            with patch.dict(sys.modules, bootstrap=bootstrap), self.assertRaises(stage_doctor.Issue) as error:
+            with patch.object(bootstrap, 'discover', return_value=choices), self.assertRaises(stage_doctor.Issue) as error:
                 worker.game_root(report)
             self.assertEqual(error.exception.code, why)
             if why == 'STEAM-BUILD':
                 self.assertIn('ACR build — 12345', report.facts)
+        with patch.object(bootstrap, 'discover', return_value=[old, broken, good, good/'..'/'ACR']):
+            self.assertEqual(worker.game_root(), good)
+        with patch.object(bootstrap, 'discover', return_value=[]):
+            self.assertEqual(worker.game_root(hint=str(good)), good)
+        with patch.object(bootstrap, 'discover', side_effect=AssertionError):
+            os.environ['CONTOUR_SETUP_FOLDER'] = str(other)
+            self.assertEqual(worker.game_root(hint=str(good)), other)
+            os.environ['CONTOUR_SETUP_FOLDER'] = str(good.parent)
+            with self.assertRaises(stage_doctor.Issue) as invalid:
+                worker.game_root(hint=str(good))
+            self.assertEqual(invalid.exception.code, 'STEAM-MANIFEST')
         with patch.object(worker, 'session', side_effect=PermissionError('PRIVATE')), \
                 patch('sys.stdout', new_callable=io.StringIO) as stream:
             self.assertEqual(worker.main(), 1)
         response = json.loads(stream.getvalue())
         self.assertEqual(response['doctor']['code'], 'ACCESS')
         self.assertNotIn('PRIVATE', stream.getvalue())
+
+    def test_isolated_setup_ignores_broken_editor_and_developer_overrides(self):
+        import application
+        config = self.driver.home/'setup.json'
+        config.write_bytes(b'{PRIVATE')
+        report = stage_doctor.Report()
+        with patch.object(application, 'SETTINGS', config), patch.dict(os.environ,
+                CONTOUR_SETUP_STOCK_ONLY='1', CONTOUR_DATA=str(self.driver.home), ACR_STAGE_LAB='PRIVATE',
+                ACR_OODLE_DLL='PRIVATE', NODE_OPTIONS='PRIVATE', NODE_PATH='PRIVATE'):
+            self.assertEqual(worker.editor_hints(report), {})
+            self.assertNotIn('PRIVATE', str(report.facts))
+            self.assertEqual(application.configure(), self.driver.home)
+            self.assertEqual(Path(os.environ['ACR_STAGE_LAB']), application.APP/'engine')
+            for name in ('ACR_OODLE_DLL', 'NODE_PATH', 'NODE_OPTIONS'):
+                self.assertNotIn(name, os.environ)
+
+    def test_stock_reader_uses_literal_library_name(self):
+        from stagegen.extract import iostore
+        path = self.driver.home/'Pánuco [SSD]'
+        path.mkdir()
+        (path/'mod.utoc').touch()
+        stock = path/'pakchunk0-Windows.utoc'
+        stock.touch()
+        with patch.dict(os.environ, CONTOUR_SETUP_STOCK_ONLY='1'), patch.object(iostore, 'Container') as read:
+            iostore.GameFS(str(path))
+            read.assert_called_once_with(str(stock))
 
     def test_diagnostic_phase_does_not_relabel_opening_findings(self):
         report = stage_doctor.Report()
