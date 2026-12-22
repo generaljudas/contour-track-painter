@@ -1,5 +1,13 @@
 # Stage recipe audit
 
+## Gold Hill Edition 1
+
+The 110.155 m Gold Hill Road survey includes 16 m before the start, 69.155 m timed and 25 m after the finish. This Dunes copy retains its stage ID, all twelve outdoor table transforms, 5.5 m road texture width and dune variation zero. The exporter checks the exact source pair before dropping the experimental soft lighting field for the public writer. A loading diagram uses the survey and table positions. No crowd supplement or automatic stage dressing runs. The [six output pins](checksums/gold-hill.json) cover 419,990,725 bytes. The launcher menu uses a separate verified nine-file set.
+
+The compact kit uses the published Castle Creek 1.0.14.8 runtime and writers with the current driver scripts and the checked Gold Hill layout. It excludes other stage pins, survey import libraries, unused scientific modules, GUI toolkit and optional codecs. The verified outer ZIP includes the Python bootstrap. It expands the remaining libraries and Node decoder from one XZ archive using exclusive file creation inside the temporary runtime directory.
+
+An isolated Windows test reproduced all six files from build 26756580, recovered from Windows error 145 during cleanup, rejected a wrong plan ID, verified the installed hashes and Forward menu, and removed the stage. Driving and independent tester acceptance remain open.
+
 ## Free Draw Hairpin Test Edition 1
 
 The original Free Draw example is a 1,308.46 m authored road with 155.90 m of descent and a 24 m hairpin. The native stage adds a 40 m approach and 25 m runoff. The recipe contains the road geometry, 92,406 placed scenery records and an original loading card traced from the road. Its authoring source is identified as `contour-sketch/1`. Build code retains the ordinary automatic crowd layout and verifies 342 spectators, 14 pace notes, 11 replay cameras and a complete desert surround with 1,990 joined edges. The isolated driver reconstruction pins the six world and painting files and its independent Forward menu. A local editor-managed install was verified. Full driving acceptance remains open.
