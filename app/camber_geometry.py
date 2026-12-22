@@ -6,10 +6,14 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 
+def _valid_widths(values):
+    return (isinstance(values, list) and 3 <= len(values) <= 50001 and
+            all(type(w) in (float, int) and 0 <= w <= 18 for w in values))
+
+
 def _width_profile(stations, start, length, width):
     if isinstance(width, list):
-        if (not 3 <= len(width) <= 50001 or length/(len(width)-1) > 2.001 or
-                any(type(w) not in (float, int) or not 0 <= w <= 18 for w in width)):
+        if not _valid_widths(width) or length/(len(width)-1) > 2.001:
             raise ValueError('Invalid bank width samples or spacing.')
         # Zero retains the original shoulder. The transition to a painted
         # width uses the same legacy blend as overlapping older turns.
@@ -39,6 +43,12 @@ def profile(stations, edits, gates, *, widths=False):
             width = edit.pop('widths')
             if not isinstance(width, list) or 'width' in edit:
                 raise ValueError('Provide either width or width samples.')
+            # The original painted profile lets the slider reduce smoothing
+            # after reopening. Only the previewed widths drive the build.
+            if 'source_widths' in edit:
+                source = edit.pop('source_widths')
+                if not _valid_widths(source) or len(source) != len(width):
+                    raise ValueError('Invalid source width samples.')
         elif isinstance(edit, dict) and 'width' in edit:
             edit = edit.copy()
             width = edit.pop('width')

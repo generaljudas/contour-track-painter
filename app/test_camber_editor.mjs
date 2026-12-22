@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {roadEditor} from './ui/road_editor.js';
 import {createRequire} from 'node:module';
-import {camberEditor,widthStroke} from './ui/camber.js';
+import {camberEditor,widthStroke,smoothBank} from './ui/camber.js';
 import {profileAt,widthAt,widthGuide,resizeWidths} from './ui/camber_view.js';
 
 // Exercise the editor's navigation, buttons and save payload with a short
@@ -294,12 +294,64 @@ click('Apply');
 await click('Save');
 assert.equal(Math.max(...saved[0].widths),high);
 assert.equal(cb('SmoothingOut').textContent,'16 m each way');
-click('SmoothBank');
+// Preview each input while the pointer is down. A live readout change
+// must not create a pending local width dab or an extra undo step.
+const originalEdits=structuredClone(saved);
+const previewAt=radius=>smoothBank(originalEdits[0],radius);
+const checkPreview=radius=>{
+ const local=widthAt(90,previewAt(radius));
+ assert.equal(+cb('Width').value,Math.round(local*10)/10);
+ assert.equal(cb('Apply').disabled,true);
+ assert.equal(cb('Count').textContent,'3 edits');
+};
+cb('Smoothing').onpointerdown(pointer);
+for(const radius of [6,50,24,0,24]){
+ input('Smoothing',radius);
+ checkPreview(radius);
+}
 assert.equal(cb('Save').disabled,false);
-assert.equal(cb('Count').textContent,'3 edits');
+assert.deepEqual(saved,originalEdits);
+listeners.pointerup(pointer);
 click('Undo');
 assert.equal(cb('Save').disabled,true);
+assert.equal(cb('SmoothingOut').textContent,'16 m each way');
+click('Redo');
+await click('Save');
+assert.deepEqual(saved,[previewAt(24),...originalEdits.slice(1)]);
+click('Close');await get('openCamber').click();go(90);
+input('Smoothing',50);checkPreview(50);
+input('Smoothing',24);
+assert.equal(cb('Save').disabled,true);
+input('Smoothing',0);checkPreview(0);
+await click('Save');
+assert.deepEqual(saved[0].widths,originalEdits[0].widths);
+assert.equal(saved[0].source_widths,undefined);
+input('Smoothing',16);await click('Save');
+assert.deepEqual(saved[0],previewAt(16));
 console.log('Variable width within one turn survives save, reopen and a local adjustment.');
+
+// An old turn and a recorded pass can both be tuned without stacking
+// filters, changing the joins or bringing back a width that was repainted.
+for(const angle of [{degrees:4},{samples:[0,...Array(39).fill(4),0]}]){
+ const painted={at:100,length:80,...angle,widths:[8,...Array(39).fill(8),9]};
+ painted.widths[20]=18;
+ const mild=smoothBank(painted,8),strong=smoothBank(mild,40);
+ assert.ok(8<strong.widths[20]&&strong.widths[20]<mild.widths[20]&&mild.widths[20]<18);
+ assert.equal(strong.widths[0],8);
+ assert.equal(strong.widths.at(-1),9);
+ assert.deepEqual(smoothBank(strong,8),mild);
+ assert.deepEqual(smoothBank(strong,0),{...painted,smoothing:0});
+ assert.deepEqual(strong.source_widths,painted.widths);
+ const paint=widthStroke([strong],100);
+ paint.add(100,13);
+ const [changed]=paint.finish();
+ assert.equal(changed.source_widths,undefined);
+ assert.equal(smoothBank(smoothBank(changed,18),0).widths[20],13);
+}
+const narrow={at:100,length:40,degrees:5,widths:Array(21).fill(8)};
+narrow.widths[10]=18;
+assert.ok(smoothBank(narrow,100).widths[10]<smoothBank(narrow,40).widths[10]);
+console.log('Live segment smoothing, independent samples, repaint, undo, save and reopen passed.');
 
 // Both fine and large changes ease over 32 m. Smaller steps used to
 // bypass the filter entirely. No dependence on repeated pointer events.

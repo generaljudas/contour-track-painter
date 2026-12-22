@@ -79,6 +79,22 @@ class CamberTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'smoothing'):
                     profile(self.s, [dict(edit, smoothing=bad)], self.gates)
 
+    def test_live_smoothing_builds_preview_and_preserves_the_source(self):
+        for edit in [dict(at=110, length=80, degrees=8),
+                     dict(at=110, length=80, samples=[0]+[8]*39+[0])]:
+            painted = [8, 18]*20+[8]
+            preview = dict(edit, widths=[8]+[13]*39+[8], smoothing=24)
+            saved = dict(preview, source_widths=painted)
+            np.testing.assert_array_equal(profile(self.s, [saved], self.gates, widths=True),
+                                          profile(self.s, [preview], self.gates, widths=True))
+            self.assertEqual(saved['source_widths'], painted)
+            for bad in [None, 8, painted[:-1], painted+[8], *([8]*40+[x] for x in
+                        (True, -1, 19, '8', float('nan'), float('inf')))]:
+                with self.assertRaisesRegex(ValueError, 'source width'):
+                    profile(self.s, [dict(preview, source_widths=bad)], self.gates)
+            with self.assertRaises(ValueError):
+                profile(self.s, [dict(edit, width=12, source_widths=painted)], self.gates)
+
     def test_wide_bank_retains_survey_and_outer_seams(self):
         edits = [dict(at=110, length=90, degrees=15, width=12)]
         angle, width = profile(self.s, edits, self.gates, widths=True)
