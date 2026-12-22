@@ -541,6 +541,55 @@ class DriverTests(unittest.TestCase):
         d.record['bytes'] = 1024
         return d, row
 
+    def test_gold_hill_before_el_habal_distinguishes_stage_and_shared_menu(self):
+        d, _ = self.doctor_fixture()
+        d.stage = recipe.STAGES['el-habal'][0]
+        gold = source_recipe.reference('gold-hill')
+        menu = ['pakchunk99-ContourMenuLidar'+gold['stage'][6:]+'_81_P'+ext
+                for ext in management.EXTENSIONS]
+        names = list(gold['files']) + menu
+        receipt = dict(destination=str(d.mods), files=dict.fromkeys(names, 'PRIVATE_DIGEST'))
+        d.install.RECEIPT.write_text(json.dumps(receipt))
+        for name in names:
+            self.make_file(name)
+        self.assertEqual(d.status(), ['install'])
+        data = next(n for n in gold['files'] if n.endswith('.ucas'))
+        (d.mods/data).unlink()
+        with self.assertRaises(worker.OwnershipError) as caught:
+            d.status()
+        self.assertEqual(caught.exception.code, 'MISSING')
+        report = stage_doctor.Report()
+        d.check_mods(True, report=report)
+        self.assertIn('Missing managed files — gold-hill — 1', report.facts)
+        self.assertNotIn('PRIVATE_DIGEST', report.result()['report'])
+        d.stage = gold['stage']
+        d.game.index = {}
+        with patch('worker.menu_audit.Audit') as audit:
+            audit.return_value.notes = []
+            d.check_mods(True)
+            self.assertEqual(set(audit.return_value.inspect.call_args.kwargs['incomplete']), {'gold-hill'})
+        del d.game.index
+        for name in menu:
+            (d.mods/name).unlink()
+        for slug in ('gold-hill', 'el-habal'):
+            d.stage = recipe.STAGES[slug][0]
+            report = stage_doctor.Report()
+            d.check_mods(True, report=report)
+            self.assertIn('Missing managed files — shared menu — 3', report.facts)
+            self.assertEqual(report.result()['code'], 'MISSING-MENU')
+            with self.assertRaises(worker.OwnershipError) as caught:
+                d.check_mods(True)
+            self.assertEqual(caught.exception.code, 'MISSING-MENU')
+        self.assertEqual(json.loads(d.install.RECEIPT.read_bytes()), receipt)
+        self.assertEqual(len(list(d.mods.iterdir())), 5)
+
+    def test_receipt_from_another_game_never_prompts_stage_repair(self):
+        d, _ = self.doctor_fixture()
+        d.install.RECEIPT.write_text(json.dumps(dict(destination=str(d.home/'other'), files={})))
+        with self.assertRaises(stage_doctor.Issue) as caught:
+            d.check_mods(True)
+        self.assertEqual(caught.exception.code, 'GAME')
+
     def test_doctor_reports_both_conflicts_in_one_read_only_pass(self):
         d, row = self.doctor_fixture()
         row['title'] = 'PRIVATE_PROJECT'
@@ -1219,6 +1268,14 @@ class MenuAuditTests(unittest.TestCase):
         driver.expected_menu = driver.original_menu = (original.local.links, original.effective.links)
         self.expect('LAUNCHER-CHANGED', driver.recheck_menu)
         self.expect('MENU-LOSS', driver.verify_menu)
+
+    def test_missing_data_is_not_reported_present_from_an_intact_index(self):
+        local = self.write('Local_1_P', self.levels, assets=True)
+        audit = self.audit.Audit(self.game, [], False)
+        with self.assertRaises(stage_doctor.Issue) as caught:
+            audit.inspect([local], incomplete={'gold-hill'})
+        self.assertEqual(caught.exception.code, 'MENU-CONTENT')
+        self.assertIn('gold-hill — menu linked, files incomplete', str(audit.notes))
 
     def test_separate_location_winner_and_tie(self):
         local = self.write('Local_1_P', self.levels, assets=True)
