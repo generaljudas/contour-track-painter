@@ -10,7 +10,7 @@ Use the Gold Hill 69 m test and the 1.31 km Free Draw Hairpin as visual referenc
 
 ## Reproduce the foliage in a build study
 
-[The reference worker functions](../build/DuneFoliageStudy.py) preserve the Hairpin recipe for integration. The public editor does not yet call this helper. Run `python -B build/test_dune_foliage.py` to check the selection rule. For a local comparison in a Greece Soft Fill project with Imperial Dunes selected, use the following sequence.
+[The reference worker functions](../build/DuneFoliageStudy.py) preserve the original Hairpin experiment. The [automatic fade](continuous-ground.md#imperial-dunes) derives its layout from saved Greece foliage, so counts differ from this study. Run `python -B build/test_dune_foliage.py` to check the selection rule. For a local comparison in a Greece Soft Fill project with Imperial Dunes selected, use the following sequence.
 
 1. Fit the Imperial terrain once with the final rim normals. Pass those local vertices and triangles into `encode(track, vertices, faces, fit, index_start, progress)` after the course markings. Set `index_start` to the next free cell index. Reuse the same terrain when writing the visual surface.
 2. The helper extends a temporary ground sampler, runs Contour's seeded Greece Soft Fill and excludes existing editable ground. For trial parity it uses the closest of ten nearby edge segments and a 5–72.75 m centreline window. Retention follows one minus smoothstep over 54 m with seed 7471. Keep asset IDs and transforms from the generator and fit ground contact against the new mesh.

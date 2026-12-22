@@ -34,7 +34,9 @@ const rpc=async(method,params)=>{
  assert.fail('Unexpected request '+method);
 };
 const ui=new GreeceFillUI({rpc,current:()=>state,finishStroke(){},apply:value=>applied.push(value),note:value=>{note=value;}});
+state.doc.far_away={preset:'imperial_360'};
 await ui.start();
+assert.match(note,/fade into the dunes when you build/);
 assert.deepEqual(applied,[placements]);
 assert.deepEqual(calls.map(({method})=>method),['greece_fill.start','greece_fill.page','greece_fill.page','greece_fill.close']);
 assert.match(note,/Save to keep the fill/);

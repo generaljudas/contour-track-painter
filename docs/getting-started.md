@@ -101,7 +101,9 @@ Contour builds a gravel driving surface, including on roads that are paved in re
 
 New routes start with **360° background → Desert Dunes Fill**. Save the draft and use **Build & Install**. Contour blends the gravel into the roadside soil and continues that soil onto the dunes, even without foliage. The distant landscape has no collision. **No added background** keeps the Wales ground and leaves the surround off.
 
-On an editable route, click **Apply Imperial Dunes** under **360° background**. The first use downloads a 390 MB USGS survey. Later uses verify the local file. The button selects the measured dunes and leaves painted objects alone. Building automatically corrects inherited Welsh sky shading and softens the lighting on steep sand. Driver view previews the shape at lower detail. Save the draft manually and build it to see the gravel, soil and sand under game lighting. The same survey wraps the full route automatically. [Survey and blending details](continuous-ground.md#imperial-dunes)
+Choose **Imperial Dunes (LiDAR)** under **360° background** to use measured dunes. Contour downloads and verifies a 390 MB USGS survey in the background on first use. You can keep painting. Driver view previews the shape at lower detail. Save manually and build to see the sand and corrected lighting in game. [Survey and blending details](continuous-ground.md#imperial-dunes)
+
+For a gradual transition into the sand, use **Autofill → Greece Style Fill** and **Imperial Dunes** in either order. The fill skips slopes of 45° or steeper. The full build tapers vegetation over the first 54 m of dunes wherever Greece foliage reaches the edge. Existing Greece fills work on rebuild. You can still edit the original plants, and hand-painted objects stay where you placed them.
 
 For **Desert Dunes Fill**, use **Skyline** on an imported survey to compare the original view and seven alternatives from the same spot in **Driver view**. Save the one you want to see in the game.
 

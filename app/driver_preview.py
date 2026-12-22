@@ -133,7 +133,8 @@ def landscape(t):
 @lru_cache(1)
 def surround(t, variation=0, imperial=False):
     if imperial:
-        from imperial_dunes import terrain
+        from imperial_dunes import ensure_survey, terrain
+        ensure_survey()
         v, f, normal, _ = terrain(t, preview=True)
     else:
         v, f, normal, _ = landscape(t)(variation)

@@ -194,7 +194,7 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M):
                         terrain_triangles_unchanged=True))
 
 
-def surround(raw, track, progress, material, *, variation=0, terrain=None, ground_art=None):
+def surround(raw, track, progress, material, *, variation=0, terrain=None, ground_art=None, on_sand=None):
     from cook import component
     from dune_surround import _terrain, append_section, describe
     from elatia_road_shoulder import attrs
@@ -230,6 +230,8 @@ def surround(raw, track, progress, material, *, variation=0, terrain=None, groun
         from sand_transition import bind, sand_uv, ease_hollow, DISTANCE, COLUMNS, FADE_M, DETAIL_M
         points, faces, normals, report = terrain(track, rim_normals=boundary)
         rim, edges = survey_rim(track.road)
+        if on_sand is not None:
+            on_sand((points, faces, rim, edges))
         uv, phase = sand_uv(rim, points, normals, track.road['centre'], edges=edges)
         normals = ease_hollow(normals, np.interp(uv[:, 0, 0], COLUMNS, DISTANCE))
         near = material

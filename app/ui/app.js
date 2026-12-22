@@ -482,31 +482,24 @@ $('roadWidth').oninput=()=>{$('roadWidthOut').textContent=$('roadWidth').value+'
 $('roadWidth').onchange=changeRoadWidth;
 const farPaths={elatia_a:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountA',elatia_b:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountB'};
 const surroundOptions=[['','No added background'],['elatia_360','Desert Dunes Fill'],['imperial_360','Imperial Dunes (LiDAR)']];
-const getImperial=document.createElement('button');
-getImperial.type='button';
-getImperial.hidden=true;
-$('farSurroundNote').after(getImperial);
-getImperial.onclick=async()=>{
- if(loading||getImperial.disabled||!doc?.stage.startsWith('lidar-'))return;
- const target=doc, revision=serial, token=loadToken;
- getImperial.disabled=true;
- getImperial.textContent='Preparing survey…';
+let surveyRequest=null;
+async function prepareImperial(){
+ const target=doc, token=loadToken;
+ const current=()=>target===doc&&token===loadToken&&doc.far_away?.preset==='imperial_360';
+ const status=$('imperialStatus');
+ const timer=setTimeout(()=>{
+  if(current())status.textContent='Preparing Imperial Dunes (390 MB on first use)… You can keep painting.';
+ },900);
  try{
-  await rpc('far_away.prepare_imperial',{});
-  if(target!==doc||token!==loadToken||loading)return;
-  if(serial!==revision){note('Painting changed. Click again to apply Imperial Dunes.');return}
-  if(doc.far_away?.preset!=='imperial_360'){
-   const before=snapshot();
-   doc.far_away={preset:'imperial_360'};
-   record(before);
-   note('Imperial Dunes selected. Save the draft, then build to apply the lighting correction.');
-  }else{
-   note('Imperial survey verified.');
-   if(live&&driver.survey&&driver.greece)driver.horizon(doc);
-  }
- }catch(e){if(target===doc&&token===loadToken)note(e.message)}
- finally{getImperial.disabled=false;if(doc)syncFar()}
-};
+  // The workspace is fixed for this editor session. Preview and Build also
+  // check the file independently in case it is moved or damaged later.
+  surveyRequest??=rpc('far_away.prepare_imperial',{}).catch(e=>{surveyRequest=null;throw e});
+  await surveyRequest;
+  if(current())status.textContent='';
+ }catch(e){
+  if(current())status.textContent=e.message;
+ }finally{clearTimeout(timer)}
+}
 bindDressing(()=>({doc,stage,loading}),value=>{
  const before=snapshot();
  doc.stage_dressing=value;
@@ -521,14 +514,18 @@ function syncFar(){
  $('farPreset').value=legacy?'elatia_360':(f?.preset||'');
  $('farControls').hidden=imported||!f;
  const imperial=imported&&f?.preset==='imperial_360';
- getImperial.hidden=!imported;
- if(!getImperial.disabled)getImperial.textContent=imperial?'Verify Imperial survey (390 MB once)':'Apply Imperial Dunes (390 MB once)';
+ const status=$('imperialStatus');
+ status.hidden=!imperial;
+ if(!imperial||status.dataset.load!==String(loadToken)){
+  status.dataset.load=String(loadToken);
+  status.textContent='';
+ }
  $('duneViews').hidden=!imported||!f||imperial;
  $('duneView').value=String(f?.variation||0);
  $('farSurroundNote').hidden=!imported||imperial;
  $('farDescription').textContent=imported?'Fit a distant landscape around the surveyed terrain.':'Place one distant Greece mountain model beyond the survey.';
  if(imported&&$('farPreset').value==='elatia_360')$('farDescription').textContent='Gravel blends into the surrounding soil when you build. The same soil continues onto the dunes.';
- if(imperial)$('farDescription').textContent='The build fits surveyed dunes, blends the soil into sand and removes inherited Welsh sky shading. Driver view previews the shape.';
+ if(imperial)$('farDescription').textContent='Surveyed dunes blend into the road edges. Lighting is corrected automatically when you build.';
  if(!f||imported)return;
  $('farSide').value=f.side;$('farDistance').value=f.distance_m;$('farSize').value=Math.round(f.scale*100);
  $('farStation').value=Math.round(f.station_fraction*100);$('farHeight').value=f.height_offset_m;
@@ -545,7 +542,12 @@ $('duneView').onchange=()=>{
 };
 function changeFar(){
  if(!doc||loading)return;const before=snapshot(),preset=$('farPreset').value;
- if(doc.stage.startsWith('lidar-')){doc.far_away=preset?{preset}:null;syncFar();record(before);return;}
+ if(doc.stage.startsWith('lidar-')){
+  doc.far_away=preset?{preset}:null;
+  syncFar();record(before);
+  if(preset==='imperial_360')prepareImperial();
+  return;
+ }
  doc.far_away=preset?{preset,side:$('farSide').value||'right',distance_m:Number($('farDistance').value)||600,
   scale:(Number($('farSize').value)||25)/100,station_fraction:Number($('farStation').value)/100,height_offset_m:Number($('farHeight').value)||0}:null;
  syncFar();syncRoadWidth();record(before);

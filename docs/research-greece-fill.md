@@ -2,7 +2,7 @@
 
 This records the method behind **Hafren Greece Soft Fill - 12m road edges** on ACR build 26756580. The test driver confirmed that the softer transitions improved the track substantially. The original automated fill placed 528,038 objects. The current installed draft has 528,150 after 112 further additions, a 12 m visual gravel extension, and the smoothed Greece 360° landscape.
 
-**Greece Style Fill** applies the same placement method to the current full LiDAR route. Choose it under **Autofill**, click **Apply fill**, and review the result in Plan or Driver view. New routes start with **Desert Dunes Fill**. Applying foliage preserves your choice of background. Save the draft when ready and use **Build & Install** to drive it. Undo restores the prior foliage.
+**Greece Style Fill** applies the same placement method to the current full LiDAR route. Choose it under **Autofill**, click **Apply fill**, and review the result in Plan or Driver view. New routes start with **Desert Dunes Fill**. Applying foliage preserves your choice of background. When you combine it with [Imperial Dunes](continuous-ground.md#imperial-dunes), the full build automatically fades the plants into the sand. Save the draft when ready and use **Build & Install** to drive it. Undo restores the prior foliage.
 
 ## Source survey
 

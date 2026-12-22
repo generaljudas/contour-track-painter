@@ -5,6 +5,7 @@ import math
 import os
 from pathlib import Path
 import tempfile
+import time
 
 import numpy as np
 from scipy.ndimage import gaussian_filter, map_coordinates
@@ -30,11 +31,35 @@ def cache():
 def check(path):
     with path.open('rb') as f:
         if path.stat().st_size != SIZE or hashlib.file_digest(f, 'sha256').hexdigest() != SHA:
-            raise ValueError('Imperial survey verification failed. Get the survey again.')
+            raise ValueError('Imperial survey verification failed. Preview or build again to retry.')
 
 
 def prepare(source=None):
-    """Only an explicit request downloads data. Never fetch when opening a draft."""
+    """Share one download across the editor, Driver and separate build processes."""
+    import msvcrt
+    from http.client import HTTPException
+    try:
+        folder = cache().parent
+        folder.mkdir(parents=True, exist_ok=True)
+        # Closing the handle releases the byte lock, including after a crash.
+        with (folder/'.prepare.lock').open('a+b') as gate:
+            gate.seek(0)
+            deadline = time.monotonic() + 1800
+            while True:
+                try:
+                    msvcrt.locking(gate.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except PermissionError:
+                    if time.monotonic() >= deadline:
+                        raise ValueError('The Imperial survey is still downloading. Preview or build again later.')
+                    time.sleep(.25)
+            return _prepare(source)
+    except (OSError, HTTPException) as exc:
+        raise ValueError('Imperial Dunes needs a 390 MB survey. Check the connection and free space. '
+                         'Preview or build again to retry.') from exc
+
+
+def _prepare(source):
     import shutil
     from urllib.request import urlopen
     from contextlib import closing
@@ -45,7 +70,6 @@ def prepare(source=None):
             return dict(ready=True, downloaded=False)
         except ValueError:
             pass
-    target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         file = Path(tmp)/'survey.tif'
         if source is not None:
@@ -85,8 +109,18 @@ def _grid(path, stamp):
 def survey():
     path = cache()
     if not path.is_file():
-        raise ValueError('Get the Imperial survey in the 360° background panel first.')
-    return _grid(path, path.stat().st_mtime_ns)
+        raise ValueError('Get the Imperial survey before fitting terrain.')
+    stat = path.stat()
+    return _grid(path, (stat.st_mtime_ns, stat.st_size, stat.st_ino))
+
+
+def ensure_survey():
+    """Check the cached grid first, repairing missing or invalid data on demand."""
+    try:
+        return survey()
+    except (ValueError, FileNotFoundError):
+        prepare()
+        return survey()
 
 
 def smooth(t):
