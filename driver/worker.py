@@ -373,9 +373,13 @@ class Driver:
 
         receipt = self.install.RECEIPT
         def ownership():
-            return self.sm.read(self.sm.regular(receipt))['files'] if receipt.exists() else {}
+            if not receipt.exists():
+                return {}
+            saved = self.sm.read(self.sm.regular(receipt))
+            check(Path(saved['destination']) == self.mods, 'GAME')
+            return saved['files']
         owned = ownership() if report is None else report.probe('File receipt', ownership, 'RECEIPT')
-        folders = packages = missing = 0
+        folders = packages = 0
         tables = 'absent'
         launcher = getattr(self, 'launcher', False)
         if launcher:
@@ -414,22 +418,38 @@ class Driver:
                                     (str(packages) if owned is not None else 'not checked'))
             if owned is None:
                 return None
+        missing = {}
         for name, sha in owned.items():
-            if not (Path(name).name == name and (self.sm.MENU_FILE.fullmatch(name) or
-                    any(self.sm.private_file(key, name) for key, _, _ in recipe.STAGES.values()))):
+            menu = self.sm.MENU_FILE.fullmatch(name)
+            slug = next((slug for slug, (key, _, _) in recipe.STAGES.items()
+                         if self.sm.private_file(key, name)), None)
+            if Path(name).name != name or not (menu or slug):
                 conflict('MANAGED-NAME')
                 continue
             file = self.mods/name
-            if allow_missing and self.sm.private_file(self.stage, name) and not os.path.lexists(file):
-                missing += 1
+            if not exists(file):
+                label = 'shared menu' if menu else slug
+                missing[label] = missing.get(label, 0) + 1
                 continue
             if not file.exists():
-                conflict('MISSING')
+                conflict('LAUNCHER-LINK')
                 continue
             if check_files:
                 check(self.sm.digest(self.sm.regular(file)) == sha, 'CHANGED')
-        if report is not None and missing:
-            report.facts.append(f'Missing files for this stage — {missing}. Check Verify and repair.')
+        if report is not None:
+            for label, count in sorted(missing.items()):
+                report.facts.append(f'Missing managed files — {label} — {count}')
+        # A shared menu cannot be repaired by restoring a stage's private files.
+        # Report it first, even when the entire managed set is missing.
+        if 'shared menu' in missing:
+            conflict('MISSING-MENU')
+        for slug, (key, _, _) in recipe.STAGES.items():
+            if slug not in missing:
+                continue
+            if key != self.stage or not allow_missing:
+                conflict('MISSING')
+            elif report is not None:
+                report.issue('MENU-CONTENT')
         if not launcher and report is None:
             self.game.contour_unrelated = {p.name for p in self.mods.iterdir() if p.name not in owned} if self.mods.exists() else set()
         if hasattr(self.game, 'index'):
@@ -441,7 +461,7 @@ class Driver:
                 else:
                     editor = self.editor.get('level') if getattr(self, 'editor', None) else None
                     audit.inspect((self.mods/name for name in owned), editor=editor,
-                                  report_all_inputs=report is not None)
+                                  incomplete=missing.keys(), report_all_inputs=report is not None)
             except Exception as error:
                 code = error.code if isinstance(error, Issue) else 'MENU-READ'
                 if report is not None:

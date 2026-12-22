@@ -339,7 +339,7 @@ class Audit:
             self.notes.append(f'Unreadable table references — input {contribution}')
             raise Issue('MENU-INPUT-READ') from error
 
-    def inspect(self, files, *, editor=None, report_all_inputs=False):
+    def inspect(self, files, *, editor=None, incomplete=(), report_all_inputs=False):
         files = list(files)
         local, assets = managed(files)
         if any(p.kind == 'unknown' for p in self.external):
@@ -357,6 +357,9 @@ class Audit:
         pending = bool(broken)
         for slug, level in LEVELS.items():
             status, content = effective.status(level), payload(level, assets)
+            # A readable index can still reference a missing data file.
+            if slug in incomplete:
+                content = 'incomplete'
             own = self.local.status(level)
             installed = any(level.removeprefix('ContourLidar') in file.name and 'ContourMenu' not in file.name for file in files)
             if not installed and own == status == 'absent' and content == 'world missing':
