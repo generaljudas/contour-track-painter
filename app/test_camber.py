@@ -4,6 +4,65 @@ import numpy as np
 from camber_geometry import expanded_bounds, displacements, profile, verify_relief, Surface
 
 
+class InstalledRoadTests(unittest.TestCase):
+    def test_showcase_copy_requires_the_same_forward_geometry_and_an_owned_road(self):
+        import camber
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        key = 'lidar-111111111111'
+        copy = 'lidar-222222222222'
+        rows = np.arange(4*19*3, dtype=float).reshape(4, 19, 3)
+        stations = np.arange(4.)
+        origin = [1, 2, 3]
+        vertices = rows[:, 6:13].reshape(-1, 3) - origin
+        track = SimpleNamespace(metadata={'mode':'full'}, station=stations,
+                                road={'driving_mesh':{'vertices':vertices}, 'driving_columns':7},
+                                fit={'origin_ue_m': origin})
+        parent = Mock(gates=[0,1,2,3])
+        parent.road.return_value = rows, stations
+        row = dict(key=key, reverse=False)
+        stages = {key:dict(state='installed', workspace=str(camber.DATA), title='Test')}
+        with patch('project.track', return_value=track), patch('showcases.identify', return_value=row), \
+                patch.object(camber, 'registry', return_value={'stages':stages}), \
+                patch.object(camber, 'Installed', return_value=parent):
+            self.assertTrue(camber.list_roads(copy)[0]['matches_draft'])
+            self.assertNotIn('matches_draft', camber.list_roads()[0])
+            vertices[1, 2] += .01
+            self.assertNotIn('matches_draft', camber.list_roads(copy)[0])
+            vertices[1, 2] -= .01
+            row['reverse'] = True
+            self.assertNotIn('matches_draft', camber.list_roads(copy)[0])
+            row['reverse'] = False
+            stages[copy] = dict(stages[key])
+            self.assertFalse(any(r.get('matches_draft') for r in camber.list_roads(copy)))
+            stages[copy]['workspace'] = str(camber.DATA/'other')
+            self.assertNotIn('matches_draft', camber.list_roads(copy)[0])
+
+    def test_post_install_verifies_the_reviewed_road_and_tyre_data(self):
+        import camber
+        from unittest.mock import Mock
+        parent = object.__new__(camber.Installed)
+        parent.plan_id = 'new'
+        parent.stems = {'world':'w', 'paint':'p'}
+        parent.forward, parent.baked = 'road', 'tyres'
+        parent.audit = {'container_chunks':{'w':{'road':camber.sha(b'w'), 'tyres':camber.sha(b't')},
+                                             'p':{'road':camber.sha(b'p')}}}
+        world, paint = Mock(), Mock()
+        parent.archive = {'world':world, 'paint':paint}.__getitem__
+        world.read.side_effect = {'road':b'w', 'tyres':b't'}.__getitem__
+        paint.read.return_value = b'p'
+        parent.verify_install('new')
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            parent.verify_install('old')
+        paint.read.return_value = b'old'
+        with self.assertRaisesRegex(ValueError, 'differs'):
+            parent.verify_install('new')
+        paint.read.return_value = b'p'
+        world.read.side_effect = {'road':b'w', 'tyres':b'old'}.__getitem__
+        with self.assertRaisesRegex(ValueError, 'differs'):
+            parent.verify_install('new')
+
+
 class CamberTests(unittest.TestCase):
     def test_high_and_low_banks_expand_only_vertical_extent_and_radius(self):
         box = np.array([10., 20., 41950., 300., 400., 5340., 5364.])

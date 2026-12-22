@@ -40,7 +40,7 @@ class PracticeTest {
     var working=await core.ExecuteScriptAsync(@"(()=>{
       const el=id=>document.getElementById(id);
       el('halfway').click();
-      return el('currentRoute').textContent.includes('Juniper Bend') &&
+      return el('stage').selectedOptions[0]?.textContent.includes('Juniper Bend') &&
         el('saveDraft').textContent==='Save checkpoint' &&
         Math.abs(el('station').value-el('station').max/2)<1 &&
         !window.chrome?.webview && !window.RTCPeerConnection;

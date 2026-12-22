@@ -1,4 +1,4 @@
-import {profileAt,widthAt,resizeWidths,manualAngle,movingPass,nearest,roadView,mapView} from './camber_view.js';
+import {profileAt,widthAt,resizeWidths,manualAngle,movingPass,nearest,roadView,mapView,sectionAt,crossSlope,tilt} from './camber_view.js';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -443,6 +443,9 @@ export function camberEditor(rpc,current){
   $('Distance').textContent=(at/1000).toFixed(3)+' km';
   $('Slope').textContent='Added here · '+angleLabel(here.angle);
   if(here.width>=6)$('Slope').textContent+=' · '+here.width.toFixed(1)+' m';
+  const section=sectionAt(road.rows,road.stations,at);
+  const slope=row=>angleLabel(Math.round(crossSlope(row)*10)/10);
+  $('NetSlope').textContent='Road tilt · '+slope(section)+' → '+slope(tilt(section,here.angle));
   $('AngleOut').textContent=angleLabel(degrees());
   $('LengthOut').textContent=length()+' m';
   $('PaintWidth').setAttribute('aria-pressed',String(paintWidth));
@@ -504,47 +507,58 @@ export function camberEditor(rpc,current){
   dialog.querySelector('.cb-body').inert=value||!road;
   $('Save').disabled=$('Build').disabled=true;
  }
- async function load(key){
+ async function load(key,verifyPlan){
   lock(true);road=null;draft=[];paintWidth=false;newSmoothing=defaultSmoothing;clear();list();
   $('Picker').hidden=false;
+  $('BuildDraft').hidden=true;
   $('Choices').inert=true;
   tell('Reading the installed road and saved camber…');
   try{
-   road=await rpc('camber.open',{stage:key});
+   road=await rpc('camber.open',{stage:key,...(verifyPlan?{verify_plan:verifyPlan}:{})});
    draft=road.edits;past=[];future=[];
    $('Picker').hidden=true;
    $('Travel').max=$('At').max=Math.floor(road.length);
    at=Math.min(150,Math.floor(road.length/2));
+   if(draft.length&&bankAt(draft,at)<0)at=draft[0].at;
    $('Length').value=Math.min(80,Math.floor((road.length-10)/2)*2);
    $('Width').value=10;zoom=1;select(bankAt(draft,at));list();
-  }catch(e){tell(e.message,true)}
-  finally{$('Choices').inert=false;lock(false);draw()}
+  }catch(e){
+   if(verifyPlan)throw e;
+   tell(e.message,true);
+  }finally{$('Choices').inert=false;lock(false);draw()}
  }
  async function open(key){
   if(dialog.open)return;
   cruise??=camberCruise(Banking);
   dialog.showModal();lock(true);road=null;draft=[];clear();list();
+  $('PickerTitle').textContent='Choose an installed stage';
   $('PickerHint').textContent=pickerHint;
+  $('BuildDraft').hidden=true;
   $('State').textContent='';$('Picker').hidden=false;$('Choices').replaceChildren();
   $('Road').replaceChildren(new Option('Choose an installed stage…',''));
   tell('Checking installed stages…');
   try{
-   const roads=await rpc('camber.list',{});
+   const roads=await rpc('camber.list',key?{stage:key}:{});
    for(const r of roads){
     const distance=(r.length/1000).toFixed(2)+' km';
-    $('Road').add(new Option(r.title+' · '+distance,r.stage));
+    $('Road').add(new Option(r.title+' · Forward · '+distance,r.stage));
     const b=document.createElement('button'),s=document.createElement('span');
     b.textContent=r.title;s.textContent=distance;b.append(s);
     b.onclick=()=>{$('Road').value=r.stage;load(r.stage)};
     $('Choices').append(b);
    }
-   if(key&&roads.some(r=>r.stage===key)){
-    $('Road').value=key;await load(key);
+   const match=key&&(roads.find(r=>r.stage===key)||roads.find(r=>r.matches_draft));
+   if(match){
+    $('Road').value=match.stage;await load(match.stage);
    }else{
     lock(false);
-    if(key)$('PickerHint').textContent='This draft has no compatible installation in this workspace. Use Build & Install on the painting to create a full Forward stage with continuous dirt.';
-    tell(roads.length?'Choose the installed stage above. Use the route map or type a distance to find a corner.':'No supported Forward stages with continuous dirt were found in this workspace.');
-    $('Road').focus();
+    if(key){
+     $('PickerTitle').textContent='This draft needs an installed road';
+     $('PickerHint').textContent='Camber edits the road you drive in ACR. Use Build & Install on this draft first, then reopen Camber in 3D. You can also choose a different installed stage below.';
+     $('BuildDraft').hidden=!!document.getElementById('roadEditor').open;
+    }
+    tell(roads.length?'Choose a stage to edit its installed road.':'No installed roads are available to edit here.');
+    ($('BuildDraft').hidden?$('Road'):$('BuildDraft')).focus();
    }
   }catch(e){lock(false);tell(e.message,true)}
  }
@@ -576,22 +590,39 @@ export function camberEditor(rpc,current){
     job=await rpc('workflow.status',{id:job.id});
    }
    if(job.status==='ready'){
-    $('ReviewTitle').textContent='Review · '+road.title;
-    $('Progress').textContent=job.install_error||'Close ACR before installing. Only this stage’s road and painting archives will be replaced. The originals are backed up.';
+    $('ReviewTitle').textContent='Review · '+road.title+' · Forward';
+    $('Progress').textContent=job.install_error||'Close ACR before installing. This changes the installed road and adjusts the scenery to fit it. Your painting draft stays separate.';
     const p=job.plan,pre=document.createElement('pre');
     pre.textContent=[p.physical_destination||p.destination,'Plan '+p.plan_id,...(draft.length?draft.map(describeEdit):['Restore the original camber']),
      '', 'Remove',...Object.keys(p.actions.remove),'','Install',...Object.keys(p.actions.install)].join('\n');
     $('Plan').append(pre);$('Install').hidden=false;
    }else if(job.status==='installed'){
-    $('ReviewTitle').textContent='Installed · '+road.title;
-    $('Progress').textContent=job.receipt?.stage_management_error||'Ready for offline driving. The original painting drafts are unchanged.';
-    const position=at;
-    await load(road.stage);at=position;
-    if(road){select(bankAt(draft,at));list()}
+    const {stage,title}=road,position=at,expected=draft;
+    $('ReviewTitle').textContent='Checking installed camber · '+title;
+    $('Progress').textContent='Reading the road and tyre surface from the game folder…';
+    try{
+     if(job.receipt?.stage_management_error)throw Error(job.receipt.stage_management_error);
+     if(!job.receipt?.plan_id||job.receipt.plan_id!==job.plan?.plan_id)throw Error('The installation receipt does not match the reviewed build.');
+     await load(stage,job.receipt.plan_id);
+     if(!same(road.installed,expected))throw Error('The installed edits differ from the reviewed camber.');
+     at=position;select(bankAt(draft,at));list();
+     $('ReviewTitle').textContent='Installed · '+title+' · Forward';
+     $('Progress').textContent='Verified the road and tyre surface. In Free Practice, choose '+title+' → Forward. '+
+      (expected.length?expected.length+(expected.length===1?' edit':' edits')+' installed. First change near '+Math.round(Math.min(...expected.map(e=>e.at)))+' m from the start.':'Original camber restored.');
+    }catch(e){
+     $('ReviewTitle').textContent='Could not confirm the installed camber';
+     $('Progress').textContent=e.message;
+    }
    }else throw Error(job.message);
   }catch(e){$('ReviewTitle').textContent='Camber update stopped';$('Progress').textContent=e.message}
   finally{lock(false);$('Return').disabled=false;draw()}
  }
+ $('BuildDraft').onclick=()=>{
+  if(!busy&&!road&&!$('BuildDraft').hidden){
+   $('Close').click();
+   document.getElementById('build').click();
+  }
+ };
  document.getElementById('startCamber').onclick=()=>open();
  document.getElementById('openCamber').onclick=()=>open(current());
  $('Road').onchange=()=>{

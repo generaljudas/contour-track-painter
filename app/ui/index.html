@@ -80,15 +80,16 @@
   <button id="cbClose" aria-label="Close camber editor">×</button>
  </div>
  <div id="cbPicker">
-  <h2>Choose an installed stage</h2>
+  <h2 id="cbPickerTitle">Choose an installed stage</h2>
   <p id="cbPickerHint">Open the road you drive in ACR. Your painting drafts stay separate.</p>
+  <button id="cbBuildDraft" hidden>Build &amp; Install…</button>
   <div id="cbChoices"></div>
  </div>
  <div class="cb-body">
   <div class="cb-left">
    <div class="cb-view">
     <canvas id="cbScene" aria-label="Road preview with draggable left and right handles"></canvas>
-    <div class="cb-hud"><b id="cbDistance"></b><span id="cbPace">Stopped</span><span id="cbSlope"></span><b id="cbBrush" hidden></b></div>
+    <div class="cb-hud"><b id="cbDistance"></b><span id="cbPace">Stopped</span><span id="cbSlope"></span><div id="cbNetSlope"></div><b id="cbBrush" hidden></b></div>
     <div class="cb-views"><button id="cbPaintWidth" aria-pressed="false">Paint width</button><button id="cbLow">Road level</button><button id="cbHigh">Overview</button></div>
     <div class="cb-tip"><span id="cbMouseTip">Hold + drag to bank</span><span><kbd>W</kbd> Faster</span><span><kbd>S</kbd> Slow / reverse</span><span><kbd>Shift</kbd> 5× speed</span><span><kbd>Space</kbd> Stop</span></div>
    </div>
@@ -149,7 +150,7 @@
 <ul id="paintLayersList" aria-label="Painted assets"></ul>
 <div class="paint-layers-actions"><button type="button" id="removePaintLayer" disabled>Remove all placements</button><p>Select an asset to highlight it in Plan view and edit its placements.</p></div>
 </div></aside>
-<section id="mapPanel"><div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">No draft open</strong><span id="currentDraftState" role="status"></span><div class="route-choice">Road <span id="currentRoute">No track open</span><select id="stage" hidden aria-label="Road"></select></div></div><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on">Plan</button><button id="driverMode">Driver view</button></div></div>
+<section id="mapPanel"><div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">No draft open</strong><span id="currentDraftState" role="status"></span><select id="stage" hidden aria-label="Road"></select></div><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on">Plan</button><button id="driverMode">Driver view</button></div></div>
 <div class="viewport" id="viewport">
 <canvas id="perspective" aria-hidden="true" hidden></canvas>
 <canvas id="map" tabindex="0" aria-label="Track painting canvas"></canvas><div class="floating tools">

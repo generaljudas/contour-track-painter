@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {camberCruise} from './ui/camber.js';
-import {angleAt,bankHighlight,bankRow,movingPass,nearest,tilt,sectionAt} from './ui/camber_view.js';
+import {angleAt,bankHighlight,bankRow,movingPass,nearest,tilt,sectionAt,crossSlope} from './ui/camber_view.js';
 
 const turn={at:110,length:90,degrees:4};
 assert.equal(angleAt(65,[turn]),0);
@@ -10,6 +10,9 @@ assert.equal(angleAt(110,[turn]),4);
 assert.equal(angleAt(110,[turn,{...turn,degrees:-3}]),1);
 assert.equal(nearest([0,2,4,6,8],5.8),3);
 const row=[-8,-6,-3.5,-2.5,-1.7,-.9,0,.9,1.7,2.5,3.5,6,8].map(y=>[100,y,370-.01*y*y+.04*Math.sin(y)]);
+const opposite=row.map(([x,y])=>[x,y,20+y*Math.tan(6.6*Math.PI/180)]);
+assert.equal(crossSlope(opposite).toFixed(1),'-6.6');
+assert.equal(crossSlope(tilt(opposite,9.1)).toFixed(1),'2.5');
 const tilted=tilt(row,4);
 for(const j of [0,6,12])assert.deepEqual(tilted[j],row[j]);
 for(let j=3;j<=9;j++){
