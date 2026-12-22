@@ -23,14 +23,12 @@ from functools import lru_cache
 MAGIC = b"-==--==--==--==-"
 
 # Oodle 2.9 is needed for UE 5.6 Kraken streams (2.4 cannot decode them).
-# ACR_OODLE_DLL overrides; then a real oo2core already on this machine (faster);
-# then the open-source shim (oodle_shim: oozextract, MIT), which releases bundle.
+# Standalone development tools can explicitly configure a decoder or use the shim.
+# The packaged app uses its own WebAssembly decoder, including early imports.
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _BUNDLE = getattr(__import__("sys"), "_MEIPASS", None)
 OODLE_CANDIDATES = [
     os.environ.get("ACR_OODLE_DLL", ""),
-    r"E:\Sando-Rally-Stage-Export-Tool\bin\retoc\oo2core_9_win64.dll",
-    r"E:\_old_exports\bin\retoc\oo2core_9_win64.dll",
     os.path.join(_BUNDLE, "oo2core_shim.dll") if _BUNDLE else "",
     os.path.join(_HERE, "..", "..", "oodle_shim", "target", "release", "oo2core_shim.dll"),
 ]
@@ -67,6 +65,9 @@ def _oodle():
 
 
 def oodle_decompress(src: bytes, raw_size: int) -> bytes:
+    if os.environ.get("CONTOUR_SETUP_STOCK_ONLY") == "1":
+        from application import portable_decoder
+        return portable_decoder(src, raw_size)
     out = ctypes.create_string_buffer(raw_size)
     n = _oodle()(src, len(src), out, raw_size, 1, 0, 0, None, 0, None, None, None, 0, 3)
     if n != raw_size:
@@ -232,7 +233,9 @@ class GameFS:
     """All containers of an install, base game first, mods last (mods override)."""
 
     def __init__(self, paks_dir: str, include_mods: bool = False):
-        paths = sorted(glob.glob(os.path.join(paks_dir, "*.utoc")))
+        # The Steam library itself may contain literal glob characters such as [SSD].
+        directory = glob.escape(os.fspath(paks_dir))
+        paths = sorted(glob.glob(os.path.join(directory, "*.utoc")))
         if os.environ.get("CONTOUR_SETUP_STOCK_ONLY") == "1":
             # ACR Launcher also manages non-stock containers directly in Paks.
             # Never use these as source data for stage reconstruction.
@@ -242,7 +245,7 @@ class GameFS:
             # never read our own generated containers back as source data
             paths += sorted(
                 p
-                for p in glob.glob(os.path.join(paks_dir, "~mods", "*.utoc"))
+                for p in glob.glob(os.path.join(directory, "~mods", "*.utoc"))
                 if "_Stagegen_" not in os.path.basename(p)
             )
         self.containers = [Container(p) for p in paths]

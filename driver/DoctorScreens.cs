@@ -33,9 +33,9 @@ internal static class DoctorScreens {
                         throw new Exception("Missing ZIP action");
                     continue;
                 }
-                if (name != "exported" && name != "host") continue;
+                if (name != "exported" && name != "host" && name != "steam-export") continue;
 #else
-                if (name == "exported") continue;
+                if (name == "exported" || name == "steam-export") continue;
 #endif
                 if (name == "host")
                     form.Fail(new InvalidDataException(@"C:\Users\PRIVATE\secret"));
@@ -55,6 +55,8 @@ internal static class DoctorScreens {
                         link.Text.Contains("ACRLauncher Edition") && link.Text.Contains(Pins.Title)) != (name == "menu-input"))
                     throw new Exception("Wrong stage handoff on "+name);
                 var buttons = form.Controls.OfType<Button>().Where(b => b.Visible).ToList();
+                if (buttons.Any(b => b.Text == "Choose ACR folder") != name.StartsWith("steam"))
+                    throw new Exception("Unexpected folder picker state on "+name);
                 if (name == "launcher-done" && !form.Controls.OfType<Label>().Any(label =>
                         label.Text.Contains("Waiting for ACR Launcher")))
                     throw new Exception("Setup reported success before the external refresh");
@@ -73,7 +75,7 @@ internal static class DoctorScreens {
                     throw new Exception("Missing handoff to launcher");
                 if (!buttons.Any(b => b.Text == "Stage Doctor") ||
                     (name != "ready" && name != "exported" && !name.StartsWith("launcher") && !name.StartsWith("installed-") && (!buttons.Any(b => b.Text == "Copy report") ||
-                     buttons.Any(b => b.Text != "Copy report" && b.Text != "Stage Doctor" && b.Text != "Close"))))
+                     buttons.Any(b => b.Text != "Copy report" && b.Text != "Stage Doctor" && b.Text != "Close" && b.Text != "Choose ACR folder"))))
                     throw new Exception("Missing diagnostics or unsafe action on "+name);
                 using (var dialog = form.ReportWindow()) {
                     Render(dialog, target+"-report");

@@ -16,12 +16,20 @@ def settings():
 
 
 def configure():
-    config = settings()
+    # Stage workers and their cook children already have explicit game and data roots.
+    # Editor preferences must never redirect an isolated cook or prevent one starting.
+    setup = os.environ.get('CONTOUR_SETUP_STOCK_ONLY') == '1'
+    config = {} if setup else settings()
     data = Path(os.environ.get('CONTOUR_DATA') or config.get('workspace') or PROFILE / 'Workspace').resolve()
     os.environ['CONTOUR_DATA'] = str(data)
     if config.get('game'):
         os.environ.setdefault('CONTOUR_GAME_ROOT', config['game'])
     engine = APP / 'engine'
+    if setup:
+        os.environ.pop('ACR_STAGE_LAB', None)
+        os.environ.pop('ACR_OODLE_DLL', None)
+        os.environ.pop('NODE_OPTIONS', None)
+        os.environ.pop('NODE_PATH', None)
     if not os.environ.get('ACR_STAGE_LAB') and engine.is_dir():
         os.environ['ACR_STAGE_LAB'] = str(engine)
         os.environ['CONTOUR_BUNDLED_ENGINE'] = '1'

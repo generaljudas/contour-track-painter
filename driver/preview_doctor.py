@@ -79,6 +79,11 @@ def preview(root, destination, slug):
         doctor=exported.result()))
     example('menu-input', 'OPEN', ['MENU-INPUT-READ-OPEN', 'ACRLauncher Edition'],
             dict(state='error', doctor=Report().result(Issue('MENU-INPUT-READ'))))
+    for name, phase in [('steam', 'OPEN'), ('steam-export', 'EXPORT')]:
+        discovery = Report()
+        discovery.phase = phase
+        example(name, phase, ['STEAM-MULTIPLE-'+phase],
+                dict(state='error', doctor=discovery.result(Issue('STEAM-MULTIPLE'))))
     cleanup = Report()
     cleanup.step, cleanup.phase, cleanup.action = 'reconstruction', 'REVIEW', 'install'
     example('cleanup', 'REVIEW', ['TEMP-CLEANUP-REVIEW', 'temporary build files'],

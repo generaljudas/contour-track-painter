@@ -16,6 +16,24 @@ class SetupTests(unittest.TestCase):
         (game.parent.parent/'appmanifest_3917090.acf').write_text('"appid" "3917090"\n"installdir" "ACR Fixture"\n"buildid" "'+build+'"')
         return game
 
+    def test_discovery_skips_broken_libraries_and_reads_both_vdf_formats(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            one, two = self.fixture(root/'Uno [SSD]'), self.fixture(root/'Pánuco')
+            steam = root/'client'
+            (steam/'config').mkdir(parents=True)
+            (steam/'steamapps').mkdir()
+            (steam/'steamapps/libraryfolders.vdf').write_bytes(b'\xff')
+            (steam/'steamapps/appmanifest_3917090.acf').write_bytes(b'\xff')
+            (steam/'config/libraryfolders.vdf').write_text(
+                '"path" '+json.dumps(str(one.parents[2]), ensure_ascii=False)+'\n'+
+                '"1"\t'+json.dumps(str(two.parents[2]), ensure_ascii=False)+'\n"path" "relative"',
+                encoding='utf-8-sig')
+            with patch.object(bootstrap, 'steam_roots', return_value=[root/'offline', steam, one.parents[2]]):
+                self.assertEqual(bootstrap.discover(), [str(one), str(two)])
+                (two.parent.parent/'appmanifest_3917090.acf').write_text('"installdir" "../bad"')
+                self.assertEqual(bootstrap.discover(), [str(one)])
+
     def test_setup_validates_and_does_not_write_game(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);game=self.fixture(root)

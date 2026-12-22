@@ -36,6 +36,9 @@ def assemble(base, destination, launcher):
                'recipe.py', 'source_recipe.py', 'crowd_banks.py', 'maintenance.py', 'unpack_runtime.py'}
     if launcher:
         drivers.add('launcher_zip.py')
+    # The archived base predates installer discovery and runtime isolation.
+    refresh = {'application.py', 'bootstrap.py', 'engine/tools/host.py',
+               'engine/remixer/stagegen/extract/iostore.py'}
     with (ZipFile(base) as original, ZipFile(destination, 'x', ZIP_DEFLATED, compresslevel=9) as kit,
           tempfile.TemporaryDirectory(dir=destination.parent) as tmp):
         libraries = Path(tmp)/'libraries.tar.xz'
@@ -43,7 +46,7 @@ def assemble(base, destination, launcher):
             for name in sorted(original.namelist()):
                 if name in drivers or name.startswith('checksums/') or name == 'STAGE-NOTICE.md' or not needed(name):
                     continue
-                data = original.read(name)
+                data = (HERE.parent/'app'/name).read_bytes() if name in refresh else original.read(name)
                 if name.startswith((SITE, 'runtime/node/')):
                     entry = tarfile.TarInfo(name)
                     entry.size = len(data)

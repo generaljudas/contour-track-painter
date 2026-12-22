@@ -26,29 +26,66 @@ def game_info(folder):
     return dict(game=str(folder), build=fields['buildid'])
 
 
-def discover():
-    roots = []
+def steam_roots():
+    """Bounded hints only. Never search a drive recursively for game or mod files."""
     try:
         import winreg
         for hive, key, name in [(winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam', 'SteamPath'),
+                                (winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam', 'SteamExe'),
+                                (winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Valve\Steam', 'InstallPath'),
                                 (winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\WOW6432Node\Valve\Steam', 'InstallPath')]:
             try:
                 with winreg.OpenKey(hive, key) as handle:
-                    roots.append(Path(winreg.QueryValueEx(handle, name)[0]))
-            except OSError:
+                    value = winreg.QueryValueEx(handle, name)[0]
+                    if isinstance(value, str):
+                        path = Path(os.path.expandvars(value.strip('" ')))
+                        yield path.parent if name == 'SteamExe' else path
+            except (OSError, ValueError):
                 pass
     except ImportError:
         pass
+    for key in ('ProgramFiles(x86)', 'ProgramFiles', 'ProgramW6432'):
+        if os.environ.get(key):
+            yield Path(os.environ[key])/'Steam'
+    if os.name == 'nt' and hasattr(os, 'listdrives'):
+        import ctypes
+        try:
+            drives = os.listdrives()
+        except OSError:
+            return
+        for drive in drives:
+            if ctypes.windll.kernel32.GetDriveTypeW(drive) == 3:  # Local fixed disks only.
+                for name in ('SteamLibrary', 'Steam', 'Games/Steam'):
+                    yield Path(drive)/name
+
+
+def _local(path):
+    return path.is_absolute() and not path.drive.startswith('\\\\') and '\0' not in str(path)
+
+
+def discover():
+    roots = dict.fromkeys(root for root in steam_roots() if _local(root))
     for root in list(roots):
-        file = root/'steamapps/libraryfolders.vdf'
-        if file.is_file():
-            roots.extend(Path(p.replace('\\\\', '\\')) for p in re.findall(r'"path"\s+"([^"]+)"', file.read_text(encoding='utf-8-sig')))
+        for file in (root/'steamapps/libraryfolders.vdf', root/'config/libraryfolders.vdf'):
+            try:
+                text = file.read_text(encoding='utf-8-sig')
+            except (OSError, UnicodeError, ValueError):
+                continue
+            # Modern VDF stores "path" values, older clients use numbered strings.
+            for value in re.findall(r'"(?:path|[0-9]+)"[ \t]+"([^"\r\n]+)"', text, re.I):
+                library = Path(value.replace('\\\\', '\\'))
+                if _local(library) and '..' not in library.parts:
+                    roots[library] = None
     candidates = []
-    for root in dict.fromkeys(roots):
+    for root in roots:
         manifest = root/'steamapps/appmanifest_3917090.acf'
-        if manifest.is_file():
+        try:
             fields = dict(re.findall(r'"(\w+)"\s+"([^"]*)"', manifest.read_text(encoding='utf-8-sig')))
-            candidates.append(str(root/'steamapps/common'/fields.get('installdir', 'Assetto Corsa Rally')))
+        except (OSError, UnicodeError, ValueError):
+            continue
+        name = fields.get('installdir', '')
+        if name and name not in ('.', '..') and not re.search(r'[\\/:*\x00-\x1f\x7f?<>|]', name):
+            candidates.append(str(root/'steamapps/common'/name))
     return candidates
 
 

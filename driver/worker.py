@@ -63,25 +63,82 @@ def check_space(items):
         check(free >= needed, 'SPACE')
 
 
-def game_root(report=None):
-    from bootstrap import discover, game_info
-    choices = set(Path(p).resolve() for p in discover() if Path(p).is_dir())
-    if report:
-        report.facts.append('Steam — '+str(len(choices))+' ACR locations')
-    check(choices, 'STEAM-NONE')
-    check(len(choices) == 1, 'STEAM-MULTIPLE')
-    root = choices.pop()
+def editor_hints(report):
+    """An optional editor configuration can suggest locations, never prove ownership."""
+    from application import settings
     try:
-        info = game_info(root)
-    except ValueError as error:
-        # The packaged validator reads the Steam manifest. Extract only its numeric build.
-        match = re.search(r'Found (\d{1,12})\.$', str(error))
-        if match and report:
-            report.facts.append('ACR build — '+match[1])
-        raise Issue('STEAM-BUILD' if match else 'STEAM-MANIFEST') from error
+        data = settings()
+        if isinstance(data, dict):
+            return {key:v for key in ('game', 'workspace') if isinstance(v := data.get(key), str)
+                    and '\0' not in v and Path(v).is_absolute() and not Path(v).drive.startswith('\\\\')}
+    except (OSError, ValueError, RecursionError):
+        pass
+    report.facts.append('Editor settings — unreadable, using independent checks')
+    return {}
+
+
+def stock_present(root):
+    """Quick shape check for the supported build. The stock reader still verifies content."""
+    paks = root/'acr/Content/Paks'
+    try:
+        pairs = {}
+        for path in paks.iterdir():
+            if re.fullmatch(r'(?:global|pakchunk\d+(?:optional)?-Windows)\.(?:utoc|ucas)', path.name, re.I):
+                if not path.is_file() or not path.stat().st_size:
+                    return False
+                pairs.setdefault(path.stem.lower(), set()).add(path.suffix.lower())
+        return {'global', 'pakchunk0-windows'} <= pairs.keys() and all(len(parts) == 2 for parts in pairs.values())
+    except OSError:
+        return False
+
+
+def game_root(report=None, hint=None):
+    from bootstrap import discover, game_info
+    selected = os.environ.get('CONTOUR_SETUP_FOLDER')
+    candidates = [selected] if selected else list(discover())
+    if hint and not selected:
+        candidates.append(hint)
+    choices, valid, unsupported = set(), set(), set()
+    incomplete = 0
+    for candidate in candidates:
+        try:
+            raw = Path(candidate)
+            if not raw.is_absolute() or raw.drive.startswith('\\\\'):
+                continue
+            root = raw.resolve(strict=True)
+            if root in choices or not root.is_dir():
+                continue
+            choices.add(root)
+            if root.parent.name.lower() != 'common' or root.parent.parent.name.lower() != 'steamapps':
+                continue
+            info = game_info(root)
+            if info['build'] == recipe.BUILD and Path(info['game']) == root:
+                if stock_present(root):
+                    valid.add(root)
+                else:
+                    incomplete += 1
+        except ValueError as error:
+            match = re.search(r'Found (\d{1,12})\.$', str(error))
+            if match:
+                unsupported.add(match[1])
+        except (OSError, RuntimeError):
+            continue
+    if report:
+        report.facts.append(f'Steam — {len(choices)} locations checked, {len(valid)} supported'+
+                            (' (selected folder)' if selected else ''))
+        for build in sorted(unsupported):
+            report.facts.append('ACR build — '+build)
+        if incomplete:
+            report.facts.append(f'Stock archives incomplete or inaccessible — {incomplete} locations')
+    if not valid:
+        if incomplete:
+            raise Issue('STEAM-FILES')
+        raise Issue('STEAM-BUILD' if unsupported else 'STEAM-MANIFEST' if selected or choices else 'STEAM-NONE')
+    check(len(valid) == 1, 'STEAM-MULTIPLE')
+    root, = valid
     if report:
         report.facts.append('ACR build — '+recipe.BUILD+' supported')
-    return Path(info['game'])
+    return root
 
 
 def inventory(game, folder, row):
@@ -863,9 +920,10 @@ def session(report):
     report.step = 'stage listings'
     report.profile(sm, base)
     report.step = 'Steam discovery'
-    root = game_root(report)
+    hints = editor_hints(report)
+    root = game_root(report, hints.get('game'))
     report.step = 'select workspace'
-    home = installation_home(base, root, sm, application.settings().get('workspace'))
+    home = installation_home(base, root, sm, hints.get('workspace'))
     os.environ['CONTOUR_DATA'] = str(home)
     os.environ['CONTOUR_GAME_ROOT'] = str(root)
     os.environ.pop('ACR_STAGE_LAB', None)
