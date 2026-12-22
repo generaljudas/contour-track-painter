@@ -4,7 +4,7 @@ To drive El Habal, Pánuco Forward or Castle Creek without the editor, [pick a W
 
 Contour lets you make or decorate a rally stage and drive it offline in Assetto Corsa Rally. Try a finished stage first to see what Contour builds. Then open a copy to decorate or bring your own elevation map. You build the stage in Contour and drive it in Assetto Corsa Rally.
 
-Download the complete **0.3.16 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.16) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
+Download the complete **0.3.17 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.17) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
 
 ## First run and updates
 
@@ -25,7 +25,7 @@ In builds with the welcome screen, Contour opens with **No track open**. Choose 
 
 ### Update Contour
 
-Save your draft and click **Update available** to install 0.3.16. The [Wizard](#contour-wizard) now understands follow-up requests about your layout and can put **Edit road** and **Back to painting** in the same corner on Free Draw stages. Existing saved tools remain available. Practice editor experiments do not transfer into the live editor. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
+Save your draft and click **Update available** to install 0.3.17. The [Wizard](#contour-wizard) now understands follow-up requests about your layout and can put **Edit road** and **Back to painting** in the same corner on Free Draw stages. Existing saved tools remain available. Practice editor experiments do not transfer into the live editor. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
 
 Contour checks for releases in the background. When **Update available** appears next to the Contour logo and name at the top left, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
 
@@ -118,9 +118,11 @@ Use **Skyline** on an imported survey to compare the original view and seven alt
 
 ### Paint width while cruising
 
-Choose **Paint width** in the road preview and set **Bank width**. Press **W** or **S** to cruise. Hold the left mouse button on the road to carry the same width through successive banks. Drag right to widen or left to narrow in 0.1 m steps. The yellow line shows the target span. Release to keep cruising without changing more banks. Click **Paint width** again to return to angle painting.
+Choose **Paint width** in the road preview and set **Bank width**. Press **W** or **S** to cruise. Hold the left mouse button over the road. For example, enter a turn at 8 m, drag right to reach 14 m near the apex and drag left to narrow to 9 m at the exit. Contour remembers the width along the turn in either direction of travel. The yellow line shows the target span. Release to keep cruising without changing more banks. Click **Paint width** again to return to angle painting.
 
-You can also hold and drag the **Bank width** slider while moving. Either gesture updates every turn and pass you cross, including overlaps, and skips gaps. Each saved section keeps the last width you applied to it. To change only one overlapping section, stop, turn off **Paint width** and choose the section in the list.
+You can also hold and drag the **Bank width** slider while moving. Either gesture updates every turn and pass you cross, including overlaps, and skips gaps. Contour records the width at intervals of about 2 m and blends the ends into the previous shape. Repainting a stretch changes that part of the bank. The list marks these edits **variable width**. The road display shows the width at your position. To change only one overlapping section, stop, turn off **Paint width** and choose the section in the list.
+
+With painting off, the slider adjusts the entire bank if its width is constant. On a variable bank it adjusts the area at the current position. For a uniform width, hold the same setting from before the bank starts until after it ends. Use Contour 0.3.17 or later to reopen and build variable widths.
 
 Press **Esc** during a stroke to cancel it or **Undo** after releasing to reverse the entire stroke. Use **Save** to keep your changes.
 

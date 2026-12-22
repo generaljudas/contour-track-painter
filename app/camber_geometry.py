@@ -6,6 +6,17 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 
+def _width_profile(stations, start, length, width):
+    if isinstance(width, list):
+        if (not 3 <= len(width) <= 50001 or length/(len(width)-1) > 2.001 or
+                any(type(w) not in (float, int) or not 0 <= w <= 18 for w in width)):
+            raise ValueError('Invalid bank width samples or spacing.')
+        # Zero retains the original shoulder. The transition to a painted
+        # width uses the same legacy blend as overlapping older turns.
+        return np.interp(stations, np.linspace(start, start+length, len(width)), width)
+    return width
+
+
 def profile(stations, edits, gates, *, widths=False):
     """Positive angles lower the right edge. Ramp from zero with a cubic ease."""
     if not isinstance(edits, list) or len(edits) > 256:
@@ -16,7 +27,12 @@ def profile(stations, edits, gates, *, widths=False):
     width_sum = np.zeros(len(stations))
     for edit in edits:
         width = 0
-        if isinstance(edit, dict) and 'width' in edit:
+        if isinstance(edit, dict) and 'widths' in edit:
+            edit = edit.copy()
+            width = edit.pop('widths')
+            if not isinstance(width, list) or 'width' in edit:
+                raise ValueError('Provide either width or width samples.')
+        elif isinstance(edit, dict) and 'width' in edit:
             edit = edit.copy()
             width = edit.pop('width')
             if type(width) not in (float, int) or not 6 <= width <= 18:
@@ -37,7 +53,7 @@ def profile(stations, edits, gates, *, widths=False):
                                 left=0., right=0.)
             passes += part
             weight += abs(part)
-            width_sum += width * abs(part)
+            width_sum += _width_profile(stations, start, length, width) * abs(part)
             continue
         if (not isinstance(edit, dict) or set(edit) != {'at', 'length', 'degrees'}
                 or any(type(x) not in (float, int) or not math.isfinite(x) for x in edit.values())):
@@ -54,7 +70,7 @@ def profile(stations, edits, gates, *, widths=False):
         part = degrees * t*t*(3-2*t)
         angle += part
         weight += abs(part)
-        width_sum += width * abs(part)
+        width_sum += _width_profile(stations, start, length, width) * abs(part)
     if np.max(np.abs(angle)) > 16.000001:
         raise ValueError('Overlapping edits add more than 16°. Reduce the angle or shorten the section.')
     # Hand-painted passes layer over the manually placed turns. Saturate only

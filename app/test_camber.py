@@ -77,6 +77,31 @@ class CamberTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             profile(self.s, [edits[0] | dict(width=30)], self.gates)
 
+    def test_variable_width_preserves_angles_and_varies_within_turn_and_pass(self):
+        widths = [8 + i/2 for i in range(21)] + [18 - i/2 for i in range(1,21)]
+        for edit in [dict(at=110, length=80, degrees=8),
+                     dict(at=110, length=80, samples=[0]+[8]*39+[0])]:
+            varied = dict(edit, widths=widths)
+            angle, width = profile(self.s, [varied], self.gates, widths=True)
+            np.testing.assert_array_equal(angle, profile(self.s, [edit], self.gates))
+            np.testing.assert_allclose(width[[120, 139, 150, 161, 180]], [10.5, 15.25, 18, 15.25, 10.5])
+            dz = displacements(self.rows, angle, width)
+            np.testing.assert_array_equal(dz[:, [0,6,12]], 0)
+            np.testing.assert_array_equal(dz[:, 3:10], displacements(self.rows, angle)[:, 3:10])
+            self.assertGreater(abs(dz[150,11]), abs(dz[120,11]))
+            _, combined = profile(self.s, [varied, dict(edit, width=10)], self.gates, widths=True)
+            self.assertAlmostEqual(combined[150], 14)
+            self.assertAlmostEqual(combined[120], 10.25)
+
+    def test_variable_width_rejects_ambiguous_invalid_or_sparse_profiles(self):
+        edit = dict(at=110, length=80, degrees=8)
+        for invalid in [None, 8, [], [6,18], [6]*40, [6]*50002,
+                        *([10]*40+[bad] for bad in (True, '7', -1, 19, float('nan'), float('inf')))]:
+            with self.assertRaises(ValueError):
+                profile(self.s, [dict(edit, widths=invalid)], self.gates)
+        with self.assertRaises(ValueError):
+            profile(self.s, [dict(edit, widths=[8]*41, width=8)], self.gates)
+
     def test_scenery_follows_triangle_and_preserves_original_offset(self):
         from unittest.mock import patch
         from camber_scenery import Ground

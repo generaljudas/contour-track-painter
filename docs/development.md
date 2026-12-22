@@ -298,6 +298,8 @@ Run `test_replay_cameras`, `test_incremental_paint` and the packaged cook. For l
 
 [Geometry checks](../app/camber_geometry.py) recover the driven lane, shoulder and full verge from the Forward mesh. Project each point onto the cross-section's local right axis and add a height offset proportional to the tangent of the eased angle. No elevation filtering is applied. Recheck the lane heights after subtracting the tilt, verify all coincident seam vertices and check native float32 tyre mesh readback. Fit affected native scenery to the change in height at its original triangle. Preserve the relative offsets of spectators, posts, contact boxes and tape particles. Unrelated packages retain their original hashes.
 
+Variable bank widths use the same distance origin as the angle profile. Compare the editor interpolation against the built verge at entry, apex and exit, including a partial reverse stroke, legacy shoulders and overlaps. Verify that the centre, seven lane samples and angle sequence still agree. [Camber data](../app/AUTOMATION.md#camber-on-an-installed-road)
+
 Run the camber editor and Python tests through OfflineChecks. For local acceptance, use separate copies of the game overlays, ownership and registry under a disposable profile. Check several positive and negative edits, a split collision strip, an install and reopen, removing every edit, exact package restoration and rollback. Check verge contact, steering, bumps and timing in an offline drive before release.
 
 ## Incremental LiDAR scenery edits

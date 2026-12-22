@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.17
+
+- **Paint width** now follows your movement along the road. Widen at the apex and narrow at the exit within one turn or recorded pass. Repaint a short stretch without replacing the rest. Older constant-width edits still open. Use 0.3.17 or later for saved variable widths.
+
 ## 0.3.16
 
 - In **Camber in 3D**, choose **Paint width** and hold the mouse on the road while cruising, or drag **Bank width** as you move. Resize successive turns and passes in one stroke, with a live width guide and a single **Undo**. Gaps stay clear and the angles stay unchanged.
