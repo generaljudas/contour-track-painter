@@ -329,7 +329,7 @@ try{
 }catch{}
 function navigationBlocked(){
  const element=document.activeElement;
- return !!document.querySelector('dialog[open]')||element?.isContentEditable||
+ return !$('menu').hidden||!!document.querySelector('dialog[open]')||element?.isContentEditable||
   /TEXTAREA|SELECT/.test(element?.tagName)||element?.tagName==='INPUT'&&!['range','checkbox','button'].includes(element.type);
 }
 function stopNavigation(){
@@ -946,7 +946,8 @@ document.onkeydown=e=>{
  const k=e.key.toLowerCase();
  if(e.isComposing||$('camber').open||$('roadEditor').open||$('appUpdateDialog').open||$('assetBrowser').open||$('newTrackDialog').open||
     $('collabDialog').open||$('previewDialog').open||$('greeceFillDialog').open)return;
- if(workUI?.handleSaveShortcut(e)||!doc||navigationBlocked())return;
+ if(workUI?.handleSaveShortcut(e)){showProjectMenu(false);return}
+ if(!doc||navigationBlocked())return;
  const nextTool=paintingTool(e,live);
  if(nextTool){
   e.preventDefault();
@@ -985,8 +986,41 @@ document.onkeydown=e=>{
  if(k==='escape'&&gesture)finish(null,true);
 };
 document.onkeyup=e=>{if(e.code==="Space")space=false};window.onblur=()=>{stopNavigation();space=false;if(gesture)finish(null,true)};window.onbeforeunload=e=>{if(pendingChanges&&!installingAppUpdate){e.preventDefault();e.returnValue=""}};
-$("projectMenu").onclick=e=>{e.stopPropagation();$("menu").hidden=!$("menu").hidden;$("projectMenu").setAttribute("aria-expanded",String(!$("menu").hidden))};document.addEventListener("click",()=>{$("menu").hidden=true;$("projectMenu").setAttribute("aria-expanded","false")});
-$("save").onclick=()=>workUI.saveCurrent().catch(e=>note(e.message));$('saveAsMenu').onclick=()=>workUI.openSaveAs();$("download").onclick=()=>download(doc.stage+".trackpaint.json",JSON.stringify(doc));$("open").onclick=()=>$("file").click();$("file").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());await json("/api/validate",d);await load(d.stage,d);note("Opened "+f.name)}catch(e){if(!doc)startNotice('Could not import this painting. '+e.message);note(e.message)}finally{$("file").value=""}};
+const projectButton=$('projectMenu'),projectPanel=$('menu');
+function showProjectMenu(open){
+ projectPanel.hidden=!open;
+ projectButton.setAttribute('aria-expanded',String(open));
+}
+projectButton.onclick=()=>showProjectMenu(projectPanel.hidden);
+projectButton.parentElement.addEventListener('keydown',e=>{
+ // Let Space activate the focused button without starting a map pan.
+ if(e.key===' '){e.stopPropagation();return}
+ if(e.key==='Escape'&&!projectPanel.hidden){
+  e.preventDefault();e.stopPropagation();
+  showProjectMenu(false);projectButton.focus();
+ }else if(['ArrowUp','ArrowDown'].includes(e.key)){
+  e.preventDefault();e.stopPropagation();
+  showProjectMenu(true);
+  const items=[...projectPanel.querySelectorAll('button:enabled')].filter(b=>b.getClientRects().length);
+  if(!items.length)return;
+  const index=items.indexOf(e.target);
+  const next=e.key==='ArrowDown'?(index+1)%items.length:Math.max(index,0)-1;
+  items.at(next).focus();
+ }
+});
+projectPanel.addEventListener('click',e=>{
+ if(!projectPanel.hidden&&e.target.closest('button')){
+  showProjectMenu(false);
+  projectButton.focus();
+ }
+},true);
+function dismissProjectMenu(e){
+ if(!projectPanel.hidden&&!projectButton.parentElement.contains(e.target))showProjectMenu(false);
+}
+document.addEventListener('click',dismissProjectMenu,true);
+document.addEventListener('focusin',dismissProjectMenu);
+
+$("download").onclick=()=>download(doc.stage+".trackpaint.json",JSON.stringify(doc));$("open").onclick=()=>$("file").click();$("file").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());await json("/api/validate",d);await load(d.stage,d);note("Opened "+f.name)}catch(e){if(!doc)startNotice('Could not import this painting. '+e.message);note(e.message)}finally{$("file").value=""}};
 $("exportScene").onclick=async()=>{try{let r=await api("/api/scene",doc);download(doc.stage+".scene.json",await r.text());note("Builder scene exported")}catch(e){note(e.message)}};
 new ResizeObserver(()=>{view.resize();redraw()}).observe($("viewport"));
 async function refreshStageList(){
@@ -1007,7 +1041,6 @@ async function ensureCatalog(){
 }
 $('startNew').onclick=()=>$('newTrack').click();
 $('startDrafts').onclick=()=>$('drafts').click();
-$('startImport').onclick=()=>$('open').click();
 $('browseAssets').onclick=async()=>{
  const dialog=$('assetBrowser'),notice=$('browserNotice');
  notice.textContent='Reading the local asset catalog…';

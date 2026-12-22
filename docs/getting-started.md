@@ -23,6 +23,12 @@ In builds with the welcome screen, Contour opens with **No track open**. Choose 
 
 **Your tracks** lists the editable roads in this workspace. The last one you opened appears first. Select a track to open its current painting, or choose **Drafts** for a specific saved version. Choose **New Track** to see the showcase, practice and survey options.
 
+### Editor header
+
+The draft status appears beside the Contour logo. Open **Project** to start a new track, browse drafts, save, use **Share & Combine**, or import and export files. **Ctrl+S** saves the current draft and **Ctrl+Shift+S** opens Save As. Saving is manual.
+
+**Camber in 3D** opens the installed road editor. Free Draw stages also offer **Edit sketch** for changing the original drawing. Both appear in the top row beside **Build & Install**.
+
 ### Update Contour
 
 Save your draft and click **Update available** to install 0.3.23. The [Wizard](#contour-wizard) now understands follow-up requests about your layout and can put **Edit sketch** and **Back to painting** in the same corner on Free Draw stages. Existing saved tools remain available. Practice editor experiments do not transfer into the live editor. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).

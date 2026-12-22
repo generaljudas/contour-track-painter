@@ -59,11 +59,14 @@ const button=(text,action)=>{
  b.type='button';b.textContent=text;b.onclick=action;return b;
 };
 
+// A collapsed project action is still available through its toolbar shortcut.
+const anchorFor=el=>el?.closest('#menu[hidden]')?$('projectMenu'):el;
+
 // Follow the real controls across modal dialogs without clicking any of them.
 function spotlight(request,done){
  const dialog=$('roadEditor'),build=$('buildDialog');
- const path=['newTrack','editRoad','paint','saveDraft','build'].filter(id=>visible($(id)));
- if(!request.flow&&visible($(request.target)))path.splice(0,path.length,request.target);
+ const path=['newTrack','editRoad','paint','saveDraft','build'].filter(id=>visible(anchorFor($(id))));
+ if(!request.flow&&visible(anchorFor($(request.target))))path.splice(0,path.length,request.target);
  if(!path.length)return;
  let index=path.indexOf(request.target),target,lastDialog,frame;
  if(index<0)index=0;
@@ -106,11 +109,11 @@ function spotlight(request,done){
   if(dialog.open)id='roadBack';
   else if(build.open)id=visible($('installBuild'))?'installBuild':'runBuild';
   else if(modal)return stop();
-  target=$(id);
+  target=anchorFor($(id));
   if(!visible(target)){stop();return}
   target.classList.add('workflowTarget');
   const [label,description]=steps[id];
-  title.textContent=label;
+  title.textContent=target===$('projectMenu')?'Project → '+label:label;
   body.textContent=id==='editRoad'&&request.back?'Open Edit sketch here. I’ll highlight Back to painting inside the drawing.':description;
   next.hidden=!!modal||!request.flow||index>=path.length-1;
   (modal||document.body).append(tip);
@@ -150,7 +153,7 @@ export function workflowTools(root){
   for(const id of next.items){
    const original=$(id);
    const b=button(steps[id][0],()=>{
-    if(visible(original)&&!original.disabled)original.click();
+    if(visible(anchorFor(original))&&!original.disabled&&!original.hidden)original.click();
    });
    b.dataset.action=id;b.title=steps[id][1];
    dock.append(b);
