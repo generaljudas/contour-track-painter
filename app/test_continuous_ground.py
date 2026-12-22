@@ -108,13 +108,14 @@ class ContinuousGroundTests(unittest.TestCase):
             if not normal:
                 self.assertGreater(np.ptp(a[..., 0]), 20)
 
-    def test_one_dune_choice_and_all_saved_ids_use_the_same_soil(self):
+    def test_survey_option_and_legacy_ids(self):
         from unittest.mock import patch
         from automation import dispatch
         from far_away import validate_config
         from horizon import apply, uses_dunes
         options = dispatch('far_away.presets', {})['surrounds']
-        self.assertEqual(options, {'elatia_360': {'label': 'Desert Dunes Fill'}})
+        self.assertEqual(options, {'elatia_360': {'label': 'Desert Dunes Fill'},
+                                   'imperial_360': {'label': 'Imperial Dunes (LiDAR)'}})
         with patch('continuous_ground.surround') as append:
             for preset in (GREECE_PRESET, 'wales_360', 'loutraki_360', 'continuous_dunes'):
                 config = {'preset': preset}
@@ -130,6 +131,198 @@ class ContinuousGroundTests(unittest.TestCase):
             self.assertEqual(apply(b'cell', 'route', None, print), (b'cell', None))
             self.assertFalse(uses_dunes({'preset': 'future_forest'}))
             append.assert_not_called()
+
+    def test_imperial_survey_is_opt_in_and_verified(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from automation import dispatch
+        from far_away import validate_config
+        from imperial_dunes import survey
+        validate_config({'preset': 'imperial_360'})
+        with TemporaryDirectory() as folder, patch('urllib.request.urlopen') as fetch:
+            path = Path(folder)/'local.tif'
+            with patch('imperial_dunes.cache', return_value=path):
+                with self.assertRaisesRegex(ValueError, 'Get the Imperial'):
+                    survey()
+                path.write_bytes(b'incomplete survey')
+                with self.assertRaisesRegex(ValueError, 'verification failed'):
+                    survey()
+                with self.assertRaisesRegex(ValueError, 'fixed source'):
+                    dispatch('far_away.prepare_imperial', {'url': 'unexpected'})
+            fetch.assert_not_called()
+
+    def test_imperial_rim_keeps_real_holes(self):
+        from unittest.mock import patch
+        from imperial_dunes import survey_rim
+        points = np.arange(21.).reshape(7, 3)
+        edges = np.array([[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 4]])
+        with patch('imperial_dunes._rim', return_value=(points, edges)), patch(
+                'imperial_dunes._internal_seam', side_effect=[True, True, False]):
+            np.testing.assert_array_equal(survey_rim({})[1], edges)
+        with patch('imperial_dunes._rim', return_value=(points, edges)), patch(
+                'imperial_dunes._internal_seam', return_value=True):
+            rim, boundary = survey_rim({})
+            np.testing.assert_array_equal(rim, points[:4])
+            np.testing.assert_array_equal(boundary, edges[:4])
+
+    def test_imperial_crops_join_on_both_axes_and_at_corners(self):
+        from imperial_dunes import sample
+        ramp = np.arange(3420, dtype='f')
+        for axis in (0, 1):
+            level = np.broadcast_to(ramp, (3420, 3420))
+            for x in (-5600., -1120., 1120., 3360.):
+                xy = np.array([[x, 0], [0, x], [x, x], [x, -x]])
+                def height(delta):
+                    return sample([level if axis else level.T], xy+delta, np.ones(len(xy)))
+                np.testing.assert_allclose(height(-1.e-5), height(1.e-5), atol=.002, rtol=0)
+
+    def test_imperial_joins_every_edge_without_moving_the_rim(self):
+        from unittest.mock import patch
+        from horizon import _rim
+        from imperial_dunes import terrain
+        track, *_ = sample()
+        rim, _ = _rim(track.road)
+        level = np.broadcast_to(69., (3420, 3420))
+        with patch('imperial_dunes.survey', return_value=[level]):
+            points, faces, normals, report = terrain(
+                track, rim_normals=lambda v: np.tile([0., 0., 1.], (len(v), 1)), preview=True)
+        np.testing.assert_array_equal(points[:len(rim)], rim)
+        np.testing.assert_allclose(normals[:len(rim), 2], 1)
+        self.assertEqual(report['open_survey_edges'], 0)
+        self.assertEqual(report['triangles'], len(faces))
+        self.assertFalse(report['collision'])
+        self.assertGreaterEqual(report['minimum_extent_m'], 2500)
+
+    def test_midpoints_and_split_edges_start_at_the_same_texture_column(self):
+        from sand_transition import sand_uv, FADE_M
+        rim = np.array([[0., 0., 0.], [25., 0., 1.], [25., 10., 2.], [0., 10., 2.]])
+        edges = np.array([[0, 1], [1, 2], [2, 3], [3, 0]])
+        x = np.arange(0., 25.01, .25)
+        bank = np.c_[x, 0*x, x/25.]
+        points = np.vstack([bank, bank-[0., 1., 0.]])
+        uv, phase = sand_uv(rim, points, None, rim[:2], edges=edges)
+        np.testing.assert_array_equal(uv[:len(x), 0, 0], .0625)
+        np.testing.assert_allclose(phase[len(x):], 1./FADE_M)
+
+    def test_bank_starts_at_survey_grade_and_rejoins_the_fill(self):
+        from imperial_dunes import continue_bank, cKDTree
+        rim = np.array([[0., 0., 2., 0., -.25, 1.], [2., 0., 2., 0., -.25, 1.]])
+        xy = np.array([[1., d] for d in (0., .001, 11., 20.)])
+        z = np.full(4, 7.)
+        continue_bank(rim, np.array([[0, 1]]), xy, z, cKDTree(rim[:, :2]))
+        self.assertEqual(z[0], 2.)
+        self.assertAlmostEqual((z[1]-z[0])/.001, .25, places=3)
+        np.testing.assert_array_equal(z[2:], 7.)
+
+    def test_steep_sand_keeps_its_aspect_and_eases_into_distant_light(self):
+        from imperial_dunes import sand_normals, unit
+        n = unit(np.tile([.3, -.4, 1.], (5, 1)))
+        lit = sand_normals(n, np.array([0., 40., 120., 220., 500.]))
+        np.testing.assert_allclose(lit[0], n[0])
+        np.testing.assert_allclose(np.linalg.norm(lit, axis=1), 1.)
+        np.testing.assert_allclose(lit[:, 0]/lit[:, 1], -.75)
+        grade = np.linalg.norm(lit[:, :2], axis=1)/lit[:, 2]
+        self.assertTrue((np.diff(grade) <= 0).all())
+        self.assertLess(grade[-1], .13)
+
+    def test_one_sand_surface_has_a_uniform_tail_and_no_ridge_boundary(self):
+        from sand_transition import sand_maps, sand_uv, GOLD, FADE_M, DETAIL_M
+        rim = np.array([[0., 0., 0.]])
+        d = np.array([0., 10., 20., FADE_M, 63., 64., 65., DETAIL_M-1., DETAIL_M, 2500.])
+        xyz = np.column_stack([d, d*0, d*0])
+        up = np.tile([0., 0., 1.], (len(d), 1))
+        uv, phase = sand_uv(rim, xyz, up, xyz)
+        self.assertEqual(phase[0], 0.)
+        self.assertTrue((np.diff(phase) >= 0).all())
+        self.assertTrue((phase[d >= FADE_M] == 1).all())
+        self.assertTrue((np.diff(uv[:, 0, 0]) >= 0).all())
+        np.testing.assert_array_equal(uv[:, 0, 0] == .875, d >= DETAIL_M)
+        self.assertEqual(uv[0, 0, 0], .0625)
+        self.assertEqual(uv[3, 0, 0], .3125)
+        np.testing.assert_array_equal(uv[:, 0], uv[:, 1])
+        maps, repeat = sand_maps(512), sand_maps(512)
+        for name, channel, tail in [('BaseColor', 0, GOLD), ('Normal', 0, [128, 128, 255]),
+                                    ('Packed', 1, [255, 242, 0])]:
+            texture = np.asarray(maps[name])
+            self.assertTrue((texture[:, 448:] == tail).all())
+            if name == 'Packed':
+                self.assertTrue((texture == tail).all())
+            else:
+                self.assertGreater(texture[:, 200:352, channel].std(), 3.)
+            np.testing.assert_array_equal(texture, np.asarray(repeat[name]))
+        self.assertGreater(np.asarray(maps['BaseColor'])[:, 32, 0].std(), 5.)
+        # The coarse verge continues into the fill and loses relief before
+        # the dune ripples become dominant.
+        relief = np.asarray(maps['Normal'])[:, :, :2].astype(float)
+        self.assertGreater(relief[:, 32].std(), 2*relief[:, 96].std())
+
+    def test_grain_stays_resolved_on_a_long_diagonal_and_both_caps(self):
+        from sand_transition import grain_v, GRAIN_M
+        tangent = np.array([.8, -.6])
+        side = np.array([.6, .8])
+        line = np.arange(0., 15001., 2.)[:, None]*tangent
+        xy = line[-1]+np.arange(-20., 0., .1)[:, None]*tangent+12*side
+        v = grain_v(line, xy).astype('f2')
+        self.assertTrue(((0 <= v) & (v <= 1)).all())
+        self.assertGreater(np.count_nonzero(np.diff(v)), 195)
+        for end in (line[0]-10*tangent, line[-1]+10*tangent):
+            cap = grain_v(line, end+np.arange(9)[:, None]*side).astype('f2')
+            # Compare physical distance after UV quantization on both caps.
+            self.assertEqual(len(np.unique(cap)), 9)
+            self.assertAlmostEqual(float(np.ptp(cap))*GRAIN_M, 4.23, delta=.07)
+
+    def test_isolate_only_the_two_template_sky_probe_heights(self):
+        import struct
+        from sand_transition import _shift_probes, PROBE_HEIGHTS, SKY_PROBES
+
+        paths = {-7: '/Game/Levels/WalesS4HafrenSouthBakedOcclusionTextures/T_IndirectionTexture_M',
+                 -8: '/Game/Levels/WalesS4HafrenSouthBakedOcclusionTextures/T_ProbeColumnsHeightAtlas_M'}
+        for name, (start, refs) in SKY_PROBES.items():
+            grid = struct.pack('<8i6d', 2, 8, 8, 4, 8, 8, 4, 2, 1400., 1400., 4000., 5600., 5600., 4000.)
+            head = bytes(start) + grid
+            tail = bytes(refs) + struct.pack('<ii', -7, -8)
+            head += tail
+            tail = b'end'
+            raw = head + struct.pack('<2d', *PROBE_HEIGHTS) + tail
+            shifted = _shift_probes(raw, name, paths.get)
+            expected = list(PROBE_HEIGHTS)
+            for k in (0, 1):
+                expected[k] -= 1_000_000.
+            self.assertEqual(shifted, head + struct.pack('<2d', *expected) + tail)
+            self.assertEqual(_shift_probes(shifted, name, paths.get), shifted)
+            for bad in (raw[:start], head + bytes(16) + tail, raw[:-9]):
+                with self.assertRaises(ValueError):
+                    _shift_probes(bad, name, paths.get)
+            with self.assertRaises(ValueError):
+                _shift_probes(raw, name, lambda _: 'other')
+
+    def test_hollow_preserves_rim_and_distant_faces(self):
+        from sand_transition import ease_hollow
+        steep = np.array([.8, 0., .6])
+        old = np.array([steep, steep, steep, steep, [0., 0., 1.]])
+        lit = ease_hollow(old, np.array([0., 10., 42., 105., 20.]))
+        np.testing.assert_array_equal(lit[[0, 3, 4]], old[[0, 3, 4]])
+        np.testing.assert_allclose(np.linalg.norm(lit, axis=1), 1.)
+        self.assertTrue(np.all(lit[1:3, 0] / lit[1:3, 2] <= .105))
+        self.assertTrue(np.all(lit[1:3, 0] > 0.))
+
+
+    def test_only_a_verified_imperial_join_can_be_reused_for_scenery(self):
+        from continuous_ground import STYLE
+        from incremental_paint import _has_continuous_dunes
+        from imperial_dunes import SHA, SCALE
+        from sand_transition import DETAIL_M
+        horizon = dict(preset='imperial_360', near_material='soil', material='sand',
+                       source_sha256=SHA, open_survey_edges=0,
+                       dune_scale=SCALE, wind_ripples=True, detail_fade_m=DETAIL_M,
+                       continuous_sand=True, sand_lighting=2, precomputed_sun_shadows=False)
+        audit = dict(ground_style=dict(style=STYLE, material='soil'), horizon=horizon)
+        self.assertTrue(_has_continuous_dunes(audit))
+        for key in horizon:
+            incomplete = horizon.copy()
+            del incomplete[key]
+            self.assertFalse(_has_continuous_dunes(dict(audit, horizon=incomplete)))
 
     def test_changed_saved_setting_still_needs_a_full_build(self):
         from incremental_paint import edit_plan

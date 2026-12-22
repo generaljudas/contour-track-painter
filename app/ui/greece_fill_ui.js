@@ -93,7 +93,9 @@ export class GreeceFillUI {
    if(current.doc!==doc||current.serial!==serial||current.loading)throw Error('The painting changed while the fill was running.');
    this.apply(placements);
    this.dialog.close();
-   this.note(`${placements.length.toLocaleString()} Greece foliage placements added. Save to keep the fill, or use Undo.`);
+   const skipped=status.summary?.rejected_cliff;
+   const cliffs=skipped?` Skipped ${skipped.toLocaleString()} on steep ground.`:'';
+   this.note(`${placements.length.toLocaleString()} Greece foliage placements added.${cliffs} Save to keep the fill, or use Undo.`);
   }catch(error){
    if(!job.cancelled){this.message.textContent=error.message;this.cancelButton.textContent='Close';}
   }finally{
