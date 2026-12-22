@@ -2,9 +2,11 @@
 import numpy as np
 
 
-def sample_heights(ground, xy):
-    """Find the first containing triangle in the same order as Ground.sample."""
+def sample_heights(ground, xy, *, grades=None):
+    """Sample the first containing triangle and optionally its rise per horizontal metre."""
     z = np.full(len(xy), np.nan)
+    if grades is not None:
+        grades.fill(np.nan)
     if not len(xy):
         return z
     index = ground.index
@@ -36,6 +38,11 @@ def sample_heights(ground, xy):
             hit = (u >= -1e-8) & (v >= -1e-8) & (u + v <= 1 + 1e-8)
             accepted = candidates_in_box[hit]
             z[ids[accepted]] = triangle[0, 2] + u[hit]*edge_ab[2] + v[hit]*edge_ac[2]
+            if grades is not None and len(accepted):
+                # Match Ground.sample, including reversed winding and overlapping surfaces.
+                nx = edge_ab[1]*edge_ac[2] - edge_ab[2]*edge_ac[1]
+                ny = edge_ab[2]*edge_ac[0] - edge_ab[0]*edge_ac[2]
+                grades[ids[accepted]] = np.hypot(nx, ny) / abs(det)
             keep = np.ones(len(ids), dtype=bool)
             keep[accepted] = False
             ids = ids[keep]

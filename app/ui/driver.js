@@ -93,9 +93,10 @@ export class Driver {
    const generation=this.generation, change=this.horizonRequest=(this.horizonRequest||0)+1;
    const {key,revision}=this.survey.stage;
    const variation=this.variation=doc.far_away.variation||0;
+   const imperial=this.imperial=doc.far_away.preset==='imperial_360';
    this.loadingHorizon=true;
    this.warnings.delete('Dune surround unavailable');
-   packet(endpoint('surround',{key,revision,variation})).then(({info,floats,indices})=>{
+   packet(endpoint('surround',{key,revision,variation,imperial:Number(imperial)})).then(({info,floats,indices})=>{
     if(this.generation!==generation||change!==this.horizonRequest)return;
     this.surround?.dispose();
     const v=floats(3*info.vertices),f=indices(info.indices);
@@ -249,7 +250,8 @@ export class Driver {
    this.open(view,state);
    if(same)Object.assign(this.camera,{eye,yaw,pitch});
   }
-  if(this.greece&&this.variation!==(state.doc.far_away.variation||0))this.horizon(state.doc);
+  if(this.greece&&(this.variation!==(state.doc.far_away.variation||0)||
+      this.imperial!==(state.doc.far_away.preset==='imperial_360')))this.horizon(state.doc);
   if(!this.ready)return;
   this.tick=(this.tick||0)+1;
   this.distance.sample(performance.now(),this.busy||this.fitting||this.loadingHorizon);

@@ -23,7 +23,27 @@ Run `build/AuditGround.py` in the source checkout with the interpreter from a co
 
 On an ordinary LiDAR route, leave **360° background** at **Desert Dunes Fill**. Save the draft and use **Build & Install**. The ground treatment runs automatically. Greece Style Fill edits foliage independently. The same ground works with hand-placed trees, a different foliage layout or no plants at all. **No added background** keeps the Wales ground.
 
-The editor offers one dune choice, `elatia_360`. Earlier IDs `wales_360`, `loutraki_360` and `continuous_dunes` resolve to the same build treatment. Opening a painting leaves its settings and saved revision intact. An ordinary stage with the earlier dune materials needs one full painting rebuild, even for a small scenery deletion. Later compatible edits can reuse the new surface. Rebuild any pending install plan made with the old gravel material.
+The default dune choice is `elatia_360`. Earlier IDs `wales_360`, `loutraki_360` and `continuous_dunes` resolve to the same build treatment. Opening a painting leaves its settings and saved revision intact. An ordinary stage with the earlier dune materials needs one full painting rebuild, even for a small scenery deletion. Later compatible edits can reuse the new surface. Rebuild any pending install plan made with the old gravel material.
+
+### Imperial Dunes
+
+The optional `imperial_360` background uses the [USGS Salton Sea survey](https://www.fisheries.noaa.gov/inport/item/79201), 1 m ground tile `USGS_1M_11_x67y365_CA_SaltonSea_EarthMRI_2021_D21`. [imperial_dunes.py](../app/imperial_dunes.py) pins the source URL, byte count and SHA-256. The 390 MB file stays in the workspace under `surveys/imperial`. A collaborator must prepare the survey once locally. Opening a painting never fetches it. The build and preview work offline after preparation.
+
+The fill reuses overlapping crops of the same measured dunefield in a common orientation. The result is scenery assembled from real elevations. It does not reproduce the geography around the imported road. A single mesh covers the full route and extends at least 2.5 km beyond both ends and sides. Spacing increases with distance and route length. Nearby branches of a hairpin share a surface. The build checks the boundary, carries the survey normals across it and keeps the surround free of collision.
+
+Contour enlarges the measured field 3.2 times horizontally and vertically. This gives the driver fewer, larger crests while preserving slope angles away from the join. Relief blends in over 90 m. The road and its collision stay at their original scale. For low sunlight, the shading normals gradually tilt towards vertical on steep distant faces. This softens dark streaks while leaving the measured silhouette intact.
+
+The gravel blends into soil over a nominal 6 m on the existing verge. Contour projects the nearby sand onto the nearest survey edge segment. This keeps the texture aligned even between surveyed points. The first 4 m outside the survey have extra texture resolution. Coarse grain fades over the first 6 m. The bank continues at its measured slope and eases into the fill over 11 m. A separate 6 m rise over 155 m places the stage lower in the basin.
+
+At the survey edge, [sand_transition.py](../app/sand_transition.py) starts a single sand material that continues to the horizon. Soil colour fades to gold over 42 m. Wind ripples use generated colour and normal detail with constant roughness. The last detail fades from 200 to 265 m. Both ends of the texture have padding so distant ridges sample the same gold. The build disables precomputed sun shadows for this choice. Real slopes and objects can still cast shadows.
+
+On Gold Hill the previous two materials produced a pale ring where they met on the ridge. Changing the transition colour left a pink strip at the same distance. With a single material the strip disappeared from the start-line view. A painting built with the earlier transition needs one painting rebuild before incremental placement edits can reuse its dunes. Check the ridge under low sunlight and from above.
+
+An aerial check on a 10 km road also showed streaks in the grain near the finish. The second texture coordinate follows the route and curves around the ends. Mirroring every 48 m keeps it between zero and one so the grain retains precision near the end of a long stage. A build from before the scale and ripple changes needs one painting rebuild to refresh the mesh and textures.
+
+Switching backgrounds requires rebuilding the painting. Compatible placement edits can reuse the verified result. To revert, select the previous background, save and rebuild. The preview uses a coarser surface and approximate materials. Check the join from the car, turns, both end views, distant detail and frame time in the game.
+
+### Default ground implementation
 
 - [continuous_ground.py](../app/continuous_ground.py) finds the left and right edges from each survey row. It keeps the seven-column driving section byte-identical. It partitions the other original triangles into extra gravel, a transition and soil. The width targets the middle of the transition. A small side-specific variation breaks up long straight lines. The nominal ramp spans 2 m and contracts when there is less room. Zero or disabled extension starts the ramp at the actual road edge. Vertex interpolation and coarse LiDAR spacing affect its rendered width.
 - [ground_masks.py](../app/ground_masks.py) pairs local material instances using the installed Elatia shaders. They share two new periodic control maps and a neutral tile normal. The new maps use independent channels, wrapped borders and eight mip levels. Broad variation is procedural. The mask strengths are an artistic choice. No Elatia route-shaped mask is projected onto the new road. The terrain parent retains its stock distant shading inputs.
@@ -74,3 +94,5 @@ The default Desert Dunes build, a saved `continuous_dunes` project and a project
 1. Compare a retained earlier build with the current surface on the same bare survey at 5.5 m per side. Hold the camera, time and weather fixed. Then compare 5.5 m and 12 m on the current build to isolate the width change. Check road readability, inside bends, the end caps and the view over a crest.
 2. On the 115% showcase, inspect the open right verge at 1.21, 3.36 and 5.64 km from green. Look for a bright line in side light, changes in grain, repeated patches and popping. Repeat in wet conditions. Contour uses four road UV channels while the sampled static meshes have five.
 3. Check crowd reactions, clipping, audio and replay cuts separately. Measure frame times in the busy 3.40–3.50 km section and in an open section. These checks and wider testing across routes remain open.
+
+See the [surveyed sand study](surveyed-sand-study.md) for the accepted Hairpin ripple pattern, the 54 m foliage experiment and low-sun comparisons.
