@@ -1,8 +1,13 @@
-export function roadEditor({rpc,current,canOpen,hasChanges,refreshStageList,load,note}){
+export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshStageList,load,note}){
  const $=id=>document.getElementById(id);
  const dialog=$('roadEditor'),slot=$('roadFrame'),create=$('roadCreate'),name=$('roadName'),back=$('roadBack');
  const tell=text=>{$('roadNotice').textContent=text};
  let frame,drawing,busy=false,source,created;
+ function stageLoaded(stage){
+  const sketch=stage.source?.kind==='contour-sketch/1';
+  $('openCamber').hidden=!sketch&&!stage.key.startsWith('lidar-');
+  $('editRoad').hidden=!sketch;
+ }
  function canClose(){
   if(!dialog.open)return true;
   if(busy){tell('Wait for the new road to finish.');return false}
@@ -20,7 +25,7 @@ export function roadEditor({rpc,current,canOpen,hasChanges,refreshStageList,load
   const stage=current();
   if(!canOpen()||dialog.open||stage?.source?.kind!=='contour-sketch/1')return;
   if(hasChanges()){
-   alert('Save your painting first. Then choose Edit road to work on a separate copy.');
+   alert('Save your painting first. Then choose Edit sketch to work on a separate copy.');
    return;
   }
   source=stage;
@@ -43,7 +48,7 @@ export function roadEditor({rpc,current,canOpen,hasChanges,refreshStageList,load
    drawing=editor;
    page.dataset.ready='';
    create.disabled=false;
-   tell('Edit turns and elevation here. Scenery stays on the original stage.');
+   tell('Sketch edits create a new stage. Camber in 3D edits the installed road.');
   }catch(error){
    if(frame!==page)return;
    slot.replaceChildren();
@@ -51,6 +56,10 @@ export function roadEditor({rpc,current,canOpen,hasChanges,refreshStageList,load
   }
  }
  $('editRoad').onclick=open;
+ // Keep the drawing mounted under the modal, including its undo history.
+ $('roadCamber').onclick=()=>{
+  if(dialog.open&&!busy&&current()===source)return openCamber(source.key);
+ };
  create.onclick=async()=>{
   if(busy||!drawing)return;
   if(current()!==source||hasChanges()||!canOpen())return tell('Return to your painting and save any changes first.');
@@ -58,7 +67,7 @@ export function roadEditor({rpc,current,canOpen,hasChanges,refreshStageList,load
   if(!title||title===source.name){name.focus();return tell('Choose a different name for this road.')}
   const sketch=created?null:drawing.serialize();
   if(!created&&!sketch)return tell('Finish the current edit and check the elevation values.');
-  busy=true;slot.inert=name.disabled=back.disabled=create.disabled=true;
+  busy=true;$('roadCamber').disabled=slot.inert=name.disabled=back.disabled=create.disabled=true;
   try{
    if(!created){
     tell('Preparing the new road, start and finish…');
@@ -72,9 +81,9 @@ export function roadEditor({rpc,current,canOpen,hasChanges,refreshStageList,load
    if(created)create.textContent='Open new stage';
    tell((created?'Stage created. Try opening it again. ':'')+error.message);
   }finally{
-   busy=back.disabled=create.disabled=false;
+   busy=$('roadCamber').disabled=back.disabled=create.disabled=false;
    slot.inert=name.disabled=!!created;
   }
  };
- return {open,canClose};
+ return {open,canClose,stageLoaded};
 }

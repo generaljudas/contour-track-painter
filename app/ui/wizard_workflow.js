@@ -2,7 +2,7 @@
 // Build opens the normal review window. Never forward a build or install approval.
 const steps={
  newTrack:['New Track','Start a road or import a sketch.'],
- editRoad:['Edit road','Open the original Free Draw drawing. I’ll point out Back to painting when you open it.'],
+ editRoad:['Edit sketch','Open the original Free Draw drawing. I’ll point out Back to painting when you open it.'],
  roadBack:['Back to painting','Return to your painting without creating a stage. You can cancel if you still have road edits.'],
  paint:['Paint','Pick an asset, then use Paint to place it on the road map.'],
  driverMode:['Driver view','Inspect the stage from the car. Choose Plan to return to the map.'],
@@ -22,7 +22,7 @@ const visible=el=>!!el?.getClientRects().length&&getComputedStyle(el).visibility
 
 export function workflowRequest(input){
  const s=input.toLowerCase().replace(/\s+/g,' ');
- const road=/\b(edit(?:ing)? (?:the )?road|road editor|back to (?:the )?(?:a?p[ai]+nting|apinting|paint|editor)|return to painting)\b/.test(s);
+ const road=/\b(edit(?:ing)? (?:the )?(?:road|sketch)|(?:road|sketch) editor|back to (?:the )?(?:a?p[ai]+nting|apinting|paint|editor)|return to painting)\b/.test(s);
  const named=[
   ['saveDraft',/\bsav(?:e|ing)\b/],['drafts',/\bdrafts\b/],['build',/\b(build|install)(?:ing)?\b/],
   ['newTrack',/\bnew track\b/],['driverMode',/\bdriver view\b/],['collaborate',/\bshare (?:and|&) combine\b/],
@@ -41,9 +41,9 @@ export function workflowRequest(input){
 
 export function workflowQuestion(request,canEdit){
  const intro=request.target==='editRoad'&&!canEdit?
-  'Edit road is available on Free Draw stages. I can point to New Track to start one, or help arrange your workflow bar.':
+  'Edit sketch is available on Free Draw stages. I can point to New Track to start one, or help arrange your workflow bar.':
   request.target==='editRoad'?
-  'Edit road and Back to painting are on different screens. I can point to each one, or put them in the same corner with a bar for painting, saving and building.':
+  'Edit sketch and Back to painting are on different screens. I can point to each one, or put them in the same corner with a bar for painting, saving and building.':
   'I can point to the controls you have now, or help you arrange the steps in your own workflow bar.';
  return intro+' The tour is quick. The redesign takes a little setup and you can undo it.';
 }
@@ -111,7 +111,7 @@ function spotlight(request,done){
   target.classList.add('workflowTarget');
   const [label,description]=steps[id];
   title.textContent=label;
-  body.textContent=id==='editRoad'&&request.back?'Open Edit road here. I’ll highlight Back to painting inside the drawing.':description;
+  body.textContent=id==='editRoad'&&request.back?'Open Edit sketch here. I’ll highlight Back to painting inside the drawing.':description;
   next.hidden=!!modal||!request.flow||index>=path.length-1;
   (modal||document.body).append(tip);
   target.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -124,7 +124,7 @@ function spotlight(request,done){
 }
 
 export function workflowTools(root){
- const dock=document.createElement('nav'),road=$('editRoad'),anchor=document.createComment('Edit road');
+ const dock=document.createElement('nav'),road=$('editRoad'),anchor=document.createComment('Edit sketch');
  dock.id='workflowDock';dock.setAttribute('aria-label','My workflow');
  road.before(anchor);document.body.prepend(dock);
  let saved=null,layout=null,stopGuide,undo=[],corner='original';

@@ -38,7 +38,7 @@ async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"
 const json=async(u,d)=>(await api(u,d)).json();
 const camber=camberEditor(rpc,()=>stage?.key);
 const road=roadEditor({
- rpc,refreshStageList,load,
+ rpc,refreshStageList,load,openCamber:camber.open,
  current:()=>stage,
  canOpen:()=>!loading&&!gesture&&!creatingTrack&&!workUI?.saving&&!workUI?.startingBuild,
  hasChanges:()=>pendingChanges,
@@ -670,8 +670,7 @@ async function load(key,imported=null){
   stage=s;view.survey=survey;savedRevision=d.revision;doc=imported||d.project;ctx.doc=doc;
   pendingChanges=false;syncPalette();history=[];future=[];gesture=null;serial++;
   $('stage').value=key;$('currentRoute').textContent=s.name;
-  $('openCamber').hidden=!key.startsWith('lidar-')||s.source?.kind==='contour-sketch/1';
-  $('editRoad').hidden=s.source?.kind!=='contour-sketch/1';
+  road.stageLoaded(s);
   try{localStorage.setItem('contour.lastStage',key)}catch{}
   $('station').max=s.length;$('total').textContent=(s.length/1000).toFixed(2)+' km';
   view.z=Math.min(6,Math.max(2.4,view.w/135));

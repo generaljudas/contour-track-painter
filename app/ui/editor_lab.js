@@ -36,7 +36,7 @@ export function editorLab(root,request,refresh,editor,workflow){
    </div>
    <div id="labReview" hidden>
     <label for="labRequest"><strong>What would you like us to change?</strong></label>
-    <textarea id="labRequest" rows="4" maxlength="1000" placeholder="Put Edit road and Back to painting in the same spot so I can switch between them easily."></textarea>
+    <textarea id="labRequest" rows="4" maxlength="1000" placeholder="Put Edit sketch and Back to painting in the same spot so I can switch between them easily."></textarea>
     <p>The Contour team gets this message and the change you tried. Only the change may become public.</p>
     <label class="labTried"><input type="checkbox" id="labTried"> I’ve tried this change</label>
     <div class="helper-row"><button id="labSubmit" class="primary">Send request</button><button id="labCancel">Cancel</button></div>

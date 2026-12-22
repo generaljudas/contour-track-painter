@@ -39,7 +39,7 @@ function workspaceContext(state,history){
 }
 
 function pairedRequest(s){
- const both=/\b(edit(?:ing)? (?:the )?road|road editor|free draw)\b/.test(s)&&
+ const both=/\b(edit(?:ing)? (?:the )?(?:road|sketch)|(?:road|sketch) editor|free draw)\b/.test(s)&&
   /\b(back|return|painting|both|same (?:spot|place|position|corner))\b/.test(s);
  return both&&/\b(re[ -]?organi[sz]e|rearrange|move|align|pair|put|same|opposite|far apart|closer)\b/.test(s);
 }
@@ -196,7 +196,7 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
     let receipt;
     if(op==='locate'){
      const request={target:value==='roadBack'?'editRoad':value,back:value==='roadBack',flow:false};
-     if(request.target==='editRoad'&&$('editRoad').hidden)return 'Edit road is available on Free Draw stages.';
+     if(request.target==='editRoad'&&$('editRoad').hidden)return 'Edit sketch is available on Free Draw stages.';
      topic=request;workflow.show(request);receipt='I pointed to the control.';
     }else if(op==='workflow'){
      subject='workflow';receipt=workflow.configure(value,detail);

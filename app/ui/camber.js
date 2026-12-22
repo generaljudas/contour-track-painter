@@ -183,6 +183,7 @@ export function widthStroke(edits,from,onChange,radius=defaultSmoothing){
 
 export function camberEditor(rpc,current){
  const $=s=>document.getElementById('cb'+s);
+ const pickerHint=$('PickerHint').textContent;
  const dialog=document.getElementById('camber'),scene=$('Scene'),map=$('Map'),review=$('Review');
  let road,at=100,zoom=1,selection=-1,draft=[],past=[],future=[],busy=false,drag,handles=[],path=[];
  let cruise,paintWidth=false,sliderPointer=null;
@@ -441,6 +442,7 @@ export function camberEditor(rpc,current){
   if(dialog.open)return;
   cruise??=camberCruise(Banking);
   dialog.showModal();lock(true);road=null;draft=[];clear();list();
+  $('PickerHint').textContent=pickerHint;
   $('State').textContent='';$('Picker').hidden=false;$('Choices').replaceChildren();
   $('Road').replaceChildren(new Option('Choose an installed stage…',''));
   tell('Checking installed stages…');
@@ -458,6 +460,7 @@ export function camberEditor(rpc,current){
     $('Road').value=key;await load(key);
    }else{
     lock(false);
+    if(key)$('PickerHint').textContent='This draft has no compatible installation in this workspace. Use Build & Install on the painting to create a full Forward stage with continuous dirt.';
     tell(roads.length?'Choose the installed stage above. Use the route map or type a distance to find a corner.':'No supported Forward stages with continuous dirt were found in this workspace.');
     $('Road').focus();
    }
@@ -753,5 +756,5 @@ export function camberEditor(rpc,current){
  window.addEventListener('blur',pause);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
  new ResizeObserver(draw).observe(scene);
- return {canClose};
+ return {open,canClose};
 }

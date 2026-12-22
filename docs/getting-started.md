@@ -4,7 +4,7 @@ To drive El Habal or Pánuco Forward without the editor, [pick a Windows stage i
 
 Contour lets you make or decorate a rally stage and drive it offline in Assetto Corsa Rally. Try a finished stage first to see what Contour builds. Then open a copy to decorate or bring your own elevation map. You build the stage in Contour and drive it in Assetto Corsa Rally.
 
-Download the complete **0.3.20 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.20) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
+Download the complete **0.3.21 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.21) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
 
 ## First run and updates
 
@@ -25,7 +25,7 @@ In builds with the welcome screen, Contour opens with **No track open**. Choose 
 
 ### Update Contour
 
-Save your draft and click **Update available** to install 0.3.20. The [Wizard](#contour-wizard) now understands follow-up requests about your layout and can put **Edit road** and **Back to painting** in the same corner on Free Draw stages. Existing saved tools remain available. Practice editor experiments do not transfer into the live editor. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
+Save your draft and click **Update available** to install 0.3.21. The [Wizard](#contour-wizard) now understands follow-up requests about your layout and can put **Edit sketch** and **Back to painting** in the same corner on Free Draw stages. Existing saved tools remain available. Practice editor experiments do not transfer into the live editor. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
 
 Contour checks for releases in the background. When **Update available** appears next to the Contour logo and name at the top left, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
 
@@ -109,7 +109,7 @@ Use **Skyline** on an imported survey to compare the original view and seven alt
 
 ## Add camber to an installed road
 
-1. Choose **Camber in 3D** on the welcome screen. Select the installed Forward stage by name and timed distance. This opens the road from ACR even if a similarly named painting uses an older survey.
+1. Open a Free Draw or LiDAR draft and choose **Camber in 3D** above the map. This opens the installed Forward stage for that road, including its saved turns and passes. If the road is missing, use **Build & Install** on the painting with a full Forward stage and continuous dirt. You can also choose **Camber in 3D** on the welcome screen and select an installed stage by name and timed distance.
 2. Click the route map or type metres from the start. Press **W** to speed up and **S** to slow down or reverse. Release to cruise. Hold **Shift** for 5× speed, even while moving. Press **Space** to stop. Shift-click **±10 m** to jump 100 m. Scroll to zoom. The preview shows road geometry without scenery. The dashed white cross-section shows the original surface.
 3. As you cruise, **Added camber** and **Bank width** follow your position, including where banks overlap. Grab either slider to adjust just the stretch you travel. The other slider keeps following the road. Release to keep cruising. You can also hold the left mouse button on the road preview and drag sideways to change the angle. **Esc** cancels a gesture. **Undo** reverses the entire gesture, even when changing direction takes more than one 16° pass.
 4. For a fixed-length adjustment, stop and drag a yellow handle or use **Added camber**. Right lowers the right edge as you look along the route. Set **Section length** and **Bank width**, then choose **Add turn**. Starting to cruise with a valid pending turn adds it to the unsaved list at that spot. Repeat for other turns. The angle eases in over the first third and out over the last third. The original bumps, crown and centre heights remain. The shoulders blend back into the existing ground.
@@ -136,7 +136,9 @@ This tool requires a managed full Forward installation with continuous dirt, the
 
 ## Edit a Free Draw road
 
-Save your painting. Choose **Edit road** above the map to reopen the original Free Draw points and elevation profile. Drag a point, click beyond the finish to extend the route, or choose **Edit elevation · 2D + 3D**. You can also adjust width and banking. **Back to painting** lets you cancel.
+Save your painting. Choose **Edit sketch** above the map to reopen the original Free Draw points and elevation profile. Drag a point, click beyond the finish to extend the route, or choose **Edit elevation · 2D + 3D**. Use **Width** and **Sketch tilt** to shape the base road for a new stage. **Back to painting** lets you cancel.
+
+To change the installed road instead, choose **Camber in 3D** beside **Back to painting**. This opens the same angle, bank width and smoothing controls as the map button. Close camber to resume your sketch. Changes to the sketch stay separate from the installed road.
 
 Give the revised road another name and choose **Create new stage**. Contour validates the drawing and opens a separate road. Add scenery and save a draft. The previous painting, installed stage and its scenery stay on the original. This needs the original sketch. Survey roads have no Free Draw control points.
 
@@ -148,7 +150,7 @@ Open a painting and choose **Contour Wizard** in the footer. Write what you want
 
 Try “Add a halfway button”, “Move eraser before paint”, “Make thumbnails larger” or “Give me jump buttons every 50 m and show elevation”. Look beside the route slider, in the toolbar or in the asset library. Say “undo” to go back a step, “discard” to restore the saved layout or “keep it” to use these settings after a restart.
 
-On a Free Draw stage, try “Edit road is on one side and the way back is on the other. Can you put them together?” Try both buttons without moving your mouse. Follow up with “Put them at the bottom right instead” or “Undo”. Say “Keep it” to remember the change on this device. This changes your editor layout. The road and scenery stay as they were. Survey roads have no Free Draw sketch to reopen.
+On a Free Draw stage, try “Edit sketch is on one side and the way back is on the other. Can you put them together?” Try both buttons without moving your mouse. Follow up with “Put them at the bottom right instead” or “Undo”. Say “Keep it” to remember the change on this device. This changes your editor layout. The road and scenery stay as they were. Survey roads have no Free Draw sketch to reopen.
 
 “Where do I save?” points to the control. “Add a workflow bar” puts shortcuts in the editor. Try “Move Save before Paint”, “Move it to the bottom” and “Keep it”.
 
