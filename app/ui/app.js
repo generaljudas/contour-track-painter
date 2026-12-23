@@ -53,6 +53,19 @@ function paintingContext(){
    return Math.hypot(p.x-x,p.y-y)<.03;
   })};
 }
+function trialReady(){
+ return !!doc&&!loading&&!moving&&!transient&&(!gesture||gesture.pan)&&!stage?.official&&!workUI?.saving&&!workUI?.startingBuild&&
+  !document.querySelector('dialog[open]');
+}
+function recordWizard(before){
+ record(before);
+ const original=doc,version=serial;
+ const current=()=>doc===original&&serial===version&&history.at(-1)===before;
+ return {current,revert(){
+  if(!current()||!trialReady()||gesture)throw Error('Finish the current edit or use Undo in the editor.');
+  hist(true);
+ }};
+}
 const assistant=helper({
  capture(){
   if(!doc||loading||!view.survey)throw Error('Open a painting and wait for the view to load.');
@@ -63,23 +76,36 @@ const assistant=helper({
   return driver.canvas;
  },
  experiment(){
-  if(!doc||loading||gesture||stage?.official||workUI?.saving||workUI?.startingBuild||document.querySelector('dialog[open]'))return null;
-  const original=doc,version=serial,width=doc.road_texture_width_m??null;
-  return {width,apply(value){
-   if(doc!==original||version!==serial||loading||gesture||stage?.official||workUI?.saving||workUI?.startingBuild||document.querySelector('dialog[open]'))
-    throw Error('The painting changed. Ask again to test this width.');
-   const before=snapshot();
-   doc.road_texture_width_m=value;
-   syncRoadWidth();record(before);
-   return 'Updated the visual verge. Use Undo in the editor to revert or Save As to keep a separate draft.';
-  }};
+  if(!trialReady()||gesture)return null;
+  const original=doc,version=serial,rows=doc.added,count=rows.length,survey=view.survey,visible=ctx.edits;
+  const [cx,cy]=live?driver.camera.eye:view.mode==='driver'?survey.at(view.station):[view.x,view.y];
+  let index;
+  const current=()=>trialReady()&&doc===original&&version===serial&&survey===view.survey&&rows===doc.added&&
+   rows.length===count&&visible===ctx.edits;
+  return {current,version,width:doc.road_texture_width_m??null,rows,assets:ctx.assets,center:[cx,cy],survey,visible,
+   nearby(radius){
+    index??=view.painted(ctx);
+    return index.query(cx-radius,cy-radius,cx+radius,cy+radius);
+   },
+   canPlace(asset,x,y,scale){
+    return canPlace(asset,x,y,scale)&&(asset.group!=='Trees'||survey.clearance(x,y)>=radiusFor(asset)*scale);
+   },
+   apply(patch){
+    if(!current()||gesture)throw Error('The painting changed. Preview again.');
+    const before=snapshot(!!patch.added);
+    if(patch.added&&selection.size)selectObject(null);
+    Object.assign(doc,patch);
+    syncRoadWidth();
+    return recordWizard(before);
+   }
+  };
  },
  paintingContext,
  commitPainting(plan){
   const next=applyEdit(plan,paintingContext());
   const before=snapshot(true);
   doc.added=next;
-  record(before);
+  this.trials.applied(recordWizard(before));
   note('Wizard edit applied · Undo to revert · Save to keep the painting');
  },
  editRoad:road.open,
@@ -397,14 +423,15 @@ document.addEventListener('focusin',()=>{if(navigationBlocked())stopNavigation()
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopNavigation();});
 function redraw(dirty=true){if(dirty)view.dirty=true;if(!raf)raf=requestAnimationFrame(()=>{raf=0;
  assistant.refresh();
+ const display=assistant.trials.display(ctx);
  if(live){
   const radius=ctx.tool==='stamp'&&chosen.group==='Terrain'||ctx.tool==='paint'||ctx.tool==='erase'?settings.radius:0;
   try{
-   const preview=driver.ready?previewObject():null;
+   const preview=driver.ready&&!assistant.trials.active?previewObject():null;
    objectBar.root.toggleAttribute('data-blocked',preview?.valid===false);
-   driver.draw(view,ctx,selection,radius,preview);
+   driver.draw(view,display,assistant.trials.active?null:selection,radius,preview);
   }catch(error){driver.fail(error.message)}
- }else view.draw(ctx);
+ }else view.draw(display);
  drawTestWindow();assistant.draw(view);let m=10;while(m*view.z<30)m*=2;while(m*view.z>115)m/=2;$("scale").textContent=m+" m";$("scale").style.width=m*view.z+"px";$("scale").hidden=view.mode==="driver"})}
 const syncDressingPreview=dressingPreview(
  ()=>({doc,stage,serial}),
@@ -574,7 +601,7 @@ function changeFar(){
 }
 for(const id of ['farPreset','farSide','farDistance','farSize','farStation','farHeight'])$(id).onchange=changeFar;
 Object.assign($('farDistance'),{value:600});Object.assign($('farSize'),{value:25});Object.assign($('farStation'),{value:50});Object.assign($('farHeight'),{value:0});
-function hist(undo){const a=undo?history:future,b=undo?future:history;if(!a.length||gesture)return;b.push(snapshot());const saved=a.pop();Object.assign(doc,saved);
+function hist(undo){if(undo&&assistant.trials.active){assistant.trials.discard();note('Preview removed. Your painting is unchanged.');return}const a=undo?history:future,b=undo?future:history;if(!a.length||gesture)return;b.push(snapshot());const saved=a.pop();Object.assign(doc,saved);
  if(live){
   copies=copyPose=null;
   selection=new Set(doc.added.filter(p=>saved.selection?.ids.has(p.id)));
@@ -836,6 +863,7 @@ canvas.onpointerdown=e=>{
  if(!doc||loading||gesture)return;if(e.button!==0&&e.button!==1&&e.button!==2)return;canvas.focus();canvas.setPointerCapture(e.pointerId);
  const xy=coords(e),pan=ctx.tool==='pan'||space||e.button!==0;
  const release=()=>canvas.releasePointerCapture(e.pointerId);
+ if(!pan&&assistant.trials.active){note('Apply or revert the Wizard preview before editing. Right-drag to look around.');release();return}
  if(live&&!pan){
   if(!ctx.edits){note('Enable Painted edits to inspect or paint scenery.');release();return}
   if(!driver.ready){note('Waiting for the road survey.');release();return}

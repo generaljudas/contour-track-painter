@@ -1,3 +1,4 @@
+import {experimentPanel} from './wizard_trials.js';
 import {imageTray} from './wizard_images.js';
 import {checkActions} from './workspace_actions.js';
 import {workflowTools,workflowRequest,workflowQuestion} from './wizard_workflow.js';
@@ -51,7 +52,10 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
   const tools=await getTools();
   if(tools?.current!==lastTool){subject=tools?.current?'tool':'layout';lastTool=tools?.current}
   if(/^(?:start over|new chat|clear chat)[.!?]*$/i.test(text.trim())){
-   pending=topic=null;history.length=0;turn=null;chat.clear();return greeting;
+   editor.trials?.close();pending=topic=null;history.length=0;turn=null;chat.clear();return greeting;
+  }
+  if(/\b(?:new|different|another|separate|unrelated) (?:issue|problem|topic|question)\b/i.test(text)){
+   pending=topic=null;history.length=0;
   }
   if(/^(?:quota|allowance|(?:check|request more|more) attempts)$|\b(?:one attempt|attempts? (?:left|remaining)|how many attempts|build (?:quota|allowance))\b/.test(s)){
    turn.request=text;
@@ -59,12 +63,13 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
    turn.outcome=pending?'Still waiting for confirmation.':'Answered locally.';
    return turn.reply+(pending?' Your last proposal is still waiting for a yes or no.':'');
   }
-  if(/^(?:can|how (?:do|can)) i (?:submit|attach|upload|send|paste|share) (?:a |some |my )?(?:screenshots?|photos?|pictures?|images?)(?: here| through here| in (?:this )?chat)?$/.test(s)||
+  if(/\b(?:can(?:not|['’]?t)|unable to) (?:submit|attach|upload|send|paste|share) (?:a |any |my )?(?:screenshots?|photos?|images?|pictures?)\b/.test(s)||
+     /^(?:can|how (?:do|can)) i (?:submit|attach|upload|send|paste|share) (?:a |some |my )?(?:screenshots?|photos?|pictures?|images?)(?: here| through here| in (?:this )?chat)?$/.test(s)||
      /^(?:can you|can u) see (?:my screen|my (?:current )?view|what i(?:’|')?m (?:looking at|seeing))(?: in (?:the )?(?:driver view|plan))?(?: right now)?$/.test(s)){
    const config=await editor.request('status',{}).catch(()=>({}));
    turn.request=text;
    turn.reply='I can’t watch your screen. '+(config.chat&&config.workspace===2&&config.images===1?
-    'Choose Share view for a snapshot of Plan or Driver, or attach or paste up to two pictures. Check the thumbnails, then press Send.':
+    'Choose Share view for a snapshot of Plan or Driver. You can also use Attach or paste up to two pictures. If a file fails, try a PNG, JPEG or WebP under 20 MB. Check the thumbnails, then press Send.':
     'This connection doesn’t support sending pictures right now. You can still describe what you see.');
    turn.outcome=pending?'Still waiting for confirmation.':'Answered locally.';
    return turn.reply;
@@ -82,6 +87,15 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
     return 'Okay, I left things as they were.';
    }
   }
+  if(s&&editor.trials&&!tools?.pending){
+   const trial=editor.trials.command(s);
+   if(trial!==undefined){
+    turn.request=text;turn.outcome=trial;
+    return trial;
+   }
+  }
+  if(editor.trials?.active&&/^(?:apply|save|keep|discard|cancel|undo|redo)\b/.test(s))
+   return 'An experiment is open. Choose Apply or Revert first. Saving your painting is a separate step.';
   if(/^(copy|share) (my |the )?layout$/.test(s)){
    await navigator.clipboard.writeText(layout.share());return 'I copied the display and navigation settings. Paste them into another Contour chat.';
   }
@@ -125,6 +139,7 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
    const context=workspaceContext(turn.dismissed?{...state,previousConfirmation:'Dismissed. No action taken.'}:state,history);
    turn.request=text;
    let result;
+   const waiting=setTimeout(()=>status('Still working on your question. You can keep looking around.'),6500);
    try{result=await editor.request('plan',{text,context,...(images.length?{images}:{})})}
    catch(error){
     if(images.length)throw error;
@@ -134,6 +149,7 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
     const answer=await local(text,s,tools);
     return answer?'I used the offline controls.\n\n'+answer:'I couldn’t reach the planner. Your editor is unchanged. Please try again.';
    }
+   finally{clearTimeout(waiting)}
    if(changed()){
     if(result.intent==='discuss'&&!result.actions?.length&&!result.proposal&&typeof result.reply==='string'){
      turn.outcome='Answered for the previous view. No action taken.';
@@ -193,7 +209,8 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
  function snapshot(tools,config){
   const here=editor.read?.();
   const experiment=editor.experiment?.();
-  return {mode:here?.mode,imageSharing:config.images===1,experiments:experiment?{gravelWidth:experiment.width??'off'}:null,freeDraw:here?.survey?.stage?.source?.kind==='contour-sketch/1',
+  return {mode:here?.mode,imageSharing:config.images===1,experiments:experiment?{gravelWidth:experiment.width??'off',
+    ...(editor.trials?{trials:editor.trials.describe(),version:experiment.version}:{})}:null,freeDraw:here?.survey?.stage?.source?.kind==='contour-sketch/1',
    activeBrush:here?.tool,layout:layout.describe?.(),workflow:workflow.describe?.(),
    tool:tools?.describe?.()||null,personalTools:!!tools,subject};
  }
@@ -209,6 +226,13 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
        (result.intent==='locate')!==(actions[0].op==='locate'))throw Error('I couldn’t verify that plan. No change was made.');
     const {op,value,detail}=actions[0];
     let receipt;
+    if(editor.trials&&(op==='autofill'||op==='gravelWidth')){
+     if(tools?.pending)return 'Apply or discard the other painting preview first.';
+     if(!experiment?.current())return 'The painting changed. Ask again on the current view.';
+     const receipt=op==='autofill'?editor.trials.start(value,detail?Number(detail):undefined):editor.trials.start(op,value==='off'?-.5:Number(value));
+     turn.actions=actions;turn.outcome=receipt;
+     return reply+'\n\n'+receipt;
+    }
     if(op==='gravelWidth'){
      if(!experiment)throw Error('Open an editable painting and finish the current edit first.');
      const width=value==='off'?null:Number(value);
@@ -272,7 +296,7 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
    return tools.build(request,revise?current:null,status);
   });
  }
- return async (text,images=[])=>{
+ const respond=async (text,images=[])=>{
   turn={request:'Local editor command'};
   if(/^(?:undo|redo|discard|keep it|apply|cancel|yes|no|go ahead|preview|make it|build it|do it)[.!]?$/i.test(text))turn.request=text;
   try{
@@ -290,6 +314,8 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
    }
   }
  };
+ respond.dismiss=()=>{pending=null;chat.dismiss?.()};
+ return respond;
 }
 
 export function helper(editor){
@@ -310,6 +336,7 @@ export function helper(editor){
  <input type="file" id="helperFiles" hidden multiple accept="image/png,image/jpeg,image/webp">
  <button type="button" id="helperAttach" title="Attach or paste up to two pictures">＋ Attach</button>
  <button type="button" id="helperView" title="Preview a snapshot of the painting before sending">Share view</button>
+ <button type="button" id="helperExperiments" aria-controls="wizardTrials" aria-expanded="false">Experiments</button>
  </div>
  <form id="helperForm">
  <textarea id="helperPrompt" aria-label="Message Contour Wizard" rows="1" maxlength="3000" placeholder="Ask about your stage…"></textarea>
@@ -324,9 +351,10 @@ export function helper(editor){
   tools=wizard(editor,bundle);return tools;
  }).catch(()=>null);
  const answer=assistantSession(editor,layout,workflow,chat,status,()=>loaded);
+ const trials=editor.trials=experimentPanel(root,editor,status,()=>busy||tools?.pending,answer.dismiss);
  chat.say(greeting);
  function toggle(show){
-  if(show)welcome.hide();else workflow.stop();
+  if(show)welcome.hide();else{workflow.stop();trials.close();status('')}
   root.hidden=!show;open.setAttribute('aria-expanded',String(show));
   (show?prompt:open).focus({preventScroll:true});
  }
@@ -363,6 +391,7 @@ export function helper(editor){
   media.lock(true);$('helperReset').disabled=true;chat.ask(text,images);
   try{
    const reply=await answer(text,images);
+   if(root.hidden)trials.close();
    if(!command||command==='new chat')media.clear();
    if(reply)chat.say(reply,submit);
   }catch(error){
@@ -370,5 +399,5 @@ export function helper(editor){
    chat.say(error.message||'I couldn’t complete this change. Please try again.');
   }finally{busy=false;$('helperReset').disabled=false;status('');media.lock(false)}
  };
- return {welcome:welcome.show,refresh(){layout.refresh();tools?.refresh()},draw(view){tools?.draw(view)},zoom:layout.zoom};
+ return {trials,welcome:welcome.show,refresh(){layout.refresh();tools?.refresh();trials.refresh()},draw(view){tools?.draw(view)},zoom:layout.zoom};
 }

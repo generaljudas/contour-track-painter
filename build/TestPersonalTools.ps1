@@ -37,7 +37,7 @@ class PersonalTools {
     for(int i=0;i<200;i++){
      await Task.Delay(100);
      string result=await core.ExecuteScriptAsync("window.testResult");
-     if(result=="\"passed\""){Console.WriteLine("Project menu, header alignment, conversation, paired buttons, native controls, stale preview, discard, apply, undo, redo, keep, reopen, cleanup, chart, reload, shortcut and saved spacing passed.");return;}
+     if(result=="\"passed\""){Console.WriteLine("Project menu, header alignment, conversation, paired buttons, native controls, stale preview, discard, apply, undo, redo, keep, reopen, cleanup, chart, reload, shortcut, saved spacing, Plan and Driver experiments passed.");return;}
      if(result!="null")throw new Exception(result);
     }
     throw new Exception("Personal tool test timed out");
@@ -72,6 +72,19 @@ async function workspacePlan(data){
   intent:plans===1?'discuss':'preview',actions:plans===1?[]:[{op:'roadSwitch',value,detail:''}]});
 }
 window.fetch=async(url,options)=>{
+ if(url.startsWith('/api/driver/surface')){
+  const json=JSON.stringify({vertices:4,ground:4,indices:6}).padEnd(64);
+  const vertices=new Float32Array([0,-3,.1,110,103,.1,110,109,.1,0,3,.1]);
+  return new Response(new Blob([new Uint32Array([64]),json,vertices,new Uint32Array([0,1,2,0,2,3]),new Float32Array(24)]));
+ }
+ if(sessionStorage.tryPlants&&url.startsWith('/api/project-state')){
+  const data=await (await localFetch(url,options)).json();
+  data.project.added=Array.from({length:240},(_,i)=>({
+   id:'greece-soft-fill-'+i,x:5*i,y:80*Math.sin(i/22)+20*Math.sin(i/8)+16,
+   asset:'/Practice/0',scale:1,radius:1,angle:0
+  }));
+  return Response.json(data);
+ }
  if(url!=='/api/helper')return localFetch(url,options);
  const data=JSON.parse(options.body);
  switch(data.action){
@@ -108,6 +121,43 @@ addEventListener('DOMContentLoaded',async()=>{
  };
  try{
   await wait(()=>el('stage').selectedOptions[0]?.textContent.includes('Local fixture'),'stage');
+  await wait(()=>el('loading').hidden&&!document.body.classList.contains('at-start'),'ready');
+  if(sessionStorage.tryPlants){
+   await wait(()=>count()===240,'Autofill fixture');
+   el('contourWizard').click();el('helperExperiments').click();
+   const frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   const map=()=>el('map').toDataURL();
+   await frame();
+   el('trialStart').click();await frame();
+   check(!el('trialReview').hidden&&!el('wizardTrials').hidden&&el('undo').disabled,'Local Autofill preview '+el('helperNote').textContent);
+   const after=map();
+   el('trialBefore').click();await frame();
+   check(map()!==after&&el('trialApply').disabled,'Before comparison '+el('trialInfo').textContent);
+   el('trialAfter').click();await frame();
+   check(map()===after,'After comparison');
+   el('trialShuffle').click();
+   el('driverMode').click();
+   await new Promise(resolve=>setTimeout(resolve,1500));
+   check(!el('perspective').hidden&&!el('trialReview').hidden,'Driver lost preview '+el('status').textContent);
+   el('trialBefore').click();await frame();el('trialAfter').click();await frame();
+   el('helperView').click();
+   const img=el('helperImages').querySelector('img');
+   check(img,'Driver snapshot missing '+el('helperNote').textContent);
+   await img.decode();
+   const sample=document.createElement('canvas').getContext('2d');
+   sample.drawImage(img,0,0,300,150);
+   check(new Set(sample.getImageData(0,0,300,150).data).size>20,'Blank driver preview');
+   el('planMode').click();await frame();
+   el('trialKind').value='thin';el('trialKind').dispatchEvent(new Event('change'));
+   check(count()===240,'Preview changed original');
+   el('trialApply').click();
+   check(count()<240&&!el('trialUndo').hidden,'Trial was not applied');
+   el('trialUndo').click();
+   check(count()===240&&el('undo').disabled,'Revert was not one step');
+   el('trialStart').click();el('helperClose').click();
+   check(el('trialReview').hidden&&count()===240,'Close kept a preview');
+   window.testResult='passed';return;
+  }
   if(sessionStorage.secondPass){
    await wait(()=>el('personalTool')&&!el('personalTool').hidden,'toolbar at restart');
    check(!el('routeHalfway').hidden&&el('helper').hidden&&el('personalInspector').hidden,'Layout or startup failed');
@@ -116,7 +166,7 @@ addEventListener('DOMContentLoaded',async()=>{
    check(document.body.dataset.roadSwitch==='top-right','Lost paired controls on restart');
    check(el('featureOutput').querySelector('input').valueAsNumber===17,'Lost saved spacing');
    check(count()===0,'A tool ran an edit without review');
-   window.testResult='passed';return;
+   sessionStorage.tryPlants='yes';window.onbeforeunload=null;location.reload();return;
   }
   const project=el('projectMenu'),menu=el('menu');
   const rect=id=>el(id).getBoundingClientRect();
@@ -162,8 +212,8 @@ addEventListener('DOMContentLoaded',async()=>{
    await wait(()=>text==='new chat'?el('helperChat').children.length===1:el('helperChat').children.length>=n+2,'answer to '+text);
    console.log(el('helperChat').lastChild.textContent);
   };
-  check(el('helper').querySelectorAll('textarea,input:not([type=file]),select').length===1,'Expected one composer');
-  check(el('helper').querySelectorAll('button').length===5,'Unexpected wizard controls');
+  check(el('helperForm').querySelectorAll('textarea,input,select').length===1,'Expected one composer');
+  check(el('helper').querySelectorAll('button:not(#wizardTrials button)').length===6,'Unexpected wizard controls');
   const checkPair=async corner=>{
    check(document.body.dataset.roadSwitch===corner,'Wrong corner '+document.body.dataset.roadSwitch+' '+el('helperChat').lastChild.textContent);
    const a=el('editRoad').getBoundingClientRect();
@@ -274,9 +324,12 @@ addEventListener('DOMContentLoaded',async()=>{
   el('contourWizard').click();workspace=true;
   await ask('Try 3 metres');
   check(!el('roadWidthEnabled').checked,'Changed before confirmation');
-  await ask('yes');
+  check(!el('trialReview').hidden,'No width experiment');
+  await ask('before');await ask('apply');
+  check(!el('roadWidthEnabled').checked,'Applied hidden preview');
+  await ask('after');await ask('apply');
   check(el('roadWidth').valueAsNumber===3&&el('roadWidthEnabled').checked,'Width confirmation failed');
-  el('undo').click();
+  await ask('revert');
   check(!el('roadWidthEnabled').checked,'Width undo failed');
   await ask('new chat');
   sessionStorage.secondPass='yes';window.onbeforeunload=null;location.reload();

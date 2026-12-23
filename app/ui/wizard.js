@@ -97,6 +97,7 @@ export function wizard(editor,engine){
    if(!editor.paintingContext)throw Error('Open the desktop editor to preview painting changes.');
    if(context.blocked)throw Error('Switch to Plan, show painted objects and finish other edits before previewing.');
    if(!unchanged(context,editor.paintingContext()))throw Error('The painting changed. Preview again.');
+   if(editor.trials?.active)throw Error('Apply or revert the Wizard experiment first.');
    painting=previewEdit(context,edit,event);
    const {kind,points,skipped}=painting;
    const verb=kind==='place'?'Add':'Remove';

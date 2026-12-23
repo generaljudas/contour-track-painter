@@ -14,7 +14,7 @@ export function unchanged(a,b){
   a.serial===b.serial&&a.asset===b.asset&&a.station===b.station&&a.count===b.rows.length;
 }
 
-function slope(survey,x,y){
+export function slope(survey,x,y){
  const heights=[[.5,0],[-.5,0],[0,.5],[0,-.5]].map(([dx,dy])=>survey.height(x+dx,y+dy));
  if(!heights.every(Number.isFinite))return Infinity;
  return Math.atan(Math.hypot(heights[0]-heights[1],heights[2]-heights[3]))*180/Math.PI;

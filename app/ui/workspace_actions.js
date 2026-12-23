@@ -16,9 +16,9 @@ export const vocabulary={
  step:'whole metres 1 to 1000 or 0 to remove',
  startLabel:'short plain label',finishLabel:'short plain label',
  workflow:['top','bottom','remove'],locate:navigation,
- gravelWidth:'off or 0 to 12 metres per side in steps of 0.5',example:examples,adjust:'exact ID of one numeric control of the open tool',editRoute:['open']
+ autofill:['scatter','thin'],gravelWidth:'off or 0 to 12 metres per side in steps of 0.5',example:examples,adjust:'exact ID of one numeric control of the open tool',editRoute:['open']
 };
-const single=['gravelWidth','workflow','locate','example','adjust','editRoute'];
+const single=['autofill','gravelWidth','workflow','locate','example','adjust','editRoute'];
 export function checkActions(actions){
  if(!Array.isArray(actions)||actions.length>12)throw Error('Invalid workspace actions.');
  const keys=new Set();
@@ -36,6 +36,9 @@ export function checkActions(actions){
   }else if(op==='workflow'&&value!=='remove'){
    const list=detail.split(',');
    if(list.some(id=>!shortcuts.includes(id))||new Set(list).size!==list.length)bad();
+  }else if(op==='autofill'&&detail){
+   const n=Number(detail);
+   if(!/^\d{1,2}$/.test(detail)||(value==='scatter'?n<1||n>8:n<5||n>75||n%5))bad();
   }else if(op==='adjust'){
    if(!/^[\w-]{1,30}$/.test(value)||!numeric(detail))bad();
   }else if(op==='example'&&value==='Roadside Rows'&&detail){
