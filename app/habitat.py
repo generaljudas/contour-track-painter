@@ -1,0 +1,380 @@
+"""Continuous ground-cover intensities in physical XY. Tiles only schedule random draws."""
+from collections import Counter
+import math
+
+import numpy as np
+from scipy.ndimage import gaussian_filter1d
+from scipy.spatial import cKDTree
+
+from greece_soft_fill import (BLOCK_M, CLIFF_GRADE, MIN_CLEARANCE_M, WIDE_GRASS, STRAW,
+                              CLUMP, PREFIX, _RoadProfiles)
+from ground_sampling import sample_heights
+
+VERSION = 2
+MARK = PREFIX + 'v2-'
+TILE = 8
+TAIL = 54.
+STEP = .5
+
+
+def smooth(x):
+    t = np.clip(x, 0., 1.)
+    return t*t*t*(10 + t*(6*t-15))
+
+
+def noise(xy, size, seed):
+    """Continuous, independently rotated value noise. No texture or repeating tile."""
+    angle = seed * 2.399963229728653
+    c, s = math.cos(angle), math.sin(angle)
+    uv = (xy @ np.array([[c, -s], [s, c]])) / size
+    cell = np.floor(uv).astype(np.int64)
+    u, v = smooth(uv-cell).T
+    start = cell[:, 0]*73856093 + cell[:, 1]*19349663 + seed*83492791
+
+    def at(offset):
+        h = (start + offset) & 0xffffffff
+        h = ((h ^ (h >> 16))*0x45d9f3b) & 0xffffffff
+        h = ((h ^ (h >> 16))*0x45d9f3b) & 0xffffffff
+        return h / 2147483648. - 1.
+
+    return ((1-v)*((1-u)*at(0) + u*at(73856093))
+            + v*((1-u)*at(19349663) + u*at(93205756)))
+
+
+def lateral(samples, side, lo, hi, axis):
+    """Unit mass per band. A lone observation only weakly refines the broad prior."""
+    prior = ((axis >= lo) & (axis < hi)).astype(float)
+    if not prior.any():
+        return prior
+    prior /= (hi-lo)/STEP
+    values = [x for bank, _, x in samples if bank == side and lo <= x < hi]
+    if values:
+        empirical = np.histogram(values, np.arange(len(axis)+1)*STEP)[0] / len(values)
+        independent = len(set(round(x, 1) for x in values))
+        weight = independent/(independent+12.)
+        prior = (1-weight)*prior + weight*empirical
+    sigma = np.interp(lo, [0, 5, 10, 20, 40, 100], [.62, .95, 1.8, 4., 9., 18.])
+    return gaussian_filter1d(prior, sigma/STEP, mode='reflect') / STEP
+
+
+def intensity(profile, road, eligible, installed):
+    """Blend overlapping composition samples and a curvature-conditioned population mean."""
+    assets = sorted((set(eligible)-{WIDE_GRASS}) | ({STRAW, CLUMP} & set(installed)))
+    index = {asset: i for i, asset in enumerate(assets)}
+    bands = profile['band_bounds']
+    templates = profile['blocks']
+    labels = np.array([b['class'] for b in templates])
+    signs = np.array([b['turn_sign'] for b in templates])
+    axis = (np.arange(320)+.5)*STEP
+    keys, entries = {}, []
+    for i, block in enumerate(templates):
+        for asset, side, band, count in block['counts']:
+            lo, hi = bands[band]
+            if asset not in eligible or lo >= axis[-1]:
+                continue
+            key = asset, side, lo, hi or 250.
+            entries.append((i, keys.setdefault(key, len(keys)), count))
+    counts = np.zeros((len(templates), len(keys)))
+    for i, j, count in entries:
+        counts[i, j] += count
+    middle = np.arange(road.start, road.end+BLOCK_M, BLOCK_M)
+    rng = np.random.default_rng(681212)
+    mixes = []
+    for station in middle:
+        turn = road.heading(min(station, road.end))
+        bent, tight = smooth((abs(turn)-3)/18), smooth((abs(turn)-26)/36)
+        weights = np.zeros(len(templates))
+        for label, mass in [('gentle', 1-bent), ('bend', bent*(1-tight)), ('tight', tight)]:
+            prob = (labels == label) * np.where(signs*turn >= 0, 1., .28)
+            if prob.sum():
+                weights += mass*prob/prob.sum()
+        if not weights.sum():
+            weights[:] = 1.
+        weights /= weights.sum()
+        # Shared draws preserve the association between plant families. Even a
+        # rare template cannot switch an entire population on at a single line.
+        selected = rng.choice(len(weights), 2, p=weights)
+        mixes.append(.28*(weights @ counts) + .72*counts[selected].mean(axis=0))
+    mixes = gaussian_filter1d(np.array(mixes), 1.35, axis=0, mode='reflect')
+    rates = np.zeros((2, len(middle), len(axis), len(assets)), dtype=np.float32)
+    for (source, side, lo, hi), k in keys.items():
+        curve = lateral(eligible[source]['samples'], side, lo, hi, axis)
+        # Station is in physical metres. Count and width scale together.
+        density = mixes[:, k, None]*curve[None, :]/BLOCK_M
+        targets = [(STRAW, 2), (CLUMP, 1)] if source == WIDE_GRASS else [(source, 1)]
+        for path, ratio in targets:
+            if path in index:
+                rates[int(side == 'right'), :, :, index[path]] += ratio*density
+    # Empirical correction for valid-area loss from soft masks and spacing.
+    return assets, rates*1.12
+
+
+def evaluate(rates, side, station, distance):
+    """Bilinear interpolation of rates, including species mix, before sampling."""
+    s = np.clip(station/BLOCK_M, 0, rates.shape[1]-1.000001)
+    d = np.clip(distance/STEP-.5, 0, rates.shape[2]-1.000001)
+    i, j = s.astype(int), d.astype(int)
+    u, v = (s-i)[:, None], (d-j)[:, None]
+    bank = (side > 0).astype(int)
+    a = rates[bank, i, j]*(1-v) + rates[bank, i, j+1]*v
+    b = rates[bank, i+1, j]*(1-v) + rates[bank, i+1, j+1]*v
+    return a*(1-u) + b*u
+
+
+def ground_metres(road, station, side, offset):
+    """Use arc length as context. Beyond a profile, extend its last usable excess."""
+    i, a = road._rows(station)
+    result = offset.copy()
+    for sign, arc in road.cumulative.items():
+        ids = np.flatnonzero(side == sign)
+        d = np.minimum(offset[ids]/road.scale, arc.shape[1]-1)
+        j = np.minimum(d.astype(int), arc.shape[1]-2)
+        f = d-j
+        def row_distance(row):
+            return arc[row, j]*(1-f)+arc[row, j+1]*f
+        z = row_distance(i[ids])*(1-a[ids])+row_distance(i[ids]+1)*a[ids]
+        result[ids] += z-d*road.scale
+    return result
+
+
+def rim_index(track):
+    from imperial_dunes import survey_rim, subdivide
+    rim, edges = survey_rim(track.road)
+    vertices, edges = subdivide(rim, np.zeros_like(rim), edges)
+    return cKDTree(vertices[:, :2]), edges
+
+
+def tiles(road, rim, exterior):
+    """Cover the survey and both end caps. Sample open areas and tight bends once."""
+    # Only cells near the outer rim can contribute to the apron. For inside
+    # draws use the actual terrain index so broad surveys are not truncated.
+    if exterior:
+        radius = math.ceil(TAIL/TILE)+1
+        shift = np.mgrid[-radius:radius+1, -radius:radius+1].reshape(2, -1).T
+        border = np.unique(np.floor(rim.data/TILE).astype(int), axis=0)
+        grid = np.unique((border[:, None]+shift).reshape(-1, 2), axis=0)
+        return grid[rim.query((grid+.5)*TILE)[0] < TAIL+7]
+    index = road.track.ground.index
+    cells = set(index.cells)
+    for i in index.large:
+        a, b = np.floor(index.low[i]/index.cell_size).astype(int)
+        c, d = np.floor(index.high[i]/index.cell_size).astype(int)
+        cells.update((x, y) for x in range(a, c+1) for y in range(b, d+1))
+    scale = int(index.cell_size/TILE)
+    if scale*TILE != index.cell_size:
+        raise ValueError('Incompatible terrain index spacing.')
+    shifts = np.mgrid[0:scale, 0:scale].reshape(2, -1).T
+    return (np.array(sorted(cells))[:, None]*scale + shifts).reshape(-1, 2)
+
+
+def proposals(road, grid, exterior):
+    """Poisson proposals per square metre. Each world tile owns an independent stream."""
+    distances = road.track.index.query((grid+.5)*TILE)[0]
+    rates = np.interp(distances/road.scale, [0, 11, 18, 28, 50, 90],
+                      [15., 14., 6., 2., .8, .42])
+    if exterior:
+        rates = np.minimum(rates, 1.5)
+    batch, count = [], 0
+    for k, ((x, y), rate) in enumerate(zip(grid, rates)):
+        rng = np.random.default_rng([831251, int(x)&0xffffffff, int(y)&0xffffffff])
+        n = rng.poisson(rate*TILE*TILE)
+        if n:
+            values = rng.random((n, 8))
+            values[:, :2] = (values[:, :2]+[x, y])*TILE
+            values[:, 2] *= rate
+            batch.append(values)
+            count += n
+        if count >= 16000 or k == len(grid)-1:
+            if count:
+                yield k, np.vstack(batch)
+            batch, count = [], 0
+
+
+def transition(depth, xy, woody, imperial):
+    """Depth is positive on paintable ground and negative out on the sand."""
+    width = 1 + .37*noise(xy, 23., 79) + .18*noise(xy, 6., 41)
+    if not imperial:
+        return smooth(depth / (np.where(woody, 17., 11.)*width))
+    # Different crossover and runout for each layer. At the seam both paths
+    # evaluate exactly the same function. Keep the hard support at 54 m.
+    inner = np.where(woody, 20., 12.)*width
+    reach = np.minimum(TAIL, np.where(woody, 24., 39.)*width)
+    return smooth((depth+reach)/(inner+reach))**1.6
+
+
+def neighbours(road, xy, s, side, offset, context, rates, density):
+    """Crossfade ownership at switchbacks and terminal caps without double scattering."""
+    # At an end, the sign flips along the outgoing tangent. Blend through it.
+    end = np.flatnonzero((s < .01) | (s > road.end-.01))
+    if len(end):
+        i = np.where(s[end] < .01, 0, -1)
+        lateral = np.abs(np.sum((xy[end]-road.centres[i])*road.right[i], axis=1))
+        blend = .5*smooth(1-lateral/15.)
+        opposite = evaluate(rates, -side[end], s[end]-road.start, context[end])
+        density[end] += blend[:, None]*(opposite-density[end])
+    # Look for competing, nonlocal route segments. A second arm must be close
+    # enough to matter in XY and far enough away in station to be independent.
+    ids = np.flatnonzero(offset > 6.)
+    if not len(ids):
+        return
+    dist, nodes = road.arm_index.query(xy[ids], k=list(range(1, min(14, len(road.arm_ids))+1)))
+    nodes = road.arm_ids[nodes]
+    remote = np.abs(road.station[nodes]-s[ids, None]) > np.maximum(32., offset[ids, None]*1.3)
+    remote &= dist < offset[ids, None]+12.
+    take = remote.any(axis=1)
+    ii = ids[take]
+    if not len(ii):
+        return
+    j = nodes[take, remote[take].argmax(axis=1)]
+    delta = xy[ii]-road.centres[j]
+    d = np.linalg.norm(delta, axis=1)
+    second = np.where((delta*road.right[j]).sum(axis=1) >= 0, 1, -1)
+    weights = .5*smooth(1-(d-offset[ii])/10.)
+    other = evaluate(rates, second, road.station[j]-road.start, context[ii])
+    density[ii] += weights[:, None]*(other-density[ii])
+
+
+def _draw(road, rates, random, rim, boundary, woody, radii, sizes, imperial, exterior):
+    from horizon import _inside
+    xy = random[:, :2]
+    if exterior:
+        take = (rim.query(xy)[0] <= TAIL+.1) & ~_inside(xy, boundary)
+        random = random[take]
+        xy = random[:, :2]
+    if not len(xy):
+        return None
+    s, side, offset, clear = road._project(xy, sorted_candidates=True)
+    ok = clear >= MIN_CLEARANCE_M
+    if road.window:
+        ok &= (s >= road.start) & (s <= road.end)
+    s, side, offset, clear, random = (a[ok] for a in (s, side, offset, clear, random))
+    xy = random[:, :2]
+    dist = ground_metres(road, s, side, offset)/road.scale
+    # Lose the road's influence gradually. Keep the outer mixture available
+    # on caps, steep banks and long aprons without requiring a donor strip.
+    far = smooth((dist-18.)/50.)
+    context = dist - far*np.maximum(0., dist-68.)
+    density = evaluate(rates, side, s-road.start, context)
+    neighbours(road, xy, s, side, offset, context, rates, density)
+    total = density.sum(axis=1)
+    # Bound the random-field multiplier before the costlier terrain checks.
+    keep = random[:, 2] < total*3.7
+    if not keep.any():
+        return None
+    random, s, clear, far, density, total, dist, side = (
+        a[keep] for a in (random, s, clear, far, density, total, dist, side))
+    xy = random[:, :2]
+    j = (density.cumsum(axis=1) < (random[:, 3]*total)[:, None]).sum(axis=1)
+    j = np.minimum(j, len(woody)-1)
+    size = sizes[j, 1]+(2*random[:, 4]-1)*np.where(random[:, 4] < .5,
+        sizes[j, 1]-sizes[j, 0], sizes[j, 2]-sizes[j, 1])
+    size = np.clip(size, .05, 10.)
+    trees = woody[j]
+    margin = clear-np.maximum(MIN_CLEARANCE_M, radii[j]*size)
+    shoulder = smooth(margin/np.where(trees, 2.3, .36+.28*noise(xy, 5., 87)))
+    depth = rim.query(xy)[0]
+    near = depth < (TAIL+1.1 if exterior else 33.)
+    if near.any():
+        # Exact point-to-edge distance near the boundary avoids scallops.
+        from imperial_dunes import project_rim
+        foot = project_rim(rim.data, road.rim_edges, xy[near])
+        depth[near] = np.linalg.norm(xy[near]-foot, axis=1)
+    if exterior:
+        depth = -depth
+    fade = transition(depth, xy, trees, imperial)
+    # A little independent, spatially coherent variation within shared patches.
+    family = np.where(trees, noise(xy, 14., 332), noise(xy, 3.6, 553))
+    patch = (.82*noise(xy, 32., 18) + 1.03*noise(xy, 8., 47)
+             + .92*noise(xy, 1.9, 124) + .56*family)
+    strength = .54 + .46*far
+    multiplier = np.exp(np.minimum(1.3, patch*strength-.34*strength**2))
+    keep = random[:, 2] < total*multiplier*shoulder*fade
+    if not keep.any():
+        return None
+    return np.column_stack((xy, j, size, random[:, 5]*(2*math.pi)-math.pi,
+                            random[:, 6], s, dist, random[:, 7], side))[keep]
+
+
+def slope_weight(grade):
+    return 1.-smooth((grade-.55)/.45)
+
+
+def space(points, woody, radii, manual):
+    """Local priority conflicts in metres across all cells, with variable crown spacing."""
+    xy = points[:, :2]
+    j = points[:, 2].astype(int)
+    tall = woody[j]
+    keep = np.ones(len(xy), bool)
+    if len(manual):
+        keep &= cKDTree(manual).query(xy)[0] > np.where(tall, 1.6, .32)
+    ids = np.flatnonzero(tall & keep)
+    if len(ids):
+        r = np.clip(radii[j[ids]]*points[ids, 3]*.32, .32, 2.8)
+        pairs = cKDTree(xy[ids]).query_pairs(2*r.max(), output_type='ndarray')
+        a, b = pairs.T
+        nearby = np.linalg.norm(xy[ids[a]]-xy[ids[b]], axis=1) < r[a]+r[b]
+        a, b = ids[a[nearby]], ids[b[nearby]]
+        keep[np.where(points[a, 5] < points[b, 5], a, b)] = False
+    return points[keep]
+
+
+def generate(track, profile, installed, tree_radius, scale, progress, *, imperial=False,
+             exterior=False, manual=(), select_candidates=None):
+    eligible = {a: m for a, m in profile['assets'].items() if a in installed}
+    if not eligible:
+        raise ValueError('The installed catalog has no Greece fill assets.')
+    progress('Measuring ground and overlapping vegetation communities.')
+    road = _RoadProfiles(track, scale)
+    road.arm_ids = np.unique(np.minimum(len(road.station)-1, np.searchsorted(
+        road.station, np.arange(road.start, road.end+8., 8.))))
+    road.arm_index = cKDTree(road.centres[road.arm_ids])
+    for sign, arc in road.cumulative.items():
+        # Extend the last known excess instead of snapping to a band at profile ends.
+        excess = arc-np.arange(arc.shape[1])*scale
+        road.cumulative[sign] = np.maximum.accumulate(np.nan_to_num(excess), axis=1)+np.arange(arc.shape[1])*scale
+    names, rates = intensity(profile, road, eligible, installed)
+    if not names:
+        raise ValueError('No compatible ground cover in the game catalog.')
+    woody = np.array(['/Trees/' in a for a in names])
+    radii = np.array([tree_radius(a) if tall else 0. for a, tall in zip(names, woody)])
+    sizes = []
+    for name in names:
+        model = profile['assets'].get(name, {}).get('scale_proxy', {'median': 1.})
+        sizes.append([model.get(q, model['median']) for q in ('p10', 'median', 'p90')])
+    sizes = np.array(sizes)
+    rim, road.rim_edges = rim_index(track)
+    boundary = rim.data[road.rim_edges]
+    grid = tiles(road, rim, exterior)
+    parts = []
+    for k, random in proposals(road, grid, exterior):
+        progress(f'Growing foliage across the terrain · {int(100*(k+1)/len(grid))}%')
+        points = _draw(road, rates, random, rim, boundary, woody, radii, sizes, imperial, exterior)
+        if points is not None:
+            parts.append(points)
+    points = np.vstack(parts) if parts else np.empty((0, 10))
+    progress('Checking actual faces, cliffs and neighbourhood spacing.')
+    cliffs = 0
+    if not exterior:
+        grades = np.empty(len(points))
+        heights = sample_heights(track.ground, points[:, :2], grades=grades)
+        cliffs = int(np.sum(grades >= CLIFF_GRADE))
+        viable = np.isfinite(heights) & (grades < CLIFF_GRADE)
+        viable &= points[:, 8] < slope_weight(grades)
+        points = points[viable]
+    points = space(points, woody, radii, manual)
+    prefix = 'dune-edge-v2-' if exterior else MARK+('i-' if imperial else 's-')
+    placements = [dict(id=prefix+f'{int(priority*2**53):014x}{int(slope_roll*2**32):08x}', asset=names[int(j)],
+                       x=float(x), y=float(y), scale=float(size), angle=float(angle), radius=1.)
+                  for x, y, j, size, angle, priority, _, _, slope_roll, _ in points]
+    if select_candidates is not None:
+        placements = select_candidates(placements)
+    if not placements and select_candidates is None and not exterior:
+        raise ValueError('No foliage fits the usable ground on this survey.')
+    stats = dict(recipe=VERSION, placed=len(placements), rejected_cliff=cliffs,
+                 survey_scale=scale, missing_assets=sorted(set(profile['assets'])-set(eligible)),
+                 asset_counts=dict(Counter(row['asset'] for row in placements)))
+    if not exterior and select_candidates is None:
+        from habitat_audit import screen
+        progress('Checking for concentrated rows and directional patterns.')
+        stats['screen'] = screen(points, names, road.start, road.end, scale)
+    return dict(placements=placements, stats=stats)

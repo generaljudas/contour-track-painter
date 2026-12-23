@@ -116,20 +116,22 @@ def fit_band(track, vertices, faces, rim, edges, rows):
     heights = sample_heights(sand, xy, grades=grades)
     outside = ~np.isfinite(sample_heights(track.ground, xy))
     keep = outside & np.isfinite(heights) & (grades < CLIFF_GRADE)
+    # The new recipe shares its slope ramp with the editable side of the rim.
+    if rows[0]['id'].startswith('dune-edge-v2-'):
+        from habitat import slope_weight
+        roll = np.array([int(p['id'][-8:], 16) / 2**32 for p in rows])
+        keep &= roll < slope_weight(grades)
     extended = copy(track)
     extended.road = dict(track.road, terrain=dict(track.road['terrain'], dune_fade=apron))
     extended.ground = Ground(extended.road)
     return extended, [rows[i] for i in np.flatnonzero(keep)], int(np.sum(outside & (grades >= CLIFF_GRADE)))
 
 
-def encode(track, mesh, placed, fit, start, progress, *, band=None):
+def fit_scene(track, mesh, rows, progress):
     import project
     from assets import mesh as asset_mesh
     from ground_contact import apply_ground_contact
-    from new_stage_cook import encode_cells
     vertices, faces, rim, edges = mesh
-    progress('Fading Greece Style Fill into the first 54 m of surveyed dunes.')
-    rows = candidates(placed, rim, edges) if band is None else band
     extended, rows, cliffs = fit_band(track, vertices, faces, rim, edges, rows)
     radii = {}
     accepted, locations = [], []
@@ -143,11 +145,31 @@ def encode(track, mesh, placed, fit, start, progress, *, band=None):
             accepted.append(row)
             locations.append(location)
     if not accepted:
-        return [], [], cliffs
+        return [], None, cliffs
     doc = project.blank(track.key)
     doc.update(added=accepted, far_away=dict(preset='imperial_360'))
     scene = project.scene_export(doc, locate=lambda *_: locations)
     apply_ground_contact(scene, extended, progress)
+    return accepted, scene, cliffs
+
+
+def habitat_rows(track, progress):
+    from greece_soft_fill import generate
+    return generate(track, progress, imperial=True, exterior=True)['placements']
+
+
+def encode(track, mesh, placed, fit, start, progress, *, band=None):
+    from habitat import MARK
+    from new_stage_cook import encode_cells
+    progress('Fading Greece Style Fill into the first 54 m of surveyed dunes.')
+    if band is None:
+        if any(p['id'].startswith(MARK+'i-') for p in placed):
+            band = habitat_rows(track, progress)
+        else:
+            band = candidates(placed, mesh[2], mesh[3])
+    accepted, scene, cliffs = fit_scene(track, mesh, band, progress)
+    if not accepted:
+        return [], [], cliffs
     records, cells = encode_cells(scene['instances'], scene['assets'], fit, track, True,
                                   progress, index_start=start)
     if sorted(p['id'] for p in accepted) != sorted(i for rec in records for i in rec['placement_ids']):

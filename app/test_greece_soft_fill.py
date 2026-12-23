@@ -6,13 +6,13 @@ from unittest.mock import patch
 import numpy as np
 from scipy.spatial import cKDTree
 
-from greece_soft_fill import _RoadProfiles, _requests, exclude_cliffs, generate_for_catalog
+from greece_soft_fill import _RoadProfiles, exclude_cliffs, generate_for_catalog
 from ground_sampling import sample_heights
 from imported_track import validate_survey_scale
 
 
 class CliffTests(unittest.TestCase):
-    def test_fill_keeps_flat_side_and_reports_rejections_after_softening(self):
+    def test_fill_keeps_only_flat_side_and_repeats_deterministically(self):
         from project import Ground
 
         points = np.array([[0., 0., 0.], [50., 0., 0.], [100., 0., 0.]])
@@ -31,9 +31,12 @@ class CliffTests(unittest.TestCase):
                        blocks=[block])
         with patch('greece_soft_fill.load_profile', return_value=profile):
             result = generate_for_catalog(track, lambda: {'grass'}, None)
-        self.assertEqual(result['stats']['rejected_cliff'], 30)
-        self.assertEqual(result['stats']['asset_counts'], {'grass': 30})
-        self.assertEqual(len(result['placements']), 30)
+            self.assertEqual(result, generate_for_catalog(track, lambda: {'grass'}, None))
+        self.assertGreater(result['stats']['rejected_cliff'], 0)
+        self.assertGreater(len(result['placements']), 10)
+        self.assertEqual(result['stats']['asset_counts'], {'grass': len(result['placements'])})
+        self.assertEqual(len({p['id'] for p in result['placements']}), len(result['placements']))
+        self.assertTrue(all(p['id'].startswith('greece-soft-fill-v2-s-') for p in result['placements']))
         self.assertTrue(all(row['y'] > 0 for row in result['placements']))
 
     def test_final_positions_use_actual_face_slope_in_both_directions(self):
@@ -68,7 +71,7 @@ class SurveyScaleTests(unittest.TestCase):
                 validate_survey_scale(value)
         self.assertEqual(validate_survey_scale(1.15), 1.15)
 
-    def test_scaled_profiles_use_ground_distance_in_both_passes(self):
+    def test_scaled_profiles_use_ground_distance(self):
         points = np.array([[0., 0., 0.], [100., 0., 0.], [200., 0., 0.]])
         mesh = dict(vertices=[[0, -100, 0], [200, -100, 0], [0, 100, 0], [200, 100, 0]],
                     triangles=[[0, 1, 2], [1, 3, 2]])
@@ -78,29 +81,61 @@ class SurveyScaleTests(unittest.TestCase):
                                           driving_mesh=mesh, terrain={'verge': mesh}))
         road = _RoadProfiles(track, 1.15)
         self.assertAlmostEqual(road.maximum_distance, 82.8)
-        stations, sides, distances = np.array([100.]), np.array([1]), np.array([82.])
-        for soften in (False, True):
-            xy = road._continuous_offset(stations, sides, distances, soften=soften)
-            np.testing.assert_allclose(xy, [[100., 82.]])
-        road.check = lambda xy, *args, **kwargs: np.ones(len(xy))
-        no_shift = SimpleNamespace(normal=lambda *args: np.zeros(len(distances)))
-        shifted, _, _ = road.softened(np.array([[100., 82.]]), no_shift)
-        np.testing.assert_allclose(shifted, [[100., 82.]])
+        from habitat import ground_metres
+        dist = np.array([42., 82., 95.])
+        np.testing.assert_allclose(ground_metres(road, np.full(3, 100.), np.ones(3), dist), dist)
 
-    def test_wider_blocks_add_plants_and_scale_lateral_positions(self):
-        profile = dict(band_bounds={'far': [45., 70.]}, blocks=[
-            {'class': 'gentle', 'turn_sign': 1, 'counts': [('grass', 'right', 'far', 200)]},
-        ])
-        eligible = {'grass': dict(nearest_xy_m=1., samples=[('right', 'gentle', 60.)] * 5)}
-        for scale, expected in ((1., 200), (1.15, 230)):
-            with self.subTest(scale=scale):
-                road = SimpleNamespace(start=0., end=50., window=None, heading=lambda _: 0.,
-                                       maximum_distance=72. * scale, scale=scale)
-                requests = list(_requests(profile, road, eligible, np.random.default_rng(12)))
-                _, _, station, distance = requests[0]
-                self.assertEqual(len(requests), 1)
-                self.assertEqual(len(station), expected)
-                np.testing.assert_allclose(distance, 60. * scale)
+
+class HabitatTests(unittest.TestCase):
+    def test_sparse_band_is_continuous_and_refill_conserves_mixture(self):
+        from greece_soft_fill import CLUMP, WIDE_GRASS, STRAW
+        from habitat import intensity, STEP, evaluate
+        profile = dict(band_bounds={'far': [40., 100.]}, blocks=[
+            {'class': 'gentle', 'turn_sign': 1, 'counts': [(WIDE_GRASS, 'right', 'far', 200)]}])
+        eligible = {WIDE_GRASS: dict(samples=[('right', 'gentle', 60.)]*5)}
+        road = SimpleNamespace(start=0., end=118., heading=lambda _: 0.)
+        names, density = intensity(profile, road, eligible, [WIDE_GRASS, STRAW, CLUMP])
+        self.assertEqual(set(names), {STRAW, CLUMP})
+        a, b = density[1, -1, :, names.index(STRAW)], density[1, -1, :, names.index(CLUMP)]
+        np.testing.assert_allclose(a, 2*b)
+        self.assertLess(a.max()/a.sum(), .02)
+        self.assertGreater(a[int(39/STEP)], 0)
+        around = evaluate(density, np.ones(2), np.array([24.999, 25.001]), np.full(2, 60.))
+        np.testing.assert_allclose(*around, rtol=.001)
+        self.assertFalse(density[0].any())
+
+    def test_rim_crosses_continuously_with_different_woody_tail(self):
+        from habitat import transition, TAIL
+        xy = np.array([[1., 9.]]*5)
+        depth = np.array([-TAIL, -1.e-5, 0., 1.e-5, 40.])
+        grass = transition(depth, xy, np.zeros(5, bool), True)
+        trees = transition(depth, xy, np.ones(5, bool), True)
+        self.assertEqual(grass[0], 0)
+        self.assertEqual(grass[-1], 1)
+        self.assertLess(trees[2], grass[2])
+        self.assertGreater(grass[2], .25)
+        self.assertLess(grass[3]-grass[1], 1.e-5)
+        self.assertEqual(transition(depth, xy, np.ones(5, bool), False)[2], 0.)
+
+    def test_proposals_repeat_independently_of_tile_order(self):
+        from habitat import proposals
+        grid = np.array([[0, 0], [8, 2], [-2, 1]])
+        road = SimpleNamespace(track=SimpleNamespace(index=cKDTree([[0., 0.]])), scale=1.)
+        def points(order):
+            values = np.vstack([v for _, v in proposals(road, order, False)])
+            return values[values[:, 0].argsort()]
+        np.testing.assert_array_equal(points(grid), points(grid[::-1]))
+
+    def test_screen_detects_parallel_rows(self):
+        from habitat_audit import screen
+        from greece_soft_fill import STRAW
+        rows = np.zeros((800, 10))
+        rows[:, 0] = rows[:, 6] = np.arange(800)/3.
+        rows[:, 1] = rows[:, 7] = 45+10*(np.arange(800)%3)
+        rows[:, 9] = 1
+        result = screen(rows, [STRAW], 0., 300., 1.)
+        self.assertGreater(result['flags'], 0)
+        self.assertEqual(result['windows'][0]['top_three'], 1.)
 
 
 if __name__ == '__main__':

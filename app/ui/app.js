@@ -593,6 +593,9 @@ function changeFar(){
   doc.far_away=preset?{preset}:null;
   syncFar();record(before);
   if(preset==='imperial_360')prepareImperial();
+  const incompatible=preset==='imperial_360'?'s':'i';
+  if(doc.added.some(p=>p.id.startsWith('greece-soft-fill-v2-'+incompatible+'-')))
+   note('This fill uses the previous edge treatment. Apply Greece Style Fill again to fit the new background.');
   return;
  }
  doc.far_away=preset?{preset,side:$('farSide').value||'right',distance_m:Number($('farDistance').value)||600,

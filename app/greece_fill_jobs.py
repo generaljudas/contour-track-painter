@@ -7,7 +7,8 @@ _lock = threading.Lock()
 _job = None
 
 
-def start(stage, revision):
+def start(stage, revision, *, imperial=False, manual=()):
+    import numpy as np
     from imported_track import is_imported
     from project import track
 
@@ -19,6 +20,10 @@ def start(stage, revision):
     if revision != route.revision:
         raise ValueError('REVISION_CONFLICT: reopen the track before generating foliage.')
 
+    manual = np.asarray(manual, dtype=float)
+    valid = manual.shape == (0,) or (manual.ndim == 2 and manual.shape[1] == 2 and np.isfinite(manual).all())
+    if type(imperial) is not bool or not valid:
+        raise ValueError('Expected an Imperial flag and finite hand-painted XY positions.')
     global _job
     with _lock:
         if _job and _job['status'] == 'running':
@@ -26,7 +31,7 @@ def start(stage, revision):
         job = dict(id=uuid.uuid4().hex, stage=stage, revision=revision, status='running',
                    message='Preparing Greece Style Fill…', abandoned=False)
         _job = job
-        worker = threading.Thread(target=_generate, args=(route, job), daemon=True)
+        worker = threading.Thread(target=_generate, args=(route, job, imperial, manual), daemon=True)
         try:
             worker.start()
         except RuntimeError:
@@ -39,7 +44,7 @@ class _Abandoned(Exception):
     pass
 
 
-def _generate(route, job):
+def _generate(route, job, imperial, manual):
     def progress(message):
         with _lock:
             if job['abandoned']:
@@ -48,7 +53,7 @@ def _generate(route, job):
 
     try:
         from greece_soft_fill import generate
-        result = generate(route, progress=progress)
+        result = generate(route, progress=progress, imperial=imperial, manual=manual)
         placements = result['placements']
         update = dict(status='ready', message='Greece Style Fill is ready.', placements=placements,
                       total=len(placements), summary=result['stats'])

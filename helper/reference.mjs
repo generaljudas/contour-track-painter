@@ -21,8 +21,8 @@ export function loadReference(url=new URL('./public-source.json',import.meta.url
  const topics=[
   [/gravel|road texture|\buvs?\b|texture mapping/i,'app/engine/tools/procmesh.py',49],
   [/gravel|road texture|shoulder/i,'app/continuous_ground.py',42],
-  [/autofill|auto.fill|greece.*fill|vegetation|plants?|foliage/i,'app/greece_soft_fill.py',210],
-  [/autofill|auto.fill|greece.*fill|vegetation|plants?|foliage/i,'app/greece_soft_fill.py',352],
+  [/autofill|auto.fill|greece.*fill|vegetation|plants?|foliage/i,'app/greece_soft_fill.py',114],
+  [/autofill|auto.fill|greece.*fill|vegetation|plants?|foliage/i,'app/habitat.py',44],
   [/driver view|driver mode|camera/i,'docs/driver-view.md',1],
   [/documentation|user guide|attach|screenshot|upload|wizard|this chat/i,'docs/getting-started.md',163]
  ];

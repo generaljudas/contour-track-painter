@@ -20,7 +20,9 @@ try{
 }finally{rmSync(folder,{recursive:true,force:true})}
 assert.ok(reference.read('app/engine/tools/procmesh.py',65).text.includes('along/3.6'));
 assert.ok(reference.read('docs/driver-view.md'));
-assert.ok(reference.initial('Autofill plants').some(hit=>hit.path==='app/greece_soft_fill.py'));
+const autofill=reference.initial('Autofill plants');
+assert.ok(autofill.some(hit=>hit.path==='app/greece_soft_fill.py'&&hit.text.includes('generate_for_catalog')));
+assert.ok(autofill.some(hit=>hit.path==='app/habitat.py'&&hit.text.includes('def intensity')));
 assert.ok(reference.search('assistantSession').length);
 const docs=reference.initial('cant you see documentation of the app to understand how it works and answer the question?');
 assert.equal(docs[0].path,'docs/getting-started.md');

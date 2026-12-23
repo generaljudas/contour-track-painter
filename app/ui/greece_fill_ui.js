@@ -62,7 +62,9 @@ export class GreeceFillUI {
   this.cancelButton.textContent='Cancel';
   this.dialog.showModal();
   try{
-   let status=await this.rpc('greece_fill.start',{stage:doc.stage,revision:doc.revision});
+   const manual=doc.added.filter(p=>!isGreeceFill(p.id)).map(p=>[p.x,p.y]);
+   let status=await this.rpc('greece_fill.start',{stage:doc.stage,revision:doc.revision,
+    imperial:doc.far_away?.preset==='imperial_360',manual});
    job.id=status.id;
    while(status.status==='running'&&!job.cancelled){
     this.message.textContent=status.message||'Calculating the foliage layout…';
@@ -96,7 +98,11 @@ export class GreeceFillUI {
    const skipped=status.summary?.rejected_cliff;
    const cliffs=skipped?` Skipped ${skipped.toLocaleString()} on steep ground.`:'';
    const fade=doc.far_away?.preset==='imperial_360'?' Foliage will fade into the dunes when you build.':'';
-   this.note(`${placements.length.toLocaleString()} Greece foliage placements added.${cliffs}${fade} Save to keep the fill, or use Undo.`);
+   const flags=status.summary?.screen?.windows?.filter(w=>w.review)||[];
+   const review=flags.length?' Review '+flags.slice(0,3).map(w=>
+    (w.from_m/1000).toFixed(2)+'–'+((w.from_m+300)/1000).toFixed(2)+' km '+(w.side>0?'right':'left')).join(', ')+
+    (flags.length>3?' and '+(flags.length-3)+' more areas.':'.'):'';
+   this.note(`${placements.length.toLocaleString()} Greece foliage placements added.${cliffs}${fade}${review} Save to keep the fill, or use Undo.`);
   }catch(error){
    if(!job.cancelled){this.message.textContent=error.message;this.cancelButton.textContent='Close';}
   }finally{

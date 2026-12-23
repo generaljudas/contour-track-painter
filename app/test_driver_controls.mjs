@@ -182,3 +182,35 @@ for(let i=0;i<moved.length;i++)assert.ok(many.transform(moved,i,group[i]));
 assert.deepEqual(many.query(0,0,30,30),[]);
 assert.deepEqual(many.query(200,0,230,30),[0,1]);
 console.log('Driver transforms, picking, drag pivots, highlights, distance, cell changes and batches passed.');
+
+// The outer layer has preview transforms only and never becomes a selectable draft row.
+{
+ const saved=globalThis.fetch;
+ const stage={key:'lidar-example',revision:'r'};
+ const driver=Object.assign(Object.create(Driver.prototype),{survey:{stage},imperial:true,greece:true,
+  warnings:new Set(),apronRequest:0,poses:new WeakMap(),redraw(){}});
+ let calls=0;
+ const plant={id:'dune-edge-v2-a',x:2,y:-2};
+ globalThis.fetch=async url=>{
+  assert.match(url,/driver\/habitat/);
+  calls++;
+  return {ok:true,json:async()=>[{placement:plant,position:[2,-2,1],axes:[[1,0,0],[0,1,0],[0,0,1]]}]};
+ };
+ const legacy={added:[{id:'greece-soft-fill-001'}]};
+ const modern={added:[{id:'greece-soft-fill-v2-i-a'}]};
+ driver.apronFor(legacy);
+ assert.equal(calls,0);
+ driver.apronFor(modern);
+ driver.apronFor(legacy);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(driver.apron,null);
+ driver.apronFor(modern);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(driver.apron.get('0,-1')[0],plant);
+ assert.equal(driver.poses.get(plant)[0],1);
+ assert.equal(modern.added.length,1);
+ driver.imperial=false;
+ driver.apronFor(modern);
+ assert.equal(driver.apron,null);
+ globalThis.fetch=saved;
+}
