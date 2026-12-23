@@ -22,6 +22,9 @@ assert.ok(reference.read('app/engine/tools/procmesh.py',65).text.includes('along
 assert.ok(reference.read('docs/driver-view.md'));
 assert.ok(reference.initial('Autofill plants').some(hit=>hit.path==='app/greece_soft_fill.py'));
 assert.ok(reference.search('assistantSession').length);
+const docs=reference.initial('cant you see documentation of the app to understand how it works and answer the question?');
+assert.equal(docs[0].path,'docs/getting-started.md');
+assert.ok(!docs.some(hit=>hit.path==='helper/workspace.mjs'));
 for(const path of ['../.env','.local/helper/pilot.sqlite','C:/private.txt','.git/config','app/Contour.ico'])
  assert.equal(reference.read(path),null);
 
@@ -86,12 +89,17 @@ const editor={
  }
 };
 const ask=assistantSession(editor,{}, {},{clear(){}},()=>{},()=>tools);
-assert.match(await ask('can i submit photos through here?'),/Share view/);
+const attach=await ask('can i submit photos through here?');
+assert.match(attach,/Yes.*Share view/);
+const problem=await ask('i cant submit screenshots sadly');
+assert.match(problem,/no thumbnail/);
+assert.notEqual(problem,attach);
 assert.match(await ask('can you see what im looking at in the driver view right now?'),/can’t watch/);
 assert.equal(plans.length,0);
 assert.match(await ask('Explain this view'),/source shows/);
 assert.doesNotMatch(await ask('Build a new tool'),/attempt|quota|Measure and plot/);
 assert.match(await ask('what do you mean one attempt?'),/no daily personal/);
+assert.match(await ask('"This uses one attempt" you are directly stating one attempt being used up, what are you talking about?'),/wording is outdated/);
 assert.equal(built,0);
 assert.equal(await ask('yes'),'Ready');
 assert.equal(built,1);
