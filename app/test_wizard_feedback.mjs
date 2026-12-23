@@ -20,7 +20,9 @@ try{
 }finally{rmSync(folder,{recursive:true,force:true})}
 assert.ok(reference.read('app/engine/tools/procmesh.py',65).text.includes('along/3.6'));
 assert.ok(reference.read('docs/driver-view.md'));
-assert.ok(reference.initial('Autofill plants').some(hit=>hit.path==='app/greece_soft_fill.py'));
+const autofill=reference.initial('Autofill plants');
+assert.ok(autofill.some(hit=>hit.path==='app/greece_soft_fill.py'&&hit.text.includes('generate_for_catalog')));
+assert.ok(autofill.some(hit=>hit.path==='app/habitat.py'&&hit.text.includes('def intensity')));
 assert.ok(reference.search('assistantSession').length);
 for(const path of ['../.env','.local/helper/pilot.sqlite','C:/private.txt','.git/config','app/Contour.ico'])
  assert.equal(reference.read(path),null);
