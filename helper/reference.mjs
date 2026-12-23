@@ -24,11 +24,15 @@ export function loadReference(url=new URL('./public-source.json',import.meta.url
   [/autofill|auto.fill|greece.*fill|vegetation|plants?|foliage/i,'app/greece_soft_fill.py',210],
   [/autofill|auto.fill|greece.*fill|vegetation|plants?|foliage/i,'app/greece_soft_fill.py',352],
   [/driver view|driver mode|camera/i,'docs/driver-view.md',1],
-  [/attach|screenshot|upload|wizard|this chat/i,'docs/getting-started.md',163]
+  [/documentation|user guide|attach|screenshot|upload|wizard|this chat/i,'docs/getting-started.md',163]
  ];
  function initial(text){
   const matches=topics.filter(([re])=>re.test(text)).map(([,path,line])=>read(path,line)).filter(Boolean);
-  return [...matches,...search(text,2)].slice(0,5);
+  // Don't bootstrap product advice from the planner's own instructions.
+  // Explicit searches and path reads still cover the whole public checkout.
+  const related=search(text,5).filter(hit=>!/^helper\/(?:workspace|scope|reference)\.mjs$/.test(hit.path)&&
+   !matches.some(source=>source.path===hit.path));
+  return [...matches,...related.slice(0,2)].slice(0,5);
  }
  function search(query,limit=4){
   const terms=[...new Set(query.toLowerCase().match(/[a-z0-9_]{3,}/g)||[])]

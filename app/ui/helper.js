@@ -59,18 +59,26 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
   }
   if(/^(?:quota|allowance|(?:check|request more|more) attempts)$|\b(?:one attempt|attempts? (?:left|remaining)|how many attempts|build (?:quota|allowance))\b/.test(s)){
    turn.request=text;
-   turn.reply='There’s no daily personal limit on chatting or building tools. Confirming a build starts generation. The shared service can still be busy or offline.';
+   turn.reply=/\b(?:uses?|using|used|stating|said|says)\b/.test(s)?
+    'That wording is outdated. You can keep experimenting. There’s no personal counter to use up, and a build confirmation just asks whether to start making a tool.':
+    'There’s no daily personal limit on chatting or building tools. Confirming a build starts generation. The shared service can still be busy or offline.';
    turn.outcome=pending?'Still waiting for confirmation.':'Answered locally.';
    return turn.reply+(pending?' Your last proposal is still waiting for a yes or no.':'');
   }
-  if(/\b(?:can(?:not|['’]?t)|unable to) (?:submit|attach|upload|send|paste|share) (?:a |any |my )?(?:screenshots?|photos?|images?|pictures?)\b/.test(s)||
-     /^(?:can|how (?:do|can)) i (?:submit|attach|upload|send|paste|share) (?:a |some |my )?(?:screenshots?|photos?|pictures?|images?)(?: here| through here| in (?:this )?chat)?$/.test(s)||
-     /^(?:can you|can u) see (?:my screen|my (?:current )?view|what i(?:’|')?m (?:looking at|seeing))(?: in (?:the )?(?:driver view|plan))?(?: right now)?$/.test(s)){
+  const uploadProblem=/\b(?:can(?:not|['’]?t)|unable to) (?:submit|attach|upload|send|paste|share) (?:a |any |my )?(?:screenshots?|photos?|images?|pictures?)\b/.test(s);
+  const screen=/^(?:can you|can u) see (?:my screen|my (?:current )?view|what i(?:’|')?m (?:looking at|seeing))(?: in (?:the )?(?:driver view|plan))?(?: right now)?$/.test(s);
+  if(uploadProblem||screen||/^(?:can|how (?:do|can)) i (?:submit|attach|upload|send|paste|share) (?:a |some |my )?(?:screenshots?|photos?|pictures?|images?)(?: here| through here| in (?:this )?chat)?$/.test(s)){
    const config=await editor.request('status',{}).catch(()=>({}));
    turn.request=text;
-   turn.reply='I can’t watch your screen. '+(config.chat&&config.workspace===2&&config.images===1?
-    'Choose Share view for a snapshot of Plan or Driver. You can also use Attach or paste up to two pictures. If a file fails, try a PNG, JPEG or WebP under 20 MB. Check the thumbnails, then press Send.':
-    'This connection doesn’t support sending pictures right now. You can still describe what you see.');
+   if(!(config.chat&&config.workspace===2&&config.images===1)){
+    turn.reply=(screen?'I can’t watch your screen. ':'')+'This connection doesn’t support sending pictures right now. You can still describe what you see.';
+   }else if(uploadProblem){
+    turn.reply='Try Share view beside Attach. It takes a snapshot inside Contour. If there’s no thumbnail, wait for the view to finish loading or paste a smaller screenshot. Attach accepts PNG, JPEG and WebP up to 20 MB each. If that still fails, tell me what happens when you click the button.';
+   }else if(screen){
+    turn.reply='I can’t watch your screen. Choose Share view to capture the current view, check the thumbnail, then press Send. I’ll see only that moment.';
+   }else{
+    turn.reply='Yes. Use Attach or paste up to two pictures into the message. Share view captures Plan or Driver. Check the thumbnails before you press Send.';
+   }
    turn.outcome=pending?'Still waiting for confirmation.':'Answered locally.';
    return turn.reply;
   }
