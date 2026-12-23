@@ -68,7 +68,7 @@ details { border-bottom: 1px solid var(--line); scroll-margin-top: 20px }
 summary { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 15px 0; font-weight: 650; cursor: pointer; list-style: none }
 summary::-webkit-details-marker { display: none }
 summary::after { content: "+"; font-size: 1.4rem; line-height: 1; font-weight: 400 }
-details[open] summary::after { content: "âˆ’" }
+details[open] summary::after { content: "\2212" }
 details p { color: var(--muted); padding: 0 25px 17px 0 }
 details em { color: var(--ink) }
 footer { padding: 32px 0; color: #dbe7df; font-size: .86rem }
