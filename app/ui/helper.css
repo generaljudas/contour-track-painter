@@ -137,3 +137,19 @@ body[data-road-switch="bottom-left"] #helper{bottom:60px}
 #helperChat .helperChoices{display:flex;gap:6px}
 #helperChat .helperChoices button{font-weight:600;border:1px solid #c2cfbf;border-radius:8px;padding:7px 12px;background:white;color:#194636}
 #helperChat .helperChoices button:first-child{color:white;background:#194636}
+
+#helper:has(#wizardTrials:not([hidden])){height:min(670px,calc(100vh - 130px))}
+#helperMedia{flex-wrap:wrap}
+#helperMedia button{padding-inline:7px}
+#helperMedia #helperExperiments{background:#194636;color:white}
+#wizardTrials{flex:none;margin:5px 10px;padding:9px;border:1px solid #c4d7c8;border-radius:10px;background:#eff5ec;color:#173e31;font:13px/1.35 "Segoe UI",sans-serif}
+#wizardTrials>div{display:flex;gap:4px;align-items:center}
+#wizardTrials button,#wizardTrials select{min-width:0;background:white;border:1px solid #b0c7ba;border-radius:6px;font:600 12px "Segoe UI",sans-serif;color:#194636;padding:5px}
+#wizardTrials button:hover{background:#ffedbd}
+#wizardTrials #trialKind,#trialReview button,#trialAmount{min-width:0;flex:1}
+#trialSettings{margin-top:6px}
+#trialAmount{accent-color:#194636}
+#wizardTrials p{margin:6px 0}
+#wizardTrials [aria-pressed=true],#wizardTrials #trialStart{background:#194636;color:white}
+#wizardTrials #trialApply:enabled{background:#ffcd63;border-color:#edb446}
+#wizardTrials #trialApply:disabled{opacity:.45}

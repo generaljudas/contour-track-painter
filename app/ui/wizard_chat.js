@@ -80,7 +80,7 @@ export function conversation(log,editor){
   }
   return [pinned,...recent.reverse()].join('\n');
  }
- return {clear,say,road,context,offer:(label,brief)=>{offer={label,brief}},
+ return {clear,say,road,context,dismiss(){offer=null;buttons?.remove()},offer:(label,brief)=>{offer={label,brief}},
   ask(text,images){offer=null;buttons?.remove();append('mine',text,images)},remember:text=>{previous=text},
   get active(){return log.childElementCount>0}};
 }

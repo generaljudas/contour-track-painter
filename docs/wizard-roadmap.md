@@ -6,7 +6,8 @@ A creator should be able to describe a missing tool, try it on their own stage, 
 
 - [x] Remove personal daily chat and generation quotas while retaining shared spending controls and burst protection.
 - [x] Inspect the public source, share selected pictures and preserve discussion across view changes.
-- [x] Review a compact tool proposal or try an existing visual width setting after explicit confirmation.
+- [x] Review a compact tool proposal before generation.
+- [x] Preview, adjust, compare, apply and revert local Autofill experiments and route-wide visual width from the Wizard.
 - [ ] Test live image and source questions with both configured models and a matched desktop and sponsor.
 
 ## Workspace changes in 0.3.11

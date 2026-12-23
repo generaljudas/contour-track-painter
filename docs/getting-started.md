@@ -190,7 +190,16 @@ Use **Attach**, paste a screenshot, or choose **Share view** for a snapshot of P
 
 Ask “Which part of Autofill decides how far plants are from the road?” The Wizard can look up the public documentation and source, explain what it found and suggest a test. Ask for a code example if you work on your own copy of Contour. Always compare the referenced source revision with your checkout.
 
-To try an existing setting, ask “Try 3 metres of extra gravel on each side”. Check the old and proposed widths before choosing **Try width**. This changes the visual verge only. Use the editor’s Undo button to revert or **Save As** to keep a separate draft. Driver view is an approximation. Compare finished materials in ACR after a reviewed build and installation.
+### Compare changes without programming
+
+1. Open an editable painting and centre Plan or Driver on the area you want to test. Open **Contour Wizard → Experiments**, choose a change and click **Try**. These controls work offline. You can also type “Soften Autofill rows”, “Thin Autofill” or “Try 3 metres of extra gravel on each side”.
+2. Compare **Before** and **After**. Adjust the slider or type “stronger” or “less”. For plants, change the radius around the starting view or use **Shuffle** to try another pattern. Each test starts from the same painting.
+3. **Revert** drops the preview. Closing chat also drops it. Choose **After → Apply** to make one unsaved edit. The preview alone stays out of saves and builds.
+4. To go back, click **Revert last Wizard edit** or type “revert” while it’s still your latest edit. You can also use the editor’s Undo button. **Save As** keeps a separate draft.
+
+Softening moves nearby Greece Style Fill plants by up to the selected distance. Thinning removes roughly the selected percentage. Both fade near the boundary and leave hand-painted scenery alone. Check the result for overlaps. Regenerating Autofill replaces the generated plants, including your changes.
+
+Extra gravel affects the visual verge along the entire route. The driving texture stays the same. Driver view is an approximation. Compare finished materials in ACR after a reviewed build and installation.
 
 ### Limits and privacy
 
