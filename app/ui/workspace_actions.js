@@ -16,9 +16,9 @@ export const vocabulary={
  step:'whole metres 1 to 1000 or 0 to remove',
  startLabel:'short plain label',finishLabel:'short plain label',
  workflow:['top','bottom','remove'],locate:navigation,
- example:examples,adjust:'exact ID of one numeric control of the open tool',editRoute:['open']
+ gravelWidth:'off or 0 to 12 metres per side in steps of 0.5',example:examples,adjust:'exact ID of one numeric control of the open tool',editRoute:['open']
 };
-const single=['workflow','locate','example','adjust','editRoute'];
+const single=['gravelWidth','workflow','locate','example','adjust','editRoute'];
 export function checkActions(actions){
  if(!Array.isArray(actions)||actions.length>12)throw Error('Invalid workspace actions.');
  const keys=new Set();
@@ -41,6 +41,7 @@ export function checkActions(actions){
   }else if(op==='example'&&value==='Roadside Rows'&&detail){
    if(!/^\d+$/.test(detail)||Number(detail)<1||Number(detail)>80)bad();
   }else if(detail)bad();
+  if(op==='gravelWidth'&&value!=='off'&&(!numeric(value)||Number(value)<0||Number(value)>12||!Number.isInteger(Number(value)*2)))bad();
   if(op==='step'&&(!/^\d+$/.test(value)||Number(value)>1000))bad();
   if(op.endsWith('Label')&&(!value.trim()||value.length>26||/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(value)))bad();
   return {op,value,detail};

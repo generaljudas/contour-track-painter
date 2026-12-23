@@ -61,7 +61,7 @@ export function featureJobs(config,providers,reserve,guard){
    if(denied?.guide)return reply(200,denied);
    if(denied)return reject(denied.status,denied.message);
    const metered=!providers.generate;
-   if(!metered&&!reserve(member,'code',null))return reject(429,'The shared allowance or daily limit has been reached.');
+   if(!metered&&!reserve(member,'code',null))return reject(429,'The sponsor’s shared budget has been reached.');
    const id=randomUUID(),job={member,created:Date.now()};
    jobs.set(id,job);
    reply(200,{id});
@@ -87,7 +87,6 @@ export function featureJobs(config,providers,reserve,guard){
      if(!personal||!metered||error instanceof AllowanceError)throw error;
      job.retry=true;feature=await build('astra');
     }
-    guard.progress(member,feature.title);
     job.feature=feature;job.digest=digest(feature);
    }catch(error){job.failed=true;job.limited=error instanceof AllowanceError}
    return;
@@ -95,7 +94,7 @@ export function featureJobs(config,providers,reserve,guard){
   const job=mine(data.id);
   if(!job)return reject(410,'Preview expired. Create a fresh version.');
   if(data.action==='result'){
-   if(job.limited)return reject(429,'The shared Wizard allowance is too low for this build.');
+   if(job.limited)return reject(429,'The sponsor’s remaining shared budget cannot cover this build.');
    if(job.failed)return reject(422,'This version could not be built or tested. Try a smaller change.');
    if(job.feature)job.retrieved=true;
    return reply(200,job.feature?{feature:job.feature,digest:job.digest}:{pending:true,...(job.retry?{retry:true}:{})});

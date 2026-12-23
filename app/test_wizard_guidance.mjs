@@ -6,7 +6,6 @@ import {brief,guidance,ideas,opportunities} from './ui/wizard_brief.js';
 import {defaults} from './ui/helper_model.js';
 import {localDecision,decisions} from '../helper/scope.mjs';
 import {guardrails} from '../helper/guardrails.mjs';
-import {allowance} from '../helper/allowance.mjs';
 import {pilot} from '../helper/server.mjs';
 
 for(const key of Object.keys(brief)){
@@ -54,7 +53,7 @@ try{
  assert.deepEqual(await post({...request,text:'multiple steps',trusted:true}),{guide:'advanced'});
  assert.equal(screens,2);
  assert.equal(generations,0);
- assert.equal((await post({action:'quota'})).remaining,20);
+ assert.equal((await post({action:'quota'})).unlimited,true);
  assert.equal(db.prepare('SELECT count(*) AS n FROM guard_strikes').get().n,0);
  assert.equal(db.prepare("SELECT count(*) AS n FROM usage WHERE action='screen'").get().n,2);
 }finally{await new Promise(resolve=>server.close(resolve))}
@@ -63,7 +62,6 @@ let time=Date.now();
 const guard=guardrails(config,db,{classify:async text=>text},()=>true,()=>time);
 const screen=(decision,mode='feature')=>guard.screen(member,decision,{mode});
 db.prepare('INSERT INTO guard_trusted VALUES (?)').run(member);
-assert.equal(allowance(db,member).trusted,true);
 assert.equal(await screen('advanced'),null);
 assert.deepEqual(await screen('advanced','layout'),{guide:'advanced'});
 for(const code of ['environment','pavement','roughness','core','smaller','clarify','example','feature','tweaks']){
@@ -76,8 +74,8 @@ for(let i=0;i<40;i++){
  assert.equal(guard.begin('other','192.0.2.10'),null);
  guard.end('other');
 }
-assert.equal(guard.begin('other','192.0.2.10').status,429);
-assert.equal(allowance(db,'other',time).used,0);
+assert.equal(guard.begin('other','192.0.2.10'),null);
+guard.end('other');
 time+=86400001;
 assert.equal(guard.begin('other','192.0.2.10'),null);
 db.close();

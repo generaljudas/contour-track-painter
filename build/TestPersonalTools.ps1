@@ -57,6 +57,12 @@ const messages=["what can u do?","can you help re organize buttons? the edit roa
 async function workspacePlan(data){
  const context=JSON.parse(data.context.split('\n').slice(1).join('\n'));
  if(!context.state.freeDraw||/Olive tree|Local fixture/.test(data.context))throw Error('Incorrect workspace context');
+ if(data.text==='Compare these views'){
+  if(!context.state.imageSharing||data.images?.length!==2||data.images.some(s=>!s.startsWith('data:image/jpeg;base64,/9j/')))throw Error('Image transport');
+  return Response.json({reply:'Compared two images.',intent:'discuss',proposal:'',actions:[]});
+ }
+ if(data.text==='Try 3 metres')return Response.json({reply:'Try this verge.',intent:'preview',proposal:'',actions:[{op:'gravelWidth',value:'3',detail:''}]});
+ if(data.images||data.context.includes('data:image'))throw Error('Image leaked into later turns');
  if(plans>=2&&!context.turns.some(turn=>turn.request===messages[1]&&turn.actions?.[0]?.op==='roadSwitch'))throw Error('Lost design request or outcome');
  plans++;
  if(data.text==='Add my shortcuts')return Response.json({reply:'I will group the shortcuts.',intent:'preview',
@@ -69,7 +75,7 @@ window.fetch=async(url,options)=>{
  if(url!=='/api/helper')return localFetch(url,options);
  const data=JSON.parse(options.body);
  switch(data.action){
-  case 'status':return Response.json({chat:true,coding:true,personalTools:1,workspace:workspace?2:1});
+  case 'status':return Response.json({chat:true,coding:true,personalTools:1,images:1,workspace:workspace?2:1});
   case 'plan':
    if(workspace)return workspacePlan(data);
    if(/Olive tree|Local fixture/.test(data.context))throw Error('Local data leaked into planning');
@@ -156,8 +162,8 @@ addEventListener('DOMContentLoaded',async()=>{
    await wait(()=>text==='new chat'?el('helperChat').children.length===1:el('helperChat').children.length>=n+2,'answer to '+text);
    console.log(el('helperChat').lastChild.textContent);
   };
-  check(el('helper').querySelectorAll('textarea,input,select').length===1,'Expected one composer');
-  check(el('helper').querySelectorAll('button').length===2,'Unexpected wizard controls');
+  check(el('helper').querySelectorAll('textarea,input:not([type=file]),select').length===1,'Expected one composer');
+  check(el('helper').querySelectorAll('button').length===5,'Unexpected wizard controls');
   const checkPair=async corner=>{
    check(document.body.dataset.roadSwitch===corner,'Wrong corner '+document.body.dataset.roadSwitch+' '+el('helperChat').lastChild.textContent);
    const a=el('editRoad').getBoundingClientRect();
@@ -173,6 +179,20 @@ addEventListener('DOMContentLoaded',async()=>{
    await wait(()=>!el('roadEditor').open,'Return to painting');
   };
   workspace=true;
+  el('helperView').click();
+  check(!el('helperImages').hidden&&!el('helperSend').disabled,'Snapshot preview missing');
+  el('helperImages').querySelector('button').click();
+  check(el('helperImages').hidden&&el('helperSend').disabled,'Remove image failed');
+  el('helperView').click();
+  const pasted=new DataTransfer();
+  const png=await new Promise(resolve=>el('map').toBlob(resolve));
+  pasted.items.add(new File([png],'private.png',{type:'image/png'}));
+  el('helperPrompt').dispatchEvent(new ClipboardEvent('paste',{bubbles:true,clipboardData:pasted}));
+  await wait(()=>el('helperImages').children.length===2&&!el('helperSend').disabled,'pasted screenshot');
+  await ask('Compare these views');
+  check(el('helperChat').lastChild.textContent.includes('Compared two images')&&el('helperImages').hidden,'Attachment round trip');
+  await ask('new chat');
+  check(!el('helperChat').querySelector('img'),'Image remained after clearing');
   for(const text of messages){
    await ask(text);
    check(!el('helper').classList.contains('pointing'),'Unexpected tour');
@@ -243,12 +263,22 @@ addEventListener('DOMContentLoaded',async()=>{
   el('featureClose').click();
   el('contourWizard').click();
   await ask('Can you chart the width of my road?');
-  check(!builds,'A request used an attempt without confirmation');
-  await ask('yes');
+  check(!builds&&!/attempt/i.test(el('helperChat').lastChild.textContent),'Unexpected confirmation or build');
+  check(el('helperChat').querySelector('details')?.textContent.includes('Plot road width'),'Tool details missing');
+  el('helperChat').querySelector('.helperChoices button').click();
+  await wait(()=>el('featureName').textContent==='Width chart'&&!el('helperReset').disabled,'build button');
   check(builds===1&&el('featureName').textContent==='Width chart','Custom tool missing '+el('helperChat').lastChild.textContent);
   el('helperClose').click();
   check(document.querySelector('.inspector canvas')&&!el('personalInspector').hidden,'Generated visual disappeared with chat');
   check(count()===added,'Chart changed the painting');
+  el('contourWizard').click();workspace=true;
+  await ask('Try 3 metres');
+  check(!el('roadWidthEnabled').checked,'Changed before confirmation');
+  await ask('yes');
+  check(el('roadWidth').valueAsNumber===3&&el('roadWidthEnabled').checked,'Width confirmation failed');
+  el('undo').click();
+  check(!el('roadWidthEnabled').checked,'Width undo failed');
+  await ask('new chat');
   sessionStorage.secondPass='yes';window.onbeforeunload=null;location.reload();
  }catch(e){window.testResult=e.message}
 });

@@ -273,7 +273,7 @@ export function editorLab(root,request,refresh,editor,workflow){
    if(started!==visit)say('Your change is ready. Choose View changes to try it.');
    return;
   }
-  throw Error('Still waiting. Resume this build without using another attempt.');
+  throw Error('Still waiting. Resume this build.');
  }
  message.oninput=tried.onchange=controls;
  get('Propose').onclick=()=>{

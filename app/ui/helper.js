@@ -1,3 +1,4 @@
+import {imageTray} from './wizard_images.js';
 import {checkActions} from './workspace_actions.js';
 import {workflowTools,workflowRequest,workflowQuestion} from './wizard_workflow.js';
 import {conversation,roadEditRequest} from './wizard_chat.js';
@@ -7,7 +8,7 @@ import {wizardWelcome} from './wizard_welcome.js';
 import {guidance} from './wizard_brief.js';
 
 const $=id=>document.getElementById(id);
-const greeting='What would make this stage easier to work on? Try “Find the sharpest bends” or “Add a halfway button”.';
+const greeting='Ask about your stage, show me a screenshot or try an experiment. You can also ask “Find the sharpest bends” or “Add a halfway button”.';
 
 export function exampleFor(text){
  const named=['Hillside Groves','Roadside Rows','Nearby Cleanup','Corner Scout','Slope Changes'];
@@ -21,12 +22,6 @@ export function exampleFor(text){
  if(/\d/.test(text))return;
  if(/\b(?:find|show|locate|mark|jump to)\b.*\b(?:sharp|sharpest|tight|tightest) (?:corners?|bends?|turns?|curves?)\b/.test(text))return 'Corner Scout';
  if(/\b(?:find|show|locate|mark|jump to)\b.*\b(?:(?:slope|grade) changes|changes in (?:slope|grade))\b/.test(text))return 'Slope Changes';
-}
-
-function quota(info){
- if(info.suspended)return 'Access is suspended. Contact the Contour team.';
- if(info.request?.status==='pending')return 'The team has your request. Your reference is '+info.request.reference+'.';
- return info.remaining+' of '+info.limit+' attempts left.'+(info.canRequest?' Say “request more attempts” to ask the team.':'');
 }
 
 // Keep structured intent and trusted action receipts, never local display
@@ -48,37 +43,44 @@ function requestedCorner(s){
  return match?match[1]+'-'+match[2]:'top-right';
 }
 export function assistantSession(editor,layout,workflow,chat,status,getTools){
- let pending,subject='layout',topic,intake,lastTool,turn;
+ let pending,subject='layout',topic,lastTool,turn;
  const history=[];
  const confirm=(message,accept)=>{pending=accept;return message};
- async function answer(text){
-  const s=text.trim().toLowerCase().replace(/[.!?]+$/,'');
+ async function answer(text,images){
+  const s=images.length?'':text.trim().toLowerCase().replace(/[.!?]+$/,'');
   const tools=await getTools();
   if(tools?.current!==lastTool){subject=tools?.current?'tool':'layout';lastTool=tools?.current}
-  if(/^(?:start over|new chat|clear chat)$/.test(s)){
-   pending=intake=topic=null;history.length=0;turn=null;chat.clear();return greeting;
+  if(/^(?:start over|new chat|clear chat)[.!?]*$/i.test(text.trim())){
+   pending=topic=null;history.length=0;turn=null;chat.clear();return greeting;
+  }
+  if(/^(?:quota|allowance|(?:check|request more|more) attempts)$|\b(?:one attempt|attempts? (?:left|remaining)|how many attempts|build (?:quota|allowance))\b/.test(s)){
+   turn.request=text;
+   turn.reply='There’s no daily personal limit on chatting or building tools. Confirming a build starts generation. The shared service can still be busy or offline.';
+   turn.outcome=pending?'Still waiting for confirmation.':'Answered locally.';
+   return turn.reply+(pending?' Your last proposal is still waiting for a yes or no.':'');
+  }
+  if(/^(?:can|how (?:do|can)) i (?:submit|attach|upload|send|paste|share) (?:a |some |my )?(?:screenshots?|photos?|pictures?|images?)(?: here| through here| in (?:this )?chat)?$/.test(s)||
+     /^(?:can you|can u) see (?:my screen|my (?:current )?view|what i(?:’|')?m (?:looking at|seeing))(?: in (?:the )?(?:driver view|plan))?(?: right now)?$/.test(s)){
+   const config=await editor.request('status',{}).catch(()=>({}));
+   turn.request=text;
+   turn.reply='I can’t watch your screen. '+(config.chat&&config.workspace===2&&config.images===1?
+    'Choose Share view for a snapshot of Plan or Driver, or attach or paste up to two pictures. Check the thumbnails, then press Send.':
+    'This connection doesn’t support sending pictures right now. You can still describe what you see.');
+   turn.outcome=pending?'Still waiting for confirmation.':'Answered locally.';
+   return turn.reply;
   }
   if(pending){
    const accept=pending;pending=null;
-   if(/^(yes|yes please|ok|okay|sure|go ahead|do it|build it|make it|try it|send it|yes,? do it)$/.test(s))return accept();
-   if(/^(no|no thanks|cancel|never mind|nevermind)$/.test(s))return 'Okay, I left things as they were.';
-  }
-  if(intake){
-   turn=null;
-   if(s==='cancel'){intake=null;return 'Request cancelled.'}
-   if(!intake.nickname){
-    if(text.length>40)return 'Use up to 40 characters for your name or nickname.';
-    intake.nickname=text;return 'What have you made, and what do you want to try next?';
+   turn.dismissed=true;
+   if(/^(yes|yes please|ok|okay|sure|go ahead|do it|build it|make it|try it|send it|yes,? do it)$/.test(s)){
+    delete turn.dismissed;
+    turn.outcome='User confirmed. Check current tool state for results.';
+    return accept();
    }
-   if(text.length>480)return 'Please shorten that to 480 characters.';
-   const fields={...intake,note:text};intake=null;
-   return confirm('Send your nickname and this note to the Contour team for review?',async()=>quota(await editor.request('requestAllowance',fields)));
-  }
-  if(/^(?:quota|allowance|(?:how many|check|request|ask for|more|i need).*(?:attempts|builds))/.test(s)){
-   turn=null;
-   const info=await editor.request('quota',{});
-   if(info.canRequest&&/request|ask for|more/.test(s)){intake={};return 'What nickname should the team see? Say “cancel” to stop.'}
-   return quota(info);
+   if(/^(no|no thanks|cancel|never mind|nevermind)$/.test(s)){
+    turn.outcome='User declined. Nothing was applied.';
+    return 'Okay, I left things as they were.';
+   }
   }
   if(/^(copy|share) (my |the )?layout$/.test(s)){
    await navigator.clipboard.writeText(layout.share());return 'I copied the display and navigation settings. Paste them into another Contour chat.';
@@ -105,21 +107,27 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
    if(s==='redo')return target.redo?.()||'There’s no layout change to redo.';
    return target.discard();
   }
-  if(text.startsWith('Contour/')){turn=null;subject='layout';return layout.tryText(text)}
+  if(!images.length&&text.startsWith('Contour/')){turn=null;subject='layout';return layout.tryText(text)}
   // Only confirmations and direct local management commands run before
   // planning. Broad phrase matching belongs to offline / older clients.
   status('Thinking…');
   const config=await editor.request('status',{}).catch(()=>({}));
+  if(images.length&&!(config.chat&&config.workspace===2&&config.images===1))
+   throw Error('This connection can’t accept images. Your attachments are still here. Try again later or remove them to send text.');
   if(config.chat&&config.workspace===2){
    const current=tools?.current;
+   const experiment=editor.experiment?.();
    const survey=editor.read?.().survey;
-   const state=snapshot(tools);
-   const changed=()=>survey!==editor.read?.().survey||current!==tools?.current||JSON.stringify(state)!==JSON.stringify(snapshot(tools));
-   const context=workspaceContext(state,history);
+   const state=snapshot(tools,config);
+   if(images.length)turn.images=images.length;
+   const changed=()=>survey!==editor.read?.().survey||current!==tools?.current||
+    JSON.stringify(state)!==JSON.stringify(snapshot(tools,config));
+   const context=workspaceContext(turn.dismissed?{...state,previousConfirmation:'Dismissed. No action taken.'}:state,history);
    turn.request=text;
    let result;
-   try{result=await editor.request('plan',{text,context})}
+   try{result=await editor.request('plan',{text,context,...(images.length?{images}:{})})}
    catch(error){
+    if(images.length)throw error;
     if(!/offline|unavailable|couldn.t finish planning/i.test(error.message))throw error;
     turn.failed=true;
     if(changed())return 'The active editor changed. Please ask again.';
@@ -127,15 +135,21 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
     return answer?'I used the offline controls.\n\n'+answer:'I couldn’t reach the planner. Your editor is unchanged. Please try again.';
    }
    if(changed()){
-    turn.failed=true;return 'The active editor changed while I was thinking. I left it as it is. Please ask again.';
+    if(result.intent==='discuss'&&!result.actions?.length&&!result.proposal&&typeof result.reply==='string'){
+     turn.outcome='Answered for the previous view. No action taken.';
+     turn.reply=result.reply;
+     return result.reply+'\n\nThis refers to the view you had open when you asked.';
+    }
+    turn.failed=true;turn.outcome='Editor changed. No action taken.';
+    return 'The active editor changed while I was thinking. I left it as it is. Please ask again.';
    }
-   return planned(result,tools,config,current,true);
+   return planned(result,tools,config,current,true,experiment);
   }
   const answer=await local(text,s,tools);
   if(answer!==undefined)return answer;
   if(config.coding&&config.personalTools===1&&!config.chat&&tools&&text.length<=480){
    const target=tools.current;
-   return confirm('Online chat is unavailable. Send this request'+(target?' and the open tool':'')+' for one build attempt?',()=>{
+   return confirm('Online chat is unavailable. Send this request'+(target?' and the open tool':'')+' to build a tool?',()=>{
     if(target!==tools.current)return 'The open tool changed. Ask again.';
     status('Building and checking your tool…');return tools.build(text,target);
    });
@@ -176,13 +190,14 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
   if(topic)return workflowQuestion(topic,!$('editRoad').hidden)+' Say “show me” or “redesign it”.';
   if(/^(yes|ok|okay|no|do it|go ahead)$/.test(s))return tools?.pending?'Say “apply” to make the previewed change or “discard” to clear it.':'What would you like to do?';
  }
- function snapshot(tools){
+ function snapshot(tools,config){
   const here=editor.read?.();
-  return {mode:here?.mode,freeDraw:here?.survey?.stage?.source?.kind==='contour-sketch/1',
+  const experiment=editor.experiment?.();
+  return {mode:here?.mode,imageSharing:config.images===1,experiments:experiment?{gravelWidth:experiment.width??'off'}:null,freeDraw:here?.survey?.stage?.source?.kind==='contour-sketch/1',
    activeBrush:here?.tool,layout:layout.describe?.(),workflow:workflow.describe?.(),
    tool:tools?.describe?.()||null,personalTools:!!tools,subject};
  }
- async function planned(result,tools,config,current,modern){
+ async function planned(result,tools,config,current,modern,experiment){
   if(result.guide)return tools?tools.guide(result.guide):guidance[result.guide]?.[1];
   const {reply,proposal}=result;
   if(typeof reply!=='string'||typeof proposal!=='string'||proposal.length>(modern?2000:480))throw Error('Please try describing your idea again.');
@@ -194,6 +209,20 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
        (result.intent==='locate')!==(actions[0].op==='locate'))throw Error('I couldn’t verify that plan. No change was made.');
     const {op,value,detail}=actions[0];
     let receipt;
+    if(op==='gravelWidth'){
+     if(!experiment)throw Error('Open an editable painting and finish the current edit first.');
+     const width=value==='off'?null:Number(value);
+     const label=n=>n===null?'off':n+' m per side';
+     if(width===experiment.width)return 'Your extra gravel width is already '+label(width)+'.';
+     const question='Change extra gravel from '+label(experiment.width)+' to '+label(width)+'? This changes the visual verge only. Your draft stays unsaved.';
+     turn.outcome=question;
+     chat.offer?.('Try width');
+     return confirm(reply+'\n\n'+question,()=>{
+      const receipt=experiment.apply(width);
+      turn.outcome=receipt;
+      return receipt;
+     });
+    }
     if(op==='locate'){
      const request={target:value==='roadBack'?'editRoad':value,back:value==='roadBack',flow:false};
      if(request.target==='editRoad'&&$('editRoad').hidden)return 'Edit sketch is available on Free Draw stages.';
@@ -233,18 +262,21 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
   const revise=modern?result.revise:!!current;
   if(revise&&!current)return 'Open the tool you want to revise and ask me again.';
   const stage=editor.read?.().survey;
-  return confirm(reply+'\n\n'+(reply.includes(request)?'':request+'\n\n')+'Build this '+(revise?'as a revision of '+current.feature.title:'for your toolbar')+'? This uses one attempt.'+(revise?' The host and OpenAI will receive the current tool too.':''),async()=>{
+  const question='Build this '+(revise?'as a revision of the open tool':'for your toolbar')+'?'+(revise?' The host and OpenAI will receive the current tool too.':'');
+  turn.outcome='Awaiting confirmation. '+question;
+  chat.offer?.(revise?'Build revision':'Build tool',reply.includes(request)?'':request);
+  return confirm(reply+'\n\n'+question,async()=>{
    if(stage!==editor.read?.().survey)return 'The active stage changed. Ask again on this stage.';
    if(current!==tools.current)return 'The open tool changed. Ask again with the tool you want to edit open.';
    status('Building and checking your tool…');subject='tool';
    return tools.build(request,revise?current:null,status);
   });
  }
- return async text=>{
+ return async (text,images=[])=>{
   turn={request:'Local editor command'};
   if(/^(?:undo|redo|discard|keep it|apply|cancel|yes|no|go ahead|preview|make it|build it|do it)[.!]?$/i.test(text))turn.request=text;
   try{
-   const reply=await answer(text);
+   const reply=await answer(text,images);
    if(turn&&!turn.outcome)turn.outcome=turn.proposal?'Awaiting build confirmation.':
     turn.reply?'Discussed.':'Handled locally. Current focus: '+subject+'.';
    return reply;
@@ -269,13 +301,20 @@ export function helper(editor){
  const root=document.createElement('aside');
  root.hidden=true;root.id='helper';root.setAttribute('aria-label','Contour Wizard');
  root.innerHTML=`<div class="helper-head"><strong>✦ Contour Wizard</strong>
+ <button id="helperReset" type="button" title="Clear messages and images">New chat</button>
  <button id="helperClose" aria-label="Close chat">×</button></div>
  <div id="helperChat" role="log" aria-label="Conversation"></div>
  <div id="helperNote" role="status"></div>
+ <div id="helperImages" hidden></div>
+ <div id="helperMedia">
+ <input type="file" id="helperFiles" hidden multiple accept="image/png,image/jpeg,image/webp">
+ <button type="button" id="helperAttach" title="Attach or paste up to two pictures">＋ Attach</button>
+ <button type="button" id="helperView" title="Preview a snapshot of the painting before sending">Share view</button>
+ </div>
  <form id="helperForm">
- <textarea id="helperPrompt" aria-label="Message Contour Wizard" rows="1" maxlength="3000" required placeholder="Ask for a change…"></textarea>
+ <textarea id="helperPrompt" aria-label="Message Contour Wizard" rows="1" maxlength="3000" placeholder="Ask about your stage…"></textarea>
  <button id="helperSend" aria-label="Send message" type="submit" disabled>↑</button>
- </form><small>Chat and control settings go to the host and OpenAI. Your road stays here.</small>`;
+ </form><small>Send shares chat, control settings and attached images with the host and OpenAI. Check pictures for private details.</small>`;
  document.querySelector('main').append(root);
  const workflow=workflowTools(root),layout=editorLayout(editor,workflow),chat=conversation($('helperChat'),editor);
  const prompt=$('helperPrompt'),send=$('helperSend');
@@ -299,9 +338,10 @@ export function helper(editor){
      document.querySelector('dialog[open]')||!editor.read().survey||busy)return;
   if(tools?.shortcut(e.code.slice(-1)))e.preventDefault();
  });
+ const media=imageTray(root,editor,()=>prompt.oninput(),status);
  prompt.oninput=()=>{
   prompt.style.height='auto';prompt.style.height=Math.min(132,prompt.scrollHeight)+'px';
-  send.disabled=busy||!prompt.value.trim();
+  send.disabled=busy||media.loading||(!prompt.value.trim()&&!media.images.length);
  };
  root.onkeydown=e=>{
   e.stopPropagation();
@@ -310,18 +350,25 @@ export function helper(editor){
    e.preventDefault();$('helperForm').requestSubmit();
   }
  };
- $('helperForm').onsubmit=async e=>{
-  e.preventDefault();
-  const text=prompt.value.trim();
-  if(busy||!text)return;
-  busy=true;prompt.value='';prompt.oninput();prompt.focus();
+ $('helperReset').onclick=()=>submit('new chat');
+ $('helperForm').onsubmit=e=>{e.preventDefault();submit()};
+ async function submit(command){
+  const images=command?[]:media.images;
+  const text=command||prompt.value.trim()||(images.length?'What do you notice in this view?':'');
+  if(busy||media.loading||!text)return;
+  busy=true;if(!command||command==='new chat')prompt.value='';prompt.oninput();prompt.focus();
   if(/contour-tool\/|["']source["']\s*:/.test(text)){
    chat.say('Say “import a tool” and choose the shared file.');busy=false;prompt.oninput();return;
   }
-  chat.ask(text);
-  try{const reply=await answer(text);if(reply)chat.say(reply)}
-  catch(error){chat.say(error.message||'I couldn’t complete this change. Please try again.')}
-  finally{busy=false;status('');prompt.oninput()}
+  media.lock(true);$('helperReset').disabled=true;chat.ask(text,images);
+  try{
+   const reply=await answer(text,images);
+   if(!command||command==='new chat')media.clear();
+   if(reply)chat.say(reply,submit);
+  }catch(error){
+   if(images.length&&!prompt.value)prompt.value=text;
+   chat.say(error.message||'I couldn’t complete this change. Please try again.');
+  }finally{busy=false;$('helperReset').disabled=false;status('');media.lock(false)}
  };
  return {welcome:welcome.show,refresh(){layout.refresh();tools?.refresh()},draw(view){tools?.draw(view)},zoom:layout.zoom};
 }

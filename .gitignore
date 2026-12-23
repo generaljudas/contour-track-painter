@@ -27,6 +27,7 @@ app/native-tools/
 *.tiff
 *.sav
 .env
+/helper/public-source.json
 .env.*
 *.key
 *.pem

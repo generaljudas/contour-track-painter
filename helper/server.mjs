@@ -9,7 +9,7 @@ import {presets} from '../app/ui/helper_presets.js';
 import {editorJobs} from './editor.mjs';
 import {featureJobs} from './features.mjs';
 import {guardrails,clientIp} from './guardrails.mjs';
-import {allowance,requestAllowance} from './allowance.mjs';
+import {loadReference} from './reference.mjs';
 import {spent,reserveModel} from './reasoning.mjs';
 import {benefits} from '../app/ui/wizard_brief.js';
 
@@ -41,7 +41,7 @@ export function pilot(config,db,providers={publish,suggest}){
   return true;
  }
  reserve.model=(member,cents)=>reserveModel(db,budget,member,cents);
- const guard=guardrails(config,db,providers,reserve);
+ const guard=guardrails(config,db,{...providers,reference:providers.reference??loadReference()},reserve);
  const features=featureJobs(config,providers,reserve,guard);
  const editor=experimental&&editorJobs(config,db,providers,reserve,guard);
  const sponsored=config.HELPER_ACCESS==='sponsored';
@@ -65,20 +65,23 @@ export function pilot(config,db,providers={publish,suggest}){
    const chunks=[];
    for await(const chunk of req){
     size+=chunk.length;
-    if(size>300000)return reject(413,'Too large.');
+    if(size>2500000)return reject(413,'Too large.');
     chunks.push(chunk);
    }
    const raw=Buffer.concat(chunks);
    const data=JSON.parse(raw.toString());
    const planning=data.action==='plan'||(experimental&&data.action==='design');
    if(!planning&&size>(data.action==='createTool'?65536:4096))return reject(413,'Too large.');
-   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true,personalTools:1}:{}),...(chat?{chat:true,workspace:2}:{}),...(experimental?{experimental:true,editorRequests:true}:{})});
-   if(data.action==='quota'&&(ai||coding))return reply(200,allowance(db,member));
-   if(data.action==='requestAllowance'&&(ai||coding)){
-    try{return reply(200,requestAllowance(db,member,data.nickname,data.note))}
-    catch(error){return reject(422,error.message)}
-   }
+   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true,personalTools:1}:{}),...(chat?{chat:true,workspace:2,images:1}:{}),...(experimental?{experimental:true,editorRequests:true}:{})});
+   // Earlier clients can query status without collecting names or notes.
+   if(['quota','requestAllowance'].includes(data.action)&&(ai||coding))
+    return reply(200,{unlimited:true,suspended:!!guard.blocked(member)});
    const workspace=data.action==='plan'&&typeof data.context==='string'&&data.context.startsWith('Contour workspace v2\n');
+   const images=data.images??[];
+   if(!Array.isArray(images)||images.length>2||images.some(value=>
+      typeof value!=='string'||value.length>1050000||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(value))||
+      (images.length&&!(workspace&&chat)))return reject(400,'Choose up to two smaller images for Wizard chat.');
+   if(!images.length&&size>300000)return reject(413,'Too large.');
    if(planning&&chat&&(typeof data.context!=='string'||data.context.length>(workspace?64000:32000)))
     return reject(400,'Shorten the previous idea.');
    if((chat&&planning)||(experimental&&data.action==='experiment')||(coding&&['create','createTool'].includes(data.action))||(ai&&data.action==='idea')){
@@ -90,7 +93,7 @@ export function pilot(config,db,providers={publish,suggest}){
     admitted=true;
    }
    if(chat&&planning){
-    const result=await guard.screen(member,data.text,{mode:data.action==='design'?'editor':'feature',chat:true,workspace,context:workspace?data.context.slice('Contour workspace v2\n'.length):data.context});
+    const result=await guard.screen(member,data.text,{mode:data.action==='design'?'editor':'feature',chat:true,workspace,images,context:workspace?data.context.slice('Contour workspace v2\n'.length):data.context});
     if(result?.status)return reject(result.status,result.message);
     return reply(200,result||{guide:'clarify'});
    }
@@ -108,10 +111,9 @@ export function pilot(config,db,providers={publish,suggest}){
     const denied=await guard.screen(member,data.text,{mode:'layout'});
     if(denied?.guide)return reply(200,denied);
     if(denied)return reject(denied.status,denied.message);
-    if(!reserve(member,'idea',null))return reject(429,'Preview budget or daily limit reached.');
+    if(!reserve(member,'idea',null))return reject(429,'The sponsor’s shared budget has been reached.');
     try{
      const patch=validate(await providers.suggest(data.text,settings,config.OPENAI_API_KEY),true);
-     guard.progress(member,'Editor layout');
      return reply(200,{patch});
     }
     catch{return reject(422,'No supported change. Try the local examples.')}

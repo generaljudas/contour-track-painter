@@ -6,15 +6,20 @@ export const models={
  astra:{id:'gpt-6.3-astra',effort:'high',input:800,output:4000}
 };
 export class AllowanceError extends Error{
- constructor(){super('The shared Wizard allowance is too low for this request.')}
+ constructor(){super('The sponsor’s remaining shared budget cannot cover this request.')}
 }
-export async function structured({tier,key,input,instructions,schema,name,limit,timeout,fetcher=fetch,meter}){
+export async function structured({tier,key,input,instructions,schema,name,limit,timeout,fetcher=fetch,meter,images=[]}){
  const model=models[tier];
+ const content=images.length?[{role:'user',content:[
+  {type:'input_text',text:input},...images.map(image_url=>({type:'input_image',image_url,detail:'high'}))
+ ]}]:input;
  const body=JSON.stringify({model:model.id,store:false,max_output_tokens:limit,
-  reasoning:{effort:model.effort},instructions,input,
+  reasoning:{effort:model.effort},instructions,input:content,
   text:{format:{type:'json_schema',name,strict:true,schema}}});
  const cost=(i,o)=>Math.max(1,Math.ceil((i*model.input+o*model.output)/1e6));
- const settle=meter?.(cost(Buffer.byteLength(body)+512,limit));
+ // Reserve for vision separately from the JPEG transport encoding.
+ const size=Buffer.byteLength(body)-images.reduce((n,image)=>n+image.length,0);
+ const settle=meter?.(cost(size+512+images.length*8192,limit));
  if(meter&&!settle)throw new AllowanceError();
  const response=await fetcher('https://api.openai.com/v1/responses',{
   method:'POST',redirect:'error',signal:AbortSignal.timeout(timeout),

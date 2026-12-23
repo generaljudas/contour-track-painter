@@ -10,10 +10,12 @@ if ((& (Join-Path $NodeRuntime 'node.exe') --version) -notmatch '^v24\.') { thro
 foreach ($dir in @('bin','helper','app\ui','helper\runtime')) {
     [void][IO.Directory]::CreateDirectory((Join-Path $dest $dir))
 }
+& (Join-Path $NodeRuntime 'node.exe') (Join-Path $PSScriptRoot 'build-reference.mjs') (Join-Path $dest 'helper\public-source.json')
+if ($LASTEXITCODE) { throw 'Could not freeze the public Wizard reference.' }
 foreach ($name in @('node.exe','LICENSE.txt')) {
     Copy-Item -LiteralPath (Join-Path $NodeRuntime $name) -Destination (Join-Path $dest 'bin')
 }
-foreach ($name in @('StartHost.ps1','admin.mjs','review-editor.mjs','editor.mjs','sponsored.mjs','server.mjs','features.mjs','guardrails.mjs','allowance.mjs','scope.mjs','reasoning.mjs','workspace.mjs','codex.mjs','providers.mjs')) {
+foreach ($name in @('StartHost.ps1','admin.mjs','review-editor.mjs','editor.mjs','sponsored.mjs','server.mjs','features.mjs','guardrails.mjs','reference.mjs','scope.mjs','reasoning.mjs','workspace.mjs','codex.mjs','providers.mjs')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $dest 'helper')
 }
 foreach ($name in @('editor_patch.js','index.html','style.css','app.js','map.js','navigation.js','shortcuts.js',

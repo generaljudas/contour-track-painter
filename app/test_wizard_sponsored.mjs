@@ -45,8 +45,8 @@ try{
  assert.equal((await api('bad',{action:'quota'})).status,401);
  const idea={action:'idea',settings:defaults,text:'Jump 45 m'};
  assert.equal((await api(a,idea)).status,200);
- assert.equal((await (await api(a,{action:'quota'})).json()).remaining,19);
- assert.equal((await (await api(b,{action:'quota'})).json()).remaining,20);
+ assert.equal((await (await api(a,{action:'quota'})).json()).unlimited,true);
+ assert.equal((await (await api(b,{action:'quota'})).json()).unlimited,true);
  assert.equal((await api(b,idea)).status,429);
  assert.equal(calls,1);
  assert.equal(db.prepare('SELECT count(*) AS n FROM usage WHERE member IN (?,?)').get(a,b).n,0);
