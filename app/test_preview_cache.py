@@ -26,6 +26,19 @@ class PreviewCacheTests(unittest.TestCase):
         for function in (assets.thumbnail, assets.preview_file, assets.read_preview):
             function.cache_clear()
 
+    def test_preview_continues_the_survey_grade_and_keeps_the_road_seam(self):
+        import driver_preview as driver
+        import numpy as np
+        from types import SimpleNamespace
+        faces = [[0, 1, 2], [2, 1, 3]]
+        lane = dict(vertices=[[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]], triangles=faces)
+        bank = dict(vertices=[[1, 0, 0], [3, 0, 1], [1, 1, 0], [3, 1, 1]], triangles=faces)
+        track = SimpleNamespace(road=dict(driving_mesh=lane, terrain={'bank': bank}))
+        rim = np.array([[1., 0., 0.], [3., 1., 1.]])
+        normal = driver._bank_normals(track, rim)
+        np.testing.assert_allclose(normal[0], [0, 0, 1])
+        np.testing.assert_allclose(normal[1], np.array([-1., 0., 2.])/np.sqrt(5))
+
     def test_apron_preview_restart_and_corrupt_entry(self):
         import driver_preview as driver
         track = object()

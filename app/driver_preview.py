@@ -133,12 +133,39 @@ def landscape(t):
     return prepare_terrain(t)
 
 
+def _bank_normals(t, rim):
+    """Reproduce the native area-weighted normals before continuing the dune grade."""
+    from scipy.spatial import cKDTree
+    from continuous_ground import shared_normals
+
+    def section(mesh):
+        xyz = np.asarray(mesh['vertices'], float) * 100.
+        faces = np.asarray(mesh['triangles'], int)
+        a, b, c = xyz[faces.T]
+        areas = np.cross(b-a, c-a)
+        normal = np.zeros_like(xyz)
+        for col in faces.T:
+            np.add.at(normal, col, areas)
+        normal /= np.maximum(1.e-12, np.linalg.norm(normal, axis=1))[:, None]
+        return dict(position=xyz, normal=normal)
+
+    lane = section(t.road['driving_mesh'])
+    banks = [section(m) for m in t.road['terrain'].values()]
+    ground = {k: np.vstack([bank[k] for bank in banks]) for k in lane}
+    normals, _ = shared_normals(lane, ground)
+    points = np.vstack((lane['position'], ground['position']))
+    error, indices = cKDTree(points).query(rim*100.)
+    if error.max() > .002:
+        raise ValueError('The visual ground no longer meets the measured dune rim.')
+    return np.vstack((lane['normal'], normals))[indices]
+
+
 @lru_cache(1)
 def surround(t, variation=0, imperial=False):
     if imperial:
         from imperial_dunes import ensure_survey, terrain
         ensure_survey()
-        v, f, normal, _ = terrain(t, preview=True)
+        v, f, normal, _ = terrain(t, preview=True, rim_normals=lambda rim: _bank_normals(t, rim))
     else:
         v, f, normal, _ = landscape(t)(variation)
     return packet(dict(vertices=len(v), indices=f.size), v.astype('<f4'),
@@ -152,7 +179,7 @@ def _habitat_file(t):
     key = hashlib.sha256(json.dumps([t.hash, t.metadata['source'].get('simulation_derivation'),
                                      PROFILE_SHA256, SHA], sort_keys=True).encode())
     for name in ('habitat', 'greece_soft_fill', 'dune_fade', 'imperial_dunes', 'ground_contact',
-                 'ground_sampling', 'grass_alignment', 'horizon', 'driver_preview', 'project'):
+                 'continuous_ground', 'ground_sampling', 'grass_alignment', 'horizon', 'driver_preview', 'project'):
         key.update(Path(__file__).with_name(name+'.py').read_bytes())
     return preview_directory()/('apron-'+key.hexdigest()+'.bin')
 
@@ -185,7 +212,7 @@ def _fit_habitat(t):
     from dune_fade import fit_scene, habitat_rows
     from imperial_dunes import ensure_survey, survey_rim, terrain
     ensure_survey()
-    vertices, faces, _, _ = terrain(t)
+    vertices, faces, _, _ = terrain(t, rim_normals=lambda rim: _bank_normals(t, rim))
     rows, scene, _ = fit_scene(t, (vertices, faces, *survey_rim(t.road)),
                                habitat_rows(t, lambda _: None), lambda _: None)
     if not rows:
