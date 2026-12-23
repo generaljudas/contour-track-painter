@@ -265,7 +265,7 @@ export function wizard(editor,engine){
    await sleep(1100);
    const data=await editor.request('result',{id:result.id});
    if(data.pending){
-    if(data.retry)progress('The first version didn’t pass. Astra is trying again within the same attempt…');
+    if(data.retry)progress('The first version didn’t pass. I’m checking a revised version…');
     continue;
    }
    const feature=checkFeature(data.feature);
@@ -323,7 +323,7 @@ export function wizard(editor,engine){
    shelf.change(entry,'shortcut',binding?.[1]||'');refreshPicker();
    return clear?'Shortcut removed.':'Alt+'+binding[1]+' opens '+name+'.';
   }
-  if(action==='repair')return confirm('Send this tool to the host and OpenAI for repair? Your road stays here. This uses one build attempt.',()=>build(('Restore this tool on the current version of Contour. '+entry.goal).slice(0,2000),{feature:entry.feature,entry}));
+  if(action==='repair')return confirm('Send this tool to the host and OpenAI for repair? Your road stays here.',()=>build(('Restore this tool on the current version of Contour. '+entry.goal).slice(0,2000),{feature:entry.feature,entry}));
   if(action==='delete'||action==='remove')return confirm('Remove '+name+' and its saved versions from this device?',()=>{
    shelf.change(entry,'remove');if(current?.entry?.id===entry.id)select(null);else refreshPicker();return 'Removed '+name+'.';
   });

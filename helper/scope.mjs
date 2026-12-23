@@ -31,7 +31,8 @@ export const product=[
  'Edit road reopens Free Draw turns and elevation. Back to painting returns to the original. Creating a changed road makes a separate stage, with scenery staying on the original. Measured roads cannot reopen as Free Draw sketches.',
  'Save is manual. Drafts have recovery history. Share & Combine adds missing scenery from a common baseline, keeping target edits. Build freezes a particular draft revision. Installation requires a separate review. A successful build cannot prove how it drives.',
  'Tested styles include desert and Greece-style gravel. Priorities include easier build and install feedback, shorter build cycles, testing scenery on slopes and improving collaboration. Pavement driving surfaces and forest environments need development and driving tests. Never promise dates, measured performance or unverified features.',
- 'In 0.3.6 the personal workflow bar can reorder selected shortcuts and put Edit road and Back to painting in one corner. A personal layout does not change the default app for other creators. Do not assume a version, stage, active screen, installation or user experience you were not given.'
+ 'There is no personal daily generation quota. Build confirmation asks permission to create a tool. Never invent a balance, allowance or reset. The shared service can be busy or offline.',
+ 'The personal workflow bar can reorder selected shortcuts and put Edit road and Back to painting in one corner. A personal layout does not change the default app for other creators. Do not assume a version, stage, active screen, installation or user experience you were not given.'
 ];
 
 // Planning can only return short, unprivileged text. A build goes through a

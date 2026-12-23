@@ -124,3 +124,16 @@ body[data-road-switch="bottom-right"]:has(>#editRoad:not([hidden]))>footer{paddi
 body[data-road-switch="bottom-left"] #helper{bottom:60px}
 .viewport:not(.live) .tools[data-corner^="bottom"]{top:auto;bottom:42px}
 .viewport:not(.live) .tools[data-corner$="right"]{left:auto;right:62px}
+#helperMedia,#helperImages{display:flex;gap:6px;padding:4px 12px 0}
+#helperMedia button,#helperImages button{font:600 12px "Segoe UI",sans-serif;color:#194636;border:1px solid #c2cfbf;background:#f5f9f3;border-radius:8px;padding:5px 10px}
+#helperMedia button:hover,#helperImages button:hover{background:#e7efe2}
+#helperImages button{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 4px;font-size:18px}
+#helperImages img{width:80px;height:48px;object-fit:contain;background:#193e31;border-radius:5px}
+#helperChat .mine img{display:block;max-width:100%;max-height:120px;margin:0 auto 5px;border-radius:6px}
+#helperReset{margin-left:auto;font-size:12px;border:0;background:none;color:#326448;padding:5px 8px}
+#helperReset:hover{background:#e3ebdf}
+#helperChat details{margin-top:8px;font-size:13px;color:#486858}
+#helperChat summary{cursor:pointer;font-weight:600}
+#helperChat .helperChoices{display:flex;gap:6px}
+#helperChat .helperChoices button{font-weight:600;border:1px solid #c2cfbf;border-radius:8px;padding:7px 12px;background:white;color:#194636}
+#helperChat .helperChoices button:first-child{color:white;background:#194636}

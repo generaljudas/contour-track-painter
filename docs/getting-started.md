@@ -180,15 +180,25 @@ On a Free Draw stage, try “Edit sketch is on one side and the way back is on t
 4. Say “keep it” to save the tool on this device. Reopen it from the map toolbar on another road, even with chat closed. Say “remember these settings” to store supported numeric values or “assign Alt+3” to give the open saved tool a shortcut. Tools never run automatically on startup.
 5. Try “Find the sharpest bends”, “Show slope changes”, “Open Hillside Groves” or “Open Nearby Cleanup” offline. The last option marks matching recent scenery for removal. Check the red crosses before applying.
 
-Ask for something new, such as “Find the longest straight sections and let me jump to each midpoint”. Online chat can ask a follow-up question or suggest a tool. Confirm the request to use a build attempt. A working tool appears on the map toolbar with controls or charts in the inspector. Ask for a refinement, try it and say “keep it” if you want to replace the earlier version. Close the active tool before requesting an unrelated one.
+Ask for something new, such as “Find the longest straight sections and let me jump to each midpoint”. Online chat can ask a follow-up question or suggest a tool. Expand **Tool details** to read the brief. Choose **Build tool** or **Cancel**. You can also reply “yes” or “no”. A working tool appears on the map toolbar with controls or charts in the inspector. Ask for a refinement, try it and say “keep it” if you want to replace the earlier version. Close the active tool before requesting an unrelated one.
 
 Say “list my tools” to see saved tools. Use a name in requests like “disable Roadside Rows”, “enable Roadside Rows” and “repair Roadside Rows”. With a saved tool open, try “revert this tool”, “remove this tool” or “export this tool”. To try a file from another creator say “import a tool”. Only open files from people you trust. Check the result in Contour before applying changes.
+
+### Screenshots and experiments (next editor and matching host)
+
+Use **Attach**, paste a screenshot, or choose **Share view** for a snapshot of Plan or Driver. Check the thumbnails and click one to remove it. Send up to two pictures together to compare results. The Wizard sees only the images you send. It cannot watch your screen or see ACR. Choose **New chat** to clear the conversation and pictures.
+
+Ask “Which part of Autofill decides how far plants are from the road?” The Wizard can look up the public documentation and source, explain what it found and suggest a test. Ask for a code example if you work on your own copy of Contour. Always compare the referenced source revision with your checkout.
+
+To try an existing setting, ask “Try 3 metres of extra gravel on each side”. Check the old and proposed widths before choosing **Try width**. This changes the visual verge only. Use the editor’s Undo button to revert or **Save As** to keep a separate draft. Driver view is an approximation. Compare finished materials in ACR after a reviewed build and installation.
 
 ### Limits and privacy
 
 Tools can use up to 500 road samples, the current route position and the last 500 painted objects. They can mark the map, navigate, plot results and preview up to 128 changes to the selected scenery asset. Review the spacing and terrain. A preview cannot check every possible overlap. The Wizard can change supported controls. New engine features, arbitrary rewrites of the editor, paved driving surfaces, cooking and installation require other work. A conversation cannot perform those changes.
 
-When connected to the updated sponsor, the Wizard sends free-form requests to the host and OpenAI, including requests to rearrange controls. It uses a local identifier. It includes recent conversation, the first request, editor mode, control settings, available tool controls and brief action results so you can refer back to earlier changes. Clear this conversation with “new chat”. Direct commands like undo and keep work locally. Without a sponsor, you can still use saved tools, built-in examples and simple layout requests. Building a revision or requesting repair also sends the previous tool. Road samples and paintings stay on your device. Keep private information out of requests. Say “check attempts” or “request more attempts” to check your allowance or contact the team.
+When connected to the updated sponsor, the Wizard sends free-form requests to the host and OpenAI, including requests to rearrange controls. It uses a local identifier. It includes recent conversation, the first request, editor mode, control settings, available tool controls and brief action results so you can refer back to earlier changes. Clear this conversation with “new chat”. Direct commands like undo and keep work locally. Without a sponsor, you can still use saved tools, built-in examples and simple layout requests. Building a revision or requesting repair also sends the previous tool. Road samples and painting files stay on your device. Images you send may show your work or other private information. They go to the host and OpenAI with that message. Later messages can include the discussion of a picture. Reattach the image to have the Wizard inspect it again.
+
+The updated service has no personal daily cap on chat or tool generation. Shared funding, short-term rate limits and service availability can still affect online requests.
 
 ## Stage dressing
 

@@ -88,7 +88,6 @@ export function editorJobs(config,db,providers,reserve,guard){
     db.prepare('INSERT INTO editor_versions(id,member,created,version,digest) VALUES(?,?,?,?,?)')
      .run(id,member,now,JSON.stringify(version),digest);
     active.delete(id);
-    guard.progress(member,title);
    }catch{job.failed=true}
    return;
   }

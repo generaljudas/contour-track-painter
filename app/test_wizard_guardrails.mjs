@@ -77,15 +77,15 @@ try{
  // and blocked requests make no calls, and the full generation never ran.
  assert.deepEqual(db.prepare('SELECT action,count(*) AS n FROM usage GROUP BY action').all().map(r=>[r.action,r.n]),[['screen',2]]);
  assert.deepEqual((await api(idea('hi'),1)).body,{guide:'clarify'});
- assert.equal((await api({action:'quota'},1)).body.used,0);
+ assert.equal((await api({action:'quota'},1)).body.unlimited,true);
  assert.equal((await api(idea('unavailable'),1)).status,503);
  assert.equal((await api(idea('Make jumps longer'),1)).status,200);
  assert.equal(db.prepare('SELECT count(*) AS n FROM guard_strikes WHERE member=?').get(hash(tokens[1])).n,0);
  assert.equal(layouts,1);
- assert.equal((await api({action:'quota'},1)).body.used,1);
+ assert.equal((await api({action:'quota'},1)).body.unlimited,true);
 
  const {body:status}=await api({action:'status'},1);
- assert.deepEqual(status,{ai:true,submit:true,coding:true,personalTools:1,chat:true,workspace:2});
+ assert.deepEqual(status,{ai:true,submit:true,coding:true,personalTools:1,chat:true,workspace:2,images:1});
  assert.equal(JSON.stringify(status).includes('fixture-key'),false);
  assert.equal((await api(create('unavailable'),2,{authorization:'Bearer invalid'})).status,401);
  assert.equal((await api(create('unavailable'),2)).status,503);

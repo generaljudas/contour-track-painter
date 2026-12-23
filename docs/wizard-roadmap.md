@@ -2,6 +2,13 @@
 
 A creator should be able to describe a missing tool, try it on their own stage, refine it, keep it locally, and continue using it after an update. Personal tools need no maintainer approval. Sharing, inclusion in Contour and release are separate decisions.
 
+## Next editor and sponsor update
+
+- [x] Remove personal daily chat and generation quotas while retaining shared spending controls and burst protection.
+- [x] Inspect the public source, share selected pictures and preserve discussion across view changes.
+- [x] Review a compact tool proposal or try an existing visual width setting after explicit confirmation.
+- [ ] Test live image and source questions with both configured models and a matched desktop and sponsor.
+
 ## Workspace changes in 0.3.11
 
 - [x] Send free-form requests to a context-aware planner before trying local shortcuts. Carry forward prior actions and let a stronger model reconsider difficult requests or retry a failed tool.

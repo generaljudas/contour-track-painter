@@ -4,13 +4,14 @@ import {createHmac,randomBytes} from 'node:crypto';
 import {isIP} from 'node:net';
 import {classify,localDecision,decisions} from './scope.mjs';
 import {guidance} from '../app/ui/wizard_brief.js';
-import {allowanceTables,allowance,recordProgress} from './allowance.mjs';
 
 const day=86400000;
 const minute=60000;
 
 export function guardTables(db){
  db.exec(
+  "CREATE TABLE IF NOT EXISTS usage(member TEXT, action TEXT, at INTEGER, fingerprint TEXT);"+
+  "CREATE INDEX IF NOT EXISTS usage_member ON usage(member,at);"+
   "CREATE TABLE IF NOT EXISTS guard_attempts(member TEXT NOT NULL, network TEXT NOT NULL, at INTEGER NOT NULL);"+
   "CREATE INDEX IF NOT EXISTS guard_member ON guard_attempts(member,at);"+
   "CREATE INDEX IF NOT EXISTS guard_network ON guard_attempts(network,at);"+
@@ -20,7 +21,6 @@ export function guardTables(db){
   "CREATE TABLE IF NOT EXISTS guard_trusted(member TEXT PRIMARY KEY);"+
   "CREATE TABLE IF NOT EXISTS guard_settings(name TEXT PRIMARY KEY, value TEXT NOT NULL);"
  );
- allowanceTables(db);
 }
 export function suspend(db,member,until,reason,at=Date.now()){
  db.prepare("INSERT INTO guard_suspensions VALUES (?,?,?,?) ON CONFLICT(member) DO UPDATE SET at=excluded.at,until=excluded.until,reason=excluded.reason WHERE guard_suspensions.reason!='owner' OR excluded.reason='owner'")
@@ -73,18 +73,13 @@ export function guardrails(config,db,providers,reserve,now=Date.now){
   if(suspension)return suspension;
   if(active.has(member)||active.size>=3)return problem(429,'The Wizard is busy. Try again shortly.');
   const time=now(),prefix=planning?'chat:':'',bucket=prefix+member,key=prefix+network(address);
-  db.prepare('DELETE FROM guard_attempts WHERE at<?').run(time-day);
+  db.prepare('DELETE FROM guard_attempts WHERE at<?').run(time-minute);
   db.prepare('DELETE FROM guard_strikes WHERE at<?').run(time-day);
   const countMember=since=>db.prepare('SELECT count(*) AS n FROM guard_attempts WHERE member=? AND at>=?').get(bucket,since).n;
   const countNetwork=since=>db.prepare('SELECT count(*) AS n FROM guard_attempts WHERE network=? AND at>=?').get(key,since).n;
   if(countMember(time-minute)>=(planning?12:4))
    return problem(429,'Your Wizard minute limit has been reached. Try again shortly.');
-  const quota=allowance(db,member,time);
-  if(!planning&&!quota.remaining)
-   return problem(429,'Your daily Wizard limit has been reached. Request extra attempts from the allowance panel.');
-  if(countMember(time-day)>=(planning?120:quota.limit+20))
-   return problem(429,'Daily idea check limit reached. Try later or use local Quick tweaks.');
-  if(countNetwork(time-minute)>=(planning?60:30)||countNetwork(time-day)>=(planning?500:100))
+  if(countNetwork(time-minute)>=(planning?60:30))
    return problem(429,'The Wizard request limit for this network has been reached. Try again later.');
   db.prepare('INSERT INTO guard_attempts VALUES (?,?,?)').run(bucket,key,time);
   active.add(member);
@@ -107,7 +102,7 @@ export function guardrails(config,db,providers,reserve,now=Date.now){
   if(!decision&&context.workspace){
    try{
     const plan=await planWorkspace(text,context.context,config.OPENAI_API_KEY,{
-     meter:cents=>reserve.model(member,cents),fetcher:providers.workspaceFetch
+     meter:cents=>reserve.model(member,cents),fetcher:providers.workspaceFetch,images:context.images,reference:providers.reference
     });
     const suspension=blocked(member);
     if(suspension)return suspension;
@@ -120,7 +115,7 @@ export function guardrails(config,db,providers,reserve,now=Date.now){
    }
   }
   if(!decision){
-   if(!reserve(member,context.chat?'plan':'screen',null))return problem(429,'The shared Wizard allowance has been reached.');
+   if(!reserve(member,context.chat?'plan':'screen',null))return problem(429,'The sponsor’s shared budget has been reached.');
    try{
     decision=await decide(text,context,config.OPENAI_API_KEY);
     if(context.chat&&decision?.decision){
@@ -144,6 +139,5 @@ export function guardrails(config,db,providers,reserve,now=Date.now){
   if(Object.hasOwn(guidance,decision))return {guide:decision};
   return strike(member,decision);
  }
- return {blocked,begin,end:member=>active.delete(member),screen,
-  progress:(member,title)=>recordProgress(db,member,title,now())};
+ return {blocked,begin,end:member=>active.delete(member),screen};
 }

@@ -14,12 +14,16 @@ export function roadEditRequest(text){
 export function conversation(log,editor){
  let previous='';
  const turns=[];
- function append(who,text){
+ function append(who,text,images=[]){
   const row=document.createElement('div');
   row.className=who;
   const label=document.createElement('strong');
   label.textContent=who==='mine'?'You':'Wizard';
   row.append(label);
+  for(const src of images){
+   const thumb=document.createElement('img');
+   thumb.src=src;thumb.alt='Attached screenshot';row.append(thumb);
+  }
   const parts=who==='answer'?text.split(/\*\*([^\n*]{1,100})\*\*/g):[text];
   parts.forEach((part,index)=>{
    if(index%2===0)return row.append(document.createTextNode(part));
@@ -30,7 +34,27 @@ export function conversation(log,editor){
   turns.push(label.textContent+' — '+text);
   log.scrollTop=Math.min(log.scrollHeight-log.clientHeight,row.offsetTop-log.offsetTop);
  }
- function say(text){append('answer',text)}
+ let offer,buttons;
+ function say(text,submit){
+  append('answer',text);
+  if(!offer||!submit)return;
+  const {label,brief}=offer;
+  offer=null;
+  const row=log.lastChild;
+  if(brief){
+   const details=document.createElement('details'),title=document.createElement('summary');
+   title.textContent='Tool details';
+   details.append(title,document.createTextNode(brief));
+   row.append(details);
+  }
+  buttons=document.createElement('div');buttons.className='helperChoices';
+  for(const [name,value] of [[label,'yes'],['Cancel','no']]){
+   const button=document.createElement('button');
+   button.type='button';button.textContent=name;button.onclick=()=>submit(value);
+   buttons.append(button);
+  }
+  row.append(buttons);
+ }
  function clear(){log.replaceChildren();previous='';turns.length=0}
  function road(){
   const stage=editor.read().survey?.stage,key=stage?.key;
@@ -56,7 +80,8 @@ export function conversation(log,editor){
   }
   return [pinned,...recent.reverse()].join('\n');
  }
- return {clear,say,road,context,ask:text=>append('mine',text),remember:text=>{previous=text},
+ return {clear,say,road,context,offer:(label,brief)=>{offer={label,brief}},
+  ask(text,images){offer=null;buttons?.remove();append('mine',text,images)},remember:text=>{previous=text},
   get active(){return log.childElementCount>0}};
 }
 

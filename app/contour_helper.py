@@ -63,6 +63,15 @@ def request(body):
               'createTool': {'text', 'parent', 'previous'},
               'create': {'text', 'parent'}, 'result': {'id'}, 'review': {'id', 'digest', 'benefit', 'tested'},
               'quota': set(), 'requestAllowance': {'nickname', 'note'}}
+    if action == 'plan' and 'images' in body:
+        fields['plan'].add('images')
+        images = body['images']
+        if (not isinstance(images, list) or not 1 <= len(images) <= 2
+                or not str(body.get('context', '')).startswith('Contour workspace v2\n')
+                or any(not isinstance(image, str) or len(image) > 1050000
+                       or not re.fullmatch(r'data:image/jpeg;base64,/9j/[a-zA-Z0-9+/]+={0,2}', image)
+                       for image in images)):
+            raise ValueError('Choose up to two smaller images for Wizard chat.')
     if action not in fields or set(body) != fields[action] | {'action'}:
         raise ValueError('Unsupported helper action.')
     origin = os.environ.get('CONTOUR_HELPER_URL')
@@ -88,7 +97,10 @@ def request(body):
     conn = transport(url.hostname, url.port, timeout=5 if action == 'status' else 175 if workspace else 32)
     try:
         data = json.dumps(body, ensure_ascii=False).encode()
-        if len(data) > (300000 if workspace else 160000 if action in ('plan', 'design') else 65536 if action == 'createTool' else 4096):
+        limit = {'plan': 160000, 'design': 160000, 'createTool': 65536}.get(action, 4096)
+        if workspace:
+            limit = 2500000 if body.get('images') else 300000
+        if len(data) > limit:
             raise ValueError('Helper request too long.')
         conn.request('POST', '/api/helper', data, {
             'Authorization': 'Bearer ' + invite, 'Content-Type': 'application/json'})

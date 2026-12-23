@@ -54,6 +54,26 @@ function paintingContext(){
   })};
 }
 const assistant=helper({
+ capture(){
+  if(!doc||loading||!view.survey)throw Error('Open a painting and wait for the view to load.');
+  if(!live)return view.canvas;
+  if(!driver.ready||!driver.frame||driver.survey!==view.survey)throw Error('Wait for Driver view to load.');
+  // WebGL can clear the drawing buffer after presentation. Read in the same task.
+  driver.renderer.render(driver.frame);
+  return driver.canvas;
+ },
+ experiment(){
+  if(!doc||loading||gesture||stage?.official||workUI?.saving||workUI?.startingBuild||document.querySelector('dialog[open]'))return null;
+  const original=doc,version=serial,width=doc.road_texture_width_m??null;
+  return {width,apply(value){
+   if(doc!==original||version!==serial||loading||gesture||stage?.official||workUI?.saving||workUI?.startingBuild||document.querySelector('dialog[open]'))
+    throw Error('The painting changed. Ask again to test this width.');
+   const before=snapshot();
+   doc.road_texture_width_m=value;
+   syncRoadWidth();record(before);
+   return 'Updated the visual verge. Use Undo in the editor to revert or Save As to keep a separate draft.';
+  }};
+ },
  paintingContext,
  commitPainting(plan){
   const next=applyEdit(plan,paintingContext());

@@ -87,7 +87,7 @@ try{
  const second=await post({...poll,id:next.id});
  assert.equal(calls,2);
  assert.deepEqual(second.version.edits,[rename,move]);
- assert.equal((await post({action:'quota'})).remaining,18);
+ assert.equal((await post({action:'quota'})).unlimited,true);
  const propose={action:'propose',id:next.id,digest:second.digest,message:'Please slow the arrows down.\nI keep going too far.',tested:true};
  for(const message of ['',null,{},'   ','a'.repeat(1001),'try\x1b[0m','hi\u202e'])await post({...propose,message},token,409);
  await post({...propose,benefit:'workflow'},token,409);

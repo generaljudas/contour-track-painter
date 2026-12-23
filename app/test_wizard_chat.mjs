@@ -73,13 +73,13 @@ try{
  assert.deepEqual((await post({...chat,text:'Improve the default workflow'})).body,{reply:'What should happen after editing the road?',proposal:''});
  assert.deepEqual((await post({action:'create',text:'Add bumps and dips',parent:null})).body,{guide:'roughness'});
  assert.ok(!(await post({...chat,text:'unrelated'})).body.reply);
- assert.equal((await post({action:'quota'})).body.remaining,20);
+ assert.equal((await post({action:'quota'})).body.unlimited,true);
  assert.deepEqual((await post({action:'create',text:answer.proposal,parent:null})).body,{guide:'core'});
  assert.equal(builds,0);
  for(let i=0;i<20;i++)db.prepare("INSERT INTO usage VALUES (?, 'code', ?, NULL)").run(member,Date.now());
- assert.equal((await post({action:'quota'})).body.remaining,0);
+ assert.equal((await post({action:'quota'})).body.unlimited,true);
  assert.equal((await post(chat)).body.reply,answer.reply);
- assert.equal((await post({action:'create',text:'yes',parent:null})).status,429);
+ assert.equal((await post({action:'create',text:'yes',parent:null})).status,200);
  assert.equal(db.prepare("SELECT count(*) n FROM usage WHERE action='plan'").get().n,5);
 }finally{await new Promise(resolve=>server.close(resolve));db.close()}
 console.log('Chat context, moderation, independent limits and build admission passed.');
