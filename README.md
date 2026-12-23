@@ -1,13 +1,10 @@
 # Contour Track Painter
 
-**[Download El Habal, Pánuco and Free Draw Hairpin Test for Windows](https://generaljudas.github.io/contour-track-painter/)**
+**[Download El Habal, Pánuco, Free Draw Hairpin Test and Kuri Bush for Windows](https://generaljudas.github.io/contour-track-painter/)**
 
-Choose one download per stage. Keep existing copies with the tool that installed them.
+Each stage comes in one prebuilt ZIP for Assetto Corsa Rally Steam build **26756580**. Close the game, then import each unopened ZIP separately in ACR Launcher using **Install mods**. Choose **Launch** to merge the menus. For a single stage on a clean game, follow the [manual installation instructions](https://generaljudas.github.io/contour-track-painter/#install). Manage any existing copy with its original tool before installing the same route again.
 
-- **Contour Setup** installs directly. Close the game and any launcher, review the changes and choose **Install stage**. Reopen Setup to update, repair or uninstall. Quick Drive is optional for recognized local stages.
-- **ACRLauncher Edition** is for drivers who use VictorLab75’s ACR Launcher. Close the game, run the download, choose **Create launcher ZIP**, then **Show ZIP**. Select the packed ZIP in **Install mods…**, choose **Install**, then **Launch**. Keep the ZIP private. Manage this copy in ACR Launcher.
-
-Find your stage in **offline Free Practice → Change Rally Stage → Contour Stages → Forward**. Both installer types include Stage Doctor and require Steam build **26756580**. These are unsigned community betas. [Installation and troubleshooting](https://generaljudas.github.io/contour-track-painter/#install) · [Pánuco checksums and source](https://github.com/generaljudas/contour-track-painter/releases/tag/panuco-forward-v1.0.20.9) · [El Habal and Hairpin checksums and source](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.22)
+Find your stage in **offline Free Practice → Change Rally Stage → Contour Stages → Forward**. [Release notes and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r1) · [Troubleshooting](https://generaljudas.github.io/contour-track-painter/#help)
 
 ## Make and edit stages
 
