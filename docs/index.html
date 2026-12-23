@@ -12,7 +12,7 @@
   <meta property="og:url" content="https://generaljudas.github.io/contour-track-painter/">
   <meta property="og:image" content="https://generaljudas.github.io/contour-track-painter/images/panuco-forward.png">
   <meta name="theme-color" content="#123c31">
-  <link rel="stylesheet" href="stages.css?v=r2">
+  <link rel="stylesheet" href="stages.css?v=r3">
 </head>
 <body>
   <header>
@@ -29,6 +29,16 @@
         <p>Download one ZIP per stage for offline Free Practice. Each stage is ready to install without the Contour editor.</p>
         <div class="platform">Windows x64 <i></i> Steam build 26756580 <i></i> Forward only</div>
       </div>
+      <aside id="christmas-rally" aria-labelledby="event-title" hidden>
+        <div>
+          <h2 id="event-title">Race the Christmas Rally</h2>
+          <p>We’re racing custom Contour stages over Christmas week. Try a stage below in offline Free Practice. We’ll announce the final route and signup details on Discord.</p>
+        </div>
+        <div class="rally-links">
+          <a href="https://youtu.be/0fm9-SfQq3A">Watch the trailer</a>
+          <a href="https://discord.gg/TV3AMf7Zj">Join Contour on Discord</a>
+        </div>
+      </aside>
       <div class="cards">
         <article id="el-habal">
           <figure><img class="photo" src="images/el-habal.png" alt="" width="1920" height="1080">
@@ -140,6 +150,10 @@
     </div>
   </footer>
   <script>
+    // Retire the seasonal invitation before the Discord link expires.
+    if (Date.now() < Date.parse('2027-01-01T08:00:00Z')) {
+      document.getElementById('christmas-rally').hidden = false;
+    }
     function revealHelp() {
       const item = document.getElementById(location.hash.slice(1));
       if (item && item.tagName === 'DETAILS') item.open = true;
