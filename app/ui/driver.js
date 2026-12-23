@@ -36,6 +36,11 @@ export class Driver {
  resetScene() {
   this.dressing?.dispose();
   this.dressing=null;
+  this.apron=null;
+  this.apronSource=null;
+  this.imperial=false;
+  this.preparingApron=false;
+  this.apronRequest=(this.apronRequest||0)+1;
   this.generation=(this.generation||0)+1;
   this.queue=[];
   for(const geo of [this.road,this.ground,this.surround,...this.paint])geo?.dispose();
@@ -105,6 +110,37 @@ export class Driver {
      [{count:f.length,texture:this.verge}]);
    }).catch(()=>{if(this.generation===generation&&change===this.horizonRequest){this.surround?.dispose();this.surround=null;this.warnings.add('Dune surround unavailable')}})
    .finally(()=>{if(this.generation===generation&&change===this.horizonRequest){this.loadingHorizon=false;this.redraw()}});
+ }
+ apronFor(doc) {
+  if(this.apronSource===doc.added && this.apronLength===doc.added.length &&
+     this.apronImperial===this.imperial)return;
+  this.apronSource=doc.added;
+  this.apronLength=doc.added.length;
+  this.apronImperial=this.imperial;
+  const enabled=this.greece&&this.imperial&&doc.added.some(p=>p.id.startsWith('greece-soft-fill-v2-i-'));
+  if(enabled===this.apronEnabled&&this.apron)return;
+  this.apronEnabled=enabled;
+  const change=++this.apronRequest;
+  this.apron=null;
+  this.warnings.delete('Dune foliage unavailable');
+  this.preparingApron=false;
+  if(!enabled)return;
+  this.preparingApron=true;
+  const {key,revision}=this.survey.stage;
+  fetch(endpoint('habitat',{key,revision})).then(r=>{
+   if(!r.ok)throw Error('Dune foliage unavailable');
+   return r.json();
+  }).then(rows=>{
+   if(change!==this.apronRequest)return;
+   this.apron=new Map();
+   for(const {placement:p,position,axes} of rows){
+    this.poses.set(p,[position[2],...axes.flat()]);
+    const id=Math.floor(p.x/64)+','+Math.floor(p.y/64);
+    if(!this.apron.has(id))this.apron.set(id,[]);
+    this.apron.get(id).push(p);
+   }
+  }).catch(()=>{if(change===this.apronRequest)this.warnings.add('Dune foliage unavailable')})
+    .finally(()=>{if(change===this.apronRequest){this.preparingApron=false;this.redraw()}});
  }
  // Limit traffic through the desktop bridge, independently of library thumbnails.
  enqueue(task,label,entry) {
@@ -253,6 +289,7 @@ export class Driver {
   if(this.greece&&(this.variation!==(state.doc.far_away.variation||0)||
       this.imperial!==(state.doc.far_away.preset==='imperial_360')))this.horizon(state.doc);
   if(!this.ready)return;
+  this.apronFor(state.doc);
   this.tick=(this.tick||0)+1;
   this.distance.sample(performance.now(),this.busy||this.fitting||this.loadingHorizon);
   const factor=this.distance.factor;
@@ -371,6 +408,18 @@ export class Driver {
     if(!selection.has(p))add(p,candidates.types[i].asset,0,candidates.types[i]);
    }
   }
+  if(state.edits&&this.apron){
+   const range=Math.max(...['Trees','Grass','Bushes','Rocks'].map(group=>distanceFor(group,factor)));
+   const types=new Map();
+   for(let a=Math.floor((x-range)/64);a<=Math.floor((x+range)/64);a++)
+    for(let b=Math.floor((y-range)/64);b<=Math.floor((y+range)/64);b++)
+     for(const p of this.apron.get(a+','+b)||[]){
+      const asset=state.assets.get(p.asset);
+      if(!asset)continue;
+      if(!types.has(asset))types.set(asset,{reference:true,range2:distanceFor(asset.group,factor)**2,entry:this.model(asset)});
+      add(p,asset,0,types.get(asset));
+     }
+  }
   for(const marker of state.dressing?.course||[]){
    const p=marker.placement,asset=state.assets.get(p.asset);
    if(!asset)continue;
@@ -402,6 +451,7 @@ export class Driver {
   if(this.fitting)messages.push('Fitting ground');
   if(events)messages.push('Standard landscape');
   if(blocked+omitted)messages.push((blocked+omitted)+' off ground or blocked');
+  if(this.preparingApron)messages.push('Preparing dune foliage');
   if(this.warnings.size)messages.push(this.warnings.size+' preview warnings');
   this.status(messages.join('  ·  '),[...this.warnings].join('\n'));
  }

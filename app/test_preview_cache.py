@@ -26,6 +26,23 @@ class PreviewCacheTests(unittest.TestCase):
         for function in (assets.thumbnail, assets.preview_file, assets.read_preview):
             function.cache_clear()
 
+    def test_apron_preview_restart_and_corrupt_entry(self):
+        import driver_preview as driver
+        track = object()
+        file = Path(self.enterContext(tempfile.TemporaryDirectory())) / 'preview.bin'
+        self.addCleanup(driver.habitat_preview.cache_clear)
+        rows = [dict(placement=dict(id='edge'), position=[1, 2, 3])]
+        with patch.object(driver, '_habitat_file', return_value=file), patch.object(
+                driver, '_fit_habitat', return_value=rows) as fit:
+            self.assertEqual(driver.habitat_preview(track), rows)
+            driver.habitat_preview.cache_clear()
+            self.assertEqual(driver.habitat_preview(track), rows)
+            fit.assert_called_once()
+            file.write_bytes(b'broken')
+            driver.habitat_preview.cache_clear()
+            self.assertEqual(driver.habitat_preview(track), rows)
+            self.assertEqual(fit.call_count, 2)
+
     def test_concurrent_render_and_restart(self):
         with ThreadPoolExecutor(2) as pool:
             self.assertEqual(list(pool.map(assets.thumbnail, ['tree','tree'])), [self.png]*2)

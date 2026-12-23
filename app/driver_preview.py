@@ -1,6 +1,9 @@
 """Read-only scene inputs for Driver view. No world, build or project writes."""
 from functools import lru_cache
 import io
+import hashlib
+import tempfile
+from pathlib import Path
 import json
 import struct
 
@@ -142,6 +145,55 @@ def surround(t, variation=0, imperial=False):
                   f.astype('<u4'), normal.astype('<f4'))
 
 
+def _habitat_file(t):
+    from assets import preview_directory
+    from greece_soft_fill import PROFILE_SHA256
+    from imperial_dunes import SHA
+    key = hashlib.sha256(json.dumps([t.hash, t.metadata['source'].get('simulation_derivation'),
+                                     PROFILE_SHA256, SHA], sort_keys=True).encode())
+    for name in ('habitat', 'greece_soft_fill', 'dune_fade', 'imperial_dunes', 'ground_contact',
+                 'ground_sampling', 'grass_alignment', 'horizon', 'driver_preview', 'project'):
+        key.update(Path(__file__).with_name(name+'.py').read_bytes())
+    return preview_directory()/('apron-'+key.hexdigest()+'.bin')
+
+
+@lru_cache(1)
+def habitat_preview(t):
+    """Cache display transforms only. The native cook always rechecks the actual surface."""
+    file = _habitat_file(t)
+    try:
+        raw = file.read_bytes()
+        if hashlib.sha256(raw[32:]).digest() == raw[:32]:
+            return json.loads(raw[32:])
+    except (OSError, ValueError):
+        pass
+    rows = _fit_habitat(t)
+    try:
+        payload = json.dumps(rows, separators=(',', ':'), allow_nan=False).encode()
+        file.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=file.parent) as folder:
+            tmp = Path(folder)/'poses'
+            tmp.write_bytes(hashlib.sha256(payload).digest()+payload)
+            tmp.replace(file)
+    except OSError:
+        pass
+    return rows
+
+
+def _fit_habitat(t):
+    """Fit the read-only apron to the same full resolution triangles as the cook."""
+    from dune_fade import fit_scene, habitat_rows
+    from imperial_dunes import ensure_survey, survey_rim, terrain
+    ensure_survey()
+    vertices, faces, _, _ = terrain(t)
+    rows, scene, _ = fit_scene(t, (vertices, faces, *survey_rim(t.road)),
+                               habitat_rows(t, lambda _: None), lambda _: None)
+    if not rows:
+        return []
+    return [dict(placement=row, position=p['position'], axes=p['axes'])
+            for row, p in zip(rows, scene['instances'], strict=True)]
+
+
 def poses(doc):
     """Refine a small visible batch with the same transforms as a full LiDAR cook."""
     if not isinstance(doc, dict) or not 0 < len(doc.get('added', [])) <= 512:
@@ -174,10 +226,12 @@ def request(method, path, query, body, get_track):
     if method != 'GET':
         raise ValueError('Unknown preview request.')
     greece = query.get('greece') == ['1']
-    if path in ('surface', 'surround'):
+    if path in ('surface', 'surround', 'habitat'):
         t = get_track(query['key'][0])
         if not t.info.get('new_stage') or t.revision != query['revision'][0]:
             raise ValueError('Reopen the LiDAR route to refresh the survey.')
+        if path == 'habitat':
+            return habitat_preview(t)
         return 'application/octet-stream', (surface(t) if path == 'surface' else surround(
             t, int(query.get('variation', ['0'])[0]), query.get('imperial') == ['1']))
     asset = query['asset'][0]

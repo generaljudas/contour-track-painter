@@ -35,9 +35,14 @@ const rpc=async(method,params)=>{
 };
 const ui=new GreeceFillUI({rpc,current:()=>state,finishStroke(){},apply:value=>applied.push(value),note:value=>{note=value;}});
 state.doc.far_away={preset:'imperial_360'};
+state.doc.added=[{id:'manual',x:4,y:7},{id:'greece-soft-fill-v2-s-a',x:1,y:2}];
+ready.summary.screen={windows:[{review:true,from_m:3000,side:1}]};
 await ui.start();
 assert.match(note,/fade into the dunes when you build/);
 assert.deepEqual(applied,[placements]);
+assert.equal(calls[0].params.imperial,true);
+assert.deepEqual(calls[0].params.manual,[[4,7]]);
+assert.match(note,/3.00–3.30 km right/);
 assert.deepEqual(calls.map(({method})=>method),['greece_fill.start','greece_fill.page','greece_fill.page','greece_fill.close']);
 assert.match(note,/Save to keep the fill/);
 assert.match(note,/Skipped 7 on steep ground/);
