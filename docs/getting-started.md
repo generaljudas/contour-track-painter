@@ -113,7 +113,7 @@ New routes start with **360° background → Desert Dunes Fill**. Save the draft
 
 Choose **Imperial Dunes (LiDAR)** under **360° background** to use measured dunes. Contour downloads and verifies a 390 MB USGS survey in the background on first use. You can keep painting. Driver view previews the shape at lower detail. Save manually and build to see the sand and corrected lighting in game. [Survey and blending details](continuous-ground.md#imperial-dunes)
 
-For a gradual transition into the sand, use **Autofill → Greece Style Fill** and **Imperial Dunes** in either order. The fill skips slopes of 45° or steeper. The full build tapers vegetation over the first 54 m of dunes wherever Greece foliage reaches the edge. Existing Greece fills work on rebuild. You can still edit the original plants, and hand-painted objects stay where you placed them.
+For the continuous transition, select **Imperial Dunes** before **Autofill → Greece Style Fill → Apply fill**. Driver view prepares read-only foliage on the sand, extending up to 54 m past the survey. The first preview can take a few minutes. Other backgrounds fade toward the edge inside the survey. Changing backgrounds keeps your existing plants. Apply the fill again to match the new boundary. Old drafts retain their original layout until you choose to replace it.
 
 For **Desert Dunes Fill**, use **Skyline** on an imported survey to compare the original view and seven alternatives from the same spot in **Driver view**. Save the one you want to see in the game.
 
@@ -238,7 +238,7 @@ Under **Loading photo**, click **Choose photo…** and select a PNG, JPEG or Web
 
 Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour skips ground that slopes 45° or more from horizontal. It checks the ground beneath each plant, so a flat shelf beside a cliff can still grow grass. It keeps your background and road width. Longer tracks and wider surveys can take more time to generate and build.
 
-To apply the cliff filter to an older fill, run **Apply fill** again. Opening a draft leaves the saved plants in place. You can still paint by hand anywhere on the editable ground.
+New fills mix plants across bends and use irregular patches on both banks and around the route ends. If Contour suggests an area to review, check it from above and from the car. A concentration on a narrow hillside can be natural. To compare an existing draft, use **Save As** first. Applying a fill replaces generated rows, including any edits to those rows, and preserves separate hand-placed objects.
 
 Review the result in **Plan** or **Driver** view. **Undo** restores the previous foliage. Save the draft and use **Build & Install** when you're ready to drive. If you run the button again, Contour asks before replacing the earlier generated placements and keeps your hand-painted additions. To try it on an already dense route, start from a fresh copy of the starter or open a matching empty shared track.
 

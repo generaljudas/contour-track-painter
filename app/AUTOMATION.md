@@ -91,7 +91,7 @@ An editable full LiDAR draft can carry `pace_note_edits`. Each edit supplies `st
 
 ## Generate Greece Style Fill
 
-Use one persistent Python or JSON-RPC `--stdio` session. Call `greece_fill.start` with `stage` and the surveyed `revision` from the painting document. Poll `greece_fill.status` with the returned `id` until the job is `ready` or `error`. Fetch `greece_fill.page` with that `id` and `offset: 0`, then continue using each `next_offset` until it is null. Each page contains `placements`. Call `greece_fill.close` with the ID when finished or to discard the run. The API generates placements only. To match the editor, keep the draft's existing background and width when applying the placements.
+Use one persistent Python or JSON-RPC `--stdio` session. Call `greece_fill.start` with `stage` and the surveyed `revision` from the painting document. Pass `imperial: true` when applying to Imperial Dunes. Supply `manual` as an optional array of hand-painted [x, y] pairs in survey metres for spacing. The default applies an inward fade. The result includes `summary.screen` with directional review windows and endpoint counts excluding the projected caps. Poll `greece_fill.status` with the returned `id` until the job is `ready` or `error`. Fetch `greece_fill.page` with that `id` and `offset: 0`, then continue using each `next_offset` until it is null. Each page contains `placements`. Call `greece_fill.close` with the ID when finished or to discard the run. The API generates placements only. To match the editor, keep the draft's existing background and width when applying the placements.
 
 ## Share and combine
 
