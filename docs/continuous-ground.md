@@ -4,6 +4,8 @@
 
 ## Gravel precision on long roads
 
+The [Greek gravel survey](greek-gravel-survey.md) measures how the stock stages map the lane and shoulders and describes a separate test for repeated tyre marks on the verge.
+
 The original coordinate grows by one repeat every 3.6 m. Simulating half-precision storage on a long road can make adjacent rows identical, especially beyond 3.69 km. [The overlay writer](../app/gravel_uv.py) subtracts a whole number of repeats from all three corners of each triangle. It splits render vertices at the joins so interpolation stays continuous. The original survey, world cache, collision and timing remain unchanged. Camber edits share the shading adjustment across these joins.
 
 Version 0.3.25 also processed the gravel extension and roadside blend. Gravel writer 2 limits the change to the driving lane in section 0. It verifies the input section hash before editing, even where the shoulder shares its material. The authored width and fade stay in place.
