@@ -54,6 +54,26 @@ It rejects placeholders, missing placements and changes to the generated ID set.
 Reconcile those cases from the original authoring data first. Pending plans from earlier
 writers must be rebuilt. Restore still uses the original approved plan.
 
+### Optional local drive protection
+
+For a reviewed drive, keep an independent copy of the verified version and its complete
+authoring snapshot. An opt-in workspace file `stage-protection.json` has format
+`contour-stage-protection/1` and a `stages` object keyed by installed route ID. Each entry
+extends the pin above with `recipe`, `edit_count`, `editor_stage`, `draft_id` and `baseline`
+(the original working draft revision). Use only a verified editable source with the same
+resolved road and complete placement snapshot. Keep official definitions immutable.
+The starred entry opens that named draft. Save preserves its previous revision. Save As
+creates a separate experiment that cannot replace the protected drive.
+
+A dedicated local package can carry a byte-identical copy of the file. It refuses a
+missing or different workspace configuration and skips the standard updater. Keep these
+private files out of distributions. A normal package has no embedded drive pins.
+The [automation guide](../app/AUTOMATION.md#locally-protected-drives) describes the
+additional replacement check. The original test evidence stays frozen across intentional
+installs. Inspect each new build before creating new drive evidence. Ordinary restore
+and deletion of the working draft are blocked in protected mode. Keep the original
+managed rollback and an independent recovery worker. Test with ACR closed.
+
 The editor checks sampled grass roots across the visible terrain, including the sand
 outside the survey. For the supported grass families, a patch with more than 25 mm of
 exposure or a deeply buried pivot is fitted to a local plane. A patch still above the

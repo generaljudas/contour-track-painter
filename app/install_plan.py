@@ -85,11 +85,11 @@ def prepare(folder):
     file=source/"install-plan.json";write_atomic(file,packed(plan))
     return plan
 
-def apply(file,approval):
+def apply(file,approval,*,replace_content=None):
     file=Path(file).resolve(strict=True);plan=read(file)
     if plan.get('kind')=='contour-lidar-stage/1':
         from new_stage_install import apply as apply_imported
-        return apply_imported(file,approval)
+        return apply_imported(file,approval,replace_content=replace_content)
     content={k:v for k,v in plan.items() if k!="plan_id"}
     if approval!=plan["plan_id"] or fingerprint(content)[:16]!=approval:raise ValueError("Approve the exact plan ID.")
     g=game();mods=validate_root(g.paks/"~mods")

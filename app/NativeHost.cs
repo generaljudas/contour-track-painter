@@ -66,6 +66,8 @@ class ContourWindow : Form {
     int sequence;
     bool allowClose, savingBeforeClose;
     readonly string root = AppDomain.CurrentDomain.BaseDirectory;
+    bool ProtectedBuild { get { return File.Exists(Path.Combine(root, "stage-protection.json")); } }
+    string EditorTitle { get { return ProtectedBuild ? "Contour Track Painter · Protected" : "Contour Track Painter"; } }
     readonly DesktopUpdate updater = new DesktopUpdate(AppDomain.CurrentDomain.BaseDirectory);
     DesktopUpdate.Release release;
     string updateTicket;
@@ -135,7 +137,7 @@ class ContourWindow : Form {
 
     public ContourWindow() {
         Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        Text = "Contour Track Painter";
+        Text = EditorTitle;
         Width = 1440; Height = 960; MinimumSize = new System.Drawing.Size(850,600);
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view);
@@ -228,7 +230,7 @@ class ContourWindow : Form {
                     if(preparingExperiment==null)await PreviewEditor((Dictionary<string,object>)message["files"],core);
                     return;
                 }
-                if(type=="update-check" && !checkingUpdate && updater.Available) {
+                if(type=="update-check" && !ProtectedBuild && !checkingUpdate && updater.Available) {
                     checkingUpdate=true;
                     try {
                         release=await updater.Check();
@@ -289,7 +291,7 @@ class ContourWindow : Form {
                 if(type=="close-error") OfferCloseWithoutSaving(Convert.ToString(message["message"]));
                 if(type=="stage-title") {
                     string name=Convert.ToString(message["name"]);
-                    if(!String.IsNullOrWhiteSpace(name) && name.Length<=120)Text="Contour Track Painter - "+name;
+                    if(!String.IsNullOrWhiteSpace(name) && name.Length<=120)Text=EditorTitle+" - "+name;
                 }
             }catch(Exception) {savingBeforeClose=false;}
         };

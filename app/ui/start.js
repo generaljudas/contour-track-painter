@@ -19,7 +19,7 @@ export async function startScreen({list,open,requested}){
  let last;
  try{last=localStorage.getItem('contour.lastStage');}catch{}
  // Remembering a route only promotes it in the list. Opening is always explicit.
- rows.sort((a,b)=>Number(b.id===last)-Number(a.id===last)||
+ rows.sort((a,b)=>Number(!!b.drive)-Number(!!a.drive)||Number(b.id===last)-Number(a.id===last)||
   (b.modified||0)-(a.modified||0)||a.name.localeCompare(b.name));
  function render(){
   const query=search.value.trim().toLowerCase();
@@ -30,11 +30,11 @@ export async function startScreen({list,open,requested}){
   for(const row of matches){
    const button=document.createElement('button'),title=document.createElement('strong');
    button.className='track-row';
-   title.textContent=row.name;
+   title.textContent=(row.drive?'★ ':'')+row.name;
    button.append(title);
-   if(row.id===last){
+   if(row.drive||row.id===last){
     const recent=document.createElement('small');
-    recent.textContent='Last opened';
+    recent.textContent=row.drive?'Baseline '+row.drive.baseline:'Last opened';
     button.append(recent);
    }
    if(row.modified){
@@ -44,7 +44,7 @@ export async function startScreen({list,open,requested}){
     time.title='Painting last modified';
     button.append(time);
    }
-   button.onclick=()=>open(row.id).catch(()=>{}); // load displays the error beside the list.
+   button.onclick=()=>open(row.id,row.drive).catch(()=>{}); // load displays the error beside the list.
    tracks.append(button);
   }
  }
@@ -52,7 +52,7 @@ export async function startScreen({list,open,requested}){
  search.oninput=render;
  render();
  if(requested){
-  if(rows.some(row=>row.id===requested))await open(requested).catch(()=>{});
+  if(rows.some(row=>row.id===requested))await open(requested,rows.find(row=>row.id===requested).drive).catch(()=>{});
   else startNotice('The requested track is unavailable in this workspace. Choose another track or open Drafts.');
  }
 }

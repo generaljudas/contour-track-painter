@@ -8,7 +8,16 @@ const elements=new Map(ids.map(id=>[id,{value:'',open:false,disabled:false,textC
 globalThis.document={getElementById:id=>elements.get(id),createDocumentFragment:()=>({append(){}}),createElement:()=>({})};
 const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
 const code=await readFile(new URL('./ui/workflow_ui.js',import.meta.url),'utf8');
-const {WorkflowUI}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {WorkflowUI,replacementApproval}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const lockedPlan={title:'Trial',protected_parent:{content:'a'.repeat(64),edit_count:2},stage_version:{content:'b'.repeat(64),edit_count:3}};
+assert.deepEqual(replacementApproval({}),{});
+globalThis.prompt=()=>null;
+assert.equal(replacementApproval(lockedPlan),null);
+globalThis.alert=()=>{};globalThis.prompt=()=>'b'.repeat(12);
+assert.equal(replacementApproval(lockedPlan),null);
+globalThis.prompt=()=>'a'.repeat(12);
+assert.deepEqual(replacementApproval(lockedPlan),{replace_content:'a'.repeat(12)});
+delete globalThis.alert;delete globalThis.prompt;
 const {draftUpdateBody}=await import('./ui/draft_save.js');
 const largeRequest={jsonrpc:'2.0',id:'save',method:'draft.replace',params:{id:'draft',expected_revision:'before',
  expected_draft_revision:'before',project:{stage:'lidar-test',added:Array.from({length:16001},(_,i)=>({id:`p-${i}`,x:i/2})),

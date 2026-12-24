@@ -246,6 +246,9 @@ def dispatch(method,p=None):
     if method=="api.describe":return {"api_version":1,"methods":METHODS,"coordinates":"Survey-local metres. Asset IDs are /Game/ paths. Writes require expected_revision.","transport":"JSON-RPC 2.0 over stdio or Python dispatch(method, params)"}
     if method=="stage.browse":
         from painter import project_path
+        from stage_protection import policies
+        from drafts import _summary, path
+        pins = {p['editor_stage']:p for p in policies().values()}
         from project import refresh_stages
         from showcases import RETIRED_REVERSE_KEY, catalog as showcase_catalog
         refresh_stages(STAGES)
@@ -258,7 +261,16 @@ def dispatch(method,p=None):
                 modified = project_path(key).stat().st_mtime
             except OSError:
                 modified = None
-            rows.append(dict(id=key, name=stage[0], modified=modified))
+            if key in pins:
+                pin = pins[key]
+                file = path(key, pin['draft_id'])
+                draft = _summary(file)
+                if (draft['stage'],draft['id']) != (key,pin['draft_id']):
+                    raise ValueError('Unexpected protected working draft.')
+                rows.append(dict(id=key, name=draft['name'], modified=file.stat().st_mtime,
+                                 drive=dict(id=draft['id'], baseline=pin['content'][:12])))
+            else:
+                rows.append(dict(id=key, name=stage[0], modified=modified))
         return rows
     if method=="stage.list":
         from project import refresh_stages
@@ -344,11 +356,14 @@ def dispatch(method,p=None):
         if method=='workflow.active':return any(job['status'] in workflow.ACTIVE for job in workflow.listing(limit=50))
         if method=='workflow.list':
             rows = workflow.listing(p.get('stage'), p.get('limit', 10))
+            from stage_protection import policies, target
+            if p.get('stage') and target(p['stage']) in policies():
+                rows = [j for j in rows if j.get('target_stage') or 'camber' in j]
             for job in rows:
                 if job['status']=='ready' and job['stage'].startswith('lidar-'):
                     job['requires_rebuild'] = workflow.requires_rebuild(job)
             return rows
-        if method=='workflow.install':return workflow.install(p['id'],p['approval'])
+        if method=='workflow.install':return workflow.install(p['id'],p['approval'],p.get('replace_content'))
         if method=='workflow.reveal':
             row=workflow.status(p['id']);folder=Path(row['folder']).resolve(strict=True)
             if folder.parent!=(DATA/'builds').resolve():raise ValueError('Unexpected output folder.')
@@ -385,7 +400,7 @@ def dispatch(method,p=None):
         return prepare(p["folder"])
     if method=="install.apply":
         from install_plan import apply
-        return apply(p["file"],p["approval"])
+        return apply(p["file"],p["approval"],replace_content=p.get('replace_content'))
     if method=="install.restore":
         from install_plan import restore
         return restore(p["file"],p["approval"])

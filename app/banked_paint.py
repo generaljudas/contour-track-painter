@@ -11,15 +11,23 @@ from new_stage_install import EXTENSIONS, _container
 from scene import fingerprint
 
 
-def validate_refresh(previous, doc, painting):
+def validate_refresh(previous, doc, painting, *, source=None):
     """A placeholder file from a driver installation cannot supply painting history."""
+    author = source or previous
     if ('revision' not in previous or not previous.get('added') or fingerprint(previous) != painting
-            or previous['stage'] != doc['stage'] or previous['revision'] != doc['revision']):
+            or author['stage'] != doc['stage'] or author['revision'] != doc['revision']):
         raise ValueError('Recover the matching source painting for this installed road before repainting.')
     for field in ('test_window', 'road_texture_width_m', 'pace_note_edits', 'loading_photo', 'far_away'):
         if previous.get(field) != doc.get(field):
             raise ValueError('A banked scenery refresh cannot change '+field+'.')
     from greece_soft_fill import PREFIX
+    if source:
+        before = {row['id']:row for row in previous['added'] if row['id'].startswith(PREFIX)}
+        if (previous.get('removed') != doc.get('removed')
+                or previous.get('stage_dressing') != doc.get('stage_dressing')
+                or any(before.get(row['id']) != row for row in doc['added'] if row['id'].startswith(PREFIX))):
+            raise ValueError('This edit replaces protected foliage or dressing. Keep the verified layout.')
+        del before
     prior = {row['id'] for row in previous['added']}
     generated = {row['id'] for row in previous['added'] if row['id'].startswith(PREFIX)}
     if prior - {row['id'] for row in doc['added']} or generated != {
@@ -27,16 +35,29 @@ def validate_refresh(previous, doc, painting):
         raise ValueError('This draft drops installed placements or switches the generated foliage layout.')
 
 
+def validate_saved(parent, doc, protected):
+    from project import read
+    source = None
+    if protected:
+        inputs = parent.audit['build_inputs']
+        source = dict(stage=inputs['source'], revision=inputs['source_revision'])
+    previous = read(parent.source/'project.trackpaint.json')
+    if previous.get('stage') != parent.stage:
+        raise ValueError('The installed painting belongs to another route.')
+    validate_refresh(previous, doc, parent.audit['project_sha256'], source=source)
+
+
 def build(record, doc, directory, progress):
     from tempfile import TemporaryDirectory
     from new_stage_cook import build as cook
-    from project import read
-    parent = camber.Installed(record['stage'])
+    from stage_protection import target
+    key = target(record['stage'], record['draft_id'])
+    if record.get('target_stage', record['stage']) != key:
+        raise ValueError('The protected route changed. Start a new build.')
+    parent = camber.Installed(key)
     if record.get('omit_unplaceable') or parent.plan_id != record['base_plan']:
         raise ValueError('A banked refresh needs the complete painting and the original reviewed stage.')
-    previous = read(parent.source/'project.trackpaint.json')
-    validate_refresh(previous, doc, parent.audit['project_sha256'])
-    del previous
+    validate_saved(parent, doc, bool(record.get('target_stage')))
     with TemporaryDirectory(dir=directory.parent, prefix='.refresh-') as folder:
         scratch = Path(folder)
         base = OriginalWorld(parent, scratch/'road', record['base_content'])
@@ -205,6 +226,15 @@ def finish(parent, folder, audit, doc, directory, identity, progress):
                   resolved_road=source.hash, origin=audit['native_world']['origin_ue_m'],
                   parent=describe(parent.audit)['content'], parent_plan=parent.plan_id,
                   unbanked_paint=fingerprint(audit['container_chunks'][base.stems['paint']]))
+    from stage_protection import policies
+    if parent.stage in policies():
+        from greece_soft_fill import PREFIX, PROFILE_SHA256
+        prior = parent.audit['build_inputs']
+        manual = [p for p in doc['added'] if not p['id'].startswith(PREFIX)]
+        inputs.update(manual_count=len(manual), manual_hash=fingerprint(manual),
+                      original_camber=fingerprint(parent.installed), fill_profile=PROFILE_SHA256,
+                      habitat_version=prior['habitat_version'], fill_stats=prior.get('fill_stats'),
+                      imperial_survey_sha256=audit['horizon']['source_sha256'])
     built = dict(stage=parent.stage, new_stage=True, level=target.level, title=parent.audit['title'],
                  reverse=False, game_build=audit['game_build'], revision=target.revision,
                  project_sha256=fingerprint(snapshot), providers=[], representation=audit['representation'],

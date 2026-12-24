@@ -114,6 +114,22 @@ approved operation. `version.recipe` tracks recorded build inputs, including the
 digest. A null profile means the edits are unknown. The IDs are fingerprints, not a sequence
 number or proof of visual quality. Keep a reviewed pin for any event.
 
+### Locally protected drives
+
+When a workspace has opted into [drive protection](../docs/development.md), `stage.browse`
+marks each tracked editor route with `drive.id` (the editable draft) and `drive.baseline`
+(the original content prefix). `draft.browse` marks the same draft with `drive_baseline`
+and `baseline_edits`. Use that draft for `workflow.start`. The installed route may have a
+different ID. Use the returned `target_stage` for version checks and the route indicated by
+`camber.list` for camber work. Do not substitute a showcase or infer identity from a title.
+
+Protected plans have a `protected_parent` object. Check the stage, current content, profile
+and proposed version with the driver before replacing an installation. In addition to the
+plan approval, `workflow.install` and `install.apply` require `replace_content` with the
+current 12-character content prefix. The installer rechecks the active parent and the
+original baseline chain. A successful install creates a new linked plan. The initial test
+pins stay frozen. The protected editor blocks ordinary rollback across the drive baseline.
+
 ## Camber on an installed road
 
 Call `camber.list`, then `camber.open` with the selected installed `stage`. Optionally give `camber.list` the open draft’s `stage`. Prefer an exact stage ID. If an editable showcase copy has no installation, a matching installed Forward original can carry `matches_draft: true` after the catalog and original lane geometry are checked. The match does not change draft ownership. For a just-completed camber installation, pass its receipt’s `plan_id` as `verify_plan` to `camber.open` to check both installed meshes and tyre collision against that plan. Returned `stations` are metres from the start. Each `rows` entry contains nineteen XYZ samples in world metres, with the lane in columns 6–12 and the centre at 9 (zero-based). The preview uses the original surface. Apply `edits` to see the saved version or `installed` for the current game version.

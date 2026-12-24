@@ -1,6 +1,15 @@
 const $=id=>document.getElementById(id);
 const sizes=n=>n<1e6?(n/1000).toFixed(1)+' KB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
 const active=j=>j&&['queued','building','installing'].includes(j.status);
+export function replacementApproval(plan){
+ const before=plan.protected_parent;
+ if(!before)return {};
+ const current=before.content.slice(0,12),next=plan.stage_version;
+ const code=prompt('Replace '+plan.title+'?\nCurrent '+current+' · '+before.edit_count+' camber edits\nNew '+next.content.slice(0,12)+' · '+next.edit_count+' camber edits\n\nType the current build ID to replace this protected drive. Cancel keeps the installed build.');
+ if(code===null)return null;
+ if(code.trim()!==current){alert('Build ID did not match. Nothing was installed.');return null;}
+ return {replace_content:current};
+}
 export class WorkflowUI {
  constructor({rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement}){
   Object.assign(this,{rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement,pollToken:0,draftListToken:0,deletedToken:0,job:null});
@@ -130,7 +139,7 @@ export class WorkflowUI {
    const rows=await this.rpc('draft.browse',{include_official:true});
    if(token!==this.draftListToken)return;
    if(key!==this.current().doc?.stage)return this.draftList(completedMessage,loadingMessage);
-   rows.sort((a,b)=>Number(!!b.official)-Number(!!a.official)||b.created_at.localeCompare(a.created_at));
+   rows.sort((a,b)=>Number(!!b.drive_baseline)-Number(!!a.drive_baseline)||Number(!!b.official)-Number(!!a.official)||b.created_at.localeCompare(a.created_at));
    this.renderDraftList(rows,key);
    notice.textContent=completedMessage||(rows.length===0?(key?'No saved drafts yet. Choose Save As to name your painting.':'No saved drafts yet. Choose New Track to get started.')
     :rows.length===1?'1 saved draft loaded.':rows.length.toLocaleString()+' saved drafts loaded.');
@@ -178,7 +187,12 @@ export class WorkflowUI {
     finally{this.deletingDraft=false;notice.dataset.busy='false';buttons.forEach(button=>button.disabled=false);remove.textContent='Delete';}
    };
    overwrite.textContent='Overwrite';overwrite.hidden=row.stage!==key;overwrite.onclick=async()=>{if(!confirm('Overwrite “'+row.name+'” with the painting currently on screen? Its previous version will be recoverable in Deleted drafts.'))return;overwrite.disabled=true;try{await this.updateDraft(row);}catch(e){this.fail(e);}finally{overwrite.disabled=false;}};
-   item.append(copy,rename,open,overwrite,remove);frag.append(item);
+   if(row.drive_baseline){
+    name.textContent='★ '+row.name;
+    meta.textContent='Protected working draft · Baseline '+row.drive_baseline+' · '+row.baseline_edits+' camber edits';
+    item.append(copy,open);
+   }else item.append(copy,rename,open,overwrite,remove);
+   frag.append(item);
   }
   $('draftList').replaceChildren(frag);
  }
@@ -253,9 +267,10 @@ export class WorkflowUI {
  }
  async install(){
   const job=this.job;if(!job||job.status!=='ready')return;
+  const approval=replacementApproval(job.plan);if(!approval)return;
   $('installBuild').disabled=true;
   try{
-   this.job=await this.rpc('workflow.install',{id:job.id,approval:job.plan.plan_id});
+   this.job=await this.rpc('workflow.install',{id:job.id,approval:job.plan.plan_id,...approval});
    this.render();this.poll(this.job.id);
   }finally{this.render();}
  }
@@ -362,6 +377,7 @@ export class WorkflowUI {
   if(omitted)$('installConsent').textContent+=' Skipped items are still in your saved draft.';
   $('installPlan').textContent='Plan '+plan.plan_id+' · '+(plan.menu_tables_changed?plan.menu_tables_changed+' menu tables update.':'No menu tables change.')+' Clicking Install approves the file changes listed above.';
   const v=plan.stage_version;
+  if(plan.protected_parent)$('installPlan').textContent+=' Protected drive '+plan.title+' · Current '+plan.protected_parent.content.slice(0,12)+' · Replacement requires the current ID.';
   if(v)$('installPlan').textContent+=' '+v.route.stage+' · '+(v.route.reverse?'Reverse':'Forward')+' · Build '+v.content.slice(0,12)+' · '+(v.camber?v.edit_count+' camber edits · '+v.camber.slice(0,12):'No camber profile');
   if(previousGround){
    $('buildHeadline').textContent='Rebuild to update the ground';
@@ -373,5 +389,11 @@ export class WorkflowUI {
   }
   $('installError').hidden=!job.install_error;$('installError').textContent=job.install_error||'';
   $('installBuild').disabled=previousGround||!!job.requires_rebuild||job.status!=='ready';$('installBuild').textContent=job.status==='installed'?'Installed':Object.keys(plan.actions.remove).some(name=>name.includes('ContourPaintLidar'))?'Update installed stage':'Install this draft';
+  if(plan.protected_parent&&job.status==='ready'){
+   if(!matches||job.draft_id!==this.editingDraft()?.id){
+    $('installBuild').disabled=true;
+    $('installConsent').textContent='Open the starred draft and build its latest save before installing.';
+   }else $('installConsent').textContent='Close ACR. Review the replacement and type the current build ID to install. The previous files stay available for managed recovery.';
+  }
  }
 }

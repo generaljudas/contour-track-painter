@@ -51,9 +51,14 @@ def _installed_copy(stage, parents):
 
 
 def list_roads(stage=None):
+    from stage_protection import policies, target
+    mapped = target(stage) if stage else None
+    aliases = {p['editor_stage'] for k,p in policies().items() if k != p['editor_stage']}
     items, parents = [], {}
     stages = registry()['stages']
     for key, row in stages.items():
+        if key in aliases:
+            continue
         if row.get('state') == 'installed' and Path(row['workspace']).resolve() == DATA:
             try:
                 parent = Installed(key)
@@ -61,7 +66,10 @@ def list_roads(stage=None):
                 continue
             parents[key] = parent
             items.append(dict(stage=key, title=row['title'], length=parent.gates[-1]-parent.gates[0]))
-    if stage and stage not in parents and stages.get(stage, {}).get('state') != 'installed':
+    if mapped != stage:
+        for item in items:
+            item['matches_draft'] = item['stage'] == mapped
+    elif stage and stage not in parents and stages.get(stage, {}).get('state') != 'installed':
         try:
             match = _installed_copy(stage, parents)
         except (ValueError, KeyError, OSError, TypeError):
@@ -175,6 +183,11 @@ class Installed:
 
     def start(self, revision):
         import workflow
+        from stage_protection import policies, verify
+        if self.stage in policies():
+            if not self.draft()['edits']:
+                raise ValueError('This protected drive must retain its camber. Reopen the installed edits.')
+            verify(self.stage)
         with locked('__workflows__'):
             workflow._idle()
             draft = self.draft()
@@ -195,6 +208,9 @@ class Installed:
 def dispatch(method, p):
     if method == 'camber.list':
         return list_roads(p.get('stage'))
+    from stage_protection import target
+    if target(p['stage']) != p['stage']:
+        raise ValueError('Select the protected installed route for camber edits.')
     parent = Installed(p['stage'])
     if method == 'camber.open':
         if 'verify_plan' in p:
