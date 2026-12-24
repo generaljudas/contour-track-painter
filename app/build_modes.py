@@ -30,7 +30,7 @@ def native_settings(stage):
                     experimental_green=True,experimental_extra_meshes=sorted(EXTRA_MESHES))
     return {}
 
-def build(doc,directory,progress,*,draft_name=None,omit_unplaceable=False,custom_timing=False):
+def build(doc,directory,progress,*,draft_name=None,omit_unplaceable=False,custom_timing=False,foliage_trial=None):
     from imported_track import is_imported
     if is_imported(doc['stage']):
         from new_stage_menu import build_menu
@@ -47,9 +47,10 @@ def build(doc,directory,progress,*,draft_name=None,omit_unplaceable=False,custom
             if not official(showcase, doc) or omit_unplaceable:
                 raise ValueError('Open an editable copy in New Track to build your own version.')
         from new_stage_cook import build as new_build
-        audit=None if custom_timing or omit_unplaceable else try_build(doc,directory,progress)
+        audit=None if custom_timing or omit_unplaceable or foliage_trial is not None else try_build(doc,directory,progress)
         if audit is None:
-            audit=new_build(doc,directory,progress,omit_unplaceable=omit_unplaceable)
+            options = {} if foliage_trial is None else {'foliage_trial': foliage_trial}
+            audit=new_build(doc,directory,progress,omit_unplaceable=omit_unplaceable,**options)
         progress('Registering the track while preserving existing menu entries.')
         versions=[80]
         for file in (game().paks/'~mods').glob('*_P.utoc'):
