@@ -34,7 +34,8 @@ def writers(*, driver_trial=False):
     from continuous_ground import STYLE
     versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4)
     if not driver_trial:
-        versions['gravel_uv'] = 1
+        from gravel_uv import VERSION
+        versions['gravel_uv'] = VERSION
     return versions
 
 
@@ -324,13 +325,18 @@ def _verify_dressing(main, rows):
             raise ValueError('A stage dressing cell is missing from the Forward layer.')
 
 
-def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=False, crowd_plan=None, dune_band=None):
+def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=False, crowd_plan=None, dune_band=None,
+          installed_base=None):
     """Cook one frozen imported-stage draft locally; return an install audit."""
     from placement_workers import export_for_cook
     from ground_contact import apply_ground_contact
 
     started = time.perf_counter()
     track = load_track(doc["stage"])
+    if installed_base is not None:
+        if driver_trial or omit_unplaceable:
+            raise ValueError('A banked painting requires a complete editor build.')
+        track = installed_base.track_for_painting(track)
     window = _inputs(doc, track)
     from horizon import apply as apply_horizon, uses_dunes, IMPERIAL_PRESET
     imperial = (doc.get('far_away') or {}).get('preset') == IMPERIAL_PRESET
@@ -355,7 +361,10 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     contact = apply_ground_contact({**scene, 'instances': plants}, track, progress)
     timings['ground_contact'] = round(time.perf_counter()-phase, 2)
 
-    cache, saved, reused = _base_world(track, fs, progress, pace_note_edits=doc.get('pace_note_edits'))
+    if installed_base is None:
+        cache, saved, reused = _base_world(track, fs, progress, pace_note_edits=doc.get('pace_note_edits'))
+    else:
+        cache, saved, reused = installed_base.cache, installed_base.saved, True
     from stagegen.build import container_header as headers
     from stagegen.build.cityhash import name_hash
     from stagegen.build.iostore_write import ChunkIn, container_header_chunk_id, write_container
@@ -493,10 +502,18 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
                               dune_band_cells=len(edge), dune_cliff_exclusions=cliffs,
                               dune_band_instances=sum(len(r['placement_ids']) for r in edge))
         del mesh, sand
+    if not driver_trial and installed_base is None:
+        # A banked refresh performs the same check once its final surface exists.
+        from camber_scenery import seat_cells
+        contact['final'] = seat_cells(forward, records + course_records, outputs, progress)
     main = stream_cells(prior, records + streams, track)
-    if imperial:
-        from sand_transition import isolate_sky, sunlight
+    lighting = None
+    if imperial or not driver_trial:
+        from sand_transition import isolate_sky, sunlight, _sun
         main = isolate_sky(sunlight(main, fs.build, False), fs.build)
+        if _sun(Package(main))[-1] or isolate_sky(main, fs.build) != main:
+            raise ValueError('Could not isolate the sun and sky settings.')
+        lighting = dict(precomputed_sun=False, sky_isolated=True)
     if dressing:
         _verify_dressing(main, dressing['cells'])
     after = Package(main)
@@ -581,7 +598,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     timings['package_and_verify'] = round(time.perf_counter()-phase, 2)
     return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision,
                 project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(driver_trial=driver_trial),
-                photo_sha256=fingerprint(doc.get("loading_photo")),
+                photo_sha256=fingerprint(doc.get("loading_photo")), lighting=lighting,
                 representation='lidar-world-native-hism', changes=len(doc.get('added', [])),
                 terrain_faces=terrain_faces, painted_instances=len(plants), saved_painted_instances=len(all_ids) + len(omitted),
                 omitted_placement_ids=omitted,

@@ -5,6 +5,98 @@ from camber_geometry import expanded_bounds, displacements, profile, verify_reli
 
 
 class InstalledRoadTests(unittest.TestCase):
+    def test_unbanked_grass_checks_the_whole_survey_and_sand(self):
+        from camber_scenery import Ground, fit_roots, seat_cells
+        from ground_contact import FIELD_GRASS
+        from collections import Counter
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        tri = np.array([[[-1., -1., .4], [1., -1., -.4], [0., 1., 0.]]])
+        ground = Ground.__new__(Ground)
+        ground._index(tri, np.zeros((1,3)), whole_route=True)
+        shape = SimpleNamespace(roots=np.array([[.4,0.,0.],[-.4,0.,0.]]), radius=.4, height=.25)
+        shifts = np.zeros(1)
+        counts = Counter()
+        poses = np.eye(4)[None]
+        fit_roots(ground, shape, poses, np.zeros((1,3)), np.ones(1,bool), shifts, counts)
+        self.assertEqual(counts['reseated'], 1)
+        self.assertEqual(counts['roots_checked'], 2)
+        self.assertAlmostEqual(np.linalg.det(poses[0, :3, :3]), 1.)
+        tiny = np.eye(4)[None]
+        tiny[0, :3, :3] *= .01
+        tiny_shift = np.zeros(1)
+        fit_roots(ground, shape, tiny, np.array([[0., 0., -.1]]), np.ones(1,bool), tiny_shift, Counter())
+        self.assertGreaterEqual(tiny_shift[0]-.1, -.22*shape.height*.01)
+        with patch.object(Ground, 'visible', return_value=ground), \
+                patch('camber_scenery.dress', return_value=b'fitted'):
+            cells = [('level/cell.umap', b'old', [], b'id'), ('level/other.umap', b'keep', [], b'id2')]
+            seat_cells(None, [dict(copy_id='cell',mesh=FIELD_GRASS)], cells, lambda _:None)
+            self.assertEqual(cells[0][1], b'fitted')
+            self.assertEqual(cells[1][1], b'keep')
+            with self.assertRaises(ValueError):
+                seat_cells(None, [dict(copy_id='lost',mesh=FIELD_GRASS)], cells, lambda _:None)
+
+    def test_repaint_requires_complete_painting_and_same_width(self):
+        from banked_paint import validate_refresh
+        from scene import fingerprint
+        doc = dict(stage='a', revision='road', added=[dict(id='manual')], road_texture_width_m=5.5)
+        validate_refresh(doc, doc, fingerprint(doc))
+        for draft in (dict(doc, road_texture_width_m=9), dict(doc, added=[]), dict(doc, stage='b'),
+                      dict(doc, pace_note_edits=[{}])):
+            with self.assertRaises(ValueError):
+                validate_refresh(doc, draft, fingerprint(doc))
+        with self.assertRaises(ValueError):
+            validate_refresh(dict(stage='a', added=[]), doc, fingerprint(doc))
+
+    def test_road_origin_is_a_translation_of_every_lane_point(self):
+        from types import SimpleNamespace
+        from banked_paint import installed_origin
+        v = np.arange(63, dtype=float).reshape(-1, 3)
+        track = SimpleNamespace(road=dict(driving_mesh=dict(vertices=v), driving_columns=7),
+                                station=[0,1,2], fit=dict(origin_ue_m=[0, 12, 0]))
+        rows = np.zeros((3, 19, 3))
+        rows[:, 6:13] = v.reshape(-1, 7, 3) + [0, -530, 0]
+        self.assertEqual(installed_origin(track, rows, track.station), [0, -530, 0])
+        rows[1, 12, 2] += .01
+        with self.assertRaises(ValueError):
+            installed_origin(track, rows, track.station)
+
+    def test_wide_grass_edge_follows_bank_even_when_pivot_is_fixed(self):
+        from collections import Counter
+        from types import SimpleNamespace
+        from camber_scenery import Ground, fit_roots
+        triangle = np.array([[-1., -1., 0.], [1., -1., 0.], [0., 1., 0.]])
+        ground = Ground.__new__(Ground)
+        ground._index(np.array([triangle, triangle+[0,0,4]]), np.array([[.1, -.1, 0.], [0., 0., 0.]]))
+        positions = np.array([[0.,0.,0.], [0.,0.,4.]])
+        shifts = ground.offsets(positions)
+        np.testing.assert_allclose(shifts, 0.)
+        shape = SimpleNamespace(roots=np.array([[.4,0.,0.], [-.4,0.,0.]]), radius=.4, height=.25)
+        counts = Counter()
+        poses = np.stack([np.eye(4)]*2)
+        fit_roots(ground, shape, poses, positions, np.ones(2, bool), shifts, counts)
+        np.testing.assert_allclose(shifts, [-.002, 0.])
+        np.testing.assert_allclose(poses[1], np.eye(4))
+        roots = shape.roots @ poses[0, :3, :3]
+        np.testing.assert_allclose(roots[:, 2] + shifts[0] - ground.offsets(roots), -.002)
+        self.assertEqual(counts['reseated'], 1)
+        self.assertEqual(counts['roots_checked'], 2)
+
+    def test_repaint_never_accepts_lost_or_replaced_camber_profile(self):
+        from types import SimpleNamespace
+        from stage_version import guard
+        saved = dict(parent='p', edits=[dict(degrees=2)])
+        parent = SimpleNamespace(token='p', installed=saved['edits'], draft=lambda: saved,
+                                 stage='a', audit=dict(level='world'), gates=[0, 1, 2, 3])
+        audit = dict(stage='a', level='world', timing_gates_m=parent.gates)
+        with self.assertRaisesRegex(ValueError, 'lose'):
+            guard(parent, audit)
+        guard(parent, dict(audit, camber=saved))
+        for wrong in (dict(saved, edits=[]), dict(saved, edits=[dict(degrees=-2)]),
+                      dict(saved, parent='another installation')):
+            with self.assertRaisesRegex(ValueError, 'changed'):
+                guard(parent, dict(audit, camber=wrong))
+
     def test_showcase_copy_requires_the_same_forward_geometry_and_an_owned_road(self):
         import camber
         from types import SimpleNamespace

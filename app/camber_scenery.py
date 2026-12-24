@@ -13,6 +13,29 @@ from native_foliage import ROOT, find_instances, _cluster_tree, _instance_box, _
 from stagegen.extract.zen import Package
 
 
+def ground_cover(path):
+    from ground_contact import SUPPORTED_MESHES
+    from grass_alignment import SLOPE_ALIGNED_MESHES
+    return path in SLOPE_ALIGNED_MESHES or (path in SUPPORTED_MESHES and 'grass' in path.lower())
+
+
+def seat_cells(forward, records, outputs, progress):
+    """Fit new unbanked paintings after overlay generation and dune placement."""
+    ids = {r['copy_id'] for r in records if ground_cover(r.get('mesh', ''))}
+    counts = Counter()
+    if ids:
+        progress('Checking grass roots on the finished road, verges and surrounding terrain.')
+        ground = Ground.visible(forward, forward)
+        for i, (path, raw, shaders, suffix) in enumerate(outputs):
+            cell = path.rsplit('/', 1)[-1].removesuffix('.umap')
+            if cell in ids:
+                outputs[i] = (path, dress(raw, ground, counts, roots=True), shaders, suffix)
+                ids.remove(cell)
+        if ids or counts['unresolved']:
+            raise ValueError('Some grass patches could not be seated on the finished terrain.')
+    return dict(counts=dict(counts), contact_version=2)
+
+
 class Ground:
     def __init__(self, raw, change):
         triangles, heights = [], []
@@ -25,23 +48,60 @@ class Ground:
             active = faces[(dz[faces] != 0).any(axis=1)]
             triangles.append(xyz[active])
             heights.append(dz[active])
-        self.tri = np.concatenate(triangles)
-        self.dz = np.concatenate(heights)
-        xy = self.tri[:, :, :2]
-        centre = xy.mean(axis=1)
-        self.radius = np.linalg.norm(xy-centre[:, None], axis=2).max() + 1e-7
-        self.tree = cKDTree(centre)
+        self._index(np.concatenate(triangles), np.concatenate(heights))
 
-    def offsets(self, positions):
+    @classmethod
+    def visible(cls, original, fitted):
+        """Use the actual painted triangles, including seam splits and filled notches."""
+        triangles, shifts = [], []
+        parts = sections(original)
+        final = parts if original is fitted else sections(fitted)
+        for before, after in zip(parts, final, strict=True):
+            xyz, faces, _ = arrays(before)
+            new, topology, _ = arrays(after) if after != before else (xyz, faces, None)
+            if not np.array_equal(faces, topology) or not np.array_equal(xyz[:, :2], new[:, :2]):
+                raise ValueError('The bank changed the horizontal ground footprint.')
+            heights = (new[:, 2] - xyz[:, 2])/100
+            triangles.append(xyz[faces]/100)
+            shifts.append(heights[faces])
+        result = cls.__new__(cls)
+        result._index(np.concatenate(triangles), np.concatenate(shifts), whole_route=True)
+        return result
+
+    def _index(self, triangles, heights, whole_route=False):
+        self.whole_route = whole_route
+        self.tri = triangles
+        self.dz = heights
+        xy = triangles[:, :, :2]
+        centre = xy.mean(axis=1)
+        radius = np.linalg.norm(xy-centre[:, None], axis=2).max(axis=1) + 1e-7
+        active = (heights != 0).any(axis=1)
+        self.tree = cKDTree(centre[active])
+        self.radius = radius[active].max(initial=0.)
+        # One long triangle should not enlarge the search for every root.
+        self.buckets = []
+        groups = np.ceil(np.log2(np.maximum(1., radius)))
+        for group in np.unique(groups):
+            indices = np.flatnonzero(groups == group)
+            self.buckets.append((cKDTree(centre[indices]), radius[indices].max(), indices))
+
+    def offsets(self, positions, *, gaps=None):
         '''Barycentric height difference, choosing the closest deck at a fold.'''
         xyz = np.asarray(positions)
         result = np.zeros(len(xyz))
-        hits = self.tree.query_ball_point(xyz[:, :2], self.radius)
-        sizes = np.array([len(h) for h in hits])
-        if not sizes.any():
+        if gaps is not None:
+            gaps.fill(np.nan)
+        if not len(xyz):
             return result
-        i = np.repeat(np.arange(len(xyz)), sizes)
-        j = np.concatenate(hits).astype(int)
+        points = cKDTree(xyz[:, :2])
+        pairs = []
+        for tree, radius, indices in self.buckets:
+            hits = points.sparse_distance_matrix(tree, radius, output_type='coo_matrix')
+            if hits.nnz:
+                pairs.append((hits.row, indices[hits.col]))
+        if not pairs:
+            return result
+        i, j = (np.concatenate(col) for col in zip(*pairs))
         a, b, c = self.tri[j].transpose(1, 0, 2)
         u, v, p = b-a, c-a, xyz[i]-a
 
@@ -52,40 +112,138 @@ class Ground:
         area[abs(area) < 1e-12] = np.nan
         x, y = cross(p, v)/area, cross(u, p)/area
         valid = (x >= -1e-8) & (y >= -1e-8) & (x+y <= 1+1e-8)
-        gap = abs(p[:, 2]-x*u[:, 2]-y*v[:, 2])
+        gap = p[:, 2]-x*u[:, 2]-y*v[:, 2]
         order = np.flatnonzero(valid)
-        order = order[np.argsort(gap[order])]
+        order = order[np.lexsort((j[order], abs(gap[order])))]
         _, first = np.unique(i[order], return_index=True)
         k = order[first]
         d, e, f = self.dz[j[k]].T
         result[i[k]] = d+x[k]*(e-d)+y[k]*(f-d)
+        if gaps is not None:
+            gaps[i[k]] = gap[k]-result[i[k]]
         return result
 
 
-def foliage(body, ground, counts):
+def fit_roots(ground, shape, matrices, positions, active, shifts, counts):
+    """Keep each grass pivot at the authored XY and fit its rigid footprint."""
+    scale = np.linalg.norm(matrices[:, 0, :3], axis=1)
+    reach = shape.radius * scale
+    if ground.whole_route:
+        near = np.flatnonzero(active)
+    else:
+        distance, _ = ground.tree.query(positions[:, :2], distance_upper_bound=ground.radius + reach.max())
+        near = np.flatnonzero(active & (distance <= ground.radius + reach))
+    for start in range(0, len(near), 512):
+        ix = near[start:start+512]
+        pos = positions[ix]
+        axis = matrices[ix, :3, :3].copy()
+        roots = shape.roots @ axis + pos[:, None, :]
+        gaps = np.empty(roots.shape[:2])
+        delta = ground.offsets(roots.reshape(-1, 3), gaps=gaps.ravel()).reshape(gaps.shape)
+        touched = (shifts[ix] != 0) | (delta != 0).any(axis=1)
+        if ground.whole_route:
+            touched[:] = True
+        if not touched.any():
+            continue
+        pivot = np.empty(len(ix))
+        ground.offsets(pos, gaps=pivot)
+        height = shape.height * scale[ix]
+        original = np.nan_to_num(pivot + shifts[ix], nan=0.)
+        supported = np.isfinite(gaps)
+        top = np.where(supported, gaps, -np.inf).max(axis=1) + shifts[ix]
+        # Keep already grounded patches, including normal mesh-specific embed.
+        adjust = touched & ((top > .025) | (original < -.22*height) | (original > .02)
+                            | ~supported.all(axis=1))
+        counts['grass_patches'] += int(touched.sum())
+        counts['roots_checked'] += int(supported[touched].sum())
+        counts['roots_outside_corridor'] += int((~supported[touched]).sum())
+        if not adjust.any():
+            continue
+        work = np.flatnonzero(adjust)
+        selection = ix[work]
+        # Estimate the local slope from the actual support points. Ignore
+        # missing samples instead of fitting a plane through a zero height.
+        valid = supported[work]
+        surface = roots[work].copy()
+        surface[:, :, 2] -= np.nan_to_num(gaps[work])
+        centre = (surface*valid[:, :, None]).sum(axis=1)/np.maximum(1, valid.sum(axis=1))[:, None]
+        rel = (surface-centre[:, None, :])*valid[:, :, None]
+        slopes = np.einsum('nij,nj->ni', np.linalg.pinv(rel[:, :, :2]), rel[:, :, 2])
+        slopes /= np.maximum(1., np.linalg.norm(slopes, axis=1)/np.tan(np.deg2rad(55)))[:, None]
+        heading = axis[work, 0, :2]
+        front = np.column_stack((heading, (slopes*heading).sum(axis=1)))
+        up = np.column_stack((-slopes, np.ones(len(work))))
+        front /= np.linalg.norm(front, axis=1)[:, None]
+        up /= np.linalg.norm(up, axis=1)[:, None]
+        tilted = np.stack((front, np.cross(up, front), up), axis=1)*scale[selection, None, None]
+        base = shifts[selection] - original[work]
+        # Resolve sharp kinks locally. Only a patch that still projects above
+        # the ground after tilting can take a smaller uniform scale.
+        pending = np.arange(len(work))
+        for iteration in range(21):
+            ids = selection[pending]
+            pose = tilted[pending]*(.75**iteration)
+            samples = shape.roots @ pose + positions[ids, None, :]
+            gap = np.empty(samples.shape[:2])
+            ground.offsets(samples.reshape(-1, 3), gaps=gap.ravel())
+            peak = np.where(np.isfinite(gap), gap, -np.inf).max(axis=1) + base[pending]
+            # At a sharp crease the remaining patch may itself be short.
+            # Bound the seating depth by the final height, even after a resize.
+            embed = np.minimum(np.clip(peak-.012, .002, .019), .2*height[work[pending]]*(.75**iteration))
+            good = (peak-embed <= .029) & np.isfinite(gap).all(axis=1)
+            if iteration == 20:
+                counts['unresolved'] += int((~good).sum())
+            matrices[ids[good], :3, :3] = pose[good]
+            shifts[ids[good]] = (base[pending]-embed)[good]
+            counts['reseated'] += int(good.sum())
+            if iteration:
+                counts['resized'] += int(good.sum())
+                counts['scale_step_'+str(iteration)] += int(good.sum())
+            pending = pending[~good]
+            if not len(pending):
+                break
+
+
+def foliage(body, ground, counts, shape=None, mesh=None):
     off, count = find_instances(body)
     buf = bytearray(body)
     matrices = np.frombuffer(buf, '<f8', count*16, off).reshape(count, 4, 4)
     points = matrices[:, 3, :3]
     active = np.any(matrices[:, :3, :3], axis=(1, 2))
-    dz = ground.offsets((points+ROOT)/100)*100
+    positions = (points+ROOT)/100
+    dz = ground.offsets(positions)
     dz[~active] = 0
-    if not dz.any():
+    changes = np.zeros((count, 3))
+    if shape is not None and count:
+        prior = matrices[:, :3, :3].copy()
+        fit_roots(ground, shape, matrices, positions, active, dz, counts)
+        if not np.array_equal(prior, matrices[:, :3, :3]):
+            from native_foliage import mesh_corners
+            changes = np.max(np.abs(mesh_corners(mesh) @ (matrices[:, :3, :3]-prior)), axis=1)
+    dz *= 100
+    if not dz.any() and not changes.any():
         return body
     cached = _instance_box(body, off-8, points)
     tree = _cluster_tree(body, off+128*count, count)
     require(cached is not None and tree is not None, 'foliage bounds')
     points[:, 2] += dz
+    low = -changes
+    high = changes.copy()
+    low[:, 2] += dz
+    high[:, 2] += dz
     # Keep conservative culling bounds for every original mesh and cluster.
     for n in range(tree[1]):
         at = tree[0]+64*n
         first, last = struct.unpack_from('<ii', body, at+32)
-        shifts = dz[first:last+1]
-        for offset, delta in ((at+8, shifts.min()), (at+24, shifts.max())):
-            struct.pack_into('<f', buf, offset, struct.unpack_from('<f', body, offset)[0]+delta)
+        rows = slice(first, last+1)
+        for offset, delta in ((at, low[rows].min(axis=0)), (at+16, high[rows].max(axis=0))):
+            struct.pack_into('<3f', buf, offset, *(struct.unpack_from('<3f', body, offset)+delta))
+        if changes[rows].any():
+            scales = np.linalg.norm(matrices[rows, :3, :3], axis=2)
+            struct.pack_into('<6f', buf, at+40, *scales.min(axis=0), *scales.max(axis=0))
     lo, hi = cached
-    shift = np.array([0., 0., (dz.min()+dz.max())/2])
-    growth = np.array([0., 0., np.ptp(dz)/2])
+    shift = (low.min(axis=0)+high.max(axis=0))/2
+    growth = (high.max(axis=0)-low.min(axis=0))/2
     patched = 0
     for at in _box_offsets(body, off-8, lo, hi, 1.):
         if _fbox_ok(body, at):
@@ -99,11 +257,11 @@ def foliage(body, ground, counts):
                 struct.pack_into('<7d', buf, at, *(centre+shift), *(extent+growth), np.linalg.norm(extent+growth))
                 patched += 1
     require(patched, 'foliage culling bounds')
-    counts['instances'] += int(np.count_nonzero(dz))
+    counts['instances'] += int(np.count_nonzero((dz != 0) | changes.any(axis=1)))
     return bytes(buf)
 
 
-def dress(raw, ground, counts):
+def dress(raw, ground, counts, *, roots=False):
     pk = Package(raw)
     dec = Decode(pk)
     out = bytearray(raw)
@@ -117,7 +275,19 @@ def dress(raw, ground, counts):
 
     if len(pk.exports) == 48 and pk.exports[1].name.startswith('HISM_'):
         e = pk.exports[1]
-        write(e, foliage(pk.export_bytes(e), ground, counts))
+        shape = None
+        mesh = None
+        if roots:
+            from native_foliage import groups
+            from native import import_path
+            from ground_contact import footprint
+            refs = groups(pk.d, pk.dep_hdr_off, pk.dep_entries_off, 1)[2]
+            meshes = [import_path(pk, r) for r in refs if r < 0 and pk.imports[-r-1] >> 62 == 2]
+            for mesh in meshes:
+                if ground_cover(mesh):
+                    shape = footprint(mesh)
+                    break
+        write(e, foliage(pk.export_bytes(e), ground, counts, shape, mesh))
         return bytes(out)
 
     tape = any(e.name == 'Tape' for e in pk.exports)
@@ -214,14 +384,16 @@ def dress(raw, ground, counts):
     return bytes(out)
 
 
-def transfer(parent, directory, change, clone_paint):
+def transfer(parent, directory, change, clone_paint, *, visible=None):
     """Save only affected original cells. Every subsequent pass starts from them."""
     from contextlib import ExitStack
     from deployment import digest
     prior = parent.audit.get('camber', {}).get('scenery')
     counts = Counter()
     ground = None
-    if change:
+    if visible is not None:
+        ground = Ground.visible(*visible)
+    elif change:
         _, raw = parent.original('world', parent.forward, parent.archive('world'))
         ground = Ground(raw, change)
     target = directory/'original-scenery.zip'
@@ -240,13 +412,15 @@ def transfer(parent, directory, change, clone_paint):
                 data = archive.read(previous.pop(path))
             if ground is None or '/_Generated_/' not in path or not path.endswith('.umap'):
                 return data
-            result = dress(data, ground, counts)
+            result = dress(data, ground, counts, roots=visible is not None)
             if result != data:
                 backup.writestr(path, data)
                 counts['cells'] += 1
             return result
 
         chunks = clone_paint(patch)
+        if counts['unresolved']:
+            raise ValueError('Some grass patches could not be seated on the finished terrain.')
         if previous:
             raise ValueError('Original scenery does not match the installed stage.')
-    return chunks, dict(sha256=digest(target), counts=dict(counts))
+    return chunks, dict(sha256=digest(target), counts=dict(counts), contact_version=2 if visible else 1)

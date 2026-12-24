@@ -77,7 +77,7 @@ def requires_rebuild(job):
     from new_stage_cook import writers
     if job.get('writers') != writers() or (job.get('plan') or {}).get('reverse'):
         return True
-    if 'camber' in job:
+    if 'camber' in job or job.get('base_content'):
         return False
     row = _showcase(job['stage'])
     return bool(row and ((job.get('plan') or {}).get('title') != row['title']
@@ -91,6 +91,7 @@ def start(stage,draft_id,*,omit_from=None):
     if not is_imported(stage) and not draft['project']['added'] and not draft['project']['removed'] and not draft['project'].get('far_away') and draft['project'].get('road_texture_width_m') is None:raise ValueError('Paint an edit or change road appearance before building.')
     owner = DATA
     road_hash = None
+    pinned = {}
     if is_imported(stage):
         from stage_management import registry
         from project import track
@@ -98,11 +99,11 @@ def start(stage,draft_id,*,omit_from=None):
         row = registry()['stages'].get(stage, {})
         if row.get('state') == 'installed':
             owner = Path(row['workspace']).resolve(strict=True)
-            if (Path(row['source'])/'original-world.bin').is_file():
-                installed = read(Path(row['source'])/'audit.json')
-                if installed.get('camber', {}).get('edits'):
-                    raise ValueError('This stage has installed camber edits. Use Camber in 3D to change them. '
-                                     'Remove them there and install the original camber before replacing the road with a painting build.')
+            installed = read(Path(row['source'])/'audit.json')
+            if installed.get('camber', {}).get('edits'):
+                from stage_version import verify_active
+                active = verify_active(stage)
+                pinned = dict(base_content=active['version']['content'], base_plan=active['plan_id'])
             if Path(row['owner']) != owner/'engine-state'/'installed.json' or not Path(row['owner']).is_file():
                 raise ValueError('The installed stage ownership record needs repair.')
     with locked('__workflows__'):
@@ -118,7 +119,7 @@ def start(stage,draft_id,*,omit_from=None):
         emit(identity,id=identity,stage=stage,build_workspace=str(owner),road_hash=road_hash,draft_id=draft_id,
              draft_name=row['title'] if row else draft['name'], showcase_scene=row['scene_sha256'] if row else None,
              revision=draft['revision'],painted=draft['painted'],removed=draft['removed'],
-             omit_unplaceable=omit_from is not None,created_at=time.time(),status='queued',message='Saved draft queued for building.')
+             omit_unplaceable=omit_from is not None,created_at=time.time(),status='queued',message='Saved draft queued for building.',**pinned)
         try:spawn(identity,'build')
         except Exception as exc:emit(identity,status='error',message=str(exc));raise
     return status(identity)
@@ -203,9 +204,14 @@ def worker(identity,phase):
                 emit(identity,status='building',message='Building the saved draft. You can keep painting.')
                 from build_modes import build
                 doc=draft['project']
-                audit=build(draft['project'],tmp,lambda message:emit(identity,message=message),draft_name=record['draft_name'],
-                            omit_unplaceable=record.get('omit_unplaceable',False),custom_timing=_configure_stage_cook(doc,tmp))
-                (tmp/'audit.json').write_bytes(packed(audit));(tmp/'project.trackpaint.json').write_bytes(packed(draft['project']))
+                if record.get('base_content'):
+                    import banked_paint
+                    audit=banked_paint.build(record,doc,tmp,lambda message:emit(identity,message=message))
+                else:
+                    audit=build(doc,tmp,lambda message:emit(identity,message=message),draft_name=record['draft_name'],
+                                omit_unplaceable=record.get('omit_unplaceable',False),custom_timing=_configure_stage_cook(doc,tmp))
+                    (tmp/'project.trackpaint.json').write_bytes(packed(doc))
+                (tmp/'audit.json').write_bytes(packed(audit))
             tmp.rename(dest)
             emit(identity,folder=str(dest),message='Verifying the installation plan.')
             from install_plan import prepare

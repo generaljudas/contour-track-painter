@@ -152,9 +152,11 @@ class Installed:
                     raise ValueError('The installed road or tyre surface differs from the reviewed build.')
 
     def open(self):
+        from stage_version import describe
         rows, stations = self.road()
         draft = self.draft()
         return dict(stage=self.stage, title=self.audit['title'], parent=self.token, revision=fingerprint(draft),
+                    stage_version=describe(self.audit), plan_id=self.plan_id,
                     edits=draft['edits'], installed=self.installed, repair=self.repair, length=self.gates[-1]-self.gates[0],
                     stations=(stations-self.gates[0]).round(4).tolist(), rows=rows.round(5).tolist())
 
@@ -250,7 +252,7 @@ def build(record, directory, progress):
     paint = next_stem(parent.stage)
     world = parent.stems['world'][:-12] + record['id'][:8] + '_9_P'
     roles = {world:'world', paint:'paint'}
-    result = fit_archives(parent, draft['edits'], roles, directory, progress)
+    result = fit_archives(parent, draft['edits'], roles, directory, progress, fit_roots=True)
     result['camber'].update(draft)
     prior = parent.audit
     shutil.copyfile(parent.source/'project.trackpaint.json', directory/'project.trackpaint.json')
@@ -258,10 +260,11 @@ def build(record, directory, progress):
                 game_build=prior['game_build'], revision=prior['revision'], project_sha256=prior['project_sha256'],
                 providers=[], representation=prior['representation'], timing_gates_m=parent.gates,
                 menu_tables_changed=0, ground_style=prior['ground_style'], writers=prior.get('writers'),
-                **result)
+                **{key:prior[key] for key in ('build_inputs', 'ground_contact', 'horizon', 'painted_instances',
+                   'stage_dressing', 'photo_sha256', 'replay_cameras', 'lighting') if key in prior}, **result)
 
 
-def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True):
+def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True, fit_roots=False):
     """Apply a checked profile to road geometry, physics and attached scenery."""
     rows, stations = parent.road()
     import camber_scenery
@@ -285,8 +288,11 @@ def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True):
             geometry.check_physics(old.read('acr/Content/Levels/'+prior['level']+'.umap'), change)
         source = parent.stems[role]
         patches = {}
+        visible = None
         for path in ([parent.forward, parent.baked] if role == 'world' else [parent.forward]):
             label, raw = parent.original(role, path, old)
+            if role == 'paint' and fit_roots:
+                visible = raw
             original[label] = sha(raw)
             (directory/('original-'+label+'.bin')).write_bytes(raw)
             if change:
@@ -294,6 +300,8 @@ def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True):
                     raw, counts[label] = geometry.collision(raw, change)
                 else:
                     raw, counts[label] = geometry.visual(raw, change, paint=role == 'paint')
+                    if role == 'paint' and hasattr(parent, 'preserve_edges'):
+                        raw = parent.preserve_edges(raw)
             if label == 'world':
                 after, _ = geometry.corridor(raw)
                 error = geometry.verify_relief(rows, after, angles)
@@ -302,7 +310,8 @@ def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True):
             return clone(old, directory/stem, parent.mods/(source+'.pak'),
                          prior['container_chunks'][source], patches, scenery)
         if role == 'paint':
-            chunks[stem], report = camber_scenery.transfer(parent, directory, change, copy_archive)
+            pair = (visible, patches[parent.forward]) if visible is not None else None
+            chunks[stem], report = camber_scenery.transfer(parent, directory, change, copy_archive, visible=pair)
         else:
             chunks[stem] = copy_archive()
         for ext in EXTENSIONS:

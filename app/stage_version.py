@@ -83,6 +83,21 @@ def check_replacement(audit, previous):
         guard(Installed(audit['stage']), audit)
 
 
+def verify_recovery(source, audit):
+    """A good mounted archive is insufficient for a second, reversible edit."""
+    from deployment import digest
+    bank = audit.get('camber') or {}
+    if not bank.get('original'):
+        return
+    backups = {'original-'+label+'.bin':bank['original'][label] for label in ('world','collision','paint')}
+    if bank.get('scenery'):
+        backups['original-scenery.zip'] = bank['scenery']['sha256']
+    for name, expected in backups.items():
+        file = source/name
+        if file.is_symlink() or not file.is_file() or digest(file) != expected:
+            raise ValueError('Missing or changed camber recovery file: '+name)
+
+
 def verify_active(stage):
     """Reconstruct identity from registry, receipt, audit and live private files."""
     from deployment import digest
@@ -106,6 +121,7 @@ def verify_active(stage):
             or digest(src/'audit.json') != plan['audit_sha256']):
         raise ValueError('Inconsistent active stage receipts.')
     audit = read(src/'audit.json')
+    verify_recovery(src, audit)
     version = describe(audit)
     if (version['route']['stage'] != stage or version['route']['level'] != row['level']
             or audit['game_build'] != row['build']

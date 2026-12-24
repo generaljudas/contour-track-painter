@@ -134,6 +134,19 @@ class InstallTests(unittest.TestCase):
         self.assertTrue((self.mods/(painting+'.ucas')).is_file())
         self.assertFalse((self.mods/(painting2+'.ucas')).exists())
 
+    def test_camber_recovery_requires_both_surfaces_and_original_scenery(self):
+        from stage_version import verify_recovery
+        originals = {label:sha(label.encode()) for label in ('world', 'paint', 'collision')}
+        audit = dict(camber=dict(original=originals, scenery=dict(sha256=sha(b'cells'))))
+        for key in originals:
+            (self.data/('original-'+key+'.bin')).write_bytes(key.encode())
+        archive = self.data/'original-scenery.zip'
+        archive.write_bytes(b'cells')
+        verify_recovery(self.data, audit)
+        archive.write_bytes(b'stale')
+        with self.assertRaisesRegex(ValueError, 'recovery'):
+            verify_recovery(self.data, audit)
+
     def test_stage_version_follows_content_and_rejects_snapshot_drift(self):
         self.game.build = '26756580'
         first, _, _, menu = self.build(82)

@@ -562,6 +562,11 @@ def select_parent(current, progress, *, preview=False):
             return None
     if _requires_ground_contact_cook(audit, current, changes[1] if changes is not None else ()):
         return None
+    if changes and not audit.get('experimental_notice'):
+        from camber_scenery import ground_cover
+        if any(ground_cover(p['asset']) for p in changes[1]):
+            # Final root contact requires the whole visible terrain, including the dune rim.
+            return None
     if audit.get('course_markings') and previous['added'] != current['added']:
         from course_markings import plan as plan_markings
         if plan_markings(track(current['stage']), audit['timing_gates_m'], current['added']) != audit['course_markings']:

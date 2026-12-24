@@ -33,6 +33,32 @@ python3.12 -m venv .venv
 
 The offline suite runs the editor tests and selected Python checks for survey input, road review, scenery, replays, install validation and recovery. It creates a disposable workspace and profile. Add `--survey north-wales-run` to measure replay planning on a prepared survey, or use `--ui-only` to run just the editor suites.
 
+### Check the installed stage before a drive
+
+Run `python -B build/StageStatus.py` with the same profile and environment as Contour.
+Pass one or more exact stage IDs to limit the check or `--json` to see full fingerprints.
+The [automation contract](../app/AUTOMATION.md#verify-an-installed-import) explains each field.
+For a reviewed drive, `--expect pins.json` reads a map keyed by stage ID. Each entry needs
+`plan_id`, `menu_provider`, `content`, `files` and `camber`. The last three are from the
+`version` object. Any missing or mismatched pinned stage returns a nonzero exit code.
+Unpinned stages have no approved comparison. Keep private receipts and pins out of Git.
+
+An installed banked Forward stage can refresh its scenery from an intact matching snapshot.
+Build & Install freezes the selected parent, restores original road and collision chunks in a
+temporary folder and reapplies the installed edits once. Each survey row must match after
+one translation. The rebuild keeps timing, notes, photo, width and horizon selection fixed.
+It rejects placeholders, missing placements and changes to the generated ID set.
+Reconcile those cases from the original authoring data first. Pending plans from earlier
+writers must be rebuilt. Restore still uses the original approved plan.
+
+The editor checks sampled grass roots across the visible terrain, including the sand
+outside the survey. For the supported grass families, a patch with more than 25 mm of
+exposure or a deeply buried pivot is fitted to a local plane. A patch still above the
+29 mm limit can shrink individually around its fixed horizontal pivot. The report counts
+resized patches by step. An unresolved fit blocks the build. The original source poses
+remain in the saved painting. Test both sides of each bank, slope appearance, density,
+streaming, other species and frame rates separately before release.
+
 On Windows the full suite also exercises the stage installer and maintenance screens with simulated failures. Follow the [Stage Doctor support guide](../driver/STAGE-DOCTOR.md) to keep the previews for visual review. Every new installer failure needs an actionable message, a support decision and an isolated reproduction test. Include combined failures so one problem cannot hide another.
 
 For changes to personal editor experiments, run `node app/test_editor_lab.mjs` and `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File build/TestEditorExperiment.ps1 -App <output>` against a fresh Windows build. The latter opens a hidden practice window using the compiled editor, with generated test changes and a synthetic road. It does not start setup or the game. See [host and review setup](../helper/README.md#personal-editor-experiments-037).
