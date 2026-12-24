@@ -1,5 +1,11 @@
 # Changes
 
+## 0.3.25
+
+- New Greece Style Fill uses continuous patches and checks for concentrated rows. Imperial Dunes previews the fade beyond the survey. Existing drafts retain their saved layouts.
+- Rebuilt gravel uses local texture coordinates on the lane, shoulders and transition. This addresses precision loss on long stages. The measured road and tyre collision stay the same.
+- Wizard can compare and undo local foliage and verge experiments, consult public documentation and accept an image you choose to share.
+
 ## 0.3.24
 
 - Open saved Imperial Dunes drafts and choose surveyed dunes in the 360° background controls. Contour prepares the survey on demand and removes inherited Wales sun shadows from the sand.

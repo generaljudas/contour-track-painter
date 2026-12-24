@@ -159,10 +159,10 @@ def habitat_rows(track, progress):
 
 
 def encode(track, mesh, placed, fit, start, progress, *, band=None):
-    from habitat import MARK
     from new_stage_cook import encode_cells
     progress('Fading Greece Style Fill into the first 54 m of surveyed dunes.')
     if band is None:
+        from habitat import MARK
         if any(p['id'].startswith(MARK+'i-') for p in placed):
             band = habitat_rows(track, progress)
         else:

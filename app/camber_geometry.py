@@ -248,6 +248,17 @@ def check_physics(raw, change):
         raise ValueError('A camber edit leaves the playable physics volume. Reduce its angle.')
 
 
+def _shading_groups(records, active):
+    """A gravel UV split is still one smoothing fan during camber edits."""
+    # Include the opposite side of a UV seam even when the edit stops one
+    # row short. Never combine hard edges or different transverse channels.
+    key = np.column_stack((records['position'], records['normal'], records['uv'][:, ::2]))
+    _, group = np.unique(key, axis=0, return_inverse=True)
+    group = group.ravel()
+    active |= np.isin(group, group[active])
+    return group
+
+
 def visual(raw, change, *, paint=False):
     from cook import arrays, component
     from elatia_road_shoulder import attrs
@@ -280,6 +291,9 @@ def visual(raw, change, *, paint=False):
             active[ids] = True
             touched = active[faces].any(axis=1)
             active[faces[touched].ravel()] = True
+            group = None
+            if paint and rec['uv'].shape[1] == 8:
+                group = _shading_groups(rec, active)
             fan = faces[active[faces].any(axis=1)]
 
             def normals(points):
@@ -287,8 +301,8 @@ def visual(raw, change, *, paint=False):
                 area = np.cross(c-a, b-a)
                 total = np.zeros_like(points)
                 for col in fan.T:
-                    np.add.at(total, col, area)
-                return unit(total[active])
+                    np.add.at(total, col if group is None else group[col], area)
+                return unit(total[active if group is None else group[active]])
 
             def unit(values):
                 return values / np.maximum(1e-12, np.linalg.norm(values, axis=1)[:, None])

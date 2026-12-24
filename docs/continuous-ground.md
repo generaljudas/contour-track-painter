@@ -2,6 +2,12 @@
 
 **Use one soil layer across the landscape and fade the worn gravel into it.** The physical road edge can stay precise while the visible edge varies along the route. The [Hafren Ridge test](#hafren-ridge-crowd-and-dirt-lab) received positive feedback with this treatment at 5.5 m per side.
 
+## Gravel precision on long roads
+
+Starting in 0.3.25, the visible lane, gravel extension and roadside blend use local coordinates for all four lengthwise texture channels. The original coordinate grows by one repeat every 3.6 m. Simulating half-precision storage on a long road can make adjacent rows identical, especially beyond 3.69 km. [The overlay writer](../app/gravel_uv.py) subtracts a whole number of repeats from all three corners of each triangle. It splits render vertices at the joins so interpolation stays continuous. The original survey, world cache, collision and timing remain unchanged. Camber edits share the shading adjustment across these joins.
+
+Rebuild existing stages to pick up this change. Check gravel detail, wheel tracks and both shoulders on a long drive, particularly around 3.69 km and 7.37 km. Binary checks verify texture phase and geometry. The exact runtime precision and visual result require an in-game comparison.
+
 ## Why the earlier builds showed lines
 
 The earlier dune build gave the player three distinct surfaces. The driving mesh used a layered gravel material with dirt, grit, soil, normals and roughness. The verge repeated one pale gravel color texture with a flat normal map. The dunes had a separate matte material. A road-width edit cut the terrain at a fixed offset and moved the shader change to that cut. The sand bake matched only the average gravel color near the rim. Even two identical average colors can respond differently to side light.
@@ -49,7 +55,7 @@ Switching backgrounds requires rebuilding the painting. Compatible placement edi
 
 ### Default ground implementation
 
-- [continuous_ground.py](../app/continuous_ground.py) finds the left and right edges from each survey row. It keeps the seven-column driving section byte-identical. It partitions the other original triangles into extra gravel, a transition and soil. The width targets the middle of the transition. A small side-specific variation breaks up long straight lines. The nominal ramp spans 2 m and contracts when there is less room. Zero or disabled extension starts the ramp at the actual road edge. Vertex interpolation and coarse LiDAR spacing affect its rendered width.
+- [continuous_ground.py](../app/continuous_ground.py) finds the left and right edges from each survey row. The base road retains its seven-column driving section. The final visual overlay splits texture seams without changing the triangles. It partitions the other original triangles into extra gravel, a transition and soil. The width targets the middle of the transition. A small side-specific variation breaks up long straight lines. The nominal ramp spans 2 m and contracts when there is less room. Zero or disabled extension starts the ramp at the actual road edge. Vertex interpolation and coarse LiDAR spacing affect its rendered width.
 - [ground_masks.py](../app/ground_masks.py) pairs local material instances using the installed Elatia shaders. They share two new periodic control maps and a neutral tile normal. The new maps use independent channels, wrapped borders and eight mip levels. Broad variation is procedural. The mask strengths are an artistic choice. No Elatia route-shaped mask is projected onto the new road. The terrain parent retains its stock distant shading inputs.
 - Coincident ground normals are averaged, with the driving mesh taking priority at the road edge. The [dune mesh](../app/dune_surround.py) takes the measured rim normals, including interpolated normals at any newly split edges. The outer soil and dunes share one material reference and one world-space coordinate field. Dunes remain collision-disabled. Explicit terrain brush strokes still replace entire triangles and can make new edges.
 - The physical surface, timing, placement records and driving width are independent of this appearance. A different preset requires a full paint cook. The cached world can be reused. Custom-timed showcase routes still require their dedicated build helpers.
