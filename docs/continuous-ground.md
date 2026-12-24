@@ -12,9 +12,11 @@ Rebuild existing stages to pick up this change. Check gravel detail, wheel track
 
 ### Gold Hill edge experiment
 
-[GoldHillGravel.py](../build/GoldHillGravel.py) prepares a separate paint replacement for the original 69 m Gold Hill test copy. The ordinary stage writer stays at version 2. Use the configured workspace and provide the existing plan ID with `--parent-plan`. The tool prints a new managed plan for review and stops before installation.
+[GoldHillGravel.py](../build/GoldHillGravel.py) prepares a separate paint replacement for the 69 m Gold Hill test copy. The ordinary stage writer stays at version 2. Use the configured workspace and provide the existing plan ID with `--parent-plan`. It accepts the original painting or the first trial with a verified backup of the original painting. The tool prints a new managed plan for review and stops before installation.
 
-The trial adds 7.2 km of whole texture repeats to reproduce long-road precision on the short course. It matches the lane and shoulder along their shared edges and keeps the outer shoulder aligned with the original fade under simulated half precision. The lateral coordinates, blend mask, triangle positions, collision, timing and stage menu remain fixed. The test rejects incompatible joins, including already divergent shading normals.
+The first trial simulated 7.2 km of travel. The driver saw angular patches on both sides despite matching coordinates at the lane edge. Under simulated half precision, 20 shoulder triangles and 240 fade triangles lost longitudinal texture variation. The old face selection extended solid gravel across the first verge cell in places, jumping from 0.9 m to 2.54 m.
+
+Trial 2 uses the actual short route distances. It keeps the lane precision correction, ends solid gravel at the original 0.9 m shoulder and returns the remaining faces to the native roadside material. The first interior mask sample eases into the existing ramp. The outer fade, lane width, triangle positions, collision, timing and stage menu inputs remain fixed. The package checks for flat blend triangles and collapsed longitudinal texture samples. Long offsets are exercised in synthetic tests only. This trial requires the short course's specific layout and matching boundary normals.
 
 Run `python -B build/test_gold_hill_gravel.py` for synthetic checks. In offline Free Practice inspect both sides from low and cockpit views. Watch for a displaced line, sideways stretching, a change in apparent road width or a return of blocky gravel. The GPU sampling precision and appearance still need a driving check.
 

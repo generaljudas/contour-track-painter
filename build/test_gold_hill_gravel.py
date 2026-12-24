@@ -46,12 +46,32 @@ class GoldHillTests(unittest.TestCase):
             changed = bytearray(shoulder)
             attrs(changed)[field][:, 2] += 10.
             with self.assertRaises(ValueError):
-                lab.trial(lane, changed, trim)
+                lab.trial(lane, changed, trim, np.zeros(4))
 
     def test_outer_fade_must_be_separate(self):
         lane, shoulder, _ = fixture()
         with self.assertRaisesRegex(ValueError, 'No space'):
-            lab.trial(lane, shoulder, shoulder)
+            lab.trial(lane, shoulder, shoulder, np.zeros(4))
+
+    def test_uneven_gravel_boundary_returns_to_original_shoulder(self):
+        lane, shoulder, trim = fixture()
+        a, b, c = map(attrs, (lane, shoulder, trim))
+        # Reproduce a full-gravel triangle reaching into the first blend row.
+        faces = arrays(trim)[1]
+        radius = np.abs(c['uv'][:, 2]-.5)
+        face = int(np.argmin(radius[faces].max(axis=1)))
+        enlarged = _section(np.concatenate((b, c)),
+                            np.vstack((arrays(shoulder)[1], faces[face]+len(b))))
+        remaining = _section(c, np.delete(faces, face, axis=0))
+        solid, fade, restored = lab.natural_bands(lane, enlarged, remaining)
+        self.assertEqual(restored, 1)
+        self.assertEqual(len(arrays(solid)[1]), len(arrays(shoulder)[1]))
+        self.assertEqual(len(arrays(fade)[1]), len(faces))
+        self.assertTrue(np.all(np.ptp(attrs(fade)['uv'][arrays(fade)[1], 0], axis=1) > 0))
+        sections, stats = lab.trial(lane, solid, fade, np.zeros(4))
+        self.assertEqual(stats['after']['max_repeat_error'], 0.)
+        np.testing.assert_array_equal(attrs(sections[0])['uv'][arrays(sections[0])[1], ::2],
+                                      a['uv'][arrays(lane)[1], ::2])
 
 
 if __name__ == '__main__':
