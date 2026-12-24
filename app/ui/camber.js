@@ -623,7 +623,6 @@ export function camberEditor(rpc,current){
    document.getElementById('build').click();
   }
  };
- document.getElementById('startCamber').onclick=()=>open();
  document.getElementById('openCamber').onclick=()=>open(current());
  $('Road').onchange=()=>{
   if(!$('Road').value||!canClose()){$('Road').value=road?.stage||'';return}
