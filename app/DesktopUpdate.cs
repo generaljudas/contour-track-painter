@@ -323,6 +323,11 @@ public sealed class DesktopUpdate
         }
     }
 
+    public bool Includes(string ticket, string relative)
+    {
+        return ReadManifest(Path.Combine(Work(ticket), "payload")).files.ContainsKey(relative);
+    }
+
     public void Discard(string ticket) { if (ticket != null) DeleteWork(Work(ticket)); }
 
     public void Begin(string ticket, string resume)

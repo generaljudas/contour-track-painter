@@ -1,4 +1,5 @@
 """Opt-in local drive baselines. Keep authoring IDs separate from installed routes."""
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -10,13 +11,12 @@ NAME = 'stage-protection.json'
 
 def policies():
     from painter import DATA
-    from project import APP
-    local, frozen = DATA/NAME, APP/NAME
-    if not local.exists() and not frozen.exists():
+    local, checksum = DATA/NAME, DATA/(NAME+'.sha256')
+    if not local.exists() and not checksum.exists():
         return {}
     raw = local.read_bytes()
-    if frozen.exists() and raw != frozen.read_bytes():
-        raise ValueError('The workspace drive pins differ from this protected editor.')
+    if checksum.exists() and hashlib.sha256(raw).hexdigest() != checksum.read_text(encoding='ascii').strip():
+        raise ValueError('The workspace drive pins changed. Check the saved stage baselines before continuing.')
     config = json.loads(raw)
     entries = config['stages']
     if config.get('format') != 'contour-stage-protection/1' or not entries:

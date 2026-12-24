@@ -128,7 +128,7 @@ and proposed version with the driver before replacing an installation. In additi
 plan approval, `workflow.install` and `install.apply` require `replace_content` with the
 current 12-character content prefix. The installer rechecks the active parent and the
 original baseline chain. A successful install creates a new linked plan. The initial test
-pins stay frozen. The protected editor blocks ordinary rollback across the drive baseline.
+pins stay frozen. The workspace rules block ordinary rollback across that drive baseline.
 
 ## Camber on an installed road
 

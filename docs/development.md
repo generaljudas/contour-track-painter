@@ -65,13 +65,16 @@ resolved road and complete placement snapshot. Keep official definitions immutab
 The starred entry opens that named draft. Save preserves its previous revision. Save As
 creates a separate experiment that cannot replace the protected drive.
 
-A dedicated local package can carry a byte-identical copy of the file. It refuses a
-missing or different workspace configuration and skips the standard updater. Keep these
-private files out of distributions. A normal package has no embedded drive pins.
+Store drive pins only in the workspace. For a reviewed set, save the lowercase SHA-256
+of the approved file in the adjacent `stage-protection.json.sha256`. Its presence makes
+a missing or changed file an error. Keep independent backups of both files. Never
+include them in app packages. Startup checks for new desktop releases as usual. If a
+downloaded update lacks the drive protection module, Contour warns before restarting
+and lets the user defer the update. Workspaces without pins need no extra steps.
 The [automation guide](../app/AUTOMATION.md#locally-protected-drives) describes the
 additional replacement check. The original test evidence stays frozen across intentional
 installs. Inspect each new build before creating new drive evidence. Ordinary restore
-and deletion of the working draft are blocked in protected mode. Keep the original
+and deletion of the working draft are blocked for tracked stages. Keep the original
 managed rollback and an independent recovery worker. Test with ACR closed.
 
 The editor checks sampled grass roots across the visible terrain, including the sand

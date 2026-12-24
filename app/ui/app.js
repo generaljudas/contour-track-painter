@@ -1373,6 +1373,8 @@ desktop?.addEventListener('message',event=>{
   appUpdateVersion=detail;
   appUpdateButton.textContent='Restart to update';
   reviewAppUpdate();
+ }else if(state==='deferred'){
+  deferAppUpdate(detail);
  }else if(state==='error'){
   deferAppUpdate(detail);
   appUpdateButton.textContent='Retry update';

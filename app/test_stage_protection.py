@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -40,14 +41,24 @@ class ProtectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             guard.review(dict(stage=self.source))
 
-    def test_frozen_profile_fails_closed(self):
+    def test_workspace_protection_is_independent_of_the_editor(self):
         project.APP.mkdir()
-        (project.APP/guard.NAME).write_text(json.dumps(self.cfg))
+        (project.APP/guard.NAME).write_text('stale package data')
         self.assertEqual(guard.policies(), self.cfg['stages'])
-        (self.root/guard.NAME).write_text('{}')
-        with self.assertRaises(ValueError):
+        with patch.object(project, 'APP', self.root/'updated'):
+            self.assertEqual(guard.target(self.source, '1'*32), self.key)
+        with patch.object(painter, 'DATA', self.root/'other-workspace'):
+            self.assertEqual(guard.policies(), {})
+
+    def test_workspace_checksum_rejects_changed_or_missing_pins(self):
+        pins = self.root/guard.NAME
+        (self.root/(guard.NAME+'.sha256')).write_text(hashlib.sha256(pins.read_bytes()).hexdigest()+'\n')
+        self.assertEqual(guard.policies(), self.cfg['stages'])
+        self.pin['draft_id'] = '2'*32
+        pins.write_text(json.dumps(self.cfg))
+        with self.assertRaisesRegex(ValueError, 'pins changed'):
             guard.policies()
-        (self.root/guard.NAME).unlink()
+        pins.unlink()
         with self.assertRaises(FileNotFoundError):
             guard.policies()
 

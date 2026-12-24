@@ -66,8 +66,6 @@ class ContourWindow : Form {
     int sequence;
     bool allowClose, savingBeforeClose;
     readonly string root = AppDomain.CurrentDomain.BaseDirectory;
-    bool ProtectedBuild { get { return File.Exists(Path.Combine(root, "stage-protection.json")); } }
-    string EditorTitle { get { return ProtectedBuild ? "Contour Track Painter · Protected" : "Contour Track Painter"; } }
     readonly DesktopUpdate updater = new DesktopUpdate(AppDomain.CurrentDomain.BaseDirectory);
     DesktopUpdate.Release release;
     string updateTicket;
@@ -137,7 +135,7 @@ class ContourWindow : Form {
 
     public ContourWindow() {
         Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        Text = EditorTitle;
+        Text = "Contour Track Painter";
         Width = 1440; Height = 960; MinimumSize = new System.Drawing.Size(850,600);
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view);
@@ -230,7 +228,7 @@ class ContourWindow : Form {
                     if(preparingExperiment==null)await PreviewEditor((Dictionary<string,object>)message["files"],core);
                     return;
                 }
-                if(type=="update-check" && !ProtectedBuild && !checkingUpdate && updater.Available) {
+                if(type=="update-check" && !checkingUpdate && updater.Available) {
                     checkingUpdate=true;
                     try {
                         release=await updater.Check();
@@ -240,6 +238,18 @@ class ContourWindow : Form {
                 if(type=="update-prepare" && release!=null && !preparingUpdate) await PrepareUpdate();
                 if(type=="update-install" && updateTicket!=null && !savingBeforeClose) {
                     try {
+                        var pins=Path.Combine(dataRoot,"stage-protection.json");
+                        if((File.Exists(pins) || File.Exists(pins+".sha256")) &&
+                           !updater.Includes(updateTicket,"stage_protection.py") &&
+                           MessageBox.Show(this,
+                               "This update lacks the checks that protect your starred drafts and stage installs.\n\n"+
+                               "Your workspace files will stay in place, but the new editor may let you overwrite a protected stage.\n\n"+
+                               "Install the update anyway?",
+                               "Stage protection unavailable",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
+                               MessageBoxDefaultButton.Button2)!=DialogResult.Yes) {
+                            UpdateStatus("deferred","Update postponed. Your stage protections are still active.");
+                            return;
+                        }
                         updater.Begin(updateTicket,null);
                         updateTicket=null;applyingUpdate=true;allowClose=true;Close();
                     } catch(Exception ex) { UpdateStatus("error",ex.Message); }
@@ -291,7 +301,7 @@ class ContourWindow : Form {
                 if(type=="close-error") OfferCloseWithoutSaving(Convert.ToString(message["message"]));
                 if(type=="stage-title") {
                     string name=Convert.ToString(message["name"]);
-                    if(!String.IsNullOrWhiteSpace(name) && name.Length<=120)Text=EditorTitle+" - "+name;
+                    if(!String.IsNullOrWhiteSpace(name) && name.Length<=120)Text="Contour Track Painter - "+name;
                 }
             }catch(Exception) {savingBeforeClose=false;}
         };
