@@ -1,4 +1,4 @@
-"""Experimental visual gravel mapping for the continuous dirt Forward overlay.
+"""Elatia Blend for the continuous dirt Forward overlay.
 
 Use on a fresh, lane-localized painting, before fitting camber. Never run
 against a world package, collision, or an already remapped painting.
@@ -19,7 +19,7 @@ DRY_GRAVEL = 0x00008000
 TILE_M = 5.5
 
 
-def _map(section, lane, station, *, short_control=False):
+def _map(section, lane, station, *, short_control=False, trim=False):
     from cook import arrays
     from elatia_road_shoulder import attrs
 
@@ -58,6 +58,10 @@ def _map(section, lane, station, *, short_control=False):
         x, y = records['position'][:, :2].T
         scale = 3.35 + .26*np.sin(.32*x/100+.27*y/100+side) + .14*np.sin(.8*x/100-.58*y/100)
         phase = np.minimum(distance/scale, 1.)
+        if trim:
+            # On a narrow survey the soil can start inside the normal fade.
+            # Reach its endpoint without moving any faces or widening the lane.
+            phase = np.maximum(phase, uv[:, 0])
         uv[:, 0] = phase
         uv[:, 2] = .5 + side*(.25+.25*phase)
         offset_m = TILE_M*(side*(.55+distance*.23))
@@ -97,14 +101,14 @@ def stations(parts):
     """
     from elatia_road_shoulder import attrs
     from scipy.spatial import cKDTree
-    lane, strip, trim = map(attrs, parts[:3])
+    lane, strip, *rest = map(attrs, parts[:3])
     _, near = cKDTree(strip['position']).query(lane['position'])
     fine = lane['uv'][:, 1]
     distance = (fine + PERIOD*np.rint((strip['uv'][near, 1]-fine)/PERIOD))*3.6
     delta = distance/100 - lane['uv'][:, 5]
     if np.max(abs(delta-np.rint(delta))) > 1e-7:
         raise ValueError('Unexpected lane origin.')
-    return [np.round(d, 6) for d in (distance, strip['uv'][:, 1]*3.6, trim['uv'][:, 1]*3.6)]
+    return [np.round(distance, 6)] + [np.round(a['uv'][:, 1]*3.6, 6) for a in (strip, *rest)]
 
 
 def _join(parts):
@@ -113,7 +117,7 @@ def _join(parts):
     from scipy.spatial import cKDTree
     lane = attrs(parts[0])
     tree = cKDTree(lane['position'])
-    for n in (1, 2):
+    for n in range(1, min(3, len(parts))):
         buf = bytearray(parts[n])
         side = attrs(buf)
         d, ix = tree.query(side['position'])
@@ -144,12 +148,15 @@ def apply(raw, report, *, version=VERSION, short_control=False):
 
     pk = Package(raw)
     index, head, parts, border, box, refs, tail = component(pk, True)
+    # Where there is no solid shoulder, the blend starts right at the lane.
+    # The outer soil layer is optional on narrow surveys.
+    trim = 1 if report.get('transition', {}).get('triangles', {}).get('road', 1) == 0 else 2
     if (report.get('style') != 'continuous-dirt-v1' or 'surface_trial' in report
-            or len(parts) < 4 or len(refs) != len(parts)
+            or len(parts) <= trim or len(refs) != len(parts)
             or sha256(parts[0]).hexdigest() != report['road_section_sha256']
-            or refs[0] != refs[1] or refs[0] == refs[2]
+            or (trim == 2 and refs[0] != refs[1]) or refs[0] == refs[trim]
             or not import_path(pk, refs[0]).endswith('/MI_ElatiaGravel1')
-            or import_path(pk, refs[2]) != report['roadside_material']
+            or import_path(pk, refs[trim]) != report['roadside_material']
             or not report['roadside_material'].endswith('/ContinuousGround/MI_RoadEdge')):
         raise ValueError('Expected a fresh continuous dirt lane, shoulder and blend.')
     # The old solid shoulder can also contain irregular survey triangles.
@@ -164,11 +171,13 @@ def apply(raw, report, *, version=VERSION, short_control=False):
             raise ValueError('Expected the short control painting.')
         distances = [np.round(attrs(b)['uv'][:, 5]*100, 6) for b in parts[:3]]
     else:
-        distances = stations(parts)
-    parts[:3] = [_map(part, i == 0, distances[i], short_control=short_control)
-                 for i, part in enumerate(parts[:3])]
-    _join(parts)
-    refs[1] = refs[2]
+        distances = stations(parts[:trim+1])
+    mapped = [_map(part, i == 0, distances[i], short_control=short_control,
+                   trim=i == trim and not short_control and report['transition']['nominal_blend_m'] < 4)
+              for i, part in enumerate(parts[:trim+1])]
+    _join(mapped)
+    parts[:trim+1] = mapped
+    refs[1] = refs[trim]
     body = (head + struct.pack('<I', len(parts)) + b''.join(parts) + border
             + box.astype('<f8').tobytes() + struct.pack(f'<I{len(refs)}i', len(refs), *refs) + tail)
     result = rewrite_package(pk, {index: body})
@@ -180,3 +189,12 @@ def apply(raw, report, *, version=VERSION, short_control=False):
                    for i, e in enumerate(pk.exports) if i != index)):
         raise ValueError('Gravel mapping changed an unrelated export.')
     return result, sha256(parts[0]).hexdigest()
+
+
+def generate(raw, report):
+    """Map one fresh editor overlay and attach its reproducible recipe."""
+    raw, lane = apply(raw, report)
+    sections = [0, 1, 2] if report['transition']['triangles'].get('road') else [0, 1]
+    report.update(road_section_sha256=lane, surface_trial=dict(
+        version=VERSION, profile=PROFILE_ID, label=PROFILE_NAME, sections=sections))
+    return raw

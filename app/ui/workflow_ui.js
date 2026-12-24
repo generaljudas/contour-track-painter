@@ -379,6 +379,7 @@ export class WorkflowUI {
   const v=plan.stage_version;
   if(plan.protected_parent)$('installPlan').textContent+=' Protected drive '+plan.title+' · Current '+plan.protected_parent.content.slice(0,12)+' · Replacement requires the current ID.';
   if(v)$('installPlan').textContent+=' '+v.route.stage+' · '+(v.route.reverse?'Reverse':'Forward')+' · Build '+v.content.slice(0,12)+' · '+(v.camber?v.edit_count+' camber edits · '+v.camber.slice(0,12):'No camber profile');
+  if(v?.inputs?.surface_trial==='gravel-study-12')$('installPlan').textContent+=' · Elatia Blend 1.0';
   if(previousGround){
    $('buildHeadline').textContent='Rebuild to update the ground';
    $('buildLog').textContent='Build the saved draft again to apply the new ground materials. Your scenery and road width stay the same.';

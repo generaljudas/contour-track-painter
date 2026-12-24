@@ -12,7 +12,7 @@ Rebuild existing stages to pick up this change. Check gravel detail, wheel track
 
 ### Gold Hill edge experiment
 
-[GoldHillGravel.py](../build/GoldHillGravel.py) prepares a separate paint replacement for the 69 m Gold Hill test copy. The ordinary stage writer stays at version 2. Use the configured workspace and provide the existing plan ID with `--parent-plan`. Trial 3 requires the verified trial 2 painting as its control. The tool prints a new managed plan for review and stops before installation.
+[GoldHillGravel.py](../build/GoldHillGravel.py) prepares a separate paint replacement for the 69 m Gold Hill test copy. This historical experiment predates Elatia Blend. Use the configured workspace and provide the existing plan ID with `--parent-plan`. Trial 3 requires the verified trial 2 painting as its control. The tool prints a new managed plan for review and stops before installation.
 
 The first trial simulated 7.2 km of travel. The driver saw angular patches on both sides despite matching coordinates at the lane edge. Under simulated half precision, 20 shoulder triangles and 240 fade triangles lost longitudinal texture variation. The old face selection extended solid gravel across the first verge cell in places, jumping from 0.9 m to 2.54 m.
 
@@ -123,13 +123,13 @@ See the [surveyed sand study](surveyed-sand-study.md) for the accepted Hairpin r
 
 ## Elatia Blend 1.0
 
-Elatia Blend 1.0 identifies the `gravel-study-12` mapping tested locally on Gold Hill Short, El Habal Forward and Pánuco Forward. Ordinary cooks and release recipes remain unchanged. The writer operates on existing continuous dirt overlays and references the installed game materials. It does not package stock textures.
+Contour 0.3.26 uses Elatia Blend 1.0 by default on new Free Draw and imported LiDAR roads, with or without dunes. The standalone driver and the original practice fixture retain their pinned recipes. The writer operates on existing continuous dirt overlays and references the installed game materials. It does not package stock textures.
 
-The Pánuco trial records `profile` (`elatia-blend-v1`) and `label` (`Elatia Blend 1.0`) in `ground_style.surface_trial`. The profile ID also enters the recipe as `build_inputs.surface_profile`. Repainting requires both records to agree and carries the ID forward. The earlier unnamed study builds retain their original identifiers.
+The editor records `profile` (`elatia-blend-v1`) and `label` (`Elatia Blend 1.0`) in `ground_style.surface_trial`. The profile ID also enters the recipe as `build_inputs.surface_profile`. Repainting requires both records to agree and carries the ID forward. The earlier unnamed study builds retain their original identifiers.
 
-The reference survey measured 54 road meshes in Elatia and 82 in Loutraki. Both commonly put the lane in the centre half of UV1 and continue into the outer quarters on the shoulders. Stock road meshes have five 32-bit UV pairs and varying vertex masks. The procedural overlay has four pairs. This experiment approximates the dry look with existing channels, a low-wear mask and Elatia’s typical 4.05 m longitudinal pitch. The two locations use different terrain and lighting.
+The reference survey measured 54 road meshes in Elatia and 82 in Loutraki. Both commonly put the lane in the centre half of UV1 and continue into the outer quarters on the shoulders. Stock road meshes have five 32-bit UV pairs and varying vertex masks. The procedural overlay has four pairs. The writer approximates the dry look with existing channels, a low-wear mask and Elatia’s typical 4.05 m longitudinal pitch. The two locations use different terrain and lighting.
 
-For a fresh lane-localized overlay, `gravel_surface.apply(forward, ground_report)` returns the visual package and the updated lane digest. Run before fitting camber. Preserve the unbanked result for later edits. A reviewed trial records `surface_trial` in both ground style and build inputs. The repaint path only inherits the known recipe from an installed trial and checks the lane digest. The original version 2 precision step remains part of the base recipe.
+For a fresh lane-localized overlay, `gravel_surface.apply(forward, ground_report)` returns the visual package and the updated lane digest. Run before fitting camber. Preserve the unbanked result for later edits. A new build records `surface_trial` in both ground style and build inputs. Banked refreshes recover the installed mapping before applying camber and verify the lane digest. Older banked roads retain their approved mapping. The terrain partition can omit the solid shoulder when the fade starts at the measured edge. The original version 2 precision step remains part of the base recipe.
 
 The mapper derives width from the survey coordinates. The solid driving band ends at the measured edge. It uses the same roadside material on the original shoulder and the trim. Texture variation follows distance along the route. A local origin moves by whole repeats per triangle, with binary spacing chosen so adjacent origins agree in half precision. The writer checks duplicate vertices, end caps, triangle coverage and unrelated exports. A constant station on an original end cap is allowed.
 

@@ -35,7 +35,9 @@ def writers(*, driver_trial=False):
     versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4)
     if not driver_trial:
         from gravel_uv import VERSION
+        from gravel_surface import PROFILE_ID
         versions['gravel_uv'] = VERSION
+        versions['gravel_surface'] = PROFILE_ID
     return versions
 
 
@@ -445,7 +447,12 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     width_checks = []
     terrain_faces = 0
     forward_path = main_path[:-5]+'/_Generated_/'+FORWARD+'.umap'
-    if greece and not original_test:
+    # Free Draw and imported surveys share this writer, with or without a
+    # distant landscape. Banked refreshes inherit their installed recipe in
+    # Unbanked.original. Never apply the surface twice or alter pinned kits.
+    fresh = not driver_trial and not original_test and installed_base is None
+    inherited = installed_base is not None and installed_base.parent.audit['ground_style']['style'] == 'continuous-dirt-v1'
+    if fresh or inherited or (greece and not original_test):
         from continuous_ground import apply as apply_continuous, BAND_M
         forward, ground_art, ground_report = apply_continuous(
             base.read(forward_path), fs, track, progress, doc.get('road_texture_width_m'),
@@ -462,7 +469,11 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     if not driver_trial:
         from gravel_uv import apply as local_gravel
         forward = local_gravel(forward, ground_report)
-        if 'gravel_uv' in ground_report:
+        if fresh:
+            from gravel_surface import generate
+            progress('Laying Elatia Blend 1.0 gravel and blending the shoulders.')
+            forward = generate(forward, ground_report)
+        if fresh or 'gravel_uv' in ground_report:
             for check in width_checks:
                 check.update(driving_section_unchanged=False, driving_geometry_unchanged=True)
     if terrain_marks:
@@ -596,7 +607,9 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     files = sorted(saved['file_hashes']) + [stem+ext for ext in EXTENSIONS]
     file_hashes = {**saved['file_hashes'], **{stem+ext: _filehash(directory/(stem+ext)) for ext in EXTENSIONS}}
     timings['package_and_verify'] = round(time.perf_counter()-phase, 2)
-    return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision,
+    surface = ground_report.get('surface_trial')
+    recipe = dict(build_inputs=dict(surface_trial=surface['version'], surface_profile=surface['profile'])) if surface else {}
+    return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision, **recipe,
                 project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(driver_trial=driver_trial),
                 photo_sha256=fingerprint(doc.get("loading_photo")), lighting=lighting,
                 representation='lidar-world-native-hism', changes=len(doc.get('added', [])),

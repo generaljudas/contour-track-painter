@@ -170,8 +170,10 @@ class Unbanked:
             # fresh bytes before fitting camber, then preserve_edges checks
             # the complete UVs and keeps the approved shoulder shading.
             from gravel_surface import PROFILE_ID, PROFILE_NAME, VERSION, apply
+            counts = self.audit['ground_style'].get('transition', {}).get('triangles', {})
+            sections = [0, 1, 2] if counts.get('road', 1) else [0, 1]
             if (not isinstance(trial, dict) or trial.get('version') != VERSION
-                    or trial.get('sections') != [0, 1, 2] or version != VERSION):
+                    or trial.get('sections') != sections or version != VERSION):
                 raise ValueError('Unsupported gravel trial on the installed road.')
             # The original study builds predate named profiles.
             if 'profile' in trial or 'label' in trial or 'surface_profile' in inputs:
@@ -199,7 +201,9 @@ class Unbanked:
         index, head, parts, *_ = component(pk, True)
         offset = pk.exports[index].data_offset + len(head) + 4 + len(parts[0])
         out = bytearray(raw)
-        for i in (1, 2):
+        profile = self.parent.audit['ground_style'].get('surface_trial') or {}
+        indices = profile.get('sections', [0, 1, 2])[1:]
+        for i in indices:
             before, after = prior[i], parts[i]
             if before != after:
                 old, new = attrs(before), attrs(after)
@@ -209,7 +213,7 @@ class Unbanked:
                 out[offset:offset+len(after)] = before
             offset += len(after)
         result = bytes(out)
-        if sections(result)[1:3] != prior[1:3]:
+        if sections(result)[1:1+len(indices)] != prior[1:1+len(indices)]:
             raise ValueError('Could not retain the approved road edges.')
         return result
 
@@ -266,6 +270,9 @@ def finish(parent, folder, audit, doc, directory, identity, progress):
                 'stage_dressing', 'replay_cameras', 'photo_sha256'):
         built[key] = audit[key]
     trial = parent.audit.get('ground_style', {}).get('surface_trial')
+    # Refreshing a banked stage keeps the installed surface writer identity.
+    if 'gravel_surface' not in (parent.audit.get('writers') or {}):
+        built['writers'] = {k:v for k,v in built['writers'].items() if k != 'gravel_surface'}
     if trial:
         built['ground_style'] = dict(audit['ground_style'], surface_trial=trial,
                                      road_section_sha256=parent.audit['ground_style']['road_section_sha256'])
