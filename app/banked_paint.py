@@ -99,6 +99,28 @@ class OriginalWorld:
         return selected
 
 
+def verify_verge_repair(parent, change, candidate):
+    """Compare a legacy repaint with a camber-only repair of its original paint."""
+    from camber_geometry import sections, visual
+    from cook import arrays
+    from elatia_road_shoulder import attrs
+
+    archive = parent.archive('paint')
+    installed = sections(archive.read(parent.forward))
+    _, original = parent.original('paint', parent.forward, archive)
+    repaired, _ = visual(original, change, paint=True)
+    reference = sections(repaired)
+    for i in (1, 2):
+        # The old verge heights and shading may change. The mask, UVs,
+        # triangles and horizontal footprint must remain exactly as installed.
+        a, b = attrs(installed[i]), attrs(reference[i])
+        if (candidate[i] != reference[i]
+                or not np.array_equal(arrays(installed[i])[1], arrays(reference[i])[1])
+                or not np.array_equal(a['position'][:, :2], b['position'][:, :2])
+                or not all(np.array_equal(a[key], b[key]) for key in ('color', 'uv'))):
+            raise ValueError('The repaint differs from the verified verge repair.')
+
+
 class Unbanked:
     """A newly cooked unbanked painting can be fitted exactly once."""
     def __init__(self, parent, folder, audit):
@@ -120,12 +142,15 @@ class Unbanked:
     original = camber.Installed.original
     road = camber.Installed.road
 
-    def preserve_edges(self, raw):
+    def preserve_edges(self, raw, change):
         """Keep approved shoulder shading when only the lane has new UV seams."""
         from camber_geometry import sections
         from cook import arrays, component
         from elatia_road_shoulder import attrs
         from stagegen.extract.zen import Package
+        if self.parent.repair:
+            verify_verge_repair(self.parent, change, sections(raw))
+            return raw
         prior = sections(self.parent.archive('paint').read(self.forward))
         pk = Package(raw)
         index, head, parts, *_ = component(pk, True)

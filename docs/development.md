@@ -47,6 +47,9 @@ An installed banked Forward stage can refresh its scenery from an intact matchin
 Build & Install freezes the selected parent, restores original road and collision chunks in a
 temporary folder and reapplies the installed edits once. Each survey row must match after
 one translation. The rebuild keeps timing, notes, photo, width and horizon selection fixed.
+For stages built before verge fitting, the refresh also fits the slopes beside the lane.
+The two edge sections must match a separate camber repair of the original paint byte for
+byte. Their horizontal footprint, triangles, colors and UVs must match the installed stage.
 It rejects placeholders, missing placements and changes to the generated ID set.
 Reconcile those cases from the original authoring data first. Pending plans from earlier
 writers must be rebuilt. Restore still uses the original approved plan.

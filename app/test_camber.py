@@ -5,6 +5,37 @@ from camber_geometry import expanded_bounds, displacements, profile, verify_reli
 
 
 class InstalledRoadTests(unittest.TestCase):
+    def test_legacy_verge_requires_exact_repair_and_same_footprint(self):
+        from unittest.mock import Mock, patch
+        from banked_paint import verify_verge_repair
+
+        parent = Mock(forward='road')
+        parent.archive.return_value.read.return_value = b'installed'
+        parent.original.return_value = ('paint', b'original')
+        old = [b'lane', b'edge', b'fade']
+        fixed = [b'lane', b'new edge height', b'new fade height']
+        candidate = [b'lane with seams', *fixed[1:]]
+        change = object()
+        def vertices(z):
+            return dict(position=np.array([[1., 2., z]]), color=np.zeros(4), uv=np.zeros(8))
+        prior, after = vertices(0.), vertices(.2)
+        with patch('camber_geometry.visual', return_value=(b'repaired', 2)) as fit, \
+                patch('camber_geometry.sections', side_effect={b'installed':old, b'repaired':fixed}.__getitem__), \
+                patch('elatia_road_shoulder.attrs', side_effect=lambda p: prior if p in old else after), \
+                patch('cook.arrays', return_value=(None, [0,1,2])):
+            verify_verge_repair(parent, change, candidate)
+            fit.assert_called_once_with(b'original', change, paint=True)
+            for i in (1, 2):
+                wrong = candidate.copy()
+                wrong[i] = old[i]
+                with self.assertRaises(ValueError):
+                    verify_verge_repair(parent, change, wrong)
+            for field in ('position', 'color', 'uv'):
+                after = vertices(.2)
+                after[field].flat[0] += .01
+                with self.assertRaises(ValueError):
+                    verify_verge_repair(parent, change, candidate)
+
     def test_unbanked_grass_checks_the_whole_survey_and_sand(self):
         from camber_scenery import Ground, fit_roots, seat_cells
         from ground_contact import FIELD_GRASS

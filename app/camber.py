@@ -301,7 +301,7 @@ def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True, 
                 else:
                     raw, counts[label] = geometry.visual(raw, change, paint=role == 'paint')
                     if role == 'paint' and hasattr(parent, 'preserve_edges'):
-                        raw = parent.preserve_edges(raw)
+                        raw = parent.preserve_edges(raw, change)
             if label == 'world':
                 after, _ = geometry.corridor(raw)
                 error = geometry.verify_relief(rows, after, angles)
