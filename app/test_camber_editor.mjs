@@ -105,7 +105,7 @@ for(let attempt=0;attempt<2;attempt++){
  assert.equal(opened.at(-1),'lidar-survey');
  click('Close');
 }
-await get('startCamber').click();
+await camber.open();
 assert.equal(cb('PickerHint').textContent,'Choose an installation');
 click('Close');
 // Opening camber on top of a modified drawing must keep the frame alive.
