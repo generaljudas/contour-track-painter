@@ -11,7 +11,7 @@ VERSION = 2
 PERIOD = 16
 
 
-def local_section(section):
+def local_section(section, *, metres_per_tile=3.6):
     """Split only render vertices shared across different whole-tile offsets.
 
     A per-vertex modulo would interpolate backwards over a seam. All three
@@ -40,8 +40,8 @@ def local_section(section):
     unique, inverse = np.unique(keys, return_inverse=True)
     group, source = np.divmod(unique, len(records))
     local = records[source]
-    shifts = np.column_stack((group*PERIOD, group*(PERIOD//2),
-                              np.rint(group*PERIOD*3.6/100), np.rint(group*PERIOD*3.6/100)))
+    coarse = np.rint(group*PERIOD*metres_per_tile/100)
+    shifts = np.column_stack((group*PERIOD, group*(PERIOD//2), coarse, coarse))
     local['uv'][:, 1::2] -= shifts
     indices = inverse.reshape(faces.shape).astype('<u4')
     raw = b''.join((section[:start-4], struct.pack('<I', len(local)), local.tobytes(),

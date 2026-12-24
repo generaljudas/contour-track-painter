@@ -24,6 +24,88 @@ def fixture():
 
 
 class GoldHillTests(unittest.TestCase):
+    def test_repaint_inherits_only_the_installed_trial(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from banked_paint import Unbanked
+        from gravel_surface import VERSION
+        base = object.__new__(Unbanked)
+        base.audit = dict(ground_style={})
+        old = dict(ground_style=dict(road_section_sha256='lane'), build_inputs={})
+        base.parent = SimpleNamespace(audit=old)
+        with patch('camber.Installed.original', return_value=('paint', b'fresh')), \
+                patch('gravel_surface.apply', return_value=(b'trial', 'lane')) as apply:
+            self.assertEqual(base.original('paint', '', None)[1], b'fresh')
+            old['build_inputs']['surface_trial'] = VERSION
+            with self.assertRaisesRegex(ValueError, 'Unsupported'):
+                base.original('paint', '', None)
+            old['ground_style']['surface_trial'] = dict(version=VERSION, sections=[0, 1, 2])
+            self.assertEqual(base.original('world', '', None)[1], b'fresh')
+            self.assertEqual(base.original('paint', '', None)[1], b'trial')
+            apply.assert_called_once_with(b'fresh', {})
+            old['ground_style']['road_section_sha256'] = 'other'
+            with self.assertRaisesRegex(ValueError, 'lane'):
+                base.original('paint', '', None)
+
+    def test_surface_remains_detailed_at_large_station_offsets(self):
+        from gravel_surface import DRY_GRAVEL, _join, _map, stations
+        from gravel_uv import local_section
+        for shift in (0, .5, 1, 2, 3, 100):
+            lane, shoulder, trim = [lab.advance(part, shift*lab.OFFSET) for part in fixture()]
+            lane = local_section(lane)[0]
+            source = [lane, shoulder, trim]
+            d = stations(source)
+            result = [_map(part, n == 0, d[n]) for n, part in enumerate(source)]
+            self.assertEqual(result, [_map(part, n == 0, d[n]) for n, part in enumerate(source)])
+            _join(result)
+            for n, (old, new) in enumerate(zip(source, result, strict=True)):
+                before = attrs(old)[arrays(old)[1]]
+                after = attrs(new)[arrays(new)[1]]
+                self.assertTrue(np.all(after['color'] == DRY_GRAVEL))
+                for key in ('position', 'normal', 'tangent'):
+                    np.testing.assert_array_equal(before[key], after[key])
+                uv = after['uv']
+                self.assertTrue(np.all(np.ptp(lab.half(uv[:, :, 1]), axis=1) > 0))
+                self.assertLess(np.max(abs(uv[:, :, 1])), 10)
+                np.testing.assert_allclose(uv[:, :, 3], .5 + .5*uv[:, :, 1])
+                np.testing.assert_allclose(uv[:, :, 6], 1-uv[:, :, 4])
+                if n:
+                    self.assertTrue(np.all(abs(uv[:, :, 2]-.5) >= .25-1e-7))
+                    self.assertTrue(np.all(abs(uv[:, :, 6]-.5) >= .55-.083-1e-7))
+                else:
+                    self.assertEqual((uv[:, :, 2].min(), uv[:, :, 2].max()), (.25, .75))
+            self.assertEqual(lab.seam(*result[:2])['max_repeat_error'], 0.)
+            self.assertEqual(lab.seam(*result[1:], outer_edges=22)['max_repeat_error'], 0.)
+
+    def test_shared_vertices_must_agree_after_half_precision_rounding(self):
+        from gravel_surface import _join, _map, stations
+        lane, shoulder, trim = fixture()
+        d = stations([lane, shoulder, trim])
+        result = [_map(s, i == 0, d[i]) for i, s in enumerate((lane, shoulder, trim))]
+        _join(result)
+        buf = bytearray(result[1])
+        attrs(buf)['uv'][:, 1] += .125
+        with self.assertRaisesRegex(ValueError, 'shared vertex'):
+            _join([result[0], bytes(buf), result[2]])
+        wrong = bytearray(lane)
+        attrs(wrong)['uv'][:, 5] += .125
+        with self.assertRaisesRegex(ValueError, 'origin'):
+            stations([bytes(wrong), shoulder, trim])
+
+
+    def test_surface_rejects_double_mapping_or_wrong_section(self):
+        from gravel_surface import _map
+        lane, shoulder, _ = fixture()
+        d = attrs(lane)['uv'][:, 1]*3.6
+        with self.assertRaisesRegex(ValueError, 'unmodified'):
+            _map(_map(lane, True, d), True, d)
+        with self.assertRaisesRegex(ValueError, 'overlaps'):
+            _map(lane, False, d)
+        buf = bytearray(shoulder)
+        attrs(buf)['uv'][0, 6] = np.nan
+        with self.assertRaisesRegex(ValueError, 'coordinates'):
+            _map(buf, False, d)
+
     def test_lateral_mapping_preserves_every_other_byte_and_both_joins(self):
         control, _ = lab.trial(*fixture(), np.zeros(4))
         result, stats = lab.lateral_bands(*control)

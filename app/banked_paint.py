@@ -160,7 +160,23 @@ class Unbanked:
     def archive(self, role):
         return _container(self.mods/(self.stems[role]+'.utoc'))
 
-    original = camber.Installed.original
+    def original(self, role, path, archive):
+        label, raw = camber.Installed.original(self, role, path, archive)
+        trial = self.parent.audit['ground_style'].get('surface_trial')
+        version = (self.parent.audit.get('build_inputs') or {}).get('surface_trial')
+        if role == 'paint' and (trial is not None or version is not None):
+            # Only inherit a previously installed trial. Recreate it on
+            # fresh bytes before fitting camber, then preserve_edges checks
+            # the complete UVs and keeps the approved shoulder shading.
+            from gravel_surface import VERSION, apply
+            if (not isinstance(trial, dict) or trial.get('version') != VERSION
+                    or trial.get('sections') != [0, 1, 2] or version != VERSION):
+                raise ValueError('Unsupported gravel trial on the installed road.')
+            raw, lane = apply(raw, self.audit['ground_style'])
+            if lane != self.parent.audit['ground_style']['road_section_sha256']:
+                raise ValueError('The replacement gravel lane has changed.')
+        return label, raw
+
     road = camber.Installed.road
 
     def preserve_edges(self, raw, change):
@@ -243,5 +259,10 @@ def finish(parent, folder, audit, doc, directory, identity, progress):
     for key in ('ground_style', 'writers', 'ground_contact', 'horizon', 'painted_instances',
                 'stage_dressing', 'replay_cameras', 'photo_sha256'):
         built[key] = audit[key]
+    trial = parent.audit.get('ground_style', {}).get('surface_trial')
+    if trial:
+        built['ground_style'] = dict(audit['ground_style'], surface_trial=trial,
+                                     road_section_sha256=parent.audit['ground_style']['road_section_sha256'])
+        inputs['surface_trial'] = trial['version']
     guard(parent, built)
     return built

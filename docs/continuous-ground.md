@@ -120,3 +120,15 @@ The default Desert Dunes build, a saved `continuous_dunes` project and a project
 3. Check crowd reactions, clipping, audio and replay cuts separately. Measure frame times in the busy 3.40–3.50 km section and in an open section. These checks and wider testing across routes remain open.
 
 See the [surveyed sand study](surveyed-sand-study.md) for the accepted Hairpin ripple pattern, the 54 m foliage experiment and low-sun comparisons.
+
+## Experimental dry gravel
+
+The `gravel-study-12` recipe is a local trial on Gold Hill Short and El Habal Forward. Ordinary cooks and release recipes remain unchanged. The writer operates on existing continuous dirt overlays and references the installed game materials. It does not package stock textures.
+
+The reference survey measured 54 road meshes in Elatia and 82 in Loutraki. Both commonly put the lane in the centre half of UV1 and continue into the outer quarters on the shoulders. Stock road meshes have five 32-bit UV pairs and varying vertex masks. The procedural overlay has four pairs. This experiment approximates the dry look with existing channels, a low-wear mask and Elatia’s typical 4.05 m longitudinal pitch. The two locations use different terrain and lighting.
+
+For a fresh lane-localized overlay, `gravel_surface.apply(forward, ground_report)` returns the visual package and the updated lane digest. Run before fitting camber. Preserve the unbanked result for later edits. A reviewed trial records `surface_trial` in both ground style and build inputs. The repaint path only inherits the known recipe from an installed trial and checks the lane digest. The original version 2 precision step remains part of the base recipe.
+
+The mapper derives width from the survey coordinates. The solid driving band ends at the measured edge. It uses the same roadside material on the original shoulder and the trim. Texture variation follows distance along the route. A local origin moves by whole repeats per triangle, with binary spacing chosen so adjacent origins agree in half precision. The writer checks duplicate vertices, end caps, triangle coverage and unrelated exports. A constant station on an original end cap is allowed.
+
+Test with fixed external replay views across lighting conditions. Compare wheel marks, both shoulders, shadowed bends and long straights separately. Gold Hill trials 6 and 8–11 showed why clean UV checks alone cannot certify appearance. The dry trial has no wet-weather acceptance or general rollout.
