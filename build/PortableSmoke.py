@@ -178,10 +178,12 @@ with patch.object(project,'game',return_value=g):
             assert dressing['overrides']+dressing['added_cells']==len(dressing['cells'])
             assert len(set(r['copy_id'] for r in dressing['cells']))==len(dressing['cells'])
             assert not any(name in sys.modules for name in ('spectator_scan','spectator_probe','hafren_spectators'))
+        assert ground['style']=='continuous-dirt-v1'
+        assert ground['surface_trial']['profile']==audit['writers']['gravel_surface']=='elatia-blend-v1'
+        assert audit['build_inputs']['surface_profile']=='elatia-blend-v1'
         if c.get('no_background'):
-            assert ground['style']=='wales-fresh-v2' and audit['horizon'] is None
+            assert audit['horizon'] is None
         else:
-            assert ground['style']=='continuous-dirt-v1'
             assert audit['horizon']['preset']=='elatia_360'
             if c['review']:
                 assert audit['horizon']['variation']==3
