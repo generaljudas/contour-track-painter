@@ -22,7 +22,8 @@ from stagegen.build.zen_write import rewrite_package
 from stagegen.extract.zen import Package
 
 STAGE = 'lidar-8c25e502748d'
-VERSION = 'gold-hill-edge-2'
+CONTROL = 'gold-hill-edge-2'
+VERSION = 'gold-hill-edge-3'
 # Synthetic tests only. Never add the long-distance stress offset to a drive.
 OFFSET = np.array([2000., 1000., 72., 72.])
 
@@ -42,7 +43,7 @@ def half(values):
     return values.astype('<f2').astype('<f8')
 
 
-def seam(lane, shoulder):
+def seam(lane, shoulder, *, outer_edges=None):
     """Match actual shared edges and compare both endpoints in triangle order."""
     left, right = attrs(lane), attrs(shoulder)
     distance, _ = cKDTree(left['position']).query(right['position'])
@@ -60,13 +61,19 @@ def seam(lane, shoulder):
                 pairs.setdefault(key, [[], []])[sign].append(edge)
     joins = [(a[0], b[0]) for a, b in pairs.values() if len(a) == len(b) == 1]
     require(joins, 'No shared lane edges.')
-    require(len(joins) == 2*(len(np.unique(left['position'], axis=0))//7-1),
-            'Unexpected lane edge count.')
+    expected = 2*(len(np.unique(left['position'], axis=0))//7-1) if outer_edges is None else outer_edges
+    require(len(joins) == expected, 'Unexpected shared edge count.')
     a, b = np.array(joins).transpose(1, 0, 2)
     require(set(b.ravel()) == set(np.flatnonzero(distance < 1.e-4)), 'Incomplete seam.')
     for name in ('position', 'normal', 'tangent', 'color'):
         require(np.allclose(left[name][a], right[name][b], atol=1.e-6, rtol=0),
                 'Different edge ' + name)
+    if outer_edges is not None:
+        # U0 becomes a blend mask on the trim. Only compare the new U1 here.
+        require(np.allclose(left['uv'][a, 2], right['uv'][b, 2], atol=1.e-8, rtol=0),
+                'Broken shoulder to verge U1 join.')
+        return dict(edges=len(joins), max_repeat_error=float(np.max(abs(
+            half(left['uv'][a, 2]) - half(right['uv'][b, 2])))))
     delta = half(left['uv'][a]) - half(right['uv'][b])
     # A common integer shift at BOTH ends is invisible along the whole edge.
     error = abs(delta - np.rint(delta.mean(axis=1, keepdims=True)))
@@ -185,6 +192,44 @@ def natural_bands(lane, shoulder, trim):
     return solid, fade, int((~strip).sum())
 
 
+def lateral_bands(lane, shoulder, trim):
+    """Map only U1 onto the central half and outer quarters of one repeat.
+
+    On the control, U1 is linear in lateral distance. The lane spans 0..1
+    and each verge extrapolates past its edge. Preserve the exact blend mask.
+    """
+    sections = [bytearray(part) for part in (lane, shoulder, trim)]
+    road, strip, fade = [attrs(part)['uv'][:, 2] for part in sections]
+    require(all(np.isfinite(u).all() for u in (road, strip, fade)) and
+            abs(road.min()) < 1.e-8 and abs(road.max()-1) < 1.e-8 and
+            np.all((strip <= 1.e-8) | (strip >= 1-1.e-8)) and
+            np.all((fade < 0) | (fade > 1)), 'Expected the original full-width U1 mapping.')
+    left, right = -fade.min(), fade.max()-1
+    require(min(left, right) > 0, 'Missing verge.')
+    road[:] = .25 + .5*np.clip(road, 0., 1.)
+    for part, u in zip(sections[1:], (strip, fade), strict=True):
+        side = u < .5
+        require(np.all(np.ptp(side[arrays(part)[1]].astype(int), axis=1) == 0),
+                'Triangle crosses the driving lane.')
+        u[side] = .25*(1 + np.minimum(u[side], 0.)/left)
+        u[~side] = .75 + .25*(np.maximum(u[~side], 1.)-1)/right
+        require(u.min() >= 0 and u.max() <= 1 and np.all((u <= .25) | (u >= .75)),
+                'Roadside entered the centre band.')
+
+    result = list(map(bytes, sections))
+    inner = seam(*result[:2])
+    outer = seam(*result[1:], outer_edges=inner['edges'])
+    require(inner['max_repeat_error'] == outer['max_repeat_error'] == 0,
+            'Mismatched texture coordinates at the joins.')
+    for old, new in zip((lane, shoulder, trim), result, strict=True):
+        check = bytearray(new)
+        attrs(check)['uv'][:, 2] = attrs(old)['uv'][:, 2]
+        require(bytes(check) == old, 'Changed data outside U1.')
+    return result, dict(control=CONTROL, channel='U1', lane=[.25, .75],
+                        previous_side_repeats=[float(left), float(right)],
+                        inner=inner, outer=outer)
+
+
 def patch(raw, ground):
     pk = Package(raw)
     index, head, parts, border, box, refs, tail = component(pk, True)
@@ -192,9 +237,11 @@ def patch(raw, ground):
             sha256(parts[0]).hexdigest() == ground['road_section_sha256'] and
             ground['transition']['triangles'] == dict(road=len(arrays(parts[1])[1]),
                                                       trim=len(arrays(parts[2])[1])),
-            'Expected the original Gold Hill lane, shoulder, trim and dunes.')
-    solid, fade, moved = natural_bands(*parts[:3])
-    parts[:3], evidence = trial(parts[0], solid, fade, np.zeros(4))
+            'Expected the Gold Hill lane, shoulder, trim and dunes.')
+    control = ground['gravel_uv']
+    require(control['version'] == CONTROL and control['shoulder_m'] == .9 and
+            control['shift'] == [0.]*4, 'Expected the unshifted trial 2 painting.')
+    parts[:3], evidence = lateral_bands(*parts[:3])
     for part in parts[:3]:
         coords = half(attrs(part)['uv'][:, 1::2])[arrays(part)[1]]
         require(np.all(np.ptp(coords, axis=1) > 0), 'Collapsed longitudinal texture detail.')
@@ -208,41 +255,8 @@ def patch(raw, ground):
             all(pk.export_bytes(e) == saved.export_bytes(saved.exports[i])
                 for i, e in enumerate(pk.exports) if i != index), 'Changed unrelated data.')
     ground['road_section_sha256'] = sha256(parts[0]).hexdigest()
-    ground['transition'].update(driving_section_unchanged=False, driving_geometry_unchanged=True)
-    ground['transition']['triangles'] = dict(road=len(arrays(solid)[1]), trim=len(arrays(fade)[1]))
-    ground['gravel_uv'] = dict(version=VERSION, sections=[dict(section=i) for i in range(3)],
-                               restored_verge_faces=moved, shoulder_m=.9, **evidence)
+    ground['gravel_uv'] = dict(control, version=VERSION, lateral=evidence)
     return out
-
-
-def original(parent):
-    """Rebuild a rejected trial only from the verified pre-trial painting."""
-    from new_stage_install import _container, EXTENSIONS
-    from painter import read
-    from deployment import digest
-    from scene import fingerprint
-
-    previous = parent.audit.get('trial_parent')
-    if previous is None:
-        return parent.audit, parent.archive('paint')
-    require(parent.audit['ground_style']['gravel_uv']['version'] == 'gold-hill-edge-1',
-            'Expected the first edge trial.')
-    plan = read(parent.source/'install-plan.json')
-    prior = Path(plan['previous_metadata']['registration']['source']).resolve()
-    require(prior.parent == parent.source.parent, 'Unexpected source directory.')
-    old = read(prior/'install-plan.json')
-    require(old['plan_id'] == previous['plan'] == fingerprint(
-        {k:v for k,v in old.items() if k != 'plan_id'})[:16]
-        and old['stage'] == STAGE and digest(prior/'audit.json') == old['audit_sha256'],
-        'Original Gold Hill audit changed.')
-    audit = read(prior/'audit.json')
-    stem = next(s for s,r in audit['container_roles'].items() if r == 'paint')
-    folder = parent.source/'backup'
-    for ext in EXTENSIONS:
-        name = stem+ext
-        require(digest(folder/name) == plan['actions']['remove'][name]['sha256']
-                == audit['file_hashes'][name], 'Original Gold Hill painting changed.')
-    return audit, _container(folder/(stem+'.utoc'))
 
 
 def prepare(expected):
@@ -262,11 +276,10 @@ def prepare(expected):
     parent.verify_install(expected)
     old = parent.archive('paint')
     prior = parent.audit
-    baseline, source = original(parent)
-    require('gravel_uv' not in baseline['ground_style'] and baseline['revision'] == prior['revision']
-            and baseline['project_sha256'] == prior['project_sha256'], 'Unexpected baseline.')
-    ground = copy.deepcopy(baseline['ground_style'])
-    raw = source.read(parent.forward)
+    require(prior['writers'].get('gravel_uv') == CONTROL and prior.get('trial_parent'),
+            'Select the managed trial 2 painting.')
+    ground = copy.deepcopy(prior['ground_style'])
+    raw = old.read(parent.forward)
     fixed = patch(raw, ground)
     directory = DATA/'builds'/(STAGE+'-'+uuid.uuid4().hex)
     directory.mkdir()

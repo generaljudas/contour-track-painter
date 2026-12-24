@@ -12,13 +12,15 @@ Rebuild existing stages to pick up this change. Check gravel detail, wheel track
 
 ### Gold Hill edge experiment
 
-[GoldHillGravel.py](../build/GoldHillGravel.py) prepares a separate paint replacement for the 69 m Gold Hill test copy. The ordinary stage writer stays at version 2. Use the configured workspace and provide the existing plan ID with `--parent-plan`. It accepts the original painting or the first trial with a verified backup of the original painting. The tool prints a new managed plan for review and stops before installation.
+[GoldHillGravel.py](../build/GoldHillGravel.py) prepares a separate paint replacement for the 69 m Gold Hill test copy. The ordinary stage writer stays at version 2. Use the configured workspace and provide the existing plan ID with `--parent-plan`. Trial 3 requires the verified trial 2 painting as its control. The tool prints a new managed plan for review and stops before installation.
 
 The first trial simulated 7.2 km of travel. The driver saw angular patches on both sides despite matching coordinates at the lane edge. Under simulated half precision, 20 shoulder triangles and 240 fade triangles lost longitudinal texture variation. The old face selection extended solid gravel across the first verge cell in places, jumping from 0.9 m to 2.54 m.
 
 Trial 2 uses the actual short route distances. It keeps the lane precision correction, ends solid gravel at the original 0.9 m shoulder and returns the remaining faces to the native roadside material. The first interior mask sample eases into the existing ramp. The outer fade, lane width, triangle positions, collision, timing and stage menu inputs remain fixed. The package checks for flat blend triangles and collapsed longitudinal texture samples. Long offsets are exercised in synthetic tests only. This trial requires the short course's specific layout and matching boundary normals.
 
-Run `python -B build/test_gold_hill_gravel.py` for synthetic checks. In offline Free Practice inspect both sides from low and cockpit views. Watch for a displaced line, sideways stretching, a change in apparent road width or a return of blocky gravel. The GPU sampling precision and appearance still need a driving check.
+Trial 2 looked natural near the marshals, but tyre patterns appeared on the verge and a straight colour boundary remained visible. Trial 3 tests the [Greek survey](https://github.com/generaljudas/contour-track-painter/pull/141) observation that the lane usually occupies the middle half of the second texture coordinate. Each side previously continued another 1.569 repeats beyond the lane. The replacement assigns U1 from 0.25 to 0.75 on the lane and spreads each remaining quarter across the corresponding shoulder and verge. It checks both joins and verifies that restoring U1 recovers each original section byte for byte. The blend mask and all longitudinal coordinates stay fixed.
+
+Run `python -B build/test_gold_hill_gravel.py` for synthetic checks. In offline Free Practice compare the marshal area, arch and bend under matching lighting. Inspect both shoulders from low and cockpit views. Check the repeated ruts separately from the straight line. Watch for sideways stretching, a change in apparent road width or a return of blocky gravel. The GPU sampling precision and appearance still need a driving check.
 
 ## Why the earlier builds showed lines
 

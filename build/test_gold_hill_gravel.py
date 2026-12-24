@@ -24,6 +24,35 @@ def fixture():
 
 
 class GoldHillTests(unittest.TestCase):
+    def test_lateral_mapping_preserves_every_other_byte_and_both_joins(self):
+        control, _ = lab.trial(*fixture(), np.zeros(4))
+        result, stats = lab.lateral_bands(*control)
+        for name in ('inner', 'outer'):
+            self.assertEqual(stats[name], dict(edges=22, max_repeat_error=0.))
+        for i, (old, new) in enumerate(zip(control, result, strict=True)):
+            expected = attrs(old)['uv'][:, 2]
+            u = attrs(new)['uv'][:, 2]
+            if i == 0:
+                np.testing.assert_allclose(u, .25 + .5*expected)
+            else:
+                self.assertTrue(np.all((u >= 0) & (u <= 1)))
+                self.assertTrue(np.all(u[expected < .5] <= .25))
+                self.assertTrue(np.all(u[expected > .5] >= .75))
+                self.assertTrue(np.all(np.ptp(lab.half(u)[arrays(new)[1]], axis=1) > 0))
+            restored = bytearray(new)
+            attrs(restored)['uv'][:, 2] = expected
+            self.assertEqual(bytes(restored), old)
+        self.assertEqual((u.min(), u.max()), (0, 1))
+        with self.assertRaisesRegex(ValueError, 'full-width'):
+            lab.lateral_bands(*result)
+
+    def test_lateral_mapping_rejects_a_detached_verge(self):
+        control, _ = lab.trial(*fixture(), np.zeros(4))
+        fade = bytearray(control[2])
+        attrs(fade)['uv'][:, 2] += .01
+        with self.assertRaisesRegex(ValueError, 'verge U1'):
+            lab.lateral_bands(*control[:2], fade)
+
     def test_shared_phase_and_same_footprint(self):
         lane, shoulder, trim = fixture()
         for factor in (0., .5, 1., 2., 3.):
