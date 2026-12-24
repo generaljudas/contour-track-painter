@@ -1,6 +1,6 @@
 # Review an installed stage in replay
 
-Experimental Windows developer tool. The camera and gallery have synthetic tests. Live capture and scenery loading need an offline check on ACR build 26756580.
+Experimental Windows developer tool. Tested in offline Free Practice on ACR build 26756580. This source tool is separate from the packaged editor.
 
 ## Choose a route
 
@@ -16,7 +16,7 @@ The first command lists compatible managed Forward roads. The second saves a cam
 
 ## Capture a review
 
-Close ACR first. Select this option only when you want the temporary helper installed and a game session launched. Quick Drive starts one local Free Practice session with a Škoda Fabia RS Rally2 at clear noon, zero wetness and zero snow. This uses ACR's renderer and can take focus. Normal session saves and logs apply. Keep the window visible. The tool sends Enter to the confirmed service park once. If the game stays there, choose Start Session. Leave the car at the grid.
+Close ACR first. Select this option only when you want the temporary helper installed and a game session launched. Quick Drive starts one local Free Practice session with a Škoda Fabia RS Rally2 at clear noon, zero wetness and zero snow. This uses ACR's renderer and can take focus. Normal session saves and logs apply. Keep the game in front and unobstructed. The tool reads the visible pixels inside the game window. Screen overlays can appear in photos. The tool sends Enter to the confirmed service park once. If the game stays there, choose Start Session. Leave the car at the grid.
 
 ```powershell
 python -B $review --choose --capture --quick-drive $quickDriveExe
@@ -28,14 +28,20 @@ Set `$quickDriveExe` to the path of Quick Drive.exe. For repeatable batches use 
 python -B $review $stage --step 250 --extra 480 490 500 --views wide gravel --settle 1.5 --capture --quick-drive $quickDriveExe
 ```
 
-The external camera stops at each station. An invisible camera actor carries one additional World Partition streaming source. The car remains at the start. The helper checks for local offline playback, the source position, camera position and streaming completion, then allows extra time for texture detail. The existing grid streaming source can remain active. No global draw distance changes or stage edits are needed.
+The external camera stops at each station. An invisible camera actor carries one additional World Partition streaming source. The car remains at the start. Pausing the replay stalled streaming on the test build. Playback runs at normal speed through the opening fade and then continues at 0.5% speed. The helper checks for local offline playback, the source position, camera position and streaming completion, then allows extra time for texture detail. The existing grid streaming source can remain active. No global draw distance changes or stage edits are needed.
 
-Open `index.html` to browse the saved JPEGs. Click a photo and use arrow keys or the slider to move through the route. Select **Original** for the full image. The gallery updates on disk after each photo. Refresh to see a partial run. The helper checks for visible hierarchical instanced components with instances overlapping a 25 m sphere. **No nearby instances** can mean an empty location or missing scenery. **Check unavailable** means the engine query failed. A hit can be a prop. Inspect the actual photo for texture quality, foliage density and framing. A streaming completion signal alone cannot confirm these.
+Open `index.html` to browse the saved JPEGs. Select an angle to filter the gallery. Open a photo and use arrow keys, a swipe or the slider to move through the route. Select **Original** for the full image. The gallery updates on disk after each photo. Refresh to see a partial run. The helper checks for visible hierarchical instanced components with instances overlapping a 25 m sphere. **No nearby instances** can mean an empty location or missing scenery. **Check unavailable** means the engine query failed. **Streaming incomplete** marks a view where the source still reported outstanding work after the 40 second wait plus settling. Treat that photo as inconclusive. A hit can be a prop. Inspect the actual photo for texture quality, foliage density and framing. A streaming completion signal alone cannot confirm these.
 
 ## Recovery
 
-The helper uses only its new `ue4ss/Mods/ContourStageInspection` folder beside ACR's executable. It refuses an existing folder. After a run it requests camera restoration and a normal window close for the verified ACR session. If interrupted, close ACR normally before removing that temporary folder. Leave all other mods intact. The route and partial photos remain in the output folder. If recording stops at a location, check `progress.txt` and repeat with a longer settle delay or fewer marks. Each session expires after one hour. There is no packaged editor change.
+The helper uses only its new `ue4ss/Mods/ContourStageInspection` folder beside ACR's executable. It refuses an existing folder. After a run it requests camera restoration and a normal window close for the verified ACR session. If interrupted, close ACR normally before removing that temporary folder. Leave all other mods intact. The route and partial photos remain in the output folder. If a review stops early, rerun the same stage, views, spacing and extra marks with `--capture --resume --out <original-folder>` and the same launcher path. The tool checks the installed build, all planned camera poses and the earlier photo filenames before skipping completed shots. Keep the original files in place. If the stage or camera plan has changed, start a new review. Each session expires after one hour. Use a wider interval if a very dense review runs out of replay time.
 
 ## Verification
 
 Run `python -B -m unittest discover -s build/StageInspection`. The optional Lua mock uses Lupa with Lua 5.4. Test against a disposable installation before live use. Compare fixed views at the start, a dense distant area and the final bend against the same lighting and known scenery. Check the camera when returning to a previously visited area. Verify that the game closes and the temporary folder is gone. Reject blank or repeated images and investigate missing instanced scenery before using pictures for approval.
+
+## Offline replay results
+
+On 24 December 2026 the same dry noon camera pose near the old 13.28 km mark on Pánuco Forward showed shrubs, grass and shadows on previously bare verges. The comparison uses the previous camera coordinates, which used horizontal distance. The new route plan uses three-dimensional distance. Another matched view near 7.37 km already showed foliage. The new source does not imply that every earlier image was missing scenery.
+
+The 13.347 km test produced 55 road and 55 gravel views at 1920 by 1080 with 250 m spacing plus the flying finish. One interruption after shot 37 exercised resume. The median interval between saved photos was 1.4 seconds. The two capture spans totalled about 4.5 minutes excluding the interruption, startup and a targeted retake. The first frame after resume exceeded the old 15 second streaming window, so the current tool allows 40 seconds on slower jumps. ACR closed through its window and the temporary helper was removed. This is still-photo evidence on one local installation. Time, focus and visibility can vary with hardware and scenery.

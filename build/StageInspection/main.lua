@@ -95,11 +95,13 @@ local function acquire(cam,car)
     b:SetAbsolute(true,true,b.bAbsoluteScale)
 end
 
-local start, request, loop, pause, index, moved, stable, announced
+local logAt, start, request, loop, pause, index, moved, stable, announced
 local function tick()
     if os.time() > cfg.expires then error("Expired inspection") end
     local file = io.open(dir.."next.txt","r")
-    if not file then return true end
+    -- The Windows rename can briefly conflict with opening the command file.
+    -- Only an explicit zero ends the run. A missed read retries next tick.
+    if not file then return end
     local n = file:read("n")
     file:close()
     if not n or n == -1 then return end
@@ -111,7 +113,7 @@ local function tick()
     local now = os.clock()
     start = start or now
     if not request then
-        if now-start<7 or m:GetMaxTime()<1 or m:IsPlaying(true) or c:IsPlaying() then return end
+        if now-start<7 or m:GetMaxTime()<7 or m:IsPlaying(true) or c:IsPlaying() then return end
         request,session = now,w
         report("recorded")
         c:StopRecording()
@@ -127,13 +129,18 @@ local function tick()
         return
     end
     if not pause then
-        if c:IsPlaying() then c:GoToPercentage(0.25,true) end
-        m:SetTimeMultiplier(0.0)
+        if c:IsPlaying() then c:GoToPercentage(0.15,false) end
+        m:SetTimeMultiplier(1.0)
         pause = now
         return
     end
-    if now-pause < 0.3 then return end
-    if not saved then acquire(cam,car) end
+    -- A paused world stops updating the partition. Let the grid fade finish
+    -- at normal speed before slowing playback for the stationary survey.
+    if now-pause < 1.6 then return end
+    if not saved then
+        m:SetTimeMultiplier(0.005)
+        acquire(cam,car)
+    end
     assert(same(car,saved.car) and same(cam:GetCurrentCamera(),saved.b),"Replay camera changed")
     local pos = {X=shot[1],Y=shot[2],Z=shot[3]}
     local rot = {Pitch=shot[4],Yaw=shot[5],Roll=0}
@@ -149,7 +156,13 @@ local function tick()
     if announced then return end
     local p = cam:GetCameraLocation()
     local aligned = (p.X-pos.X)^2+(p.Y-pos.Y)^2+(p.Z-pos.Z)^2 < 100
-    if now-moved<0.25 or not aligned or not source:IsStreamingCompleted() then
+    local loaded = source:IsStreamingCompleted()
+    if now-moved>3 and now>(logAt or 0) then
+        report("wait "..n.." aligned="..tostring(aligned).." loaded="..tostring(loaded)
+               .." position="..p.X.." "..p.Y.." "..p.Z)
+        logAt = now+3
+    end
+    if now-moved<0.25 or not aligned or (not loaded and now-moved<40) then
         stable = nil
         return
     end
@@ -157,15 +170,19 @@ local function tick()
     if now-stable >= cfg.settle then
         local ok,result = pcall(nearby,w,pos)
         if not ok then result = "unknown" end
+        if not loaded then result="incomplete" end
         report("instances "..n.." "..result)
         report("ready "..n)
         announced = true
     end
 end
 
+local stopped = false
 LoopInGameThreadWithDelay(40,function()
+    if stopped then return true end
     local ok,done = pcall(tick)
     if not ok or done then
+        stopped = true
         local restored,err = pcall(restore)
         if not ok then report("error "..tostring(done)) end
         if not restored then report("error "..tostring(err)) end

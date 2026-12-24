@@ -10,6 +10,7 @@ b{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#c4e878}
 h1{margin:6px 0;font-size:clamp(28px,4vw,50px);letter-spacing:-.045em}p,small{color:#bbcac3}
 nav,span{display:flex;align-items:center;justify-content:space-between;gap:10px}
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(410px,100%),1fr));gap:16px;padding-bottom:32px}
+select{font:inherit;padding:7px 10px;border:1px solid #56645e;color:inherit;background:#222c28;border-radius:5px}
 a,button{border:0;background:#222c28;color:inherit;text-decoration:none;border-radius:7px;cursor:pointer;overflow:hidden}
 a:hover,button:hover,:focus-visible{outline:2px solid #c4e878}span{padding:11px 15px;font-variant-numeric:tabular-nums}
 a img{width:100%;aspect-ratio:16/9;object-fit:contain;display:block;background:#0c0f0d}
@@ -20,7 +21,8 @@ input{width:min(550px,85vw);accent-color:#c4e878}output{font-variant-numeric:tab
 </style>
 <header><nav><b>Stage review</b><small>@count@ photos</small></nav>
 <h1>@title@</h1><p>@length@ km · Forward &nbsp; / &nbsp; @note@</p>
-<small>Open a photo and use ← → to travel the route. Select Original for full detail.</small></header>
+<nav><small>Open a photo and use ← → or swipe to follow the route.</small>
+<select aria-label="Filter by angle"><option value="">All views</option>@options@</select></nav></header>
 <main>@cards@</main>
 <dialog aria-label="Photo viewer">
 <img id="photo" alt="">
@@ -28,9 +30,16 @@ input{width:min(550px,85vw);accent-color:#c4e878}output{font-variant-numeric:tab
 <input type="range" min="0" aria-label="Photo number">
 <a id="full" target="_blank" rel="noopener">Original</a><button id="exit">Close</button></nav></dialog>
 <script>
-const q=s=>document.querySelector(s), cards=[...document.querySelectorAll('main a')], dlg=q('dialog'), slider=q('input')
-let index=0
-slider.max=cards.length-1
+const q=s=>document.querySelector(s), all=[...document.querySelectorAll('main a')], dlg=q('dialog'), slider=q('input')
+let index=0,cards=all,startX
+function filter(){
+ const view=q('select').value
+ cards=all.filter(a=>!(a.hidden=Boolean(view&&a.dataset.view!==view)))
+ slider.max=cards.length-1
+ cards.forEach((a,i)=>a.onclick=e=>{e.preventDefault();show(i)})
+}
+q('select').onchange=filter
+filter()
 function show(n){
  index=Math.max(0,Math.min(cards.length-1,n))
  const item=cards[index].querySelector('img')
@@ -41,7 +50,12 @@ function show(n){
  q('#next').disabled=index===cards.length-1
  if(!dlg.open)dlg.showModal()
 }
-cards.forEach((a,i)=>a.onclick=e=>{e.preventDefault();show(i)})
+q('#photo').ontouchstart=e=>{startX=e.touches.length===1?e.touches[0].clientX:null}
+q('#photo').ontouchend=e=>{
+ if(startX===null)return
+ const dx=e.changedTouches[0].clientX-startX
+ if(Math.abs(dx)>60){e.preventDefault();show(index+(dx<0?1:-1))}
+}
 slider.oninput=()=>show(+slider.value)
 q('#photo').onclick=()=>q('#full').click()
 q('#prev').onclick=()=>show(index-1)

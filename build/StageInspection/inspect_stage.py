@@ -1,6 +1,7 @@
 """Plan locally by default. --capture starts and closes one offline ACR session."""
 import argparse
 import ctypes
+from ctypes.wintypes import POINT, RECT
 import json
 import os
 from pathlib import Path
@@ -96,7 +97,45 @@ def check_window(pid, hwnd):
         raise RuntimeError("ACR window changed or minimized.")
 
 
+def game_frame(pid, hwnd):
+    # Window-only GDI grabs can return the loading screen long after travel.
+    user = ctypes.windll.user32
+    for _ in range(40):
+        check_window(pid, hwnd)
+        if user.GetForegroundWindow() != hwnd:
+            time.sleep(0.25)
+            continue
+        rect, point = RECT(), POINT()
+        if not user.GetClientRect(hwnd, ctypes.byref(rect)) or not user.ClientToScreen(hwnd, ctypes.byref(point)):
+            raise RuntimeError("Cannot locate the ACR client area.")
+        bounds = (point.x, point.y, point.x + rect.right, point.y + rect.bottom)
+        frame = ImageGrab.grab(bbox=bounds, all_screens=True).convert("RGB")
+        if user.GetForegroundWindow() == hwnd and ImageStat.Stat(frame.convert("L")).stddev[0] > 10:
+            return frame
+        time.sleep(0.25)
+    raise RuntimeError("No visible ACR frame. Keep the game in front.")
+
+
+def resume(info, folder):
+    previous = json.loads((folder / "route.json").read_bytes())
+    if any(previous.get(k) != v for k, v in info.items() if k != "shots"):
+        raise ValueError("Stage or installed build changed. Use a new output folder.")
+    for i, (new, old) in enumerate(zip(info["shots"], previous["shots"], strict=True), 1):
+        if any(old.get(k) != v for k, v in new.items()):
+            raise ValueError("Camera plan changed. Use the original spacing and angles.")
+        path = folder / f"{i:04}-{new['view']}.jpg"
+        if "file" in old:
+            if old["file"] != path.name or not path.is_file():
+                raise ValueError(f"Missing photo {i} from the previous review.")
+            new.update(file=path.name, instances=old["instances"])
+        elif path.exists():
+            raise FileExistsError(path)
+
+
 def capture(info, bin_dir, exe, folder, settle):
+    pending = [(n, shot) for n, shot in enumerate(info["shots"], 1) if "file" not in shot]
+    if not pending:
+        return
     if running():
         raise RuntimeError("Close ACR before launching a review.")
     mods = bin_dir / "ue4ss" / "Mods"
@@ -122,21 +161,22 @@ def capture(info, bin_dir, exe, folder, settle):
         owned = window(bin_dir)
         pid, hwnd = owned
         print("Service park confirmed", flush=True)
-        command(scripts, 1)
+        first = pending[0][0]
+        command(scripts, first)
         time.sleep(2)
         check_window(pid, hwnd)
         # Confirm the highlighted Start Session only in the verified game window.
         user.PostMessageW(hwnd, 0x100, 13, 0x001C0001)
         time.sleep(0.12)
         user.PostMessageW(hwnd, 0x101, 13, 0xC01C0001)
-        for n, shot in enumerate(info["shots"], 1):
-            if n > 1:
+        for n, shot in pending:
+            if n != first:
                 command(scripts, n)
-            shot["instances"] = wait_ready(scripts, n, 90 if n == 1 else 25)
+            shot["instances"] = wait_ready(scripts, n, 150 if n == first else 47 + settle)
             check_window(pid, hwnd)
-            image = ImageGrab.grab(window=hwnd).convert("RGB")
-            if image.width < 640 or ImageStat.Stat(image.convert("L")).stddev[0] < 4:
-                raise RuntimeError("Game window is blank or too small.")
+            image = game_frame(pid, hwnd)
+            if image.width < 640:
+                raise RuntimeError("Game window is too small.")
             name = f"{n:04}-{shot['view']}.jpg"
             image.save(folder / name, quality=94, subsampling=0)
             shot["file"] = name
@@ -163,7 +203,8 @@ def capture(info, bin_dir, exe, folder, settle):
         (helper / "enabled.txt").unlink(missing_ok=True)
         if (scripts / "progress.txt").exists():
             try:
-                (folder / "progress.txt").write_bytes((scripts / "progress.txt").read_bytes())
+                with (folder / "progress.txt").open("ab") as log:
+                    log.write((scripts / "progress.txt").read_bytes())
             except OSError as err:
                 print(f"Could not save the replay log. {err}")
         for name in ("run.lua", "main.lua", "next.txt", "next.tmp", "progress.txt"):
@@ -189,10 +230,12 @@ def choose(args):
         raise ValueError("Choose a listed stage number.")
     args.stage = roads[int(number)-1]["stage"]
     args.step = float(input("Photo spacing in metres [250]  ") or 250)
-    modes = {"1": ["road"], "2": ["wide"], "3": ["gravel"], "4": ["wide", "gravel"]}
-    mode = input("1 Road and verges   2 Wide   3 Gravel   4 Wide and gravel [1]  ") or "1"
+    modes = {"1": ["road"], "2": ["wide"], "3": ["gravel"], "4": ["wide", "gravel"],
+             "5": ["road", "gravel"]}
+    print("1 Road and verges    2 Wide    3 Gravel    4 Wide and gravel    5 Road and gravel")
+    mode = input("View [5]  ") or "5"
     if mode not in modes:
-        raise ValueError("Choose a view from 1 to 4.")
+        raise ValueError("Choose a view from 1 to 5.")
     args.views = modes[mode]
 
 
@@ -202,10 +245,11 @@ def main():
     parser.add_argument("--step", type=float, default=250)
     parser.add_argument("--extra", nargs="+", type=float, default=[])
     parser.add_argument("--views", nargs="+", choices=VIEWS, default=["road"])
-    parser.add_argument("--settle", type=float, default=1.2)
+    parser.add_argument("--settle", type=float, default=0.95)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--quick-drive", type=Path)
     parser.add_argument("--capture", action="store_true")
+    parser.add_argument("--resume", action="store_true", help="Continue a matching partial review in --out")
     parser.add_argument("--choose", action="store_true", help="Select a stage and views interactively")
     args = parser.parse_args()
     if not args.stage:
@@ -218,7 +262,12 @@ def main():
         parser.error("Capture requires a stage and --quick-drive pointing to Quick Drive.exe.")
     info, bin_dir = installed(args.stage, args.step, args.views, args.extra)
     folder = args.out or Path.home() / "Downloads" / (args.stage + time.strftime("-%Y%m%d-%H%M%S"))
-    folder.mkdir(parents=True)
+    if args.resume:
+        if not args.out or not args.capture:
+            parser.error("--resume requires --capture and the original --out folder.")
+        resume(info, folder)
+    else:
+        folder.mkdir(parents=True)
     print(f"{info['title']}   {len(info['shots'])} shots   {folder}", flush=True)
     publish(info, folder)
     if args.capture:

@@ -9,7 +9,7 @@ VIEWS = {
     # height, distance back, pitch relative to grade, horizontal FOV
     "road": (2.5, 4, -11, 82),
     "wide": (6, 8, -26, 78),
-    "gravel": (1.35, 2, -12, 75),
+    "gravel": (1.35, 2, -19, 75),
 }
 
 
@@ -36,6 +36,9 @@ def plan(points, distances, gates, step, views, extra=()):
     for mark in stations(finish - start, step, extra):
         for view in views:
             height, setback, pitch, fov = VIEWS[view]
+            # The stationary grid car can obstruct the low lens at the start.
+            if mark == 0 and view == "gravel":
+                setback = -4
             s = max(distances[0], start + mark - setback)
             p = at(s)
             dx, dy, dz = at(s + 8) - p

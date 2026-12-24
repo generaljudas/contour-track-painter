@@ -15,15 +15,19 @@ def publish(info, folder):
         file = escape(shot["file"], quote=True)
         label = f"{shot['metres']/1000:.3f} km"
         view = escape(shot["view"].title())
-        label += {"none": " · No nearby instances", "unknown": " · Check unavailable"}.get(
+        label += {"none": " · No nearby instances", "unknown": " · Check unavailable",
+                  "incomplete": " · Streaming incomplete"}.get(
             shot.get("instances"), "")
-        cards.append(f'<a href="{file}"><img loading="lazy" src="{file}" alt="{view} at {label}">'
+        cards.append(f'<a href="{file}" data-view="{view}"><img loading="lazy" src="{file}" alt="{view} at {label}">'
                      f'<span>{label}<small>{view}</small></span></a>')
+    options = "".join(f'<option>{escape(view.title())}</option>'
+                      for view in dict.fromkeys(s["view"] for s in ready))
     total = len(info["shots"])
     page = (Path(__file__).with_name("viewer.html").read_text(encoding="utf8")
             .replace("@title@", escape(info["title"]))
             .replace("@length@", f"{info['length']/1000:.3f}")
             .replace("@count@", f"{len(ready)} / {total}")
             .replace("@note@", escape(info.get("note", "ACR replay · Clear noon · Dry")))
+            .replace("@options@", options)
             .replace("@cards@", "\n".join(cards)))
     (folder / "index.html").write_text(page, encoding="utf8")

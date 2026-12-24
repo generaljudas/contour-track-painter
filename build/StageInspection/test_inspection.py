@@ -72,6 +72,20 @@ class ReviewTests(unittest.TestCase):
             review.capture(self.info, self.folder, None, self.folder, 1)
         self.assertEqual(list(mods.iterdir()), [adapter.parents[0]])
 
+    def test_resume_preserves_first_frame_and_rejects_changed_poses(self):
+        before = json.loads(json.dumps(self.info))
+        before["shots"][0].update(file="0001-road.jpg", instances="present")
+        review.publish(before, self.folder)
+        with self.assertRaises(ValueError):
+            review.resume(self.info, self.folder)
+        (self.folder / "0001-road.jpg").touch()
+        review.resume(self.info, self.folder)
+        self.assertEqual(self.info, before)
+        self.assertNotIn("file", self.info["shots"][1])
+        self.info["shots"][1]["pose"][1] += 1
+        with self.assertRaises(ValueError):
+            review.resume(self.info, self.folder)
+
     def test_mock_session(self):
         from PIL import Image
         mods = self.folder / "ue4ss" / "Mods"
@@ -98,6 +112,7 @@ class ReviewTests(unittest.TestCase):
                 patch.object(review.ImageGrab, "grab", return_value=frame):
             dll.user32.GetWindowThreadProcessId.side_effect = reply
             dll.user32.IsIconic.return_value = False
+            dll.user32.GetForegroundWindow.return_value = 11
             review.capture(self.info, self.folder, None, self.folder, 1)
             self.assertEqual([c.args[-1] for c in start.call_args_list], ["Preview", "Start"])
             self.assertEqual(dll.user32.PostMessageW.call_args.args, (11, 16, 0, 0))
@@ -119,13 +134,15 @@ class ReviewTests(unittest.TestCase):
         lua.globals().dofile(path.as_posix())
         run = lua.execute
         run("step(0); step(10); assert(not started); online=false; uploads=true; step(12); assert(not started)")
-        run("uploads=false; step(13); step(21); assert(started); step(23); step(24); step(25); step(30)")
+        run("uploads=false; step(13); step(21); assert(started); step(23); step(24); step(25); assert(rate==1); step(30); assert(rate>0 and rate<1)")
         log = self.folder / "progress.txt"
         self.assertNotIn("ready", log.read_text())
         run("loaded=true; step(31); step(31.5)")
         self.assertNotIn("ready", log.read_text())
         run("step(32.1); assert(anchor.Y==480)")
         self.assertEqual(review.wait_ready(self.folder, 1, 1), "present")
+        (self.folder / "next.txt").unlink()
+        run("assert(not step(32.5))")
         review.command(self.folder, 2)
         run("step(33); step(34); step(36); assert(anchor.Y==6880 and spawned==1)")
         self.assertEqual(review.wait_ready(self.folder, 2, 1), "present")
