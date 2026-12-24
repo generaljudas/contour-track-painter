@@ -46,6 +46,15 @@ def _find(pk: Package, cell_id: str) -> tuple[int, int, int]:
     return stream, cell, data
 
 
+def _remap_stream(b, old, new):
+    """Locate both references before writing. A new index can alias old one byte later."""
+    offsets = [q for q in range(len(b)-7) if struct.unpack_from("<ii", b, q) == (old, 0)]
+    if not offsets or any(j-i < 8 for i, j in zip(offsets, offsets[1:])):
+        raise ValueError("missing or overlapping streaming package names")
+    for q in offsets:
+        struct.pack_into("<ii", b, q, new, 0)
+
+
 def duplicate_cells(
     main: bytes,
     level_path: str,
@@ -94,13 +103,7 @@ def duplicate_cells(
         # streaming object: cell package name (FName references by index)
         b = bytearray(pk.export_bytes(pk.exports[ns]))
         oi, ni = name_index[old_pkg], name_index[new_pkg]
-        hits = 0
-        for q in range(0, len(b) - 7):
-            if struct.unpack_from("<ii", b, q) == (oi, 0):
-                struct.pack_into("<ii", b, q, ni, 0)
-                hits += 1
-        if hits == 0:
-            raise ValueError(f"cell package name not found in the streaming object of {src}")
+        _remap_stream(b, oi, ni)
         if not same_package:
             payloads[ns] = bytes(b)
         # cell: [0] streaming object ref, [2] bool, ([3] data layers), [9] CellGuid,

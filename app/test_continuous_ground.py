@@ -34,6 +34,31 @@ def sample():
 
 
 class GravelUVTests(unittest.TestCase):
+    def test_large_forward_name_table_cannot_alias_an_unaligned_cell_reference(self):
+        import struct
+        from forest_streaming import asset_refs, STREAMING_PREFIX
+        names = ['']*48129
+        names[188], names[1294] = '/Game/Levels/Example', 'Example'
+        names[48128] = names[188]+'/_Generated_/Cell'
+        data = bytearray(111)
+        struct.pack_into('<IIII', data, 13, 188, 0, 1294, 0)
+        data[33:79] = b'PersistentLevel.WorldSettings.WorldPartition_0'
+        struct.pack_into('<IIIIII', data, 79, 48128, 0, 1294, 0, 0, 48128)
+        export = SimpleNamespace(name=STREAMING_PREFIX+'Cell')
+        pkg = SimpleNamespace(names=names, export_bytes=lambda e:bytes(data), mapped=lambda i,n:names[i])
+        self.assertEqual(struct.unpack_from('<Q', data, 12)[0], 48128)
+        self.assertEqual(asset_refs(pkg, export), (names[48128], 'Example', 87))
+        struct.pack_into('<I', data, 99, 188)
+        with self.assertRaises(ValueError):
+            asset_refs(pkg, export)
+
+    def test_stream_remap_does_not_reinterpret_bytes_already_written(self):
+        import struct
+        from stagegen.build.wp_dup import _remap_stream
+        buf = bytearray(struct.pack('<QQQQ', 217, 1294, 217, 0))
+        _remap_stream(buf, 217, 217*256)
+        self.assertEqual(struct.unpack('<QQQQ', buf), (217*256, 1294, 217*256, 0))
+
     @staticmethod
     def strip(rows, pitch):
         y, x = np.mgrid[:rows, -3:4]
@@ -84,6 +109,28 @@ class GravelUVTests(unittest.TestCase):
         from gravel_uv import local_section
         raw = self.strip(6, 2.)
         self.assertEqual(local_section(raw), (raw, 0))
+
+    def test_gravel_writer_leaves_shared_material_shoulder_and_trim_intact(self):
+        from hashlib import sha256
+        from unittest.mock import patch
+        from gravel_uv import apply, local_section
+        lane = self.strip(100, 2.)
+        shoulder = self.strip(110, 2.)
+        trim = self.strip(120, 2.)
+        changed = local_section(lane)[0]
+        self.assertNotEqual(lane, changed)
+        report = dict(road_section_sha256=sha256(lane).hexdigest(), roadside_material='Trim')
+        def component(pk, _):
+            return 0, b'', [changed if pk.d else lane, shoulder, trim], b'', np.ones(7), [-1,-1,-2], b''
+        def rewrite(pk, values):
+            self.assertEqual(values[0][4:4+len(changed)+len(shoulder)+len(trim)], changed+shoulder+trim)
+            return values[0]
+        with patch('stagegen.extract.zen.Package', lambda data:SimpleNamespace(d=data,exports=[])), \
+                patch('cook.component', component), patch('stagegen.build.zen_write.rewrite_package', rewrite):
+            apply(b'', report)
+            self.assertEqual([s['section'] for s in report['gravel_uv']['sections']], [0])
+            with self.assertRaisesRegex(ValueError, 'driving lane'):
+                apply(b'', report)
 
     def test_lane_and_trim_share_local_texture_coordinates(self):
         from gravel_uv import local_section

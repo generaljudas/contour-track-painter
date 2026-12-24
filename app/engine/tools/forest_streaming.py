@@ -15,8 +15,14 @@ STREAMING_PREFIX = 'WorldPartitionLevelStreaming_'
 def asset_refs(package, export):
     data = package.export_bytes(export)
     suffix = '/_Generated_/'+export.name.removeprefix(STREAMING_PREFIX)
+    # The imported Forward template serializes WorldAsset (two FNames
+    # and an empty subpath) immediately before PackageNameToLoad. A blind
+    # byte search can mistake an adjacent zero and a shifted level-name
+    # index for another cell when the name table grows past 48k entries.
+    forward = (len(data) == 111 and data[33:79] == b'PersistentLevel.WorldSettings.WorldPartition_0'
+               and data[95:99] == bytes(4))
     offsets = []
-    for offset in range(len(data)-7):
+    for offset in ((79, 99) if forward else range(len(data)-7)):
         index, number = struct.unpack_from('<II', data, offset)
         if not number and index < len(package.names) and package.names[index].endswith(suffix):
             offsets.append(offset)

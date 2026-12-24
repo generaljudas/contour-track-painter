@@ -5,9 +5,9 @@ import struct
 import numpy as np
 
 
-VERSION = 1
+VERSION = 2
 # 16 repeats of the fine layer = 8 of the tyre layer = 57.6 metres.
-# Pick the closest common origin for each face, including the transition.
+# Pick the closest common origin for each driving-lane face.
 PERIOD = 16
 
 
@@ -63,23 +63,20 @@ def local_section(section):
 def apply(raw, report):
     """Run after width and shoulder generation, before the horizon snapshots."""
     from cook import component
-    from native import import_path
     from stagegen.build.zen_write import rewrite_package
     from stagegen.extract.zen import Package
 
     pk = Package(raw)
     index, head, parts, border, box, refs, tail = component(pk, True)
-    trim = report.get('roadside_material')
-    changed = []
-    for i, ref in enumerate(refs):
-        if ref != refs[0] and (not trim or import_path(pk, ref) != trim):
-            continue
-        part, splits = local_section(parts[i])
-        if part != parts[i]:
-            parts[i] = part
-            changed.append(dict(section=i, split_vertices=splits))
-    if not changed:
+    # The shoulder can have the same material as the lane. Select by the
+    # road writer's section contract, never by shared material references.
+    if sha256(parts[0]).hexdigest() != report['road_section_sha256']:
+        raise ValueError('Cannot identify the original driving lane.')
+    part, splits = local_section(parts[0])
+    if part == parts[0]:
         return raw
+    parts[0] = part
+    changed = [dict(section=0, split_vertices=splits)]
     body = (head + struct.pack('<I', len(parts)) + b''.join(parts) + border
             + box.astype('<f8').tobytes() + struct.pack(f'<I{len(refs)}i', len(refs), *refs) + tail)
     result = rewrite_package(pk, {index: body})
