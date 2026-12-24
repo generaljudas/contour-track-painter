@@ -1,6 +1,6 @@
 // Project the actual sampled centreline, wheel tracks, edges and shoulders
 // into a forward-facing camera. No assets, libraries or server required.
-function driveView(canvas,route,station,bank,painting,gradeMode) {
+function driveView(canvas,route,station,bank,painting,gradeMode,showHandles=true) {
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,2);
   const ctx=canvas.getContext('2d');
   if (canvas.width!==Math.round(w*dpr) || canvas.height!==Math.round(h*dpr)) {
@@ -113,6 +113,7 @@ function driveView(canvas,route,station,bank,painting,gradeMode) {
       stroke(ctx,[project(post,offset,.62),project(post,offset,.76)],'#954023',size);
     }
   }
+  if (!showHandles) return;
   // In elevation mode the gold line runs along the road. Its dashed
   // counterpart shows where the same path would lie at constant height.
   const left=project(at,-at.width/2), right=project(at,at.width/2);

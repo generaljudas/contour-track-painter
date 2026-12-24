@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rally Lab · Contour</title>
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<header><div class="wrap">
+  <svg class="logo" viewBox="0 0 48 36" fill="none" stroke="currentColor" stroke-width="3.25" stroke-linejoin="round" aria-hidden="true">
+    <path d="M1 31 15 8l6 9L30 3l17 28H12l4-6h20l-6-10-3 5"/>
+  </svg>
+  <b class="wordmark">Contour</b><h1>Rally Lab</h1><span class="badge">Preview</span>
+  <button id="undo" class="push" disabled><i data-icon="undo"></i>Undo</button>
+  <button id="open"><i data-icon="folder"></i>Open<span> rally</span></button>
+  <button id="save"><i data-icon="save"></i>Save<span> rally</span></button>
+  <input hidden type="file" id="file" accept=".json">
+</div></header>
+<main class="wrap">
+  <form id="settings">
+    <label>Stages<select id="count"></select></label>
+    <label>Length per stage<div class="number"><input type="number" required id="length" step=".1" min="1" max="15" value="5"><span>km</span></div></label>
+    <label>Style<select id="style"></select></label>
+    <label>Elevation<select id="terrain"></select></label>
+    <button class="gold"><i data-icon="shuffle"></i>Make me a rally</button>
+  </form>
+  <section id="workspace">
+    <aside>
+      <div class="listHead"><h2>Itinerary</h2><b id="total"></b></div>
+      <nav aria-label="Stages" id="list"></nav>
+      <button id="references"><i data-icon="layers"></i><span id="model"></span><i data-icon="right"></i></button>
+    </aside>
+    <article>
+      <div class="title">
+        <span id="ss"></span><h2 id="name"></h2>
+        <button id="tune" class="push"><i data-icon="sliders"></i>Tune</button>
+        <button id="reroll"><i data-icon="reload"></i>Reroll</button>
+        <button id="export"><i data-icon="download"></i>Free Draw</button>
+      </div>
+      <div id="stats"></div>
+      <div id="viewer">
+        <canvas id="map" aria-label="Stage plan. Click along the line to inspect the road."></canvas>
+        <canvas id="drive" hidden aria-label="Schematic road ahead"></canvas>
+        <div class="tabs"><button id="plan" aria-pressed="true"><i data-icon="map"></i>Map</button><button id="road" aria-pressed="false"><i data-icon="eye"></i>Road view</button></div>
+        <div id="tools"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit stage"><i data-icon="fit"></i></button></div>
+        <div id="legend"><span>Open</span><span>Tight</span><span>Hairpin</span></div>
+        <div id="ahead" hidden></div>
+      </div>
+      <div id="profile">
+        <div class="row"><b>Elevation</b><span id="alt"></span><span class="push" id="gain"></span></div>
+        <canvas id="graph" aria-label="Height profile along stage"></canvas>
+        <input id="seek" type="range" min="0" max="10000" value="0" aria-label="Move along stage">
+      </div>
+      <div class="bar">
+        <button id="play" aria-label="Play preview"></button>
+        <select id="rate" aria-label="Preview speed"><option value="22.22">1×</option><option value="44.44" selected>2×</option><option value="111.11">5×</option><option value="222.22">10×</option></select>
+        <b id="station"></b>
+        <span class="push" id="metrics"></span>
+      </div>
+    </article>
+  </section>
+  <footer>Sketch preview only · Manual save · No game changes<button id="help">How it works <i data-icon="help"></i></button></footer>
+</main>
+<dialog id="dialog">
+  <button id="close" aria-label="Close">×</button>
+  <form id="edit">
+    <h2>Tune this stage</h2><p>Generate a new line for this stage. The other roads stay as they are.</p>
+    <div id="fields"></div>
+    <button class="gold"><i data-icon="shuffle"></i>Replace stage</button>
+  </form>
+  <section id="library">
+    <h2>Reference roads</h2>
+    <p id="summary"></p>
+    <p>Use roads you’ve driven and liked. Select one or more Free Draw JSON sketches or fitted Contour <code>sample.json</code> files together. Raw terrain needs a road guide and a fit in Contour first.</p>
+    <p>Only corner, spacing and grade statistics feed new stages. Your files stay on this device. Existing lines stay intact.</p>
+    <input id="refs" type="file" multiple accept=".json" hidden>
+    <button id="add" class="gold">Use my roads</button>
+    <button id="reset">Use Welsh roads</button>
+    <p id="refError" role="alert"></p>
+  </section>
+  <section id="about">
+    <h2>Review a rally</h2>
+    <p>Choose 1–10 stages of 1–15 km each. <b>Make me a rally</b> replaces the whole itinerary. <b>Reroll</b> replaces one road with the same settings. <b>Tune</b> changes them first. Undo recovers the last itinerary.</p>
+    <p>Click the line or drag the height profile. Zoom follows the cursor or the playback marker. <b>Road view</b> shows the sketch at a constant 80 km/h at 1×. The backdrop and map contours are decorative.</p>
+    <p>Orange highlights bends with an estimated radius below 55 m. Red marks bends turning at least 140°. Calls are shape hints only. Distance includes elevation. The profile shows heights relative to the start.</p>
+    <p><b>Save rally</b> downloads every sketch and the reference statistics. Open it here later. <b>Free Draw</b> downloads just the selected sketch for editing in Contour. Check the download before closing.</p>
+    <p>These generated roads need a drive test. They contain no verified pace notes. No builds or installs run here.</p>
+    <small>Reference data from Welsh Government National LiDAR Survey, OGL v3.0. Road guides © OpenStreetMap contributors, ODbL 1.0. <a href="https://github.com/generaljudas/contour-track-painter/tree/main/app/sample-data/showcases" target="_blank" rel="noopener">Source data and credits</a></small>
+  </section>
+</dialog>
+<div role="status" id="notice" hidden></div>
+<script src="../free-draw/geometry.js"></script>
+<script src="../free-draw/banking.js"></script>
+<script src="../free-draw/drive-view.js"></script>
+<script src="wales.js"></script>
+<script src="measure.js"></script>
+<script src="generate.js"></script>
+<script src="charts.js"></script>
+<script src="lab.js"></script>
+</body>
+</html>
