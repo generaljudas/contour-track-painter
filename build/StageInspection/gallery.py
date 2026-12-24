@@ -1,0 +1,29 @@
+"""A portable contact sheet and keyboard viewer, with no server or external assets."""
+from html import escape
+import json
+from pathlib import Path
+
+
+def publish(info, folder):
+    ready = [s for s in info["shots"] if "file" in s]
+    data = json.dumps(info, indent=2, allow_nan=False)
+    (folder / "route.json").write_text(data, encoding="utf8")
+    if not ready:
+        return
+    cards = []
+    for shot in ready:
+        file = escape(shot["file"], quote=True)
+        label = f"{shot['metres']/1000:.3f} km"
+        view = escape(shot["view"].title())
+        label += {"none": " · No nearby instances", "unknown": " · Check unavailable"}.get(
+            shot.get("instances"), "")
+        cards.append(f'<a href="{file}"><img loading="lazy" src="{file}" alt="{view} at {label}">'
+                     f'<span>{label}<small>{view}</small></span></a>')
+    total = len(info["shots"])
+    page = (Path(__file__).with_name("viewer.html").read_text(encoding="utf8")
+            .replace("@title@", escape(info["title"]))
+            .replace("@length@", f"{info['length']/1000:.3f}")
+            .replace("@count@", f"{len(ready)} / {total}")
+            .replace("@note@", escape(info.get("note", "ACR replay · Clear noon · Dry")))
+            .replace("@cards@", "\n".join(cards)))
+    (folder / "index.html").write_text(page, encoding="utf8")

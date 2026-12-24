@@ -1,0 +1,137 @@
+"""Run with unittest discover from this folder. Lupa enables the Lua fixture."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+
+import inspect_stage as review
+from route import plan, stations
+
+
+class ReviewTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        points = np.array([[0., 0., 0.], [0., 80., 60.]])
+        self.info = dict(level="ContourLidar000000000001", title="<test>", length=80,
+                         shots=plan(points, np.array([0., 100.]), [10, 90], 80, ["road"]))
+
+    def test_endpoints_extra_and_views(self):
+        self.assertEqual(stations(69.155, 25, [12, 25]), [0, 12, 25, 50, 69.155])
+        self.assertEqual(stations(80, 40), [0, 40, 80])
+        for bad in (0, -1, float("nan"), 0.001):
+            with self.assertRaises(ValueError):
+                stations(80, bad)
+        with self.assertRaises(ValueError):
+            stations(100, 25, [101])
+
+    def test_grade_and_units(self):
+        shots = self.info["shots"]
+        self.assertEqual([s["metres"] for s in shots], [0, 80])
+        np.testing.assert_allclose(shots[0]["pose"], [0, 480, 610, 25.869898, 90, 82], atol=1e-5)
+        np.testing.assert_allclose(shots[-1]["pose"][:3], [0, 6880, 5410])
+
+    def test_gallery_is_honest_about_missing_frames(self):
+        review.publish(self.info, self.folder)
+        self.assertFalse((self.folder / "index.html").exists())
+        self.info["shots"][0].update(file="0001-road.jpg", instances="none")
+        review.publish(self.info, self.folder)
+        page = (self.folder / "index.html").read_text(encoding="utf8")
+        self.assertIn("1 / 2 photos", page)
+        self.assertIn("&lt;test&gt;", page)
+        self.assertIn("No nearby instances", page)
+        self.assertEqual(json.loads((self.folder / "route.json").read_bytes()), self.info)
+
+    def test_block_existing_game_or_helper(self):
+        mods = self.folder / "ue4ss" / "Mods"
+        adapter = mods / "CreatorRallySession" / "Scripts"
+        adapter.mkdir(parents=True)
+        (adapter / "main.lua").touch()
+        with patch.object(review, "running", return_value=[["123"]]), self.assertRaises(RuntimeError):
+            review.capture(self.info, self.folder, None, self.folder, 1)
+        helper = mods / "ContourStageInspection"
+        self.assertFalse(helper.exists())
+        helper.mkdir()
+        with patch.object(review, "running", return_value=[]), patch.object(review, "quick_drive"), \
+                patch.object(review.ctypes, "windll", create=True), self.assertRaises(FileExistsError):
+            review.capture(self.info, self.folder, None, self.folder, 1)
+        self.assertTrue(helper.is_dir())
+
+    def test_cleanup_failed_launch(self):
+        mods = self.folder / "ue4ss" / "Mods"
+        adapter = mods / "CreatorRallySession" / "Scripts"
+        adapter.mkdir(parents=True)
+        (adapter / "main.lua").touch()
+        with patch.object(review, "running", return_value=[]), \
+                patch.object(review, "quick_drive", side_effect=[None, RuntimeError("launch")]), \
+                patch.object(review.ctypes, "windll", create=True), self.assertRaisesRegex(RuntimeError, "launch"):
+            review.capture(self.info, self.folder, None, self.folder, 1)
+        self.assertEqual(list(mods.iterdir()), [adapter.parents[0]])
+
+    def test_mock_session(self):
+        from PIL import Image
+        mods = self.folder / "ue4ss" / "Mods"
+        adapter = mods / "CreatorRallySession" / "Scripts"
+        adapter.mkdir(parents=True)
+        (adapter / "main.lua").touch()
+        frame = Image.new("RGB", (800, 600), "blue")
+        frame.paste("white", (0, 0, 200, 200))
+        shown = []
+
+        def ready(scripts, n, seconds):
+            shown.append(int((scripts / "next.txt").read_text()))
+            return "present"
+
+        def reply(hwnd, owner):
+            owner._obj.value = 42
+
+        with patch.object(review, "running", return_value=[]), \
+                patch.object(review, "quick_drive") as start, \
+                patch.object(review.ctypes, "windll", create=True) as dll, \
+                patch.object(review, "window", return_value=(42, 11)), \
+                patch.object(review, "wait_ready", side_effect=ready), \
+                patch.object(review.time, "sleep"), \
+                patch.object(review.ImageGrab, "grab", return_value=frame):
+            dll.user32.GetWindowThreadProcessId.side_effect = reply
+            dll.user32.IsIconic.return_value = False
+            review.capture(self.info, self.folder, None, self.folder, 1)
+            self.assertEqual([c.args[-1] for c in start.call_args_list], ["Preview", "Start"])
+            self.assertEqual(dll.user32.PostMessageW.call_args.args, (11, 16, 0, 0))
+        self.assertEqual(shown, [1, 2])
+        self.assertEqual(len(list(self.folder.glob("*.jpg"))), 2)
+        self.assertFalse((mods / "ContourStageInspection").exists())
+
+    def test_mock_replay(self):
+        try:
+            from lupa.lua54 import LuaRuntime
+        except ImportError:
+            self.skipTest("Install lupa for the Lua 5.4 fixture")
+        (self.folder / "run.lua").write_text(review.config(self.info, 1), encoding="ascii")
+        path = self.folder / "main.lua"
+        path.write_bytes((review.HERE / "main.lua").read_bytes())
+        lua = LuaRuntime()
+        lua.execute((review.HERE / "fixture.lua").read_text(encoding="utf8"))
+        review.command(self.folder, 1)
+        lua.globals().dofile(path.as_posix())
+        run = lua.execute
+        run("step(0); step(10); assert(not started); online=false; uploads=true; step(12); assert(not started)")
+        run("uploads=false; step(13); step(21); assert(started); step(23); step(24); step(25); step(30)")
+        log = self.folder / "progress.txt"
+        self.assertNotIn("ready", log.read_text())
+        run("loaded=true; step(31); step(31.5)")
+        self.assertNotIn("ready", log.read_text())
+        run("step(32.1); assert(anchor.Y==480)")
+        self.assertEqual(review.wait_ready(self.folder, 1, 1), "present")
+        review.command(self.folder, 2)
+        run("step(33); step(34); step(36); assert(anchor.Y==6880 and spawned==1)")
+        self.assertEqual(review.wait_ready(self.folder, 2, 1), "present")
+        run("online=true; assert(step(37)); assert(destroyed and disabled and restored)")
+        self.assertIn("Left offline practice", log.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@title@ · Stage review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121715;color:#f3f6ef;font:16px system-ui}
+header,main{width:min(96%,1620px);margin:auto}header{padding:36px 0 22px}
+b{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#c4e878}
+h1{margin:6px 0;font-size:clamp(28px,4vw,50px);letter-spacing:-.045em}p,small{color:#bbcac3}
+nav,span{display:flex;align-items:center;justify-content:space-between;gap:10px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(410px,100%),1fr));gap:16px;padding-bottom:32px}
+a,button{border:0;background:#222c28;color:inherit;text-decoration:none;border-radius:7px;cursor:pointer;overflow:hidden}
+a:hover,button:hover,:focus-visible{outline:2px solid #c4e878}span{padding:11px 15px;font-variant-numeric:tabular-nums}
+a img{width:100%;aspect-ratio:16/9;object-fit:contain;display:block;background:#0c0f0d}
+dialog{background:#0b100e;color:inherit;width:100%;height:100%;max-width:100%;max-height:100%;border:none;padding:0}
+dialog[open]{display:flex;flex-direction:column}dialog img{object-fit:contain;width:100%;min-height:0;flex:1;cursor:zoom-in}
+dialog nav{padding:10px;flex-wrap:wrap;justify-content:center}button,dialog a{font:inherit;padding:10px 14px}
+input{width:min(550px,85vw);accent-color:#c4e878}output{font-variant-numeric:tabular-nums}
+</style>
+<header><nav><b>Stage review</b><small>@count@ photos</small></nav>
+<h1>@title@</h1><p>@length@ km · Forward &nbsp; / &nbsp; @note@</p>
+<small>Open a photo and use ← → to travel the route. Select Original for full detail.</small></header>
+<main>@cards@</main>
+<dialog aria-label="Photo viewer">
+<img id="photo" alt="">
+<nav><button id="prev">←</button><output></output><button id="next">→</button>
+<input type="range" min="0" aria-label="Photo number">
+<a id="full" target="_blank" rel="noopener">Original</a><button id="exit">Close</button></nav></dialog>
+<script>
+const q=s=>document.querySelector(s), cards=[...document.querySelectorAll('main a')], dlg=q('dialog'), slider=q('input')
+let index=0
+slider.max=cards.length-1
+function show(n){
+ index=Math.max(0,Math.min(cards.length-1,n))
+ const item=cards[index].querySelector('img')
+ q('#photo').src=q('#full').href=item.src
+ q('#photo').alt=q('output').textContent=item.alt
+ slider.value=index
+ q('#prev').disabled=!index
+ q('#next').disabled=index===cards.length-1
+ if(!dlg.open)dlg.showModal()
+}
+cards.forEach((a,i)=>a.onclick=e=>{e.preventDefault();show(i)})
+slider.oninput=()=>show(+slider.value)
+q('#photo').onclick=()=>q('#full').click()
+q('#prev').onclick=()=>show(index-1)
+q('#next').onclick=()=>show(index+1)
+q('#exit').onclick=()=>dlg.close()
+dlg.onkeydown=e=>{
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+  e.preventDefault(); show(index+(e.key==='ArrowRight'?1:-1))
+ }
+}
+</script>
+</html>

@@ -1,0 +1,64 @@
+"""Sample the installed road in driving order, including both timing lines."""
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+VIEWS = {
+    # height, distance back, pitch relative to grade, horizontal FOV
+    "road": (2.5, 4, -11, 82),
+    "wide": (6, 8, -26, 78),
+    "gravel": (1.35, 2, -12, 75),
+}
+
+
+def stations(length, step, extra=()):
+    if not (math.isfinite(length) and length > 0 and math.isfinite(step) and step > 0):
+        raise ValueError("Expected positive, finite distances in metres.")
+    if length / step > 2000:
+        raise ValueError("Choose a wider spacing (maximum 2,001 regular views).")
+    if any(not 0 <= mark <= length for mark in extra):
+        raise ValueError("Extra station outside timing.")
+    return sorted({*(i * step for i in range(math.ceil(length / step))), length, *extra})
+
+
+def plan(points, distances, gates, step, views, extra=()):
+    start, finish = gates[0], gates[-1]
+    if (not distances[0] <= start < finish <= distances[-1] or
+            not np.isfinite(points).all() or not (np.diff(distances) > 0).all()):
+        raise ValueError("Road does not cover the timing gates.")
+
+    def at(d):
+        return np.array([np.interp(d, distances, column) for column in points.T])
+
+    shots = []
+    for mark in stations(finish - start, step, extra):
+        for view in views:
+            height, setback, pitch, fov = VIEWS[view]
+            s = max(distances[0], start + mark - setback)
+            p = at(s)
+            dx, dy, dz = at(s + 8) - p
+            grade = math.degrees(math.atan2(dz, math.hypot(dx, dy)))
+            yaw = math.degrees(math.atan2(dy, dx))
+            p[2] += height
+            shots.append(dict(metres=mark, view=view,
+                              pose=[*list(p * 100), pitch + grade, yaw, fov]))
+    return shots
+
+
+def reader():
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "app"))
+    import project  # Configure the engine before importing the installed reader.
+    import camber
+    return camber
+
+
+def installed(stage, step, views, extra):
+    p = reader().Installed(stage)
+    p.verify_install(p.plan_id)
+    rows, distances = p.road()
+    shots = plan(rows[:, 9], distances, p.gates, step, views, extra)
+    info = dict(title=p.audit["title"], level=p.audit["level"], stage=stage,
+                plan=p.plan_id, length=p.gates[-1] - p.gates[0], shots=shots)
+    return info, p.mods.parents[2] / "Binaries" / "Win64"
