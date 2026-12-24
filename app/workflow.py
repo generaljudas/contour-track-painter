@@ -75,9 +75,12 @@ def _showcase_title(stage):
 
 def requires_rebuild(job):
     from new_stage_cook import writers
+    from stage_protection import policies, target
+    if target(job['stage']) in policies() and not (job.get('plan') or {}).get('protected_parent'):
+        return True
     if job.get('writers') != writers() or (job.get('plan') or {}).get('reverse'):
         return True
-    if 'camber' in job:
+    if 'camber' in job or job.get('base_content'):
         return False
     row = _showcase(job['stage'])
     return bool(row and ((job.get('plan') or {}).get('title') != row['title']
@@ -91,18 +94,28 @@ def start(stage,draft_id,*,omit_from=None):
     if not is_imported(stage) and not draft['project']['added'] and not draft['project']['removed'] and not draft['project'].get('far_away') and draft['project'].get('road_texture_width_m') is None:raise ValueError('Paint an edit or change road appearance before building.')
     owner = DATA
     road_hash = None
+    pinned = {}
     if is_imported(stage):
+        from stage_protection import target, policies, verify
         from stage_management import registry
         from project import track
         road_hash = track(stage).hash
-        row = registry()['stages'].get(stage, {})
+        destination = target(stage, draft_id)
+        protected = destination in policies()
+        row = registry()['stages'].get(destination, {})
+        if protected and (row.get('state') != 'installed' or omit_from is not None):
+            raise ValueError('The protected installation and full painting are required.')
         if row.get('state') == 'installed':
             owner = Path(row['workspace']).resolve(strict=True)
-            if (Path(row['source'])/'original-world.bin').is_file():
-                installed = read(Path(row['source'])/'audit.json')
-                if installed.get('camber', {}).get('edits'):
-                    raise ValueError('This stage has installed camber edits. Use Camber in 3D to change them. '
-                                     'Remove them there and install the original camber before replacing the road with a painting build.')
+            installed = read(Path(row['source'])/'audit.json')
+            if protected and (owner != DATA or not installed.get('camber', {}).get('edits')):
+                raise ValueError('Protected drive has a different workspace or missing camber.')
+            if installed.get('camber', {}).get('edits'):
+                from stage_version import verify_active
+                active = verify(destination) if protected else verify_active(stage)
+                pinned = dict(base_content=active['version']['content'], base_plan=active['plan_id'])
+                if protected:
+                    pinned['target_stage'] = destination
             if Path(row['owner']) != owner/'engine-state'/'installed.json' or not Path(row['owner']).is_file():
                 raise ValueError('The installed stage ownership record needs repair.')
     with locked('__workflows__'):
@@ -118,7 +131,7 @@ def start(stage,draft_id,*,omit_from=None):
         emit(identity,id=identity,stage=stage,build_workspace=str(owner),road_hash=road_hash,draft_id=draft_id,
              draft_name=row['title'] if row else draft['name'], showcase_scene=row['scene_sha256'] if row else None,
              revision=draft['revision'],painted=draft['painted'],removed=draft['removed'],
-             omit_unplaceable=omit_from is not None,created_at=time.time(),status='queued',message='Saved draft queued for building.')
+             omit_unplaceable=omit_from is not None,created_at=time.time(),status='queued',message='Saved draft queued for building.',**pinned)
         try:spawn(identity,'build')
         except Exception as exc:emit(identity,status='error',message=str(exc));raise
     return status(identity)
@@ -154,7 +167,7 @@ def _incremental_ground_ready(record, approval):
         return False
 
 
-def install(identity,approval):
+def install(identity,approval,replace_content=None):
     from continuous_ground import STYLE as CONTINUOUS_STYLE
     old=status(identity)
     with locked('__workflows__'):
@@ -172,7 +185,9 @@ def install(identity,approval):
             if not original_test and (style == 'greece-gravel-v1' or
                     (style not in ('wales-fresh-v2', CONTINUOUS_STYLE) and not _incremental_ground_ready(old,approval))):
                 raise ValueError('Build this draft again to use the updated ground materials.')
-        emit(identity,status='installing',approval=approval,message='Verifying and installing the approved build.',install_error=None)
+        from stage_protection import confirm
+        confirm(old['plan'], replace_content)
+        emit(identity,status='installing',approval=approval,replace_content=replace_content,message='Verifying and installing the approved build.',install_error=None)
         try:spawn(identity,'install')
         except Exception as exc:emit(identity,status='ready',install_error=str(exc),message='Installation did not start. Your draft and build are safe.');raise
     return status(identity)
@@ -182,7 +197,7 @@ def worker(identity,phase):
     if phase=='build':
         from project import PlacementError
         parent=DATA/'builds';parent.mkdir(parents=True,exist_ok=True)
-        tmp=parent/('.working-'+identity);dest=parent/(record['stage']+'-'+identity)
+        tmp=parent/('.working-'+identity);dest=parent/(record.get('target_stage',record['stage'])+'-'+identity)
         try:
             if 'camber' in record:
                 import camber
@@ -203,9 +218,14 @@ def worker(identity,phase):
                 emit(identity,status='building',message='Building the saved draft. You can keep painting.')
                 from build_modes import build
                 doc=draft['project']
-                audit=build(draft['project'],tmp,lambda message:emit(identity,message=message),draft_name=record['draft_name'],
-                            omit_unplaceable=record.get('omit_unplaceable',False),custom_timing=_configure_stage_cook(doc,tmp))
-                (tmp/'audit.json').write_bytes(packed(audit));(tmp/'project.trackpaint.json').write_bytes(packed(draft['project']))
+                if record.get('base_content'):
+                    import banked_paint
+                    audit=banked_paint.build(record,doc,tmp,lambda message:emit(identity,message=message))
+                else:
+                    audit=build(doc,tmp,lambda message:emit(identity,message=message),draft_name=record['draft_name'],
+                                omit_unplaceable=record.get('omit_unplaceable',False),custom_timing=_configure_stage_cook(doc,tmp))
+                    (tmp/'project.trackpaint.json').write_bytes(packed(doc))
+                (tmp/'audit.json').write_bytes(packed(audit))
             tmp.rename(dest)
             emit(identity,folder=str(dest),message='Verifying the installation plan.')
             from install_plan import prepare
@@ -231,7 +251,8 @@ def worker(identity,phase):
     else:
         try:
             from install_plan import apply
-            receipt=apply(Path(record['folder'])/'install-plan.json',record['approval'])
+            receipt=apply(Path(record['folder'])/'install-plan.json',record['approval'],
+                          replace_content=record.get('replace_content'))
             emit(identity,status='installed',receipt=receipt,message='Installed successfully. Your current painting is unchanged.')
         except Exception as exc:
             import traceback;traceback.print_exc()

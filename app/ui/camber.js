@@ -1,4 +1,5 @@
 import {profileAt,widthAt,resizeWidths,manualAngle,movingPass,nearest,roadView,mapView,sectionAt,crossSlope,tilt} from './camber_view.js';
+import {replacementApproval} from './workflow_ui.js';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -484,6 +485,7 @@ export function camberEditor(rpc,current){
   $('Save').disabled=busy||!unsaved||!!error;
   $('Build').disabled=busy||!!error||(!road.repair&&installed);
   $('State').textContent=unsaved?'Unsaved':installed?'Installed':'Saved';
+  $('State').title=road.stage_version?'Installed build '+road.stage_version.content.slice(0,12)+' · Plan '+road.plan_id:'';
   tell(error||(painting?'The yellow line shows the blended width while painting. Undo reverses the whole stroke.':
    draft[selection]?.widths?'Drag Width smoothing to preview this segment. Undo reverses one drag. Save to keep it.':
    recording?'Drag sideways or lift an edge. Added camber is limited to 16° in either direction.':
@@ -577,13 +579,15 @@ export function camberEditor(rpc,current){
   }catch(e){lock(false);draw();tell(e.message,true);return false}
  }
  async function monitor(action){
+  const approval=action==='install'?replacementApproval(job.plan):{};
+  if(!approval)return;
   lock(true);$('Return').disabled=true;$('Install').hidden=true;
   $('Plan').replaceChildren();$('Progress').textContent=road.title;
   $('ReviewTitle').textContent=action==='build'?'Building camber':'Installing camber';
   if(!review.open)review.showModal();
   try{
    job=action==='build'?await rpc('camber.build',{stage:road.stage,parent:road.parent,revision:road.revision}):
-    await rpc('workflow.install',{id:job.id,approval:job.plan.plan_id});
+    await rpc('workflow.install',{id:job.id,approval:job.plan.plan_id,...approval});
    while(['queued','building','installing'].includes(job.status)){
     $('Progress').textContent=job.message;
     await new Promise(r=>setTimeout(r,1300));
@@ -594,6 +598,8 @@ export function camberEditor(rpc,current){
     $('Progress').textContent=job.install_error||'Close ACR before installing. This changes the installed road and adjusts the scenery to fit it. Your painting draft stays separate.';
     const p=job.plan,pre=document.createElement('pre');
     pre.textContent=[p.physical_destination||p.destination,'Plan '+p.plan_id,...(draft.length?draft.map(describeEdit):['Restore the original camber']),
+     ...(p.protected_parent?['Protected drive · Current '+p.protected_parent.content.slice(0,12)]:[]),
+     ...(p.stage_version?['Build '+p.stage_version.content.slice(0,12)+' · Camber '+p.stage_version.camber.slice(0,12)]:[]),
      '', 'Remove',...Object.keys(p.actions.remove),'','Install',...Object.keys(p.actions.install)].join('\n');
     $('Plan').append(pre);$('Install').hidden=false;
    }else if(job.status==='installed'){

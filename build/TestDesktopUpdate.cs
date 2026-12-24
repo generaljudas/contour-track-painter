@@ -84,7 +84,8 @@ static class DesktopUpdateTests
     static void CheckFiles(string directory)
     {
         string root = Path.Combine(directory, "installed"), source = Path.Combine(directory, "release");
-        string work = Path.Combine(directory, "work"), zipPath = Path.Combine(directory, "release.zip");
+        string ticket = Guid.NewGuid().ToString("N");
+        string work = Path.Combine(root, ".app-update-" + ticket), zipPath = Path.Combine(directory, "release.zip");
         string early = "app/a.txt", late = "app/z.txt", added = "app/new.txt", retired = "app/retired.txt";
         string user = "Workspace/drafts/author.txt", shortcut = "Keep this shortcut.lnk";
         Write(root, Exe, "original launcher");
@@ -116,6 +117,9 @@ static class DesktopUpdateTests
         File.Delete(Path.Combine(root, added));
 
         update.PrepareArchive(release, zipPath, work, CancellationToken.None);
+        Assert(update.Includes(ticket, added) && !update.Includes(ticket, retired),
+            "The compatibility check must use the verified update inventory, not the current install.");
+        Reject<IOException>(() => update.Includes("invalid", added));
         var plan = Json.Deserialize<DesktopUpdate.Plan>(File.ReadAllText(Path.Combine(work, "plan.json")));
         using (File.Open(Path.Combine(root, late), FileMode.Open, FileAccess.Read, FileShare.Read))
             Reject<IOException>(() => update.Apply(work, plan));

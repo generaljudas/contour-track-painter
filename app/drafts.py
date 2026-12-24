@@ -97,6 +97,8 @@ def browse(*, include_official=False):
     refresh_stages(STAGES)
     official = {row['key']: row['id'] for row in catalog()}
     installed = installation_status() if include_official else None
+    from stage_protection import policies
+    pins = {(p['editor_stage'], p['draft_id']):p for p in policies().values()}
     rows = []
     for key, stage in STAGES.copy().items():
         if key == RETIRED_REVERSE_KEY or (key in official and not include_official):
@@ -106,6 +108,11 @@ def browse(*, include_official=False):
             labels.update(official=True, showcase=official[key],
                           installed=installed.get(key, False) if installed is not None else None)
         rows.extend(dict(row, **labels) for row in listing(key, 200))
+    for row in rows:
+        pin = pins.get((row['stage'], row['id']))
+        if pin:
+            row['drive_baseline'] = pin['content'][:12]
+            row['baseline_edits'] = pin['edit_count']
     return rows
 
 def _read_verified(file, stage, identity):
@@ -137,6 +144,9 @@ def rename(stage, identity, name):
     return {k:v for k,v in entry.items() if k!='project'}
 
 def trash(stage, identity):
+    from stage_protection import policies
+    if any((p['editor_stage'], p['draft_id']) == (stage, identity) for p in policies().values()):
+        raise ValueError('The working draft is protected. Use Save As for an independent experiment.')
     with locked(stage):
         source=path(stage, identity)
         entry=_read_verified(source, stage, identity)

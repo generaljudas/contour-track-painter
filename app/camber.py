@@ -51,9 +51,14 @@ def _installed_copy(stage, parents):
 
 
 def list_roads(stage=None):
+    from stage_protection import policies, target
+    mapped = target(stage) if stage else None
+    aliases = {p['editor_stage'] for k,p in policies().items() if k != p['editor_stage']}
     items, parents = [], {}
     stages = registry()['stages']
     for key, row in stages.items():
+        if key in aliases:
+            continue
         if row.get('state') == 'installed' and Path(row['workspace']).resolve() == DATA:
             try:
                 parent = Installed(key)
@@ -61,7 +66,10 @@ def list_roads(stage=None):
                 continue
             parents[key] = parent
             items.append(dict(stage=key, title=row['title'], length=parent.gates[-1]-parent.gates[0]))
-    if stage and stage not in parents and stages.get(stage, {}).get('state') != 'installed':
+    if mapped != stage:
+        for item in items:
+            item['matches_draft'] = item['stage'] == mapped
+    elif stage and stage not in parents and stages.get(stage, {}).get('state') != 'installed':
         try:
             match = _installed_copy(stage, parents)
         except (ValueError, KeyError, OSError, TypeError):
@@ -152,9 +160,11 @@ class Installed:
                     raise ValueError('The installed road or tyre surface differs from the reviewed build.')
 
     def open(self):
+        from stage_version import describe
         rows, stations = self.road()
         draft = self.draft()
         return dict(stage=self.stage, title=self.audit['title'], parent=self.token, revision=fingerprint(draft),
+                    stage_version=describe(self.audit), plan_id=self.plan_id,
                     edits=draft['edits'], installed=self.installed, repair=self.repair, length=self.gates[-1]-self.gates[0],
                     stations=(stations-self.gates[0]).round(4).tolist(), rows=rows.round(5).tolist())
 
@@ -173,6 +183,11 @@ class Installed:
 
     def start(self, revision):
         import workflow
+        from stage_protection import policies, verify
+        if self.stage in policies():
+            if not self.draft()['edits']:
+                raise ValueError('This protected drive must retain its camber. Reopen the installed edits.')
+            verify(self.stage)
         with locked('__workflows__'):
             workflow._idle()
             draft = self.draft()
@@ -193,6 +208,9 @@ class Installed:
 def dispatch(method, p):
     if method == 'camber.list':
         return list_roads(p.get('stage'))
+    from stage_protection import target
+    if target(p['stage']) != p['stage']:
+        raise ValueError('Select the protected installed route for camber edits.')
     parent = Installed(p['stage'])
     if method == 'camber.open':
         if 'verify_plan' in p:
@@ -250,7 +268,7 @@ def build(record, directory, progress):
     paint = next_stem(parent.stage)
     world = parent.stems['world'][:-12] + record['id'][:8] + '_9_P'
     roles = {world:'world', paint:'paint'}
-    result = fit_archives(parent, draft['edits'], roles, directory, progress)
+    result = fit_archives(parent, draft['edits'], roles, directory, progress, fit_roots=True)
     result['camber'].update(draft)
     prior = parent.audit
     shutil.copyfile(parent.source/'project.trackpaint.json', directory/'project.trackpaint.json')
@@ -258,10 +276,11 @@ def build(record, directory, progress):
                 game_build=prior['game_build'], revision=prior['revision'], project_sha256=prior['project_sha256'],
                 providers=[], representation=prior['representation'], timing_gates_m=parent.gates,
                 menu_tables_changed=0, ground_style=prior['ground_style'], writers=prior.get('writers'),
-                **result)
+                **{key:prior[key] for key in ('build_inputs', 'ground_contact', 'horizon', 'painted_instances',
+                   'stage_dressing', 'photo_sha256', 'replay_cameras', 'lighting') if key in prior}, **result)
 
 
-def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True):
+def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True, fit_roots=False):
     """Apply a checked profile to road geometry, physics and attached scenery."""
     rows, stations = parent.road()
     import camber_scenery
@@ -285,8 +304,11 @@ def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True):
             geometry.check_physics(old.read('acr/Content/Levels/'+prior['level']+'.umap'), change)
         source = parent.stems[role]
         patches = {}
+        visible = None
         for path in ([parent.forward, parent.baked] if role == 'world' else [parent.forward]):
             label, raw = parent.original(role, path, old)
+            if role == 'paint' and fit_roots:
+                visible = raw
             original[label] = sha(raw)
             (directory/('original-'+label+'.bin')).write_bytes(raw)
             if change:
@@ -294,6 +316,8 @@ def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True):
                     raw, counts[label] = geometry.collision(raw, change)
                 else:
                     raw, counts[label] = geometry.visual(raw, change, paint=role == 'paint')
+                    if role == 'paint' and hasattr(parent, 'preserve_edges'):
+                        raw = parent.preserve_edges(raw, change)
             if label == 'world':
                 after, _ = geometry.corridor(raw)
                 error = geometry.verify_relief(rows, after, angles)
@@ -302,7 +326,8 @@ def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True):
             return clone(old, directory/stem, parent.mods/(source+'.pak'),
                          prior['container_chunks'][source], patches, scenery)
         if role == 'paint':
-            chunks[stem], report = camber_scenery.transfer(parent, directory, change, copy_archive)
+            pair = (visible, patches[parent.forward]) if visible is not None else None
+            chunks[stem], report = camber_scenery.transfer(parent, directory, change, copy_archive, visible=pair)
         else:
             chunks[stem] = copy_archive()
         for ext in EXTENSIONS:

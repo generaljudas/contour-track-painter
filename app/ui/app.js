@@ -711,7 +711,7 @@ function showBuildPlacement(issue){
  ctx.buildIssue=issue;redraw();$("map").focus();
  note(issue.asset_name+' · '+(issue.station_m/1000).toFixed(2)+' km');
 }
-async function load(key,imported=null){
+async function load(key,imported=null,drive=null){
  if(loading)return false;
  stopNavigation();loading=true;syncLoadingPhoto();greeceFillUI.render();
  const token=++loadToken,home=!doc;
@@ -727,12 +727,21 @@ async function load(key,imported=null){
    $('stage').value=stage.key;return false;
   }
   $('loading').hidden=false;$('loading').textContent='Reading the survey…';
-  const [s,b,d]=await Promise.all([
+  const [s,b,current]=await Promise.all([
    json('/api/stage?key='+key),api('/api/terrain?key='+key).then(r=>r.arrayBuffer()),
    json('/api/project-state?key='+key),ensureCatalog()
   ]);
   if(token!==loadToken)return false;
   const survey=new Survey(s,b);
+  let d=current;
+  if(drive){
+   $('loading').textContent='Opening protected working draft…';
+   const draft=(await rpc('draft.list',{stage:key,limit:200})).find(row=>row.id===drive.id);
+   if(!draft)throw Error('The protected draft is missing. Check the workspace before continuing.');
+   d=draft.revision===current.revision?{...current,draft}:
+    await rpc('draft.restore',{stage:key,id:drive.id,expected_revision:current.revision});
+   s.name=d.draft.name;
+  }
   if(home){
    const assets=[...ctx.assets.values()];
    const first=s.new_stage&&ctx.assets.get('/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03');
@@ -763,6 +772,10 @@ async function load(key,imported=null){
   window.chrome?.webview?.postMessage({type:'stage-title',name:s.name || key});
   if(imported)changed();
   await workUI.stageLoaded(key);
+  if(drive){
+   workUI.lastDraft=d.draft;workUI.rememberDraft();workUI.render();
+   note('Protected working draft · Baseline '+drive.baseline+' · Saving leaves the installed drive unchanged.');
+  }
   guideReady.then(assistant.welcome);
   return true;
  }catch(e){
@@ -1122,7 +1135,7 @@ const greeceFillUI=new GreeceFillUI({
 });
 workUI.render();
 const guideReady=guide.start();
-startScreen({list:refreshStageList,open:load,requested:new URLSearchParams(location.search).get('stage')});
+startScreen({list:refreshStageList,open:(key,drive)=>load(key,null,drive),requested:new URLSearchParams(location.search).get('stage')});
 
 
 let previewAsset,previewTimer;
@@ -1360,6 +1373,8 @@ desktop?.addEventListener('message',event=>{
   appUpdateVersion=detail;
   appUpdateButton.textContent='Restart to update';
   reviewAppUpdate();
+ }else if(state==='deferred'){
+  deferAppUpdate(detail);
  }else if(state==='error'){
   deferAppUpdate(detail);
   appUpdateButton.textContent='Retry update';

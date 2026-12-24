@@ -70,6 +70,7 @@ METHODS={
  "draft.untrash":"Restore a deleted draft. Required stage, id.",
  "draft.delete_trashed":"Permanently delete one recovery draft. Required stage, id. Cannot be undone.",
  "draft.restore":"Open a saved draft, preserving current painting as a recovery draft. Required stage, id, expected_revision.",
+ "stage.version":"Verify one active stage against its approved plan and installed file hashes. Required stage.",
  "camber.list":"List installed Forward roads. Optional stage matches an editable showcase copy.",
  "camber.open":"Read the installed cross-sections and saved camber. Required stage. Optional verify_plan checks the installed meshes and collision.",
  "camber.save":"Save edits in metres from the start. Required stage, parent, revision, edits.",
@@ -245,6 +246,9 @@ def dispatch(method,p=None):
     if method=="api.describe":return {"api_version":1,"methods":METHODS,"coordinates":"Survey-local metres. Asset IDs are /Game/ paths. Writes require expected_revision.","transport":"JSON-RPC 2.0 over stdio or Python dispatch(method, params)"}
     if method=="stage.browse":
         from painter import project_path
+        from stage_protection import policies
+        from drafts import _summary, path
+        pins = {p['editor_stage']:p for p in policies().values()}
         from project import refresh_stages
         from showcases import RETIRED_REVERSE_KEY, catalog as showcase_catalog
         refresh_stages(STAGES)
@@ -257,7 +261,16 @@ def dispatch(method,p=None):
                 modified = project_path(key).stat().st_mtime
             except OSError:
                 modified = None
-            rows.append(dict(id=key, name=stage[0], modified=modified))
+            if key in pins:
+                pin = pins[key]
+                file = path(key, pin['draft_id'])
+                draft = _summary(file)
+                if (draft['stage'],draft['id']) != (key,pin['draft_id']):
+                    raise ValueError('Unexpected protected working draft.')
+                rows.append(dict(id=key, name=draft['name'], modified=file.stat().st_mtime,
+                                 drive=dict(id=draft['id'], baseline=pin['content'][:12])))
+            else:
+                rows.append(dict(id=key, name=stage[0], modified=modified))
         return rows
     if method=="stage.list":
         from project import refresh_stages
@@ -330,6 +343,9 @@ def dispatch(method,p=None):
         if method=='draft.untrash':return drafts.untrash(p['stage'],p['id'])
         if method=='draft.delete_trashed':return drafts.delete_trashed(p['stage'],p['id'])
         if method=='draft.restore':return drafts.restore(p['stage'],p['id'],p['expected_revision'])
+    if method=='stage.version':
+        from stage_version import verify_active
+        return verify_active(p['stage'])
     if method.startswith('camber.'):
         import camber
         return camber.dispatch(method, p)
@@ -340,11 +356,14 @@ def dispatch(method,p=None):
         if method=='workflow.active':return any(job['status'] in workflow.ACTIVE for job in workflow.listing(limit=50))
         if method=='workflow.list':
             rows = workflow.listing(p.get('stage'), p.get('limit', 10))
+            from stage_protection import policies, target
+            if p.get('stage') and target(p['stage']) in policies():
+                rows = [j for j in rows if j.get('target_stage') or 'camber' in j]
             for job in rows:
                 if job['status']=='ready' and job['stage'].startswith('lidar-'):
                     job['requires_rebuild'] = workflow.requires_rebuild(job)
             return rows
-        if method=='workflow.install':return workflow.install(p['id'],p['approval'])
+        if method=='workflow.install':return workflow.install(p['id'],p['approval'],p.get('replace_content'))
         if method=='workflow.reveal':
             row=workflow.status(p['id']);folder=Path(row['folder']).resolve(strict=True)
             if folder.parent!=(DATA/'builds').resolve():raise ValueError('Unexpected output folder.')
@@ -381,7 +400,7 @@ def dispatch(method,p=None):
         return prepare(p["folder"])
     if method=="install.apply":
         from install_plan import apply
-        return apply(p["file"],p["approval"])
+        return apply(p["file"],p["approval"],replace_content=p.get('replace_content'))
     if method=="install.restore":
         from install_plan import restore
         return restore(p["file"],p["approval"])

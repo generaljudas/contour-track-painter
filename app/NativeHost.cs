@@ -238,6 +238,18 @@ class ContourWindow : Form {
                 if(type=="update-prepare" && release!=null && !preparingUpdate) await PrepareUpdate();
                 if(type=="update-install" && updateTicket!=null && !savingBeforeClose) {
                     try {
+                        var pins=Path.Combine(dataRoot,"stage-protection.json");
+                        if((File.Exists(pins) || File.Exists(pins+".sha256")) &&
+                           !updater.Includes(updateTicket,"stage_protection.py") &&
+                           MessageBox.Show(this,
+                               "This update lacks the checks that protect your starred drafts and stage installs.\n\n"+
+                               "Your workspace files will stay in place, but the new editor may let you overwrite a protected stage.\n\n"+
+                               "Install the update anyway?",
+                               "Stage protection unavailable",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
+                               MessageBoxDefaultButton.Button2)!=DialogResult.Yes) {
+                            UpdateStatus("deferred","Update postponed. Your stage protections are still active.");
+                            return;
+                        }
                         updater.Begin(updateTicket,null);
                         updateTicket=null;applyingUpdate=true;allowClose=true;Close();
                     } catch(Exception ex) { UpdateStatus("error",ex.Message); }

@@ -33,6 +33,58 @@ python3.12 -m venv .venv
 
 The offline suite runs the editor tests and selected Python checks for survey input, road review, scenery, replays, install validation and recovery. It creates a disposable workspace and profile. Add `--survey north-wales-run` to measure replay planning on a prepared survey, or use `--ui-only` to run just the editor suites.
 
+### Check the installed stage before a drive
+
+Run `python -B build/StageStatus.py` with the same profile and environment as Contour.
+Pass one or more exact stage IDs to limit the check or `--json` to see full fingerprints.
+The [automation contract](../app/AUTOMATION.md#verify-an-installed-import) explains each field.
+For a reviewed drive, `--expect pins.json` reads a map keyed by stage ID. Each entry needs
+`plan_id`, `menu_provider`, `content`, `files` and `camber`. The last three are from the
+`version` object. Any missing or mismatched pinned stage returns a nonzero exit code.
+Unpinned stages have no approved comparison. Keep private receipts and pins out of Git.
+
+An installed banked Forward stage can refresh its scenery from an intact matching snapshot.
+Build & Install freezes the selected parent, restores original road and collision chunks in a
+temporary folder and reapplies the installed edits once. Each survey row must match after
+one translation. The rebuild keeps timing, notes, photo, width and horizon selection fixed.
+For stages built before verge fitting, the refresh also fits the slopes beside the lane.
+The two edge sections must match a separate camber repair of the original paint byte for
+byte. Their horizontal footprint, triangles, colors and UVs must match the installed stage.
+It rejects placeholders, missing placements and changes to the generated ID set.
+Reconcile those cases from the original authoring data first. Pending plans from earlier
+writers must be rebuilt. Restore still uses the original approved plan.
+
+### Optional local drive protection
+
+For a reviewed drive, keep an independent copy of the verified version and its complete
+authoring snapshot. An opt-in workspace file `stage-protection.json` has format
+`contour-stage-protection/1` and a `stages` object keyed by installed route ID. Each entry
+extends the pin above with `recipe`, `edit_count`, `editor_stage`, `draft_id` and `baseline`
+(the original working draft revision). Use only a verified editable source with the same
+resolved road and complete placement snapshot. Keep official definitions immutable.
+The starred entry opens that named draft. Save preserves its previous revision. Save As
+creates a separate experiment that cannot replace the protected drive.
+
+Store drive pins only in the workspace. For a reviewed set, save the lowercase SHA-256
+of the approved file in the adjacent `stage-protection.json.sha256`. Its presence makes
+a missing or changed file an error. Keep independent backups of both files. Never
+include them in app packages. Startup checks for new desktop releases as usual. If a
+downloaded update lacks the drive protection module, Contour warns before restarting
+and lets the user defer the update. Workspaces without pins need no extra steps.
+The [automation guide](../app/AUTOMATION.md#locally-protected-drives) describes the
+additional replacement check. The original test evidence stays frozen across intentional
+installs. Inspect each new build before creating new drive evidence. Ordinary restore
+and deletion of the working draft are blocked for tracked stages. Keep the original
+managed rollback and an independent recovery worker. Test with ACR closed.
+
+The editor checks sampled grass roots across the visible terrain, including the sand
+outside the survey. For the supported grass families, a patch with more than 25 mm of
+exposure or a deeply buried pivot is fitted to a local plane. A patch still above the
+29 mm limit can shrink individually around its fixed horizontal pivot. The report counts
+resized patches by step. An unresolved fit blocks the build. The original source poses
+remain in the saved painting. Test both sides of each bank, slope appearance, density,
+streaming, other species and frame rates separately before release.
+
 On Windows the full suite also exercises the stage installer and maintenance screens with simulated failures. Follow the [Stage Doctor support guide](../driver/STAGE-DOCTOR.md) to keep the previews for visual review. Every new installer failure needs an actionable message, a support decision and an isolated reproduction test. Include combined failures so one problem cannot hide another.
 
 For changes to personal editor experiments, run `node app/test_editor_lab.mjs` and `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File build/TestEditorExperiment.ps1 -App <output>` against a fresh Windows build. The latter opens a hidden practice window using the compiled editor, with generated test changes and a synthetic road. It does not start setup or the game. See [host and review setup](../helper/README.md#personal-editor-experiments-037).

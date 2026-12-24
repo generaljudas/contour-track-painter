@@ -134,6 +134,38 @@ class InstallTests(unittest.TestCase):
         self.assertTrue((self.mods/(painting+'.ucas')).is_file())
         self.assertFalse((self.mods/(painting2+'.ucas')).exists())
 
+    def test_camber_recovery_requires_both_surfaces_and_original_scenery(self):
+        from stage_version import verify_recovery
+        originals = {label:sha(label.encode()) for label in ('world', 'paint', 'collision')}
+        audit = dict(camber=dict(original=originals, scenery=dict(sha256=sha(b'cells'))))
+        for key in originals:
+            (self.data/('original-'+key+'.bin')).write_bytes(key.encode())
+        archive = self.data/'original-scenery.zip'
+        archive.write_bytes(b'cells')
+        verify_recovery(self.data, audit)
+        archive.write_bytes(b'stale')
+        with self.assertRaisesRegex(ValueError, 'recovery'):
+            verify_recovery(self.data, audit)
+
+    def test_stage_version_follows_content_and_rejects_snapshot_drift(self):
+        self.game.build = '26756580'
+        first, _, _, menu = self.build(82)
+        plan = install.prepare(first)
+        version = plan['stage_version']
+        self.assertEqual(install.apply(first/'install-plan.json', plan['plan_id'])['stage_version'], version)
+        from stage_version import verify_active
+        self.assertEqual(verify_active(self.key)['version'], version)
+        second, *_ = self.build(83, b'new-paint', menu)
+        next_plan = install.prepare(second)
+        self.assertNotEqual(version['content'], next_plan['stage_version']['content'])
+        (second/'project.trackpaint.json').write_text('{}')
+        with self.assertRaisesRegex(ValueError, 'stage version'):
+            install.apply(second/'install-plan.json', next_plan['plan_id'])
+        private = next(n for n in plan['actions']['install'] if 'PaintLidar' in n)
+        (self.mods/private).write_bytes(b'wrong')
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            verify_active(self.key)
+
     def test_paint_clone_updates_one_cell_retains_world_menu_and_recovers(self):
         """A full cloned paint archive can change a cell without remounting world/menu."""
         import stage_management as manager
