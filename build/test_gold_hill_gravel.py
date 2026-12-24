@@ -28,7 +28,7 @@ class GoldHillTests(unittest.TestCase):
         from types import SimpleNamespace
         from unittest.mock import patch
         from banked_paint import Unbanked
-        from gravel_surface import VERSION
+        from gravel_surface import PROFILE_ID, PROFILE_NAME, VERSION
         base = object.__new__(Unbanked)
         base.audit = dict(ground_style={})
         old = dict(ground_style=dict(road_section_sha256='lane'), build_inputs={})
@@ -43,6 +43,18 @@ class GoldHillTests(unittest.TestCase):
             self.assertEqual(base.original('world', '', None)[1], b'fresh')
             self.assertEqual(base.original('paint', '', None)[1], b'trial')
             apply.assert_called_once_with(b'fresh', {})
+            trial = old['ground_style']['surface_trial']
+            trial.update(profile=PROFILE_ID, label=PROFILE_NAME)
+            for value in (None, 'unknown'):
+                old['build_inputs']['surface_profile'] = value
+                with self.assertRaisesRegex(ValueError, 'profile'):
+                    base.original('paint', '', None)
+            old['build_inputs']['surface_profile'] = PROFILE_ID
+            trial['label'] = 'unknown'
+            with self.assertRaisesRegex(ValueError, 'profile'):
+                base.original('paint', '', None)
+            trial['label'] = PROFILE_NAME
+            self.assertEqual(base.original('paint', '', None)[1], b'trial')
             old['ground_style']['road_section_sha256'] = 'other'
             with self.assertRaisesRegex(ValueError, 'lane'):
                 base.original('paint', '', None)

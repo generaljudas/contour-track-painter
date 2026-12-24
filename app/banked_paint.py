@@ -163,15 +163,21 @@ class Unbanked:
     def original(self, role, path, archive):
         label, raw = camber.Installed.original(self, role, path, archive)
         trial = self.parent.audit['ground_style'].get('surface_trial')
-        version = (self.parent.audit.get('build_inputs') or {}).get('surface_trial')
-        if role == 'paint' and (trial is not None or version is not None):
+        inputs = self.parent.audit.get('build_inputs') or {}
+        version = inputs.get('surface_trial')
+        if role == 'paint' and (trial is not None or version is not None or 'surface_profile' in inputs):
             # Only inherit a previously installed trial. Recreate it on
             # fresh bytes before fitting camber, then preserve_edges checks
             # the complete UVs and keeps the approved shoulder shading.
-            from gravel_surface import VERSION, apply
+            from gravel_surface import PROFILE_ID, PROFILE_NAME, VERSION, apply
             if (not isinstance(trial, dict) or trial.get('version') != VERSION
                     or trial.get('sections') != [0, 1, 2] or version != VERSION):
                 raise ValueError('Unsupported gravel trial on the installed road.')
+            # The original study builds predate named profiles.
+            if 'profile' in trial or 'label' in trial or 'surface_profile' in inputs:
+                if (trial.get('profile') != PROFILE_ID or trial.get('label') != PROFILE_NAME
+                        or inputs.get('surface_profile') != PROFILE_ID):
+                    raise ValueError('Inconsistent gravel profile on the installed road.')
             raw, lane = apply(raw, self.audit['ground_style'])
             if lane != self.parent.audit['ground_style']['road_section_sha256']:
                 raise ValueError('The replacement gravel lane has changed.')
@@ -264,5 +270,7 @@ def finish(parent, folder, audit, doc, directory, identity, progress):
         built['ground_style'] = dict(audit['ground_style'], surface_trial=trial,
                                      road_section_sha256=parent.audit['ground_style']['road_section_sha256'])
         inputs['surface_trial'] = trial['version']
+        if 'profile' in trial:
+            inputs['surface_profile'] = trial['profile']
     guard(parent, built)
     return built

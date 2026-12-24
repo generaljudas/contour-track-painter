@@ -11,6 +11,8 @@ import numpy as np
 from gravel_uv import PERIOD, local_section
 
 VERSION = 'gravel-study-12'
+PROFILE_ID = 'elatia-blend-v1'
+PROFILE_NAME = 'Elatia Blend 1.0'
 PITCH_M = 4.05
 DRY_GRAVEL = 0x00008000
 # One lateral repeat in the source writer's mirrored channels.

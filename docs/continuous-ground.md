@@ -121,9 +121,11 @@ The default Desert Dunes build, a saved `continuous_dunes` project and a project
 
 See the [surveyed sand study](surveyed-sand-study.md) for the accepted Hairpin ripple pattern, the 54 m foliage experiment and low-sun comparisons.
 
-## Experimental dry gravel
+## Elatia Blend 1.0
 
-The `gravel-study-12` recipe is a local trial on Gold Hill Short and El Habal Forward. Ordinary cooks and release recipes remain unchanged. The writer operates on existing continuous dirt overlays and references the installed game materials. It does not package stock textures.
+Elatia Blend 1.0 identifies the `gravel-study-12` mapping tested locally on Gold Hill Short, El Habal Forward and Pánuco Forward. Ordinary cooks and release recipes remain unchanged. The writer operates on existing continuous dirt overlays and references the installed game materials. It does not package stock textures.
+
+The Pánuco trial records `profile` (`elatia-blend-v1`) and `label` (`Elatia Blend 1.0`) in `ground_style.surface_trial`. The profile ID also enters the recipe as `build_inputs.surface_profile`. Repainting requires both records to agree and carries the ID forward. The earlier unnamed study builds retain their original identifiers.
 
 The reference survey measured 54 road meshes in Elatia and 82 in Loutraki. Both commonly put the lane in the centre half of UV1 and continue into the outer quarters on the shoulders. Stock road meshes have five 32-bit UV pairs and varying vertex masks. The procedural overlay has four pairs. This experiment approximates the dry look with existing channels, a low-wear mask and Elatia’s typical 4.05 m longitudinal pitch. The two locations use different terrain and lighting.
 
@@ -131,4 +133,6 @@ For a fresh lane-localized overlay, `gravel_surface.apply(forward, ground_report
 
 The mapper derives width from the survey coordinates. The solid driving band ends at the measured edge. It uses the same roadside material on the original shoulder and the trim. Texture variation follows distance along the route. A local origin moves by whole repeats per triangle, with binary spacing chosen so adjacent origins agree in half precision. The writer checks duplicate vertices, end caps, triangle coverage and unrelated exports. A constant station on an original end cap is allowed.
 
-Test with fixed external replay views across lighting conditions. Compare wheel marks, both shoulders, shadowed bends and long straights separately. Gold Hill trials 6 and 8–11 showed why clean UV checks alone cannot certify appearance. The dry trial has no wet-weather acceptance or general rollout.
+Test with fixed external replay views across lighting conditions. Compare wheel marks, both shoulders, shadowed bends and long straights separately. Gold Hill trials 6 and 8–11 showed why clean UV checks alone cannot certify appearance.
+
+Pánuco Forward was sampled at 21 external replay views from 28 m to 13.28 km. At clear noon the sharp dry boundary softened near the start and the lane retained detail on the late bend. Separate sessions with 50% initial water and 50% initial snow showed wet reflections and more pronounced parallel tracks in snow. The other buildup setting was zero in each session. These stationary comparisons leave motion, changing weather and general rollout untested.
