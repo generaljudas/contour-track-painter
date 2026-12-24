@@ -70,6 +70,7 @@ METHODS={
  "draft.untrash":"Restore a deleted draft. Required stage, id.",
  "draft.delete_trashed":"Permanently delete one recovery draft. Required stage, id. Cannot be undone.",
  "draft.restore":"Open a saved draft, preserving current painting as a recovery draft. Required stage, id, expected_revision.",
+ "stage.version":"Verify one active stage against its approved plan and installed file hashes. Required stage.",
  "camber.list":"List installed Forward roads. Optional stage matches an editable showcase copy.",
  "camber.open":"Read the installed cross-sections and saved camber. Required stage. Optional verify_plan checks the installed meshes and collision.",
  "camber.save":"Save edits in metres from the start. Required stage, parent, revision, edits.",
@@ -330,6 +331,9 @@ def dispatch(method,p=None):
         if method=='draft.untrash':return drafts.untrash(p['stage'],p['id'])
         if method=='draft.delete_trashed':return drafts.delete_trashed(p['stage'],p['id'])
         if method=='draft.restore':return drafts.restore(p['stage'],p['id'],p['expected_revision'])
+    if method=='stage.version':
+        from stage_version import verify_active
+        return verify_active(p['stage'])
     if method.startswith('camber.'):
         import camber
         return camber.dispatch(method, p)

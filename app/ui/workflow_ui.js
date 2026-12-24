@@ -361,6 +361,8 @@ export class WorkflowUI {
   if(showing&&job.status==='installed')$('installConsent').textContent='Your editor draft is unchanged.';
   if(omitted)$('installConsent').textContent+=' Skipped items are still in your saved draft.';
   $('installPlan').textContent='Plan '+plan.plan_id+' · '+(plan.menu_tables_changed?plan.menu_tables_changed+' menu tables update.':'No menu tables change.')+' Clicking Install approves the file changes listed above.';
+  const v=plan.stage_version;
+  if(v)$('installPlan').textContent+=' '+v.route.stage+' · '+(v.route.reverse?'Reverse':'Forward')+' · Build '+v.content.slice(0,12)+' · '+(v.camber?v.edit_count+' camber edits · '+v.camber.slice(0,12):'No camber profile');
   if(previousGround){
    $('buildHeadline').textContent='Rebuild to update the ground';
    $('buildLog').textContent='Build the saved draft again to apply the new ground materials. Your scenery and road width stay the same.';

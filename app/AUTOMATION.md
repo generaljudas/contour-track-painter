@@ -101,6 +101,19 @@ The API and desktop editor use the same additive blend. The target keeps its pla
 
 Use `collaboration.export` with a project to create a portable authoring bundle. `collaboration.inspect` validates it and `collaboration.open` opens its shared track. To work from an existing draft, `collaboration.target` opens the selected target with a recovery checkpoint and an expected revision when replacing a saved painting. Review changes using `collaboration.preview` with the incoming bundle and target project. `collaboration.apply` takes the bundle and expected saved revision. Omit `choices`. An empty choices map from an older client is accepted. Contributors should branch from the same shared starting file, since independently opening the same starter creates distinct stage IDs. [User sharing guide](../docs/collaboration.md)
 
+## Verify an installed import
+
+Call `stage.version` with the exact `stage` ID. It reads the registry, owner, approved plan, audit,
+installation receipt and all six live world and painting files. When Quick Drive has a catalog
+entry it also checks the world and menu provider. A missing entry gives a null `menu_provider`.
+Recheck the result after installing. This can take several seconds.
+
+Use `version.content` to compare the route and package contents independently of container
+priority. Use `version.files` for the exact private filenames and bytes and `plan_id` for the
+approved operation. `version.recipe` tracks recorded build inputs, including the ordered edit
+digest. A null profile means the edits are unknown. The IDs are fingerprints, not a sequence
+number or proof of visual quality. Keep a reviewed pin for any event.
+
 ## Camber on an installed road
 
 Call `camber.list`, then `camber.open` with the selected installed `stage`. Optionally give `camber.list` the open draft’s `stage`. Prefer an exact stage ID. If an editable showcase copy has no installation, a matching installed Forward original can carry `matches_draft: true` after the catalog and original lane geometry are checked. The match does not change draft ownership. For a just-completed camber installation, pass its receipt’s `plan_id` as `verify_plan` to `camber.open` to check both installed meshes and tyre collision against that plan. Returned `stations` are metres from the start. Each `rows` entry contains nineteen XYZ samples in world metres, with the lane in columns 6–12 and the centre at 9 (zero-based). The preview uses the original surface. Apply `edits` to see the saved version or `installed` for the current game version.

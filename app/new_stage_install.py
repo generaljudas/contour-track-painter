@@ -415,6 +415,10 @@ def prepare(folder):
         plan['length_km'] = (gates[-1] - gates[0]) / 1000
     with management.management_lock():
         plan['previous_metadata'] = _metadata(plan)
+        from stage_version import check_replacement, describe
+        check_replacement(audit, plan['previous_metadata']['registration'])
+        plan['stage_version'] = describe(audit)
+        plan['snapshot_sha256'] = digest(source/'project.trackpaint.json')
         if 'camber' in audit:
             from camber import Installed
             parent = Installed(audit['stage'])
@@ -471,6 +475,11 @@ def apply(file, approval):
 def _apply_locked(plan, source, g, mods, approval):
     owner = read(RECEIPT) if RECEIPT.exists() else {'destination':str(mods),'files':{},'created_directory':not mods.exists()}
     audit = read(source/'audit.json')
+    from stage_version import check_replacement, describe
+    if (plan.get('stage_version') != describe(audit)
+            or plan.get('snapshot_sha256') != digest(source/'project.trackpaint.json')):
+        raise ValueError('Missing or changed stage version. Prepare a fresh installation plan.')
+    check_replacement(audit, _metadata(plan)['registration'])
     if any(k in audit for k in ('incremental_parent_source', 'incremental_parent_plan_id', 'incremental_parent_revision')):
         _incremental_parent(audit, owner, mods, _metadata(plan), snapshot=read(source/'project.trackpaint.json'))
     outgoing, incoming = plan['actions']['remove'], plan['actions']['install']
@@ -505,6 +514,7 @@ def _apply_locked(plan, source, g, mods, approval):
     for name,rec in incoming.items():
         require_file(mods/name,rec)
     receipt = {'plan_id':approval,'destination':str(mods),'files':incoming,
+               'stage_version':plan['stage_version'],
                'stage_files':{n:r for n,r in (incoming|plan['retain']).items() if _owned_stage_file(plan['stage'],n)},
                'source':str(source),'stage':plan['stage'],'level':plan['level'],'state':'installed'}
     write_atomic(source/'installation.json',packed(receipt))
