@@ -152,6 +152,8 @@ const beforePending=savedCount;release();await pendingSave;assert.equal(savedCou
 
 const html=await readFile(new URL('./ui/index.html',import.meta.url),'utf8');
 assert.doesNotMatch(html,/currentRoute|route-choice/);
+const actions=html.match(/<div class="start-actions">([\s\S]*?)<\/div>/)[1];
+assert.deepEqual([...actions.matchAll(/<button id="([^"]+)"/g)].map(m=>m[1]),['startNew','startDrafts','browseAssets']);
 assert.match(html,/<select id="stage" hidden/);
 assert.match(html,/<button id="saveDraft"[^>]*>Save<\/button>/);
 assert.match(html,/<button id="saveAs"[^>]*>Save As…<\/button>/);
