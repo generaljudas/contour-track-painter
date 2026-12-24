@@ -99,6 +99,10 @@ class ProtectionTests(unittest.TestCase):
                    gravel_sections=[0], edit_count=2, scenery=True, verge_fit=True, bank_contact=2,
                    contact=2, placements=12, lighting=dict(precomputed_sun=False, sky_isolated=True))
         guard.validate_features(old, dict(old, placements=13))
+        for field in ('surface_profile', 'surface_trial'):
+            parent = dict(old, inputs={field:'installed'})
+            with self.assertRaisesRegex(ValueError, 'gravel recipe'):
+                guard.validate_features(parent, dict(parent, inputs={}))
         for k,v in dict(gravel_sections=[0,1], extension_m=8, lighting={}, placements=11,
                         survey='old', contact=1, bank_contact=None, edit_count=0, scenery=False,
                         sand_lighting=1, verge_fit=False, road='new').items():

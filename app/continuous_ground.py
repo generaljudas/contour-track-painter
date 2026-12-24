@@ -180,7 +180,7 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M):
             or any(after.export_bytes(after.exports[i]) != pk.export_bytes(e)
                    for i, e in enumerate(pk.exports) if i != index)):
         raise ValueError('Continuous dirt changed a protected section or gameplay export.')
-    counts = {}
+    counts = {'road': 0}
     for (name, _, selected), (xyz, triangles) in zip(layers, meshes[1:], strict=True):
         np.testing.assert_array_equal(xyz[triangles], ground['position'][faces[selected]])
         counts[name] = len(triangles)

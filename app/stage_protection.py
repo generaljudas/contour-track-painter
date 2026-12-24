@@ -90,6 +90,9 @@ def verify(key):
 
 
 def validate_features(old, new):
+    for key in ('surface_trial', 'surface_profile'):
+        if key in (old.get('inputs') or {}) and (new.get('inputs') or {}).get(key) != old['inputs'][key]:
+            raise ValueError('Protected gravel recipe changed: '+key)
     # A camber edit may change the profile. A repaint may add scenery.
     # Neither operation may silently change the protected road or ground recipe.
     for attr in ('route', 'road', 'writers', 'extension_m', 'lighting', 'survey',

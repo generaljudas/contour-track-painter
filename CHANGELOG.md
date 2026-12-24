@@ -1,5 +1,11 @@
 # Changes
 
+## 0.3.26
+
+- Use Elatia Blend 1.0 by default on new Free Draw and LiDAR gravel roads, including routes without a distant landscape. Match the wheel tracks and roadside blend across repeated texture tiles.
+- Show build identity, gravel profile and camber counts in install review. Retain banked road settings during scenery refreshes and verify protected stages against their saved history.
+- Keep the immutable driver recipes and original practice fixture compatible.
+
 ## 0.3.25
 
 - New Greece Style Fill uses continuous patches and checks for concentrated rows. Imperial Dunes previews the fade beyond the survey. Existing drafts retain their saved layouts.

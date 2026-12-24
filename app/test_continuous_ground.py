@@ -103,6 +103,7 @@ class GravelUVTests(unittest.TestCase):
         current = writers()
         from gravel_uv import VERSION
         self.assertEqual(current.pop('gravel_uv'), VERSION)
+        self.assertEqual(current.pop('gravel_surface'), 'elatia-blend-v1')
         self.assertEqual(current, writers(driver_trial=True))
 
     def test_small_lane_stays_byte_identical(self):
@@ -150,6 +151,26 @@ class GravelUVTests(unittest.TestCase):
 
 
 class ContinuousGroundTests(unittest.TestCase):
+    def test_elatia_blend_at_custom_widths(self):
+        from continuous_ground import _section
+        from gravel_surface import _map, _join, stations
+        t, road, ground, faces = sample()
+        lane = _section(road, np.array([[i, i+1, i+7] for i in range(len(road)-7) if i % 7 < 6]
+                                       + [[i+1, i+8, i+7] for i in range(len(road)-7) if i % 7 < 6]))
+        normals, _ = shared_normals(road, ground)
+        for width in (None, 0., .5, 5.5, 12.):
+            with self.subTest(width=width):
+                alpha, uv = _profile(t, road, ground['position'], width)
+                parts = [lane] + [b for name, b, _ in _layers(road, ground, faces, normals, alpha, uv)
+                                  if name != 'soil']
+                d = stations(parts)
+                mapped = [_map(part, i == 0, d[i], trim=i == len(parts)-1) for i, part in enumerate(parts)]
+                _join(mapped)
+                orig = attrs(parts[-1])[arrays(parts[-1])[1]]['uv'][..., 0]
+                edge = attrs(mapped[-1])[arrays(mapped[-1])[1]]['uv'][..., 0]
+                self.assertTrue(np.all(edge[orig == 1.] == 1.))
+                self.assertEqual(len(mapped), 3 if width in (5.5, 12.) else 2)
+
     def test_whole_faces_and_matching_shared_vertices_at_all_widths(self):
         t, road, ground, faces = sample()
         protected = road.tobytes()

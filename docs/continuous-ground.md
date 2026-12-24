@@ -10,6 +10,18 @@ Version 0.3.25 also processed the gravel extension and roadside blend. Gravel wr
 
 Rebuild existing stages to pick up this change. Check gravel detail, wheel tracks and both shoulders on a long drive, particularly around 3.69 km and 7.37 km. Binary checks verify texture phase and geometry. The exact runtime precision and visual result require an in-game comparison.
 
+### Gold Hill edge experiment
+
+[GoldHillGravel.py](../build/GoldHillGravel.py) prepares a separate paint replacement for the 69 m Gold Hill test copy. This historical experiment predates Elatia Blend. Use the configured workspace and provide the existing plan ID with `--parent-plan`. Trial 3 requires the verified trial 2 painting as its control. The tool prints a new managed plan for review and stops before installation.
+
+The first trial simulated 7.2 km of travel. The driver saw angular patches on both sides despite matching coordinates at the lane edge. Under simulated half precision, 20 shoulder triangles and 240 fade triangles lost longitudinal texture variation. The old face selection extended solid gravel across the first verge cell in places, jumping from 0.9 m to 2.54 m.
+
+Trial 2 uses the actual short route distances. It keeps the lane precision correction, ends solid gravel at the original 0.9 m shoulder and returns the remaining faces to the native roadside material. The first interior mask sample eases into the existing ramp. The outer fade, lane width, triangle positions, collision, timing and stage menu inputs remain fixed. The package checks for flat blend triangles and collapsed longitudinal texture samples. Long offsets are exercised in synthetic tests only. This trial requires the short course's specific layout and matching boundary normals.
+
+Trial 2 looked natural near the marshals, but tyre patterns appeared on the verge and a straight colour boundary remained visible. Trial 3 tests the [Greek survey](https://github.com/generaljudas/contour-track-painter/pull/141) observation that the lane usually occupies the middle half of the second texture coordinate. Each side previously continued another 1.569 repeats beyond the lane. The replacement assigns U1 from 0.25 to 0.75 on the lane and spreads each remaining quarter across the corresponding shoulder and verge. It checks both joins and verifies that restoring U1 recovers each original section byte for byte. The blend mask and all longitudinal coordinates stay fixed.
+
+Run `python -B build/test_gold_hill_gravel.py` for synthetic checks. In offline Free Practice compare the marshal area, arch and bend under matching lighting. Inspect both shoulders from low and cockpit views. Check the repeated ruts separately from the straight line. Watch for sideways stretching, a change in apparent road width or a return of blocky gravel. The GPU sampling precision and appearance still need a driving check.
+
 ## Why the earlier builds showed lines
 
 The earlier dune build gave the player three distinct surfaces. The driving mesh used a layered gravel material with dirt, grit, soil, normals and roughness. The verge repeated one pale gravel color texture with a flat normal map. The dunes had a separate matte material. A road-width edit cut the terrain at a fixed offset and moved the shader change to that cut. The sand bake matched only the average gravel color near the rim. Even two identical average colors can respond differently to side light.
@@ -108,3 +120,19 @@ The default Desert Dunes build, a saved `continuous_dunes` project and a project
 3. Check crowd reactions, clipping, audio and replay cuts separately. Measure frame times in the busy 3.40–3.50 km section and in an open section. These checks and wider testing across routes remain open.
 
 See the [surveyed sand study](surveyed-sand-study.md) for the accepted Hairpin ripple pattern, the 54 m foliage experiment and low-sun comparisons.
+
+## Elatia Blend 1.0
+
+Contour 0.3.26 uses Elatia Blend 1.0 by default on new Free Draw and imported LiDAR roads, with or without dunes. The standalone driver and the original practice fixture retain their pinned recipes. The writer operates on existing continuous dirt overlays and references the installed game materials. It does not package stock textures.
+
+The editor records `profile` (`elatia-blend-v1`) and `label` (`Elatia Blend 1.0`) in `ground_style.surface_trial`. The profile ID also enters the recipe as `build_inputs.surface_profile`. Repainting requires both records to agree and carries the ID forward. The earlier unnamed study builds retain their original identifiers.
+
+The reference survey measured 54 road meshes in Elatia and 82 in Loutraki. Both commonly put the lane in the centre half of UV1 and continue into the outer quarters on the shoulders. Stock road meshes have five 32-bit UV pairs and varying vertex masks. The procedural overlay has four pairs. The writer approximates the dry look with existing channels, a low-wear mask and Elatia’s typical 4.05 m longitudinal pitch. The two locations use different terrain and lighting.
+
+For a fresh lane-localized overlay, `gravel_surface.apply(forward, ground_report)` returns the visual package and the updated lane digest. Run before fitting camber. Preserve the unbanked result for later edits. A new build records `surface_trial` in both ground style and build inputs. Banked refreshes recover the installed mapping before applying camber and verify the lane digest. Older banked roads retain their approved mapping. The terrain partition can omit the solid shoulder when the fade starts at the measured edge. The original version 2 precision step remains part of the base recipe.
+
+The mapper derives width from the survey coordinates. The solid driving band ends at the measured edge. It uses the same roadside material on the original shoulder and the trim. Texture variation follows distance along the route. A local origin moves by whole repeats per triangle, with binary spacing chosen so adjacent origins agree in half precision. The writer checks duplicate vertices, end caps, triangle coverage and unrelated exports. A constant station on an original end cap is allowed.
+
+Test with fixed external replay views across lighting conditions. Compare wheel marks, both shoulders, shadowed bends and long straights separately. Gold Hill trials 6 and 8–11 showed why clean UV checks alone cannot certify appearance.
+
+Pánuco Forward was sampled at 21 external replay views from 28 m to 13.28 km. At clear noon the sharp dry boundary softened near the start and the lane retained detail on the late bend. Separate sessions with 50% initial water and 50% initial snow showed wet reflections and more pronounced parallel tracks in snow. The other buildup setting was zero in each session. These stationary comparisons leave motion, changing weather and general rollout untested.
