@@ -77,10 +77,11 @@ def main():
             subprocess.run([sys.executable, '-I', '-B', str(APP.parent/'driver/preview_doctor.py'),
                             str(root/'doctor-screens')], check=True)
         sys.path.insert(0, str(APP))
+        sys.path.insert(1, str(APP.parent/'build'))
         import project  # Configure the bundled engine before loading the tests.
         if project.LAB != APP / 'engine':
             raise RuntimeError('Expected the bundled engine.')
-        suites = SUITES + (('test_stage_management',) if os.name == 'nt' else ())
+        suites = SUITES + ('test_gold_hill_gravel',) + (('test_stage_management',) if os.name == 'nt' else ())
         suite = unittest.defaultTestLoader.loadTestsFromNames(suites)
         if not unittest.TextTestRunner().run(suite).wasSuccessful():
             raise SystemExit(1)

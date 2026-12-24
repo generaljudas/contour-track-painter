@@ -10,6 +10,14 @@ Version 0.3.25 also processed the gravel extension and roadside blend. Gravel wr
 
 Rebuild existing stages to pick up this change. Check gravel detail, wheel tracks and both shoulders on a long drive, particularly around 3.69 km and 7.37 km. Binary checks verify texture phase and geometry. The exact runtime precision and visual result require an in-game comparison.
 
+### Gold Hill edge experiment
+
+[GoldHillGravel.py](../build/GoldHillGravel.py) prepares a separate paint replacement for the original 69 m Gold Hill test copy. The ordinary stage writer stays at version 2. Use the configured workspace and provide the existing plan ID with `--parent-plan`. The tool prints a new managed plan for review and stops before installation.
+
+The trial adds 7.2 km of whole texture repeats to reproduce long-road precision on the short course. It matches the lane and shoulder along their shared edges and keeps the outer shoulder aligned with the original fade under simulated half precision. The lateral coordinates, blend mask, triangle positions, collision, timing and stage menu remain fixed. The test rejects incompatible joins, including already divergent shading normals.
+
+Run `python -B build/test_gold_hill_gravel.py` for synthetic checks. In offline Free Practice inspect both sides from low and cockpit views. Watch for a displaced line, sideways stretching, a change in apparent road width or a return of blocky gravel. The GPU sampling precision and appearance still need a driving check.
+
 ## Why the earlier builds showed lines
 
 The earlier dune build gave the player three distinct surfaces. The driving mesh used a layered gravel material with dirt, grit, soil, normals and roughness. The verge repeated one pale gravel color texture with a flat normal map. The dunes had a separate matte material. A road-width edit cut the terrain at a fixed offset and moved the shader change to that cut. The sand bake matched only the average gravel color near the rim. Even two identical average colors can respond differently to side light.
