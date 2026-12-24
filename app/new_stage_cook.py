@@ -26,13 +26,16 @@ from scene import fingerprint
 WRITER_VERSION = 5
 
 
-def writers():
+def writers(*, driver_trial=False):
     # Stored in the build and the pending job. Only the road writer
     # participates in the immutable ground key.
     from replay_cameras import VERSION as replay
     from stage_dressing import VERSION as dressing
     from continuous_ground import STYLE
-    return dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4)
+    versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4)
+    if not driver_trial:
+        versions['gravel_uv'] = 1
+    return versions
 
 
 
@@ -377,7 +380,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     phase = time.perf_counter()
     placed = [p for p in doc['added'] if p['id'] in selected_ids]
     # The pinned beta.6 writer already supplied the official event fixtures.
-    legacy = driver_trial and writers()['dressing'] == 6
+    legacy = driver_trial and writers(driver_trial=True)['dressing'] == 6
     course = []
     if not (legacy or window or original_test):
         import course_markings
@@ -445,6 +448,14 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
                                                         greece=bool(original_test))
         if doc.get('road_texture_width_m') is not None:
             forward, width_checks = _appearance(forward, track, doc['road_texture_width_m'])
+    # The standalone driver reconstructs checksum-pinned archives. Only
+    # editor builds can change the visible road without a new driver recipe.
+    if not driver_trial:
+        from gravel_uv import apply as local_gravel
+        forward = local_gravel(forward, ground_report)
+        if 'gravel_uv' in ground_report:
+            for check in width_checks:
+                check.update(driving_section_unchanged=False, driving_geometry_unchanged=True)
     if terrain_marks:
         from cook import component, rewrite_cell
         ground_sections = len(component(Package(forward), True)[2])
@@ -569,7 +580,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     file_hashes = {**saved['file_hashes'], **{stem+ext: _filehash(directory/(stem+ext)) for ext in EXTENSIONS}}
     timings['package_and_verify'] = round(time.perf_counter()-phase, 2)
     return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision,
-                project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(),
+                project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(driver_trial=driver_trial),
                 photo_sha256=fingerprint(doc.get("loading_photo")),
                 representation='lidar-world-native-hism', changes=len(doc.get('added', [])),
                 terrain_faces=terrain_faces, painted_instances=len(plants), saved_painted_instances=len(all_ids) + len(omitted),

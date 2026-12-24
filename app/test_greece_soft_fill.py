@@ -136,6 +136,12 @@ class HabitatTests(unittest.TestCase):
         result = screen(rows, [STRAW], 0., 300., 1.)
         self.assertGreater(result['flags'], 0)
         self.assertEqual(result['windows'][0]['top_three'], 1.)
+        rows[:, 7] = rows[:, 1] = 10+3*(np.arange(800)%3)
+        narrow = screen(rows, [STRAW], 0., 300., 1.25)
+        self.assertGreater(narrow['flags'], 0)
+        import json
+        self.assertTrue(json.loads(json.dumps(narrow))['windows'][0]['narrow'])
+        self.assertFalse(result['windows'][0]['narrow'])
 
 
 if __name__ == '__main__':

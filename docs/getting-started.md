@@ -4,7 +4,7 @@ To drive El Habal or Pánuco Forward without the editor, [pick a Windows stage i
 
 Contour lets you make or decorate a rally stage and drive it offline in Assetto Corsa Rally. Try a finished stage first to see what Contour builds. Then open a copy to decorate or bring your own elevation map. You build the stage in Contour and drive it in Assetto Corsa Rally.
 
-Download the complete **0.3.24 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.24) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
+Download the complete **0.3.25 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.25) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
 
 ## First run and updates
 
@@ -31,7 +31,7 @@ The draft status appears beside the Contour logo. Open **Project** to start a ne
 
 ### Update Contour
 
-Save your draft and click **Update available** to install 0.3.24. Keep your existing workspace to retain your drafts, saved camber and any fitted foliage layouts. For a manual update, extract the entire ZIP to a fresh folder. Use **Project** for New Track, Drafts, Save, Save As and Share & Combine.
+Save your draft and click **Update available** to install 0.3.25. Keep your existing workspace to retain your drafts, saved camber and any fitted foliage layouts. To refresh the gravel, rebuild the stage with this version. To compare new vegetation, first use **Save As**, select the background, then reapply Greece Style Fill and save. An editable showcase copy has its own installation identity. A second draft of the same project shares the installation identity. For a manual update, extract the entire ZIP to a fresh folder. Use **Project** for New Track, Drafts, Save, Save As and Share & Combine.
 
 Choose **Imperial Dunes (LiDAR)** for the 360° background. Contour prepares the survey automatically on first use (about 390 MB). Greece Style Fill skips slopes of 45° and steeper. A full build fades the plants across the first 54 m of dunes. Use **Camber in 3D** on the matching installed stage and choose **Build & Install** to apply the smoother inside verges.
 

@@ -33,6 +33,75 @@ def sample():
     return track, core, ground, faces
 
 
+class GravelUVTests(unittest.TestCase):
+    @staticmethod
+    def strip(rows, pitch):
+        y, x = np.mgrid[:rows, -3:4]
+        points = np.column_stack((x.ravel(), y.ravel()*pitch, (y.ravel() % 4)*.01))*100.
+        start = np.arange(rows*7).reshape(rows, 7)[:-1, :-1].ravel()
+        triangles = start[:, None, None]+np.array([[0, 1, 7], [7, 1, 8]])
+        return write_section(points, triangles.reshape(-1, 3), True, 7)
+
+    def test_long_lane_keeps_phase_and_interpolation_at_every_seam(self):
+        from gravel_uv import local_section
+        from camber_geometry import _shading_groups
+        old = self.strip(7500, 1.875)
+        updated, count = local_section(old)
+        self.assertGreater(count, 0)
+        a, b = attrs(old), attrs(updated)
+        before, after = arrays(old)[1], arrays(updated)[1]
+        for field in ('position', 'normal', 'tangent', 'color'):
+            np.testing.assert_array_equal(a[field][before], b[field][after])
+        original, local = a['uv'][before], b['uv'][after]
+        np.testing.assert_array_equal(local[:, :, ::2], original[:, :, ::2])
+        delta = original-local
+        np.testing.assert_allclose(delta, np.rint(delta), rtol=0, atol=1.e-10)
+        np.testing.assert_allclose(np.diff(delta, axis=1), 0., rtol=0, atol=1.e-10)
+        # Adjacent station pairs on the same wheel line, in all four layers.
+        for channels, lost in ((original, True), (local, False)):
+            step = np.diff(channels[::2, :2, 1::2].astype(np.float16), axis=1)
+            self.assertTrue(np.all((step == 0).any(axis=0) == lost))
+        self.assertLess(np.abs(local[:, :, 1::2]).max(), 9.)
+        active = np.zeros(len(b), bool)
+        self.assertEqual(len(a), len(b)-count)
+        # Both copies of the first seam vertex must shade as a single fan.
+        first = np.flatnonzero(delta[:, 0, 1])[0]
+        copies = np.unique(after[before == before[first, 0]])
+        self.assertEqual(len(copies), 2)
+        active[copies[0]] = True
+        groups = _shading_groups(b, active)
+        self.assertTrue(active[copies].all())
+        self.assertEqual(groups[copies[0]], groups[copies[1]])
+
+    def test_only_editor_changes_the_pinned_gravel_writer(self):
+        from new_stage_cook import writers
+        current = writers()
+        from gravel_uv import VERSION
+        self.assertEqual(current.pop('gravel_uv'), VERSION)
+        self.assertEqual(current, writers(driver_trial=True))
+
+    def test_small_lane_stays_byte_identical(self):
+        from gravel_uv import local_section
+        raw = self.strip(6, 2.)
+        self.assertEqual(local_section(raw), (raw, 0))
+
+    def test_lane_and_trim_share_local_texture_coordinates(self):
+        from gravel_uv import local_section
+        t, road, ground, faces = sample()
+        road = road.copy()
+        road['uv'][:, 1::2] += [2134., 1067., 76.824, 76.824]
+        normals, _ = shared_normals(road, ground)
+        alpha, uv = _profile(t, road, ground['position'], 5.5)
+        for name, part, _ in _layers(road, ground, faces, normals, alpha, uv):
+            if name == 'soil':
+                continue
+            changed, _ = local_section(part)
+            a, b = attrs(part)[arrays(part)[1]], attrs(changed)[arrays(changed)[1]]
+            np.testing.assert_array_equal(a['uv'][:, :, ::2], b['uv'][:, :, ::2])
+            np.testing.assert_allclose(np.diff(a['uv'], axis=1), np.diff(b['uv'], axis=1), atol=1.e-10)
+            self.assertLess(np.abs(b['uv'][:, :, 1::2]).max(), 9.)
+
+
 class ContinuousGroundTests(unittest.TestCase):
     def test_whole_faces_and_matching_shared_vertices_at_all_widths(self):
         t, road, ground, faces = sample()

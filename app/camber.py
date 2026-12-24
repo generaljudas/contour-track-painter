@@ -239,7 +239,6 @@ def clone(archive, destination, original_pak, hashes, patches, scenery=None):
 def build(record, directory, progress):
     from build_modes import next_stem
     from menu_swap import require_file
-    from new_stage_cook import writers
 
     parent = Installed(record['stage'])
     draft = record['camber']
@@ -258,7 +257,7 @@ def build(record, directory, progress):
     return dict(stage=parent.stage, new_stage=True, level=prior['level'], title=prior['title'], reverse=False,
                 game_build=prior['game_build'], revision=prior['revision'], project_sha256=prior['project_sha256'],
                 providers=[], representation=prior['representation'], timing_gates_m=parent.gates,
-                menu_tables_changed=0, ground_style=prior['ground_style'], writers=writers(),
+                menu_tables_changed=0, ground_style=prior['ground_style'], writers=prior.get('writers'),
                 **result)
 
 
