@@ -279,7 +279,9 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
             if uses_static_mesh(mesh):
                 raw, record = encode_structure(batch[0], fit, track.level, index_start+i, mesh)
             else:
-                raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece, dense=dense)
+                options = {'maximum': True} if dense and trial_stats and 'max_render' in trial_stats else {}
+                raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh,
+                                     greece=greece, dense=dense, **options)
         except (ValueError, KeyError, NotImplementedError) as exc:
             raise ValueError('Cannot build this asset: '+mesh+'. Your saved draft is safe. '+str(exc)) from exc
         record['mesh'] = mesh

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import project
 import new_stage_cook
-from foliage_trial import FoliageTrial
+from foliage_trial import FoliageTrial, render_profile, spatial_sort, trial_batches
 
 
 class TrialTests(unittest.TestCase):
@@ -37,6 +37,39 @@ class TrialTests(unittest.TestCase):
             self.assertEqual(stats['standard_groups'], 5)
             self.assertEqual(stats['emitted_groups'], count)
             self.assertEqual(len(records), count+2)
+
+    def test_maximum_groups_do_not_change_coverage_or_expand_tiles(self):
+        mesh = '/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03'
+        grass = '/Game/Foliage/GroundCover/Greece/SM_FieldGrass_02'
+        prop = '/Game/Props/Other/SM_Shed'
+        fit = dict(rotation=[[1,0,0],[0,1,0],[0,0,1]], origin_ue_m=[0,0,0])
+        stats = FoliageTrial([dict(id='test')], 256, maximum=True).start()
+        plants = [dict(position=[i%24, i//24, 0], id=str(i)) for i in range(449)]
+        tile = {(mesh, 0, 0): plants, (grass, 0, 0): plants[:33], (prop, 0, 0): plants[:57]}
+        groups = trial_batches(tile, fit, stats)
+        self.assertEqual(stats['standard_groups'], 10)
+        self.assertEqual(stats['emitted_groups'], 3)
+        self.assertEqual(stats['instances'], 482)
+        self.assertEqual([len(g) for m,g in groups if m==mesh], [448,1])
+        self.assertEqual([len(g) for m,g in groups if m==prop], [56,1])
+        self.assertCountEqual([p['id'] for m,g in groups if m==mesh for p in g],
+                              [p['id'] for p in plants])
+        by_position = sorted(plants, key=lambda p: (*p['position'][:2], p['id']))
+        self.assertEqual([g for m,g in groups if m==mesh][0], spatial_sort(by_position[:448]))
+        self.assertLess(render_profile(grass)[1], render_profile(mesh)[0])
+        self.assertLess(render_profile(grass+'Debri')[1], render_profile(grass)[1])
+        self.assertEqual(stats['max_render']['shrub'], render_profile(mesh))
+        with self.assertRaises(ValueError):
+            render_profile(prop)
+        with self.assertRaises(ValueError):
+            FoliageTrial([{}], 256, optimized=False, maximum=True).start()
+
+    def test_maximum_sorts_long_subtrees_before_splitting(self):
+        plants = [dict(position=[x, y, 0]) for x in range(8) for y in range(14)]
+        result = spatial_sort(plants)
+        self.assertEqual(len(result), 112)
+        self.assertEqual(max(p['position'][1] for p in result[:56]), 6)
+        self.assertEqual(min(p['position'][1] for p in result[56:]), 7)
 
     def test_layout_is_part_of_recipe(self):
         a = FoliageTrial([dict(id='a', x=1.)], 200).start()

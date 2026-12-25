@@ -251,8 +251,8 @@ def _cell_package(source, actor, tail, level, ident, component_body, *, static=N
 
 
 @lru_cache(160)
-def _dense_template(mesh, greece, count):
-    """Rebuild a stock HISM tree with up to four contiguous child subtrees."""
+def _dense_template(mesh, greece, count, maximum=False):
+    """Rebuild a stock HISM tree with up to eight contiguous child subtrees."""
     pk,actor,tail,mesh_ref=variant_template(mesh,greece)
     body=pk.export_bytes(pk.exports[1])
     r=Reader(body);fields,zeros=r.header_full();head=r.p
@@ -266,7 +266,7 @@ def _dense_template(mesh, greece, count):
     if not (first_node+nodes*64==len(body)):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
     groups,rem=divmod(count,native)
-    if not (not rem and groups in (1,2,4)):
+    if not (not rem and groups in (range(1,9) if maximum else (1,2,4))):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
     # Offsets relative to this checked stock property header. Only the two permutations,
     # built/rendered counts, matrix bulk and tree depend on population.
@@ -307,24 +307,43 @@ def _dense_template(mesh, greece, count):
     if not (between==struct.pack('<IIII',4,0,0,64)):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
     small=('/GroundCover/' in mesh or 'PebblesMerge' in mesh or 'SmallLimestone' in mesh)
-    saved_header=_hdr_for(fields,zeros+([114,119] if small else []))
-    rebuilt=(saved_header+indexed+size+body[built+4:rendered]+size+body[rendered+4:reorder]+indexed+
+    masked = [114,119] if small else []
+    distances = b''
+    if maximum:
+        from foliage_trial import render_profile
+        if game().build != '26756580':
+            raise ValueError('Unexpected foliage render settings layout.')
+        start, end, scale = render_profile(mesh)
+        # Build 26756580, HISM fields 18, 20, 21 sit between InstancingRandomSeed
+        # and InstanceReorderTable. Suppress cast shadows and distance field lighting.
+        fields = sorted(fields+[18,20,21])
+        distances = struct.pack('<fii', scale, start*100, end*100)
+        masked = [114,118,119]
+    saved_header=_hdr_for(fields,zeros+masked)
+    rebuilt=(saved_header+indexed+size+body[built+4:rendered]+size+body[rendered+4:reorder]+distances+indexed+
              body[reorder+4+4*native:transform-4]+size+body[transform:transform+128*native]*groups+
              between+struct.pack('<i',len(tree))+b''.join(tree))
     result=Package(rewrite_package(pk,{1:rebuilt}))
     actual=result.export_bytes(result.exports[1]);rd=Reader(actual)
-    if not (rd.header_full()==(fields,sorted(zeros+([114,119] if small else [])))):
+    if not (rd.header_full()==(fields,sorted(zeros+masked))):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
+    if maximum:
+        at = rd.p+4+count*4+111+8
+        if actual[at:at+12] != distances or struct.unpack_from('<i',actual,at+12)[0] != count:
+            raise ValueError('Maximum foliage render settings failed readback.')
     if not (find_instances(actual)[1]==count and _cluster_tree(actual,find_instances(actual)[0]+128*count,count)[1]==len(tree)):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
     return result,actor,tail,mesh_ref
 
 
-def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False):
-    if not 1 <= len(plants) <= (224 if dense else CAPACITY):
+def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,maximum=False):
+    if maximum and not dense:
+        raise ValueError('Maximum foliage settings require a dense batch.')
+    if not 1 <= len(plants) <= (448 if maximum else 224 if dense else CAPACITY):
         raise ValueError("Invalid native batch size.")
-    capacity = next(n for n in (56, 112, 224) if n >= len(plants))
-    source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity) if dense
+    choices = range(56,449,56) if maximum else (56,112,224)
+    capacity = next(n for n in choices if n >= len(plants))
+    source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity, maximum) if dense
                                  else variant_template(mesh_path, greece))
     body=source.export_bytes(source.exports[1]);off,count=find_instances(body)
     if count!=capacity:raise ValueError("Instance count changed.")

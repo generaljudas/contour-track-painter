@@ -18,6 +18,30 @@ existing dense writer only for foliage. It supports 56, 112 or 224 slots and the
 ground-cover shadow settings. Positions within each 56-instance subtree are ordered by
 Y after grouping by X. Static structures and other props retain their usual writer.
 
+## Maximum profile
+
+For a stress test, pass `maximum=True` with `optimized=True` on build 26756580.
+The maximum profile groups up to eight 56-slot subtrees. It rounds only the final
+partial group to the next 56 slots, keeps the 50 m limit and recursively splits
+the longer horizontal axis to improve subtree bounds. It disables foliage shadow
+casting and distance-field lighting. It leaves unrelated props and global game
+settings unchanged.
+
+| Mesh category | Fade start | Draw limit | Instance LOD distance scale |
+| --- | ---: | ---: | ---: |
+| Ground debris | 14 m | 23 m | 0.45 |
+| Grass and low cover | 22 m | 38 m | 0.50 |
+| Shrubs and trees | 265 m | 360 m | 0.35 |
+
+These are per-component distance settings. The material and engine determine
+the visible fade. Tall plants carry the distant silhouette. Check shadow depth,
+approach pop-in and aerial visibility in the actual renderer. The placement
+count is independent of how many instances are visible at a given moment.
+Use `build_inputs.foliage_trial.max_render` to distinguish the profile from
+ordinary dense or control builds. To compare layouts, count active transforms
+on each side in fixed station intervals and check coverage close to the road
+separately. Road curvature and overlapping banks can change the actual area.
+
 ## Running a local comparison
 
 Use the configured development environment and the normal frozen project and install
