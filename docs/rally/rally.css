@@ -1,0 +1,86 @@
+* { box-sizing: border-box }
+:root {
+  --gold: #ffc340;
+  --ink: #0c2821;
+  --muted: #c2d5cb;
+  --line: #34554a;
+  font: 16px/1.5 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  background: var(--ink);
+  color: #f9fcf6;
+}
+body, h1, h2, p, ol { margin: 0 }
+.wrap { width: min(1120px, 92%); margin: auto }
+a { color: inherit; text-decoration: none; font-weight: 700 }
+a:hover, summary:hover { text-decoration: underline; text-underline-offset: 4px }
+header { background: var(--gold); color: var(--ink) }
+nav, .brand, .entry, .actions:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+nav { min-height: 68px }
+.brand { gap: 5px; font-size: 22px; font-weight: 850; letter-spacing: -.04em }
+.mast, .events, ol { display: grid; gap: 20px }
+.mast {
+  grid-template-columns: 1fr 28%;
+  align-items: center;
+  padding: clamp(26px, 4vw, 50px) 0;
+}
+.eyebrow { color: var(--gold); font: 700 13px/1.5 Consolas, monospace; text-transform: uppercase; letter-spacing: .11em }
+h1 { font-size: clamp(36px, 6.6vw, 82px); letter-spacing: -.06em; line-height: 1.08; margin: 7px 0 14px }
+.pitch { max-width: 58ch; font-size: clamp(17px, 1.5vw, 20px); color: var(--muted) }
+.film, article { position: relative; overflow: hidden; border-radius: 12px; background: #193a30 }
+.film img, article img { display: block; width: 100%; height: auto }
+.film span {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  font-size: 14px;
+  padding: 5px 10px;
+  background: #081512e8;
+  border-radius: 6px;
+}
+.film:hover span { background: var(--gold); color: var(--ink) }
+.events { grid-template-columns: repeat(2, 1fr) }
+article img { aspect-ratio: 2.55; object-fit: cover }
+article div { padding: 14px 22px 18px }
+h2 { font-size: clamp(22px, 2.2vw, 29px); letter-spacing: -.035em; line-height: 1.25 }
+article p, .entry p + p { color: var(--muted); margin-top: 4px }
+.entry { margin: 24px 0; flex-wrap: wrap; gap: 20px }
+.rules { font-weight: 700; font-size: 18px }
+.actions { flex-wrap: wrap }
+.actions a { padding: 13px 18px; border: 1px solid #79988d; border-radius: 8px; text-align: center }
+#download { background: var(--gold); border-color: var(--gold); color: var(--ink) }
+#guide { border-top: 1px solid var(--line); padding: 26px 0 }
+ol { list-style: none; padding: 20px 0 24px; grid-template-columns: repeat(3, 1fr); color: var(--muted) }
+strong { display: block; font-size: 19px; margin-bottom: 5px; color: white }
+strong::before { content: "0" counter(list-item) " / "; color: var(--gold); font: bold 16px monospace }
+.note { padding: 14px 20px; border-left: 3px solid var(--gold); background: #193a30 }
+details { margin-top: 20px; color: var(--muted); overflow-wrap: anywhere }
+details p { margin-top: 10px }
+summary { cursor: pointer; font-weight: 650 }
+footer { padding: 20px 0 40px; border-top: 1px solid var(--line); color: var(--gold) }
+@media (max-width: 760px) {
+  .mast, ol { grid-template-columns: 1fr }
+  .film { justify-self: start; background: none }
+  .film img { display: none }
+  .film span { position: static; display: block; color: var(--gold); background: none; padding: 0 }
+  .events { gap: 10px }
+  article div { padding: 10px 12px }
+  article img { aspect-ratio: 1.65 }
+  article p { font-size: 14px }
+  .actions { width: 100% }
+  .actions a { flex-grow: 1 }
+}
+@media (max-width: 560px) {
+  .eyebrow { font-size: 11px }
+  .events { grid-template-columns: 1fr }
+  article { display: flex; align-items: center }
+  article img { width: 29%; align-self: stretch; object-position: 60% center; aspect-ratio: 1.1 }
+  h2 { font-size: 19px }
+  article p { font-size: 13px; word-spacing: -1px }
+  .rules { font-size: 16px }
+  .actions { flex-direction: column }
+  .actions a { width: 100% }
+}
