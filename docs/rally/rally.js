@@ -7,6 +7,7 @@ deadline.textContent = new Date(closeTime).toLocaleString(undefined, {
 
 function checkDeadline() {
   const remaining = closeTime - Date.now();
+  document.querySelector('.pitch').hidden = !(remaining > 0);
   if (remaining > 0) {
     document.querySelector('.actions').hidden = false;
     setTimeout(checkDeadline, Math.min(remaining, 3600000));
