@@ -84,3 +84,9 @@ footer { padding: 20px 0 40px; border-top: 1px solid var(--line); color: var(--g
   .actions { flex-direction: column }
   .actions a { width: 100% }
 }
+.guide-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px }
+.guide-heading a, details a { color: var(--gold) }
+@media (max-width: 380px) {
+  .brand { font-size: 18px; gap: 0 }
+  nav { font-size: 14px; gap: 4px }
+}

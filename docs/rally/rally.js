@@ -16,7 +16,6 @@ function checkDeadline() {
   document.querySelector('#guide').hidden = true;
   document.querySelector('#rules').textContent = 'Both rallies have closed.';
   document.querySelector('#due').textContent = 'Entries closed on';
-  document.querySelector('#discord').hidden = true;
 }
 
 checkDeadline();
