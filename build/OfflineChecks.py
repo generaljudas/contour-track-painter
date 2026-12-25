@@ -32,6 +32,7 @@ def editor_tests():
     for test in tests:
         subprocess.run([node, test.name], cwd=APP, check=True)
     subprocess.run([node, '--test', 'test.mjs'], cwd=APP.parent/'experiments/free-draw', check=True)
+    subprocess.run([node, '--test', 'test.cjs'], cwd=APP.parent/'experiments/rally-generator', check=True)
     print(f'Passed {len(tests)} editor suites.', flush=True)
 
 
