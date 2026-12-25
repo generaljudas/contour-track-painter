@@ -1,0 +1,20 @@
+h1 { font-size: clamp(32px, 4vw, 50px); margin: 26px 0 }
+.layout { display: grid; grid-template-columns: 205px 1fr; gap: 4%; padding-bottom: 36px }
+.layout nav { display: grid; gap: 6px; align-self: start }
+.layout nav a, .pager a { border-radius: 7px; padding: 10px 12px }
+.layout nav span { font: 14px monospace; margin-right: 12px }
+.layout nav a:hover, #back { background: #21463b }
+.layout nav a[aria-current], #next { background: var(--gold); color: var(--ink) }
+section { scroll-margin-top: 16px; padding-bottom: 16px }
+section p { margin: 8px 0 18px; color: var(--muted); max-width: 78ch }
+section p a { color: var(--gold); text-decoration: underline }
+section img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; cursor: zoom-in }
+.pager:not([hidden]) { display: flex; align-items: center; justify-content: space-between }
+.hint { text-align: center; color: var(--muted); font-size: 14px; margin-top: 12px }
+@media (max-width: 780px) {
+  .layout { display: block }
+  .layout nav { grid-template-columns: repeat(2, 1fr); gap: 4px; margin-bottom: 20px }
+  .layout nav a { font-size: 14px; padding: 7px 4px }
+  .layout nav span { font-size: 12px; margin-right: 5px }
+  h1 { margin: 18px 0 }
+}

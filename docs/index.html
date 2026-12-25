@@ -33,11 +33,11 @@
       <aside id="christmas-rally" aria-labelledby="event-title" hidden>
         <div>
           <h2 id="event-title">Race the Christmas Rally</h2>
-          <p>We’re racing custom Contour stages over Christmas week. Try a stage below in offline Free Practice. We’ll announce the final route and signup details on Discord.</p>
+          <p>Christmas Rally and Old School Cars Rally are open until December 28 Pacific time. Save your first run for the clock. Contour Rallys installs the stages you need.</p>
         </div>
         <div class="rally-links">
-          <a href="https://youtu.be/0fm9-SfQq3A">Watch the trailer</a>
-          <a href="https://discord.gg/TV3AMf7Zj">Join Contour on Discord</a>
+          <a href="https://youtu.be/d2ovYyTA93Q">Watch the trailer</a>
+          <a href="rally/">Enter the rallies</a>
         </div>
       </aside>
       <div class="cards">
@@ -162,8 +162,8 @@
   </footer>
   <script src="join-kuri.js" defer></script>
   <script>
-    // Retire the seasonal invitation before the Discord link expires.
-    if (Date.now() < Date.parse('2027-01-01T08:00:00Z')) {
+    // Hide the invitation at the finish deadline.
+    if (Date.now() < Date.parse('2026-12-29T04:42:00Z')) {
       document.getElementById('christmas-rally').hidden = false;
     }
     function revealHelp() {
