@@ -39,7 +39,7 @@ def writers(*, driver_trial=False, forest=False):
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = FOREST_PROFILE if forest else PROFILE_ID
         if forest:
-            versions['forest'] = 2
+            versions['forest'] = 3
     return versions
 
 
@@ -254,7 +254,7 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
     origin = np.asarray(fit['origin_ue_m'])
     main_path = 'acr/Content/Levels/'+track.level+'.umap'
     tiles = defaultdict(list)
-    # The outer pass contains only sparse, non-interactive trees. Keep
+    # The outer pass contains only non-interactive vegetation. Keep
     # foreground batching tight for the verge and high-frequency detail.
     span = 100 if exterior else 50
     structures = []

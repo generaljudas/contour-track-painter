@@ -190,4 +190,25 @@ def outer_rows(track):
     if len(saplings):
         chunks.extend(rows(saplings, np.full(len(saplings), 4), rng.uniform(.66, 1.3, len(saplings)),
                            rng, 'forest-edge-scrub-', assets))
+    # A clearing should open the canopy, not strip the ground bare. Carry
+    # the bank's damp patches across the survey rim. Let the terrain fitter
+    # clip the inner boundary, including on wider surveys and hairpins.
+    for layer, step, reach in [('willow', 2.35, 62.), ('grass', 1.72, 35.)]:
+        xy = lattice(track, step, reach, rng)
+        d = track.index.query(xy)[0]
+        stand, _ = woodland(xy)
+        wet = noise(xy, 7., 583) + .43*noise(xy, 2.4, 375)
+        if layer == 'willow':
+            clump = smooth(.41 + noise(xy, 6., 327) + .28*wet)
+            chance = (.14 + .59*clump)*(1.-.54*stand)
+            index, size = 7, (1., 1.62)
+        else:
+            chance = (.34 + .53*smooth(wet+.55))*(1.-.50*stand)
+            index, size = 8, (1.16, 1.82)
+        fade = smooth((reach-d)/(.56*reach))
+        keep = rng.random(len(d)) < chance*fade
+        if np.any(keep):
+            count = int(keep.sum())
+            chunks.extend(rows(xy[keep], np.full(count, index), rng.uniform(*size, count),
+                               rng, 'forest-edge-'+layer+'-', assets))
     return chunks

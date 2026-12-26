@@ -13,7 +13,7 @@ from gravel_uv import PERIOD, local_section
 VERSION = 'gravel-study-12'
 PROFILE_ID = 'elatia-blend-v1'
 PROFILE_NAME = 'Elatia Blend 1.0'
-FOREST_PROFILE = 'hafren-gravel-v2'
+FOREST_PROFILE = 'hafren-gravel-v3'
 FOREST_LABEL = 'Welsh forest gravel'
 PITCH_M = 4.05
 DRY_GRAVEL = 0x00008000
@@ -49,7 +49,7 @@ def _forest_tracks(station, bend, fraction):
     edge = 1.-smooth((abs(fraction-.5)-.31)/.21)
     # This layer reaches a dark, nearly saturated track at very low alpha.
     # Leave pale stretches between the more heavily worked corners.
-    wear = np.rint((.65+6.4*ruts*ruts)*edge).astype('<u4')
+    wear = np.rint((.65+10.4*ruts**1.55)*edge).astype('<u4')
     return DRY_GRAVEL | (wear << 24)
 
 

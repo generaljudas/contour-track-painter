@@ -26,7 +26,15 @@ class ForestTests(TestCase):
         with patch('forest_fill.palette', return_value=forest.TREES+forest.COVER):
             a = forest.generate(track, manual=[(82., 4.)])
             self.assertEqual(a, forest.generate(track, manual=[(82., 4.)]))
-            self.assertEqual(forest.outer_rows(track), forest.outer_rows(track))
+            outer = forest.outer_rows(track)
+            self.assertEqual(outer, forest.outer_rows(track))
+            self.assertEqual(len(outer), len({p['id'] for p in outer}))
+            for layer, reach in [('grass', 35.), ('willow', 62.)]:
+                xy = [(p['x'], p['y']) for p in outer if p['id'].startswith('forest-edge-'+layer+'-')]
+                self.assertGreater(len(xy), 10)
+                distance = track.index.query(xy)[0]
+                self.assertGreater(distance.max(), 16.)
+                self.assertLessEqual(distance.max(), reach)
         self.assertGreater(a['stats']['rejected_cliff'], 50)
         rows = a['placements']
         self.assertGreater(len(rows), 500)
@@ -59,7 +67,7 @@ class ForestTests(TestCase):
             self.assertTrue(requires_rebuild(job))
             job['writers'] = writers(forest=True)
             self.assertFalse(requires_rebuild(job))
-            self.assertEqual(job['writers']['gravel_surface'], 'hafren-gravel-v2')
+            self.assertEqual(job['writers']['gravel_surface'], 'hafren-gravel-v3')
             self.assertNotIn('forest', writers())
 
     def test_older_ground_needs_new_forest_gravel(self):
@@ -79,6 +87,10 @@ class ForestTests(TestCase):
         audit['horizon']['forest_version'] = 4
         self.assertFalse(_has_continuous_dunes(audit))
         audit['ground_style']['surface_trial'] = dict(profile='hafren-gravel-v2')
+        self.assertFalse(_has_continuous_dunes(audit))
+        audit['ground_style']['surface_trial']['profile'] = 'hafren-gravel-v3'
+        self.assertFalse(_has_continuous_dunes(audit))
+        audit['horizon']['forest_version'] = 5
         self.assertTrue(_has_continuous_dunes(audit))
         audit['horizon']['open_survey_edges'] = 1
         self.assertFalse(_has_continuous_dunes(audit))
