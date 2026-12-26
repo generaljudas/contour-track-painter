@@ -66,6 +66,10 @@ Contour processes the survey on your PC. A shared draft carries the terrain it u
 
 The Castle Creek trial started with a 2 m USGS ground-elevation export and a GPX guide along Castle Hot Springs Road. The creator fitted and trimmed the road in Contour, widened it by scaling to 115%, applied Greece Style Fill and chose a desert skyline. The result is a 6.36 km timed stage with a 4.83 m driving width. A driver tested and accepted it in Assetto Corsa Rally. Castle Creek is a test example. The showcase picker offers El Habal, Pánuco and FENCING/CONES TEST. [USGS elevation data](https://www.usgs.gov/3d-elevation-program/about-3dep-products-services) · [OpenStreetMap credits](https://www.openstreetmap.org/copyright)
 
+## Kuri Bush, New Zealand
+
+The [Kuri Bush desert study](kuri-bush-desert.md) follows a 15.05 km gravel route across two LiDAR sheets. It shows how to crop the survey to fit the import limit, check a GPX guide at junctions and allow for timing and runoff.
+
 ## Report a problem
 
 Note the Contour version, survey file type, game build, and what you clicked before the problem appeared. For an issue on the road, include the driving direction and the distance into the stage. A screenshot of the guide, elevation profile or replay can help. Share survey files only if their terms allow it. [Report an issue](https://github.com/generaljudas/contour-track-painter/issues/new/choose)
