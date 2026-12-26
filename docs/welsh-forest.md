@@ -80,3 +80,28 @@ Keep the saved foreground and the exterior recipe fixed. The previous service pa
 Compare 14 dry-noon replay positions with the earlier build at the same pose and lens. Measure six pairs of roadside and road patches at 615, 1,280, 1,860, 3,070, 3,710 and 4,320 m. Use the same rectangles on every Hafren Ridge pass. Seven reference pairs come from other locations on the original Hafren North and South. Compute a luma estimate on the captured RGB values with weights 0.2126, 0.7152 and 0.0722. Divide each grass median by its nearby gravel median and take the median across the pairs. This is a check of visible contrast under the game's exposure, not a direct measurement of the grass material. Other plants, shadows, soil and road wear affect the estimate.
 
 The previous build measured 0.83 and the stock samples about 0.50. The first change measured 0.47. It removed the strongest pink and green tufts, but shaded banks looked uniformly brown. Increase the green contribution relative to blue for a more olive result. Lower the intensity of the dry stems again. In the editor, carry the RGB adjustment into the near view and the distant atlas without changing coverage. Load the ribwort colour and opacity atlas explicitly because the generic texture lookup misses its suffix.
+
+The second grass pass kept a muted olive cast in shade and pale straw tips in direct sun. The grass-to-gravel ratio moved to 0.514 against 0.504 in the seven reference samples. The median of the patch red-to-green ratios was 0.987 against 0.960 in the reference. The blue-to-green values were 0.659 and 0.619. The road itself appeared brighter than in the preceding preview even though all four surface sections had the same hashes. Compare ratios and look at the frames together. A single global brightness adjustment would also change the gravel.
+
+### Canopy and shrubs
+
+Check the upper sides of each road view independently from the verge. At 1920 × 1080 take every third pixel between rows 55 and 360 inclusive within 630 pixels of either side. Keep pixels where green exceeds both red and blue by at least three levels. Reject views with less than 8% coverage. Divide the median luma of that sample by median luma in a 300 × 224 rectangle at (810, 724) on the road. Take the median of these ratios across views. This rough screen-space selection includes some other plants. Framing, visibility of the sky, scene exposure and the proportion of lit and shaded trees differ across stages. No two roads are identical.
+
+Keep the isolated sky and dynamic sunlight. Use stage-local material overrides for the five spruce models, bare beech, silver birch and willow. Read all seven tree slots in native order so changes reach the near geometry, transitions, impostors and billboards. Use separate colour and subsurface settings for the near and distant representations. Preserve bark, geometry, shadows, drawing distances and leaf opacity. Driver view uses an approximate colour multiplier for the foliage on its textured meshes and distant atlas.
+
+| Dry noon sample | Grass to gravel | Canopy to road | Median road luma in canopy test |
+| --- | ---: | ---: | ---: |
+| Original Hafren North, 13 road views | 0.50 | 0.277 | 83 |
+| Original Hafren South, 10 road views | 0.56 | 0.396 | 64 |
+| Previous preview | 0.832 | 0.416 | 94 |
+| First grass correction | 0.465 | 0.456 | 117 |
+| Second grass correction | 0.514 | 0.455 | 116 |
+| Grass, shrubs and canopy | 0.525 | 0.325 | 125 |
+
+Each custom pass uses the same ten road cameras for the canopy estimate, six grass patches for the verge estimate and four additional camera angles for visual review. The original-stage grass ratios use three North and four South patches. The final change lowered median canopy luma from 50.9 in the grass-only pass to 42.4, compared with 39.9 in the previous preview and 21.9 and 30.1 on the official roads. The canopy contrast is closer, though the overall scene still looks brighter and cooler than the originals. Some spruce tips remain blue-green. The final ratio of bright canopy pixels (90th percentile) to road luma was 0.56, below the original 0.63 and 0.76. Further darkening all tree foliage would risk losing detail.
+
+The final build took 236 seconds. All 14 inspection views loaded. Readback verified 771 foreground and 1,574 outer tree and willow groups, 1,186 foreground grass groups, the 36 local canopy and shrub materials and three grass materials. The saved painting hash, geometry and driving surfaces, counts, timing gates and lighting flags were unchanged. The stage still has 289,398 editable placements and 80,654 exterior placements.
+
+Median stationary presentation was 25.91 FPS against 26.11 in the previous preview across the same 14 viewpoints. Median 95th percentile frame times were 64.67 and 65.00 ms respectively. Short stationary samples cannot establish a change in driving performance. The moving results above predate this colour adjustment. Only dry noon was tested. The editor preview approximates the in-game tint.
+
+The local preview passed 37 editor suites, 89 driver tests, the setup checks and 277 build and application tests. All nine Stage Review tests passed with Lua available. The package check covered 2,006 files and exercised all eleven foliage models in both preset states. Rebuild a saved Welsh Forest draft to use this update without replanting.
