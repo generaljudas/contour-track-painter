@@ -387,3 +387,7 @@ The collection checks can take several minutes per direction and several gigabyt
 For cumulative recovery tests use the extracted Python with `-I -B` to run `build/ShowcaseRecovery.py <fixture>` from the completed three-stage sandbox with the same environment. It removes each stage in turn, verifies the unaffected stages and restores the exact inventory. Never point it at an active profile. Confirm that the matching public Quick Drive catalog shows all three labels and lengths before and after.
 
 The North Wales visual surround must retain the additional LiDAR hillside. Compare 114,129 vertices, 212,505 triangles and 15,497 joined survey edges, with zero open edges. The normal contact pass can adjust the heights of older Hafren roadside vegetation. Preserve the original draft positions and verify the result in ACR. [Collection format](../app/sample-data/showcases/README.md)
+
+## Inspect a stage in replay
+
+The [experimental photo review](../build/StageInspection/README.md) plans distance-based road, wide and gravel views on installed Forward roads. Its optional Windows capture path uses a temporary offline replay helper and a separate World Partition streaming source at the camera. Review the live validation and recovery steps before use.
