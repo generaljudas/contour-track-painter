@@ -15,6 +15,7 @@ from fence_orientation import X_AXIS_FENCES
 from grass_alignment import SLOPE_ALIGNED_MESHES
 from ground_contact import SUPPORTED_MESHES, apply_ground_contact
 from native_foliage import overrides
+import forest_grass
 from project import catalog, locate_placements, PlacementError, validate
 from textured_preview import material_texture, texture
 from wales_ground import TEXTURES
@@ -50,18 +51,22 @@ def model(path, greece, forest=False):
     vertices = np.column_stack((m['vertices'] / 100., m['normals'], m['uv'][:, 0])).astype('<f4')
     parts = [dict(material=section_material(path, p['material'], greece, forest), count=int(p['faces'].size))
              for p in m['sections']]
+    if forest and path in overrides(greece, forest):
+        for part in parts:
+            if part['material'] in forest_grass.TUNING:
+                part['grassGain'] = forest_grass.preview_gain(part['material'])
     info = dict(vertices=len(vertices), parts=parts, quarterTurn=path in X_AXIS_FENCES,
                 contact=path in SUPPORTED_MESHES, slope=path in SLOPE_ALIGNED_MESHES)
     return packet(info, vertices, np.concatenate([p['faces'] for p in m['sections']]).astype('<u4'))
 
 
 @lru_cache(32)
-def _png(path, direct):
+def _png(path, direct, *, cutout=False):
     pixels = texture(path) if direct else material_texture(path)
     if path.startswith('/Game/Data/Crowd/CrowdMeshes/') and path.endswith('_Generated'):
         pixels = pixels[:pixels.shape[0] // 2, :pixels.shape[1] // 2]
     image = Image.fromarray(pixels)
-    if direct or image.getchannel('A').getextrema() == (255, 255):
+    if (direct and not cutout) or image.getchannel('A').getextrema() == (255, 255):
         image = image.convert('RGB')
     stream = io.BytesIO()
     image.save(stream, 'PNG', compress_level=1)
@@ -89,7 +94,12 @@ def colour(path, slot, greece, forest=False):
     sections = native_mesh(path)['sections']
     if not 0 <= slot < len(sections):
         raise ValueError('Unknown material section.')
-    return _png(section_material(path, sections[slot]['material'], greece, forest), False)
+    material = section_material(path, sections[slot]['material'], greece, forest)
+    if forest and material == forest_grass.RIBWORT:
+        # This material uses an _A colour/opacity atlas instead of the
+        # conventional _B suffix. Keep its cutout for both near and far views.
+        return _png('/Game/Foliage/GroundCover/Ribwort/T_Ribwort_A', True, cutout=True)
+    return _png(material, False)
 
 
 def road_frame(t, xy):

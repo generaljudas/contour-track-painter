@@ -67,6 +67,8 @@ class ForestTests(TestCase):
             self.assertTrue(requires_rebuild(job))
             job['writers'] = writers(forest=True)
             self.assertFalse(requires_rebuild(job))
+            for old in (3, 4):
+                self.assertTrue(requires_rebuild(dict(job, writers=dict(job['writers'], forest=old))))
             self.assertEqual(job['writers']['gravel_surface'], 'hafren-gravel-v3')
             self.assertNotIn('forest', writers())
 
@@ -107,6 +109,48 @@ class ForestTests(TestCase):
         for path, pair in GRASS_MATERIALS.items():
             if path != FOREST_GRASS:
                 self.assertEqual(overrides(True, True)[path], pair)
+
+    def test_grass_palette_is_local_to_each_forest_and_preview(self):
+        from native_foliage import FOREST_STEMS, overrides
+        from forest_grass import TUNING, destination, preview_gain, STEMS
+        self.assertNotIn(FOREST_STEMS, overrides(True, False))
+        self.assertEqual(overrides(True, True)[FOREST_STEMS][1], STEMS)
+        for source in TUNING:
+            dst = destination('ForestA', source)
+            self.assertEqual(dst.rsplit('/', 1)[1], source.rsplit('/', 1)[1])
+            self.assertTrue(dst.startswith('/Game/Stagegen/ForestA/ForestGrass/'))
+            self.assertNotEqual(dst, destination('ForestB', source))
+            self.assertTrue(all(0 < v < 1 for v in preview_gain(source)))
+            self.assertIn(source, [v[1] for v in overrides(True, True).values()])
+
+    def test_ribwort_uses_the_leaf_mask_in_forest_preview(self):
+        import io
+        from PIL import Image
+        import driver_preview as preview
+        path = '/Game/Foliage/GroundCover/Ribwort/SM_Ribwort_01'
+        atlas = np.array([[[82, 81, 47, 0], [61, 63, 25, 255]]], dtype=np.uint8)
+        sections = [dict(material='/Game/Foliage/GroundCover/Ribwort/MI_Ribwort')]
+        preview._png.cache_clear()
+        self.addCleanup(preview._png.cache_clear)
+        with patch.object(preview, 'catalog', return_value={path: dict(group='Grass')}), \
+                patch.object(preview, 'native_mesh', return_value=dict(sections=sections)), \
+                patch.object(preview, 'texture', return_value=atlas) as read:
+            data = preview.colour(path, 0, True, True)
+        read.assert_called_once_with('/Game/Foliage/GroundCover/Ribwort/T_Ribwort_A')
+        np.testing.assert_array_equal(np.asarray(Image.open(io.BytesIO(data))), atlas)
+
+    def test_grass_parameter_layout_is_checked(self):
+        import struct
+        from forest_grass import _parameters
+        keys = ['scalar', 'vector']
+        token = lambda i: struct.pack('<IIBi', i, 0, 2, -1)
+        body = token(0) + struct.pack('<f', 2) + b'gap' + token(1) + struct.pack('<4f', 1, 1, 1, 0)
+        settings = {'scalar': (2., .4), 'vector': ((1., 1., 1., 0.), (1., .8, .5, 0.))}
+        self.assertEqual(_parameters(body, keys, settings),
+                         token(0) + struct.pack('<f', .4) + b'gap' + token(1) + struct.pack('<4f', 1, .8, .5, 0))
+        for changed in (body[:-1], body + token(0), body[2:], body[:13] + struct.pack('<f', .1) + body[17:]):
+            with self.assertRaises(ValueError):
+                _parameters(changed, keys, settings)
 
     def test_forest_ground_has_its_own_paired_masks(self):
         from ground_masks import control_maps, _pages, PAGE_BYTES, MIPS

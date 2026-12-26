@@ -1,4 +1,5 @@
 // Renderer for Contour's private WebView. All geometry stays in survey metres.
+const neutralGain = [1,1,1];
 const common = `
 precision highp float;
 precision highp int;
@@ -61,7 +62,7 @@ in vec3 pos, n, uv;
 flat in int object;
 uniform sampler2D albedo, gravel;
 uniform highp sampler2DShadow shadowMap;
-uniform vec3 tint;
+uniform vec3 tint, grassGain;
 uniform vec4 brush;
 uniform float shoulder, blendRadius;
 uniform bool textured, green, eraser, highlighted;
@@ -85,6 +86,7 @@ void main() {
  vec4 base=vec4(tint,1.);
  if(kind==0 && textured) {
   base=texture(albedo,uv.xy);
+  base.rgb*=grassGain;
   // Preserve sparse foliage coverage as the mip chain averages the masks.
   float cutoff=distant?.21:(green ? mix(.35,.17,smoothstep(3.,32.,length(pos-eye))) : .35);
   if(base.a<cutoff)discard;
@@ -328,6 +330,7 @@ export class Renderer {
    let offset=0;
    for(const part of geo.parts){
     const tex=part.texture?.gpu;
+    gl.uniform3fv(u.grassGain,part.grassGain||neutralGain);
     gl.uniform1i(u.textured,!!tex);
     gl.bindTexture(gl.TEXTURE_2D,tex||this.fallback);
     gl.drawElementsInstanced(gl.TRIANGLES,part.count,gl.UNSIGNED_INT,offset,1);
@@ -376,6 +379,7 @@ export class Renderer {
     let offset=0;
     for (const part of item.parts) {
      const tex=part.texture?.gpu;
+     gl.uniform3fv(u.grassGain,part.grassGain||neutralGain);
      gl.uniform1i(u.textured,!!tex);
      gl.bindTexture(gl.TEXTURE_2D,tex || this.fallback);
      const count=single?item.focusCount:shadow?(item.shadowCount??item.count):item.count;

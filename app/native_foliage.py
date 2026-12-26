@@ -6,6 +6,7 @@ from functools import lru_cache
 
 import numpy as np
 from project import category, game
+import forest_grass
 from assets import mesh as source_mesh, native_mesh
 from host import LEVEL
 from stagegen.extract.zen import Package
@@ -118,7 +119,8 @@ def template():
 # The stock mesh's default material needs a level-specific colour input.
 # Use a standalone grass material for the forest floor.
 FOREST_GRASS = '/Game/Foliage/GroundCover/WildGrass/SM_WildGrass01'
-FOREST_MATERIAL = '/Game/Foliage/GroundCover/WildGrass/MI_WildGrassServicePark01'
+FOREST_MATERIAL = forest_grass.WILD
+FOREST_STEMS = '/Game/Foliage/GroundCover/DryGrass09/SM_Drygrass09'
 
 
 @lru_cache(8)
@@ -126,6 +128,7 @@ def overrides(greece, forest):
     selected = {**GRASS_MATERIALS, **GANTRY_MATERIALS, **(GREECE_PEBBLE_MATERIALS if greece else {})}
     if forest:
         selected[FOREST_GRASS] = (GRASS_MATERIALS[FOREST_GRASS][0], FOREST_MATERIAL)
+        selected[FOREST_STEMS] = (forest_grass.STEMS, forest_grass.STEMS)
     return selected
 
 
@@ -215,7 +218,7 @@ def encode_structure(placement, fit, level, index, mesh_path):
                         actor_class="Actor", component=STATIC_COMPONENT)
 
 
-def _cell_package(source, actor, tail, level, ident, component_body, *, static=None, mesh_ref=None):
+def _cell_package(source, actor, tail, level, ident, component_body, *, static=None, mesh_ref=None, local_material=None):
     actor_tail = tail.replace(bytes.fromhex("fc9eb3d24fb5c24ebd8d41fde3e7eaf0"),
                               hashlib.md5(("contour-native/"+ident).encode()).digest())
     root = 2 if static else 43
@@ -256,7 +259,15 @@ def _cell_package(source, actor, tail, level, ident, component_body, *, static=N
         changes[1] = [[38], [], [mesh_ref], []]
     pk = replace(pk, changes)
     result = copy_cell_package(pk.d, "/Game/Levels/GreeceS3Elatia", SOURCE.rsplit("/", 1)[-1][:-5], ident)
-    saved = Package(rename_package(result, level_renamer("GreeceS3Elatia", level)))
+    rename = level_renamer("GreeceS3Elatia", level)
+    if local_material:
+        source_path, local_path = local_material
+        saved = Package(rename_package(result, lambda n: local_path if n == source_path else rename(n)))
+        imports = saved.imported_package_names()
+        if imports.count(local_path) != 1 or source_path in imports:
+            raise ValueError('Forest grass import failed readback.')
+    else:
+        saved = Package(rename_package(result, rename))
     if (saved.exports[37].class_index != actor.class_index or saved.exports[1].outer != 37
             or any(saved.exports[index].outer != 8 for index in detached)
             or saved.export_bytes(saved.exports[37]) != actor_body):
@@ -400,7 +411,12 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
                 struct.pack_into("<7d",output,at,*(centre+shift),*extent,float(np.linalg.norm(extent)));patched+=1
     if not patched:raise ValueError("No native component bounds rewritten.")
     ident=new_cell_id("ContourElatiaNative" if mesh_path==MESH else "ContourNative/"+mesh_path,index)
-    saved = _cell_package(source, actor, tail, level, ident, output)
+    material = overrides(greece, forest).get(mesh_path, (None, None))[1]
+    local = None
+    if forest and material in forest_grass.TUNING:
+        local = material, forest_grass.destination(level, material)
+        material = local[1]
+    saved = _cell_package(source, actor, tail, level, ident, output, local_material=local)
     result = saved.d
     if [e.name for e in saved.exports]!=[e.name for e in source.exports]:
         # Package and streaming names can be renamed; export identities cannot.
@@ -424,7 +440,6 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
     return result,{"copy_id":ident,"bounds_cm":world_bounds,"instances":len(plants),
                    "hidden_slots":count-len(plants),"bytes":len(result),"cluster_nodes":tree[1],
                    "position_error_cm":0,"actor_class":"Actor","component":"HierarchicalInstancedStaticMeshComponent",
-                   **({'material_override': overrides(greece, forest)[mesh_path][1]}
-                      if mesh_path in overrides(greece, forest) else {}),
+                   **({'material_override': material} if material else {}),
                    "runtime":"Unverified. Source PCG exports remain detached and require runtime lifecycle validation."}
 
