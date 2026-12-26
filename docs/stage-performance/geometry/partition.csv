@@ -1,0 +1,17 @@
+World,Squares,Packages,Peak per square,Median near,Peak near,Median near MB,Peak new per 25 m
+AlsaceS2Munster,298,492,17,57,79,25.6,21
+AlsaceS4Saverne,128,295,14,64,100,21.6,14
+GreeceS3Elatia,338,506,26,47,73,43.3,26
+GreeceS4Loutraki,300,429,12,42,69,31.3,13
+MonteCarloS1Bollene,244,510,30,58,123,39.5,30
+MonteCarloS2Sisteron,381,575,18,51,69,19.9,18
+SwedenS1Vargasen,651,803,11,32,52,5.7,11
+SwedenS3Fredriksberg,487,566,10,27,48,6.0,11
+WalesS3HafrenNorth,82,238,19,63,112,43.5,19
+WalesS4HafrenSouth,75,157,7,47,67,29.1,10
+El Habal,33,17689,1561,5092,6989,656.4,1889
+El Habal 2×,51,14395,1058,4168,5565,596.7,1359
+El Habal 4×,51,15355,1103,4391,5951,698.1,1417
+Pánuco,59,18753,980,3418,6376,472.5,1129
+Kuri Bush,58,32726,1090,3990,5732,518.0,1090
+Hairpin,3,2687,1656,2687,2687,348.1,0

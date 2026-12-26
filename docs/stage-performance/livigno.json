@@ -1,0 +1,19 @@
+{
+  "world": "LivignoIceDrivingSchool",
+  "summary": {
+    "generated": 9,
+    "proxy_actors": 0,
+    "center_splines": 4,
+    "components": 957,
+    "instances": 79820,
+    "main": 79820,
+    "empty_or_unrecognized_arrays": 4,
+    "meshes": 26
+  },
+  "by_owner": {
+    "InstancedFoliageActor": 43816,
+    "PCGGrassContainer": 3661,
+    "BC": 83,
+    "PCGPartitionActor": 32260
+  }
+}

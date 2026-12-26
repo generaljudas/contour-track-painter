@@ -1,0 +1,342 @@
+{
+  "2X_standard_including_retakes": {
+    "windows": 16,
+    "median_fixed_fps": 61.49187,
+    "median_interval_fps": 61.32449,
+    "median_frame_p50_ms": 16.256,
+    "median_frame_p95_ms": 17.5429,
+    "median_frame_p99_ms": 18.26925,
+    "median_gpu_mean_ms": 15.92583,
+    "median_gpu_p50_ms": 15.89392,
+    "median_cpu_busy_mean_ms": 16.12791,
+    "median_cpu_wait_mean_ms": 0.18183,
+    "median_display_gt20_pct": 22.30331,
+    "total_seconds": 36.16623,
+    "min_fixed_fps": 34.06864,
+    "near_75": 0,
+    "windows_ge100_ms": 0,
+    "worst_frame_ms": 32.6628,
+    "total_starts": 2135,
+    "total_displayed_gt20_ms": 560,
+    "total_frames_gt33_33_ms": 0
+  },
+  "2X_optimized": {
+    "windows": 16,
+    "median_fixed_fps": 68.35377,
+    "median_interval_fps": 68.27339,
+    "median_frame_p50_ms": 14.66528,
+    "median_frame_p95_ms": 15.24645,
+    "median_frame_p99_ms": 15.62995,
+    "median_gpu_mean_ms": 14.54726,
+    "median_gpu_p50_ms": 14.5486,
+    "median_cpu_busy_mean_ms": 14.48632,
+    "median_cpu_wait_mean_ms": 0.17682,
+    "median_display_gt20_pct": 9.79245,
+    "total_seconds": 36.16438,
+    "min_fixed_fps": 38.49302,
+    "near_75": 2,
+    "windows_ge100_ms": 0,
+    "worst_frame_ms": 28.5641,
+    "total_starts": 2349,
+    "total_displayed_gt20_ms": 360,
+    "total_frames_gt33_33_ms": 0
+  },
+  "4X_unbanked": {
+    "windows": 16,
+    "median_fixed_fps": 74.7714,
+    "median_interval_fps": 74.97451,
+    "median_frame_p50_ms": 13.33755,
+    "median_frame_p95_ms": 13.3932,
+    "median_frame_p99_ms": 13.47,
+    "median_gpu_mean_ms": 9.93262,
+    "median_gpu_p50_ms": 9.92115,
+    "median_cpu_busy_mean_ms": 7.56623,
+    "median_cpu_wait_mean_ms": 5.77156,
+    "median_display_gt20_pct": 0.0,
+    "total_seconds": 36.16457,
+    "min_fixed_fps": 74.76101,
+    "near_75": 16,
+    "windows_ge100_ms": 0,
+    "worst_frame_ms": 14.4358,
+    "total_starts": 2708,
+    "total_displayed_gt20_ms": 0,
+    "total_frames_gt33_33_ms": 0
+  },
+  "4X_finished_same_16": {
+    "windows": 16,
+    "median_fixed_fps": 74.76858,
+    "median_interval_fps": 74.97426,
+    "median_frame_p50_ms": 13.33795,
+    "median_frame_p95_ms": 13.4002,
+    "median_frame_p99_ms": 13.48465,
+    "median_gpu_mean_ms": 9.99972,
+    "median_gpu_p50_ms": 10.00202,
+    "median_cpu_busy_mean_ms": 8.04264,
+    "median_cpu_wait_mean_ms": 5.54451,
+    "median_display_gt20_pct": 0.0,
+    "total_seconds": 36.16537,
+    "min_fixed_fps": 46.89616,
+    "near_75": 15,
+    "windows_ge100_ms": 1,
+    "worst_frame_ms": 917.5238,
+    "total_starts": 2644,
+    "total_displayed_gt20_ms": 2,
+    "total_frames_gt33_33_ms": 1
+  },
+  "4X_finished": {
+    "windows": 106,
+    "median_fixed_fps": 75.21583,
+    "median_frame_p50_ms": 13.33795,
+    "median_frame_p95_ms": 13.4068,
+    "median_frame_p99_ms": 13.48405,
+    "total_seconds": 127.09294,
+    "min_fixed_fps": 0.0,
+    "near_75": 88,
+    "windows_ge100_ms": 3,
+    "worst_frame_ms": 3019.7079,
+    "total_starts": 9329,
+    "total_displayed_gt20_ms": 4,
+    "total_frames_gt33_33_ms": 3
+  },
+  "4X_long_repeats": {
+    "windows": 4,
+    "median_fixed_fps": 74.97781,
+    "median_interval_fps": 74.98078,
+    "median_frame_p50_ms": 13.33738,
+    "median_frame_p95_ms": 13.4037,
+    "median_frame_p99_ms": 13.44775,
+    "median_gpu_mean_ms": 10.01454,
+    "median_gpu_p50_ms": 10.03315,
+    "median_cpu_busy_mean_ms": 8.98178,
+    "median_cpu_wait_mean_ms": 4.35211,
+    "median_display_gt20_pct": 0.0,
+    "total_seconds": 48.0408,
+    "min_fixed_fps": 74.93598,
+    "near_75": 4,
+    "windows_ge100_ms": 0,
+    "worst_frame_ms": 13.6094,
+    "total_starts": 3602,
+    "total_displayed_gt20_ms": 0,
+    "total_frames_gt33_33_ms": 0
+  },
+  "4X_periodicity": {
+    "first_s": 151.05602,
+    "period_s": 15.00513,
+    "occupied_ticks": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      8,
+      10,
+      12
+    ],
+    "max_abs_residual_ms": 0.04434
+  },
+  "paired_2X_all": {
+    "views": 16,
+    "delta_interval_fps": {
+      "improved": 16,
+      "median": 5.97486,
+      "min": 2.38442,
+      "max": 10.96522
+    },
+    "delta_fixed_fps": {
+      "improved": 16,
+      "median": 5.75409,
+      "min": 2.22212,
+      "max": 11.07358
+    },
+    "delta_gpu_mean_ms": {
+      "improved": 16,
+      "median": -1.37578,
+      "min": -4.1473,
+      "max": -0.5861
+    },
+    "delta_frame_p95_ms": {
+      "improved": 16,
+      "median": -2.06295,
+      "min": -5.3853,
+      "max": -1.0885
+    },
+    "delta_display_gt20_pct": {
+      "improved": 16,
+      "median": -11.11347,
+      "min": -26.53061,
+      "max": -4.96894
+    },
+    "interval_gain_pct": {
+      "improved": 16,
+      "median": 9.65874,
+      "min": 4.10036,
+      "max": 18.28353
+    },
+    "mean_frame_ms_saved": {
+      "improved": 16,
+      "median": 1.46237,
+      "min": 0.67735,
+      "max": 4.23876
+    },
+    "gpu_reduction_pct": {
+      "improved": 16,
+      "median": 8.72733,
+      "min": 3.45125,
+      "max": 15.24434
+    }
+  },
+  "paired_2X_no_retakes": {
+    "views": 12,
+    "delta_interval_fps": {
+      "improved": 12,
+      "median": 6.23999,
+      "min": 3.09054,
+      "max": 10.96522
+    },
+    "delta_fixed_fps": {
+      "improved": 12,
+      "median": 6.19424,
+      "min": 2.6574,
+      "max": 11.07358
+    },
+    "delta_gpu_mean_ms": {
+      "improved": 12,
+      "median": -1.46613,
+      "min": -4.1473,
+      "max": -0.69619
+    },
+    "delta_frame_p95_ms": {
+      "improved": 12,
+      "median": -2.42805,
+      "min": -5.3853,
+      "max": -1.0885
+    },
+    "delta_display_gt20_pct": {
+      "improved": 12,
+      "median": -11.92552,
+      "min": -26.53061,
+      "max": -6.38943
+    },
+    "interval_gain_pct": {
+      "improved": 12,
+      "median": 10.56294,
+      "min": 5.01346,
+      "max": 18.28353
+    },
+    "mean_frame_ms_saved": {
+      "improved": 12,
+      "median": 1.54477,
+      "min": 0.77445,
+      "max": 4.23876
+    },
+    "gpu_reduction_pct": {
+      "improved": 12,
+      "median": 8.72733,
+      "min": 4.34582,
+      "max": 15.24434
+    }
+  },
+  "paired_2X_road": {
+    "views": 8,
+    "delta_interval_fps": {
+      "improved": 8,
+      "median": 4.86035,
+      "min": 2.38442,
+      "max": 8.48147
+    },
+    "delta_fixed_fps": {
+      "improved": 8,
+      "median": 4.64945,
+      "min": 2.22212,
+      "max": 8.84056
+    },
+    "delta_gpu_mean_ms": {
+      "improved": 8,
+      "median": -1.37578,
+      "min": -3.36693,
+      "max": -0.5861
+    },
+    "delta_frame_p95_ms": {
+      "improved": 8,
+      "median": -2.0582,
+      "min": -4.1992,
+      "max": -1.3386
+    },
+    "delta_display_gt20_pct": {
+      "improved": 8,
+      "median": -8.85128,
+      "min": -15.54397,
+      "max": -4.96894
+    },
+    "interval_gain_pct": {
+      "improved": 8,
+      "median": 9.35547,
+      "min": 4.10036,
+      "max": 13.56782
+    },
+    "mean_frame_ms_saved": {
+      "improved": 8,
+      "median": 1.38657,
+      "min": 0.67735,
+      "max": 3.41537
+    },
+    "gpu_reduction_pct": {
+      "improved": 8,
+      "median": 8.52065,
+      "min": 3.45125,
+      "max": 11.77466
+    }
+  },
+  "paired_2X_wide": {
+    "views": 8,
+    "delta_interval_fps": {
+      "improved": 8,
+      "median": 6.38965,
+      "min": 3.09054,
+      "max": 10.96522
+    },
+    "delta_fixed_fps": {
+      "improved": 8,
+      "median": 6.64091,
+      "min": 2.6574,
+      "max": 11.07358
+    },
+    "delta_gpu_mean_ms": {
+      "improved": 8,
+      "median": -1.46589,
+      "min": -4.1473,
+      "max": -0.69619
+    },
+    "delta_frame_p95_ms": {
+      "improved": 8,
+      "median": -2.2135,
+      "min": -5.3853,
+      "max": -1.0885
+    },
+    "delta_display_gt20_pct": {
+      "improved": 8,
+      "median": -11.82583,
+      "min": -26.53061,
+      "max": -6.38943
+    },
+    "interval_gain_pct": {
+      "improved": 8,
+      "median": 10.67644,
+      "min": 5.01346,
+      "max": 18.28353
+    },
+    "mean_frame_ms_saved": {
+      "improved": 8,
+      "median": 1.54477,
+      "min": 0.77445,
+      "max": 4.23876
+    },
+    "gpu_reduction_pct": {
+      "improved": 8,
+      "median": 9.28124,
+      "min": 4.34582,
+      "max": 15.24434
+    }
+  }
+}

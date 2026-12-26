@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:">
+<title>Stage comparison · Contour</title>
+<style>
+  * {box-sizing:border-box}
+  body {font:16px/1.5 system-ui,sans-serif;margin:0;color:#182f33;background:#f5f5ef}
+  main {max-width:850px;margin:auto;padding:clamp(16px,4vw,40px)}
+  h1,h2 {line-height:1.15;letter-spacing:-.035em;margin:10px 0}
+  h1 {font-size:clamp(30px,6vw,50px)}
+  h2 {font-size:24px}
+  small {letter-spacing:.1em;font-weight:700}
+  p {margin:12px 0 18px;color:#3d5655}
+  section {background:white;padding:clamp(13px,3vw,26px);border-radius:12px;margin-bottom:20px}
+  .pair {display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  label,select,input {min-width:0;max-width:100%;font:inherit}
+  select,input {display:block;width:100%;margin-top:5px;accent-color:#127069}
+  select {padding:8px;background:white;color:#172e32;border:1px solid #97aaa7;border-radius:5px}
+  label,.label {font-weight:650}
+  .label {display:flex;gap:6px;justify-content:space-between}
+  .ratio {font-weight:500;color:#435756;white-space:nowrap}
+  article {margin-top:16px;border-top:1px solid #d6dfdb;padding-top:12px}
+  .number {font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
+  .pair>:first-child {color:#006d65}
+  .pair>:last-child {color:#a33815}
+  .bar {background:#edf0ef;display:block;height:7px;border-radius:3px;overflow:hidden}
+  .bar>i {background:currentColor;display:block;height:100%}
+  #photos {position:relative;margin:14px 0}
+  img {width:100%;height:auto;display:block}
+  #after {position:absolute;inset:0;clip-path:inset(0 0 0 50%)}
+  #line {position:absolute;left:50%;inset-block:0;width:2px;background:white;box-shadow:0 0 2px #000}
+  @media(max-width:540px) {.inputs {grid-template-columns:1fr} body {font-size:15px}}
+</style>
+<main>
+  <small>CONTOUR &nbsp; / &nbsp; ACR 26756580 &nbsp; / &nbsp; 26 DEC 2026</small>
+  <h1>Stage comparison</h1>
+  <p>Compare the density of a road’s scenery with the number of components and packages supporting it. These file measurements and models cannot predict FPS.</p>
+  <section aria-label="Stage statistics">
+    <div class="pair">
+      <label>Original stage<select id="original"></select></label>
+      <label>Contour build<select id="contour"></select></label>
+    </div>
+    <p>Each row compares the two stages on one scale. The ratio is Contour divided by the original.</p>
+    <div id="numbers" aria-live="polite"></div>
+    <p>Circles count origins in all directions. The grid model counts package references in squares intersecting a 640 m disk. Visibility and actual loading depend on the game.</p>
+  </section>
+  <section aria-label="Photo comparison">
+    <h2>Check a matched view</h2>
+    <p>Choose two local images with matching framing and dimensions. They stay in this browser. At 3.125 km on El Habal, check the left hillside and the shrubs beside the road.</p>
+    <div class="pair inputs">
+      <label>Left image<input type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <label>Right image<input type="file" accept="image/jpeg,image/png,image/webp"></label>
+    </div>
+    <p id="message" role="status"></p>
+    <div id="comparison" hidden>
+      <div id="photos">
+        <img id="before" alt="Left capture">
+        <img id="after" alt="Right capture">
+        <div id="line"></div>
+      </div>
+      <label>Move the divider<input type="range" id="split" value="50" min="0" max="100"></label>
+    </div>
+  </section>
+</main>
+<script>
+  const data = WORLD_DATA;
+  const byId = id => document.getElementById(id);
+  const original = byId("original"), contour = byId("contour");
+  for (const [i, row] of data.entries()) {
+    const select = row.source === "ACR" ? original : contour;
+    select.add(new Option(row.world, i, false, ["Elatia", "El Habal"].includes(row.world)));
+  }
+  const metrics = [
+    ["Foliage within 40 m per km", "veg40Km"],
+    ["Trees and shrubs beyond 72 m per km", "tree72Km"],
+    ["All counted placements per km", "liveKm"],
+    ["Scenery components per km", "groupsKm"],
+    ["Placements in a 150 m circle, median", "r150"],
+    ["Components in that circle, median", "groups150"],
+    ["Nearby grid references, median", "gridRefs"],
+    ["Nearby logical payload, median (MB)", "gridMB"],
+    ["Largest addition in 25 m, packages", "peakNew"]
+  ];
+  function element(tag, className, text = "") {
+    const el = document.createElement(tag);
+    el.className = className;
+    el.textContent = text;
+    return el;
+  }
+  function refresh() {
+    const pair = [data[original.value], data[contour.value]];
+    const numbers = byId("numbers");
+    numbers.replaceChildren();
+    for (const [label, key] of metrics) {
+      const values = pair.map(r => Number(r[key]));
+      const peak = Math.max(...values, 1);
+      const ratio = values[0] ? (values[1] / values[0]).toLocaleString("en-US", {maximumFractionDigits:3}) + "×" : "—";
+      const row = document.createElement("article");
+      const title = element("div", "label", label);
+      title.append(element("span", "ratio", ratio));
+      const bars = element("div", "pair");
+      values.forEach((v, i) => {
+        const digits = key.endsWith("Km") ? 0 : 1;
+        const text = v.toLocaleString("en-US", {maximumFractionDigits:digits});
+        const number = element("div", "number", text);
+        number.setAttribute("aria-label", pair[i].world + " " + text);
+        const bar = element("span", "bar");
+        const fill = document.createElement("i");
+        fill.style.width = 100 * v / peak + "%";
+        bar.append(fill);
+        number.append(bar);
+        bars.append(number);
+      });
+      row.append(title, bars);
+      numbers.append(row);
+    }
+  }
+  original.onchange = contour.onchange = refresh;
+  refresh();
+
+  const pictures = [byId("before"), byId("after")];
+  const comparison = byId("comparison"), message = byId("message");
+  document.querySelectorAll('input[type="file"]').forEach((input, i) => {
+    const photo = pictures[i];
+    photo.onload = () => {
+      if (!pictures.every(p => p.complete && p.naturalWidth)) return;
+      const [a, b] = pictures;
+      comparison.hidden = a.naturalWidth !== b.naturalWidth || a.naturalHeight !== b.naturalHeight;
+      message.textContent = comparison.hidden ? "The images must have the same dimensions." : "";
+    };
+    photo.onerror = () => { message.textContent = "Choose a valid JPEG, PNG or WebP image."; };
+    input.onchange = () => {
+      comparison.hidden = true;
+      message.textContent = "";
+      if (photo.src) URL.revokeObjectURL(photo.src);
+      photo.removeAttribute("src");
+      if (input.files.length) photo.src = URL.createObjectURL(input.files[0]);
+    };
+  });
+  byId("split").oninput = event => {
+    const left = event.target.value + "%";
+    byId("after").style.clipPath = "inset(0 0 0 " + left + ")";
+    byId("line").style.left = left;
+  };
+</script>
+</html>

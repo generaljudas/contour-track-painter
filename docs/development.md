@@ -10,6 +10,7 @@ Use the public repository's `main` as your base. [Contribution workflow](../CONT
 | Build and test the Windows stage installers | [Community stage installers](../driver/README.md) |
 | Exercise a change from scripts or a development worker | [Automation API](../app/AUTOMATION.md) |
 | Understand geometry, build reuse and recovery | [Stage generation decisions](integration.md) |
+| Investigate foliage, terrain, streaming or frame times | [Stage performance study](stage-performance/README.md) and [offline verification](stage-performance/METHODS.md#verify-the-published-results) |
 | Review evidence and what remains to test | [Showcase guide](beta.md) and [roadmap](roadmap.md) |
 
 ## Run from source and check a change
