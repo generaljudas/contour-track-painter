@@ -246,7 +246,7 @@ def _appearance(raw, track, width):
     return changed, [check]
 
 
-def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0):
+def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, trial_stats=None):
     from native_cook import compact_batches
     from native_foliage import encode, encode_structure, uses_static_mesh
     origin = np.asarray(fit['origin_ue_m'])
@@ -263,16 +263,25 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0)
     from showcases import identify
     row = identify(track)
     dense = bool(row and 'hillside' in row)
-    batches = list(compact_batches(tiles, fit, capacity=224 if dense else 56)) + structures
+    if trial_stats is None:
+        batches = list(compact_batches(tiles, fit, capacity=224 if dense else 56))
+    else:
+        from foliage_trial import trial_batches
+        batches = trial_batches(tiles, fit, trial_stats)
+    batches.extend(structures)
     records, outputs = [], []
     for i, (mesh, batch) in enumerate(batches):
         if i % 25 == 0:
             progress(f'Encoding native scenery groups: {i+1} of {len(batches)}.')
         try:
+            if trial_stats is not None:
+                dense = trial_stats['optimized'] and mesh.startswith('/Game/Foliage/')
             if uses_static_mesh(mesh):
                 raw, record = encode_structure(batch[0], fit, track.level, index_start+i, mesh)
             else:
-                raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece, dense=dense)
+                options = {'maximum': True} if dense and trial_stats and 'max_render' in trial_stats else {}
+                raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh,
+                                     greece=greece, dense=dense, **options)
         except (ValueError, KeyError, NotImplementedError) as exc:
             raise ValueError('Cannot build this asset: '+mesh+'. Your saved draft is safe. '+str(exc)) from exc
         record['mesh'] = mesh
@@ -328,7 +337,7 @@ def _verify_dressing(main, rows):
 
 
 def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=False, crowd_plan=None, dune_band=None,
-          installed_base=None):
+          installed_base=None, foliage_trial=None):
     """Cook one frozen imported-stage draft locally; return an install audit."""
     from placement_workers import export_for_cook
     from ground_contact import apply_ground_contact
@@ -342,6 +351,15 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     window = _inputs(doc, track)
     from horizon import apply as apply_horizon, uses_dunes, IMPERIAL_PRESET
     imperial = (doc.get('far_away') or {}).get('preset') == IMPERIAL_PRESET
+    trial_stats = None
+    if foliage_trial is not None:
+        from showcases import identify
+        official = identify(track)
+        if (driver_trial or installed_base is not None or window or not imperial or omit_unplaceable
+                or dune_band is not None or (official and track.key == official['key'])):
+            raise ValueError('Foliage trials need a separate full-length Imperial Dunes copy.')
+        dune_band = foliage_trial.band
+        trial_stats = foliage_trial.start()
     if imperial:
         from imperial_dunes import ensure_survey
         progress('Preparing the Imperial Dunes survey.')
@@ -396,7 +414,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     if not (legacy or window or original_test):
         import course_markings
         course = course_markings.plan(track, saved['native_world']['sector_stations_m'], placed)
-    records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress)
+    records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress, trial_stats=trial_stats)
     # Generated fixtures have their own inventory. Painted IDs still cover
     # exactly the saved draft and incremental edits can retain these cells.
     course_records = []
@@ -499,19 +517,25 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from replay_native import apply as apply_replay
         forward, replay = apply_replay(forward, track, placed,
                                        fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
+    if foliage_trial is not None and not fade:
+        raise ValueError('Foliage trial needs a Greece fill source.')
     if fade:
+        width = dune_fade.WIDTH if foliage_trial is None else foliage_trial.width
         mesh, = sand
         if not driver_trial and dune_band is None:
             from painter import DATA
             dune_band = dune_fade.workspace_band(DATA, track, placed)
         edge, extra, cliffs = dune_fade.encode(
-            track, mesh, placed, fit, len(records)+len(course_records), progress, band=dune_band)
+            track, mesh, placed, fit, len(records)+len(course_records), progress, band=dune_band,
+            width=width, trial_stats=trial_stats)
         streams.extend(edge)
         course_records.extend(edge)
         outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
-        horizon_report.update(fade_version=dune_fade.VERSION, dune_fade_m=dune_fade.WIDTH,
+        horizon_report.update(fade_version=dune_fade.VERSION, dune_fade_m=width,
                               dune_band_cells=len(edge), dune_cliff_exclusions=cliffs,
                               dune_band_instances=sum(len(r['placement_ids']) for r in edge))
+        if foliage_trial is not None and horizon_report['dune_band_instances'] != len(dune_band):
+            raise ValueError('Some trial placements failed terrain or clearance checks.')
         del mesh, sand
     if not driver_trial and installed_base is None:
         # A banked refresh performs the same check once its final surface exists.
@@ -609,6 +633,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     timings['package_and_verify'] = round(time.perf_counter()-phase, 2)
     surface = ground_report.get('surface_trial')
     recipe = dict(build_inputs=dict(surface_trial=surface['version'], surface_profile=surface['profile'])) if surface else {}
+    if trial_stats is not None:
+        recipe.setdefault('build_inputs', {})['foliage_trial'] = trial_stats
     return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision, **recipe,
                 project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(driver_trial=driver_trial),
                 photo_sha256=fingerprint(doc.get("loading_photo")), lighting=lighting,
