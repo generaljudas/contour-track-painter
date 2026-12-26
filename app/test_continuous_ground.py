@@ -252,7 +252,8 @@ class ContinuousGroundTests(unittest.TestCase):
         from horizon import apply, uses_dunes
         options = dispatch('far_away.presets', {})['surrounds']
         self.assertEqual(options, {'elatia_360': {'label': 'Desert Dunes Fill'},
-                                   'imperial_360': {'label': 'Imperial Dunes (LiDAR)'}})
+                                   'imperial_360': {'label': 'Imperial Dunes (LiDAR)'},
+                                   'forest_360': {'label': 'Welsh Forest 360°'}})
         with patch('continuous_ground.surround') as append:
             for preset in (GREECE_PRESET, 'wales_360', 'loutraki_360', 'continuous_dunes'):
                 config = {'preset': preset}

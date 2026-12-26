@@ -132,11 +132,11 @@ def _layers(road, ground, faces, normals, alpha, uv):
         yield 'soil', section, outside
 
 
-def apply(raw, game, track, progress, width, *, band_m=BAND_M):
+def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False):
     from cook import arrays, component
     from elatia_road_shoulder import attrs
     from goldhill_bend_native import with_dependencies
-    from ground_masks import materials
+    from ground_masks import materials, forest_road
     from native import add_materials, import_path
     from new_stage_cook import PALETTE
     from procmesh import read_component
@@ -163,18 +163,22 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M):
     alpha, uv = _profile(track, road, ground['position'], width, band_m)
     if not (np.isfinite(alpha).all() and np.isfinite(uv).all()):
         raise ValueError('Nonfinite road texture coordinates.')
-    art, trim, soil, masks = materials(game, track.level)
-    resolver = SimpleNamespace(read=lambda path: art[path][1])
-    enriched, added = add_materials(pk, resolver, [trim, soil])
+    art, trim, soil, masks = materials(game, track.level, forest=forest)
+    resolver = SimpleNamespace(read=lambda path: art[path][1] if path in art else game.read(path))
+    path = forest_road(soil) if forest else None
+    enriched, added = add_materials(pk, resolver, [trim, soil] + ([path] if forest else []))
     enriched = with_dependencies(enriched, {index: list(added.values())})
-    layer_refs = {'road': refs[0], 'trim': added[trim], 'soil': added[soil]}
+    lane = added[path] if forest else refs[0]
+    layer_refs = {'road': lane, 'trim': added[trim], 'soil': added[soil]}
     layers = list(_layers(road, ground, faces, normals, alpha, uv))
     sections = [parts[0]] + [section for _, section, _ in layers]
-    new_refs = [refs[0]] + [layer_refs[name] for name, _, _ in layers]
+    new_refs = [lane] + [layer_refs[name] for name, _, _ in layers]
     body = (head + struct.pack('<I', len(sections)) + b''.join(sections) + border
             + box.astype('<f8').tobytes() + struct.pack(f'<I{len(new_refs)}i', len(new_refs), *new_refs) + tail)
     result = rewrite_package(enriched, {index: body})
     after = Package(result)
+    if forest and import_path(after, lane) != path:
+        raise ValueError('Forest gravel material did not survive native readback.')
     meshes, actual_refs = read_component(after.export_bytes(after.exports[index]))
     if (actual_refs != new_refs or component(after, True)[2] != sections
             or any(after.export_bytes(after.exports[i]) != pk.export_bytes(e)
@@ -194,7 +198,7 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M):
                         terrain_triangles_unchanged=True))
 
 
-def surround(raw, track, progress, material, *, variation=0, terrain=None, ground_art=None, on_sand=None):
+def surround(raw, track, progress, material, *, variation=0, forest=False, terrain=None, ground_art=None, on_sand=None):
     from cook import component
     from dune_surround import _terrain, append_section, describe
     from elatia_road_shoulder import attrs
@@ -202,7 +206,7 @@ def surround(raw, track, progress, material, *, variation=0, terrain=None, groun
     from procmesh import write_section
     from stagegen.extract.zen import Package
 
-    progress('Continuing the surveyed soil and lighting onto the dunes.')
+    progress('Continuing the surveyed soil and lighting onto the surround.')
     pk = Package(raw)
     parts = component(pk, True)[2]
     # Even if the author painted every soil face, the original import remains.
@@ -219,7 +223,15 @@ def surround(raw, track, progress, material, *, variation=0, terrain=None, groun
             raise ValueError('The visual ground no longer meets the measured dune rim.')
         return np.vstack([a['normal'] for a in sections])[indices] @ rotation.T
 
-    if terrain is None:
+    if forest:
+        from dune_surround import prepare_terrain
+        from horizon import FOREST_PRESET, PRESETS, _rim
+        points, faces, normals, report = prepare_terrain(track, rim_normals=boundary, forest=True)(0)
+        report.update(preset=FOREST_PRESET, label=PRESETS[FOREST_PRESET]['label'],
+                      material=material, tile_m=TILE_M)
+        if on_sand is not None:
+            on_sand((points, faces, *_rim(track.road)))
+    elif terrain is None:
         points, faces, normals, report = _terrain(track, rim_normals=boundary, variation=variation)
         report.update(preset=GREECE_PRESET, label=DUNE_LABEL,
                       material=material, mapping='Shared world-space soil and survey rim normals',
@@ -249,6 +261,8 @@ def surround(raw, track, progress, material, *, variation=0, terrain=None, groun
                             source_colors=np.full(len(world), GROUND_COLOR, dtype=np.uint32))
     result = append_section(pk, section, world, faces, material, reference)
     report = describe(report, parts, len(result)-len(raw))
+    if forest:
+        report['smoothing'] = 'Area-weighted woodland normals and shared survey rim'
     if terrain is not None:
         report['smoothing'] = 'Survey pyramid and area-weighted mesh normals with a shared rim'
     return result, report

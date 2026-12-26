@@ -38,6 +38,7 @@ export class Driver {
   this.dressing=null;
   this.apron=null;
   this.apronSource=null;
+  this.forest=false;
   this.imperial=false;
   this.preparingApron=false;
   this.apronRequest=(this.apronRequest||0)+1;
@@ -59,11 +60,12 @@ export class Driver {
  open(view,state) {
   if(!this.renderer)this.renderer=new Renderer(this.canvas);
   this.camera.reset(view.survey,view.station);
-  if(this.survey===view.survey && this.greece===!!state.doc.far_away && !this.failed)return;
+  if(this.survey===view.survey && this.greece===!!state.doc.far_away && this.forest===(state.doc.far_away?.preset==='forest_360') && !this.failed)return;
   this.resetScene();
   this.survey=view.survey;
   this.failed=false;
   this.greece=!!state.doc.far_away;
+  this.forest=state.doc.far_away?.preset==='forest_360';
   const survey=this.survey, generation=this.generation;
   const {key,revision}=survey.stage;
   this.status('Reading road and survey…');
@@ -100,15 +102,15 @@ export class Driver {
    const variation=this.variation=doc.far_away.variation||0;
    const imperial=this.imperial=doc.far_away.preset==='imperial_360';
    this.loadingHorizon=true;
-   this.warnings.delete('Dune surround unavailable');
-   packet(endpoint('surround',{key,revision,variation,imperial:Number(imperial)})).then(({info,floats,indices})=>{
+   this.warnings.delete('Surround unavailable');
+   packet(endpoint('surround',{key,revision,variation,imperial:Number(imperial),forest:Number(this.forest)})).then(({info,floats,indices})=>{
     if(this.generation!==generation||change!==this.horizonRequest)return;
     this.surround?.dispose();
     const v=floats(3*info.vertices),f=indices(info.indices);
     const normal=floats(v.length);
     this.surround=this.renderer.geometry(surfaceVertices(v,f,new Float32Array(v.length),normal),f,3,
      [{count:f.length,texture:this.verge}]);
-   }).catch(()=>{if(this.generation===generation&&change===this.horizonRequest){this.surround?.dispose();this.surround=null;this.warnings.add('Dune surround unavailable')}})
+   }).catch(()=>{if(this.generation===generation&&change===this.horizonRequest){this.surround?.dispose();this.surround=null;this.warnings.add('Surround unavailable')}})
    .finally(()=>{if(this.generation===generation&&change===this.horizonRequest){this.loadingHorizon=false;this.redraw()}});
  }
  apronFor(doc) {
@@ -165,7 +167,7 @@ export class Driver {
   if(this.textures.has(key))return this.textures.get(key);
   const entry={};
   this.textures.set(key,entry);
-  const url=endpoint('colour',{asset,slot,greece:+this.greece});
+  const url=endpoint('colour',{asset,slot,greece:+this.greece,forest:+this.forest});
   this.enqueue(async current=>{
    const r=await fetch(url);
    if(!r.ok)throw Error('No colour texture');
@@ -185,7 +187,7 @@ export class Driver {
   const entry={used:this.tick};
   this.models.set(path,entry);
   this.enqueue(async current=>{
-   const {info,floats,indices}=await packet(endpoint('model',{asset:path,greece:+this.greece}));
+   const {info,floats,indices}=await packet(endpoint('model',{asset:path,greece:+this.greece,forest:+this.forest}));
    if(!current())return;
    const v=floats(8*info.vertices), f=indices(info.parts.reduce((n,p)=>n+p.count,0));
    info.parts.forEach((part,i)=>{
@@ -280,7 +282,7 @@ export class Driver {
   return ids;
  }
  draw(view,state,selected,brushRadius,preview) {
-  if(this.survey!==view.survey || this.greece!==!!state.doc.far_away) {
+  if(this.survey!==view.survey || this.greece!==!!state.doc.far_away || this.forest!==(state.doc.far_away?.preset==='forest_360')) {
    const {eye,yaw,pitch}=this.camera;
    const same=this.survey===view.survey;
    this.open(view,state);

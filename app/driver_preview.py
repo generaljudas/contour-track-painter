@@ -14,7 +14,9 @@ from assets import mesh, native_mesh
 from fence_orientation import X_AXIS_FENCES
 from grass_alignment import SLOPE_ALIGNED_MESHES
 from ground_contact import SUPPORTED_MESHES, apply_ground_contact
-from native_foliage import GRASS_MATERIALS, GANTRY_MATERIALS, GREECE_PEBBLE_MATERIALS
+from native_foliage import overrides
+import forest_grass
+import forest_canopy
 from project import catalog, locate_placements, PlacementError, validate
 from textured_preview import material_texture, texture
 from wales_ground import TEXTURES
@@ -30,15 +32,13 @@ def packet(info, *arrays):
     return b''.join((struct.pack('<I', len(header)), header, *(a.tobytes() for a in arrays)))
 
 
-def section_material(path, material, greece):
-    for choices in (GRASS_MATERIALS, GANTRY_MATERIALS, GREECE_PEBBLE_MATERIALS if greece else {}):
-        if path in choices and material == choices[path][0]:
-            return choices[path][1]
-    return material
+def section_material(path, material, greece, forest=False):
+    choice = overrides(greece, forest).get(path)
+    return choice[1] if choice and material == choice[0] else material
 
 
 @lru_cache(32)
-def model(path, greece):
+def model(path, greece, forest=False):
     asset = catalog()[path]
     if asset['group'] == 'Terrain':
         raise ValueError('Use ground colour for a terrain material.')
@@ -50,29 +50,41 @@ def model(path, greece):
         m = dict(vertices=vertices, normals=np.zeros_like(vertices), uv=np.zeros((len(vertices), 1, 2)),
                  sections=[dict(material=None, faces=faces)])
     vertices = np.column_stack((m['vertices'] / 100., m['normals'], m['uv'][:, 0])).astype('<f4')
-    parts = [dict(material=section_material(path, p['material'], greece), count=int(p['faces'].size))
+    parts = [dict(material=section_material(path, p['material'], greece, forest), count=int(p['faces'].size))
              for p in m['sections']]
+    if forest:
+        for part in parts:
+            source = part['material']
+            if path in forest_canopy.SLOTS and source in forest_canopy.TUNING:
+                part['foliageGain'] = forest_canopy.preview_gain(source)
+            elif path in overrides(greece, forest) and source in forest_grass.TUNING:
+                part['foliageGain'] = forest_grass.preview_gain(source)
     info = dict(vertices=len(vertices), parts=parts, quarterTurn=path in X_AXIS_FENCES,
                 contact=path in SUPPORTED_MESHES, slope=path in SLOPE_ALIGNED_MESHES)
     return packet(info, vertices, np.concatenate([p['faces'] for p in m['sections']]).astype('<u4'))
 
 
 @lru_cache(32)
-def _png(path, direct):
+def _png(path, direct, *, cutout=False):
     pixels = texture(path) if direct else material_texture(path)
     if path.startswith('/Game/Data/Crowd/CrowdMeshes/') and path.endswith('_Generated'):
         pixels = pixels[:pixels.shape[0] // 2, :pixels.shape[1] // 2]
     image = Image.fromarray(pixels)
-    if direct or image.getchannel('A').getextrema() == (255, 255):
+    if (direct and not cutout) or image.getchannel('A').getextrema() == (255, 255):
         image = image.convert('RGB')
     stream = io.BytesIO()
     image.save(stream, 'PNG', compress_level=1)
     return stream.getvalue()
 
 
-def colour(path, slot, greece):
+def colour(path, slot, greece, forest=False):
     # Never accept arbitrary archive paths from the view. Resolve each material
     # through the same catalog and section index used to build the draw list.
+    if forest and path == 'road':
+        from ground_masks import FOREST_ROAD
+        return _png(FOREST_ROAD, False)
+    if forest and path == 'verge':
+        return _png(TEXTURES[2][0], True)
     if path == 'road':
         from new_stage_cook import PALETTE
         try:
@@ -86,7 +98,14 @@ def colour(path, slot, greece):
     sections = native_mesh(path)['sections']
     if not 0 <= slot < len(sections):
         raise ValueError('Unknown material section.')
-    return _png(section_material(path, sections[slot]['material'], greece), False)
+    material = section_material(path, sections[slot]['material'], greece, forest)
+    if forest and material == forest_canopy.SHRUB:
+        return _png('/Game/Foliage/GroundCover/Willow/T_Willow4_A', True, cutout=True)
+    if forest and material == forest_grass.RIBWORT:
+        # This material uses an _A colour/opacity atlas instead of the
+        # conventional _B suffix. Keep its cutout for both near and far views.
+        return _png('/Game/Foliage/GroundCover/Ribwort/T_Ribwort_A', True, cutout=True)
+    return _png(material, False)
 
 
 def road_frame(t, xy):
@@ -161,8 +180,11 @@ def _bank_normals(t, rim):
 
 
 @lru_cache(1)
-def surround(t, variation=0, imperial=False):
-    if imperial:
+def surround(t, variation=0, imperial=False, forest=False):
+    if forest:
+        from dune_surround import prepare_terrain
+        v, f, normal, _ = prepare_terrain(t, forest=True, rim_normals=lambda rim: _bank_normals(t, rim))(0)
+    elif imperial:
         from imperial_dunes import ensure_survey, terrain
         ensure_survey()
         v, f, normal, _ = terrain(t, preview=True, rim_normals=lambda rim: _bank_normals(t, rim))
@@ -260,10 +282,10 @@ def request(method, path, query, body, get_track):
         if path == 'habitat':
             return habitat_preview(t)
         return 'application/octet-stream', (surface(t) if path == 'surface' else surround(
-            t, int(query.get('variation', ['0'])[0]), query.get('imperial') == ['1']))
+            t, int(query.get('variation', ['0'])[0]), query.get('imperial') == ['1'], query.get('forest') == ['1']))
     asset = query['asset'][0]
     if path == 'model':
-        return 'application/octet-stream', model(asset, greece)
+        return 'application/octet-stream', model(asset, greece, query.get('forest') == ['1'])
     if path == 'colour':
-        return 'image/png', colour(asset, int(query.get('slot', ['0'])[0]), greece)
+        return 'image/png', colour(asset, int(query.get('slot', ['0'])[0]), greece, query.get('forest') == ['1'])
     raise ValueError('Unknown preview request.')

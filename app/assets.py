@@ -32,9 +32,8 @@ def mesh(path):
     if not len(faces) or faces.max()>=n or not np.isfinite(verts).all():raise ValueError("Invalid mesh geometry.")
     return pk,data,lod,verts,faces
 
-@lru_cache(10)
-def native_mesh(path):
-    pk,data,lod,vertices,faces=mesh(path)
+def material_slots(path):
+    pk,data,*_=mesh(path)
     r=Reader(data);fields,_=r.header_full()
     if 3 not in fields:raise ValueError("No supported material slots for "+path)
     count=r.u32();mats=[]
@@ -49,6 +48,14 @@ def native_mesh(path):
             following=data.find(header,r.p,r.p+128)
             if following<0:raise ValueError("Unsupported UV-channel info in "+path)
             r.p=following
+    return tuple(mats)
+
+
+@lru_cache(10)
+def native_mesh(path):
+    pk,data,lod,vertices,faces=mesh(path)
+    mats=material_slots(path)
+    count=len(mats)
     a=lod.pos_off+12*lod.n
     if data[a:a+2]!=b'\x05\x00':raise ValueError("Unsupported vertex stream.")
     channels,n=struct.unpack_from("<II",data,a+2)

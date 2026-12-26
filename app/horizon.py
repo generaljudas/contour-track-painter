@@ -6,12 +6,14 @@ import numpy as np
 from scipy.spatial import Delaunay, cKDTree
 from scipy.sparse import coo_matrix
 
+FOREST_PRESET = 'forest_360'
 GREECE_PRESET = 'elatia_360'
 IMPERIAL_PRESET = 'imperial_360'
 DUNE_LABEL = 'Desert Dunes Fill'
 # Resolve saved IDs at build time. Never rewrite a shared draft or its revision.
 DUNE_PRESETS = (GREECE_PRESET, 'wales_360', 'loutraki_360', 'continuous_dunes')
 PRESETS = {key: dict(label=DUNE_LABEL) for key in DUNE_PRESETS}
+PRESETS[FOREST_PRESET] = dict(label='Welsh Forest 360°')
 PRESETS[IMPERIAL_PRESET] = dict(label='Imperial Dunes (LiDAR)')
 
 
@@ -160,6 +162,8 @@ def apply(raw, track, value, progress, *, ground_material=None, ground_art=None,
     if not uses_dunes(value):
         return raw, None
     from continuous_ground import surround
+    if value['preset'] == FOREST_PRESET:
+        return surround(raw, track, progress, ground_material, forest=True, on_sand=on_sand)
     if value['preset'] == IMPERIAL_PRESET:
         from imperial_dunes import terrain
         progress('Fitting surveyed dunes around the full route.')

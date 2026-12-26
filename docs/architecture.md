@@ -87,4 +87,8 @@ The export-only Windows build starts `driver/launcher_zip.py` in place of the ma
 
 ## Continuous foliage
 
+The [ecosystem chooser](getting-started.md#choose-your-ecosystem) groups foreground planting, background and visual road width into one undo step. The [fill controller](../app/ui/greece_fill_ui.js) fetches the generated rows in pages. Check the route revision, current document and edit serial before replacing the generated rows. Keep hand-painted rows and wait for the author to save. A background alone does not establish that a draft contains generated foreground plants.
+
+For Welsh Forest, the [planting generator](../app/forest_fill.py) supplies editable foreground rows. The [stage builder](../app/new_stage_cook.py) uses the saved `forest_360` background to select the ground, outer planting and lighting. In the [surround mesh](../app/dune_surround.py), pair each retained survey height with its original horizontal position after preparing the denser forest grid. The outer terrain is visual only. [Forest checks](../app/test_forest_fill.py) cover these positions and the join.
+
 [Habitat sampling](../app/habitat.py) assigns rates to physical ground using measured profiles and the existing anonymous poll. World-space proposals have deterministic tile-local streams. Selection precedes a global spacing pass. The editor retains editable rows in the normal draft and uses versioned placement prefixes to identify the edge treatment. [Driver preview](../app/driver_preview.py) and [native export](../app/dune_fade.py) calculate the Imperial extension from the same generator and fit it to the same full-resolution triangles. Derived display poses are cached by survey, generator, stock environment and profile. Build never reads this display cache.

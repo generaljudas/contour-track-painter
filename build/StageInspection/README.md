@@ -16,7 +16,7 @@ The first command lists compatible managed Forward roads. The second saves a cam
 
 ## Capture a review
 
-Close ACR first. Select this option only when you want the temporary helper installed and a game session launched. Quick Drive starts one local Free Practice session with a Škoda Fabia RS Rally2 at clear noon, zero wetness and zero snow. This uses ACR's renderer and can take focus. Normal session saves and logs apply. Keep the game in front and unobstructed. The tool reads the visible pixels inside the game window. Screen overlays can appear in photos. The tool sends Enter to the confirmed service park once. If the game stays there, choose Start Session. Leave the car at the grid.
+Close ACR first. Select this option only when you want the temporary helper installed and a game session launched. Quick Drive starts one local Free Practice session with a Škoda Fabia RS Rally2 at clear noon, zero wetness and zero snow. This uses ACR's renderer and can take focus. Normal session saves and logs apply. Keep the game in front and unobstructed. The tool reads the visible pixels inside the game window. Screen overlays can appear in photos. The local forest preview checks the red selection on a 16:9 service park screen, moves left to Start Session if needed and sends Enter once. If it cannot verify the selection, start manually. When a separate launcher merges menus, check Quick Drive MenuStatus after installing a new stage and use MergeMenu if needed. If the game stays there, choose Start Session. Leave the car at the grid.
 
 ```powershell
 python -B $review --choose --capture --quick-drive $quickDriveExe
@@ -27,6 +27,8 @@ Set `$quickDriveExe` to the path of Quick Drive.exe. For repeatable batches use 
 ```powershell
 python -B $review $stage --step 250 --extra 480 490 500 --views wide gravel --settle 1.5 --capture --quick-drive $quickDriveExe
 ```
+
+For colour and lighting comparisons, add `--lighting` and use at most ten views in one batch, including endpoints. The tool records 52 seconds, runs 3.6 seconds at normal playback speed after each camera and streaming source settle, then returns to slow motion for capture. This gives automatic exposure time to respond. A streaming interruption restarts the interval. Ten views leave space for the opening fade and camera moves. Use the same option when resuming. Ordinary reviews keep the shorter recording and slow playback.
 
 The external camera stops at each station. An invisible camera actor carries one additional World Partition streaming source. The car remains at the start. Pausing the replay stalled streaming on the test build. Playback runs at normal speed through the opening fade and then continues at 0.5% speed. The helper checks for local offline playback, the source position, camera position and streaming completion, then allows extra time for texture detail. The existing grid streaming source can remain active. No global draw distance changes or stage edits are needed.
 

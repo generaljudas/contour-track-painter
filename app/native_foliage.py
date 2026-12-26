@@ -6,6 +6,8 @@ from functools import lru_cache
 
 import numpy as np
 from project import category, game
+import forest_grass
+import forest_canopy
 from assets import mesh as source_mesh, native_mesh
 from host import LEVEL
 from stagegen.extract.zen import Package
@@ -69,12 +71,13 @@ GREECE_PEBBLE_MATERIALS = {
 
 
 def _material_component_payload(body, mesh_ref, material_ref):
-    """Add one OverrideMaterials entry to the checked stock HISM layout."""
+    """Set OverrideMaterials in native slot order on the checked HISM layout."""
     reader=Reader(body);present,zeros=reader.header_full();header_end=reader.p
     expected=[2,3,4,9,10,15,26,29,30,31,36,161,174,191,220,231]
     if present!=expected or zeros!=[216]:
         raise ValueError('Unsupported native foliage component material layout.')
-    if mesh_ref>=0 or material_ref>=0:
+    refs=(material_ref,) if isinstance(material_ref,int) else tuple(material_ref)
+    if mesh_ref>=0 or not refs or any(i>=0 for i in refs):
         raise ValueError('Foliage mesh and material must be imported assets.')
     needle=struct.pack('<i',mesh_ref);offset=body.find(needle,header_end)
     if offset<0 or body.count(needle)!=1:
@@ -82,7 +85,18 @@ def _material_component_payload(body, mesh_ref, material_ref):
     # Field 36 is StaticMesh; field 74 is OverrideMaterials. The checked
     # layout has no serialized fields between them. Preserve the native tail.
     return (_hdr_for(present+[74],zeros)+body[header_end:offset+4]
-            +struct.pack('<ii',1,material_ref)+body[offset+4:])
+            +struct.pack('<I'+'i'*len(refs),len(refs),*refs)+body[offset+4:])
+
+
+def _apply_materials(pk,mesh_ref,slots):
+    from native import add_materials, dependencies, import_path
+    pk,refs=add_materials(pk,game(),slots)
+    order=[refs[s] for s in slots]
+    payload=_material_component_payload(pk.export_bytes(pk.exports[1]),mesh_ref,order)
+    pk=dependencies(Package(rewrite_package(pk,{1:payload})),1,add=order)
+    if [import_path(pk,i) for i in order]!=list(slots) or pk.export_bytes(pk.exports[1])!=payload:
+        raise ValueError('Foliage material override readback failed.')
+    return pk
 
 
 def _grass_material(pk,mesh_path,mesh_ref,materials=GRASS_MATERIALS):
@@ -90,15 +104,7 @@ def _grass_material(pk,mesh_path,mesh_ref,materials=GRASS_MATERIALS):
     sections=native_mesh(mesh_path)['sections']
     if len(sections)!=1 or sections[0]['material']!=expected:
         raise ValueError('The tested grass material layout changed: '+mesh_path)
-    from native import add_materials, dependencies, import_path
-    pk,refs=add_materials(pk,game(),[material]);ref=refs[material]
-    before=pk.export_bytes(pk.exports[1])
-    payload=_material_component_payload(before,mesh_ref,ref)
-    pk=Package(rewrite_package(pk,{1:payload}))
-    pk=dependencies(pk,1,add=[ref])
-    if import_path(pk,ref)!=material or pk.export_bytes(pk.exports[1])!=payload:
-        raise ValueError('Grass material override readback failed.')
-    return pk
+    return _apply_materials(pk,mesh_ref,[material])
 
 @lru_cache(1)
 def template():
@@ -115,8 +121,24 @@ def template():
     r.i32();r.raw(4*r.u32());tail=r.d[r.p:]
     return pk,actor,tail
 
+# The stock mesh's default material needs a level-specific colour input.
+# Use a standalone grass material for the forest floor.
+FOREST_GRASS = '/Game/Foliage/GroundCover/WildGrass/SM_WildGrass01'
+FOREST_MATERIAL = forest_grass.WILD
+FOREST_STEMS = '/Game/Foliage/GroundCover/DryGrass09/SM_Drygrass09'
+
+
+@lru_cache(8)
+def overrides(greece, forest):
+    selected = {**GRASS_MATERIALS, **GANTRY_MATERIALS, **(GREECE_PEBBLE_MATERIALS if greece else {})}
+    if forest:
+        selected[FOREST_GRASS] = (GRASS_MATERIALS[FOREST_GRASS][0], FOREST_MATERIAL)
+        selected[FOREST_STEMS] = (forest_grass.STEMS, forest_grass.STEMS)
+    return selected
+
+
 @lru_cache(64)
-def variant_template(mesh_path, greece=False):
+def variant_template(mesh_path, greece=False, forest=False):
     source,actor,tail=template()
     if mesh_path==MESH:return source,actor,tail,-37
     from native import add_materials,import_path
@@ -130,9 +152,15 @@ def variant_template(mesh_path, greece=False):
     if dependencies[2].count(-37)!=1:raise ValueError('Stock mesh dependency changed.')
     dependencies[2]=[mesh_ref if x==-37 else x for x in dependencies[2]]
     pk=replace(pk,{1:dependencies})
-    materials = {**GRASS_MATERIALS, **GANTRY_MATERIALS, **(GREECE_PEBBLE_MATERIALS if greece else {})}
+    materials = overrides(greece, forest)
     if mesh_path in materials:
         pk=_grass_material(pk,mesh_path,mesh_ref,materials)
+    elif forest and mesh_path in forest_canopy.SLOTS:
+        from assets import material_slots
+        slots = forest_canopy.SLOTS[mesh_path]
+        if material_slots(mesh_path) != slots:
+            raise ValueError('Unexpected forest canopy slots: '+mesh_path)
+        pk = _apply_materials(pk,mesh_ref,slots)
     return pk,actor,tail,mesh_ref
 
 @lru_cache(1024)
@@ -201,7 +229,7 @@ def encode_structure(placement, fit, level, index, mesh_path):
                         actor_class="Actor", component=STATIC_COMPONENT)
 
 
-def _cell_package(source, actor, tail, level, ident, component_body, *, static=None, mesh_ref=None):
+def _cell_package(source, actor, tail, level, ident, component_body, *, static=None, mesh_ref=None, local_material=None):
     actor_tail = tail.replace(bytes.fromhex("fc9eb3d24fb5c24ebd8d41fde3e7eaf0"),
                               hashlib.md5(("contour-native/"+ident).encode()).digest())
     root = 2 if static else 43
@@ -242,7 +270,14 @@ def _cell_package(source, actor, tail, level, ident, component_body, *, static=N
         changes[1] = [[38], [], [mesh_ref], []]
     pk = replace(pk, changes)
     result = copy_cell_package(pk.d, "/Game/Levels/GreeceS3Elatia", SOURCE.rsplit("/", 1)[-1][:-5], ident)
-    saved = Package(rename_package(result, level_renamer("GreeceS3Elatia", level)))
+    rename = level_renamer("GreeceS3Elatia", level)
+    if local_material:
+        saved = Package(rename_package(result, lambda n: local_material.get(n) or rename(n)))
+        imports = saved.imported_package_names()
+        if any(imports.count(dst) != 1 or src in imports for src,dst in local_material.items()):
+            raise ValueError('Forest foliage import failed readback.')
+    else:
+        saved = Package(rename_package(result, rename))
     if (saved.exports[37].class_index != actor.class_index or saved.exports[1].outer != 37
             or any(saved.exports[index].outer != 8 for index in detached)
             or saved.export_bytes(saved.exports[37]) != actor_body):
@@ -251,9 +286,9 @@ def _cell_package(source, actor, tail, level, ident, component_body, *, static=N
 
 
 @lru_cache(160)
-def _dense_template(mesh, greece, count):
+def _dense_template(mesh, greece, count, forest=False):
     """Rebuild a stock HISM tree with up to four contiguous child subtrees."""
-    pk,actor,tail,mesh_ref=variant_template(mesh,greece)
+    pk,actor,tail,mesh_ref=variant_template(mesh,greece,forest)
     body=pk.export_bytes(pk.exports[1])
     r=Reader(body);fields,zeros=r.header_full();head=r.p
     expected=[2,3,4,9,10,15,26,29,30,31,36,161,174,191,220,231]
@@ -307,25 +342,41 @@ def _dense_template(mesh, greece, count):
     if not (between==struct.pack('<IIII',4,0,0,64)):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
     small=('/GroundCover/' in mesh or 'PebblesMerge' in mesh or 'SmallLimestone' in mesh)
+    distances = b''
+    if forest:
+        # Only ground detail. Leave all woody ranges, LOD scales and shadows alone.
+        detail = {'SM_Stones_and_Pebbles_Pack_001': (22, 40), 'SM_DeadBranchesqjuwd01': (25, 52),
+                  'SM_WildGrass01': (42, 76), 'SM_Ribwort_01': (42, 76), 'SM_Drygrass09': (60, 95)}
+        limits = detail.get(mesh.rsplit('/', 1)[-1])
+        if limits:
+            if game().build != '26756580':
+                raise ValueError('Unexpected forest foliage layout.')
+            small = True
+            fields = sorted(fields+[18, 20, 21])
+            distances = struct.pack('<fii', .85, limits[0]*100, limits[1]*100)
     saved_header=_hdr_for(fields,zeros+([114,119] if small else []))
-    rebuilt=(saved_header+indexed+size+body[built+4:rendered]+size+body[rendered+4:reorder]+indexed+
+    rebuilt=(saved_header+indexed+size+body[built+4:rendered]+size+body[rendered+4:reorder]+distances+indexed+
              body[reorder+4+4*native:transform-4]+size+body[transform:transform+128*native]*groups+
              between+struct.pack('<i',len(tree))+b''.join(tree))
     result=Package(rewrite_package(pk,{1:rebuilt}))
     actual=result.export_bytes(result.exports[1]);rd=Reader(actual)
     if not (rd.header_full()==(fields,sorted(zeros+([114,119] if small else [])))):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
+    if distances:
+        at = rd.p+4+count*4+111+8
+        if actual[at:at+12] != distances or struct.unpack_from('<i', actual, at+12)[0] != count:
+            raise ValueError('Ground detail distances failed readback.')
     if not (find_instances(actual)[1]==count and _cluster_tree(actual,find_instances(actual)[0]+128*count,count)[1]==len(tree)):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
     return result,actor,tail,mesh_ref
 
 
-def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False):
+def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,forest=False):
     if not 1 <= len(plants) <= (224 if dense else CAPACITY):
         raise ValueError("Invalid native batch size.")
     capacity = next(n for n in (56, 112, 224) if n >= len(plants))
-    source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity) if dense
-                                 else variant_template(mesh_path, greece))
+    source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity, forest) if dense
+                                 else variant_template(mesh_path, greece, forest))
     body=source.export_bytes(source.exports[1]);off,count=find_instances(body)
     if count!=capacity:raise ValueError("Instance count changed.")
     matrices=np.zeros((count,4,4),dtype="<f8");matrices[:,3,3]=1
@@ -370,7 +421,15 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False):
                 struct.pack_into("<7d",output,at,*(centre+shift),*extent,float(np.linalg.norm(extent)));patched+=1
     if not patched:raise ValueError("No native component bounds rewritten.")
     ident=new_cell_id("ContourElatiaNative" if mesh_path==MESH else "ContourNative/"+mesh_path,index)
-    saved = _cell_package(source, actor, tail, level, ident, output)
+    material = overrides(greece, forest).get(mesh_path, (None, None))[1]
+    local = None
+    if forest and material in forest_grass.TUNING:
+        local = {material: forest_grass.destination(level, material)}
+        material = local[material]
+    elif forest and mesh_path in forest_canopy.SLOTS:
+        local = {s: forest_canopy.destination(level, s) for s in forest_canopy.SLOTS[mesh_path]
+                 if s in forest_canopy.TUNING}
+    saved = _cell_package(source, actor, tail, level, ident, output, local_material=local)
     result = saved.d
     if [e.name for e in saved.exports]!=[e.name for e in source.exports]:
         # Package and streaming names can be renamed; export identities cannot.
@@ -394,8 +453,7 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False):
     return result,{"copy_id":ident,"bounds_cm":world_bounds,"instances":len(plants),
                    "hidden_slots":count-len(plants),"bytes":len(result),"cluster_nodes":tree[1],
                    "position_error_cm":0,"actor_class":"Actor","component":"HierarchicalInstancedStaticMeshComponent",
-                   **({'material_override': ({**GRASS_MATERIALS, **GANTRY_MATERIALS, **(GREECE_PEBBLE_MATERIALS if greece else {})})[mesh_path][1]}
-                      if mesh_path in GRASS_MATERIALS or mesh_path in GANTRY_MATERIALS
-                      or (greece and mesh_path in GREECE_PEBBLE_MATERIALS) else {}),
+                   **({'material_override': material} if material else {}),
+                   **({'canopy_overrides': list(local.values())} if local and not material else {}),
                    "runtime":"Unverified. Source PCG exports remain detached and require runtime lifecycle validation."}
 

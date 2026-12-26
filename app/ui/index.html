@@ -24,6 +24,7 @@
  </div>
  <button type="button" id="openCamber" title="Adjust camber, bank width and smoothing on the installed road" hidden>Camber in 3D</button>
  <button type="button" id="editRoad" title="Edit the original Free Draw sketch to create a new stage" hidden>Edit sketch</button>
+ <button id="ecosystem" type="button" hidden>Ecosystem</button>
  <button id="build" class="orange">Build &amp; Install</button>
 </div>
 <input type="file" id="file" accept=".json" hidden></header>
@@ -230,7 +231,7 @@
 <div class="scale" id="scale"></div><div id="mapHint">Drag to paint · Scroll to zoom · Space-drag to pan</div>
 <div id="loading">Reading the survey…</div></div>
 <div class="station"><div class="station-label"><small>ROUTE POSITION</small><output id="stationValue">0.00 km</output></div><button id="routeStart" type="button" title="Go to the beginning of the surveyed route">Start side</button><input id="station" type="range" min="0" max="100" step="1" aria-label="Route position, increasing from start side to finish side"><button id="routeFinish" type="button" title="Go to the end of the surveyed route">Finish side</button><span id="total"></span></div></section>
-<aside class="inspector"><div class="panel-head"><small>INSPECTOR</small><h2>Brush settings</h2></div>
+<aside class="inspector"><div class="panel-head"><small>INSPECTOR</small><h2>Stage settings</h2></div>
 <section class="layers" id="dressingPanel" aria-labelledby="dressingTitle" hidden>
 <h4 id="dressingTitle">Stage dressing</h4>
 <select id="dressingDensity" aria-label="Stage dressing" aria-describedby="dressingNote">
@@ -262,20 +263,67 @@
 </div>
 </section>
 <section id="greeceFillPanel" class="layers" aria-labelledby="autofillHeading" hidden>
-<h4 id="autofillHeading">Autofill</h4>
-<p>New fills grow in patches and skip slopes of 45° or steeper. Select Imperial Dunes before filling to preview the fade up to 54 m beyond the survey.</p>
-<div class="autofill-controls"><select id="autofillType" aria-label="Autofill type" disabled><option value="greece">Greece Style Fill</option></select><button type="button" id="greeceFill" disabled>Apply fill</button></div>
+<h4 id="autofillHeading">Custom autofill</h4>
+<p>For a complete stage, choose Ecosystem above. Welsh Forest sets the default shoulder to 1.2 m. Greece Style Fill uses the selected desert background.</p>
+<div class="autofill-controls"><select id="autofillType" aria-label="Autofill type" disabled><option value="greece">Greece Style Fill</option><option value="forest">Welsh Forest + 360°</option></select><button type="button" id="greeceFill" disabled>Apply fill</button></div>
 </section>
 <div class="selection"><div id="bigIcon"></div><div id="assetGroup"></div><h3 id="assetName">Select an asset</h3><div id="assetPath"></div><p id="assetSizeNotice" class="asset-size-notice" hidden></p><p id="assetAdvisory" class="asset-advisory" role="status" hidden></p></div>
 <div class="settings"><div class="setting-title"><h4>Placement</h4><span id="brushType">Scatter</span></div>
 <div id="controls"></div><label class="seed">Seed<input id="seed" type="number" min="0" max="99999999" value="731905"></label>
 <label id="eraseLabel" hidden>Erase scope<select id="eraseScope"><option value="asset">Selected asset</option><option value="added">All painted items</option><option value="all">All scenery</option></select></label><p id="paintLayerEraseHint" hidden>Erase scope: selected asset’s painted placements</p></div>
 <div class="layers"><h4>Map layers</h4><label><input type="checkbox" id="showPlants" checked> Existing scenery</label><label><input type="checkbox" id="showEdits" checked> Painted edits</label><label><input type="checkbox" id="showContour" checked> Elevation contours</label></div>
-<div class="layers"><h4>Road texture width</h4><label><input type="checkbox" id="roadWidthEnabled"> Custom width</label><label for="roadWidth">Extra gravel beyond each road edge</label><output id="roadWidthOut">Current appearance</output><input id="roadWidth" aria-label="Extra road texture width per side" type="range" min="0" max="12" step="0.5" value="5.5" disabled><p>Visual extension into the verge. The driving road stays the same width.</p></div>
+<div class="layers"><h4>Road texture width</h4><label><input type="checkbox" id="roadWidthEnabled"> Custom width</label><label for="roadWidth">Extra gravel beyond each road edge</label><output id="roadWidthOut">Current appearance</output><input id="roadWidth" aria-label="Extra road texture width per side" type="range" min="0" max="12" step="0.1" value="5.5" disabled><p>Visual extension into the verge. The driving road stays the same width.</p></div>
 <div class="far-panel"><h4>360° background <span>PREVIEW</span></h4><p id="farDescription">Fit a distant landscape around the surveyed terrain.</p><label>Background<select id="farPreset"><option value="">No added background</option><option value="elatia_360">Desert Dunes Fill</option></select></label><label id="duneViews" hidden>Skyline<select id="duneView" aria-label="Dune skyline"></select></label><span id="imperialStatus" role="status" hidden></span><p id="farSurroundNote">Compare skylines in Driver view. Save the one you like before building.</p><div id="farControls" hidden><img id="farPreview" alt="Actual source mountain mesh preview"><label>Side<select id="farSide"><option value="right">Right of track</option><option value="left">Left of track</option></select></label><label>Distance from road <output id="farDistanceOut"></output><input id="farDistance" type="range" min="400" max="2500" step="50"></label><label>Size <output id="farSizeOut"></output><input id="farSize" type="range" min="10" max="100" step="5"></label><label>Route position <output id="farStationOut"></output><input id="farStation" type="range" min="0" max="100" step="5"></label><label>Height offset <output id="farHeightOut"></output><input id="farHeight" type="range" min="-300" max="300" step="10"></label><p>One visual-only model. Terrain alignment, seams, streaming and FPS require a drive.</p></div></div>
 </aside></main>
 <footer><span><i class="dot"></i><span id="status" role="status">No track open</span></span><button id="workflowStatus" hidden></button><span id="changes"></span></footer>
-<dialog id="greeceFillDialog" aria-labelledby="greeceFillTitle"><h2 id="greeceFillTitle">Greece Style Fill</h2><p id="greeceFillProgress" role="status"></p><button type="button" id="cancelGreeceFill">Cancel</button></dialog>
+<dialog id="ecosystemDialog" aria-labelledby="ecosystemTitle" aria-describedby="ecosystemIntro">
+ <form method="dialog"><button class="close" aria-label="Return to editor">×</button></form>
+ <small>STAGE SETUP</small>
+ <h2 id="ecosystemTitle">Choose your ecosystem</h2>
+ <p id="ecosystemIntro">Fill the whole route in one step. Contour pairs the gravel, verges, foliage, lighting and 360° landscape. You can fine-tune the result before saving.</p>
+ <p id="ecosystemWarning" role="alert" hidden></p>
+ <div class="ecosystem-options">
+  <button id="chooseForest" type="button">
+   <svg viewBox="0 0 320 108" aria-hidden="true" fill="none">
+    <rect width="320" height="108" fill="#c6d9cc"/>
+    <circle cx="235" cy="26" r="17" fill="#ffebbf"/>
+    <path fill="#95b0a1" d="M0 24 58 10 143 45 210 31 274 49 320 24V108H0Z"/>
+    <path fill="#618b78" d="M0 38 51 29 119 51 157 62 201 48 263 32 320 16V108H0Z"/>
+    <path fill="#346650" d="M0 41 120 68 170 63 225 65 320 38V108H0Z"/>
+    <path fill="#163f35" d="M0 59 78 76 145 67 208 80 320 48V108H0Z"/>
+    <path id="ecoSpruce" fill="#153f34" d="M35 3 23 34H28L15 58H21L5 85H65L49 58H55L42 34H47Z"/>
+    <use href="#ecoSpruce" transform="translate(52 28) scale(.67)"/><use href="#ecoSpruce" transform="translate(91 42) scale(.4)"/>
+    <use href="#ecoSpruce" transform="translate(252 4) scale(1.1)"/><use href="#ecoSpruce" transform="translate(221 22) scale(.8)"/>
+    <use href="#ecoSpruce" transform="translate(198 42) scale(.45)"/>
+    <path fill="#bfc189" d="M0 108Q25 88 111 83T176 64Q230 72 194 84T320 96V108Z"/>
+    <path fill="#f3dbb4" d="M172 63C220 82 124 75 66 108H179C130 88 246 78 172 63"/>
+   </svg>
+   <strong>Welsh Forest</strong>
+   <span>Worn gravel, grassy banks and dense spruce stands that continue onto the ridges.</span>
+   <b>Fill forest →</b>
+  </button>
+  <button id="chooseDesert" type="button">
+   <svg viewBox="0 0 320 108" aria-hidden="true" fill="none">
+    <rect width="320" height="108" fill="#f4d7aa"/>
+    <circle cx="74" cy="24" r="17" fill="#fff1be"/>
+    <path fill="#dc9962" d="M0 43Q38 27 92 48T218 28Q246 16 320 42V108H0Z"/>
+    <path fill="#ba7248" d="M0 28Q36 27 75 49T157 66Q226 49 320 30V108H0Z"/>
+    <path fill="#edb666" d="M0 81Q97 37 176 65T320 57V108H0Z"/>
+    <path fill="#995a3f" d="M0 89Q67 62 150 78T320 51V108H0Z"/>
+    <path fill="#d28d50" d="M0 99Q85 73 145 80T320 72V108H0Z"/>
+    <path fill="#fff0bd" d="M146 64C91 78 202 73 135 108H240C235 78 99 79 146 64"/>
+    <g fill="#664d34"><path id="ecoShrub" d="M19 91Q9 77 0 75Q19 73 22 82Q14 72 25 56Q31 69 28 79Q36 66 49 72Q38 81 33 91Z"/>
+    <use href="#ecoShrub" transform="translate(55 35) scale(.56)"/><use href="#ecoShrub" transform="translate(244 40) scale(.57)"/><use href="#ecoShrub" transform="translate(280 28) scale(.8)"/></g>
+   </svg>
+   <strong>Desert Dunes</strong>
+   <span>Elatia gravel, sunlit shoulders and dry Mediterranean plants against rolling dunes.</span>
+   <b>Fill desert →</b>
+  </button>
+ </div>
+ <label class="eco-survey"><input id="ecosystemImperial" type="checkbox"> Use Imperial dunes for Desert (390 MB on first use)</label>
+ <div class="eco-actions"><span>Keep hand-placed items. Undo reverses the fill.</span><button id="ecosystemManual" type="button">Keep editing manually</button></div>
+</dialog>
+<dialog id="greeceFillDialog" aria-labelledby="greeceFillTitle"><h2 id="greeceFillTitle">Autofill</h2><p id="greeceFillProgress" role="status"></p><button type="button" id="cancelGreeceFill">Cancel</button></dialog>
 <dialog id="paintLayersCopyDialog"><form method="dialog"><button class="close" aria-label="Close asset list">×</button></form><h2>Copy asset list</h2><p>Press Ctrl+C to copy the selected list.</p><textarea id="paintLayersCopyText" aria-label="Asset list for copying" readonly></textarea></dialog>
 <dialog id="draftDialog"><form method="dialog"><button class="close" aria-label="Close drafts">×</button></form><small>YOUR PAINTINGS</small><h2>Drafts</h2><p>Open a saved draft or make an editable copy of an official showcase. Save updates the current draft. Save As creates another.</p><p id="draftDialogCurrent"></p><div class="draft-name-row"><button id="updateDraft" hidden>Save current draft</button><button id="saveAsDraft">Save As…</button></div><p id="draftNotice" role="status"></p><div id="draftList"></div><details id="deletedDrafts"><summary>Deleted drafts for current route</summary><p>Restore a deleted draft or delete it permanently. Your current painting and installed track are unaffected.</p><div id="deletedDraftList"></div></details></dialog>
 <dialog id="saveAsDialog"><form method="dialog"><button class="close" aria-label="Cancel Save As">×</button></form><small>YOUR PAINTING</small><h2>Save As</h2><p>Create another named draft from your current painting. Existing drafts and installed tracks stay as they are.</p><div class="draft-name-row"><input id="draftName" maxlength="120" placeholder="Name this draft" aria-label="Draft name"><button id="saveNamedDraft" class="primary">Save As</button></div><p id="saveAsNotice" role="status"></p></dialog>

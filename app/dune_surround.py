@@ -43,7 +43,7 @@ def _phase(variation):
     return np.array([variation*723., variation*1279.])
 
 
-def _exterior(track, rim, edges, ridge):
+def _exterior(track, rim, edges, ridge, forest=False):
     # The North Wales showcase retains the original, untrimmed landscape frame.
     centre = (np.array([1343.4420799999998, 342.77707999999996]) if ridge else
               (rim[:, :2].min(axis=0)+rim[:, :2].max(axis=0))/2)
@@ -69,9 +69,7 @@ def _exterior(track, rim, edges, ridge):
         d = tree.query(samples[:, :2])[0]
         samples = samples[(d > 1.) & (d < 320.)]
         samples = samples[~_inside(samples[:, :2], rim[edges, :2])]
-        if len(samples):
-            xy = np.vstack((samples[:, :2], xy[cKDTree(samples[:, :2]).query(xy)[0] > 10]))
-    if ridge:
+    if ridge or forest:
         # The close and middle bands use denser, disjoint samples. A regular
         # distant lattice alone drops measured ridges near the forest.
         chunks = [xy[tree.query(xy)[0] > 420.]]
@@ -85,6 +83,11 @@ def _exterior(track, rim, edges, ridge):
             grid = grid[(dist > max(1., inner)) & (dist <= outer)]
             chunks.append(grid[~_inside(grid, rim[edges, :2])])
         xy = np.vstack(chunks)
+    # The height blend below pairs samples with the first rows by index.
+    # Insert them after replacing the near grid, retaining the pinned North
+    # Wales lattice for its separate correction table.
+    if not ridge and samples is not None and len(samples):
+        xy = np.vstack((samples[:, :2], xy[cKDTree(samples[:, :2]).query(xy)[0] > 10]))
     angle = np.arange(SKIRT_POINTS) * (2*math.pi/SKIRT_POINTS)
     circle = centre + radius*np.column_stack((np.cos(angle), np.sin(angle)))
     exterior = np.vstack((xy, circle))
@@ -104,6 +107,19 @@ def _exterior(track, rim, edges, ridge):
             raise ValueError('North Wales terrain sampling changed. Check the showcase survey.')
 
     def elevations(variation):
+        if forest:
+            from habitat import noise, smooth
+            # Pull nearby ridges out of a soft continuation of the survey.
+            # Far hills have longer wavelengths and asymmetric, broken crests.
+            hills = 118*noise(exterior, 690., 640) + 58*noise(exterior, 290., 80)
+            hills += 54*(1-abs(noise(exterior, 185., 93))) + 14*noise(exterior, 72., 5)
+            relief = smooth(distance/620.)
+            heights = edge_height + (base+110+hills-edge_height)*relief
+            heights += 17*noise(exterior, 110., 77)*smooth(distance/95.)*(1-relief)
+            if samples is not None and len(samples):
+                z = heights[:len(samples)]
+                z += (samples[:, 2]-z)*smooth((310-distance[:len(samples)])/170)
+            return heights
         heights = edge_height*(1-blend)+(base+_dune_relief(exterior-centre+_phase(variation)))*blend
         if samples is not None and len(samples):
             # Fade measured relief into the procedural surface at the far margin.
@@ -119,13 +135,13 @@ def _terrain(track, *, rim_normals=None, variation=0):
     return prepare_terrain(track, rim_normals=rim_normals)(variation)
 
 
-def prepare_terrain(track, *, rim_normals=None):
+def prepare_terrain(track, *, rim_normals=None, forest=False):
     """Triangulate the footprint once. Skylines share XY, connectivity and rim splits."""
     import showcases
     row = showcases.identify(track)
-    ridge = bool(row and row.get('hillside'))
+    ridge = not forest and bool(row and row.get('hillside'))
     rim, edges = _rim(track.road)
-    centre, radius, step, tree, circle, angle, exterior, elevations = _exterior(track, rim, edges, ridge)
+    centre, radius, step, tree, circle, angle, exterior, elevations = _exterior(track, rim, edges, ridge, forest)
     # All extra vertices inserted by the triangulator split survey edges.
     outer = np.column_stack((exterior, np.zeros(len(exterior))))
     if rim_normals is None:
@@ -185,6 +201,9 @@ def prepare_terrain(track, *, rim_normals=None):
         analytic /= np.linalg.norm(analytic, axis=1)[:, None]
         alpha = _smoothstep((position_distance-NORMAL_BLEND_START_M)/(RIM_BLEND_M-NORMAL_BLEND_START_M))
         normals = normals*(1-alpha[:, None])+analytic*alpha[:, None]
+        if forest:
+            normals = _normals(points, top, adjacency, n)
+            normals[np.linalg.norm(normals, axis=1) < 1.e-8] = (0., 0., 1.)
         normals[lower] = np.column_stack((np.cos(angle), np.sin(angle), np.zeros(SKIRT_POINTS)))
         if rim_normals is not None:
             seam = np.unique(constraints)
@@ -203,6 +222,11 @@ def prepare_terrain(track, *, rim_normals=None):
         }
         if rim_normals is not None:
             report['shared_normal_vertices'] = len(seam)
+        if forest:
+            for key in ('analytical_normals_from_survey_edge_m', 'dune_relief_p95_minus_p05_m',
+                        'maximum_analytic_dune_slope_degrees'):
+                del report[key]
+            report.update(relief_m=round(float(np.ptp(heights)), 2), forest_version=5)
         return points, faces, normals, report
     return render
 

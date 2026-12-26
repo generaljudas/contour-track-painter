@@ -11,7 +11,7 @@ import {matchesTestingFilter,testingDescription} from "./asset_testing.js";
 import {fineDetailSize,matchesSizeFilter} from "./asset_size.js";
 import {Survey,View,ink,tint} from "./map.js";
 import {CollaborationUI} from "./collaboration_ui.js";
-import {GreeceFillUI, applyGreeceFill} from "./greece_fill_ui.js";
+import {GreeceFillUI, applyGreeceFill, setBackground} from "./greece_fill_ui.js";
 import {bindDressing,showDressing,dressingPreview} from "./stage_dressing.js";
 import {WorkflowUI} from "./workflow_ui.js";
 import {startNotice,startScreen} from "./start.js";
@@ -38,7 +38,7 @@ async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"
 const json=async(u,d)=>(await api(u,d)).json();
 const camber=camberEditor(rpc,()=>stage?.key);
 const road=roadEditor({
- rpc,refreshStageList,load,openCamber:camber.open,
+ rpc,refreshStageList,load,openCamber:camber.open,afterCreate:()=>greeceFillUI.choose(),
  current:()=>stage,
  canOpen:()=>!loading&&!gesture&&!creatingTrack&&!workUI?.saving&&!workUI?.startingBuild,
  hasChanges:()=>pendingChanges,
@@ -528,7 +528,7 @@ $('roadWidthEnabled').onchange=changeRoadWidth;
 $('roadWidth').oninput=()=>{$('roadWidthOut').textContent=$('roadWidth').value+' m per side';};
 $('roadWidth').onchange=changeRoadWidth;
 const farPaths={elatia_a:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountA',elatia_b:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountB'};
-const surroundOptions=[['','No added background'],['elatia_360','Desert Dunes Fill'],['imperial_360','Imperial Dunes (LiDAR)']];
+const surroundOptions=[['','No added background'],['elatia_360','Desert Dunes Fill'],['imperial_360','Imperial Dunes (LiDAR)'],['forest_360','Welsh Forest 360°']];
 let surveyRequest=null;
 async function prepareImperial(){
  const target=doc, token=loadToken;
@@ -553,13 +553,15 @@ bindDressing(()=>({doc,stage,loading}),value=>{
  record(before);
 });
 function syncFar(){
+ greeceFillUI.render();
  showDressing(doc,stage);
  const imported=doc?.stage?.startsWith('lidar-'),f=doc?.far_away;
- const options=imported?surroundOptions:[['','Current background'],['elatia_a','Greece - Elatia mountains A'],['elatia_b','Greece - Elatia mountains B']];
+ const options=imported?surroundOptions.filter(([id])=>!stage?.test_window||id!=='forest_360'):[['','Current background'],['elatia_a','Greece - Elatia mountains A'],['elatia_b','Greece - Elatia mountains B']];
  $('farPreset').replaceChildren(...options.map(([value,label])=>new Option(label,value)));
  const legacy=imported&&['wales_360','loutraki_360','continuous_dunes'].includes(f?.preset);
  $('farPreset').value=legacy?'elatia_360':(f?.preset||'');
  $('farControls').hidden=imported||!f;
+ const forest=imported&&f?.preset==='forest_360';
  const imperial=imported&&f?.preset==='imperial_360';
  const status=$('imperialStatus');
  status.hidden=!imperial;
@@ -567,11 +569,12 @@ function syncFar(){
   status.dataset.load=String(loadToken);
   status.textContent='';
  }
- $('duneViews').hidden=!imported||!f||imperial;
+ $('duneViews').hidden=!imported||!f||imperial||forest;
  $('duneView').value=String(f?.variation||0);
- $('farSurroundNote').hidden=!imported||imperial;
+ $('farSurroundNote').hidden=!imported||imperial||forest;
  $('farDescription').textContent=imported?'Fit a distant landscape around the surveyed terrain.':'Place one distant Greece mountain model beyond the survey.';
  if(imported&&$('farPreset').value==='elatia_360')$('farDescription').textContent='Gravel blends into the surrounding soil when you build. The same soil continues onto the dunes.';
+ if(forest)$('farDescription').textContent='Forest gravel and ridges with distant spruce stands. The outer trees appear in the built stage.';
  if(imperial)$('farDescription').textContent='Surveyed dunes blend into the road edges. Lighting is corrected automatically when you build.';
  if(!f||imported)return;
  $('farSide').value=f.side;$('farDistance').value=f.distance_m;$('farSize').value=Math.round(f.scale*100);
@@ -590,8 +593,8 @@ $('duneView').onchange=()=>{
 function changeFar(){
  if(!doc||loading)return;const before=snapshot(),preset=$('farPreset').value;
  if(doc.stage.startsWith('lidar-')){
-  doc.far_away=preset?{preset}:null;
-  syncFar();record(before);
+  setBackground(doc,preset);
+  syncFar();syncRoadWidth();record(before);
   if(preset==='imperial_360')prepareImperial();
   const incompatible=preset==='imperial_360'?'s':'i';
   if(doc.added.some(p=>p.id.startsWith('greece-soft-fill-v2-'+incompatible+'-')))
@@ -1009,7 +1012,7 @@ $('sizeFilter').onchange=()=>{if($('sizeFilter').value==='details')$('collection
 document.onkeydown=e=>{
  const k=e.key.toLowerCase();
  if(e.isComposing||$('camber').open||$('roadEditor').open||$('appUpdateDialog').open||$('assetBrowser').open||$('newTrackDialog').open||
-    $('collabDialog').open||$('previewDialog').open||$('greeceFillDialog').open)return;
+    $('collabDialog').open||$('previewDialog').open||$('ecosystemDialog').open||$('greeceFillDialog').open)return;
  if(workUI?.handleSaveShortcut(e)){showProjectMenu(false);return}
  if(!doc||navigationBlocked())return;
  const nextTool=paintingTool(e,live);
@@ -1121,15 +1124,19 @@ $('browseAssets').onclick=async()=>{
 $('assetBrowser').addEventListener('close',()=>{
  $('paintLayersPanel').before($('assetLibraryPanel'));
 });
-workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,showShowcase:async id=>{
+workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,beforeBuild:resume=>greeceFillUI.checkBuild(resume),showShowcase:async id=>{
  $('draftDialog').close();await $('newTrack').onclick();$('showcaseChoice').value=id;setCreatingTrack(creatingTrack);
 },current:()=>({doc,name:stage?.name||'Track painting',revision:savedRevision,pending:pendingChanges}),note,guide,showPlacement:showBuildPlacement});
 const greeceFillUI=new GreeceFillUI({
  rpc,current:()=>({doc,serial,loading:loading||workUI.saving,testWindow:stage?.test_window}),note,
  finishStroke:()=>{stopNavigation();if(gesture)finish(null,false);},
- apply:placements=>{
-  const before=snapshot();
-  applyGreeceFill(doc,placements);
+ onReady:()=>{
+  if(!$('buildDialog').open)workUI.openBuild().catch(e=>workUI.fail(e));
+ },
+ apply:(placements,forest,preset)=>{
+  const before=snapshot(true);
+  applyGreeceFill(doc,placements,forest,preset);
+  syncFar();syncRoadWidth();
   record(before);
  },
 });
@@ -1185,7 +1192,7 @@ function drawTestWindow(){
 
 import {SurveyReview} from './survey.js';
 new SurveyReview({
- rpc,
+ rpc,afterCreate:()=>greeceFillUI.choose(),
  canLeave:()=>!loading&&(!pendingChanges||confirm('Discard unsaved changes and open the new route?')),
  open:async result=>{
   await refreshStageList();
@@ -1194,7 +1201,7 @@ new SurveyReview({
   try{if(!await load(result.stage))throw Error('Finish opening the current painting first.')}
   catch(e){pendingChanges=pending;throw e;}
   $('newTrackDialog').close();
-  note('New route ready. Apply Greece Style Fill for foliage, then Save your draft.');
+  note('New route ready. Choose an ecosystem or paint manually.');
  }
 });
 let creatingTrack=false;
@@ -1282,7 +1289,8 @@ $('sketchFile').onchange=async e=>{
   try{if(!await load(result.stage))throw Error('Finish opening the current painting first.');}
   catch(error){pendingChanges=pending;throw error;}
   $('newTrackDialog').close();
-  note('Free Draw road ready. Apply Greece Style Fill for foliage, then Save your draft.');
+  note('Free Draw road ready. Choose an ecosystem or paint manually.');
+  greeceFillUI.choose();
  }catch(error){showNewTrackNotice(error.message);}
  finally{setCreatingTrack(false);}
 };

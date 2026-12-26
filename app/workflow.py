@@ -78,7 +78,8 @@ def requires_rebuild(job):
     from stage_protection import policies, target
     if target(job['stage']) in policies() and not (job.get('plan') or {}).get('protected_parent'):
         return True
-    current = writers()
+    version = (job.get('plan') or {}).get('stage_version') or {}
+    current = writers(forest=version.get('surround') == 'forest_360')
     if ('camber' in job or job.get('base_content')) and 'gravel_surface' not in (job.get('writers') or {}):
         # Banked builds retain the parent's verified mapping, including the
         # original study installs whose identity lives in build_inputs.

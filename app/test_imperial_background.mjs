@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {setBackground} from './ui/greece_fill_ui.js';
 
 const code=await readFile(new URL('./ui/app.js',import.meta.url),'utf8');
 const html=await readFile(new URL('./ui/index.html',import.meta.url),'utf8');
@@ -9,7 +10,7 @@ const part=(a,b)=>code.slice(code.indexOf(a),code.indexOf(b,code.indexOf(a)));
 const status={textContent:''},select={value:'imperial_360'};
 const doc={stage:'lidar-123456789abc',added:[{id:'manual'}],far_away:{preset:'elatia_360',variation:5}};
 let calls=0,resolve,reject,history=[];
-const env={doc,loading:false,loadToken:1,setTimeout,clearTimeout,
+const env={doc,setBackground,syncRoadWidth(){},loading:false,loadToken:1,setTimeout,clearTimeout,
  $:id=>id==='farPreset'?select:status,
  rpc:method=>{
   assert.equal(method,'far_away.prepare_imperial');

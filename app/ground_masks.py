@@ -1,10 +1,11 @@
 """Stage-local virtual texture inputs for the two halves of ACR's gravel trim.
 
 Use the installed material permutations. Supply original periodic control maps,
-not Elatia's road layout, shading or terrain tiles. Build 26756580 only.
+without transferring the donor road layout, shading or terrain tiles. Build 26756580 only.
 """
 import hashlib
 import io
+import re
 import struct
 
 import numpy as np
@@ -12,6 +13,10 @@ from PIL import Image
 
 
 SOURCE = '/Game/Environments/GreeceS3Elatia/'
+WELSH = '/Game/Environments/WalesS4HafrenSouth/'
+FOREST_ROAD = WELSH + 'GravelMaterial/MI_WalesS4HafrenSouthGravelRoad1'
+FOREST_TRIM = WELSH + 'GravelMaterialInstances/MI_HafrenSouthGravelRoadside1003'
+FOREST_SOIL = WELSH + 'TerrainMaterialInstances/MI_Terrain9MatBlend1003'
 TRIM = SOURCE + 'RoadMaterialInstances/MI_ElatiaGravelRoadside1030'
 TERRAIN = SOURCE + 'TerrainMaterialInstances/MI_ElatiaTerrainMatBlend1030'
 INPUTS = {'MasksA (T2d)': 'M1', 'MasksB (T2d)': 'M2', 'Normal (T2d)': 'N'}
@@ -21,7 +26,7 @@ PAGE_BYTES = (SIDE + 2 * GUTTER)**2
 MIPS = 8
 
 
-def control_maps():
+def control_maps(*, forest=False):
     """Low-frequency soil variation. The material supplies the fine grains.
 
     Use the active red/blue and red/alpha channel families observed on tile
@@ -35,6 +40,15 @@ def control_maps():
              + .18*np.sin(17*u + 11*v))
     a = np.zeros((SIDE, SIDE, 4), np.uint8)
     b = np.zeros_like(a)
+    if forest:
+        # Hafren's nine-layer shader uses a paired A-alpha/B-red blend.
+        # Keep the rock layer low and interleave grass, moss and leaf litter.
+        cover = np.clip(225 + 51*broad + 32*grain, 96, 255)
+        a[..., 0] = np.rint(101 + 45*grain - 23*broad)
+        a[..., 3] = b[..., 0] = np.rint(cover)
+        b[..., 1] = np.rint(np.clip(22 + 70*grain - 34*broad, 0, 115))
+        return {'M1': Image.fromarray(a), 'M2': Image.fromarray(b),
+                'N': Image.new('RGB', (SIDE, SIDE), (128, 128, 255))}
     a[..., 0] = np.rint(99 + 55*broad + 24*grain)
     a[..., 2] = np.rint(115 - 49*broad + 29*grain)
     b[..., 0] = np.rint(40 + 21*broad - 15*grain)
@@ -101,7 +115,7 @@ def _texture(game, path, image, normal):
             asset_file(path).replace('.uasset', '.ubulk'): (source.replace('.uasset', '.ubulk'), bulk)}
 
 
-def _material(game, source, path, targets, art):
+def _material(game, source, path, targets, art, *, forest=False):
     """Keep the compiled switches, changing only the three tile inputs."""
     from goldhill_bend_native import asset_file
     from native import import_path
@@ -118,7 +132,8 @@ def _material(game, source, path, targets, art):
             raise ValueError('Missing ground input ' + slot)
         ref, = struct.unpack_from('<i', body, body.index(key) + len(key))
         original = import_path(base, ref)
-        if original != SOURCE + 'TerrainMasks/T_Elatia1030_' + suffix:
+        tile = WELSH + 'TerrainMasks/T_HafrenSouth1003_' if forest else SOURCE + 'TerrainMasks/T_Elatia1030_'
+        if original != tile + suffix:
             raise ValueError('Unrecognized ground material pairing.')
         names[original] = targets[suffix]
         bindings[ref] = targets[suffix]
@@ -140,13 +155,35 @@ def _material(game, source, path, targets, art):
     art[asset_file(path)] = (asset_file(source), saved.d)
 
 
-def materials(game, level):
+# The local stage has no baked sky occlusion from the original forest.
+# Reduce diffuse return without changing the layer hue, alpha or wear map.
+GRAVEL_RETURN = .64
+_GRAVEL_COLORS = {'Layer1Color': (1., .968724, .85, 1.),
+                  'Layer2Color': (1., .745294, .705372, 1.)}
+
+
+def gravel_parameters():
+    return {k: (v, tuple(c*GRAVEL_RETURN for c in v[:3]) + v[3:]) for k, v in _GRAVEL_COLORS.items()}
+
+
+def forest_road(soil):
+    if not re.fullmatch(r'/Game/Stagegen/ContourLidar[0-9a-f]{12}/ContinuousGround/MI_Soil', soil):
+        raise ValueError('Expected the local forest ground namespace.')
+    return soil.rsplit('/', 1)[0]+'/'+FOREST_ROAD.rsplit('/', 1)[1]
+
+
+def materials(game, level, *, forest=False):
     root = '/Game/Stagegen/' + level + '/ContinuousGround/'
     targets = {suffix: root + 'T_Soil' + suffix for suffix in INPUTS.values()}
     art = {}
-    for suffix, image in control_maps().items():
+    for suffix, image in control_maps(forest=forest).items():
         art.update(_texture(game, targets[suffix], image, suffix == 'N'))
     trim, terrain = root + 'MI_RoadEdge', root + 'MI_Soil'
-    _material(game, TRIM, trim, targets, art)
-    _material(game, TERRAIN, terrain, targets, art)
+    _material(game, FOREST_TRIM if forest else TRIM, trim, targets, art, forest=forest)
+    _material(game, FOREST_SOIL if forest else TERRAIN, terrain, targets, art, forest=forest)
+    if forest:
+        from forest_material import override
+        if game.build != '26756580':
+            raise ValueError('Unsupported forest gravel material build.')
+        art.update(override(game, FOREST_ROAD, forest_road(terrain), gravel_parameters()))
     return art, trim, terrain, targets

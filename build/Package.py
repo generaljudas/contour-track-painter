@@ -41,7 +41,7 @@ GUIDES = (
 )
 REPO = 'https://github.com/generaljudas/contour-track-painter/blob/main/'
 ONLINE_GUIDES = ('architecture.md', 'development.md', 'engineering.md', 'status.md',
-                 'stage-performance/', 'surveyed-sand-study.md')
+                 'stage-performance/', 'surveyed-sand-study.md', 'welsh-forest.md')
 
 
 def write_guides(output):
@@ -194,7 +194,7 @@ def main():
         'For a real location, choose New Track > Import LiDAR. LiDAR supplies the terrain. '
         'Trace the road yourself or use a GPX file as an optional route guide. Shape the route, add scenery, '
         'save your draft and choose Build & Install. The creator workflow has been tested with desert and Greece-style '
-        'gravel. Pavement and forest workflows are still rough. See docs/getting-started.md for setup or '
+        'gravel. Choose Ecosystem for Welsh Forest or Desert Dunes. Pavement is experimental. See docs/getting-started.md for setup or '
         'docs/survey-review.md for the full import walkthrough.\n\n'
         'To update, save your draft, reopen Contour and click Update available next to the logo. '
         'For a manual update, extract the whole ZIP into a new folder and open Contour.exe with your existing workspace.\n\n'

@@ -86,6 +86,17 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             review.resume(self.info, self.folder)
 
+    def test_service_highlight(self):
+        from PIL import Image
+        frame = Image.new("RGB", (1600, 900), "black")
+        self.assertIsNone(review.service_selection(frame))
+        frame.paste("red", (815, 128, 1140, 162))
+        self.assertEqual(review.service_selection(frame), 2)
+        frame.paste("red", (100, 128, 430, 162))
+        self.assertIsNone(review.service_selection(frame))
+        frame.paste("black", (815, 128, 1140, 162))
+        self.assertEqual(review.service_selection(frame), 0)
+
     def test_mock_session(self):
         from PIL import Image
         mods = self.folder / "ue4ss" / "Mods"
@@ -119,6 +130,30 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(shown, [1, 2])
         self.assertEqual(len(list(self.folder.glob("*.jpg"))), 2)
         self.assertFalse((mods / "ContourStageInspection").exists())
+
+    def test_lighting_review_uses_a_longer_recording_and_stable_frames(self):
+        self.info["lighting"] = True
+        with self.assertRaises(ValueError):
+            review.config(dict(self.info, shots=self.info["shots"]*6), 1)
+        try:
+            from lupa.lua54 import LuaRuntime
+        except ImportError:
+            self.skipTest("Install lupa for the Lua 5.4 fixture")
+        (self.folder / "run.lua").write_text(review.config(self.info, 1), encoding="ascii")
+        path = self.folder / "main.lua"
+        path.write_bytes((review.HERE / "main.lua").read_bytes())
+        lua = LuaRuntime()
+        lua.execute((review.HERE / "fixture.lua").read_text(encoding="utf8"))
+        review.command(self.folder, 1)
+        lua.globals().dofile(path.as_posix())
+        run = lua.execute
+        run("online=false; uploads=false; step(0); step(52); assert(not started); duration=53; step(53)")
+        run("assert(started); step(55); step(56); step(57); step(60); assert(rate<1)")
+        run("loaded=true; step(61); step(64); assert(rate==1); loaded=false; step(64.1); assert(rate<1)")
+        run("loaded=true; step(65); step(68.5); assert(rate==1)")
+        self.assertNotIn("ready", (self.folder / "progress.txt").read_text())
+        run("step(68.7); assert(rate<1)")
+        self.assertEqual(review.wait_ready(self.folder, 1, 1), "present")
 
     def test_mock_replay(self):
         try:

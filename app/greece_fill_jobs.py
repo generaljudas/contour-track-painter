@@ -7,31 +7,33 @@ _lock = threading.Lock()
 _job = None
 
 
-def start(stage, revision, *, imperial=False, manual=()):
+def start(stage, revision, *, imperial=False, manual=(), forest=False):
     import numpy as np
     from imported_track import is_imported
     from project import track
 
     if not isinstance(stage, str) or not is_imported(stage):
-        raise ValueError('Greece Style Fill requires a full LiDAR track.')
+        raise ValueError('Autofill requires a full LiDAR track.')
     route = track(stage)
     if route.info.get('test_window'):
-        raise ValueError('Greece Style Fill requires a full LiDAR track.')
+        raise ValueError('Autofill requires a full LiDAR track.')
     if revision != route.revision:
         raise ValueError('REVISION_CONFLICT: reopen the track before generating foliage.')
 
     manual = np.asarray(manual, dtype=float)
     valid = manual.shape == (0,) or (manual.ndim == 2 and manual.shape[1] == 2 and np.isfinite(manual).all())
-    if type(imperial) is not bool or not valid:
+    if type(imperial) is not bool or type(forest) is not bool or not valid:
         raise ValueError('Expected an Imperial flag and finite hand-painted XY positions.')
+    if imperial and forest:
+        raise ValueError('Choose either Welsh Forest or Imperial dunes.')
     global _job
     with _lock:
         if _job and _job['status'] == 'running':
-            raise ValueError('Greece Style Fill is already running. Wait for it to finish.')
+            raise ValueError('Autofill is already running. Wait for it to finish.')
         job = dict(id=uuid.uuid4().hex, stage=stage, revision=revision, status='running',
-                   message='Preparing Greece Style Fill…', abandoned=False)
+                   message='Preparing Autofill…', abandoned=False)
         _job = job
-        worker = threading.Thread(target=_generate, args=(route, job, imperial, manual), daemon=True)
+        worker = threading.Thread(target=_generate, args=(route, job, imperial, manual, forest), daemon=True)
         try:
             worker.start()
         except RuntimeError:
@@ -44,7 +46,7 @@ class _Abandoned(Exception):
     pass
 
 
-def _generate(route, job, imperial, manual):
+def _generate(route, job, imperial, manual, forest):
     def progress(message):
         with _lock:
             if job['abandoned']:
@@ -52,10 +54,14 @@ def _generate(route, job, imperial, manual):
             job['message'] = message
 
     try:
-        from greece_soft_fill import generate
-        result = generate(route, progress=progress, imperial=imperial, manual=manual)
+        if forest:
+            from forest_fill import generate
+            result = generate(route, progress=progress, manual=manual)
+        else:
+            from greece_soft_fill import generate
+            result = generate(route, progress=progress, imperial=imperial, manual=manual)
         placements = result['placements']
-        update = dict(status='ready', message='Greece Style Fill is ready.', placements=placements,
+        update = dict(status='ready', message='Autofill is ready.', placements=placements,
                       total=len(placements), summary=result['stats'])
     except _Abandoned:
         update = None
@@ -71,7 +77,7 @@ def _generate(route, job, imperial, manual):
 
 def _find(identity):
     if _job is None or _job['id'] != identity or _job['abandoned']:
-        raise ValueError('This Greece Style Fill session has ended. Start it again.')
+        raise ValueError('This Autofill session has ended. Start it again.')
     return _job
 
 
@@ -88,7 +94,7 @@ def page(identity, offset):
     with _lock:
         job = _find(identity)
         if job['status'] != 'ready':
-            raise ValueError('Greece Style Fill is still preparing placements.')
+            raise ValueError('Autofill is still preparing placements.')
         total = job['total']
         if type(offset) is not int or not 0 <= offset <= total:
             raise ValueError('Invalid placement offset.')

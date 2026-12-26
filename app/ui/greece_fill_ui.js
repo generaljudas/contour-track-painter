@@ -2,13 +2,43 @@ const $=id=>document.getElementById(id);
 const isLegacyFill=id=>/^elatia-ground-\d+$|^refill-elatia-ground-\d+-\d+$/.test(id);
 export const isGreeceFill=id=>id.startsWith('greece-soft-fill-');
 
-export function applyGreeceFill(doc,placements){
- doc.added=doc.added.filter(placement=>!isGreeceFill(placement.id)).concat(placements);
+const generated=id=>isGreeceFill(id)||id.startsWith('welsh-forest-');
+export function setBackground(doc,preset){
+ const wasForest=doc.far_away?.preset==='forest_360';
+ if(preset==='forest_360' && doc.road_texture_width_m===5.5)doc.road_texture_width_m=1.2;
+ if(preset!=='forest_360' && wasForest && doc.road_texture_width_m===1.2)doc.road_texture_width_m=5.5;
+ doc.far_away=preset?{preset}:null;
+}
+
+// A fresh route already has a skyline. Check the painting as well, only
+// when beginning a build, never on each frame while editing a large fill.
+export function ecosystemWarning(doc){
+ const preset=doc.far_away?.preset;
+ const forest=doc.added.some(p=>p.id.startsWith('welsh-forest-'));
+ const dry=doc.added.some(p=>isGreeceFill(p.id)||isLegacyFill(p.id));
+ if(!forest&&!dry)return doc.added.length
+  ?'This draft uses manual scenery without a foliage fill.'
+  :'This road has no painted scenery. A background alone leaves the verges bare.';
+ if(!preset)return 'The foliage stops at the survey edge without a 360° background.';
+ if(forest&&dry||forest!==(preset==='forest_360'))return 'The foliage and background use different ecosystems.';
+ const other=preset==='imperial_360'?'s':'i';
+ if(dry&&doc.added.some(p=>p.id.startsWith('greece-soft-fill-v2-'+other+'-')))
+  return 'The plants still use the edge treatment for another desert background.';
+ return '';
+}
+
+const ecosystems={forest:'forest_360',desert:'elatia_360',imperial:'imperial_360'};
+
+export function applyGreeceFill(doc,placements,forest=false,preset=null){
+ if(preset&&doc.far_away?.preset!==preset)setBackground(doc,preset);
+ else if(forest)setBackground(doc,'forest_360');
+ else if(doc.far_away?.preset==='forest_360')setBackground(doc,'elatia_360');
+ doc.added=doc.added.filter(placement=>!generated(placement.id)).concat(placements);
 }
 
 export class GreeceFillUI {
- constructor({rpc,current,finishStroke,apply,note}){
-  Object.assign(this,{rpc,current,finishStroke,apply,note});
+ constructor({rpc,current,finishStroke,apply,note,onReady}){
+  Object.assign(this,{rpc,current,finishStroke,apply,note,onReady});
   this.dialog=$('greeceFillDialog');
   this.message=$('greeceFillProgress');
   this.cancelButton=$('cancelGreeceFill');
@@ -17,20 +47,57 @@ export class GreeceFillUI {
   $('greeceFill').onclick=()=>this.start();
   this.cancelButton.onclick=()=>this.cancel();
   this.dialog.addEventListener('cancel',event=>{event.preventDefault();this.cancel();});
+  this.chooser=$('ecosystemDialog');
+  $('ecosystem').onclick=()=>this.choose();
+  $('chooseForest').onclick=()=>this.start('forest');
+  $('chooseDesert').onclick=()=>this.start($('ecosystemImperial').checked?'imperial':'desert');
+  $('ecosystemManual').onclick=()=>{
+   const resume=this.resume;
+   this.chooser.close();
+   if(resume)resume();
+  };
+  this.chooser.addEventListener('close',()=>{this.resume=null;});
+ }
+ choose(warning='',resume=null){
+  const {doc,testWindow,loading}=this.current();
+  if(!doc?.stage.startsWith('lidar-')||testWindow||loading||this.job||this.chooser.open)return;
+  this.finishStroke();
+  this.resume=resume;
+  $('ecosystemWarning').textContent=warning;
+  $('ecosystemWarning').hidden=!warning;
+  $('ecosystemImperial').checked=doc.far_away?.preset==='imperial_360';
+  $('ecosystemManual').textContent=resume?'Build as is':'Keep editing manually';
+  this.chooser.showModal();
+ }
+ checkBuild(resume){
+  const {doc,testWindow,loading}=this.current();
+  if(!doc?.stage.startsWith('lidar-')||testWindow)return true;
+  if(loading||this.job)return false;
+  const warning=ecosystemWarning(doc);
+  if(!warning)return true;
+  this.choose(warning,resume);
+  return false;
  }
  render(){
   const {doc,loading,testWindow} = this.current();
+  if(doc && (this.openDocument!==doc||this.background!==doc.far_away?.preset)){
+   this.background=doc.far_away?.preset;
+   this.openDocument=doc;
+   this.fillType.value=doc.far_away?.preset==='forest_360'?'forest':'greece';
+  }
   const available=doc?.stage.startsWith('lidar-')&&!testWindow;
   $('greeceFillPanel').hidden=!available;
   const busy=!available||loading||!!this.job;
+  $('ecosystem').hidden=!available;
+  $('ecosystem').disabled=busy;
   this.fillType.disabled=busy;
-  $('greeceFill').disabled=busy||this.fillType.value!=='greece';
+  $('greeceFill').disabled=busy||!['greece','forest'].includes(this.fillType.value);
  }
  cancel(){
   if(this.job){
    this.job.cancelled=true;
    this.release(this.job);
-   this.note('Greece Style Fill cancelled.');
+   this.note('Autofill cancelled.');
   }
   this.dialog.close();
  }
@@ -40,31 +107,43 @@ export class GreeceFillUI {
    job.id=null;
   }
  }
- async start(){
+ async start(choice=null){
   const {loading,testWindow}=this.current();
-  if(this.job||loading||testWindow||this.fillType.value!=='greece')return;
+  if(this.job||loading||testWindow)return;
+  if(choice?!Object.hasOwn(ecosystems,choice):!['greece','forest'].includes(this.fillType.value))return;
+  const preset=choice?ecosystems[choice]:null;
+  const forest=preset?preset==='forest_360':this.fillType.value==='forest';
   this.finishStroke();
   const {doc,serial}=this.current();
   if(!doc?.stage.startsWith('lidar-'))return;
   if(doc.added.some(placement=>isLegacyFill(placement.id))){
-   this.note('This draft already contains the original Greece Soft Fill. Open a fresh track to generate a new fill.');
+   const message='This draft already contains the original Greece Soft Fill. Open a fresh track to generate a new fill.';
+   if(this.chooser.open){$('ecosystemWarning').textContent=message;$('ecosystemWarning').hidden=false;}
+   this.note(message);
    return;
   }
-  if(doc.added.some(placement=>isGreeceFill(placement.id))){
-   if(!confirm('Regenerate Greece Style Fill? This replaces its generated placements and keeps hand-painted scenery.'))return;
+  if(doc.added.some(placement=>generated(placement.id))){
+   if(!confirm('Replace the generated scenery? This keeps your hand-painted scenery.'))return;
   }else if(doc.added.length){
-   if(!confirm('Add Greece Style Fill alongside the existing painting? Some scenery may overlap.'))return;
+   if(!confirm('Add foliage alongside the existing painting? Some scenery may overlap.'))return;
   }
+  if(this.chooser.open)this.chooser.close();
   const job={id:null,cancelled:false};
+  let completed=false;
   this.job=job;
   this.render();
   this.message.textContent='Preparing the survey…';
   this.cancelButton.textContent='Cancel';
   this.dialog.showModal();
   try{
-   const manual=doc.added.filter(p=>!isGreeceFill(p.id)).map(p=>[p.x,p.y]);
+   if(preset==='imperial_360'){
+    this.message.textContent='Preparing Imperial dunes (390 MB on first use)…';
+    await this.rpc('far_away.prepare_imperial',{});
+    if(job.cancelled)return;
+   }
+   const manual=doc.added.filter(p=>!generated(p.id)).map(p=>[p.x,p.y]);
    let status=await this.rpc('greece_fill.start',{stage:doc.stage,revision:doc.revision,
-    imperial:doc.far_away?.preset==='imperial_360',manual});
+    forest,imperial:!forest&&(preset??doc.far_away?.preset)==='imperial_360',manual});
    job.id=status.id;
    while(status.status==='running'&&!job.cancelled){
     this.message.textContent=status.message||'Calculating the foliage layout…';
@@ -84,7 +163,7 @@ export class GreeceFillUI {
     if(job.cancelled)return;
     if(page.total!==status.total||!page.placements?.length)throw Error('The foliage layout is incomplete.');
     for(const placement of page.placements){
-     if(!isGreeceFill(placement.id))throw Error('The foliage layout has an invalid placement ID.');
+     if(!(forest?placement.id.startsWith('welsh-forest-'):isGreeceFill(placement.id)))throw Error('The foliage layout has an invalid placement ID.');
      placements.push(placement);
     }
     offset=page.next_offset;
@@ -93,7 +172,8 @@ export class GreeceFillUI {
    if(placements.length!==status.total)throw Error('The foliage layout is incomplete.');
    const current=this.current();
    if(current.doc!==doc||current.serial!==serial||current.loading)throw Error('The painting changed while the fill was running.');
-   this.apply(placements);
+   this.apply(placements,forest,preset);
+   completed=true;
    this.dialog.close();
    const skipped=status.summary?.rejected_cliff;
    const cliffs=skipped?` Skipped ${skipped.toLocaleString()} on steep ground.`:'';
@@ -102,7 +182,7 @@ export class GreeceFillUI {
    const review=flags.length?' Review '+flags.slice(0,3).map(w=>
     (w.from_m/1000).toFixed(2)+'–'+((w.from_m+300)/1000).toFixed(2)+' km '+(w.side>0?'right':'left')).join(', ')+
     (flags.length>3?' and '+(flags.length-3)+' more areas.':'.'):'';
-   this.note(`${placements.length.toLocaleString()} Greece foliage placements added.${cliffs}${fade}${review} Save to keep the fill, or use Undo.`);
+   this.note(`${placements.length.toLocaleString()} ${forest?'Welsh Forest':'Greece'} foliage placements added.${cliffs}${fade}${review} Save to keep the fill, or use Undo.`);
   }catch(error){
    if(!job.cancelled){this.message.textContent=error.message;this.cancelButton.textContent='Close';}
   }finally{
@@ -110,5 +190,6 @@ export class GreeceFillUI {
    this.job=null;
    this.render();
   }
+  if(completed&&preset)this.onReady();
  }
 }

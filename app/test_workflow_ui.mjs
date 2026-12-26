@@ -143,8 +143,16 @@ elements.get('saveAsDialog').close();
 ui.openSaveAs();elements.get('draftName').value='New painting';await ui.submitSaveAs();
 assert.equal(buildCount,1);assert.equal(createdCount,2);
 state={...state,revision:'unmatched'};ui.lastDraft=null;
-await ui.startBuild();elements.get('draftName').value='First built painting';await ui.submitSaveAs();
+let resume,checks=0;
+ui.beforeBuild=proceed=>{checks++;resume=proceed;return false;};
+await ui.startBuild();
+assert.equal(elements.get('saveAsDialog').open,false);
+assert.equal(buildCount,1);assert.equal(createdCount,2);
+await resume();
+assert.equal(elements.get('saveAsDialog').open,true);
+elements.get('draftName').value='First built painting';await ui.submitSaveAs();
 assert.equal(buildCount,2);assert.equal(createdCount,3);
+assert.equal(checks,1);ui.beforeBuild=null;
 
 // Duplicate content remains ambiguous without an explicitly remembered draft identity.
 stored.set('duplicate',{...ui.lastDraft,id:'duplicate',name:'Other name'});

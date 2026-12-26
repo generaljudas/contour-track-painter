@@ -323,6 +323,11 @@ def _has_continuous_dunes(audit):
     horizon = audit.get('horizon')
     if ground.get('style') != STYLE or not uses_dunes(horizon) or not ground.get('material'):
         return False
+    if horizon['preset'] == 'forest_360':
+        from gravel_surface import FOREST_PROFILE
+        return (horizon.get('material') == ground['material'] and horizon.get('forest_version') == 5
+                and (ground.get('surface_trial') or {}).get('profile') == FOREST_PROFILE
+                and horizon.get('open_survey_edges') == 0 and 'forest_instances' in horizon)
     if horizon['preset'] == IMPERIAL_PRESET:
         from imperial_dunes import SHA, SCALE
         from sand_transition import DETAIL_M
@@ -386,7 +391,8 @@ def build_edit_revision(prior, audit, prior_plan, current, directory, stem, chan
     prior_records = audit['records']
     new_records, outputs = encode_cells(scene['instances'], scene['assets'], route.fit, route,
                                          uses_dunes(current.get('far_away')), progress,
-                                         index_start=len(prior_records) + len(audit.get('course_cells', [])))
+                                         index_start=len(prior_records) + len(audit.get('course_cells', [])),
+                                         forest=(current.get('far_away') or {}).get('preset') == 'forest_360')
     suffix, shaders = _shader_maps(game(), SOURCE)
     main = 'acr/Content/Levels/'+route.level+'.umap'
     cell_root = main[:-5]+'/_Generated_/'
@@ -507,7 +513,8 @@ def select_parent(current, progress, *, preview=False):
     from scene import fingerprint
     from new_stage_cook import writers
     if not audit.get('experimental_notice'):
-        if (audit.get('writers') != writers()
+        forest = (current.get('far_away') or {}).get('preset') == 'forest_360'
+        if (audit.get('writers') != writers(forest=forest)
                 or audit.get('photo_sha256') != fingerprint(current.get('loading_photo'))):
             return None
         approach = (audit.get('native_world') or {}).get('start_approach') or {}
@@ -564,7 +571,8 @@ def select_parent(current, progress, *, preview=False):
         return None
     if changes and not audit.get('experimental_notice'):
         from camber_scenery import ground_cover
-        if any(ground_cover(p['asset']) for p in changes[1]):
+        forest = (current.get('far_away') or {}).get('preset') == 'forest_360'
+        if any(ground_cover(p['asset'], forest=forest) for p in changes[1]):
             # Final root contact requires the whole visible terrain, including the dune rim.
             return None
     if audit.get('course_markings') and previous['added'] != current['added']:

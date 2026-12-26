@@ -6,7 +6,7 @@
 
 Use the [download and source comparison](status.md) for version-specific instructions. This roadmap tracks work and evidence. A checked item records the milestone described on that line. Release, setup on an independent PC, recovery, driver acceptance and measured performance each require their own evidence.
 
-The editor supports three showcase choices, independent editable copies, a short practice area, Free Draw and [guided LiDAR import](survey-review.md). Desert and Greece-style gravel are the tested styles. Pavement and forest environments still need development and driving tests. A tester accepted Castle Creek, Arizona, in an earlier packaged preview. [Driving checklist](beta.md#driving-acceptance) · [Contribution workflow](../CONTRIBUTING.md)
+The editor supports three showcase choices, independent editable copies, a short practice area, Free Draw and [guided LiDAR import](survey-review.md). The [source preview](getting-started.md#choose-your-ecosystem) offers Welsh Forest and Desert Dunes for full routes. Contour still builds gravel on roads that are paved in real life. A tester accepted Castle Creek, Arizona, in an earlier packaged preview. [Driving checklist](beta.md#driving-acceptance) · [Contribution workflow](../CONTRIBUTING.md)
 
 ## Stage performance research
 
@@ -49,7 +49,7 @@ The [original ACR and Contour study](stage-performance/README.md) compares ten o
 
 ## Broader creation and community events
 
-Expand environment presets, supported assets and performance controls through measured tests. Develop dedicated road physics and appearance for pavement, and improve forest terrain, edge transitions and vegetation before offering those styles. The editor and [Quick Drive](https://github.com/generaljudas/acr-quick-drive) already exchange verified track registrations through versioned catalog and stage-management contracts.
+Expand environment presets, supported assets and performance controls through measured tests. Check the [Welsh Forest replay results](welsh-forest.md) against full drives, changing weather, low light, streaming and frame times on more roads. Pavement needs its own driving surface and appearance. The editor and [Quick Drive](https://github.com/generaljudas/acr-quick-drive) already exchange verified track registrations through versioned catalog and stage-management contracts.
 
 The supported driving workflow uses offline Free Practice. Multiplayer events, reproducible event manifests and result validation are later work. The [stage download page](https://generaljudas.github.io/contour-track-painter/) covers El Habal, Pánuco, Free Draw Hairpin Test and Kuri Bush. Use the [standalone installer guide](../driver/README.md) for earlier managed installations. Signing, independent PC testing, driving acceptance and the [remaining distribution questions](../driver/AUDIT.md) are open. [Playable-stage research](https://github.com/generaljudas/contour-track-painter/pull/11)
 

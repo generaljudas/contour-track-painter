@@ -11,8 +11,8 @@ export function replacementApproval(plan){
  return {replace_content:current};
 }
 export class WorkflowUI {
- constructor({rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement}){
-  Object.assign(this,{rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement,pollToken:0,draftListToken:0,deletedToken:0,job:null});
+ constructor({rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement,beforeBuild}){
+  Object.assign(this,{rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement,beforeBuild,pollToken:0,draftListToken:0,deletedToken:0,job:null});
   $('saveDraft').onclick=()=>this.saveCurrent().catch(e=>this.fail(e));
   $('saveAs').onclick=()=>this.openSaveAs();
   $('drafts').onclick=()=>this.openDrafts();
@@ -75,7 +75,7 @@ export class WorkflowUI {
   const build=this.buildAfterSave;
   await this.saveDraft($('draftName').value);
   this.buildAfterSave=false;$('saveAsDialog').close();
-  if(build)await this.startBuild();
+  if(build)await this.startBuild(null,true);
  }
  async saveCurrent(){
   if(this.saving)return;
@@ -266,10 +266,14 @@ export class WorkflowUI {
   return job?.status==='error'&&job.stage===doc?.stage&&job.revision===revision
    &&job.draft_id===this.editingDraft()?.id?job.placement_issue:null;
  }
- async startBuild(omitFrom=null){
+ async startBuild(omitFrom=null,reviewed=false){
   if(this.startingBuild||this.saving)return;
   const state=this.current(),saved=this.editingDraft();
   if(omitFrom&&(!saved||state.pending||!this.currentPlacementIssue()?.can_omit))return;
+  if(!omitFrom&&!reviewed&&this.beforeBuild){
+   const resume=()=>this.startBuild(null,true).catch(e=>this.fail(e));
+   if(!this.beforeBuild(resume))return;
+  }
   if(!saved){this.openSaveAs({build:true});return;}
   this.startingBuild=true;this.render();
   try{
@@ -365,6 +369,8 @@ export class WorkflowUI {
    +(omitted?'  ·  '+omitted.toLocaleString()+' skipped in this build':'')
    +(plan.loading_photo?.action==='set'?'  ·  Loading photo '+plan.loading_photo.name:'')
    +(plan.loading_photo?.action==='clear'?'  ·  Removes loading photo':'');
+  if(!showing&&job.status==='ready'&&job.stage?.startsWith('lidar-')&&job.painted===omitted)
+   $('buildSummary').textContent+=' · No painted scenery in this build. Choose Ecosystem and rebuild to fill the route.';
   const dressing=job.stage_dressing;
   if(job.incremental_edit){
    const edit=job.incremental_edit;
@@ -395,7 +401,8 @@ export class WorkflowUI {
   const v=plan.stage_version;
   if(plan.protected_parent)$('installPlan').textContent+=' Protected drive '+plan.title+' · Current '+plan.protected_parent.content.slice(0,12)+' · Replacement requires the current ID.';
   if(v)$('installPlan').textContent+=' '+v.route.stage+' · '+(v.route.reverse?'Reverse':'Forward')+' · Build '+v.content.slice(0,12)+' · '+(v.camber?v.edit_count+' camber edits · '+v.camber.slice(0,12):'No camber profile');
-  if(v?.inputs?.surface_trial==='gravel-study-12')$('installPlan').textContent+=' · Elatia Blend 1.0';
+  if(['hafren-gravel-v1','hafren-gravel-v2','hafren-gravel-v3'].includes(v?.inputs?.surface_profile))$('installPlan').textContent+=' · Welsh forest gravel';
+  else if(v?.inputs?.surface_trial==='gravel-study-12')$('installPlan').textContent+=' · Elatia Blend 1.0';
   if(previousGround){
    $('buildHeadline').textContent='Rebuild to update the ground';
    $('buildLog').textContent='Build the saved draft again to apply the new ground materials. Your scenery and road width stay the same.';

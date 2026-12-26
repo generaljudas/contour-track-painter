@@ -26,7 +26,7 @@ from scene import fingerprint
 WRITER_VERSION = 5
 
 
-def writers(*, driver_trial=False):
+def writers(*, driver_trial=False, forest=False):
     # Stored in the build and the pending job. Only the road writer
     # participates in the immutable ground key.
     from replay_cameras import VERSION as replay
@@ -35,9 +35,11 @@ def writers(*, driver_trial=False):
     versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4)
     if not driver_trial:
         from gravel_uv import VERSION
-        from gravel_surface import PROFILE_ID
+        from gravel_surface import PROFILE_ID, FOREST_PROFILE
         versions['gravel_uv'] = VERSION
-        versions['gravel_surface'] = PROFILE_ID
+        versions['gravel_surface'] = FOREST_PROFILE if forest else PROFILE_ID
+        if forest:
+            versions['forest'] = 9
     return versions
 
 
@@ -97,7 +99,7 @@ def _inputs(doc, track):
     if doc.get('removed') or getattr(track, 'instances', {}):
         raise ValueError('Imported LiDAR worlds must start without original scenery objects.')
     from far_away import validate_config
-    from horizon import PRESETS as SURROUNDS
+    from horizon import FOREST_PRESET, PRESETS as SURROUNDS
     validate_config(doc.get('far_away'))
     if doc.get('far_away') and doc['far_away']['preset'] not in SURROUNDS:
         raise ValueError('Far away scenery requires a 360° background preset for LiDAR worlds.')
@@ -105,7 +107,10 @@ def _inputs(doc, track):
     validate_width(doc.get('road_texture_width_m'))
     if doc.get('ground_style') not in (None, 'wales-fresh-exp1'):
         raise ValueError('Unknown experimental ground style.')
-    window = _window(doc, length, getattr(track, 'metadata', {}).get('test_window'))
+    saved_window = getattr(track, 'metadata', {}).get('test_window')
+    window = _window(doc, length, saved_window)
+    if (window or saved_window) and (doc.get('far_away') or {}).get('preset') == FOREST_PRESET:
+        raise ValueError('Welsh Forest requires a full route. Choose another background for a short painting test.')
     if 'pace_note_edits' in doc:
         from pace_note_edits import for_project
         for_project(doc, track)
@@ -246,12 +251,15 @@ def _appearance(raw, track, width):
     return changed, [check]
 
 
-def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0):
+def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, forest=False, exterior=False):
     from native_cook import compact_batches
     from native_foliage import encode, encode_structure, uses_static_mesh
     origin = np.asarray(fit['origin_ue_m'])
     main_path = 'acr/Content/Levels/'+track.level+'.umap'
     tiles = defaultdict(list)
+    # The outer pass contains only non-interactive vegetation. Keep
+    # foreground batching tight for the verge and high-frequency detail.
+    span = 100 if exterior else 50
     structures = []
     for plant in plants:
         mesh = assets[plant['mesh']]['path']
@@ -259,11 +267,11 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0)
             structures.append((mesh, [plant]))
             continue
         world = np.asarray(plant['position']) + origin
-        tiles[(mesh, *(math.floor(v/50) for v in world[:2]))].append(plant)
+        tiles[(mesh, *(math.floor(v/span) for v in world[:2]))].append(plant)
     from showcases import identify
     row = identify(track)
-    dense = bool(row and 'hillside' in row)
-    batches = list(compact_batches(tiles, fit, capacity=224 if dense else 56)) + structures
+    dense = forest or bool(row and 'hillside' in row)
+    batches = list(compact_batches(tiles, fit, max_span=span, capacity=224 if dense else 56)) + structures
     records, outputs = [], []
     for i, (mesh, batch) in enumerate(batches):
         if i % 25 == 0:
@@ -272,7 +280,7 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0)
             if uses_static_mesh(mesh):
                 raw, record = encode_structure(batch[0], fit, track.level, index_start+i, mesh)
             else:
-                raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece, dense=dense)
+                raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece, dense=dense, forest=forest)
         except (ValueError, KeyError, NotImplementedError) as exc:
             raise ValueError('Cannot build this asset: '+mesh+'. Your saved draft is safe. '+str(exc)) from exc
         record['mesh'] = mesh
@@ -375,9 +383,11 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     from host import FORWARD
     from native_foliage import SOURCE
     from showcases import identify
+    from horizon import FOREST_PRESET
+    forest = (doc.get('far_away') or {}).get('preset') == FOREST_PRESET
     greece = uses_dunes(doc.get('far_away'))
     showcase = identify(track)
-    original_test = greece and not imperial and showcase and showcase.get('practice') and track.key == showcase['key']
+    original_test = greece and not imperial and not forest and showcase and showcase.get('practice') and track.key == showcase['key']
     base = Container(str(cache/(saved['stem']+'.utoc')))
     base_header = headers.parse(base.read_entry(base.chunk_index[container_header_chunk_id(base.container_id)]))
     main_path = 'acr/Content/Levels/'+track.level+'.umap'
@@ -396,7 +406,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     if not (legacy or window or original_test):
         import course_markings
         course = course_markings.plan(track, saved['native_world']['sector_stations_m'], placed)
-    records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress)
+    records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress, forest=forest)
     # Generated fixtures have their own inventory. Painted IDs still cover
     # exactly the saved draft and incremental edits can retain these cells.
     course_records = []
@@ -456,7 +466,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from continuous_ground import apply as apply_continuous, BAND_M
         forward, ground_art, ground_report = apply_continuous(
             base.read(forward_path), fs, track, progress, doc.get('road_texture_width_m'),
-            band_m=6. if imperial else BAND_M)
+            band_m=6. if imperial else (1.8 if forest else BAND_M), forest=forest)
         width_checks.append(ground_report['transition'])
     else:
         from wales_ground import apply as apply_ground
@@ -471,8 +481,13 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         forward = local_gravel(forward, ground_report)
         if fresh:
             from gravel_surface import generate
-            progress('Laying Elatia Blend 1.0 gravel and blending the shoulders.')
-            forward = generate(forward, ground_report)
+            if forest:
+                from ground_masks import FOREST_ROAD, FOREST_TRIM, FOREST_SOIL
+                ground_report.update(forest_sources=[FOREST_ROAD, FOREST_TRIM, FOREST_SOIL])
+                progress('Laying Hafren gravel and blending forest shoulders.')
+            else:
+                progress('Laying Elatia Blend 1.0 gravel and blending the shoulders.')
+            forward = generate(forward, ground_report, forest=forest)
         if fresh or 'gravel_uv' in ground_report:
             for check in width_checks:
                 check.update(driving_section_unchanged=False, driving_geometry_unchanged=True)
@@ -495,10 +510,22 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     else:
         forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress,
                                                  ground_material=ground_report['material'], ground_art=ground_art,
-                                                 on_sand=sand.append if fade else None)
+                                                 on_sand=sand.append if fade or forest else None)
         from replay_native import apply as apply_replay
         forward, replay = apply_replay(forward, track, placed,
                                        fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
+    if forest:
+        from forest_grass import materials as grass_materials
+        from forest_canopy import materials as canopy_materials
+        ground_art.update(grass_materials(fs, track.level))
+        ground_art.update(canopy_materials(fs, track.level))
+        edge, extra, cliffs = dune_fade.encode(
+            track, sand.pop(), placed, fit, len(records)+len(course_records), progress, forest=True)
+        streams.extend(edge)
+        course_records.extend(edge)
+        outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
+        horizon_report.update(forest_cells=len(edge), forest_cliff_exclusions=cliffs,
+                              forest_instances=sum(len(r['placement_ids']) for r in edge))
     if fade:
         mesh, = sand
         if not driver_trial and dune_band is None:
@@ -516,12 +543,15 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     if not driver_trial and installed_base is None:
         # A banked refresh performs the same check once its final surface exists.
         from camber_scenery import seat_cells
-        contact['final'] = seat_cells(forward, records + course_records, outputs, progress)
+        contact['final'] = seat_cells(forward, records + course_records, outputs, progress, forest=forest)
     main = stream_cells(prior, records + streams, track)
     lighting = None
     if imperial or not driver_trial:
         from sand_transition import isolate_sky, sunlight, _sun
         main = isolate_sky(sunlight(main, fs.build, False), fs.build)
+        if forest:
+            from forest_light import apply as balance_forest
+            main = balance_forest(main, fs.build)
         if _sun(Package(main))[-1] or isolate_sky(main, fs.build) != main:
             raise ValueError('Could not isolate the sun and sky settings.')
         lighting = dict(precomputed_sun=False, sky_isolated=True)
@@ -610,7 +640,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     surface = ground_report.get('surface_trial')
     recipe = dict(build_inputs=dict(surface_trial=surface['version'], surface_profile=surface['profile'])) if surface else {}
     return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision, **recipe,
-                project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(driver_trial=driver_trial),
+                project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(driver_trial=driver_trial, forest=forest),
                 photo_sha256=fingerprint(doc.get("loading_photo")), lighting=lighting,
                 representation='lidar-world-native-hism', changes=len(doc.get('added', [])),
                 terrain_faces=terrain_faces, painted_instances=len(plants), saved_painted_instances=len(all_ids) + len(omitted),

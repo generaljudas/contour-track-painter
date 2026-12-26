@@ -100,7 +100,7 @@ def candidates(rows, rim, edges):
                  x=float(points[i, 0]), y=float(points[i, 1])) for i in np.flatnonzero(keep)]
 
 
-def fit_band(track, vertices, faces, rim, edges, rows):
+def fit_band(track, vertices, faces, rim, edges, rows, *, width=WIDTH):
     """Test actual faces, never the deliberately softened lighting normals."""
     from project import Ground
     from imperial_dunes import subdivide
@@ -108,7 +108,7 @@ def fit_band(track, vertices, faces, rim, edges, rows):
         return track, [], 0
     data, _ = subdivide(rim, np.zeros_like(rim), edges)
     # Include the apron and a margin for root and alignment samples.
-    near = cKDTree(data[:, :2]).query(vertices[:, :2], distance_upper_bound=WIDTH+12.)[0] < np.inf
+    near = cKDTree(data[:, :2]).query(vertices[:, :2], distance_upper_bound=width+12.)[0] < np.inf
     apron = dict(vertices=vertices, triangles=faces[near[faces].any(axis=1)])
     sand = Ground(dict(track.road, terrain={'dune_fade': apron}))
     xy = np.asarray([(p['x'], p['y']) for p in rows])
@@ -127,12 +127,12 @@ def fit_band(track, vertices, faces, rim, edges, rows):
     return extended, [rows[i] for i in np.flatnonzero(keep)], int(np.sum(outside & (grades >= CLIFF_GRADE)))
 
 
-def fit_scene(track, mesh, rows, progress):
+def fit_scene(track, mesh, rows, progress, *, width=WIDTH):
     import project
     from assets import mesh as asset_mesh
     from ground_contact import apply_ground_contact
     vertices, faces, rim, edges = mesh
-    extended, rows, cliffs = fit_band(track, vertices, faces, rim, edges, rows)
+    extended, rows, cliffs = fit_band(track, vertices, faces, rim, edges, rows, width=width)
     radii = {}
     accepted, locations = [], []
     for row, location in zip(rows, project._locate_placements(extended, rows), strict=True):
@@ -158,20 +158,27 @@ def habitat_rows(track, progress):
     return generate(track, progress, imperial=True, exterior=True)['placements']
 
 
-def encode(track, mesh, placed, fit, start, progress, *, band=None):
+def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False):
     from new_stage_cook import encode_cells
-    progress('Fading Greece Style Fill into the first 54 m of surveyed dunes.')
+    width = WIDTH
+    if forest:
+        from forest_fill import outer_rows, REACH
+        progress('Extending spruce stands onto the surrounding ridges.')
+        width = REACH
+        band = outer_rows(track)
+    else:
+        progress('Fading Greece Style Fill into the first 54 m of surveyed dunes.')
     if band is None:
         from habitat import MARK
         if any(p['id'].startswith(MARK+'i-') for p in placed):
             band = habitat_rows(track, progress)
         else:
             band = candidates(placed, mesh[2], mesh[3])
-    accepted, scene, cliffs = fit_scene(track, mesh, band, progress)
+    accepted, scene, cliffs = fit_scene(track, mesh, band, progress, width=width)
     if not accepted:
         return [], [], cliffs
     records, cells = encode_cells(scene['instances'], scene['assets'], fit, track, True,
-                                  progress, index_start=start)
+                                  progress, index_start=start, forest=forest, exterior=forest)
     if sorted(p['id'] for p in accepted) != sorted(i for rec in records for i in rec['placement_ids']):
         raise ValueError('The Imperial foliage fade changed during native encoding.')
     return records, cells, cliffs
