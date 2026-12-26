@@ -80,6 +80,8 @@ METHODS={
  "workflow.list":"List recent draft build/install jobs. Optional stage, limit.",
  "workflow.active":"Check whether a build or installation is running in this workspace.",
  "workflow.reveal":"Open built files in File Explorer. Required id.",
+ "releases.open":"Open the public Contour GitHub Releases page in the browser.",
+ "releases.download":"Get a verified public stage ZIP in Downloads. Required key. No installation.",
  "workflow.install":"Install a ready build after explicit review of its exact plan. Required id, approval (displayed plan_id). Requires ACR closed. Does not change current painting.",
  "build.start":"Start a durable build from saved painting. Required stage. Optional expected_revision, representation (auto default, baked, native-hism-experimental, native-green-experimental). Green experiment is offline-only until separately verified in game.",
  "build.list":"List completed builds and their output folders. Optional stage and limit.",
@@ -87,7 +89,7 @@ METHODS={
  "build.wait":"Wait for a build. Required id. Optional timeout_seconds (default 60).",
  "install.plan":"Verify a completed build and return its exact game installation plan. Required folder.",
  "install.apply":"Apply an explicitly approved plan with ACR closed. Required file and approval.",
- "install.restore":"Restore the underlying stage using the same approved plan. Required file and approval."
+ "install.restore":"Restore a plan with intact local recovery files. For retired builds use GitHub Releases or a saved draft."
 }
 
 def emit_job(id_,record):
@@ -343,6 +345,13 @@ def dispatch(method,p=None):
         if method=='draft.untrash':return drafts.untrash(p['stage'],p['id'])
         if method=='draft.delete_trashed':return drafts.delete_trashed(p['stage'],p['id'])
         if method=='draft.restore':return drafts.restore(p['stage'],p['id'],p['expected_revision'])
+    if method=='releases.open':
+        from stage_releases import RELEASES
+        os.startfile(RELEASES)
+        return {'opened':True}
+    if method=='releases.download':
+        from stage_releases import download
+        return download(p['key'])
     if method=='stage.version':
         from stage_version import verify_active
         return verify_active(p['stage'])

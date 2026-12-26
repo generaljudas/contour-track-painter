@@ -8,6 +8,14 @@
 .far-panel{padding:15px 16px;border-bottom:1px solid var(--line)}.far-panel h4 span{font:9px var(--mono);color:#8c5d2d}.far-panel p{font-size:11px;line-height:1.35;color:#68746b}.far-panel label{display:block;font-size:11px;margin:10px 0}.far-panel select{display:block;width:100%;margin-top:4px}.far-panel input{display:block;width:100%;margin-top:3px}.far-panel output{float:right;font:10px var(--mono)}#farPreview{width:100%;height:100px;object-fit:contain;background:#e6e8de}
 
 /* Build flow: the decision first, the exact file plan on demand. */
+#releaseDialog{width:510px;max-width:94vw;max-height:88vh;overflow:auto;padding:30px}
+#releaseDialog h2{margin:6px 0 14px}
+#releaseDialog p{color:#536358;font-size:14px;line-height:1.5}
+#releaseDialog label{display:block;font-weight:600;font-size:13px;margin:18px 0 6px}
+#releaseStage{width:100%;padding:10px;font:inherit;color:var(--ink);background:white;border:1px solid var(--line);border-radius:6px}
+.release-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+#releaseDialog #releaseNotice:not(:empty){padding:12px;border-radius:6px;background:#e6eee3;color:var(--ink);overflow-wrap:anywhere}
+#releaseDialog #releaseNotice[data-error=true]{background:#f8e8dd;color:#853618}
 #buildDialog{width:560px;padding:30px 32px;max-height:88vh;overflow:auto}
 #buildDialog h2{font-size:25px;margin:5px 0 0}
 #buildDialog .build-subtitle{margin:4px 0 22px;font-size:14px}

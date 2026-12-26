@@ -1,4 +1,4 @@
-"""Retire only proven ancestors of a successfully registered editor build."""
+"""Keep the active editor build and the plans needed for protected lineage."""
 from pathlib import Path
 import re
 import stat
@@ -66,6 +66,25 @@ def _installed(folder, plan):
         raise ValueError('The earlier build has changed.')
 
 
+def _backups(folder, plan):
+    """Only the checked outgoing packages are disposable after commit."""
+    backup = folder/'backup'
+    if not backup.exists() and not backup.is_symlink():
+        return {}  # Already retired on a previous successful update.
+    _plain(backup, directory=True)
+    expected = plan['actions']['remove']
+    files = {p:_plain(p) for p in backup.iterdir()}
+    if not expected or {p.name for p in files} != set(expected):
+        raise ValueError('The rollback folder changed.')
+    for path, info in files.items():
+        record = expected[path.name]
+        if (not (management.private_file(plan['stage'], path.name)
+                 or management.MENU_FILE.fullmatch(path.name))
+                or info.st_size != record['bytes'] or management.digest(path) != record['sha256']):
+            raise ValueError('The rollback package changed.')
+    return files
+
+
 def _inventory(folder, plan):
     """No recursive removal. Require an exact set of unmodified generated files."""
     from new_stage_install import _descriptor
@@ -88,28 +107,38 @@ def _inventory(folder, plan):
         if bank.get('scenery'):
             expected.add('original-scenery.zip')
     hashes = audit['file_hashes']
-    backups = plan['actions']['remove']
+    backups = _backups(folder, plan)
     if backups:
         expected.add('backup')
     if (audit['stage'] != stage or set(entries) != expected | set(hashes) or set(audit['files']) != set(hashes)
             or any(Path(n).name != n or not (management.private_file(stage, n)
-                   or management.MENU_FILE.fullmatch(n)) for n in set(hashes) | set(backups))):
+                   or management.MENU_FILE.fullmatch(n)) for n in hashes)):
         raise ValueError('Unrecognized build contents.')
     files = [p for name,p in entries.items() if name != 'backup']
-    if backups:
-        copies = list((folder/'backup').iterdir())
-        if {p.name for p in copies} != set(backups):
-            raise ValueError('The rollback folder changed.')
-        files.extend(copies)
-    stamps = {p:_plain(p) for p in files}
+    stamps = {p:_plain(p) for p in files} | backups
     verify_recovery(folder, audit)
     for name, value in hashes.items():
         if management.digest(folder/name) != value:
             raise ValueError('The earlier package changed.')
-    for name, record in backups.items():
-        if management.digest(folder/'backup'/name) != record['sha256']:
-            raise ValueError('The earlier rollback package changed.')
     return stamps
+
+
+def _clear(folder, files):
+    _plain(folder, directory=True)
+    backup = folder/'backup'
+    has_backup = any(f.parent == backup for f in files)
+    if has_backup:
+        _plain(backup, directory=True)
+    for file, before in files.items():
+        now = _plain(file)
+        if (now.st_ino != before.st_ino or now.st_size != before.st_size
+                or now.st_mtime_ns != before.st_mtime_ns):
+            raise ValueError('A build changed during cleanup.')
+    for file in files:
+        file.unlink()
+    if has_backup:
+        backup.rmdir()
+    return sum(info.st_size for info in files.values())
 
 
 def retire(plan, source):
@@ -124,12 +153,11 @@ def retire(plan, source):
     rows = management.registry()['stages']
     current = rows[stage]
     if (current['state'] != 'installed' or current['source'] != str(source)
+            or management.installation_record(plan, source, current['updated_at']) != current
             or _plan(source, stage) != plan):
         raise ValueError('The active installation changed.')
+    _installed(source, plan)
     history = list(_ancestors(plan, source))
-    if len(history) < 2:
-        return result
-    _installed(*history[0])
     keep = {Path(row['source']).resolve() for row in rows.values()}
     for directory in management.operation_directories():
         if (directory/'journal.json').exists() and management.read(directory/'journal.json')['state'] == 'applying':
@@ -139,7 +167,13 @@ def retire(plan, source):
     pin = policies().get(stage)
     if pin and pin['plan_id'] not in {p['plan_id'] for _,p in history}:
         raise ValueError('Incomplete protected history.')
-    for folder, prior in reversed(history[1:]):
+    # Keep the rollback set until the swap, receipt, catalog and registration
+    # have all succeeded. Never touch the active project's camber originals.
+    if (source.parent.parent/'engine-state'/'menu-swap-pending.json').exists():
+        raise ValueError('An installation is still in progress.')
+    backups = _backups(source, plan)
+    result['bytes'] += _clear(source, backups)
+    for folder, prior in reversed(history):
         if folder in keep or 'snapshot_sha256' not in prior:
             continue
         if pin and {p.name for p in folder.iterdir()} == {'install-plan.json'}:
@@ -152,19 +186,7 @@ def retire(plan, source):
             continue
         if pin:
             files.pop(folder/'install-plan.json')
-        _plain(folder, directory=True)
-        if prior['actions']['remove']:
-            _plain(folder/'backup', directory=True)
-        for file, before in files.items():
-            now = _plain(file)
-            if (now.st_ino != before.st_ino or now.st_size != before.st_size
-                    or now.st_mtime_ns != before.st_mtime_ns):
-                raise ValueError('An earlier build changed during cleanup.')
-        for file, info in files.items():
-            file.unlink()
-            result['bytes'] += info.st_size
-        if prior['actions']['remove']:
-            (folder/'backup').rmdir()
+        result['bytes'] += _clear(folder, files)
         if not pin:
             folder.rmdir()
         result['builds'] += 1

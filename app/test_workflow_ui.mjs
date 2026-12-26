@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const ids=['saveDraft','saveAs','saveAsDraft','drafts','saveNamedDraft','draftName','build','keepPainting','workflowStatus','runBuild',
+const ids=['releaseStage','releaseNotice','releaseDialog','recoverPublished','getRelease','browseReleases',
+ 'saveDraft','saveAs','saveAsDraft','drafts','saveNamedDraft','draftName','build','keepPainting','workflowStatus','runBuild',
  'installBuild','findBuildIssue','buildWithoutIssues','buildAlternativeNote','reveal','draftNotice','saveAsNotice','buildLog','draftDialog','saveAsDialog','buildDialog','draftList','updateDraft',
  'buildInfo','buildHeadline','installReview','currentDraftName','currentDraftState','draftDialogCurrent','deletedDrafts','deletedDraftList'];
 const elements=new Map(ids.map(id=>[id,{value:'',open:false,disabled:false,textContent:'',hidden:false,dataset:{},
@@ -376,7 +377,8 @@ assert.equal(elements.get('installBuild').textContent,'Update installed stage');
 const review=ui.job;
 ui.job={...review,plan:{...review.plan,previous_metadata:{registration:{state:'installed'}}}};
 ui.render();
-assert.match(elements.get('installConsent').textContent,/previous build for recovery/);
+assert.match(elements.get('installConsent').textContent,/Only the active build.*GitHub Releases/);
+assert.doesNotMatch(elements.get('installConsent').textContent,/rolled back|kept for rollback/);
 ui.job={...review,status:'installed',receipt:{cleanup:{builds:1,bytes:3200000000,skipped:1}}};
 ui.render();
 assert.match(elements.get('installConsent').textContent,/Cleared 3.20 GB.*kept older builds/);
@@ -448,3 +450,18 @@ await ui.buildShowcase(showcase);
 assert.equal(elements.get('runBuild').hidden,true);
 assert.equal(elements.get('buildHeadline').textContent,'Getting ready');
 console.log('Showcase review, pending edits, reverse label and first run passed.');
+elements.get('recoverPublished').onclick();
+assert.equal(elements.get('releaseDialog').open,true);
+elements.get('releaseStage').value='kuri';
+ui.rpc=async(method,params)=>{
+ assert.equal(method,'releases.download');
+ assert.deepEqual(params,{key:'kuri'});
+ assert.equal(elements.get('getRelease').disabled,true);
+ return {path:'Kuri-Bush-R2.zip'};
+};
+await elements.get('getRelease').onclick();
+assert.match(elements.get('releaseNotice').textContent,/Verified ZIP ready.*Kuri/);
+ui.rpc=async()=>{throw Error('Offline');};
+await elements.get('getRelease').onclick();
+assert.equal(elements.get('releaseNotice').textContent,'Offline');
+assert.equal(elements.get('getRelease').disabled,false);

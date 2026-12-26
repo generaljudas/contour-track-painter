@@ -40,6 +40,21 @@ export class WorkflowUI {
   $('buildWithoutIssues').onclick=()=>this.startBuild(this.job.id).catch(e=>this.fail(e));
   $('installBuild').onclick=()=>this.install().catch(e=>this.fail(e));
   $('reveal').onclick=()=>this.rpc('workflow.reveal',{id:this.job.id}).catch(e=>this.fail(e));
+  $('recoverPublished').onclick=()=>$('releaseDialog').showModal();
+  const notice=$('releaseNotice'),stage=$('releaseStage'),download=$('getRelease');
+  const report=(text,error=false)=>{notice.textContent=text;notice.dataset.error=String(error);};
+  stage.onchange=()=>report('');
+  $('browseReleases').onclick=()=>this.rpc('releases.open',{}).catch(e=>report(e.message,true));
+  download.onclick=async()=>{
+   if(download.disabled)return;
+   download.disabled=stage.disabled=true;
+   report('Downloading and verifying the ZIP. Keep Contour open until it finishes.');
+   try{
+    const result=await this.rpc('releases.download',{key:stage.value});
+    report('Verified ZIP ready at '+result.path);
+   }catch(e){report(e.message,true);}
+   finally{download.disabled=stage.disabled=false;}
+  };
  }
  fail(e){this.note(e.message);$('draftNotice').textContent=e.message;$('saveAsNotice').textContent=e.message;$('buildLog').textContent=e.message;}
  editingDraft(){
@@ -372,7 +387,8 @@ export class WorkflowUI {
   }
   $('installFiles').replaceChildren(frag);
   $('installConsent').textContent=job.status==='installed'?(matches?'This installed build matches your current saved painting.':'This is an earlier installed build. Your current painting is unchanged.'):'Close ACR first. Installing applies the built draft shown above; the previous build is kept for rollback.';
-  if(doc?.stage.startsWith('lidar-')&&job.status!=='installed')$('installConsent').textContent='Close ACR first. This applies the stage and menu changes in this build. The install can be rolled back.';
+  if((plan.kind==='contour-lidar-stage/1'||doc?.stage.startsWith('lidar-'))&&job.status!=='installed')
+   $('installConsent').textContent='Close ACR first. This applies the stage and menu changes in this build.';
   if(showing&&job.status==='installed')$('installConsent').textContent='Your editor draft is unchanged.';
   if(omitted)$('installConsent').textContent+=' Skipped items are still in your saved draft.';
   $('installPlan').textContent='Plan '+plan.plan_id+' · '+(plan.menu_tables_changed?plan.menu_tables_changed+' menu tables update.':'No menu tables change.')+' Clicking Install approves the file changes listed above.';
@@ -397,10 +413,10 @@ export class WorkflowUI {
    }else $('installConsent').textContent='Close ACR. Review the replacement and type the current build ID to install.';
   }
   if(job.status==='ready'&&plan.previous_metadata?.registration?.state==='installed'&&!$('installBuild').disabled)
-   $('installConsent').textContent+=' Contour keeps the previous build for recovery and clears older builds of this stage. Saved drafts stay intact.';
+   $('installConsent').textContent+=' Only the active build is kept. Recover published versions from GitHub Releases under Project, or rebuild a saved draft.';
   if(job.status==='installed'){
    const cleanup=job.receipt?.cleanup;
-   if(cleanup?.builds)$('installConsent').textContent+=' Cleared '+sizes(cleanup.bytes)+' from older builds.';
+   if(cleanup?.bytes)$('installConsent').textContent+=' Cleared '+sizes(cleanup.bytes)+' from older builds and temporary backups.';
    if(cleanup?.skipped)$('installConsent').textContent+=' Contour kept older builds it could not verify.';
    if(job.receipt?.cleanup_error)$('installConsent').textContent+=' Cleanup was incomplete. '+job.receipt.cleanup_error;
   }

@@ -700,10 +700,12 @@ def restore(file, approval):
         current = _metadata(plan)
         row = current['registration']
         prior_row = before['registration']
+        if plan['actions']['remove'] and not (source/'backup').is_dir():
+            raise ValueError('No local rollback package. Use Project > Recover published stage for GitHub Releases or rebuild a saved draft.')
         if prior_row and prior_row.get('state') == 'installed':
             prior = Path(prior_row['source'])
             if not (prior/'installation.json').is_file() or not (prior/'audit.json').is_file():
-                raise ValueError('The previous build is no longer available. Rebuild its saved draft.')
+                raise ValueError('The previous build is no longer available. Recover a published stage from GitHub Releases or rebuild its saved draft.')
         if (row and not _same_registration(row, prior_row)
                 and (row.get('source') != str(source) or row.get('state') != 'installed')):
             raise ValueError('Another installation owns the stage listing. Review the current build.')
