@@ -22,6 +22,10 @@ export class GreeceFillUI {
  }
  render(){
   const {doc,loading,testWindow} = this.current();
+  if(doc && this.openDocument!==doc){
+   this.openDocument=doc;
+   this.fillType.value=doc.far_away?.preset==='forest_360'?'forest':'greece';
+  }
   const available=doc?.stage.startsWith('lidar-')&&!testWindow;
   $('greeceFillPanel').hidden=!available;
   const busy=!available||loading||!!this.job;
