@@ -33,6 +33,38 @@ def tree(source, target):
     shutil.copytree(source, target, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', 'tests', 'test', '.git', '.local'))
 
 
+GUIDES = (
+    'getting-started.md', 'beta.md', 'integration.md', 'driver-view.md',
+    'loading-screens.md', 'collaboration.md', 'preview-0.2.md', 'research-greece-fill.md',
+    'licensing.md', 'survey-review.md', 'starter-road-workflow.md', 'forest-autofill-drive-review.md',
+    'continuous-ground.md', 'roadmap.md', 'wizard-roadmap.md',
+)
+REPO = 'https://github.com/generaljudas/contour-track-painter/blob/main/'
+ONLINE_GUIDES = ('architecture.md', 'development.md', 'engineering.md', 'status.md',
+                 'stage-performance/', 'surveyed-sand-study.md')
+
+
+def write_guides(output):
+    """Use local links for shipped guides and GitHub for source-only references."""
+    guides = output/'docs'
+    guides.mkdir()
+    for name in GUIDES:
+        text = (ROOT/'docs'/name).read_text(encoding='utf-8')
+        text = text.replace('(../app/', '(../')
+        for prefix in ('../CONTRIBUTING.md', '../driver/', '../build/'):
+            text = text.replace('('+prefix, '('+REPO+prefix[3:])
+        for prefix in ONLINE_GUIDES:
+            text = text.replace('('+prefix, '('+REPO+'docs/'+prefix)
+        (guides/name).write_text(text, encoding='utf-8')
+    for name in ('README.md', 'AUTOMATION.md', 'LIDAR-ALPHA.md'):
+        path = output/name
+        text = path.read_text(encoding='utf-8')
+        for guide in ONLINE_GUIDES:
+            text = text.replace('(../docs/'+guide, '('+REPO+'docs/'+guide)
+        text = text.replace('(../AGENTS.md', '('+REPO+'AGENTS.md')
+        path.write_text(text.replace('../docs/', 'docs/'), encoding='utf-8')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('python-base', 'site-packages', 'node', 'webview-sdk', 'upstream', 'decoder-archive'):
@@ -61,7 +93,6 @@ def main():
         if digest(output/'ui/feature_engine.js') != digest(ROOT/'.local/feature_engine.js'):
             raise ValueError('Wizard runtime copy failed.')
     copy(ROOT/'LICENSE', output/'LICENSE')
-    guides = output/'docs'
     tree(ROOT/'app/sample-data', output/'sample-data')
     for row in json.loads((output/'sample-data/showcases/catalog.json').read_bytes()):
         base = output/'sample-data/showcases'
@@ -78,23 +109,7 @@ def main():
                 check.update((base/name).read_bytes())
             if check.hexdigest() != spec['sha256']:
                 raise ValueError('Damaged showcase input: '+spec['file'])
-    guides.mkdir()
-    repo_docs = 'https://github.com/generaljudas/contour-track-painter/blob/main/docs/'
-    for name in ('getting-started.md', 'beta.md', 'integration.md', 'driver-view.md', 'loading-screens.md', 'collaboration.md', 'preview-0.2.md', 'research-greece-fill.md',
-                 'licensing.md', 'survey-review.md', 'starter-road-workflow.md', 'forest-autofill-drive-review.md', 'continuous-ground.md', 'roadmap.md', 'wizard-roadmap.md'):
-        guide = (ROOT/'docs'/name).read_text(encoding='utf-8')
-        guide = guide.replace('../app/', '../')
-        guide = guide.replace('(architecture.md', '('+repo_docs+'architecture.md')
-        guide = guide.replace('(../CONTRIBUTING.md', '(https://github.com/generaljudas/contour-track-painter/blob/main/CONTRIBUTING.md')
-        guide = guide.replace('(development.md', '('+repo_docs+'development.md')
-        (guides/name).write_text(guide, encoding='utf-8')
-    for name in ('README.md', 'AUTOMATION.md', 'LIDAR-ALPHA.md'):
-        path = output/name
-        guide = path.read_text(encoding='utf-8')
-        for source_only in ('architecture.md', 'development.md'):
-            guide = guide.replace('(../docs/'+source_only, '('+repo_docs+source_only)
-        guide = guide.replace('(../AGENTS.md', '(https://github.com/generaljudas/contour-track-painter/blob/main/AGENTS.md')
-        path.write_text(guide.replace('../docs/', 'docs/'), encoding='utf-8')
+    write_guides(output)
     engine = output/'engine'
     tree(ROOT/'app/engine', engine)
     copy(args.upstream/'stagegen/build/empty_mod.pak', engine/'remixer/stagegen/build/empty_mod.pak')

@@ -1,23 +1,23 @@
 # Showcase and recovery guide
 
-[Get a ready-to-install stage for offline driving](https://generaljudas.github.io/contour-track-painter/). Each Windows download includes its own setup and removal tool. The guide below covers the separate Contour editor.
+This guide covers the three **editor showcases** in [Contour 0.3.26 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26). Editor installations appear under **Wales**. El Habal and Pánuco pay tribute to Sinaloa, Mexico, and follow roads surveyed in Wales. The short FENCING/CONES TEST uses Gold Hill Road.
 
-Start with a finished stage to try Contour. The Windows release includes two desert gravel stages and the short FENCING/CONES TEST. You can drive them offline in Assetto Corsa Rally or open a copy to add your own scenery. The two desert stages pay tribute to Sinaloa, Mexico, and follow roads surveyed in Wales. In Assetto Corsa Rally, find the stages under **Wales**.
+**Looking for downloadable stages?** The [four Christmas Rally R2 downloads](https://generaljudas.github.io/contour-track-painter/) are playable ZIPs for **Contour Stages**. They include Free Draw Hairpin Test and Kuri Bush. [Join both Kuri Bush parts](https://generaljudas.github.io/contour-track-painter/#join-kuri) before checking the [R2 ZIP checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). Remove any previous copy of the same stage through its original manager before changing installation methods. For an older Setup installation, reopen its installer for maintenance.
 
-In 0.3.2, choose **New Track → Import LiDAR** to make and test a stage from your own survey. Desert and Greece-style gravel are the tested styles. Pavement, forests and other landscape styles are still rough and planned for future development. [Make a stage from your survey](survey-review.md)
+Use **New Track → Import LiDAR** to make a stage from your own survey. Desert and Greece-style gravel are the tested styles. Pavement and forest stages still need work and driving tests. [Survey guide](survey-review.md) · [Release status and changes on main](https://github.com/generaljudas/contour-track-painter/blob/main/docs/status.md)
 
 ## Get on the road
 
-1. Use Windows x64 with .NET Framework 4.8, Edge WebView2 Runtime and your own Steam installation of **Assetto Corsa Rally build 26756580**. Choose the Windows ZIP under Assets. [Releases and checksums](https://github.com/generaljudas/contour-track-painter/releases)
+1. Use Windows x64 with .NET Framework 4.8, Edge WebView2 Runtime and your own Steam installation of **Assetto Corsa Rally build 26756580**. Download the [0.3.26 editor ZIP and checksum](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26).
 2. Extract the entire ZIP into a new folder. Start **Contour.exe**. Confirm the Steam game folder, any redirected mods folder and a writable workspace outside the application and game. Keep ample SSD space for builds, previous versions and recovery. The two builds together exceed 4 GB. Installation, draft snapshots and recovery copies need additional space.
 3. Choose **New Track → Showcase stages**, select a stage and click **Build & Install**. A spinner shows while Contour prepares the showcase. Large stages can take several minutes. Leave Contour running. If you close the progress dialog, select the same showcase again to return to its current build.
-4. Check the destination and file list, close Assetto Corsa Rally and select **Install this draft**. Choose your stage under **Wales** in Free Practice. In the optional Quick Drive launcher, choose **Local stages**, select the stage and direction, and pick a car. Keep custom stages offline. With Quick Drive 0.2.0-beta.1, choose **Game setting**, **Morning** (08:05), **Noon** (12:00), **Evening light** (15:45) or **Night** (23:00) on either full showcase. [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases)
+4. Check the destination and file list, close Assetto Corsa Rally and select **Install this draft**. Choose your stage under **Wales** in offline Free Practice. In the optional [Quick Drive launcher](https://github.com/generaljudas/acr-quick-drive/releases), choose **Local stages**, select the stage and direction, then pick your car and conditions.
 
 ## El Habal – La Noria
 
 ![El Habal – La Noria loading photograph](../app/sample-data/showcases/hafren.png)
 
-The timed stage runs 6.20 km. Accelerate out of the final right for about 160 m (525 ft) to the flying finish. You have another 283 m (928 ft) to slow down and roll up to the marshal. Spectators stand behind tape before the finish. The revised layout has 1,266 spectators, eight runners, 360 tape spans and 36 replay shots. New editable copies use this finish. Reopen the official showcase to update its draft and keep the previous version in recovery. Existing editable copies retain their original road and finish. Edition 5 still runs 6.00 km. Standalone drivers can run the edition 6 installer and select **Update stage**.
+The timed stage runs 6.20 km. Accelerate out of the final right for about 160 m (525 ft) to the flying finish. You have another 283 m (928 ft) to slow down and roll up to the marshal. Spectators stand behind tape before the finish. The revised layout has 1,266 spectators, eight runners, 360 tape spans and 36 replay shots. New editable copies use this finish. Reopen the official showcase to update its draft and keep the previous version in recovery. Existing editable copies retain their original road and finish, including earlier 6.00 km versions.
 
 ## Pánuco – Copala (Forward)
 
@@ -39,11 +39,19 @@ Use [Driver view](driver-view.md) to place, select and transform assets. Set **S
 
 Save and close the previous preview. Keep a backup of the workspace including drafts, builds and receipts. Extract into a new folder and point setup at the existing workspace. Build the saved draft again if an earlier job is waiting for installation. Old drafts keep dressing off unless enabled. A new cook may replace the road cache or repaint the full scene. Keep earlier experimental stages and their builders separate.
 
-If you painted one of the ready-to-paint roads in beta.6, open the saved project through **Drafts**. In beta.7, **Import LiDAR** takes the place of the prepared-road picker in **New Track**.
+Open older prepared-road paintings through **Drafts**. The current **New Track** menu uses **Import LiDAR** for new survey projects.
 
 If a stage is missing, verify the supported game build, chosen workspace, mods destination and successful install, then reopen Quick Drive. Use **Open setup.cmd** for a changed path. A missing or damaged collection file requires extracting the complete matching ZIP again. Never mix versions by copying individual modules.
 
-The optional **Contour Stage Manager 1.0.0-preview.7** and its checksum are available on the [beta.6 release page](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.6). Verify the ZIP, extract it to a permanent location, and run **Register with Quick Drive.cmd**. Close ACR, open **Installed stages** in Quick Drive and review the removal. The review lists the selected stage files and the superseded Contour menus it replaces. Newer Quick Drive builds require Stage Manager 1.0.0-preview.8 for permanent removal and community background tables. Check your version before uninstalling. A permanent uninstall leaves no backup. For older removals, check the remaining stages before deleting a recovery copy. Use the manager's restore option before making further changes. If an operation is interrupted, complete its recovery before another installation. Preserve the project, generated builds and ownership receipts. [Setup and troubleshooting](getting-started.md)
+### Editor installations and Quick Drive
+
+Quick Drive can launch a recognized custom stage without a separate service. For removal and recovery, use a compatible **Contour Stage Manager**. Verify the service ZIP against its checksum, extract it to a permanent location and run **Register with Quick Drive.cmd**. The [older beta.6 service download](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.6) is preview.7. Permanent removal and community background tables require preview.8. Check the version required by your launcher before continuing.
+
+- Close ACR and open **Installed stages…** in Quick Drive. Review the exact stage files, shared menus and recovery options. A permanent uninstall leaves no backup.
+- **Recovery copies…** can restore an eligible removal or finish an interrupted change. Complete interrupted recovery before another installation. Keep the project and ownership receipts.
+- To return to an earlier painting, rebuild a named draft and review the update. [Build history and recovery](getting-started.md#how-much-build-history-does-contour-keep) explains how the released editor and newer source builds differ.
+
+### Earlier Pánuco installations
 
 If you installed the official Pánuco in beta.5, select **Pánuco – Copala** in the showcase picker and build it again. Contour keeps the previous official draft recoverable and updates the existing installation when you approve the plan. Existing independent copies stay separate. Use **Installed stages** in Quick Drive to remove any unwanted independent copy or **Copala – Pánuco (Reverse)** from an earlier beta. Rebuilding a saved reverse draft requires a previously retained compatible editor.
 

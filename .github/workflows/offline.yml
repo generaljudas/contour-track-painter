@@ -3,6 +3,19 @@ on: [pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -B -m unittest discover -s build -p "test_doc*.py"
+      - run: python -B build/CheckDocs.py
+      - run: python -B docs/stage-performance/verify.py
   wizard:
     runs-on: windows-latest
     timeout-minutes: 8

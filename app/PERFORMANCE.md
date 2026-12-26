@@ -1,5 +1,7 @@
 # Legacy Ajo and Switzerland performance experiments
 
+For current Contour stage performance work, use the [original ACR comparison and benchmark plan](https://github.com/generaljudas/contour-track-painter/blob/main/docs/stage-performance/README.md). It covers the instancing hierarchy, package density, terrain and measured replay results.
+
 This is a record of driving observations and native packaging experiments on the prepared legacy routes. For current starter-track and imported LiDAR evidence, see the tester preview notes under `docs/preview-0.2.md` in the repository or package.
 
 ## Accepted Ajo baseline, driver feedback on 91_P

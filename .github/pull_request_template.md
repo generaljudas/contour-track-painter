@@ -16,4 +16,6 @@ List the commands, build, route and evidence available. Mark each applicable ste
 
 ## Compatibility and remaining risk
 
+Which [workflow](https://github.com/generaljudas/contour-track-painter/blob/main/docs/engineering.md) changed? Link the updated guide, describe whether this is released, source-only or experimental, and report the result of `python -B build/CheckDocs.py`. If the change needs no guide update, say why.
+
 Describe old drafts, caches, migration and undo or recovery. Say what remains unverified. Link updated guides or decision records and confirm data credits, notices and exclusion of private files, game assets and cooked packages.
