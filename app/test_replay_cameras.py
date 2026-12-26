@@ -90,6 +90,21 @@ class ReplayTests(unittest.TestCase):
             self.assertTrue(3 < s.offset < 4)
             self.assertEqual(s.scenery_rays, 0)
 
+    def test_ground_litter_only_clears_the_replay_sightline(self):
+        from replay_cameras import _SightLines
+        from forest_fill import MARK, LITTER_MAX_SCALE
+        track = route()
+        x, y = plan(track)[0].eye[:2]
+        twig = dict(asset='/Game/Props/Nature/DeadBranchesqjuwd/SM_DeadBranchesqjuwd01',
+                    id=MARK+'litter0-7', x=x, y=y, scale=LITTER_MAX_SCALE)
+        self.assertEqual(len(list(_obstacles([twig]))), 1)
+        self.assertEqual(len(_SightLines(track, [twig]).props), 0)
+        for change in (dict(id='manual'), dict(scale=LITTER_MAX_SCALE+.01),
+                       dict(asset='/Game/Foliage/Trees/Pine'), dict(asset='/Game/Props/Fence')):
+            with self.subTest(change=change):
+                props = _SightLines(track, [twig | change]).props
+                self.assertTrue(_scenery(np.array([x, y]), track.points[:1], props)[1])
+
     def test_crest_between_camera_and_car_sets_minimum_height(self):
         targets = np.array([[0., 0., 1.], [8., 0., 1.]])
         edges = np.array([[[5., -1., 3.], [5., 1., 3.]], [[20., -1., 30.], [20., 1., 30.]]])

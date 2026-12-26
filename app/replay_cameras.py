@@ -82,7 +82,12 @@ class _SightLines:
         self.radius = float(np.max(self.high - mid))
         # The brush radius is not a mesh bound. Use conservative footprints
         # only to prefer open views, never to remove the author's placements.
-        self.props = np.asarray(list(_obstacles(placements)))
+        # The forest writer seats fallen twigs on the ground. Their generic
+        # prop footprint would treat them as upright walls at camera height.
+        # Keep their ordinary exclusion areas for people and course markers.
+        from forest_fill import low_branch_litter
+        upright = (p for p in placements if not low_branch_litter(p))
+        self.props = np.asarray(list(_obstacles(upright)))
         self.prop_index = cKDTree(self.props[:, :2]) if len(self.props) else None
 
     def nearby(self, targets):
