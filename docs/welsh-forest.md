@@ -51,3 +51,24 @@ Reference captures cover 21 views of the original Hafren South and 26 of Hafren 
 The full comparison took 223 seconds, including 119 seconds on course dressing and replay planning. Readback found 53,685 outer trees in 1,455 cells and all 5,388 survey edges joined. The build contained 938,789,369 bytes. The grade fitting step reseated 176,022 patches and resized 4,343. All 26 cameras found nearby instances. The 15 common short windows gave 26.10 FPS and a 63.68 ms p95, using medians across windows.
 
 **Understory revision.** The 615 m, 3,070 m and finish views showed a smooth green strip at the edge of open stands. Sparse saplings alone left a visible break. Keep the same foreground, but carry the wet patches and scrub clusters across the surveyed boundary. Use willows within 62 m and low grass within 35 m of the road centre. Fade both with distance. Reject points inside the original survey and on steep slopes. Preserve the open canopy. The outer placement count now includes ground cover as well as trees. The first full comparison left too little evidence of use on bends. Retain the lateral texture mapping and increase wear selectively on tight corners. Keep the dense woodland, grass and soil changes specific to the forest preset.
+
+## Installed understory revision
+
+The reference run used the same saved foreground as the preceding full comparison. The build reused the ground cache and took 245.48 seconds, with 114.47 seconds spent on dressing and cameras. It generated 80,654 visual placements in 1,667 outer cells, including 53,685 trees, 13,347 grass patches and 13,622 willows. The terrain fitter omitted 115 exterior candidates on steep slopes. The finished surface check examined 2,907,056 roots on 248,020 patches. It reseated 179,677 and resized 4,449. The audit recorded 971,873,457 bytes. Readback verified the saved road geometry, all 5,388 survey edges, the Hafren South gravel, local shoulder and soil maps, isolated sky and disabled precomputed sunlight. The saved foreground exactly matched all pages of the packaged editor's autofill response. Both the hand-painted layer and the original driving surface remain independent of the outer fill.
+
+All 26 dry-noon inspection views detected nearby instances. Compare the outside of the curve at 615 m, the open grass to the left at 3,070 m and the approach to the finish. The new cover breaks up the smooth band at the rim. In the matched 15 short stationary windows the median was 26.10 FPS and the median per-window 95th percentile interval was 63.94 ms. The comparison build C measured 26.13 FPS and 63.85 ms under the same display conditions.
+
+Hafren Ridge still has lighter shade beneath the spruce stands, more pink and green in the grass, and less deeply cut grooves on some corners. The far hills can appear smooth from overhead. Leave the surveyed drop near 2.1 km intact. Automatic replay planning reported no terrain obstructions but flagged possible vegetation in sightlines. The inspection poses and scripted camera traversals are independent of those production replay cuts. No wet-weather, night or timed driving sign-off.
+
+### Moving replay comparison
+
+Three offline traversals per stage used the Stage Review road camera and a moving streaming source at 20 m/s over 320 m. Each followed the local centreline with the same field of view, clear noon, zero wetness, 1920 × 1080 and VSync. PresentMon measured the primary swap chain. The first stock run overlapped the end of a build verification. Exclude both first passes and trim 120 ms from the start and end of each timing window.
+
+| Stage | Start marks in metres | Intervals | Seconds | FPS | 95th percentile | Longest interval |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Stock Hafren South | 2,450 and 3,020 | 810 | 31.448 | 25.76 | 65.36 ms | 66.99 ms |
+| Hafren Ridge | 1,820 and 3,520 | 810 | 31.459 | 25.75 | 65.14 ms | 66.90 ms |
+
+The routes and scenery differ. The averages are nearly identical under these conditions, and the uneven pacing in both samples limits conclusions about capacity. This measures moving replay presentation. It cannot establish full-stage driving performance, absence of visible pop-in or behavior on other hardware.
+
+Offline checks passed for 37 editor suites, 89 driver tests, the setup screen checks and 272 build and application tests. All nine Stage Review tests passed with the optional Lua 5.4 fixture available. The documentation check verified 49 Markdown files offline. The separate preview contains 2,004 files covered by the package manifest and has no automatic updater.
