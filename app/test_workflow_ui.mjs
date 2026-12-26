@@ -373,6 +373,17 @@ assert.match(elements.get('buildSummary').textContent,/Kept installed dressing a
 delete ui.job.incremental_edit;
 assert.equal(elements.get('installBuild').disabled,false);
 assert.equal(elements.get('installBuild').textContent,'Update installed stage');
+const review=ui.job;
+ui.job={...review,plan:{...review.plan,previous_metadata:{registration:{state:'installed'}}}};
+ui.render();
+assert.match(elements.get('installConsent').textContent,/previous build for recovery/);
+ui.job={...review,status:'installed',receipt:{cleanup:{builds:1,bytes:3200000000,skipped:1}}};
+ui.render();
+assert.match(elements.get('installConsent').textContent,/Cleared 3.20 GB.*kept older builds/);
+ui.job.receipt={cleanup_error:'File in use.'};
+ui.render();
+assert.match(elements.get('installConsent').textContent,/Cleanup was incomplete. File in use/);
+ui.job=review;
 for(const incremental_paint of [false,true]){
  for(const ground_style of ['greece-gravel-v1','continuous-dirt-v1','wales-fresh-v2']){
   ui.job={...ui.job,ground_style,incremental_paint};

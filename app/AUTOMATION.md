@@ -147,6 +147,8 @@ A blocked scenery placement appears as `placement_issue` in the failed job, with
 
 `install.plan`, `install.apply` and `install.restore` provide the lower-level reviewed build-folder and plan-file path. Run `install.restore` with the install-plan file and its original approval ID. A first-install rollback removes its stage registration and launcher entry. An update restores the earlier records. If preview 23 already reverted the files, run the same command in preview 24 with the original workspace, plan and build receipts to reconcile the listings. Use an isolated destination for install and rollback tests. Managed stage removal and recovery use a separate process/JSON contract consumed by Quick Drive. [Installation safeguards](../AGENTS.md) · [Stage-management service](../docs/development.md#installed-stage-management-service)
 
+After a successful editor update the returned receipt can include `cleanup` with `builds`, `bytes` and an optional `skipped` count. Only the immediately preceding build is retained for ordinary rollback. Protected plans remain available for verification. A `cleanup_error` reports incomplete housekeeping after the stage was installed. Do not repeat an installation to retry cleanup.
+
 ## Diagnostics and legacy tools
 
 `performance.inspect` reports placement and baseline counts, available source triangle counts and the intended native or baked build path. Audit and package readback verify content. Record driving behavior and measured frame times separately.

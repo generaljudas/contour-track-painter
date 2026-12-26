@@ -394,7 +394,15 @@ export class WorkflowUI {
    if(!matches||job.draft_id!==this.editingDraft()?.id){
     $('installBuild').disabled=true;
     $('installConsent').textContent='Open the starred draft and build its latest save before installing.';
-   }else $('installConsent').textContent='Close ACR. Review the replacement and type the current build ID to install. The previous files stay available for managed recovery.';
+   }else $('installConsent').textContent='Close ACR. Review the replacement and type the current build ID to install.';
+  }
+  if(job.status==='ready'&&plan.previous_metadata?.registration?.state==='installed'&&!$('installBuild').disabled)
+   $('installConsent').textContent+=' Contour keeps the previous build for recovery and clears older builds of this stage. Saved drafts stay intact.';
+  if(job.status==='installed'){
+   const cleanup=job.receipt?.cleanup;
+   if(cleanup?.builds)$('installConsent').textContent+=' Cleared '+sizes(cleanup.bytes)+' from older builds.';
+   if(cleanup?.skipped)$('installConsent').textContent+=' Contour kept older builds it could not verify.';
+   if(job.receipt?.cleanup_error)$('installConsent').textContent+=' Cleanup was incomplete. '+job.receipt.cleanup_error;
   }
  }
 }
