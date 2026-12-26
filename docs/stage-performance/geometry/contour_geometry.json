@@ -1,0 +1,980 @@
+{
+  "cbe486bf0432": {
+    "title": "El Habal 2×",
+    "spline_m": 6529.92,
+    "people": 2170,
+    "crowd_groups": 531,
+    "mesh_MB": 111.049,
+    "gameplay_cell_MB": 157.32,
+    "slots": 5,
+    "distinct_material_refs": 4,
+    "visual_triangles": [
+      34032,
+      11342,
+      34117,
+      78284,
+      1387213
+    ],
+    "visual_total": 1544988,
+    "surround_pct": 89.79,
+    "lighting": {
+      "precomputed_shadows": false,
+      "baked_shadow_imports": 4,
+      "sh_probe_imports": 6
+    },
+    "grid": {
+      "grid_width_m": 350.0,
+      "radius_m": 640.0,
+      "packages_per_level": [
+        14395,
+        0,
+        0,
+        0,
+        0,
+        3
+      ],
+      "top_has_forward": true,
+      "base_bins": 51,
+      "base_counts": {
+        "min": 1.0,
+        "p50": 104.0,
+        "p95": 858.5,
+        "max": 1058.0,
+        "mean": 282.25
+      },
+      "base_package_MB": {
+        "min": 0.13,
+        "p50": 14.98,
+        "p95": 122.81,
+        "max": 150.41,
+        "mean": 40.25
+      },
+      "sweep_bins": {
+        "min": 8.0,
+        "p50": 13.0,
+        "p95": 16.0,
+        "max": 16.0,
+        "mean": 13.15
+      },
+      "sweep_references": {
+        "min": 2246.0,
+        "p50": 4168.0,
+        "p95": 5176.0,
+        "max": 5565.0,
+        "mean": 4031.98
+      },
+      "sweep_payload_MB": {
+        "min": 324.43,
+        "p50": 596.69,
+        "p95": 733.63,
+        "max": 791.94,
+        "mean": 574.56
+      },
+      "sweep_new_refs_in_25m": {
+        "min": 0.0,
+        "p50": 0.0,
+        "p95": 385.0,
+        "max": 1359.0,
+        "mean": 46.21
+      },
+      "sweep_new_MB_in_25m": {
+        "min": 0.0,
+        "p50": 0.0,
+        "p95": 54.26,
+        "max": 192.65,
+        "mean": 6.58
+      }
+    },
+    "collision": {
+      "meshes": 552,
+      "triangles": 1823892,
+      "maximum_triangles": 55679,
+      "data_MB": 64.998
+    },
+    "model": {
+      "tile_m": 175.0,
+      "tiles": 2800,
+      "tiles_within_250m": {
+        "min": 9.0,
+        "p50": 13.0,
+        "p95": 14.0,
+        "max": 15.0,
+        "mean": 12.98
+      },
+      "tiles_within_640m": {
+        "min": 54.0,
+        "p50": 58.0,
+        "p95": 60.0,
+        "max": 61.0,
+        "mean": 57.73
+      },
+      "fullmesh_triangles_within_250m": {
+        "min": 72718.0,
+        "p50": 103375.0,
+        "p95": 112614.0,
+        "max": 117550.0,
+        "mean": 100750.34
+      },
+      "fullmesh_triangles_within_640m": {
+        "min": 202078.0,
+        "p50": 275413.0,
+        "p95": 306576.45,
+        "max": 329482.0,
+        "mean": 274284.36
+      },
+      "fixed_route_surround_triangles": 1222224,
+      "fixed_whole_reduction_percent": 10.68,
+      "projected_surround_triangles": {
+        "min": 435728.75,
+        "p50": 465752.88,
+        "p95": 477332.64,
+        "max": 483873.25,
+        "mean": 465749.51
+      },
+      "projected_whole_reduction_percent": {
+        "min": 58.47,
+        "p50": 59.64,
+        "p95": 60.42,
+        "max": 61.59,
+        "mean": 59.64
+      }
+    },
+    "section_dimensions_m": [
+      [
+        3001.3,
+        4016.8
+      ],
+      [
+        3002.4,
+        4018.5
+      ],
+      [
+        3018.8,
+        4034.3
+      ],
+      [
+        3162.4,
+        4175.8
+      ],
+      [
+        8600.0,
+        9600.0
+      ]
+    ]
+  },
+  "496ddedba45b": {
+    "title": "Pánuco",
+    "spline_m": 13967.66,
+    "people": 4322,
+    "crowd_groups": 1075,
+    "mesh_MB": 113.114,
+    "gameplay_cell_MB": 169.763,
+    "slots": 5,
+    "distinct_material_refs": 4,
+    "visual_triangles": [
+      89160,
+      29540,
+      90132,
+      58648,
+      1204087
+    ],
+    "visual_total": 1471567,
+    "surround_pct": 81.82,
+    "lighting": {
+      "precomputed_shadows": false,
+      "baked_shadow_imports": 4,
+      "sh_probe_imports": 6
+    },
+    "grid": {
+      "grid_width_m": 350.0,
+      "radius_m": 640.0,
+      "packages_per_level": [
+        18753,
+        0,
+        0,
+        0,
+        0,
+        3
+      ],
+      "top_has_forward": true,
+      "base_bins": 59,
+      "base_counts": {
+        "min": 1.0,
+        "p50": 312.0,
+        "p95": 724.0,
+        "max": 980.0,
+        "mean": 317.85
+      },
+      "base_package_MB": {
+        "min": 0.13,
+        "p50": 42.07,
+        "p95": 100.67,
+        "max": 135.8,
+        "mean": 43.84
+      },
+      "sweep_bins": {
+        "min": 3.0,
+        "p50": 10.0,
+        "p95": 16.0,
+        "max": 19.0,
+        "mean": 10.6
+      },
+      "sweep_references": {
+        "min": 1086.0,
+        "p50": 3418.0,
+        "p95": 5589.0,
+        "max": 6376.0,
+        "mean": 3458.14
+      },
+      "sweep_payload_MB": {
+        "min": 149.95,
+        "p50": 472.53,
+        "p95": 772.56,
+        "max": 882.17,
+        "mean": 477.24
+      },
+      "sweep_new_refs_in_25m": {
+        "min": 0.0,
+        "p50": 0.0,
+        "p95": 418.5,
+        "max": 1129.0,
+        "mean": 48.13
+      },
+      "sweep_new_MB_in_25m": {
+        "min": 0.0,
+        "p50": 0.0,
+        "p95": 58.48,
+        "max": 157.59,
+        "mean": 6.65
+      }
+    },
+    "collision": {
+      "meshes": 551,
+      "triangles": 1933600,
+      "maximum_triangles": 89160,
+      "data_MB": 67.204
+    },
+    "model": {
+      "tile_m": 175.0,
+      "tiles": 3100,
+      "tiles_within_250m": {
+        "min": 9.0,
+        "p50": 14.0,
+        "p95": 15.0,
+        "max": 16.0,
+        "mean": 13.27
+      },
+      "tiles_within_640m": {
+        "min": 56.0,
+        "p50": 58.0,
+        "p95": 61.0,
+        "max": 62.0,
+        "mean": 58.21
+      },
+      "fullmesh_triangles_within_250m": {
+        "min": 35692.0,
+        "p50": 56713.0,
+        "p95": 74778.9,
+        "max": 89688.0,
+        "mean": 57813.47
+      },
+      "fullmesh_triangles_within_640m": {
+        "min": 82346.0,
+        "p50": 160712.0,
+        "p95": 220369.1,
+        "max": 251784.0,
+        "mean": 163866.05
+      },
+      "fixed_route_surround_triangles": 1117993,
+      "fixed_whole_reduction_percent": 5.85,
+      "projected_surround_triangles": {
+        "min": 341398.75,
+        "p50": 369216.75,
+        "p95": 391615.38,
+        "max": 399296.0,
+        "mean": 370895.0
+      },
+      "projected_whole_reduction_percent": {
+        "min": 54.69,
+        "p50": 56.73,
+        "p95": 57.62,
+        "max": 58.62,
+        "mean": 56.62
+      }
+    },
+    "section_dimensions_m": [
+      [
+        5337.3,
+        3339.6
+      ],
+      [
+        5338.9,
+        3341.9
+      ],
+      [
+        5352.2,
+        3361.4
+      ],
+      [
+        5361.2,
+        3374.4
+      ],
+      [
+        10700.0,
+        8700.0
+      ]
+    ]
+  },
+  "0de1eaff4c70": {
+    "title": "Kuri Bush",
+    "spline_m": 15209.91,
+    "people": 2847,
+    "crowd_groups": 701,
+    "mesh_MB": 132.215,
+    "gameplay_cell_MB": 193.55,
+    "slots": 5,
+    "distinct_material_refs": 4,
+    "visual_triangles": [
+      121308,
+      40449,
+      144874,
+      57293,
+      1320181
+    ],
+    "visual_total": 1684105,
+    "surround_pct": 78.39,
+    "lighting": {
+      "precomputed_shadows": false,
+      "baked_shadow_imports": 4,
+      "sh_probe_imports": 6
+    },
+    "grid": {
+      "grid_width_m": 350.0,
+      "radius_m": 640.0,
+      "packages_per_level": [
+        32726,
+        0,
+        0,
+        0,
+        0,
+        3
+      ],
+      "top_has_forward": true,
+      "base_bins": 58,
+      "base_counts": {
+        "min": 2.0,
+        "p50": 628.5,
+        "p95": 926.75,
+        "max": 1090.0,
+        "mean": 564.24
+      },
+      "base_package_MB": {
+        "min": 0.26,
+        "p50": 81.76,
+        "p95": 120.49,
+        "max": 141.76,
+        "mean": 73.34
+      },
+      "sweep_bins": {
+        "min": 3.0,
+        "p50": 7.0,
+        "p95": 9.0,
+        "max": 10.0,
+        "mean": 7.04
+      },
+      "sweep_references": {
+        "min": 1574.0,
+        "p50": 3990.0,
+        "p95": 4870.0,
+        "max": 5732.0,
+        "mean": 4052.23
+      },
+      "sweep_payload_MB": {
+        "min": 204.72,
+        "p50": 517.99,
+        "p95": 632.05,
+        "max": 744.84,
+        "mean": 526.67
+      },
+      "sweep_new_refs_in_25m": {
+        "min": 0.0,
+        "p50": 0.0,
+        "p95": 569.9,
+        "max": 1090.0,
+        "mean": 51.24
+      },
+      "sweep_new_MB_in_25m": {
+        "min": 0.0,
+        "p50": 0.0,
+        "p95": 73.83,
+        "max": 141.76,
+        "mean": 6.66
+      }
+    },
+    "collision": {
+      "meshes": 567,
+      "triangles": 2030041,
+      "maximum_triangles": 27603,
+      "data_MB": 71.41
+    },
+    "model": {
+      "tile_m": 175.0,
+      "tiles": 4895,
+      "tiles_within_250m": {
+        "min": 9.0,
+        "p50": 14.0,
+        "p95": 14.0,
+        "max": 15.0,
+        "mean": 13.21
+      },
+      "tiles_within_640m": {
+        "min": 56.0,
+        "p50": 58.0,
+        "p95": 61.0,
+        "max": 62.0,
+        "mean": 58.3
+      },
+      "fullmesh_triangles_within_250m": {
+        "min": 34821.0,
+        "p50": 51400.0,
+        "p95": 55634.0,
+        "max": 60426.0,
+        "mean": 50277.84
+      },
+      "fullmesh_triangles_within_640m": {
+        "min": 75337.0,
+        "p50": 124807.0,
+        "p95": 139819.6,
+        "max": 151085.0,
+        "mean": 124238.77
+      },
+      "fixed_route_surround_triangles": 1197789,
+      "fixed_whole_reduction_percent": 7.27,
+      "projected_surround_triangles": {
+        "min": 368129.5,
+        "p50": 386680.0,
+        "p95": 391137.0,
+        "max": 393761.0,
+        "mean": 386243.86
+      },
+      "projected_whole_reduction_percent": {
+        "min": 55.01,
+        "p50": 55.43,
+        "p95": 55.81,
+        "max": 56.53,
+        "mean": 55.46
+      }
+    },
+    "section_dimensions_m": [
+      [
+        4050.1,
+        10045.2
+      ],
+      [
+        4051.6,
+        10046.8
+      ],
+      [
+        4068.4,
+        10062.5
+      ],
+      [
+        4072.6,
+        10068.8
+      ],
+      [
+        9500.0,
+        15400.0
+      ]
+    ]
+  },
+  "eff96d56d267": {
+    "title": "El Habal",
+    "spline_m": 6529.92,
+    "people": 2369,
+    "crowd_groups": 577,
+    "mesh_MB": 111.049,
+    "gameplay_cell_MB": 157.32,
+    "slots": 5,
+    "distinct_material_refs": 4,
+    "visual_triangles": [
+      34032,
+      11342,
+      34117,
+      78284,
+      1387213
+    ],
+    "visual_total": 1544988,
+    "surround_pct": 89.79,
+    "lighting": {
+      "precomputed_shadows": false,
+      "baked_shadow_imports": 4,
+      "sh_probe_imports": 6
+    },
+    "grid": {
+      "grid_width_m": 350.0,
+      "radius_m": 640.0,
+      "packages_per_level": [
+        17689,
+        0,
+        0,
+        0,
+        0,
+        3
+      ],
+      "top_has_forward": true,
+      "base_bins": 33,
+      "base_counts": {
+        "min": 2.0,
+        "p50": 443.0,
+        "p95": 1308.4,
+        "max": 1561.0,
+        "mean": 536.03
+      },
+      "base_package_MB": {
+        "min": 0.26,
+        "p50": 57.8,
+        "p95": 168.91,
+        "max": 201.8,
+        "mean": 69.28
+      },
+      "sweep_bins": {
+        "min": 6.0,
+        "p50": 8.0,
+        "p95": 11.0,
+        "max": 12.0,
+        "mean": 8.57
+      },
+      "sweep_references": {
+        "min": 2800.0,
+        "p50": 5092.0,
+        "p95": 6580.0,
+        "max": 6989.0,
+        "mean": 4975.86
+      },
+      "sweep_payload_MB": {
+        "min": 364.02,
+        "p50": 656.36,
+        "p95": 848.68,
+        "max": 902.85,
+        "mean": 642.83
+      },
+      "sweep_new_refs_in_25m": {
+        "min": 0.0,
+        "p50": 0.0,
+        "p95": 407.0,
+        "max": 1889.0,
+        "mean": 55.64
+      },
+      "sweep_new_MB_in_25m": {
+        "min": 0.0,
+        "p50": 0.0,
+        "p95": 52.55,
+        "max": 244.08,
+        "mean": 7.19
+      }
+    },
+    "collision": {
+      "meshes": 552,
+      "triangles": 1823892,
+      "maximum_triangles": 55679,
+      "data_MB": 64.998
+    },
+    "model": {
+      "tile_m": 175.0,
+      "tiles": 2800,
+      "tiles_within_250m": {
+        "min": 9.0,
+        "p50": 13.0,
+        "p95": 14.0,
+        "max": 15.0,
+        "mean": 12.98
+      },
+      "tiles_within_640m": {
+        "min": 54.0,
+        "p50": 58.0,
+        "p95": 60.0,
+        "max": 61.0,
+        "mean": 57.73
+      },
+      "fullmesh_triangles_within_250m": {
+        "min": 72718.0,
+        "p50": 103375.0,
+        "p95": 112614.0,
+        "max": 117550.0,
+        "mean": 100750.34
+      },
+      "fullmesh_triangles_within_640m": {
+        "min": 202078.0,
+        "p50": 275413.0,
+        "p95": 306576.45,
+        "max": 329482.0,
+        "mean": 274284.36
+      },
+      "fixed_route_surround_triangles": 1222224,
+      "fixed_whole_reduction_percent": 10.68,
+      "projected_surround_triangles": {
+        "min": 435728.75,
+        "p50": 465752.88,
+        "p95": 477332.64,
+        "max": 483873.25,
+        "mean": 465749.51
+      },
+      "projected_whole_reduction_percent": {
+        "min": 58.47,
+        "p50": 59.64,
+        "p95": 60.42,
+        "max": 61.59,
+        "mean": 59.64
+      }
+    },
+    "section_dimensions_m": [
+      [
+        3001.3,
+        4016.8
+      ],
+      [
+        3002.4,
+        4018.5
+      ],
+      [
+        3018.8,
+        4034.3
+      ],
+      [
+        3162.4,
+        4175.8
+      ],
+      [
+        8600.0,
+        9600.0
+      ]
+    ]
+  },
+  "caf47f403703": {
+    "title": "El Habal 4×",
+    "spline_m": 6529.92,
+    "people": 2182,
+    "crowd_groups": 542,
+    "mesh_MB": 111.049,
+    "gameplay_cell_MB": 157.32,
+    "slots": 5,
+    "distinct_material_refs": 4,
+    "visual_triangles": [
+      34032,
+      11342,
+      34117,
+      78284,
+      1387213
+    ],
+    "visual_total": 1544988,
+    "surround_pct": 89.79,
+    "lighting": {
+      "precomputed_shadows": false,
+      "baked_shadow_imports": 4,
+      "sh_probe_imports": 6
+    },
+    "grid": {
+      "grid_width_m": 350.0,
+      "radius_m": 640.0,
+      "packages_per_level": [
+        15355,
+        0,
+        0,
+        0,
+        0,
+        3
+      ],
+      "top_has_forward": true,
+      "base_bins": 51,
+      "base_counts": {
+        "min": 1.0,
+        "p50": 136.0,
+        "p95": 872.0,
+        "max": 1103.0,
+        "mean": 301.08
+      },
+      "base_package_MB": {
+        "min": 0.13,
+        "p50": 22.61,
+        "p95": 139.56,
+        "max": 177.22,
+        "mean": 47.54
+      },
+      "sweep_bins": {
+        "min": 8.0,
+        "p50": 13.0,
+        "p95": 16.0,
+        "max": 16.0,
+        "mean": 13.15
+      },
+      "sweep_references": {
+        "min": 2422.0,
+        "p50": 4391.0,
+        "p95": 5518.0,
+        "max": 5951.0,
+        "mean": 4283.71
+      },
+      "sweep_payload_MB": {
+        "min": 387.22,
+        "p50": 698.09,
+        "p95": 876.41,
+        "max": 947.28,
+        "mean": 677.17
+      },
+      "sweep_new_refs_in_25m": {
+        "min": 0.0,
+        "p50": 0.0,
+        "p95": 402.0,
+        "max": 1417.0,
+        "mean": 49.56
+      },
+      "sweep_new_MB_in_25m": {
+        "min": 0.0,
+        "p50": 0.0,
+        "p95": 63.24,
+        "max": 224.83,
+        "mean": 7.83
+      }
+    },
+    "collision": {
+      "meshes": 552,
+      "triangles": 1823892,
+      "maximum_triangles": 55679,
+      "data_MB": 64.998
+    },
+    "model": {
+      "tile_m": 175.0,
+      "tiles": 2800,
+      "tiles_within_250m": {
+        "min": 9.0,
+        "p50": 13.0,
+        "p95": 14.0,
+        "max": 15.0,
+        "mean": 12.98
+      },
+      "tiles_within_640m": {
+        "min": 54.0,
+        "p50": 58.0,
+        "p95": 60.0,
+        "max": 61.0,
+        "mean": 57.73
+      },
+      "fullmesh_triangles_within_250m": {
+        "min": 72718.0,
+        "p50": 103375.0,
+        "p95": 112614.0,
+        "max": 117550.0,
+        "mean": 100750.34
+      },
+      "fullmesh_triangles_within_640m": {
+        "min": 202078.0,
+        "p50": 275413.0,
+        "p95": 306576.45,
+        "max": 329482.0,
+        "mean": 274284.36
+      },
+      "fixed_route_surround_triangles": 1222224,
+      "fixed_whole_reduction_percent": 10.68,
+      "projected_surround_triangles": {
+        "min": 435728.75,
+        "p50": 465752.88,
+        "p95": 477332.64,
+        "max": 483873.25,
+        "mean": 465749.51
+      },
+      "projected_whole_reduction_percent": {
+        "min": 58.47,
+        "p50": 59.64,
+        "p95": 60.42,
+        "max": 61.59,
+        "mean": 59.64
+      }
+    },
+    "section_dimensions_m": [
+      [
+        3001.3,
+        4016.8
+      ],
+      [
+        3002.4,
+        4018.5
+      ],
+      [
+        3018.8,
+        4034.3
+      ],
+      [
+        3162.4,
+        4175.8
+      ],
+      [
+        8600.0,
+        9600.0
+      ]
+    ]
+  },
+  "5ec43432a8fe": {
+    "title": "Hairpin",
+    "spline_m": 1373.48,
+    "people": 338,
+    "crowd_groups": 79,
+    "mesh_MB": 54.356,
+    "gameplay_cell_MB": 95.462,
+    "slots": 5,
+    "distinct_material_refs": 4,
+    "visual_triangles": [
+      11724,
+      3908,
+      14905,
+      4635,
+      734076
+    ],
+    "visual_total": 769248,
+    "surround_pct": 95.43,
+    "lighting": {
+      "precomputed_shadows": false,
+      "baked_shadow_imports": 4,
+      "sh_probe_imports": 6
+    },
+    "grid": {
+      "grid_width_m": 350.0,
+      "radius_m": 640.0,
+      "packages_per_level": [
+        2687,
+        0,
+        0,
+        0,
+        0,
+        3
+      ],
+      "top_has_forward": true,
+      "base_bins": 3,
+      "base_counts": {
+        "min": 247.0,
+        "p50": 784.0,
+        "p95": 1568.8,
+        "max": 1656.0,
+        "mean": 895.67
+      },
+      "base_package_MB": {
+        "min": 31.96,
+        "p50": 101.87,
+        "p95": 203.07,
+        "max": 214.31,
+        "mean": 116.05
+      },
+      "sweep_bins": {
+        "min": 3.0,
+        "p50": 3.0,
+        "p95": 3.0,
+        "max": 3.0,
+        "mean": 3.0
+      },
+      "sweep_references": {
+        "min": 2687.0,
+        "p50": 2687.0,
+        "p95": 2687.0,
+        "max": 2687.0,
+        "mean": 2687.0
+      },
+      "sweep_payload_MB": {
+        "min": 348.15,
+        "p50": 348.15,
+        "p95": 348.15,
+        "max": 348.15,
+        "mean": 348.15
+      },
+      "sweep_new_refs_in_25m": {
+        "min": 0.0,
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.0,
+        "mean": 0.0
+      },
+      "sweep_new_MB_in_25m": {
+        "min": 0.0,
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.0,
+        "mean": 0.0
+      }
+    },
+    "collision": {
+      "meshes": 551,
+      "triangles": 1701289,
+      "maximum_triangles": 27603,
+      "data_MB": 62.635
+    },
+    "model": {
+      "tile_m": 175.0,
+      "tiles": 1155,
+      "tiles_within_250m": {
+        "min": 9.0,
+        "p50": 14.0,
+        "p95": 14.0,
+        "max": 14.0,
+        "mean": 13.11
+      },
+      "tiles_within_640m": {
+        "min": 56.0,
+        "p50": 57.0,
+        "p95": 61.0,
+        "max": 62.0,
+        "mean": 57.53
+      },
+      "fullmesh_triangles_within_250m": {
+        "min": 251512.0,
+        "p50": 334354.0,
+        "p95": 362753.0,
+        "max": 364750.0,
+        "mean": 318327.58
+      },
+      "fullmesh_triangles_within_640m": {
+        "min": 517005.0,
+        "p50": 541060.0,
+        "p95": 547886.6,
+        "max": 550719.0,
+        "mean": 538153.8
+      },
+      "fixed_route_surround_triangles": 575518,
+      "fixed_whole_reduction_percent": 20.61,
+      "projected_surround_triangles": {
+        "min": 442944.25,
+        "p50": 486089.5,
+        "p95": 500809.28,
+        "max": 502983.25,
+        "mean": 477221.24
+      },
+      "projected_whole_reduction_percent": {
+        "min": 30.04,
+        "p50": 32.24,
+        "p95": 37.4,
+        "max": 37.85,
+        "mean": 33.39
+      }
+    },
+    "section_dimensions_m": [
+      [
+        577.6,
+        175.1
+      ],
+      [
+        578.5,
+        176.9
+      ],
+      [
+        587.4,
+        196.6
+      ],
+      [
+        589.7,
+        201.6
+      ],
+      [
+        6000.0,
+        5600.0
+      ]
+    ]
+  }
+}

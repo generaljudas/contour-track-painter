@@ -8,6 +8,14 @@ Contour 0.3.2 includes three showcase choices with independent editable copies, 
 
 Validate clean-PC setup, upgrades, installation, removal and recovery, frame times and full drives as separate checks. [Driving checklist](beta.md#driving-acceptance) · [Contribution workflow](../CONTRIBUTING.md)
 
+## Stage performance research
+
+The [original ACR and Contour study](stage-performance/README.md) compares ten original worlds and six Contour builds. El Habal already matches Elatia’s near-road foliage density closely. Start with these [independent experiments](stage-performance/README.md#5-what-to-change-in-contour) before reducing planting.
+
+- [ ] Correct and verify the [56-slot instance ordering](stage-performance/hism/README.md) with the same placements and a separate cached-bounds test.
+- [ ] Measure ground-cover settings, hierarchy size, package grouping, distant proxies and terrain detail one at a time. Preserve the [rejected 4× result](stage-performance/timing/README.md) as a warning about nearby shrubs appearing abruptly.
+- [ ] Capture matched stock and Contour drives with the [benchmark protocol](stage-performance/README.md#6-the-test-that-can-decide-the-performance-question). Record frame times, stalls and driver feedback separately.
+
 ## Earlier milestones and outstanding work
 
 ### First community preview

@@ -80,6 +80,7 @@ For a real road, choose **New Track → Import LiDAR** and load a supported grou
 Contour has a C# Windows host, a JavaScript editor in WebView2, and a Python worker. The worker fits the road from the survey, prepares scenery and timing, and packs the stage with resources from the user’s game. The build uses a saved copy of the draft. The installer applies the file changes the user reviewed and records them for recovery.
 
 - [Set up the development environment, run tests, and build a Windows package](docs/development.md)
+- [Compare original ACR and Contour stage performance, review evidence and plan a benchmark](docs/stage-performance/README.md)
 - [Architecture and source map](docs/architecture.md) · [Automation API](app/AUTOMATION.md) · [Roadmap](docs/roadmap.md)
 - [Contribute a change](CONTRIBUTING.md) · [Report a problem](https://github.com/generaljudas/contour-track-painter/issues/new/choose)
 

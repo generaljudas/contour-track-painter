@@ -1,0 +1,104 @@
+world,component,fade_cm,end_cm,density,scale_cull,dynamic,field,cast,lod_scale,instances,groups
+Elatia,Foliage,10000.0,15000.0,1.0,,,0.0,0.0,,580,15
+Elatia,Foliage,,30000.0,,,,0.0,,,32315,184
+Elatia,Foliage,,,,,,0.0,,,3029,37
+Elatia,Foliage,,,,,,,,,10291,561
+Elatia,GrassRegister,8000.0,10000.0,1.0,1.0,0.0,0.0,,,297737,235
+Elatia,GrassRegister,10000.0,15000.0,1.0,1.0,0.0,0.0,0.0,,120747,62
+Elatia,GrassRegister,10000.0,15000.0,1.0,1.0,0.0,0.0,,,934232,909
+Elatia,GrassRegister,10000.0,20000.0,1.0,1.0,0.0,0.0,,,57012,109
+Elatia,GrassRegister,,,1.0,1.0,0.0,0.0,,,3356,12
+Elatia,HISM,,,,,,,,,97866,1177
+Elatia,Replaceable,,,,,,,,,10150,366
+Loutraki,Foliage,10000.0,15000.0,1.0,,,0.0,0.0,,107,3
+Loutraki,Foliage,,,,,,0.0,,,11251,175
+Loutraki,Foliage,,,,,,,,,6535,485
+Loutraki,GrassRegister,8000.0,10000.0,1.0,1.0,0.0,0.0,,,126369,174
+Loutraki,GrassRegister,10000.0,15000.0,1.0,1.0,0.0,0.0,0.0,,71381,52
+Loutraki,GrassRegister,10000.0,15000.0,1.0,1.0,0.0,0.0,,,770320,565
+Loutraki,GrassRegister,,,1.0,1.0,0.0,0.0,,,486,4
+Loutraki,GrassRegister,,,,,,,,,124,4
+Loutraki,HISM,,,,,,,,,102151,1589
+Loutraki,Replaceable,,,,,,,,,3389,164
+Hafren South,Foliage,7500.0,10000.0,,,,0.0,0.0,,897,7
+Hafren South,Foliage,,,,,,0.0,,,1304,24
+Hafren South,Foliage,,,,,,,,,1203,152
+Hafren South,GrassRegister,8000.0,10000.0,,,,0.0,0.0,,170901,81
+Hafren South,GrassRegister,10000.0,15000.0,1.0,1.0,0.0,0.0,,,5212,14
+Hafren South,GrassRegister,10000.0,15000.0,1.0,,0.0,0.0,,,236381,542
+Hafren South,GrassRegister,50000.0,50000.0,,,0.0,0.0,,,277,6
+Hafren South,HISM,,,,,,,,,65496,653
+Hafren South,Replaceable,,,,,,,,,2345,191
+Hafren North,Foliage,7500.0,10000.0,,,,0.0,0.0,,759,4
+Hafren North,Foliage,,,,,,0.0,,,6439,46
+Hafren North,Foliage,,,,,,,,,1247,146
+Hafren North,GrassRegister,8000.0,10000.0,,,,0.0,0.0,,394945,162
+Hafren North,GrassRegister,10000.0,15000.0,1.0,,0.0,0.0,,,502006,1142
+Hafren North,GrassRegister,10000.0,15000.0,,,0.0,0.0,,,65,3
+Hafren North,GrassRegister,15000.0,20000.0,1.0,,0.0,0.0,,,3927,8
+Hafren North,HISM,,,,,,,,,66827,1132
+Hafren North,Replaceable,,,,,,,,,2708,367
+Munster,Foliage,2000.0,4000.0,,,0.0,0.0,,,112,10
+Munster,Foliage,8000.0,10000.0,,,,0.0,0.0,,18308,80
+Munster,Foliage,,,,,,0.0,0.0,,1837,4
+Munster,Foliage,,,,,,0.0,,,1414,7
+Munster,Foliage,,,,,,,0.0,,4,2
+Munster,Foliage,,,,,,,,,3899,469
+Munster,GrassRegister,8000.0,10000.0,,,,0.0,0.0,,258882,122
+Munster,GrassRegister,10000.0,15000.0,1.0,,0.0,0.0,,,330850,979
+Munster,GrassRegister,17000.0,25000.0,1.0,,0.0,0.0,,,45751,38
+Munster,GrassRegister,20000.0,30000.0,1.0,,0.0,0.0,,,67035,132
+Munster,GrassRegister,50000.0,50000.0,,,0.0,0.0,,,1228,30
+Munster,HISM,,,,,,,,,54986,1394
+Munster,Replaceable,,,,,,,,,1160,163
+Saverne,Foliage,8000.0,10000.0,,,,0.0,0.0,,18079,80
+Saverne,Foliage,10000.0,15000.0,1.0,,,0.0,0.0,,114,6
+Saverne,Foliage,,60000.0,,,,,,,175,35
+Saverne,Foliage,,,,,,0.0,0.0,,23,7
+Saverne,Foliage,,,,,,0.0,,,5022,58
+Saverne,Foliage,,,,,,,,,2448,323
+Saverne,GrassRegister,8000.0,10000.0,,,,0.0,0.0,,49281,54
+Saverne,GrassRegister,10000.0,15000.0,1.0,,0.0,0.0,,,213758,826
+Saverne,GrassRegister,17000.0,25000.0,1.0,,0.0,0.0,,,82629,59
+Saverne,GrassRegister,20000.0,30000.0,1.0,,0.0,0.0,,,81851,190
+Saverne,HISM,,,,,,,,,43463,867
+Saverne,Replaceable,,60000.0,,,,,,,1,1
+Saverne,Replaceable,,,,,,,,,3530,230
+Bollène,Foliage,,,,,,0.0,,,1313,22
+Bollène,Foliage,,,,,,,,,6536,820
+Bollène,GrassRegister,10000.0,15000.0,1.0,1.0,0.0,0.0,,,384400,920
+Bollène,GrassRegister,50000.0,50000.0,,1.0,0.0,0.0,,,308,19
+Bollène,HISM,,,,,,,,,87526,1342
+Bollène,Replaceable,,60000.0,,,,,,,58,18
+Bollène,Replaceable,,,,,,,,,973,163
+Sisteron,Foliage,,,,,,0.0,,,3790,80
+Sisteron,Foliage,,,,,,,,,10101,1231
+Sisteron,GrassRegister,10000.0,15000.0,1.0,1.0,0.0,0.0,,,420612,902
+Sisteron,HISM,,,,,,,,,101286,2055
+Sisteron,Replaceable,,,,,,,,,1073,152
+Vargåsen,Foliage,,,,,,0.0,,,2345,99
+Vargåsen,Foliage,,,,,,,,,15139,1253
+Vargåsen,GrassRegister,10000.0,15000.0,1.0,1.0,0.0,0.0,,,128358,747
+Vargåsen,GrassRegister,10000.0,15000.0,1.0,1.0,,,,,257,6
+Vargåsen,GrassRegister,50000.0,50000.0,,1.0,0.0,0.0,,,26232,377
+Vargåsen,HISM,,,,,,,,,83452,2481
+Vargåsen,OcclusionTagged,,,,,,0.0,,,2976,105
+Vargåsen,Replaceable,,,,,,,,,2083,142
+Fredriksberg,Foliage,,,,,,0.0,,,1051,58
+Fredriksberg,Foliage,,,,,,,,,11873,930
+Fredriksberg,GrassRegister,10000.0,15000.0,1.0,1.0,0.0,0.0,,,98815,623
+Fredriksberg,GrassRegister,50000.0,50000.0,,1.0,0.0,0.0,,,7344,117
+Fredriksberg,HISM,,,,,,,,,93520,2519
+Fredriksberg,OcclusionTagged,,,,,,0.0,,,460,37
+Fredriksberg,Replaceable,,,,,,,,,2150,101
+El Habal,HISM,,,,,,,,,736843,17312
+Pánuco,HISM,,,,,0.0,,0.0,,1297942,15932
+Pánuco,HISM,,,,,,,,,13683,2074
+Kuri Bush,HISM,,,,,,,,,1252567,32225
+Hairpin,HISM,,,,,,,,,97569,2637
+El Habal 2×,HISM,,,,,0.0,,0.0,,1223687,8672
+El Habal 2×,HISM,,,,,,,,,146168,5381
+El Habal 4×,HISM,1400.0,2300.0,,,0.0,0.0,0.0,0.45,359789,1737
+El Habal 4×,HISM,2200.0,3800.0,,,0.0,0.0,0.0,0.5,2075624,7405
+El Habal 4×,HISM,26500.0,36000.0,,,0.0,0.0,0.0,0.35,96635,3185
+El Habal 4×,HISM,,,,,,,,,103831,2705

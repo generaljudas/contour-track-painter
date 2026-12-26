@@ -1,0 +1,11 @@
+level,generated_packages,owners,meshes,cached_bounds,components,slots,active,identity_groups,sorted_origin_misses,raw_origin_misses,sorted_bad_groups,unread_components
+AlsaceS2Munster,509,PCGPartitionActor,23,23,1394,54986,54986,177,0,49252,0,0
+AlsaceS4Saverne,307,PCGPartitionActor,23,23,867,43463,43463,132,0,39006,0,0
+GreeceS3Elatia,522,PCGPartitionActor,4,4,1177,97866,97866,102,0,91648,0,0
+GreeceS4Loutraki,443,PCGPartitionActor,9,9,1589,102151,102151,132,0,92490,0,0
+MonteCarloS1Bollene,541,PCGPartitionActor,23,23,1342,87526,87526,213,0,79759,0,0
+MonteCarloS2Sisteron,596,PCGPartitionActor,22,22,2055,101286,101286,287,0,90312,0,0
+SwedenS1Vargasen,829,PCGPartitionGridActor,18,18,2481,83452,83452,555,0,70523,0,0
+SwedenS3Fredriksberg,579,PCGPartitionGridActor,18,18,2519,93520,93520,946,0,77202,0,0
+WalesS3HafrenNorth,252,PCGPartitionActor,17,17,1132,66827,66827,145,0,57040,0,0
+WalesS4HafrenSouth,163,PCGPartitionActor,16,14,653,65496,65496,55,0,60298,0,0

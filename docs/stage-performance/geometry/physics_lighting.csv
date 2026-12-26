@@ -1,0 +1,17 @@
+World,Collision meshes,Triangles,MB,Shadow imports,Probe imports,Sun flag
+AlsaceS2Munster,1800,2875605,60.4,4,6,On
+AlsaceS4Saverne,461,2698482,55.8,4,6,On
+GreeceS3Elatia,12731,3937535,88.6,4,6,On
+GreeceS4Loutraki,9388,4947808,104.5,4,6,On
+MonteCarloS1Bollene,1409,5499990,131.0,4,6,Omitted
+MonteCarloS2Sisteron,2455,4830905,131.0,4,6,Omitted
+SwedenS1Vargasen,50323,12775869,274.2,4,6,On
+SwedenS3Fredriksberg,13939,6909043,143.1,4,6,On
+WalesS3HafrenNorth,725,3499481,72.0,4,6,On
+WalesS4HafrenSouth,546,1666117,61.9,4,6,On
+El Habal,552,1823892,65.0,4,6,Off
+El Habal 2×,552,1823892,65.0,4,6,Off
+El Habal 4×,552,1823892,65.0,4,6,Off
+Pánuco,551,1933600,67.2,4,6,Off
+Kuri Bush,567,2030041,71.4,4,6,Off
+Hairpin,551,1701289,62.6,4,6,Off

@@ -1,0 +1,44 @@
+{
+  "cbe486bf0432": {
+    "matching_host_meshes": 546,
+    "changed_host_heights": 19,
+    "added_meshes": 6,
+    "added_triangles": 157775,
+    "contact_minus_visual_foreground": 0
+  },
+  "496ddedba45b": {
+    "matching_host_meshes": 546,
+    "changed_host_heights": 9,
+    "added_meshes": 5,
+    "added_triangles": 267483,
+    "contact_minus_visual_foreground": 3
+  },
+  "0de1eaff4c70": {
+    "matching_host_meshes": 546,
+    "changed_host_heights": 0,
+    "added_meshes": 21,
+    "added_triangles": 363924,
+    "contact_minus_visual_foreground": 0
+  },
+  "eff96d56d267": {
+    "matching_host_meshes": 546,
+    "changed_host_heights": 19,
+    "added_meshes": 6,
+    "added_triangles": 157775,
+    "contact_minus_visual_foreground": 0
+  },
+  "caf47f403703": {
+    "matching_host_meshes": 546,
+    "changed_host_heights": 19,
+    "added_meshes": 6,
+    "added_triangles": 157775,
+    "contact_minus_visual_foreground": 0
+  },
+  "5ec43432a8fe": {
+    "matching_host_meshes": 546,
+    "changed_host_heights": 1,
+    "added_meshes": 5,
+    "added_triangles": 35172,
+    "contact_minus_visual_foreground": 0
+  }
+}
