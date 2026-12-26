@@ -15,6 +15,7 @@ from PIL import Image
 SOURCE = '/Game/Environments/GreeceS3Elatia/'
 WELSH = '/Game/Environments/WalesS4HafrenSouth/'
 FOREST_ROAD = WELSH + 'GravelMaterial/MI_WalesS4HafrenSouthGravelRoad1'
+FOREST_TRIM_PARENT = WELSH + 'GravelMaterial/MI_WalesS4HafrenSouthFirstChildRoadside'
 FOREST_TRIM = WELSH + 'GravelMaterialInstances/MI_HafrenSouthGravelRoadside1003'
 FOREST_SOIL = WELSH + 'TerrainMaterialInstances/MI_Terrain9MatBlend1003'
 TRIM = SOURCE + 'RoadMaterialInstances/MI_ElatiaGravelRoadside1030'
@@ -172,6 +173,48 @@ def forest_road(soil):
     return soil.rsplit('/', 1)[0]+'/'+FOREST_ROAD.rsplit('/', 1)[1]
 
 
+# Keep the irregular moss margin outside the measured lane. The original
+# tile can expose a straight cut through wet gravel at the material boundary.
+FOREST_EDGE_BLEND = (.62, .62, 1.24, 1.86)
+
+
+def _forest_roadside(game, art, trim, road):
+    """Let both sides of the seam inherit the same local gravel colours.
+
+    Hafren's tile inherits through a separate roadside instance. Keep the
+    export names of both parents so their public import hashes stay valid.
+    """
+    from goldhill_bend_native import asset_file
+    from native import import_path
+    from stagegen.build.rename import rename_package
+    from stagegen.extract.zen import Package
+
+    from forest_material import override
+
+    parent = road.rsplit('/', 1)[0] + '/' + FOREST_TRIM_PARENT.rsplit('/', 1)[1]
+    art.update(override(game, FOREST_TRIM_PARENT, parent,
+                        {'ExternalBlendingParams': ((1., 1., 2., 3.), FOREST_EDGE_BLEND)}))
+    for source, original, local in ((parent, FOREST_ROAD, road), (trim, FOREST_TRIM_PARENT, parent)):
+        template, raw = art[asset_file(source)]
+        base = Package(raw)
+        linked = Package(art[asset_file(local)][1])
+        refs = [i for i, obj in enumerate(base.imports)
+                if obj >> 62 == 2 and import_path(base, -1-i) == original]
+        if (base.name != source or len(refs) != 1 or linked.name != local
+                or linked.exports[0].name != original.rsplit('/', 1)[1]
+                or not linked.exports[0].public_hash):
+            raise ValueError('Unexpected forest roadside parent for ' + source)
+        saved = Package(rename_package(raw, lambda n: local if n == original else n))
+        index = saved.imports[refs[0]] & 0xffffffff
+        value, = struct.unpack_from('<Q', saved.d, saved.imported_hashes_off + 8*index)
+        if (saved.name != source or saved.imports != base.imports
+                or saved.imported_package_names() != [local if n == original else n for n in base.imported_package_names()]
+                or value != linked.exports[0].public_hash
+                or saved.d[saved.header_size:] != base.d[base.header_size:]):
+            raise ValueError('Forest roadside parent did not round trip for ' + source)
+        art[asset_file(source)] = (template, saved.d)
+
+
 def materials(game, level, *, forest=False):
     root = '/Game/Stagegen/' + level + '/ContinuousGround/'
     targets = {suffix: root + 'T_Soil' + suffix for suffix in INPUTS.values()}
@@ -185,5 +228,7 @@ def materials(game, level, *, forest=False):
         from forest_material import override
         if game.build != '26756580':
             raise ValueError('Unsupported forest gravel material build.')
-        art.update(override(game, FOREST_ROAD, forest_road(terrain), gravel_parameters()))
+        road = forest_road(terrain)
+        art.update(override(game, FOREST_ROAD, road, gravel_parameters()))
+        _forest_roadside(game, art, trim, road)
     return art, trim, terrain, targets

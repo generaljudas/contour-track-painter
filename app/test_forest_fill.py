@@ -69,7 +69,7 @@ class ForestTests(TestCase):
             self.assertFalse(requires_rebuild(job))
             for old in (3, 4, 8):
                 self.assertTrue(requires_rebuild(dict(job, writers=dict(job['writers'], forest=old))))
-            self.assertEqual(job['writers']['gravel_surface'], 'hafren-gravel-v3')
+            self.assertEqual(job['writers']['gravel_surface'], 'hafren-gravel-v4')
             self.assertNotIn('forest', writers())
 
     def test_forest_requires_full_route_before_cooking_the_surround(self):
@@ -137,6 +137,10 @@ class ForestTests(TestCase):
         audit['ground_style']['surface_trial']['profile'] = 'hafren-gravel-v3'
         self.assertFalse(_has_continuous_dunes(audit))
         audit['horizon']['forest_version'] = 5
+        self.assertFalse(_has_continuous_dunes(audit))
+        audit['ground_style']['surface_trial']['profile'] = 'hafren-gravel-v4'
+        self.assertFalse(_has_continuous_dunes(audit))
+        audit['horizon']['forest_version'] = 6
         self.assertTrue(_has_continuous_dunes(audit))
         audit['horizon']['open_survey_edges'] = 1
         self.assertFalse(_has_continuous_dunes(audit))

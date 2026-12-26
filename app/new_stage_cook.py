@@ -39,7 +39,7 @@ def writers(*, driver_trial=False, forest=False):
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = FOREST_PROFILE if forest else PROFILE_ID
         if forest:
-            versions['forest'] = 10
+            versions['forest'] = 11
     return versions
 
 
@@ -482,8 +482,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         if fresh:
             from gravel_surface import generate
             if forest:
-                from ground_masks import FOREST_ROAD, FOREST_TRIM, FOREST_SOIL
-                ground_report.update(forest_sources=[FOREST_ROAD, FOREST_TRIM, FOREST_SOIL])
+                from ground_masks import FOREST_ROAD, FOREST_TRIM, FOREST_TRIM_PARENT, FOREST_SOIL
+                ground_report.update(forest_sources=[FOREST_ROAD, FOREST_TRIM, FOREST_TRIM_PARENT, FOREST_SOIL])
                 progress('Laying Hafren gravel and blending forest shoulders.')
             else:
                 progress('Laying Elatia Blend 1.0 gravel and blending the shoulders.')

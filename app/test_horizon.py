@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 from horizon import _inside, PRESETS
-from dune_surround import _terrain, prepare_terrain
+from dune_surround import _forest_ridges, _terrain, prepare_terrain
 from far_away import validate_config
 from collaboration import merge
 
@@ -21,6 +21,28 @@ def terrain(value):
 
 
 class HorizonTests(unittest.TestCase):
+    def test_forest_rounds_ridge_geometry_and_shading_beyond_tree_support(self):
+        # A descending ridge with alternating high and low crests. Smoothing
+        # only its vertex normals would leave the entire sawtooth visible.
+        x, y = np.meshgrid(np.arange(0., 2049., 32.), np.arange(0., 1025., 32.))
+        z = 240. - .15*x + 12.*np.cos(x*np.pi/32.)
+        vertices = np.column_stack((x.ravel(), y.ravel(), z.ravel()))
+        idx = np.arange(x.size).reshape(x.shape)
+        a, b, c, d = [i.ravel() for i in (idx[:-1, :-1], idx[:-1, 1:], idx[1:, :-1], idx[1:, 1:])]
+        faces = np.vstack((np.column_stack((a, b, c)), np.column_stack((c, b, d))))
+        original = vertices.copy()
+        far, normal = _forest_ridges(vertices, faces, x.ravel())
+        near = x.ravel() <= 345.
+        np.testing.assert_array_equal(vertices[near], original[near])
+        np.testing.assert_array_equal(vertices[:, :2], original[:, :2])
+        # Check both height and the derivative on the interior of the slope.
+        inside = (x.ravel() >= 704.) & (x.ravel() <= 1504.)
+        np.testing.assert_allclose(vertices[inside, 2], 240.-.15*x.ravel()[inside], atol=.01)
+        slopes = normal[inside[far]]
+        np.testing.assert_allclose(slopes[:, 0]/slopes[:, 2], .15, atol=.001)
+        np.testing.assert_allclose(slopes[:, 1], 0., atol=.001)
+        np.testing.assert_allclose(np.linalg.norm(normal, axis=1), 1.)
+
     def test_surround_has_no_holes_and_never_covers_the_survey(self):
         original = road(); frozen = copy.deepcopy(original)
         v, f, normals, report = terrain(original)

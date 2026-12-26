@@ -11,6 +11,10 @@ from horizon import _adjacency, _inside, _internal_seam, _normals, _rim, _triang
 
 RIM_BLEND_M = 1080.
 NORMAL_BLEND_START_M = 650.
+# Leave a further 20 m beyond the 345 m outer stand before rounding crests.
+FOREST_KEEP_M = 365.
+FOREST_BLEND_M = 450.
+FOREST_FILTER_M = 88.
 SKIRT_POINTS = 256
 LATTICE_SEED = 20261212
 
@@ -43,6 +47,44 @@ def _phase(variation):
     return np.array([variation*723., variation*1279.])
 
 
+def _forest_ridges(points, top, distance):
+    """Resample the wooded skyline and its lighting from one smooth height field."""
+    from scipy.interpolate import RectBivariateSpline
+    from scipy.ndimage import gaussian_filter
+
+    # Integrate the irregular surface in metres, not mesh hops. Weight each
+    # vertex by the projected area it represents so the denser inner bands
+    # do not pull the skyline toward the road. Exclude the vertical skirt.
+    tri = points[top, :2]
+    a, b = tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0]
+    area = np.abs(a[:, 0]*b[:, 1]-a[:, 1]*b[:, 0])
+    weights = np.bincount(top.ravel(), weights=np.repeat(area, 3), minlength=len(points))
+    xy = points[:, :2]
+    step = max(32., np.ptp(xy, axis=0).max()/768)
+    grid = (xy-xy.min(axis=0))/step + 2
+    shape = tuple(np.ceil(grid.max(axis=0)).astype(int)+3)
+    height, mass = np.zeros(shape), np.zeros(shape)
+    i, j = grid.astype(int).T
+    u, v = grid.T - [i, j]
+    for x, dx in enumerate((1-u, u)):
+        for y, dy in enumerate((1-v, v)):
+            weight = weights*dx*dy
+            np.add.at(height, (i+x, j+y), weight*points[:, 2])
+            np.add.at(mass, (i+x, j+y), weight)
+    # Normalized convolution avoids dragging the circular boundary down to zero.
+    sigma = FOREST_FILTER_M/step
+    field = gaussian_filter(height, sigma)/np.maximum(gaussian_filter(mass, sigma), 1.e-9)
+    surface = RectBivariateSpline(np.arange(shape[0]), np.arange(shape[1]), field)
+    # Keep the surveyed heights and a buffer beyond the planted band.
+    far = (distance > FOREST_KEEP_M) & (weights > 0)
+    x, y = grid[far].T
+    blend = _smoothstep((distance[far]-FOREST_KEEP_M)/(FOREST_BLEND_M-FOREST_KEEP_M))
+    points[far, 2] += blend * (surface.ev(x, y) - points[far, 2])
+    analytic = np.column_stack((-surface.ev(x, y, dx=1), -surface.ev(x, y, dy=1), np.full(len(x), step)))
+    analytic /= np.linalg.norm(analytic, axis=1)[:, None]
+    return far, analytic
+
+
 def _exterior(track, rim, edges, ridge, forest=False):
     # The North Wales showcase retains the original, untrimmed landscape frame.
     centre = (np.array([1343.4420799999998, 342.77707999999996]) if ridge else
@@ -72,10 +114,15 @@ def _exterior(track, rim, edges, ridge, forest=False):
     if ridge or forest:
         # The close and middle bands use denser, disjoint samples. A regular
         # distant lattice alone drops measured ridges near the forest.
-        chunks = [xy[tree.query(xy)[0] > 420.]]
+        bands = [(13., 0., 130.), (27., 130., 420.)]
+        if forest:
+            # The first exposed crests can fill the view. Keep their silhouette
+            # finer than the distant lattice without changing the planted bands.
+            bands.append((27., 420., 900.))
+        chunks = [xy[tree.query(xy)[0] > bands[-1][2]]]
         low, high = rim[:, :2].min(axis=0), rim[:, :2].max(axis=0)
         rng = np.random.default_rng(13466)
-        for spacing, inner, outer in ((13., 0., 130.), (27., 130., 420.)):
+        for spacing, inner, outer in bands:
             axes = [np.arange(a-outer, b+outer, spacing) for a, b in zip(low, high)]
             grid = np.stack(np.meshgrid(*axes), axis=-1).reshape(-1, 2)
             grid += rng.uniform(-.12*spacing, .12*spacing, grid.shape)
@@ -177,8 +224,8 @@ def prepare_terrain(track, *, rim_normals=None, forest=False):
                    for edge in internal)):
         raise ValueError('The dune landscape could not match the measured boundary.')
 
-    # Mesh normals only cover the survey join. Different diagonal orientations
-    # on the distant triangles share the analytic surface normals.
+    # Blend from the survey join and underlying triangles to the smooth
+    # derivative of each distant landscape, independent of diagonal splits.
     adjacency, n = _adjacency(top, len(points))
     position_distance = tree.query(points[:, :2])[0]
     template = points
@@ -187,23 +234,27 @@ def prepare_terrain(track, *, rim_normals=None, forest=False):
         points = template.copy()
         heights = elevations(variation)
         points[len(rim):len(rim)+len(exterior), 2] = heights
+        if forest:
+            far, ridge_normals = _forest_ridges(points, top, position_distance)
+            heights = points[len(rim):len(rim)+len(exterior), 2]
         points[lower, 2] = min(heights.min(), rim[:, 2].min())-2000
         normals = _normals(points, top, adjacency, n)
         # Rim vertices used solely by a redundant internal edge can be unreferenced.
         normals[np.linalg.norm(normals, axis=1) < 1.e-8] = (0., 0., 1.)
-        local_xy = points[:, :2]-centre+_phase(variation)
-        step_m = .5
-        dx = np.array([step_m, 0.])
-        dy = np.array([0., step_m])
-        gx = (_dune_relief(local_xy+dx)-_dune_relief(local_xy-dx))/(2*step_m)
-        gy = (_dune_relief(local_xy+dy)-_dune_relief(local_xy-dy))/(2*step_m)
-        analytic = np.column_stack((-gx, -gy, np.ones(len(points))))
-        analytic /= np.linalg.norm(analytic, axis=1)[:, None]
-        alpha = _smoothstep((position_distance-NORMAL_BLEND_START_M)/(RIM_BLEND_M-NORMAL_BLEND_START_M))
-        normals = normals*(1-alpha[:, None])+analytic*alpha[:, None]
         if forest:
-            normals = _normals(points, top, adjacency, n)
-            normals[np.linalg.norm(normals, axis=1) < 1.e-8] = (0., 0., 1.)
+            alpha = _smoothstep((position_distance[far]-FOREST_BLEND_M)/130.)[:, None]
+            normals[far] = normals[far]*(1-alpha) + ridge_normals*alpha
+        else:
+            local_xy = points[:, :2]-centre+_phase(variation)
+            step_m = .5
+            dx = np.array([step_m, 0.])
+            dy = np.array([0., step_m])
+            gx = (_dune_relief(local_xy+dx)-_dune_relief(local_xy-dx))/(2*step_m)
+            gy = (_dune_relief(local_xy+dy)-_dune_relief(local_xy-dy))/(2*step_m)
+            analytic = np.column_stack((-gx, -gy, np.ones(len(points))))
+            analytic /= np.linalg.norm(analytic, axis=1)[:, None]
+            alpha = _smoothstep((position_distance-NORMAL_BLEND_START_M)/(RIM_BLEND_M-NORMAL_BLEND_START_M))
+            normals = normals*(1-alpha[:, None])+analytic*alpha[:, None]
         normals[lower] = np.column_stack((np.cos(angle), np.sin(angle), np.zeros(SKIRT_POINTS)))
         if rim_normals is not None:
             seam = np.unique(constraints)
@@ -216,17 +267,17 @@ def prepare_terrain(track, *, rim_normals=None, forest=False):
             'radius_m': round(radius, 2), 'grid_target_m': round(step, 2),
             'joined_survey_edges': len(boundary)-len(internal),
             'interior_seam_edges_ignored': len(internal), 'open_survey_edges': 0,
-            'collision': False, 'analytical_normals_from_survey_edge_m': RIM_BLEND_M,
-            'dune_relief_p95_minus_p05_m': round(float(np.ptp(np.percentile(_dune_relief(local_xy[position_distance > RIM_BLEND_M]), [5, 95]))), 2),
-            'maximum_analytic_dune_slope_degrees': round(float(np.degrees(np.arctan(np.hypot(gx, gy))).max()), 2),
+            'collision': False,
         }
         if rim_normals is not None:
             report['shared_normal_vertices'] = len(seam)
         if forest:
-            for key in ('analytical_normals_from_survey_edge_m', 'dune_relief_p95_minus_p05_m',
-                        'maximum_analytic_dune_slope_degrees'):
-                del report[key]
-            report.update(relief_m=round(float(np.ptp(heights)), 2), forest_version=5)
+            report.update(relief_m=round(float(np.ptp(heights)), 2), forest_version=6,
+                          ridge_filter_m=FOREST_FILTER_M, ridge_blend_m=[FOREST_KEEP_M, FOREST_BLEND_M])
+        else:
+            report.update(analytical_normals_from_survey_edge_m=RIM_BLEND_M,
+                          dune_relief_p95_minus_p05_m=round(float(np.ptp(np.percentile(_dune_relief(local_xy[position_distance > RIM_BLEND_M]), [5, 95]))), 2),
+                          maximum_analytic_dune_slope_degrees=round(float(np.degrees(np.arctan(np.hypot(gx, gy))).max()), 2))
         return points, faces, normals, report
     return render
 

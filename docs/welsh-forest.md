@@ -27,6 +27,29 @@ On a 7.51 km Kuri Bush survey, six pieces of fallen branch litter overlapped two
 
 Forest writer 10 treats the generated branch mesh at its normal scale as ground cover for [replay sightlines](../app/replay_cameras.py). The footprint still reserves space for course markers and spectators. Manual props, enlarged branches, trees, terrain and crowd checks keep their previous rules. Rebuild older forest drafts to refresh the replay plan.
 
+## Kuri Bush wet gravel and distant ridges
+
+On this 7.51 km route the driving mesh meets the Welsh roadside transition directly. The initial local gravel adjustment reduced the brightness of the lane layers to 64% but left the shoulder linked to the brighter reference material. Continuous coordinates and normals did not guarantee matching colours. A driver's wet-road screenshot made the boundary particularly easy to see.
+
+The [ground writer](../app/ground_masks.py) now links the shoulder to the same local gravel instance through its own Welsh roadside parent. Sharing the colour alone left the line visible under a puddle. At 338 m with full wetness, tests of the roadside blend showed a sharp moss cutoff with the original (1, 1, 2, 3) and too little soil at half those values. Use (0.62, 0.62, 1.24, 1.86) on the local roadside parent. This leaves the actual road material, tyre wear and wetness controls alone. The edge and outer soil retain their shared terrain masks. Verify the chain in the packaged output and check it in ACR at both zero and full wetness with no snow. Verify that the lane, road profile, timing lines and painted objects remain unchanged.
+
+The original outer terrain combined small creases with a coarse lattice. This made distant slopes look angular in silhouette and in direct light. Forest surround 6 [smooths the actual ridge heights](../app/dune_surround.py) after the planted zone, increases coverage of the first visible crest with 27 m sampling out to 900 m and derives the distant shading normals from that same surface. The green material is unchanged. Keep the original vertex heights through 365 m from the survey rim. Refit exterior vegetation to the resulting triangles. Additional points farther away can change which diagonal divides a square of measured samples. On Kuri Bush the surround went from 202,678 to 221,738 triangles. The lighting remains isolated. Rebuild a saved forest draft to pick up forest writer 11 and gravel profile 4. Replanting is unnecessary.
+
+### Moving replay comparison with Kuri Bush
+
+On 26 December 2026 the same PC ran all stages in offline Free Practice with the Fabia Rally2, clear noon, dry road, no snow, 1920 × 1080 and a 75 Hz display with VSync. Each sample followed the local road centreline for 320 m at 20 m/s using the same 82° road camera, moving streaming source and replay settings. Three runs cover 960 m per stage. Kuri Bush starts at 780, 2,040 and 6,230 m, Hafren South at 1,000, 2,450 and 3,020 m and Hafren North at 2,160, 4,520 and 9,010 m. Include all three sweeps. Trim 120 ms at each end and pool the PresentMon primary swap chain intervals. These numbers are application frame intervals.
+
+| Stage | Intervals | Seconds | FPS | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hafren South | 2,895 | 47.32 | 61.18 | 19.82 | 22.38 |
+| Hafren North | 3,367 | 47.33 | 71.14 | 15.93 | 16.43 |
+| Kuri Bush before | 2,865 | 47.29 | 60.59 | 19.93 | 22.31 |
+| Kuri Bush rebuilt | 2,862 | 47.26 | 60.56 | 19.92 | 22.34 |
+
+The rebuilt sprint tracked Hafren South within 1 FPS and was about 11 FPS behind North. The 0.03 FPS change between sprint builds is too small to distinguish from run variation. Ten matching camera positions on each build were also checked at 0% and 100% wetness. The wet cutoff was much less visible at 338 m, though strong reflections could still reveal a faint line. The short dry replay samples leave cockpit performance, wet frame times and GPU headroom untested. North approached the display limit during one pass. Compare these stages within this table only. The earlier Hafren Ridge run used a different display session.
+
+The [placement census method](stage-performance/METHODS.md) counts active transforms against the full centre spline including approach and runout. In the original Kuri Bush Sprint build, 356,316 foreground and 62,973 exterior foliage placements were within 40 m, or 54,648 per km. The reference study found 40,131 on South and 39,045 on North. Tree-folder placements beyond 72 m were 4,376 per km on Kuri, 7,995 on South and 3,284 on North. The exterior has 115,715 plants including 77,479 trees. On this rebuild, 63 exterior placements were replaced as the fitted slope changed. All 417,911 editable placements kept their positions to within a millimetre. Each count refers to placements, some of which depict clumps. Counts do not measure visibility, draw calls or GPU work. The comparison gives a reason to examine near-road rendering before reducing tree density.
+
 ## First preview on Hafren Ridge
 
 The branch preview regenerated exactly 198,229 saved placements through the paged editor API. The final build took 231 seconds during another review, including 146 seconds on dressing and cameras. The cooked stage had 33,442 additional trees, 5,388 joined survey edges, zero open edges and 803,811,546 bytes in the build audit. Reading the installed Forward section confirmed the Hafren South lane material, two local shoulder bindings and shared local soil. The local shoulder and soil exports match their Welsh material templates and each binds three local control maps. The fresh build isolated the sky and disabled precomputed sun lighting. Only clear noon was checked live.
