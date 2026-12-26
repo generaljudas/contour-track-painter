@@ -18,7 +18,7 @@ SUITES = (
     'test_preview_cache', 'test_replay_cameras', 'test_scenery_policy',
     'test_showcases', 'test_spectator_preview', 'test_continuous_ground', 'test_stage_dressing',
     'test_draft_listing', 'test_new_stage_install', 'test_survey_review', 'test_pace_note_edits',
-    'test_free_draw_import', 'test_camber', 'test_stage_protection',
+    'test_free_draw_import', 'test_camber', 'test_stage_protection', 'test_stage_releases',
 )
 
 

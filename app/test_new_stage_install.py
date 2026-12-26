@@ -314,57 +314,57 @@ class InstallTests(unittest.TestCase):
         self.assertNotIn('stage_management_error', result)
         return folder/'install-plan.json', plan['plan_id'], menu
 
-    def editor_pair(self):
+    def editor_start(self):
         first, _, menu = self.registered_build(82, editor=True)
-        second, code, menu = self.registered_build(83, menu, editor=True)
         self.assertEqual(self.last_result['cleanup']['builds'], 0)
-        return first.parent, second, code, menu
+        return first.parent, menu
 
-    def test_cleanup_keeps_one_reversible_update_and_never_touches_a_pending_build(self):
+    def test_retention_keeps_active_build_and_pending_draft_only(self):
         from stage_version import verify_active
-        first, second, code, menu = self.editor_pair()
+        first, menu = self.editor_start()
         pending, *_ = self.build(91)
+        draft = self.data/'drafts'/'sample.json'
+        draft.parent.mkdir()
+        draft.write_bytes(b'author')
         size = sum(f.stat().st_size for f in first.iterdir())
-        third, approval, _ = self.registered_build(84, menu, editor=True)
-        self.assertEqual(self.last_result['cleanup'], dict(builds=1, bytes=size))
+        second, code, menu = self.registered_build(83, menu, editor=True)
+        self.assertEqual(self.last_result['cleanup']['builds'], 1)
+        self.assertGreater(self.last_result['cleanup']['bytes'], size)
         self.assertFalse(first.exists())
+        self.assertFalse((second.parent/'backup').exists())
         self.assertTrue((pending/'project.trackpaint.json').exists())
-        self.assertEqual(verify_active(self.key)['plan_id'], approval)
-        install.restore(third, approval)
+        self.assertEqual(draft.read_bytes(), b'author')
         self.assertEqual(verify_active(self.key)['plan_id'], code)
-        with self.assertRaisesRegex(ValueError, 'no longer available'):
+        with self.assertRaisesRegex(ValueError, 'GitHub Releases'):
             install.restore(second, code)
         self.assertEqual(verify_active(self.key)['plan_id'], code)
-
-    def test_retention_rotates_through_successive_installs_including_backups(self):
-        first, second, _, menu = self.editor_pair()
         third, _, menu = self.registered_build(84, menu, editor=True)
-        self.registered_build(85, menu, editor=True)
-        self.assertFalse(first.exists())
-        self.assertFalse(second.parent.exists())
-        self.assertTrue(third.exists())
-        self.assertEqual(self.last_result['cleanup']['builds'], 1)
+        fourth, code, _ = self.registered_build(85, menu, editor=True)
+        self.assertFalse(second.exists())
+        self.assertFalse(third.exists())
+        self.assertEqual(set((self.data/'builds').iterdir()), {fourth.parent, pending})
+        self.assertFalse((fourth.parent/'backup').exists())
+        self.assertEqual(verify_active(self.key)['plan_id'], code)
 
     def test_retention_leaves_changed_packages_and_unknown_files_alone(self):
         from stage_version import verify_active
-        first, second, _, menu = self.editor_pair()
+        first, menu = self.editor_start()
         package = next(first.glob('*.ucas'))
         package.write_bytes(b'edited')
-        third, approval, menu = self.registered_build(84, menu, editor=True)
+        second, approval, menu = self.registered_build(83, menu, editor=True)
         self.assertEqual(self.last_result['cleanup']['skipped'], 1)
         self.assertEqual(verify_active(self.key)['plan_id'], approval)
         self.assertEqual(package.read_bytes(), b'edited')
         (second.parent/'notes.txt').write_bytes(b'keep')
-        self.registered_build(85, menu, editor=True)
+        self.registered_build(84, menu, editor=True)
         self.assertEqual(self.last_result['cleanup']['skipped'], 2)
-        self.assertTrue(third.exists())
         self.assertEqual((second.parent/'notes.txt').read_bytes(), b'keep')
 
     def test_retention_never_follows_links_or_other_registry_references(self):
-        first, _, _, menu = self.editor_pair()
+        first, menu = self.editor_start()
         other = self.root/'other'
         other.hardlink_to(next(first.glob('*.ucas')))
-        third, _, _ = self.registered_build(84, menu, editor=True)
+        second, _, _ = self.registered_build(83, menu, editor=True)
         self.assertEqual(self.last_result['cleanup']['skipped'], 1)
         self.assertTrue(first.exists())
         other.unlink()
@@ -372,28 +372,47 @@ class InstallTests(unittest.TestCase):
         data['stages']['lidar-ffffffffffff'] = dict(source=str(first))
         with patch.object(install.management, 'registry', return_value=data):
             from build_retention import retire
-            self.assertEqual(retire(install.read(third), third.parent)['builds'], 0)
+            self.assertEqual(retire(install.read(second), second.parent)['builds'], 0)
         self.assertTrue(first.exists())
 
     def test_retention_keeps_protected_plans_and_stage_manager_recovery(self):
         from build_retention import retire
-        first, _, _, menu = self.editor_pair()
+        first, menu = self.editor_start()
         plan = (first/'install-plan.json').read_bytes()
         op = self.data/'stage-management'/('a'*24)
         op.mkdir(parents=True)
         (op/'plan.json').write_text(json.dumps(dict(source=str(first))))
-        third, _, _ = self.registered_build(84, menu, editor=True)
+        second, _, _ = self.registered_build(83, menu, editor=True)
         self.assertEqual(self.last_result['cleanup']['builds'], 0)
         self.assertTrue((first/'installation.json').exists())
         pin = {self.key:dict(plan_id=json.loads(plan)['plan_id'])}
-        with patch('stage_protection.policies',return_value=pin), \
-             patch.object(install.management,'operation_directories',return_value=[]):
-            self.assertEqual(retire(install.read(third), third.parent)['builds'], 1)
+        with patch('stage_protection.policies',return_value=pin), patch.object(install.management,'operation_directories',return_value=[]):
+            self.assertEqual(retire(install.read(second), second.parent)['builds'], 1)
+            self.assertEqual(retire(install.read(second), second.parent)['bytes'], 0)
         self.assertEqual([p.name for p in first.iterdir()], ['install-plan.json'])
         self.assertEqual((first/'install-plan.json').read_bytes(), plan)
 
+    def test_changed_rollback_folder_blocks_cleanup_after_commit(self):
+        from build_retention import retire
+        first, menu = self.editor_start()
+        with patch('build_retention.retire', return_value={}):
+            second, _, _ = self.registered_build(83, menu, editor=True)
+        backup = second.parent/'backup'
+        item = next(backup.glob('*.ucas'))
+        original = item.read_bytes()
+        item.write_bytes(b'bad')
+        with self.assertRaisesRegex(ValueError, 'rollback package'):
+            retire(install.read(second), second.parent)
+        self.assertTrue(first.exists())
+        item.write_bytes(original)
+        (backup/'extra.txt').write_bytes(b'keep')
+        with self.assertRaisesRegex(ValueError, 'rollback folder'):
+            retire(install.read(second), second.parent)
+        self.assertTrue(first.exists())
+        self.assertTrue(item.exists())
+
     def test_failed_registration_does_not_start_cleanup(self):
-        first, _, _, menu = self.editor_pair()
+        first, menu = self.editor_start()
         folder, *_ = self.build(84, b'new', menu)
         plan = install.prepare(folder)
         with patch.object(install.management, 'register_installation_locked', side_effect=OSError('busy')), \
@@ -405,7 +424,7 @@ class InstallTests(unittest.TestCase):
 
     def test_cleanup_failure_cannot_reverse_a_committed_install(self):
         from stage_version import verify_active
-        first, _, _, menu = self.editor_pair()
+        first, menu = self.editor_start()
         with patch('build_retention.retire', side_effect=PermissionError('file busy')):
             _, approval, _ = self.registered_build(84, menu, editor=True)
         self.assertEqual(self.last_result['cleanup_error'], 'file busy')
@@ -414,7 +433,9 @@ class InstallTests(unittest.TestCase):
         self.assertTrue(first.exists())
 
     def test_broken_history_cannot_select_deletion_targets(self):
-        first, second, _, menu = self.editor_pair()
+        first, menu = self.editor_start()
+        with patch('build_retention.retire', return_value={}):
+            second, _, menu = self.registered_build(83, menu, editor=True)
         original = second.read_bytes()
         second.write_text(json.dumps(dict(json.loads(original), source=str(first))))
         self.registered_build(84, menu, editor=True)

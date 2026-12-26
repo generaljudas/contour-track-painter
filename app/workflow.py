@@ -261,8 +261,8 @@ def worker(identity,phase):
             message = 'Installed successfully. Your current painting is unchanged.'
             if receipt.get('cleanup_error'):
                 message += ' Automatic cleanup was incomplete. ' + receipt['cleanup_error']
-            elif receipt.get('cleanup', {}).get('builds'):
-                message += ' Freed {:.1f} GB from older builds.'.format(receipt['cleanup']['bytes']/1e9)
+            elif receipt.get('cleanup', {}).get('bytes'):
+                message += ' Freed {:.1f} GB from older builds and temporary backups.'.format(receipt['cleanup']['bytes']/1e9)
             emit(identity,status='installed',receipt=receipt,message=message)
         except Exception as exc:
             import traceback;traceback.print_exc()

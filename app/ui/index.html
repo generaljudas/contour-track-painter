@@ -18,6 +18,7 @@
     <button id="open">Import painting file</button>
     <button id="download">Export painting file</button>
     <button id="exportScene">Export builder scene</button>
+    <button id="recoverPublished">Recover published stage…</button>
    </div>
   </div>
  </div>
@@ -70,6 +71,26 @@
   </div>
  </div>
 </section>
+<dialog id="releaseDialog" aria-labelledby="releaseHeading">
+ <form method="dialog"><button class="close" aria-label="Close recovery">×</button></form>
+ <small>GITHUB RELEASES</small>
+ <h2 id="releaseHeading">Recover a published stage</h2>
+ <p>Choose a Christmas Rally R2 stage. Contour saves a verified ZIP in Downloads and joins both Kuri Bush parts automatically.</p>
+ <label for="releaseStage">Forward stage</label>
+ <select id="releaseStage">
+  <option value="habal">El Habal – La Noria · 1.55 GB</option>
+  <option value="panuco">Pánuco – Copala · 1.68 GB</option>
+  <option value="hairpin">Free Draw Hairpin · 417 MB</option>
+  <option value="kuri">Kuri Bush · 2.66 GB</option>
+ </select>
+ <div class="release-actions">
+  <button class="primary" id="getRelease">Download ZIP</button>
+  <button id="browseReleases">All GitHub releases</button>
+ </div>
+ <p id="releaseNotice" role="status"></p>
+ <p>Downloading leaves your game and drafts unchanged. Follow the release instructions before installing. Never copy a ZIP over a managed stage.</p>
+ <p>For unpublished versions, open a saved draft and rebuild it.</p>
+</dialog>
 <dialog id="camber" aria-labelledby="camberHeading">
  <div class="cb-top">
   <h2 id="camberHeading">Camber in 3D</h2>
