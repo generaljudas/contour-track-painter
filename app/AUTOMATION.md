@@ -89,7 +89,13 @@ Call `loading_photo.import` with a local `path` to a PNG, JPEG or WebP. Save the
 
 An editable full LiDAR draft can carry `pace_note_edits`. Each edit supplies `station_m` from the generated pace-note table, its `expected` list of original turn tokens, and a `cue` of `KinksStartingLeft`, `KinksStartingRight` or `null` to remove the matched call. Use the table's survey station, which includes the approach, and retain the stored precision. Save the list on the project with `draft.create` or `draft.replace`. Contour checks the original calls before applying edits. Deleting the field restores automatic calls on a full rebuild. The desktop preserves this field when saving.
 
-## Generate Welsh Forest on the local preview branch
+## Apply an ecosystem on a full LiDAR or Free Draw route
+
+The editor combines a paged foreground job with the matching background and shoulder settings in a single undoable change. The API keeps these steps explicit. Read `far_away.presets` to discover available backgrounds. Stage creation alone can supply a default skyline without any added plants. Check that the complete placement list loaded before creating or replacing a draft. The desktop warning before building a manual or mismatched layout does not change the headless build contract.
+
+For Desert Dunes set `far_away` to `{"preset":"elatia_360"}` and use Greece Style Fill with both flags false. Keep an existing Elatia skyline variation. For surveyed dunes prepare Imperial first and pair `imperial_360` with `imperial: true`. Do not combine the Imperial and forest flags. Unchanged settings and manual placements survive a fill. Keep an existing backup when testing a new preset. The 0.3.26 download predates Welsh Forest.
+
+### Welsh Forest
 
 Pass `forest: true` with `stage`, `revision` and optional `manual` to `greece_fill.start`. Follow the same polling and paging protocol as Greece Style Fill. Replace placements beginning with `welsh-forest-` or `greece-soft-fill-`, retaining manual objects. Set `far_away` to `{"preset":"forest_360"}` and save explicitly. Match the UI by changing the standard `road_texture_width_m` from 5.5 to 1.2 for forest. Leaving forest restores 5.5 if the width is 1.2. Preserve other widths, including null. The surrounding trees are generated during the build and stay outside the editable painting. Do not open a forest draft with older editors.
 

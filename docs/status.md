@@ -13,9 +13,9 @@ Choose the row that matches what you installed. The editor and prebuilt stages h
 
 For a stage you already installed, use its original management tool. Close ACR for installation and use offline Free Practice. For the editor, keep named drafts and your existing workspace. A prebuilt stage download cannot recreate an editable draft.
 
-## Local branch preview
+## Source preview
 
-Welsh Forest + 360° is available only in the local forest preview. Its new preset needs the matching editor. Keep a separate draft for released editors. See the [user guide](getting-started.md).
+[Choose your ecosystem](getting-started.md#choose-your-ecosystem) pairs planting and a 360° landscape on full LiDAR and Free Draw routes. **Welsh Forest** includes Hafren gravel, a forest surround and stage-specific lighting. **Desert Dunes** combines existing Greece foliage and Elatia gravel with a dune skyline. The 0.3.26 ZIP still offers **Autofill** and **360° background** separately and cannot open a Welsh Forest painting. Keep a separate compatible draft for that editor. The [forest study](welsh-forest.md) records offline replay comparisons. Full driving and performance validation remain open.
 
 ## Merged on main
 

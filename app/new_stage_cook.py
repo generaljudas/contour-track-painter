@@ -39,7 +39,7 @@ def writers(*, driver_trial=False, forest=False):
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = FOREST_PROFILE if forest else PROFILE_ID
         if forest:
-            versions['forest'] = 8
+            versions['forest'] = 9
     return versions
 
 
@@ -99,7 +99,7 @@ def _inputs(doc, track):
     if doc.get('removed') or getattr(track, 'instances', {}):
         raise ValueError('Imported LiDAR worlds must start without original scenery objects.')
     from far_away import validate_config
-    from horizon import PRESETS as SURROUNDS
+    from horizon import FOREST_PRESET, PRESETS as SURROUNDS
     validate_config(doc.get('far_away'))
     if doc.get('far_away') and doc['far_away']['preset'] not in SURROUNDS:
         raise ValueError('Far away scenery requires a 360° background preset for LiDAR worlds.')
@@ -107,7 +107,10 @@ def _inputs(doc, track):
     validate_width(doc.get('road_texture_width_m'))
     if doc.get('ground_style') not in (None, 'wales-fresh-exp1'):
         raise ValueError('Unknown experimental ground style.')
-    window = _window(doc, length, getattr(track, 'metadata', {}).get('test_window'))
+    saved_window = getattr(track, 'metadata', {}).get('test_window')
+    window = _window(doc, length, saved_window)
+    if (window or saved_window) and (doc.get('far_away') or {}).get('preset') == FOREST_PRESET:
+        raise ValueError('Welsh Forest requires a full route. Choose another background for a short painting test.')
     if 'pace_note_edits' in doc:
         from pace_note_edits import for_project
         for_project(doc, track)

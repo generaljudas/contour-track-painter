@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 const code=await readFile(new URL('./ui/greece_fill_ui.js',import.meta.url),'utf8');
-const {GreeceFillUI,applyGreeceFill}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {GreeceFillUI,applyGreeceFill,ecosystemWarning}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const elements=new Map();
-for(const id of ['autofillType','greeceFill','greeceFillPanel','greeceFillDialog','greeceFillProgress','cancelGreeceFill']){
+for(const id of ['ecosystem','ecosystemDialog','chooseForest','chooseDesert','ecosystemManual','ecosystemWarning','ecosystemImperial',
+ 'autofillType','greeceFill','greeceFillPanel','greeceFillDialog','greeceFillProgress','cancelGreeceFill']){
  elements.set(id,{open:false,addEventListener(){},showModal(){this.open=true},close(){this.open=false}});
 }
 elements.get('autofillType').value='greece';
@@ -112,3 +113,95 @@ applyGreeceFill(state.doc,forest,true);
 assert.equal(state.doc.road_texture_width_m,3);
 assert.deepEqual(state.doc.added,[{id:'hand'},...forest]);
 console.log('Forest preset, custom width, reopen and reversible replacement passed.');
+
+// A skyline on a fresh route is not evidence of a completed fill.
+const el=id=>elements.get(id);
+const manual={id:'fence',x:30,y:70};
+const fresh={stage:ready.stage,revision:ready.revision,road_texture_width_m:5.5,
+ far_away:{preset:'elatia_360'},added:[]};
+state.doc=structuredClone(fresh);
+ui.render();
+let resumes=0,built=0,edits=0;
+assert.equal(ui.checkBuild(()=>resumes++),false);
+assert.equal(el('ecosystemDialog').open,true);
+assert.match(el('ecosystemWarning').textContent,/no painted scenery/);
+assert.deepEqual(state.doc,fresh);
+el('ecosystemManual').onclick();
+assert.equal(resumes,1);
+assert.deepEqual(state.doc,fresh);
+state.doc.added=[manual];
+assert.match(ecosystemWarning(state.doc),/manual scenery/);
+const old=structuredClone(state.doc);
+const dry=[{id:'greece-soft-fill-v2-s-bush-1'},{id:'greece-soft-fill-v2-s-tree-2'}];
+let returned=forest,requests=[];
+ui.rpc=async(method,params)=>{
+ requests.push(method);
+ if(method==='greece_fill.start'){
+  assert.deepEqual(params.manual,[[30,70]]);
+  assert.equal(params.forest,returned===forest);
+  assert.equal(params.imperial,returned[0].id.includes('v2-i-'));
+  return ready;
+ }
+ if(method==='greece_fill.page')return {total:2,placements:returned,next_offset:null};
+};
+ui.apply=(rows,woods,preset)=>{edits++;applyGreeceFill(state.doc,rows,woods,preset)};
+ui.onReady=()=>built++;
+el('ecosystem').onclick();
+globalThis.confirm=()=>false;
+await el('chooseForest').onclick();
+assert.deepEqual(state.doc,old);
+assert.equal(built,0);
+globalThis.confirm=()=>true;
+await el('chooseForest').onclick();
+assert.equal(edits,1);
+assert.equal(built,1);
+assert.equal(ui.checkBuild(),true);
+assert.equal(state.doc.road_texture_width_m,1.2);
+assert.deepEqual(state.doc.added,[manual,...forest]);
+assert.equal(state.doc.far_away.preset,'forest_360');
+const woods=structuredClone(state.doc);
+el('ecosystem').onclick();
+returned=dry;
+await el('chooseDesert').onclick();
+assert.equal(ui.checkBuild(),true);
+assert.equal(state.doc.far_away.preset,'elatia_360');
+assert.equal(state.doc.road_texture_width_m,5.5);
+assert.deepEqual(state.doc.added,[manual,...dry]);
+assert.equal(el('autofillType').value,'greece');
+state.doc.far_away.variation=5;
+el('ecosystem').onclick();
+await el('chooseDesert').onclick();
+assert.equal(state.doc.far_away.variation,5);
+assert.ok(!requests.includes('far_away.prepare_imperial'));
+el('ecosystem').onclick();
+el('ecosystemImperial').checked=true;
+returned=dry.map(p=>({id:p.id.replace('v2-s-','v2-i-')}));
+await el('chooseDesert').onclick();
+assert.ok(requests.includes('far_away.prepare_imperial'));
+assert.equal(state.doc.far_away.preset,'imperial_360');
+assert.equal(ui.checkBuild(),true);
+assert.equal(edits,4);
+assert.equal(built,4);
+assert.match(ecosystemWarning({...woods,far_away:null}),/360/);
+assert.match(ecosystemWarning({...woods,added:dry}),/different ecosystems/);
+assert.match(ecosystemWarning({...woods,added:[...forest,...dry]}),/different ecosystems/);
+assert.match(ecosystemWarning({...state.doc,added:dry}),/edge treatment/);
+Object.assign(state.doc,woods);
+ui.render();
+assert.equal(el('autofillType').value,'forest');
+el('ecosystem').onclick();
+el('ecosystemImperial').checked=true;
+ui.rpc=async()=>{throw Error('Survey unavailable')};
+await el('chooseDesert').onclick();
+assert.deepEqual(state.doc,woods);
+assert.equal(edits,4);
+assert.equal(built,4);
+assert.match(el('greeceFillProgress').textContent,/Survey unavailable/);
+ui.cancel();
+state.testWindow={from_m:0,to_m:19};
+ui.render();
+ui.choose();
+assert.equal(el('ecosystem').hidden,true);
+assert.equal(el('ecosystemDialog').open,false);
+assert.equal(ui.checkBuild(),true);
+console.log('Ecosystem setup, manual bypass, one-edit replacement, failed survey and background checks passed.');

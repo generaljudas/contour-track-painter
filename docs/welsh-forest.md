@@ -1,12 +1,14 @@
 # Welsh Forest iteration log
 
-Local experiment on the public Contour source. See the [engineering index](engineering.md), [performance study](stage-performance/README.md) and [review procedure](../build/StageInspection/README.md).
+The [source preview](getting-started.md#choose-your-ecosystem) includes Welsh Forest. The [0.3.26 download](status.md) predates it. These trials used successive builds on one installation. They document what appeared in offline replay and leave full driving and performance checks open. See the [engineering index](engineering.md), [performance study](stage-performance/README.md) and [review procedure](../build/StageInspection/README.md).
 
 ## Method
 
-Use the bundled Hafren Ridge survey for repeatable runs on bends, crests and cut banks. The 5.36 km Welsh Government LiDAR and OpenStreetMap starter includes approach and runout. This is an original route, with no claim to the exact competitive itinerary. Preserve the original road geometry, physical surface, timing and replay logic. Reuse the user's installed game meshes through normal package references.
+Use the bundled Hafren Ridge survey for repeatable runs on bends, crests and cut banks. The 5.36 km [Welsh Government LiDAR and OpenStreetMap starter](../app/sample-data/starter-roads/README.md) includes approach and runout. This is an original route, with no claim to the exact competitive itinerary. Preserve the original road geometry, physical surface, timing and replay logic. The builder resolves meshes and material templates from the owner's supported ACR installation. Keep game assets and cooked packages out of the source tree. [Licensing and credits](licensing.md)
 
 The survey ends around 16 m from the centreline. Generate an editable foreground and a non-colliding visual continuation. Use the same world-space stand and age fields on both sides of the join, thinner stands with distance and a broken transition to open hilltops. Ground checks use the actual triangle grade. Leave exposed soil where steep cuts would make plants float. Preserve hand painting. Keep the fresh-stage sun and sky isolation and stage-local soil controls. The final forest gravel treatment varies shoulder width and lateral wear on the Hafren South layered gravel material. It uses the matching Welsh roadside and terrain shader families with three original stage-local control maps. Surface rendering is separate from the cached collision mesh.
+
+**Measured relief in the current source.** The [outer mesh builder](../app/dune_surround.py) now inserts the retained hill samples after preparing the forest grid, so the height blend uses the correct coordinates. The [regression test](../app/test_forest_fill.py) checks two measured points, exclusions and a closed join. Rebuild a full route with measured hills and check its skyline in ACR. The earlier replay observations below describe the builds tested at the time.
 
 Keep the stock woody draw ranges. The previous bush pop-in failure rules out judging these changes from stationary frame times alone. Use the dense native encoder with its corrected hierarchy and a maximum of 224 slots per component. Preserve the legacy presets and individual edits. Keep the active scratch build on SSD, logs and review gallery separate, and all other installs intact.
 

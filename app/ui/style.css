@@ -150,6 +150,25 @@
 #dressingOptions summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--deep)}
 #dressingOptions label{display:flex;align-items:center;gap:6px;font-size:12px;margin-top:8px}
 #dressingOptions input{accent-color:var(--deep);margin:0}
+#ecosystemDialog{width:720px;max-height:92vh;overflow:auto;padding:26px 28px 20px}
+#ecosystemDialog small{color:#436658;font:700 11px var(--mono);letter-spacing:1.2px}
+#ecosystemTitle{margin:6px 24px 0 0;font-size:26px;letter-spacing:-.7px}
+#ecosystemIntro{margin:8px 0 16px;color:#4a6054;font-size:14px}
+#ecosystemWarning{padding:10px 12px;background:#fff0d5;border-left:3px solid #bd6d2d}
+.ecosystem-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ecosystem-options button{display:flex;flex-direction:column;align-items:stretch;text-align:left;border:1px solid #c6d0c1;padding:0 0 14px;overflow:hidden;background:#fffef9;white-space:normal;color:var(--ink)}
+.ecosystem-options button:hover,.ecosystem-options button:focus-visible{background:#eef3e7;border-color:#20553e;box-shadow:0 0 0 1px #20553e}
+.ecosystem-options svg{display:block;width:100%}
+.ecosystem-options strong{font-size:18px;letter-spacing:-.3px;padding:13px 15px 5px}
+.ecosystem-options span{color:#516157;padding:0 15px 12px;font-size:13px;font-weight:400;line-height:1.45}
+.ecosystem-options b{margin-top:auto;padding:0 15px;font-size:13px;color:#226249}
+#chooseDesert b{color:#8b4e27}
+.eco-survey,.eco-actions{display:flex;align-items:center;gap:8px;font-size:12px}
+.eco-survey{margin:15px 0;cursor:pointer}
+.eco-survey input{accent-color:#20553e}
+.eco-actions{border-top:1px solid var(--line);padding-top:14px;justify-content:space-between;flex-wrap:wrap;color:#536358}
+.eco-actions button{font-size:12px;font-weight:600}
+@media(max-width:560px){.ecosystem-options{grid-template-columns:1fr}.ecosystem-options svg{display:none}#ecosystemDialog{padding:20px}}
 .autofill-controls{display:grid;gap:6px;margin-top:6px}
 .autofill-controls select{width:100%;min-width:0}
 #greeceFill{width:100%;font-size:12px;font-weight:650;background:#edf1df;border-color:#b8c5ac}

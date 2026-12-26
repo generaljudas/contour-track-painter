@@ -69,8 +69,6 @@ def _exterior(track, rim, edges, ridge, forest=False):
         d = tree.query(samples[:, :2])[0]
         samples = samples[(d > 1.) & (d < 320.)]
         samples = samples[~_inside(samples[:, :2], rim[edges, :2])]
-        if len(samples):
-            xy = np.vstack((samples[:, :2], xy[cKDTree(samples[:, :2]).query(xy)[0] > 10]))
     if ridge or forest:
         # The close and middle bands use denser, disjoint samples. A regular
         # distant lattice alone drops measured ridges near the forest.
@@ -85,6 +83,11 @@ def _exterior(track, rim, edges, ridge, forest=False):
             grid = grid[(dist > max(1., inner)) & (dist <= outer)]
             chunks.append(grid[~_inside(grid, rim[edges, :2])])
         xy = np.vstack(chunks)
+    # The height blend below pairs samples with the first rows by index.
+    # Insert them after replacing the near grid, retaining the pinned North
+    # Wales lattice for its separate correction table.
+    if not ridge and samples is not None and len(samples):
+        xy = np.vstack((samples[:, :2], xy[cKDTree(samples[:, :2]).query(xy)[0] > 10]))
     angle = np.arange(SKIRT_POINTS) * (2*math.pi/SKIRT_POINTS)
     circle = centre + radius*np.column_stack((np.cos(angle), np.sin(angle)))
     exterior = np.vstack((xy, circle))

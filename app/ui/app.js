@@ -38,7 +38,7 @@ async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"
 const json=async(u,d)=>(await api(u,d)).json();
 const camber=camberEditor(rpc,()=>stage?.key);
 const road=roadEditor({
- rpc,refreshStageList,load,openCamber:camber.open,
+ rpc,refreshStageList,load,openCamber:camber.open,afterCreate:()=>greeceFillUI.choose(),
  current:()=>stage,
  canOpen:()=>!loading&&!gesture&&!creatingTrack&&!workUI?.saving&&!workUI?.startingBuild,
  hasChanges:()=>pendingChanges,
@@ -553,9 +553,10 @@ bindDressing(()=>({doc,stage,loading}),value=>{
  record(before);
 });
 function syncFar(){
+ greeceFillUI.render();
  showDressing(doc,stage);
  const imported=doc?.stage?.startsWith('lidar-'),f=doc?.far_away;
- const options=imported?surroundOptions:[['','Current background'],['elatia_a','Greece - Elatia mountains A'],['elatia_b','Greece - Elatia mountains B']];
+ const options=imported?surroundOptions.filter(([id])=>!stage?.test_window||id!=='forest_360'):[['','Current background'],['elatia_a','Greece - Elatia mountains A'],['elatia_b','Greece - Elatia mountains B']];
  $('farPreset').replaceChildren(...options.map(([value,label])=>new Option(label,value)));
  const legacy=imported&&['wales_360','loutraki_360','continuous_dunes'].includes(f?.preset);
  $('farPreset').value=legacy?'elatia_360':(f?.preset||'');
@@ -1011,7 +1012,7 @@ $('sizeFilter').onchange=()=>{if($('sizeFilter').value==='details')$('collection
 document.onkeydown=e=>{
  const k=e.key.toLowerCase();
  if(e.isComposing||$('camber').open||$('roadEditor').open||$('appUpdateDialog').open||$('assetBrowser').open||$('newTrackDialog').open||
-    $('collabDialog').open||$('previewDialog').open||$('greeceFillDialog').open)return;
+    $('collabDialog').open||$('previewDialog').open||$('ecosystemDialog').open||$('greeceFillDialog').open)return;
  if(workUI?.handleSaveShortcut(e)){showProjectMenu(false);return}
  if(!doc||navigationBlocked())return;
  const nextTool=paintingTool(e,live);
@@ -1123,15 +1124,18 @@ $('browseAssets').onclick=async()=>{
 $('assetBrowser').addEventListener('close',()=>{
  $('paintLayersPanel').before($('assetLibraryPanel'));
 });
-workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,showShowcase:async id=>{
+workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,beforeBuild:resume=>greeceFillUI.checkBuild(resume),showShowcase:async id=>{
  $('draftDialog').close();await $('newTrack').onclick();$('showcaseChoice').value=id;setCreatingTrack(creatingTrack);
 },current:()=>({doc,name:stage?.name||'Track painting',revision:savedRevision,pending:pendingChanges}),note,guide,showPlacement:showBuildPlacement});
 const greeceFillUI=new GreeceFillUI({
  rpc,current:()=>({doc,serial,loading:loading||workUI.saving,testWindow:stage?.test_window}),note,
  finishStroke:()=>{stopNavigation();if(gesture)finish(null,false);},
- apply:(placements,forest)=>{
-  const before=snapshot();
-  applyGreeceFill(doc,placements,forest);
+ onReady:()=>{
+  if(!$('buildDialog').open)workUI.openBuild().catch(e=>workUI.fail(e));
+ },
+ apply:(placements,forest,preset)=>{
+  const before=snapshot(true);
+  applyGreeceFill(doc,placements,forest,preset);
   syncFar();syncRoadWidth();
   record(before);
  },
@@ -1188,7 +1192,7 @@ function drawTestWindow(){
 
 import {SurveyReview} from './survey.js';
 new SurveyReview({
- rpc,
+ rpc,afterCreate:()=>greeceFillUI.choose(),
  canLeave:()=>!loading&&(!pendingChanges||confirm('Discard unsaved changes and open the new route?')),
  open:async result=>{
   await refreshStageList();
@@ -1197,7 +1201,7 @@ new SurveyReview({
   try{if(!await load(result.stage))throw Error('Finish opening the current painting first.')}
   catch(e){pendingChanges=pending;throw e;}
   $('newTrackDialog').close();
-  note('New route ready. Apply Greece Style Fill for foliage, then Save your draft.');
+  note('New route ready. Choose an ecosystem or paint manually.');
  }
 });
 let creatingTrack=false;
@@ -1285,7 +1289,8 @@ $('sketchFile').onchange=async e=>{
   try{if(!await load(result.stage))throw Error('Finish opening the current painting first.');}
   catch(error){pendingChanges=pending;throw error;}
   $('newTrackDialog').close();
-  note('Free Draw road ready. Apply Greece Style Fill for foliage, then Save your draft.');
+  note('Free Draw road ready. Choose an ecosystem or paint manually.');
+  greeceFillUI.choose();
  }catch(error){showNewTrackNotice(error.message);}
  finally{setCreatingTrack(false);}
 };

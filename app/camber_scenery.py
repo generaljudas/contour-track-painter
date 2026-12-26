@@ -391,6 +391,8 @@ def transfer(parent, directory, change, clone_paint, *, visible=None):
     """Save only affected original cells. Every subsequent pass starts from them."""
     from contextlib import ExitStack
     from deployment import digest
+    from horizon import FOREST_PRESET
+    forest = (parent.audit.get('horizon') or {}).get('preset') == FOREST_PRESET
     prior = parent.audit.get('camber', {}).get('scenery')
     counts = Counter()
     ground = None
@@ -415,7 +417,7 @@ def transfer(parent, directory, change, clone_paint, *, visible=None):
                 data = archive.read(previous.pop(path))
             if ground is None or '/_Generated_/' not in path or not path.endswith('.umap'):
                 return data
-            result = dress(data, ground, counts, roots=visible is not None)
+            result = dress(data, ground, counts, roots=visible is not None, forest=forest)
             if result != data:
                 backup.writestr(path, data)
                 counts['cells'] += 1

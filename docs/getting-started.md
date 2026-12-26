@@ -103,15 +103,32 @@ In 0.3.1 and later, use **1–4** above WASD to switch tools while keeping your 
 
 Painting needs measured ground beside the road. The editor keeps placements clear of the driving surface and constrains painting on existing **Quick test patch** projects to the marked test area. Painted meshes are visual instances. An asset's collision and animation need separate in-game checks.
 
+### Choose your ecosystem
+
+**Source preview only.** After you import a new LiDAR road or Free Draw sketch, **Choose your ecosystem** opens automatically. On an existing full route, click **Ecosystem** beside **Build & Install**. Opening a draft leaves its scenery in place. The 0.3.26 download has [separate controls](#autofill) and cannot open a Welsh Forest painting. Keep a compatible copy if you use both editors.
+
+| Choose | What you get |
+| --- | --- |
+| **Welsh Forest** | Trees, willows and grassy verges, worn Hafren gravel, mossy soil and a wooded 360° hillside. The build adds distant planting and adjusts the lighting in this stage. |
+| **Desert Dunes** | Greece foliage, Elatia Blend 1.0 gravel and a 360° dune skyline. For measured terrain, check **Use Imperial dunes for Desert** before choosing Desert Dunes. The first use downloads and verifies a 390 MB USGS survey. |
+
+Choose **Keep editing manually** to place your own scenery. If the painting has no generated foliage, lacks a 360° background or mixes incompatible settings, Contour warns you before building. Choose an ecosystem then, or select **Build as is** to keep your arrangement. The ecosystem chooser and Welsh Forest are unavailable in 20-yard painting test windows.
+
+After the fill finishes, **Build & Install** opens. Choose **Keep painting** to review the verges in **Driver view**. To start a build, select **Name draft & build** on a new road or **Save & build current draft** after editing a saved draft. Applying a fill alone never saves or installs anything. Review the file changes and close the game before installing.
+
+**Changing a draft.** Use **Save As** first to keep your original. Replacing generated scenery also replaces edits to those generated plants. Hand-painted additions stay in place. One **Undo** restores the previous planting, background and gravel extension. To rebuild a Welsh Forest painting with updated colours or lighting, build the saved draft again without reapplying the fill.
+
+**Already banked or approved?** Try a new import or an independent editable showcase copy. A banked scenery refresh preserves the installed surface and cannot switch the background or gravel extension. Protected layouts also restrict replacement of existing planting. **Save As** keeps the same stage and installation.
+
 ### Ground, road width and distant scenery
 
-Contour builds a gravel driving surface, including on roads that are paved in real life. Desert and Greece-style gravel are the tested styles. Pavement, forests and other landscape styles are still rough and planned for future development.
+Contour builds a gravel driving surface even on roads that are paved in real life. Use **Autofill** and **360° background** separately to fine-tune the planting and landscape.
 
-New routes start with **360° background → Desert Dunes Fill**. Save the draft and use **Build & Install**. Contour blends the gravel into the roadside soil and continues that soil onto the dunes, even without foliage. The distant landscape has no collision. **No added background** keeps the Wales ground and leaves the surround off.
+**360° background → Desert Dunes Fill** blends gravel into roadside soil and continues that soil onto the dunes, even without foliage. The distant landscape has no collision. **No added background** keeps the Wales ground and leaves the surround off.
 
 Choose **Imperial Dunes (LiDAR)** under **360° background** to use measured dunes. Contour downloads and verifies a 390 MB USGS survey in the background on first use. You can keep painting. Driver view previews the shape at lower detail. Save manually and build to see the sand and corrected lighting in game. [Survey and blending details](continuous-ground.md#imperial-dunes)
 
-**Local branch preview · Welsh Forest.** On a full LiDAR track, choose **Autofill → Welsh Forest + 360° → Apply fill**. This replaces the previous generated planting and selects **Welsh Forest 360°** in the same undo step. The forest preset changes the default gravel extension from 5.5 m to 1.2 m per side. Leaving the forest preset restores 5.5 m if the width is still 1.2 m. Other custom widths and the disabled setting stay as you left them. You can also select **Welsh Forest 360°** alone to change the surrounding hills, distant trees and gravel while keeping the editable foreground. Review the editable verge and hill shape in Driver view. Save manually with **Save As**. The full stage build adds distant trees and the Welsh gravel blend. The forest preset uses Hafren South gravel with varying tyre wear, narrow shoulders and grass over mossy ground. The physical road stays the same. Rebuild an existing Welsh Forest painting to update the colour of the grass, ribwort, willow and tree foliage, including distant trees. The saved placements stay in place. Driver view approximates the foliage tint. The Welsh Forest build also balances the light in the generated stage and reduces glare from pale gravel. This takes effect in ACR after a rebuild and does not change the global graphics settings. Check the finished colour in ACR. Reapply the fill only if you also want to regenerate the grass and tree distribution. Selecting Greece Style Fill while in forest mode switches the background to Elatia. Review those in offline Free Practice. The editor keeps hand-painted scenery. Use a fresh road for the first trial, since existing banked stages can preserve their earlier surface. The published editor does not recognize this preset.
+**Welsh Forest 360°** in the source preview changes the hills, outer vegetation and gravel while keeping your editable foreground. The default visual gravel extension changes from 5.5 m to 1.2 m per side. Leaving forest mode restores 5.5 m when the width is still 1.2 m. Other widths and the disabled setting stay as you left them. The driving width stays the same. Driver view approximates foliage colours. Check the final tree cover, tyre wear and light on the gravel in offline Free Practice. [Forest study and limitations](welsh-forest.md)
 
 For the continuous transition, select **Imperial Dunes** before **Autofill → Greece Style Fill → Apply fill**. Driver view prepares read-only foliage on the sand, extending up to 54 m past the survey. The first preview can take a few minutes. Other backgrounds fade toward the edge inside the survey. Changing backgrounds keeps your existing plants. Apply the fill again to match the new boundary. Old drafts retain their original layout until you choose to replace it.
 
@@ -228,7 +245,7 @@ The first build of an independent copy prepares its own road and scenery. On lat
 - Use **Sparse** for quieter roads or **Dense** for the spacing from [Crowd and Dirt Lab](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab). Density sets how often Contour looks for a site. A steep bank, a tree or a replay camera can leave a gap.
 - On an editable showcase, keep **Dense**, tape and extra officials enabled to retain the original layout where possible. When a tree or prop overlaps a spectator, Contour tries to move that person along the same bank. Blocking a ribbon, escape path, sign or marshal, or leaving too little room for people, can generate a new layout. Check the counts before installing. Rebuild an affected draft with the updated editor to recover missing tape and reactions.
 - Under **Options**, you can turn off **Rally tape** or **Extra marshals and distance signs** independently. **Off** disables the entire addition. The standard start and finish still work.
-- Use any foliage and either background. Greece Style Fill only changes foliage. Desert Dunes Fill controls the soil blend and distant terrain.
+- **Stage dressing** works independently of your foliage and background choices.
 
 The control is hidden for short test windows and custom timing. The original Crowd and Dirt Lab showcase has its own archived layout. Start a new route to try this builder alongside it.
 
@@ -236,7 +253,9 @@ Under **Loading photo**, click **Choose photo…** and select a PNG, JPEG or Web
 
 ## Autofill
 
-Open a full LiDAR route, choose **Greece Style Fill** under **Autofill**, and click **Apply fill**. Contour skips ground that slopes 45° or more from horizontal. It checks the ground beneath each plant, so a flat shelf beside a cliff can still grow grass. It keeps your background and road width. Longer tracks and wider surveys can take more time to generate and build.
+On a full LiDAR or Free Draw route, choose **Greece Style Fill** under **Autofill** and click **Apply fill**. It skips slopes of 45° or more and checks the ground beneath each plant. A flat shelf beside a cliff can still grow grass. Longer tracks and wider surveys can take more time to generate and build.
+
+In the source preview, **Welsh Forest + 360°** applies forest planting and selects the matching background. Applying **Greece Style Fill** to a forest draft switches the landscape back to Desert Dunes Fill. On other backgrounds Greece Style Fill keeps your landscape and gravel width.
 
 New fills mix plants across bends and use irregular patches on both banks and around the route ends. If Contour suggests an area to review, check it from above and from the car. A concentration on a narrow hillside can be natural. To compare an existing draft, use **Save As** first. Applying a fill replaces generated rows, including any edits to those rows, and preserves separate hand-placed objects.
 

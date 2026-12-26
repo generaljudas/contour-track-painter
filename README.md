@@ -22,9 +22,9 @@ Choose **El Habal, Pánuco, Free Draw Hairpin Test or Kuri Bush** on the [stage 
 
 Contour is a Windows app for making rally stages you can drive in **Assetto Corsa Rally**. A stage is a timed drive from one place to another. Open a finished stage, sketch your own corners in Free Draw, or trace a real road on a LiDAR survey. You can make and install the stage in Contour without programming or 3D modeling.
 
-New Free Draw and LiDAR roads use **Elatia Blend 1.0** gravel by default. The install review identifies the gravel profile and build ID.
+**Contour 0.3.26** uses **Elatia Blend 1.0** gravel by default on new Free Draw and LiDAR roads. The install review identifies the gravel profile and build ID.
 
-**Desert and Greece-style gravel are the styles we’ve tested.** Pavement, forests and other landscape styles are still rough and planned for future development. Custom stages are for offline driving.
+**Source preview.** After importing a sketch or survey, [choose an ecosystem](docs/getting-started.md#choose-your-ecosystem) to add editable plants, gravel and a 360° landscape together. **Welsh Forest** pairs wooded hills with worn Hafren gravel. **Desert Dunes** pairs Greece foliage with Elatia gravel. The chooser and Welsh Forest are absent from the 0.3.26 download. Use offline Free Practice to review a built stage.
 
 [Try a showcase](#try-your-first-stage) · [Draw a stage](#draw-a-stage-in-free-draw) · [Import a survey](#make-a-stage-from-your-own-road) · [Paint in 3D](#paint-in-3d)
 
@@ -58,7 +58,7 @@ Choose **Save sketch** to download the JSON file. Back in Contour, open **New Tr
 
 ## Paint in 3D
 
-Apply **Greece Style Fill** to add editable vegetation and choose **Desert Dunes Fill** for the skyline. In **Driver view**, click **+6 m** to look down on a bend. Pick a plant in the **Asset Library**, press **1** for **Paint** and drag along the verge. The yellow circle shows where the 3 m brush will plant low boxthorn.
+In 0.3.26, apply **Greece Style Fill** to add editable vegetation and choose **Desert Dunes Fill** for the skyline. In **Driver view**, click **+6 m** to look down on a bend. Pick a plant in the **Asset Library**, press **1** for **Paint** and drag along the verge. The yellow circle shows where the 3 m brush will plant low boxthorn.
 
 ![Hairpin Test in Driver view with low boxthorn selected, a yellow brush circle on the inside verge and radius and density controls on the right](docs/images/contour-editor.png)
 

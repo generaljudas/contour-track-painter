@@ -1,4 +1,4 @@
-export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshStageList,load,note}){
+export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshStageList,load,note,afterCreate}){
  const $=id=>document.getElementById(id);
  const dialog=$('roadEditor'),slot=$('roadFrame'),create=$('roadCreate'),name=$('roadName'),back=$('roadBack');
  const tell=text=>{$('roadNotice').textContent=text};
@@ -76,7 +76,8 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    await refreshStageList();
    if(current()!==source||hasChanges()||!await load(created))throw Error('Could not switch roads.');
    dismiss();
-   note('New road ready. The original painting is unchanged. Add scenery and save a draft.');
+   note('New road ready. The original painting is unchanged.');
+   afterCreate?.();
   }catch(error){
    if(created)create.textContent='Open new stage';
    tell((created?'Stage created. Try opening it again. ':'')+error.message);

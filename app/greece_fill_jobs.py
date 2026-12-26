@@ -24,6 +24,8 @@ def start(stage, revision, *, imperial=False, manual=(), forest=False):
     valid = manual.shape == (0,) or (manual.ndim == 2 and manual.shape[1] == 2 and np.isfinite(manual).all())
     if type(imperial) is not bool or type(forest) is not bool or not valid:
         raise ValueError('Expected an Imperial flag and finite hand-painted XY positions.')
+    if imperial and forest:
+        raise ValueError('Choose either Welsh Forest or Imperial dunes.')
     global _job
     with _lock:
         if _job and _job['status'] == 'running':

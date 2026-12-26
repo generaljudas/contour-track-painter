@@ -4,7 +4,7 @@ Choose a road you’d like to drive in Assetto Corsa Rally. Bring a LiDAR ground
 
 Choose **New Track → Import LiDAR**. To try the editor before finding a survey, open an editable showcase or choose **Testing Area**. [Walkthrough for a first stage](getting-started.md)
 
-Desert and Greece-style gravel are the tested styles. Pavement, forests and other environments are still rough or planned.
+Contour builds gravel stages. The [source preview](getting-started.md#choose-your-ecosystem) offers Welsh Forest and Desert Dunes after survey import. In the 0.3.26 ZIP, choose the plants and background separately.
 
 ## Pick a road
 
@@ -46,8 +46,8 @@ Thanks to Mxwaxx for reporting the mirrored road and suggesting point insertion,
 
 ## Dress the road
 
-1. **Preview the road.** Switch to **Driver view**. Use **360° background → Skyline** to compare the original dunes with seven other views from the same camera position. Contour uses available elevations beyond the roadside to shape nearby hills. The distant landscape is visual only.
-2. **Add foliage.** Choose **Greece Style Fill** under **Autofill**, then click **Apply fill**. You can move or erase the generated plants and paint your own details in **Plan** or **Driver view**.
+1. **Choose the landscape.** In the source preview, **Choose your ecosystem** opens after **Open in Contour**. Pick **Welsh Forest** or **Desert Dunes**, then **Keep painting** to review the result. In 0.3.26, choose **Greece Style Fill** under **Autofill** and click **Apply fill**.
+2. **Inspect the road.** Move or erase generated plants and add your own in **Plan** or **Driver view**. For Desert Dunes Fill, use **360° background → Skyline** to compare eight views from the same position. Available survey heights help shape nearby hills. The distant landscape is visual only.
 3. **Check rally dressing.** Leave **Stage dressing** on **Automatic** or pick a density. Turn on **Show dressing** and move the **Driver view** slider to the approach and flying finish. Contour places an arch or a pair of boards when an arch cannot fit. Look for cones and warning or stop signs where there is room. On hillsides, check that spectators have suitable footing and a view of the road. With **Rally tape** enabled, Contour looks for room to separate crowds from the road and mark exposed edges and bends. An uphill crowd can have its own tape.
 4. **Drive it.** Name and save your draft, then choose **Build & Install**. Review the file changes, close Assetto Corsa Rally, and install. Check the whole route offline for pace notes, timing, shoulders, seams, and replay views. Rebuild an earlier draft to pick up the new automatic layout. [Driving checks](beta.md#driving-acceptance)
 

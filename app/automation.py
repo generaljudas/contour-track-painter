@@ -304,8 +304,8 @@ def dispatch(method,p=None):
         return prepare()
     if method=='far_away.presets':
         from far_away import PRESETS
-        from horizon import PRESETS as SURROUNDS, GREECE_PRESET, IMPERIAL_PRESET
-        return {'surrounds':{k:SURROUNDS[k] for k in (GREECE_PRESET, IMPERIAL_PRESET)}, 'surround_config':{'preset':'<surround ID>'},
+        from horizon import PRESETS as SURROUNDS, GREECE_PRESET, IMPERIAL_PRESET, FOREST_PRESET
+        return {'surrounds':{k:SURROUNDS[k] for k in (GREECE_PRESET, IMPERIAL_PRESET, FOREST_PRESET)}, 'surround_config':{'preset':'<surround ID>'},
             'presets':PRESETS,'fields':{'side':['left','right'],'distance_m':[400,2500],
             'scale':[.1,1],'station_fraction':[0,1],'height_offset_m':[-300,300]},
             'limitations':'360-degree presets fit imported LiDAR tracks automatically. Legacy controls place one model on prepared stages. Visual-only; appearance, streaming and FPS need an ACR test.'}

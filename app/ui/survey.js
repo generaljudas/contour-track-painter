@@ -69,8 +69,8 @@ function graph(el,line,first,last,after=null) {
 }
 
 export class SurveyReview {
- constructor({rpc,open,canLeave}) {
-  Object.assign(this,{rpc,open,canLeave,dialog:$('surveyDialog'),map:$('surveyMap')});
+ constructor({rpc,open,canLeave,afterCreate}) {
+  Object.assign(this,{rpc,open,canLeave,afterCreate,dialog:$('surveyDialog'),map:$('surveyMap')});
   $('openSurvey').onclick=()=>this.pick('lidar');
   $('readGuide').onclick=()=>this.pick('guide');
   window.contourLidarPicked=paths=>this.start(paths);
@@ -215,7 +215,7 @@ export class SurveyReview {
    const result=await this.call('create',{version:this.route.version,name:$('surveyName').value,
     first:this.first,last:this.last,scale:this.scale,reverse:this.reverse,repairs:[...this.selected]});
    this.token=null;
-   try{await this.open(result);this.dialog.close()}
+   try{await this.open(result);this.dialog.close();this.afterCreate?.()}
    catch(e){$('surveyNext').hidden=true;$('surveyBack').hidden=true;throw e}
   });
  }

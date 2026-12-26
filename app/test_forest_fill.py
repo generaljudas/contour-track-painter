@@ -67,10 +67,54 @@ class ForestTests(TestCase):
             self.assertTrue(requires_rebuild(job))
             job['writers'] = writers(forest=True)
             self.assertFalse(requires_rebuild(job))
-            for old in (3, 4):
+            for old in (3, 4, 8):
                 self.assertTrue(requires_rebuild(dict(job, writers=dict(job['writers'], forest=old))))
             self.assertEqual(job['writers']['gravel_surface'], 'hafren-gravel-v3')
             self.assertNotIn('forest', writers())
+
+    def test_forest_requires_full_route_before_cooking_the_surround(self):
+        from new_stage_cook import _inputs
+        route = SimpleNamespace(level='ContourLidar0123456789ab', road=dict(
+            surface='fine_gravel', station=[0., 98.288]), metadata={})
+        forest_doc = dict(far_away=dict(preset=FOREST_PRESET))
+        window = dict(from_m=40., to_m=58.288)
+        self.assertIsNone(_inputs(forest_doc, route))
+        with self.assertRaisesRegex(ValueError, 'Welsh Forest'):
+            _inputs(dict(forest_doc, test_window=window), route)
+        route.metadata['test_window'] = window
+        for doc in (forest_doc, dict(forest_doc, test_window=None)):
+            with self.assertRaisesRegex(ValueError, 'Welsh Forest'):
+                _inputs(doc, route)
+        self.assertIsNotNone(_inputs(dict(far_away=dict(preset='elatia_360')), route))
+
+    def test_banked_placement_uses_installed_forest_ground_cover(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from camber_scenery import Ground, ground_cover, transfer
+
+        def clone(patch_cell):
+            return patch_cell('level/_Generated_/cell.umap', b'cell')
+
+        def dress(raw, ground, counts, *, roots, forest=False):
+            self.assertTrue(roots)
+            return b'fitted' if ground_cover('/fixture/SM_Ribwort_01', forest=forest) else raw
+
+        for horizon, expected in ((dict(preset=FOREST_PRESET), b'fitted'),
+                                  (dict(preset='elatia_360'), b'cell'), (None, b'cell')):
+            parent = SimpleNamespace(audit=dict(horizon=horizon))
+            with self.subTest(horizon=horizon), TemporaryDirectory() as temp, \
+                    patch.object(Ground, 'visible'), patch('camber_scenery.dress', side_effect=dress):
+                result, _ = transfer(parent, Path(temp), None, clone, visible=(b'old', b'new'))
+                self.assertEqual(result, expected)
+
+    def test_banked_refresh_rejects_a_forest_desert_swap(self):
+        from banked_paint import validate_refresh
+        from scene import fingerprint
+        doc = dict(stage='example', revision='road', added=[dict(id='manual')])
+        for a, b in ((FOREST_PRESET, 'elatia_360'), ('elatia_360', FOREST_PRESET)):
+            previous = dict(doc, far_away=dict(preset=a))
+            with self.assertRaisesRegex(ValueError, 'far_away'):
+                validate_refresh(previous, dict(doc, far_away=dict(preset=b)), fingerprint(previous))
 
     def test_older_ground_needs_new_forest_gravel(self):
         from incremental_paint import _has_continuous_dunes
@@ -257,6 +301,24 @@ class ForestTests(TestCase):
         self.assertTrue((np.asarray(legacy['M1'])[..., 3] == 0).all())
         for name in ('M1', 'M2'):
             self.assertEqual(len(_pages(welsh[name], False)), 4+MIPS*PAGE_BYTES)
+
+    def test_measured_hills_keep_their_coordinates_in_the_forest_grid(self):
+        from test_horizon import road
+        data = road()
+        # Near samples retain full height. Interior and out-of-range samples
+        # must be filtered without shifting the remaining heights by a row.
+        measured = np.array([[28., 42., 11.], [-14., -56., -7.]])
+        data['survey_hills'] = [measured[0].tolist(), [0., 0., 80.],
+                                [42., 420., 300.], measured[1].tolist()]
+        route = SimpleNamespace(points=np.asarray(data['centre']), road=data)
+        vertices, faces, _, report = prepare_terrain(route, forest=True)(0)
+        self.assertEqual(report['open_survey_edges'], 0)
+        for sample in measured:
+            distance = np.linalg.norm(vertices[:, :2]-sample[:2], axis=1)
+            nearest = distance.argmin()
+            np.testing.assert_allclose(vertices[nearest], sample, rtol=0, atol=1.e-7)
+            self.assertTrue(np.any(faces == nearest))
+            self.assertEqual(np.count_nonzero(distance <= 10.), 1)
 
     def test_join_and_no_survey_overlap(self):
         validate_config(dict(preset=FOREST_PRESET))
