@@ -262,7 +262,7 @@ def surround(raw, track, progress, material, *, variation=0, forest=False, terra
     result = append_section(pk, section, world, faces, material, reference)
     report = describe(report, parts, len(result)-len(raw))
     if forest:
-        report['smoothing'] = 'Area-weighted woodland normals and shared survey rim'
+        report['smoothing'] = 'Smooth woodland relief and shared survey rim normals'
     if terrain is not None:
         report['smoothing'] = 'Survey pyramid and area-weighted mesh normals with a shared rim'
     return result, report

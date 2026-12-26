@@ -13,7 +13,7 @@ from gravel_uv import PERIOD, local_section
 VERSION = 'gravel-study-12'
 PROFILE_ID = 'elatia-blend-v1'
 PROFILE_NAME = 'Elatia Blend 1.0'
-FOREST_PROFILE = 'hafren-gravel-v3'
+FOREST_PROFILE = 'hafren-gravel-v4'
 FOREST_LABEL = 'Welsh forest gravel'
 PITCH_M = 4.05
 DRY_GRAVEL = 0x00008000
