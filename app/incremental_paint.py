@@ -323,6 +323,9 @@ def _has_continuous_dunes(audit):
     horizon = audit.get('horizon')
     if ground.get('style') != STYLE or not uses_dunes(horizon) or not ground.get('material'):
         return False
+    if horizon['preset'] == 'forest_360':
+        return (horizon.get('material') == ground['material'] and horizon.get('forest_version') == 2
+                and horizon.get('open_survey_edges') == 0 and 'forest_instances' in horizon)
     if horizon['preset'] == IMPERIAL_PRESET:
         from imperial_dunes import SHA, SCALE
         from sand_transition import DETAIL_M
@@ -565,7 +568,8 @@ def select_parent(current, progress, *, preview=False):
         return None
     if changes and not audit.get('experimental_notice'):
         from camber_scenery import ground_cover
-        if any(ground_cover(p['asset']) for p in changes[1]):
+        forest = (current.get('far_away') or {}).get('preset') == 'forest_360'
+        if any(ground_cover(p['asset'], forest=forest) for p in changes[1]):
             # Final root contact requires the whole visible terrain, including the dune rim.
             return None
     if audit.get('course_markings') and previous['added'] != current['added']:

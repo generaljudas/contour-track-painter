@@ -13,15 +13,18 @@ from native_foliage import ROOT, find_instances, _cluster_tree, _instance_box, _
 from stagegen.extract.zen import Package
 
 
-def ground_cover(path):
+def ground_cover(path, *, forest=False):
+    if forest and path.rsplit('/', 1)[-1] in ('SM_WildGrass01', 'SM_Drygrass09', 'SM_Ribwort_01',
+                                             'SM_DeadBranchesqjuwd01'):
+        return True
     from ground_contact import SUPPORTED_MESHES
     from grass_alignment import SLOPE_ALIGNED_MESHES
     return path in SLOPE_ALIGNED_MESHES or (path in SUPPORTED_MESHES and 'grass' in path.lower())
 
 
-def seat_cells(forward, records, outputs, progress):
+def seat_cells(forward, records, outputs, progress, *, forest=False):
     """Fit new unbanked paintings after overlay generation and dune placement."""
-    ids = {r['copy_id'] for r in records if ground_cover(r.get('mesh', ''))}
+    ids = {r['copy_id'] for r in records if ground_cover(r.get('mesh', ''), forest=forest)}
     counts = Counter()
     if ids:
         progress('Checking grass roots on the finished road, verges and surrounding terrain.')
@@ -29,7 +32,7 @@ def seat_cells(forward, records, outputs, progress):
         for i, (path, raw, shaders, suffix) in enumerate(outputs):
             cell = path.rsplit('/', 1)[-1].removesuffix('.umap')
             if cell in ids:
-                outputs[i] = (path, dress(raw, ground, counts, roots=True), shaders, suffix)
+                outputs[i] = (path, dress(raw, ground, counts, roots=True, forest=forest), shaders, suffix)
                 ids.remove(cell)
         if ids or counts['unresolved']:
             raise ValueError('Some grass patches could not be seated on the finished terrain.')
@@ -261,7 +264,7 @@ def foliage(body, ground, counts, shape=None, mesh=None):
     return bytes(buf)
 
 
-def dress(raw, ground, counts, *, roots=False):
+def dress(raw, ground, counts, *, roots=False, forest=False):
     pk = Package(raw)
     dec = Decode(pk)
     out = bytearray(raw)
@@ -284,7 +287,7 @@ def dress(raw, ground, counts, *, roots=False):
             refs = groups(pk.d, pk.dep_hdr_off, pk.dep_entries_off, 1)[2]
             meshes = [import_path(pk, r) for r in refs if r < 0 and pk.imports[-r-1] >> 62 == 2]
             for mesh in meshes:
-                if ground_cover(mesh):
+                if ground_cover(mesh, forest=forest):
                     shape = footprint(mesh)
                     break
         write(e, foliage(pk.export_bytes(e), ground, counts, shape, mesh))

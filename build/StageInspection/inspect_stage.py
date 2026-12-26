@@ -97,7 +97,7 @@ def check_window(pid, hwnd):
         raise RuntimeError("ACR window changed or minimized.")
 
 
-def game_frame(pid, hwnd):
+def client_frame(pid, hwnd):
     # Window-only GDI grabs can return the loading screen long after travel.
     user = ctypes.windll.user32
     for _ in range(40):
@@ -114,6 +114,42 @@ def game_frame(pid, hwnd):
             return frame
         time.sleep(0.25)
     raise RuntimeError("No visible ACR frame. Keep the game in front.")
+
+
+def game_frame(pid, hwnd):
+    return client_frame(pid, hwnd)
+
+
+def service_selection(frame):
+    """Return the selected service tile on the tested 16:9 layout, or None."""
+    import numpy as np
+    w, h = frame.size
+    if abs(w/h-16/9) > .025:
+        return None
+    rgb = np.asarray(frame)[int(.14*h):int(.18*h)]
+    red = (rgb[:, :, 0] > 155) & (rgb[:, :, 1] < 70) & (rgb[:, :, 2] < 70)
+    scores = [red[:, int(x*w):int((x+.19)*w)].mean() for x in (.07, .29, .51, .74)]
+    return int(np.argmax(scores)) if max(scores) > .60 and sum(s > .25 for s in scores) == 1 else None
+
+
+def start_session(pid, hwnd):
+    """Run only after the adapter verified offline Free Practice and the stage."""
+    user = ctypes.windll.user32
+    previous = 4
+    for _ in range(4):
+        current = service_selection(client_frame(pid, hwnd))
+        check_window(pid, hwnd)
+        if user.GetForegroundWindow() != hwnd or current is None or current >= previous:
+            print("Select Start Session manually. The highlight is unclear.", flush=True)
+            return
+        previous = current
+        key, scan = (37, 0x14b) if current else (13, 0x1c)
+        user.PostMessageW(hwnd, 0x100, key, (scan << 16) + 1)
+        time.sleep(.12)
+        user.PostMessageW(hwnd, 0x101, key, (scan << 16) + 0xC0000001)
+        if current == 0:
+            return
+        time.sleep(.45)
 
 
 def resume(info, folder):
@@ -165,10 +201,7 @@ def capture(info, bin_dir, exe, folder, settle):
         command(scripts, first)
         time.sleep(2)
         check_window(pid, hwnd)
-        # Confirm the highlighted Start Session only in the verified game window.
-        user.PostMessageW(hwnd, 0x100, 13, 0x001C0001)
-        time.sleep(0.12)
-        user.PostMessageW(hwnd, 0x101, 13, 0xC01C0001)
+        start_session(pid, hwnd)
         for n, shot in pending:
             if n != first:
                 command(scripts, n)

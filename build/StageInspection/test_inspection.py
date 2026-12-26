@@ -86,6 +86,17 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             review.resume(self.info, self.folder)
 
+    def test_service_highlight(self):
+        from PIL import Image
+        frame = Image.new("RGB", (1600, 900), "black")
+        self.assertIsNone(review.service_selection(frame))
+        frame.paste("red", (815, 128, 1140, 162))
+        self.assertEqual(review.service_selection(frame), 2)
+        frame.paste("red", (100, 128, 430, 162))
+        self.assertIsNone(review.service_selection(frame))
+        frame.paste("black", (815, 128, 1140, 162))
+        self.assertEqual(review.service_selection(frame), 0)
+
     def test_mock_session(self):
         from PIL import Image
         mods = self.folder / "ue4ss" / "Mods"

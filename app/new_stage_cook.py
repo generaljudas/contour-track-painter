@@ -246,12 +246,15 @@ def _appearance(raw, track, width):
     return changed, [check]
 
 
-def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, forest=False):
+def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, forest=False, exterior=False):
     from native_cook import compact_batches
     from native_foliage import encode, encode_structure, uses_static_mesh
     origin = np.asarray(fit['origin_ue_m'])
     main_path = 'acr/Content/Levels/'+track.level+'.umap'
     tiles = defaultdict(list)
+    # The outer pass contains only sparse, non-interactive trees. Keep
+    # foreground batching tight for the verge and high-frequency detail.
+    span = 100 if exterior else 50
     structures = []
     for plant in plants:
         mesh = assets[plant['mesh']]['path']
@@ -259,11 +262,11 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
             structures.append((mesh, [plant]))
             continue
         world = np.asarray(plant['position']) + origin
-        tiles[(mesh, *(math.floor(v/50) for v in world[:2]))].append(plant)
+        tiles[(mesh, *(math.floor(v/span) for v in world[:2]))].append(plant)
     from showcases import identify
     row = identify(track)
     dense = forest or bool(row and 'hillside' in row)
-    batches = list(compact_batches(tiles, fit, capacity=224 if dense else 56)) + structures
+    batches = list(compact_batches(tiles, fit, max_span=span, capacity=224 if dense else 56)) + structures
     records, outputs = [], []
     for i, (mesh, batch) in enumerate(batches):
         if i % 25 == 0:
@@ -458,7 +461,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from continuous_ground import apply as apply_continuous, BAND_M
         forward, ground_art, ground_report = apply_continuous(
             base.read(forward_path), fs, track, progress, doc.get('road_texture_width_m'),
-            band_m=6. if imperial else (3.2 if forest else BAND_M))
+            band_m=6. if imperial else (3.2 if forest else BAND_M), forest=forest)
         width_checks.append(ground_report['transition'])
     else:
         from wales_ground import apply as apply_ground
@@ -526,7 +529,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     if not driver_trial and installed_base is None:
         # A banked refresh performs the same check once its final surface exists.
         from camber_scenery import seat_cells
-        contact['final'] = seat_cells(forward, records + course_records, outputs, progress)
+        contact['final'] = seat_cells(forward, records + course_records, outputs, progress, forest=forest)
     main = stream_cells(prior, records + streams, track)
     lighting = None
     if imperial or not driver_trial:

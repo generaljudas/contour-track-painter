@@ -132,7 +132,7 @@ def _layers(road, ground, faces, normals, alpha, uv):
         yield 'soil', section, outside
 
 
-def apply(raw, game, track, progress, width, *, band_m=BAND_M):
+def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False):
     from cook import arrays, component
     from elatia_road_shoulder import attrs
     from goldhill_bend_native import with_dependencies
@@ -163,7 +163,7 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M):
     alpha, uv = _profile(track, road, ground['position'], width, band_m)
     if not (np.isfinite(alpha).all() and np.isfinite(uv).all()):
         raise ValueError('Nonfinite road texture coordinates.')
-    art, trim, soil, masks = materials(game, track.level)
+    art, trim, soil, masks = materials(game, track.level, forest=forest)
     resolver = SimpleNamespace(read=lambda path: art[path][1])
     enriched, added = add_materials(pk, resolver, [trim, soil])
     enriched = with_dependencies(enriched, {index: list(added.values())})

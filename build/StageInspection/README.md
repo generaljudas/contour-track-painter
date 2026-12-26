@@ -16,7 +16,7 @@ The first command lists compatible managed Forward roads. The second saves a cam
 
 ## Capture a review
 
-Close ACR first. Select this option only when you want the temporary helper installed and a game session launched. Quick Drive starts one local Free Practice session with a Škoda Fabia RS Rally2 at clear noon, zero wetness and zero snow. This uses ACR's renderer and can take focus. Normal session saves and logs apply. Keep the game in front and unobstructed. The tool reads the visible pixels inside the game window. Screen overlays can appear in photos. The tool sends Enter to the confirmed service park once. If the game stays there, choose Start Session. Leave the car at the grid.
+Close ACR first. Select this option only when you want the temporary helper installed and a game session launched. Quick Drive starts one local Free Practice session with a Škoda Fabia RS Rally2 at clear noon, zero wetness and zero snow. This uses ACR's renderer and can take focus. Normal session saves and logs apply. Keep the game in front and unobstructed. The tool reads the visible pixels inside the game window. Screen overlays can appear in photos. The local forest preview checks the red selection on a 16:9 service park screen, moves left to Start Session if needed and sends Enter once. If it cannot verify the selection, start manually. When a separate launcher merges menus, check Quick Drive MenuStatus after installing a new stage and use MergeMenu if needed. If the game stays there, choose Start Session. Leave the car at the grid.
 
 ```powershell
 python -B $review --choose --capture --quick-drive $quickDriveExe
