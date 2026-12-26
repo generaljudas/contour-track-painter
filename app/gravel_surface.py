@@ -19,7 +19,7 @@ DRY_GRAVEL = 0x00008000
 TILE_M = 5.5
 
 
-def _map(section, lane, station, *, short_control=False, trim=False):
+def _map(section, lane, station, *, short_control=False, trim=False, forest=False):
     from cook import arrays
     from elatia_road_shoulder import attrs
 
@@ -57,6 +57,8 @@ def _map(section, lane, station, *, short_control=False, trim=False):
             distance = np.maximum(span-.5, 0)*18.2
         x, y = records['position'][:, :2].T
         scale = 3.35 + .26*np.sin(.32*x/100+.27*y/100+side) + .14*np.sin(.8*x/100-.58*y/100)
+        if forest:
+            scale = 2.25 + .49*np.sin(.26*x/100+.18*y/100+side) + .31*np.cos(.73*x/100-.61*y/100)
         phase = np.minimum(distance/scale, 1.)
         if trim:
             # On a narrow survey the soil can start inside the normal fade.
@@ -77,6 +79,8 @@ def _map(section, lane, station, *, short_control=False, trim=False):
     uv[:, 5] = uv[:, 7] = np.rint(station/100*2048)/2048
     # Offset wear smoothly in route metres, independent of render tiles.
     uv[:, 4] += .045*np.sin(station*.108) + .038*np.sin(station*.24 + .7)
+    if forest:
+        uv[:, 4] += .022*np.sin(station*.53 + 1.6*np.sin(.124*station))
     uv[:, 6] = 1-uv[:, 4]
     records['color'] = DRY_GRAVEL
     out = local_section(bytes(buf), metres_per_tile=PITCH_M)[0]
@@ -139,7 +143,7 @@ def _join(parts):
         raise ValueError('Gravel coordinates or masks split at a shared vertex.')
 
 
-def apply(raw, report, *, version=VERSION, short_control=False):
+def apply(raw, report, *, version=VERSION, short_control=False, forest=False):
     """Return the new overlay and lane digest. Leave the input report intact."""
     from cook import component
     from native import import_path
@@ -173,7 +177,7 @@ def apply(raw, report, *, version=VERSION, short_control=False):
     else:
         distances = stations(parts[:trim+1])
     mapped = [_map(part, i == 0, distances[i], short_control=short_control,
-                   trim=i == trim and not short_control and report['transition']['nominal_blend_m'] < 4)
+                   forest=forest, trim=i == trim and not short_control and report['transition']['nominal_blend_m'] < 4)
               for i, part in enumerate(parts[:trim+1])]
     _join(mapped)
     parts[:trim+1] = mapped
@@ -191,10 +195,11 @@ def apply(raw, report, *, version=VERSION, short_control=False):
     return result, sha256(parts[0]).hexdigest()
 
 
-def generate(raw, report):
+def generate(raw, report, *, forest=False):
     """Map one fresh editor overlay and attach its reproducible recipe."""
-    raw, lane = apply(raw, report)
+    raw, lane = apply(raw, report, forest=forest)
     sections = [0, 1, 2] if report['transition']['triangles'].get('road') else [0, 1]
     report.update(road_section_sha256=lane, surface_trial=dict(
-        version=VERSION, profile=PROFILE_ID, label=PROFILE_NAME, sections=sections))
+        version=VERSION, profile='forest-gravel-v1' if forest else PROFILE_ID,
+        label='Forest gravel' if forest else PROFILE_NAME, sections=sections))
     return raw

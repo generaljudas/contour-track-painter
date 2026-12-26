@@ -386,7 +386,8 @@ def build_edit_revision(prior, audit, prior_plan, current, directory, stem, chan
     prior_records = audit['records']
     new_records, outputs = encode_cells(scene['instances'], scene['assets'], route.fit, route,
                                          uses_dunes(current.get('far_away')), progress,
-                                         index_start=len(prior_records) + len(audit.get('course_cells', [])))
+                                         index_start=len(prior_records) + len(audit.get('course_cells', [])),
+                                         forest=(current.get('far_away') or {}).get('preset') == 'forest_360')
     suffix, shaders = _shader_maps(game(), SOURCE)
     main = 'acr/Content/Levels/'+route.level+'.umap'
     cell_root = main[:-5]+'/_Generated_/'

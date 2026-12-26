@@ -98,17 +98,18 @@ export class Driver {
    const generation=this.generation, change=this.horizonRequest=(this.horizonRequest||0)+1;
    const {key,revision}=this.survey.stage;
    const variation=this.variation=doc.far_away.variation||0;
+   this.forest=doc.far_away.preset==='forest_360';
    const imperial=this.imperial=doc.far_away.preset==='imperial_360';
    this.loadingHorizon=true;
-   this.warnings.delete('Dune surround unavailable');
-   packet(endpoint('surround',{key,revision,variation,imperial:Number(imperial)})).then(({info,floats,indices})=>{
+   this.warnings.delete('Surround unavailable');
+   packet(endpoint('surround',{key,revision,variation,imperial:Number(imperial),forest:Number(this.forest)})).then(({info,floats,indices})=>{
     if(this.generation!==generation||change!==this.horizonRequest)return;
     this.surround?.dispose();
     const v=floats(3*info.vertices),f=indices(info.indices);
     const normal=floats(v.length);
     this.surround=this.renderer.geometry(surfaceVertices(v,f,new Float32Array(v.length),normal),f,3,
      [{count:f.length,texture:this.verge}]);
-   }).catch(()=>{if(this.generation===generation&&change===this.horizonRequest){this.surround?.dispose();this.surround=null;this.warnings.add('Dune surround unavailable')}})
+   }).catch(()=>{if(this.generation===generation&&change===this.horizonRequest){this.surround?.dispose();this.surround=null;this.warnings.add('Surround unavailable')}})
    .finally(()=>{if(this.generation===generation&&change===this.horizonRequest){this.loadingHorizon=false;this.redraw()}});
  }
  apronFor(doc) {
@@ -287,7 +288,7 @@ export class Driver {
    if(same)Object.assign(this.camera,{eye,yaw,pitch});
   }
   if(this.greece&&(this.variation!==(state.doc.far_away.variation||0)||
-      this.imperial!==(state.doc.far_away.preset==='imperial_360')))this.horizon(state.doc);
+      this.forest!==(state.doc.far_away.preset==='forest_360')||this.imperial!==(state.doc.far_away.preset==='imperial_360')))this.horizon(state.doc);
   if(!this.ready)return;
   this.apronFor(state.doc);
   this.tick=(this.tick||0)+1;

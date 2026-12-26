@@ -246,7 +246,7 @@ def _appearance(raw, track, width):
     return changed, [check]
 
 
-def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0):
+def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, forest=False):
     from native_cook import compact_batches
     from native_foliage import encode, encode_structure, uses_static_mesh
     origin = np.asarray(fit['origin_ue_m'])
@@ -262,7 +262,7 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0)
         tiles[(mesh, *(math.floor(v/50) for v in world[:2]))].append(plant)
     from showcases import identify
     row = identify(track)
-    dense = bool(row and 'hillside' in row)
+    dense = forest or bool(row and 'hillside' in row)
     batches = list(compact_batches(tiles, fit, capacity=224 if dense else 56)) + structures
     records, outputs = [], []
     for i, (mesh, batch) in enumerate(batches):
@@ -375,9 +375,11 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     from host import FORWARD
     from native_foliage import SOURCE
     from showcases import identify
+    from horizon import FOREST_PRESET
+    forest = (doc.get('far_away') or {}).get('preset') == FOREST_PRESET
     greece = uses_dunes(doc.get('far_away'))
     showcase = identify(track)
-    original_test = greece and not imperial and showcase and showcase.get('practice') and track.key == showcase['key']
+    original_test = greece and not imperial and not forest and showcase and showcase.get('practice') and track.key == showcase['key']
     base = Container(str(cache/(saved['stem']+'.utoc')))
     base_header = headers.parse(base.read_entry(base.chunk_index[container_header_chunk_id(base.container_id)]))
     main_path = 'acr/Content/Levels/'+track.level+'.umap'
@@ -396,7 +398,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     if not (legacy or window or original_test):
         import course_markings
         course = course_markings.plan(track, saved['native_world']['sector_stations_m'], placed)
-    records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress)
+    records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress, forest=forest)
     # Generated fixtures have their own inventory. Painted IDs still cover
     # exactly the saved draft and incremental edits can retain these cells.
     course_records = []
@@ -456,7 +458,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from continuous_ground import apply as apply_continuous, BAND_M
         forward, ground_art, ground_report = apply_continuous(
             base.read(forward_path), fs, track, progress, doc.get('road_texture_width_m'),
-            band_m=6. if imperial else BAND_M)
+            band_m=6. if imperial else (3.2 if forest else BAND_M))
         width_checks.append(ground_report['transition'])
     else:
         from wales_ground import apply as apply_ground
@@ -472,7 +474,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         if fresh:
             from gravel_surface import generate
             progress('Laying Elatia Blend 1.0 gravel and blending the shoulders.')
-            forward = generate(forward, ground_report)
+            forward = generate(forward, ground_report, forest=forest)
         if fresh or 'gravel_uv' in ground_report:
             for check in width_checks:
                 check.update(driving_section_unchanged=False, driving_geometry_unchanged=True)
@@ -495,10 +497,18 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     else:
         forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress,
                                                  ground_material=ground_report['material'], ground_art=ground_art,
-                                                 on_sand=sand.append if fade else None)
+                                                 on_sand=sand.append if fade or forest else None)
         from replay_native import apply as apply_replay
         forward, replay = apply_replay(forward, track, placed,
                                        fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
+    if forest:
+        edge, extra, cliffs = dune_fade.encode(
+            track, sand.pop(), placed, fit, len(records)+len(course_records), progress, forest=True)
+        streams.extend(edge)
+        course_records.extend(edge)
+        outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
+        horizon_report.update(forest_cells=len(edge), forest_cliff_exclusions=cliffs,
+                              forest_instances=sum(len(r['placement_ids']) for r in edge))
     if fade:
         mesh, = sand
         if not driver_trial and dune_band is None:

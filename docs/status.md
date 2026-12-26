@@ -13,6 +13,10 @@ Choose the row that matches what you installed. The editor and prebuilt stages h
 
 For a stage you already installed, use its original management tool. Close ACR for installation and use offline Free Practice. For the editor, keep named drafts and your existing workspace. A prebuilt stage download cannot recreate an editable draft.
 
+## Local branch preview
+
+Welsh Forest + 360° is available only in the local forest preview. Its new preset needs the matching editor. Keep a separate draft for released editors. See the [user guide](getting-started.md).
+
 ## Merged on main
 
 These changes are in the public source after the editor tag above. Check the next editor release notes before relying on them in a downloaded ZIP.

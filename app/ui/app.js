@@ -528,7 +528,7 @@ $('roadWidthEnabled').onchange=changeRoadWidth;
 $('roadWidth').oninput=()=>{$('roadWidthOut').textContent=$('roadWidth').value+' m per side';};
 $('roadWidth').onchange=changeRoadWidth;
 const farPaths={elatia_a:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountA',elatia_b:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountB'};
-const surroundOptions=[['','No added background'],['elatia_360','Desert Dunes Fill'],['imperial_360','Imperial Dunes (LiDAR)']];
+const surroundOptions=[['','No added background'],['elatia_360','Desert Dunes Fill'],['imperial_360','Imperial Dunes (LiDAR)'],['forest_360','Welsh Forest 360°']];
 let surveyRequest=null;
 async function prepareImperial(){
  const target=doc, token=loadToken;
@@ -560,6 +560,7 @@ function syncFar(){
  const legacy=imported&&['wales_360','loutraki_360','continuous_dunes'].includes(f?.preset);
  $('farPreset').value=legacy?'elatia_360':(f?.preset||'');
  $('farControls').hidden=imported||!f;
+ const forest=imported&&f?.preset==='forest_360';
  const imperial=imported&&f?.preset==='imperial_360';
  const status=$('imperialStatus');
  status.hidden=!imperial;
@@ -567,11 +568,12 @@ function syncFar(){
   status.dataset.load=String(loadToken);
   status.textContent='';
  }
- $('duneViews').hidden=!imported||!f||imperial;
+ $('duneViews').hidden=!imported||!f||imperial||forest;
  $('duneView').value=String(f?.variation||0);
- $('farSurroundNote').hidden=!imported||imperial;
+ $('farSurroundNote').hidden=!imported||imperial||forest;
  $('farDescription').textContent=imported?'Fit a distant landscape around the surveyed terrain.':'Place one distant Greece mountain model beyond the survey.';
  if(imported&&$('farPreset').value==='elatia_360')$('farDescription').textContent='Gravel blends into the surrounding soil when you build. The same soil continues onto the dunes.';
+ if(forest)$('farDescription').textContent='Forest gravel and ridges with distant spruce stands. The outer trees appear in the built stage.';
  if(imperial)$('farDescription').textContent='Surveyed dunes blend into the road edges. Lighting is corrected automatically when you build.';
  if(!f||imported)return;
  $('farSide').value=f.side;$('farDistance').value=f.distance_m;$('farSize').value=Math.round(f.scale*100);
@@ -1127,9 +1129,10 @@ workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,showSh
 const greeceFillUI=new GreeceFillUI({
  rpc,current:()=>({doc,serial,loading:loading||workUI.saving,testWindow:stage?.test_window}),note,
  finishStroke:()=>{stopNavigation();if(gesture)finish(null,false);},
- apply:placements=>{
+ apply:(placements,forest)=>{
   const before=snapshot();
-  applyGreeceFill(doc,placements);
+  applyGreeceFill(doc,placements,forest);
+  syncFar();
   record(before);
  },
 });

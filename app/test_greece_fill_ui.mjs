@@ -77,3 +77,24 @@ state.testWindow={from_m:0,to_m:19};
 ui.render();
 assert.equal(elements.get('greeceFillPanel').hidden,true);
 console.log('Greece Soft Fill pagination, cancellation, stale painting and legacy placement checks passed.');
+
+state.testWindow=null;
+state.doc.added=[{id:'hand'},{id:'greece-soft-fill-old'}];
+elements.get('autofillType').value='forest';
+globalThis.confirm=()=>true;
+const forest=[{id:'welsh-forest-v1-canopy0-0'},{id:'welsh-forest-v1-verge0-0'}];
+ui.rpc=async(method,params)=>{
+ if(method==='greece_fill.start'){
+  assert.equal(params.forest,true);
+  assert.equal(params.imperial,false);
+  return ready;
+ }
+ if(method==='greece_fill.page')return {total:2,placements:forest,next_offset:null};
+};
+ui.apply=(rows,isForest)=>applyGreeceFill(state.doc,rows,isForest);
+ui.render();
+assert.equal(elements.get('greeceFill').disabled,false);
+await ui.start();
+assert.deepEqual(state.doc.far_away,{preset:'forest_360'});
+assert.deepEqual(state.doc.added,[{id:'hand'},...forest]);
+console.log('Forest preset and reversible replacement passed.');

@@ -43,6 +43,7 @@ Run `python -B build/OfflineChecks.py` from the repository root. [The runner](..
 
 ## Diagnose missing or expensive scenery
 
+- **Welsh Forest, local branch only.** The [generator](../app/forest_fill.py) uses installed assets and the surveyed ground. [Forest tests](../app/test_forest_fill.py) cover cliffs, spacing, gate exclusions, repeatability and the surround. See the [iteration log](welsh-forest.md) for build and review evidence.
 - **Wrong planting.** Check [catalog access](../app/project.py) and [Wales asset discovery](../app/ecosystem.py) before changing placement logic. Compare [Greece fill](../app/greece_soft_fill.py), [habitat sampling](../app/habitat.py), the [statistical profile](../app/sample-data/greece-soft-fill/README.md) and [ground contact](../app/ground_contact.py). Check [fill tests](../app/test_greece_soft_fill.py) against the [Greece study](research-greece-fill.md) and [failed forest trial](forest-autofill-drive-review.md).
 - **Correct planting, poor runtime result.** Start with the [stage performance study](stage-performance/README.md). Follow [batching](../app/native_cook.py) → [instance bounds](../app/native_foliage.py) → `stream_cells` in [new_stage_cook.py](../app/new_stage_cook.py) → [grid registration](../app/engine/tools/goldhill_full_baked_package.py). Run the [hierarchy check](stage-performance/hism/verify.py). Test index order independently of shadows, distances and grouping. Measure moving frame times separately.
 

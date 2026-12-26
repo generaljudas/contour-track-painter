@@ -161,8 +161,11 @@ def _bank_normals(t, rim):
 
 
 @lru_cache(1)
-def surround(t, variation=0, imperial=False):
-    if imperial:
+def surround(t, variation=0, imperial=False, forest=False):
+    if forest:
+        from dune_surround import prepare_terrain
+        v, f, normal, _ = prepare_terrain(t, forest=True, rim_normals=lambda rim: _bank_normals(t, rim))(0)
+    elif imperial:
         from imperial_dunes import ensure_survey, terrain
         ensure_survey()
         v, f, normal, _ = terrain(t, preview=True, rim_normals=lambda rim: _bank_normals(t, rim))
@@ -260,7 +263,7 @@ def request(method, path, query, body, get_track):
         if path == 'habitat':
             return habitat_preview(t)
         return 'application/octet-stream', (surface(t) if path == 'surface' else surround(
-            t, int(query.get('variation', ['0'])[0]), query.get('imperial') == ['1']))
+            t, int(query.get('variation', ['0'])[0]), query.get('imperial') == ['1'], query.get('forest') == ['1']))
     asset = query['asset'][0]
     if path == 'model':
         return 'application/octet-stream', model(asset, greece)

@@ -194,7 +194,7 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M):
                         terrain_triangles_unchanged=True))
 
 
-def surround(raw, track, progress, material, *, variation=0, terrain=None, ground_art=None, on_sand=None):
+def surround(raw, track, progress, material, *, variation=0, forest=False, terrain=None, ground_art=None, on_sand=None):
     from cook import component
     from dune_surround import _terrain, append_section, describe
     from elatia_road_shoulder import attrs
@@ -202,7 +202,7 @@ def surround(raw, track, progress, material, *, variation=0, terrain=None, groun
     from procmesh import write_section
     from stagegen.extract.zen import Package
 
-    progress('Continuing the surveyed soil and lighting onto the dunes.')
+    progress('Continuing the surveyed soil and lighting onto the surround.')
     pk = Package(raw)
     parts = component(pk, True)[2]
     # Even if the author painted every soil face, the original import remains.
@@ -219,7 +219,15 @@ def surround(raw, track, progress, material, *, variation=0, terrain=None, groun
             raise ValueError('The visual ground no longer meets the measured dune rim.')
         return np.vstack([a['normal'] for a in sections])[indices] @ rotation.T
 
-    if terrain is None:
+    if forest:
+        from dune_surround import prepare_terrain
+        from horizon import FOREST_PRESET, PRESETS, _rim
+        points, faces, normals, report = prepare_terrain(track, rim_normals=boundary, forest=True)(0)
+        report.update(preset=FOREST_PRESET, label=PRESETS[FOREST_PRESET]['label'],
+                      material=material, tile_m=TILE_M)
+        if on_sand is not None:
+            on_sand((points, faces, *_rim(track.road)))
+    elif terrain is None:
         points, faces, normals, report = _terrain(track, rim_normals=boundary, variation=variation)
         report.update(preset=GREECE_PRESET, label=DUNE_LABEL,
                       material=material, mapping='Shared world-space soil and survey rim normals',
@@ -249,6 +257,8 @@ def surround(raw, track, progress, material, *, variation=0, terrain=None, groun
                             source_colors=np.full(len(world), GROUND_COLOR, dtype=np.uint32))
     result = append_section(pk, section, world, faces, material, reference)
     report = describe(report, parts, len(result)-len(raw))
+    if forest:
+        report['smoothing'] = 'Area-weighted woodland normals and shared survey rim'
     if terrain is not None:
         report['smoothing'] = 'Survey pyramid and area-weighted mesh normals with a shared rim'
     return result, report

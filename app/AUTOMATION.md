@@ -89,6 +89,10 @@ Call `loading_photo.import` with a local `path` to a PNG, JPEG or WebP. Save the
 
 An editable full LiDAR draft can carry `pace_note_edits`. Each edit supplies `station_m` from the generated pace-note table, its `expected` list of original turn tokens, and a `cue` of `KinksStartingLeft`, `KinksStartingRight` or `null` to remove the matched call. Use the table's survey station, which includes the approach, and retain the stored precision. Save the list on the project with `draft.create` or `draft.replace`. Contour checks the original calls before applying edits. Deleting the field restores automatic calls on a full rebuild. The desktop preserves this field when saving.
 
+## Generate Welsh Forest on the local preview branch
+
+Pass `forest: true` with `stage`, `revision` and optional `manual` to `greece_fill.start`. Follow the same polling and paging protocol as Greece Style Fill. Replace placements beginning with `welsh-forest-` or `greece-soft-fill-`, retaining manual objects. Set `far_away` to `{"preset":"forest_360"}` and save explicitly. The surrounding trees are generated during the build and stay outside the editable painting. Do not open a forest draft with older editors.
+
 ## Generate Greece Style Fill
 
 Use one persistent Python or JSON-RPC `--stdio` session. Call `greece_fill.start` with `stage` and the surveyed `revision` from the painting document. Pass `imperial: true` when applying to Imperial Dunes. Supply `manual` as an optional array of hand-painted [x, y] pairs in survey metres for spacing. The default applies an inward fade. The result includes `summary.screen` with directional review windows and endpoint counts excluding the projected caps. Poll `greece_fill.status` with the returned `id` until the job is `ready` or `error`. Fetch `greece_fill.page` with that `id` and `offset: 0`, then continue using each `next_offset` until it is null. Each page contains `placements`. Call `greece_fill.close` with the ID when finished or to discard the run. The API generates placements only. To match the editor, keep the draft's existing background and width when applying the placements.
