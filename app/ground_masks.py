@@ -5,6 +5,7 @@ without transferring the donor road layout, shading or terrain tiles. Build 2675
 """
 import hashlib
 import io
+import re
 import struct
 
 import numpy as np
@@ -154,6 +155,23 @@ def _material(game, source, path, targets, art, *, forest=False):
     art[asset_file(path)] = (asset_file(source), saved.d)
 
 
+# The local stage has no baked sky occlusion from the original forest.
+# Reduce diffuse return without changing the layer hue, alpha or wear map.
+GRAVEL_RETURN = .64
+_GRAVEL_COLORS = {'Layer1Color': (1., .968724, .85, 1.),
+                  'Layer2Color': (1., .745294, .705372, 1.)}
+
+
+def gravel_parameters():
+    return {k: (v, tuple(c*GRAVEL_RETURN for c in v[:3]) + v[3:]) for k, v in _GRAVEL_COLORS.items()}
+
+
+def forest_road(soil):
+    if not re.fullmatch(r'/Game/Stagegen/ContourLidar[0-9a-f]{12}/ContinuousGround/MI_Soil', soil):
+        raise ValueError('Expected the local forest ground namespace.')
+    return soil.rsplit('/', 1)[0]+'/'+FOREST_ROAD.rsplit('/', 1)[1]
+
+
 def materials(game, level, *, forest=False):
     root = '/Game/Stagegen/' + level + '/ContinuousGround/'
     targets = {suffix: root + 'T_Soil' + suffix for suffix in INPUTS.values()}
@@ -163,4 +181,9 @@ def materials(game, level, *, forest=False):
     trim, terrain = root + 'MI_RoadEdge', root + 'MI_Soil'
     _material(game, FOREST_TRIM if forest else TRIM, trim, targets, art, forest=forest)
     _material(game, FOREST_SOIL if forest else TERRAIN, terrain, targets, art, forest=forest)
+    if forest:
+        from forest_material import override
+        if game.build != '26756580':
+            raise ValueError('Unsupported forest gravel material build.')
+        art.update(override(game, FOREST_ROAD, forest_road(terrain), gravel_parameters()))
     return art, trim, terrain, targets

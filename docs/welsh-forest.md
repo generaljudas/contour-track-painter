@@ -105,3 +105,48 @@ The final build took 236 seconds. All 14 inspection views loaded. Readback verif
 Median stationary presentation was 25.91 FPS against 26.11 in the previous preview across the same 14 viewpoints. Median 95th percentile frame times were 64.67 and 65.00 ms respectively. Short stationary samples cannot establish a change in driving performance. The moving results above predate this colour adjustment. Only dry noon was tested. The editor preview approximates the in-game tint.
 
 The local preview passed 37 editor suites, 89 driver tests, the setup checks and 277 build and application tests. All nine Stage Review tests passed with Lua available. The package check covered 2,006 files and exercised all eleven foliage models in both preset states. Rebuild a saved Welsh Forest draft to use this update without replanting.
+
+## Lighting and exposure
+
+On ACR 26756580, the generated world retained the Hafren South weather actor, fog, atmosphere and post process settings. Both original sky components refer to the baked occlusion for a specific route. In a different survey those shadows fall in the wrong places. The shifted atlas heights and the disabled precomputed sun flag must stay in place. The existing [lighting comparison](surveyed-sand-study.md) describes this failure. Removing the donor shade also leaves the custom world without that local occlusion. Differences in the shape of the stands, amount of sky visible and road wear matter too.
+
+### Controls
+
+Use offline standalone Free Practice with uploads disabled. Compare at clear noon with the same car, road camera, 82° horizontal field of view, 1920 × 1080 display and zero snow and wetness. The fixed views have equal poses across custom builds. Reference views are on different roads. Measure the original game captures. Expect some variation in spectators and in auto exposure.
+
+- On all three routes the real-time sky light was active at intensity 1.5, the sun intensity was 50 with a pitch close to −21.93°, and white balance was 6,500 K. The weather system altered exposure bias from the saved value and varied it by view. The sun directions agreed closely. The first temporary experiment varied only sky light colour in the generated world. The weather system restored white before the camera settled. Do not use that approach.
+- At the usual slow replay rate a camera could inherit exposure from a previous location. In the same seven Hafren North views, median gravel luma changed from about 69 in the earlier survey to 88 on a fresh pass. A further 1.85 wall-clock seconds made very little difference inside a shot. Allowing normal playback after each move raised the median to 101. Capture order and timing can bias comparisons even when the menu settings match.
+- The optional [Stage Review lighting mode](../build/StageInspection/README.md) records 52 seconds and allows 3.6 seconds of normal replay speed after the camera and streaming settle. The offline calibration used another 1.85 seconds in slow motion before saving. The default review mode stays fast.
+- Compare three colour and contrast variants against an unchanged control in the same replay at each of eight road marks. The strongest adjustment shifted sunny gravel too far towards amber. Keep dynamic exposure, apply a narrower colour change on the generated stage and allow a little more contrast. Check the resulting native stage in a new session without trial adjustments.
+
+### Reading the measurements
+
+Use a three-pixel stride in both directions. Compute display luma from captured RGB as above. For the gravel sample use rows 684–923 and columns 825–1094, counting from zero. For a canopy proxy consider rows 42–353 and the outer 585 columns on each side, retaining pixels where green exceeds red and blue by more than two. Compare per-image medians across views. The red minus blue statistic describes the visible colour cast in display values. Stock marks are 2,160, 3,150, 4,520, 5,810, 6,700, 9,010 and 11,240 m North and 615, 1,720, 2,610, 3,150, 3,710 and 4,600 m South. The custom stations are 615, 1,280, 1,860, 2,100, 3,070, 3,710, 4,320 and 4,960 m.
+ Classify the sampled patch as sunny at 3,150 and 6,700 m North, 1,720 and 3,150 m South and 1,280 and 4,320 m on the custom route. Other patches are predominantly shaded. A mixed patch can include both light and shade.
+
+| Dry noon | Views | Scene P10 / median / P90 | Canopy luma | Canopy R−B | Shaded gravel luma / R−B | Sunlit gravel luma / R−B |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Hafren North | 7 | 26.5 / 72.2 / 131.6 | 34.8 | 0 | 99.6 / −5 | 139.7 / 25.5 |
+| Hafren South | 6 | 31.3 / 72.1 / 140.6 | 39.7 | −0.5 | 94.8 / −8.5 | 126.3 / 19 |
+| Earlier build with foliage changes | 8 | 32.5 / 70.5 / 147.2 | 42.7 | −5 | 134.5 / −12.5 | 160.8 / 16.5 |
+| Light warmth | 8 | 30.1 / 67.7 / 145.6 | 42.1 | 0 | 132.5 / −0.5 | 159.5 / 29 |
+| More contrast | 8 | 26.2 / 62.4 / 140.4 | 37.6 | 0.5 | 127.1 / 1.5 | 154.9 / 31.5 |
+| Strongest adjustment | 8 | 21.9 / 55.6 / 130.9 | 32.8 | 2.5 | 117.6 / 6 | 145.7 / 37.5 |
+| New lighting only | 8 | 25.4 / 61.2 / 139.3 | 35.7 | −2 | 125.8 / −5 | 153.9 / 25.5 |
+| Lighting and local gravel | 8 | 25.4 / 60.3 / 119.6 | 35.7 | −1.5 | 102.1 / −5.5 | 128.3 / 26 |
+
+The three exploratory settings used RGB gain and shared contrast of (1, 0.96, 0.87) and 1.03, (0.93, 0.875, 0.785) and 1.065, then (0.825, 0.755, 0.655) and 1.085. The selected stage setting is (0.895, 0.861, 0.816) with contrast 1.072. The [world writer](../app/forest_light.py) adds only the gain and contrast fields and their flags to the existing post process component. Reject unexpected layouts and conflicting overrides. Leave the weather system in charge of exposure. Do not apply a second correction to individual trees.
+
+The canopy and highlights moved into the reference range. The whole frame median was already similar to the originals before correction and became darker. The gap on the shaded gravel remained highly variable. In the same lighting pass the samples at 615 and 3,710 m measured 94.6 and 132.6. A wider sample of 480 × 200 pixels starting at (720, 725) measured 95 and 132. Both the lightest and darkest parts of the road varied. At 1,860 and 2,100 m the dark tail was comparatively weak. In these views the 10th percentile was only 24% and 22% below the median. This is consistent with varying road wear and amounts of shade. It cannot identify either as the sole cause. Lowering gain again would also darken the forest.
+
+On the next pass scale the linear RGB of both existing gravel layers to 0.64 in a material instance scoped to the generated stage. Preserve the ratios within each colour, alpha, texture references, tyre mask, edge and soil inputs. This tests a change in diffuse response with the same weather and post process. The four ground section hashes, the three remaining material bindings and the entire main world package matched the previous build. At this width the blend starts directly at the lane. The only changed binding was on the lane.
+
+The median shaded patch came within three display levels of Hafren North, sunlit gravel and canopy luma fell between the two reference medians, and the blue cast in shaded gravel was close to North. The comparison is approximate. The 615 m patch dropped to about 74, darker than the lowest North sample at 80, while the previously pale 1,860 m patch went from 125 to 100. The custom route's frame medians and 90th percentiles sit below both references. Its views include more enclosed forest, and the wear and the distribution of light still differ. A global brightness increase would lift the canopy and gravel together.
+
+### Protecting the lighting
+
+Compare the installed world and live camera values. The sun, captured sky light, cubemap sky light, atmosphere, weather actor and fog must match the earlier isolated build byte for byte. Verify that the donor sky volume stays 10 km below the new terrain and that the sun has precomputed shadows disabled. Keep the original surface section hashes, timing gates, 289,398 saved placements and 80,654 exterior placements. Verify zero open survey edges. Build from the existing forest painting to pick up the new lighting without regenerating placements.
+
+Repeat at 15:45 with a low sun about 5.8° above the horizon. Inspect five road views at 615, 1,280, 1,860, 3,070 and 4,320 m and all four directions from the elevated camera at 3,070 m. Check the road and hillsides for the old fixed streaks and dark patches. The first low-sun review with the corrected lighting showed neither in these nine views. These checks cover two dry times of day. They do not cover every location, other weather, night, other display settings or driving performance.
+
+The offline run passed 37 editor suites, 89 driver tests, setup checks and 280 build and application tests. All ten Stage Review tests passed in a separate run with Lua 5.4.

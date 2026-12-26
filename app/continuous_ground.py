@@ -136,7 +136,7 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False):
     from cook import arrays, component
     from elatia_road_shoulder import attrs
     from goldhill_bend_native import with_dependencies
-    from ground_masks import materials, FOREST_ROAD
+    from ground_masks import materials, forest_road
     from native import add_materials, import_path
     from new_stage_cook import PALETTE
     from procmesh import read_component
@@ -165,9 +165,10 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False):
         raise ValueError('Nonfinite road texture coordinates.')
     art, trim, soil, masks = materials(game, track.level, forest=forest)
     resolver = SimpleNamespace(read=lambda path: art[path][1] if path in art else game.read(path))
-    enriched, added = add_materials(pk, resolver, [trim, soil] + ([FOREST_ROAD] if forest else []))
+    path = forest_road(soil) if forest else None
+    enriched, added = add_materials(pk, resolver, [trim, soil] + ([path] if forest else []))
     enriched = with_dependencies(enriched, {index: list(added.values())})
-    lane = added[FOREST_ROAD] if forest else refs[0]
+    lane = added[path] if forest else refs[0]
     layer_refs = {'road': lane, 'trim': added[trim], 'soil': added[soil]}
     layers = list(_layers(road, ground, faces, normals, alpha, uv))
     sections = [parts[0]] + [section for _, section, _ in layers]
@@ -176,7 +177,7 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False):
             + box.astype('<f8').tobytes() + struct.pack(f'<I{len(new_refs)}i', len(new_refs), *new_refs) + tail)
     result = rewrite_package(enriched, {index: body})
     after = Package(result)
-    if forest and import_path(after, lane) != FOREST_ROAD:
+    if forest and import_path(after, lane) != path:
         raise ValueError('Forest gravel material did not survive native readback.')
     meshes, actual_refs = read_component(after.export_bytes(after.exports[index]))
     if (actual_refs != new_refs or component(after, True)[2] != sections

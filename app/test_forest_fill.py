@@ -175,9 +175,68 @@ class ForestTests(TestCase):
             with self.assertRaises(ValueError):
                 _scalars(bad, keys, settings)
 
-    def test_grass_parameter_layout_is_checked(self):
+    def test_forest_grade_preserves_the_post_process_tail(self):
         import struct
-        from forest_grass import _parameters
+        import forest_light as light
+        from stagegen.build.writers import _hdr_for
+        from stagegen.extract.unversioned import Reader
+        from new_stage_cook import writers
+        self.assertNotIn('forest', writers())
+        self.assertGreaterEqual(writers(forest=True)['forest'], 8)
+        outer = _hdr_for([0, 7, 39, 47], [38])
+        fields = [*light._FLAGS, *light._VALUES]
+        payload = bytes([1])*25+bytes(range(123))
+        source = outer+_hdr_for(fields, light._ZERO)+payload
+        result = light._graded(source)
+        self.assertEqual(result, light._graded(result))
+        r = Reader(result, len(outer))
+        self.assertEqual(r.header_full(), (sorted(fields+[4, 6, 258, 260]), light._ZERO))
+        self.assertEqual(r.raw(27), b'\x01'*27)
+        self.assertEqual(struct.unpack('<8d', r.raw(64)), (1., 1., 1., light.CONTRAST, *light.GAIN, 1.))
+        self.assertEqual(result[r.p:], payload[25:])
+        for bad in (source[:-1], source+b'x', outer+_hdr_for(fields[1:], light._ZERO)+payload,
+                    outer+_hdr_for(fields, [])+payload, result[:-124]+b'\x00'+result[-123:]):
+            with self.assertRaises(ValueError):
+                light._graded(bad)
+
+    def test_refuse_donor_shadows_or_unisolated_probes(self):
+        import forest_light
+        stage = SimpleNamespace(name='/Game/Levels/ContourLidarabcdefabcdef')
+        with patch.object(forest_light, 'Package', return_value=stage), \
+                patch('sand_transition._sun', return_value=(1, b'', True)) as check, \
+                patch('sand_transition.isolate_sky', return_value=b'changed'):
+            with self.assertRaisesRegex(ValueError, 'Isolate'):
+                forest_light.apply(b'world', '26756580')
+            check.return_value = (1, b'', False)
+            with self.assertRaisesRegex(ValueError, 'Isolate'):
+                forest_light.apply(b'world', '26756580')
+            for name in ('WalesS4HafrenSouth', 'ContourLidar', 'ContourLidarabcdefabcdef_Extra'):
+                stage.name = '/Game/Levels/'+name
+                with self.assertRaisesRegex(ValueError, 'Unsupported'):
+                    forest_light.apply(b'world', '26756580')
+
+    def test_forest_gravel_changes_only_local_diffuse_rgb(self):
+        from ground_masks import FOREST_ROAD, forest_road, gravel_parameters, GRAVEL_RETURN
+
+        soil = '/Game/Stagegen/ContourLidar0123456789ab/ContinuousGround/MI_Soil'
+        target = forest_road(soil)
+        self.assertNotEqual(target, FOREST_ROAD)
+        self.assertEqual(target.rsplit('/', 1)[1], FOREST_ROAD.rsplit('/', 1)[1])
+        self.assertNotEqual(target, forest_road(soil.replace('6789ab', '6789cd')))
+        for bad in [FOREST_ROAD, soil.replace('MI_Soil', 'MI_Sand'), soil.replace('0123', 'abcd/../'),
+                    soil.replace('ContourLidar0123456789ab', 'WalesS4HafrenSouth')]:
+            with self.assertRaises(ValueError):
+                forest_road(bad)
+        changes = gravel_parameters()
+        self.assertEqual(set(changes), {'Layer1Color', 'Layer2Color'})
+        self.assertTrue(0 < GRAVEL_RETURN < 1)
+        for before, after in changes.values():
+            self.assertEqual(before[3], after[3])
+            np.testing.assert_allclose(np.array(after[:3])/before[:3], GRAVEL_RETURN)
+
+    def test_local_material_parameter_layout_is_checked(self):
+        import struct
+        from forest_material import _parameters
         keys = ['scalar', 'vector']
         token = lambda i: struct.pack('<IIBi', i, 0, 2, -1)
         body = token(0) + struct.pack('<f', 2) + b'gap' + token(1) + struct.pack('<4f', 1, 1, 1, 0)

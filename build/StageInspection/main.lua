@@ -113,7 +113,9 @@ local function tick()
     local now = os.clock()
     start = start or now
     if not request then
-        if now-start<7 or m:GetMaxTime()<7 or m:IsPlaying(true) or c:IsPlaying() then return end
+        -- The optional lighting review spends real replay time at each station.
+        local record = cfg.lighting and 52 or 7
+        if now-start<record or m:GetMaxTime()<record or m:IsPlaying(true) or c:IsPlaying() then return end
         request,session = now,w
         report("recorded")
         c:StopRecording()
@@ -163,11 +165,14 @@ local function tick()
         logAt = now+3
     end
     if now-moved<0.25 or not aligned or (not loaded and now-moved<40) then
+        if cfg.lighting and stable then m:SetTimeMultiplier(0.005) end
         stable = nil
         return
     end
+    if cfg.lighting and not stable then m:SetTimeMultiplier(1.0) end
     stable = stable or now
-    if now-stable >= cfg.settle then
+    if cfg.lighting and now-stable>=3.6 then m:SetTimeMultiplier(0.005) end
+    if now-stable >= (cfg.lighting and math.max(3.6,cfg.settle) or cfg.settle) then
         local ok,result = pcall(nearby,w,pos)
         if not ok then result = "unknown" end
         if not loaded then result="incomplete" end

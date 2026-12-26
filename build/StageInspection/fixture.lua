@@ -27,7 +27,7 @@ car.Bumper = obj{RelativeLocation={},RelativeRotation={},SetAbsolute=noop,SetFie
 local cam = obj{IsA=yes,GetCarAvatar=function() return car end,GetCurrentCamera=function() return car.Bumper end,
                 GetCameraLocation=function() return position end}
 local pc = obj{GetWorld=getWorld,Pawn=car,PlayerCameraManager=cam}
-local m = obj{GetWorld=getWorld,IsPlaying=function() return manager end,GetMaxTime=function() return 9 end,
+local m = obj{GetWorld=getWorld,IsPlaying=function() return manager end,GetMaxTime=function() return duration or 9 end,
               StartReplay=function() manager=true end, SetTimeMultiplier=function(_,value) rate=value end}
 local c = obj{GetWorld=getWorld,IsPlaying=function() return false end,StopRecording=noop,
               StartReplay=function() started=true end}

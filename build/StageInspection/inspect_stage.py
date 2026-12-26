@@ -62,9 +62,12 @@ def command(scripts, n):
 def config(info, settle):
     if not re.fullmatch(r"ContourLidar[0-9a-f]{12}", info["level"]):
         raise ValueError("Unexpected world ID.")
+    lighting = info.get("lighting", False)
+    if lighting and len(info["shots"]) > 10:
+        raise ValueError("The lighting replay has room for ten views. Use a larger step or fewer angles.")
     poses = ["{" + ",".join(f"{v:.6f}" for v in s["pose"]) + "}" for s in info["shots"]]
     return ('return {level="' + info["level"] + '",expires=' + str(int(time.time()) + 3600)
-            + f",settle={settle:.3f},shots={{\n" + ",\n".join(poses) + "\n}}\n")
+            + f",lighting={str(bool(lighting)).lower()},settle={settle:.3f},shots={{\n" + ",\n".join(poses) + "\n}}\n")
 
 
 def wait_ready(scripts, n, seconds):
@@ -154,6 +157,8 @@ def start_session(pid, hwnd):
 
 def resume(info, folder):
     previous = json.loads((folder / "route.json").read_bytes())
+    if previous.get("lighting", False) != info.get("lighting", False):
+        raise ValueError("Exposure settling changed. Use the original lighting option.")
     if any(previous.get(k) != v for k, v in info.items() if k != "shots"):
         raise ValueError("Stage or installed build changed. Use a new output folder.")
     for i, (new, old) in enumerate(zip(info["shots"], previous["shots"], strict=True), 1):
@@ -282,6 +287,7 @@ def main():
     parser.add_argument("--out", type=Path)
     parser.add_argument("--quick-drive", type=Path)
     parser.add_argument("--capture", action="store_true")
+    parser.add_argument("--lighting", action="store_true", help="Allow real-time exposure settling for up to ten views")
     parser.add_argument("--resume", action="store_true", help="Continue a matching partial review in --out")
     parser.add_argument("--choose", action="store_true", help="Select a stage and views interactively")
     args = parser.parse_args()
@@ -294,6 +300,10 @@ def main():
     if args.capture and (not args.quick_drive or not args.quick_drive.is_file() or not args.stage):
         parser.error("Capture requires a stage and --quick-drive pointing to Quick Drive.exe.")
     info, bin_dir = installed(args.stage, args.step, args.views, args.extra)
+    if args.lighting:
+        info["lighting"] = True
+        if len(info["shots"]) > 10:
+            parser.error("Use a larger step or fewer angles for the ten-view lighting replay.")
     folder = args.out or Path.home() / "Downloads" / (args.stage + time.strftime("-%Y%m%d-%H%M%S"))
     if args.resume:
         if not args.out or not args.capture:

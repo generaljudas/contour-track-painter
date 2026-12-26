@@ -187,7 +187,7 @@ def apply(raw, report, *, version=VERSION, short_control=False, forest=False):
     from stagegen.build.zen_write import rewrite_package
     from stagegen.extract.zen import Package
 
-    from ground_masks import FOREST_ROAD
+    from ground_masks import forest_road
     pk = Package(raw)
     index, head, parts, border, box, refs, tail = component(pk, True)
     # Where there is no solid shoulder, the blend starts right at the lane.
@@ -197,7 +197,7 @@ def apply(raw, report, *, version=VERSION, short_control=False, forest=False):
             or len(parts) <= trim or len(refs) != len(parts)
             or sha256(parts[0]).hexdigest() != report['road_section_sha256']
             or (trim == 2 and refs[0] != refs[1]) or refs[0] == refs[trim]
-            or (import_path(pk, refs[0]) != FOREST_ROAD if forest else not import_path(pk, refs[0]).endswith('/MI_ElatiaGravel1'))
+            or (import_path(pk, refs[0]) != forest_road(report['material']) if forest else not import_path(pk, refs[0]).endswith('/MI_ElatiaGravel1'))
             or import_path(pk, refs[trim]) != report['roadside_material']
             or not report['roadside_material'].endswith('/ContinuousGround/MI_RoadEdge')):
         raise ValueError('Expected a fresh continuous dirt lane, shoulder and blend.')

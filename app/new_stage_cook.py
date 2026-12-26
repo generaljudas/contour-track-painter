@@ -39,7 +39,7 @@ def writers(*, driver_trial=False, forest=False):
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = FOREST_PROFILE if forest else PROFILE_ID
         if forest:
-            versions['forest'] = 6
+            versions['forest'] = 8
     return versions
 
 
@@ -546,6 +546,9 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     if imperial or not driver_trial:
         from sand_transition import isolate_sky, sunlight, _sun
         main = isolate_sky(sunlight(main, fs.build, False), fs.build)
+        if forest:
+            from forest_light import apply as balance_forest
+            main = balance_forest(main, fs.build)
         if _sun(Package(main))[-1] or isolate_sky(main, fs.build) != main:
             raise ValueError('Could not isolate the sun and sky settings.')
         lighting = dict(precomputed_sun=False, sky_isolated=True)
