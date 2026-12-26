@@ -139,6 +139,42 @@ class ForestTests(TestCase):
         read.assert_called_once_with('/Game/Foliage/GroundCover/Ribwort/T_Ribwort_A')
         np.testing.assert_array_equal(np.asarray(Image.open(io.BytesIO(data))), atlas)
 
+    def test_canopy_preserves_bark_and_covers_tree_distance_slots(self):
+        import forest_canopy as fc
+        self.assertEqual(len(fc.SLOTS), 8)
+        for mesh, slots in fc.SLOTS.items():
+            self.assertEqual(len(slots), 1 if mesh == fc.WILLOW else 7)
+            for source in slots:
+                if 'BarkMat' in source:
+                    self.assertNotIn(source, fc.TUNING)
+                    continue
+                self.assertTrue(all(0 < v < 1 for v in fc.preview_gain(source)))
+                self.assertNotEqual(fc.destination('ForestA', source), fc.destination('ForestB', source))
+                self.assertEqual(fc.destination('ForestA', source).split('/')[-1], source.split('/')[-1])
+
+    def test_canopy_keeps_existing_scalars_and_rejects_unexpected_layouts(self):
+        import struct
+        from forest_canopy import _scalars
+        from stagegen.extract.unversioned import Reader
+        prefix = bytes.fromhex('0a020902020205020903feffffff')
+        tail = bytes(37)+b'untouched'
+        body = prefix + struct.pack('<I', 1) + tail
+        settings = {'BaseColorIntensity': 1.25, 'Subsurface Intensity': .75}
+        saved, names = _scalars(body, ['Old'], settings)
+        self.assertEqual(names, ['Old', *settings])
+        self.assertEqual(saved[:len(prefix)], prefix)
+        r = Reader(saved, len(prefix))
+        self.assertEqual(r.u32(), 3)
+        for i, v in enumerate(settings.values(), 1):
+            self.assertEqual(r.header_full(), ([0, 1, 2], []))
+            self.assertEqual(r.header_full(), ([0, 1, 2], []))
+            self.assertEqual(struct.unpack('<IIBif', r.raw(17)), (i, 0, 2, -1, v))
+            self.assertEqual(r.raw(16), bytes(16))
+        self.assertEqual(saved[r.p:], tail)
+        for bad, keys in ((body, list(settings)), (body[:-42], []), (bytes(2)+body[2:], [])):
+            with self.assertRaises(ValueError):
+                _scalars(bad, keys, settings)
+
     def test_grass_parameter_layout_is_checked(self):
         import struct
         from forest_grass import _parameters

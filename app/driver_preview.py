@@ -16,6 +16,7 @@ from grass_alignment import SLOPE_ALIGNED_MESHES
 from ground_contact import SUPPORTED_MESHES, apply_ground_contact
 from native_foliage import overrides
 import forest_grass
+import forest_canopy
 from project import catalog, locate_placements, PlacementError, validate
 from textured_preview import material_texture, texture
 from wales_ground import TEXTURES
@@ -51,10 +52,13 @@ def model(path, greece, forest=False):
     vertices = np.column_stack((m['vertices'] / 100., m['normals'], m['uv'][:, 0])).astype('<f4')
     parts = [dict(material=section_material(path, p['material'], greece, forest), count=int(p['faces'].size))
              for p in m['sections']]
-    if forest and path in overrides(greece, forest):
+    if forest:
         for part in parts:
-            if part['material'] in forest_grass.TUNING:
-                part['grassGain'] = forest_grass.preview_gain(part['material'])
+            source = part['material']
+            if path in forest_canopy.SLOTS and source in forest_canopy.TUNING:
+                part['foliageGain'] = forest_canopy.preview_gain(source)
+            elif path in overrides(greece, forest) and source in forest_grass.TUNING:
+                part['foliageGain'] = forest_grass.preview_gain(source)
     info = dict(vertices=len(vertices), parts=parts, quarterTurn=path in X_AXIS_FENCES,
                 contact=path in SUPPORTED_MESHES, slope=path in SLOPE_ALIGNED_MESHES)
     return packet(info, vertices, np.concatenate([p['faces'] for p in m['sections']]).astype('<u4'))
@@ -95,6 +99,8 @@ def colour(path, slot, greece, forest=False):
     if not 0 <= slot < len(sections):
         raise ValueError('Unknown material section.')
     material = section_material(path, sections[slot]['material'], greece, forest)
+    if forest and material == forest_canopy.SHRUB:
+        return _png('/Game/Foliage/GroundCover/Willow/T_Willow4_A', True, cutout=True)
     if forest and material == forest_grass.RIBWORT:
         # This material uses an _A colour/opacity atlas instead of the
         # conventional _B suffix. Keep its cutout for both near and far views.

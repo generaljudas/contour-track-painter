@@ -39,7 +39,7 @@ def writers(*, driver_trial=False, forest=False):
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = FOREST_PROFILE if forest else PROFILE_ID
         if forest:
-            versions['forest'] = 5
+            versions['forest'] = 6
     return versions
 
 
@@ -513,7 +513,9 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
                                        fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
     if forest:
         from forest_grass import materials as grass_materials
+        from forest_canopy import materials as canopy_materials
         ground_art.update(grass_materials(fs, track.level))
+        ground_art.update(canopy_materials(fs, track.level))
         edge, extra, cliffs = dune_fade.encode(
             track, sand.pop(), placed, fit, len(records)+len(course_records), progress, forest=True)
         streams.extend(edge)

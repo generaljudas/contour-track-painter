@@ -7,6 +7,7 @@ from functools import lru_cache
 import numpy as np
 from project import category, game
 import forest_grass
+import forest_canopy
 from assets import mesh as source_mesh, native_mesh
 from host import LEVEL
 from stagegen.extract.zen import Package
@@ -70,12 +71,13 @@ GREECE_PEBBLE_MATERIALS = {
 
 
 def _material_component_payload(body, mesh_ref, material_ref):
-    """Add one OverrideMaterials entry to the checked stock HISM layout."""
+    """Set OverrideMaterials in native slot order on the checked HISM layout."""
     reader=Reader(body);present,zeros=reader.header_full();header_end=reader.p
     expected=[2,3,4,9,10,15,26,29,30,31,36,161,174,191,220,231]
     if present!=expected or zeros!=[216]:
         raise ValueError('Unsupported native foliage component material layout.')
-    if mesh_ref>=0 or material_ref>=0:
+    refs=(material_ref,) if isinstance(material_ref,int) else tuple(material_ref)
+    if mesh_ref>=0 or not refs or any(i>=0 for i in refs):
         raise ValueError('Foliage mesh and material must be imported assets.')
     needle=struct.pack('<i',mesh_ref);offset=body.find(needle,header_end)
     if offset<0 or body.count(needle)!=1:
@@ -83,7 +85,18 @@ def _material_component_payload(body, mesh_ref, material_ref):
     # Field 36 is StaticMesh; field 74 is OverrideMaterials. The checked
     # layout has no serialized fields between them. Preserve the native tail.
     return (_hdr_for(present+[74],zeros)+body[header_end:offset+4]
-            +struct.pack('<ii',1,material_ref)+body[offset+4:])
+            +struct.pack('<I'+'i'*len(refs),len(refs),*refs)+body[offset+4:])
+
+
+def _apply_materials(pk,mesh_ref,slots):
+    from native import add_materials, dependencies, import_path
+    pk,refs=add_materials(pk,game(),slots)
+    order=[refs[s] for s in slots]
+    payload=_material_component_payload(pk.export_bytes(pk.exports[1]),mesh_ref,order)
+    pk=dependencies(Package(rewrite_package(pk,{1:payload})),1,add=order)
+    if [import_path(pk,i) for i in order]!=list(slots) or pk.export_bytes(pk.exports[1])!=payload:
+        raise ValueError('Foliage material override readback failed.')
+    return pk
 
 
 def _grass_material(pk,mesh_path,mesh_ref,materials=GRASS_MATERIALS):
@@ -91,15 +104,7 @@ def _grass_material(pk,mesh_path,mesh_ref,materials=GRASS_MATERIALS):
     sections=native_mesh(mesh_path)['sections']
     if len(sections)!=1 or sections[0]['material']!=expected:
         raise ValueError('The tested grass material layout changed: '+mesh_path)
-    from native import add_materials, dependencies, import_path
-    pk,refs=add_materials(pk,game(),[material]);ref=refs[material]
-    before=pk.export_bytes(pk.exports[1])
-    payload=_material_component_payload(before,mesh_ref,ref)
-    pk=Package(rewrite_package(pk,{1:payload}))
-    pk=dependencies(pk,1,add=[ref])
-    if import_path(pk,ref)!=material or pk.export_bytes(pk.exports[1])!=payload:
-        raise ValueError('Grass material override readback failed.')
-    return pk
+    return _apply_materials(pk,mesh_ref,[material])
 
 @lru_cache(1)
 def template():
@@ -150,6 +155,12 @@ def variant_template(mesh_path, greece=False, forest=False):
     materials = overrides(greece, forest)
     if mesh_path in materials:
         pk=_grass_material(pk,mesh_path,mesh_ref,materials)
+    elif forest and mesh_path in forest_canopy.SLOTS:
+        from assets import material_slots
+        slots = forest_canopy.SLOTS[mesh_path]
+        if material_slots(mesh_path) != slots:
+            raise ValueError('Unexpected forest canopy slots: '+mesh_path)
+        pk = _apply_materials(pk,mesh_ref,slots)
     return pk,actor,tail,mesh_ref
 
 @lru_cache(1024)
@@ -261,11 +272,10 @@ def _cell_package(source, actor, tail, level, ident, component_body, *, static=N
     result = copy_cell_package(pk.d, "/Game/Levels/GreeceS3Elatia", SOURCE.rsplit("/", 1)[-1][:-5], ident)
     rename = level_renamer("GreeceS3Elatia", level)
     if local_material:
-        source_path, local_path = local_material
-        saved = Package(rename_package(result, lambda n: local_path if n == source_path else rename(n)))
+        saved = Package(rename_package(result, lambda n: local_material.get(n) or rename(n)))
         imports = saved.imported_package_names()
-        if imports.count(local_path) != 1 or source_path in imports:
-            raise ValueError('Forest grass import failed readback.')
+        if any(imports.count(dst) != 1 or src in imports for src,dst in local_material.items()):
+            raise ValueError('Forest foliage import failed readback.')
     else:
         saved = Package(rename_package(result, rename))
     if (saved.exports[37].class_index != actor.class_index or saved.exports[1].outer != 37
@@ -414,8 +424,11 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
     material = overrides(greece, forest).get(mesh_path, (None, None))[1]
     local = None
     if forest and material in forest_grass.TUNING:
-        local = material, forest_grass.destination(level, material)
-        material = local[1]
+        local = {material: forest_grass.destination(level, material)}
+        material = local[material]
+    elif forest and mesh_path in forest_canopy.SLOTS:
+        local = {s: forest_canopy.destination(level, s) for s in forest_canopy.SLOTS[mesh_path]
+                 if s in forest_canopy.TUNING}
     saved = _cell_package(source, actor, tail, level, ident, output, local_material=local)
     result = saved.d
     if [e.name for e in saved.exports]!=[e.name for e in source.exports]:
@@ -441,5 +454,6 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
                    "hidden_slots":count-len(plants),"bytes":len(result),"cluster_nodes":tree[1],
                    "position_error_cm":0,"actor_class":"Actor","component":"HierarchicalInstancedStaticMeshComponent",
                    **({'material_override': material} if material else {}),
+                   **({'canopy_overrides': list(local.values())} if local and not material else {}),
                    "runtime":"Unverified. Source PCG exports remain detached and require runtime lifecycle validation."}
 
