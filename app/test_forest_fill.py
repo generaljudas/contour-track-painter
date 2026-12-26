@@ -37,6 +37,23 @@ class ForestTests(TestCase):
             if abs(p['x']-134) < 14 and p['asset'] in forest.TREES:
                 self.assertGreater(p['y'], 7.1)
 
+    def test_older_ground_needs_new_forest_gravel(self):
+        from incremental_paint import _has_continuous_dunes
+        from continuous_ground import STYLE
+        from ground_masks import FOREST_ROAD, FOREST_TRIM, FOREST_SOIL
+        from new_stage_cook import PALETTE
+        self.assertNotEqual(FOREST_ROAD, PALETTE['road'])
+        for asset in (FOREST_ROAD, FOREST_TRIM, FOREST_SOIL):
+            self.assertIn('WalesS4HafrenSouth', asset)
+        audit = dict(ground_style=dict(style=STYLE, material='soil'),
+                     horizon=dict(preset=FOREST_PRESET, forest_version=3, material='soil',
+                                  forest_instances=350, open_survey_edges=0))
+        self.assertFalse(_has_continuous_dunes(audit))
+        audit['ground_style']['surface_trial'] = dict(profile='hafren-gravel-v1')
+        self.assertTrue(_has_continuous_dunes(audit))
+        audit['horizon']['open_survey_edges'] = 1
+        self.assertFalse(_has_continuous_dunes(audit))
+
     def test_join_and_no_survey_overlap(self):
         validate_config(dict(preset=FOREST_PRESET))
         points = np.array([[0., 0., 0.], [100., 0., 2.]])

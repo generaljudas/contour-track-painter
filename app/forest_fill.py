@@ -77,7 +77,7 @@ def generate(track, progress=lambda *_: None, *, manual=()):
     profile = _RoadProfiles(track)
     reserved = cKDTree(manual) if len(manual) else None
     length = track.station[-1]
-    runout = min(120., length-3016.) if length >= 3041 else 0.
+    runout = min(120., length-3016.) if length >= 3041 else 25.
     finish = length-track.road.get('showcase_runout_m', track.road.get('authored_runout_m', runout))
     result = []
     cliffs = 0

@@ -223,7 +223,7 @@ def prepare_terrain(track, *, rim_normals=None, forest=False):
             for key in ('analytical_normals_from_survey_edge_m', 'dune_relief_p95_minus_p05_m',
                         'maximum_analytic_dune_slope_degrees'):
                 del report[key]
-            report.update(relief_m=round(float(np.ptp(heights)), 2), forest_version=2)
+            report.update(relief_m=round(float(np.ptp(heights)), 2), forest_version=3)
         return points, faces, normals, report
     return render
 

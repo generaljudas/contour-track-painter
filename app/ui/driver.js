@@ -59,11 +59,12 @@ export class Driver {
  open(view,state) {
   if(!this.renderer)this.renderer=new Renderer(this.canvas);
   this.camera.reset(view.survey,view.station);
-  if(this.survey===view.survey && this.greece===!!state.doc.far_away && !this.failed)return;
+  if(this.survey===view.survey && this.greece===!!state.doc.far_away && this.forest===(state.doc.far_away?.preset==='forest_360') && !this.failed)return;
   this.resetScene();
   this.survey=view.survey;
   this.failed=false;
   this.greece=!!state.doc.far_away;
+  this.forest=state.doc.far_away?.preset==='forest_360';
   const survey=this.survey, generation=this.generation;
   const {key,revision}=survey.stage;
   this.status('Reading road and survey…');
@@ -98,7 +99,6 @@ export class Driver {
    const generation=this.generation, change=this.horizonRequest=(this.horizonRequest||0)+1;
    const {key,revision}=this.survey.stage;
    const variation=this.variation=doc.far_away.variation||0;
-   this.forest=doc.far_away.preset==='forest_360';
    const imperial=this.imperial=doc.far_away.preset==='imperial_360';
    this.loadingHorizon=true;
    this.warnings.delete('Surround unavailable');
@@ -166,7 +166,7 @@ export class Driver {
   if(this.textures.has(key))return this.textures.get(key);
   const entry={};
   this.textures.set(key,entry);
-  const url=endpoint('colour',{asset,slot,greece:+this.greece});
+  const url=endpoint('colour',{asset,slot,greece:+this.greece,forest:+this.forest});
   this.enqueue(async current=>{
    const r=await fetch(url);
    if(!r.ok)throw Error('No colour texture');
@@ -281,14 +281,14 @@ export class Driver {
   return ids;
  }
  draw(view,state,selected,brushRadius,preview) {
-  if(this.survey!==view.survey || this.greece!==!!state.doc.far_away) {
+  if(this.survey!==view.survey || this.greece!==!!state.doc.far_away || this.forest!==(state.doc.far_away?.preset==='forest_360')) {
    const {eye,yaw,pitch}=this.camera;
    const same=this.survey===view.survey;
    this.open(view,state);
    if(same)Object.assign(this.camera,{eye,yaw,pitch});
   }
   if(this.greece&&(this.variation!==(state.doc.far_away.variation||0)||
-      this.forest!==(state.doc.far_away.preset==='forest_360')||this.imperial!==(state.doc.far_away.preset==='imperial_360')))this.horizon(state.doc);
+      this.imperial!==(state.doc.far_away.preset==='imperial_360')))this.horizon(state.doc);
   if(!this.ready)return;
   this.apronFor(state.doc);
   this.tick=(this.tick||0)+1;

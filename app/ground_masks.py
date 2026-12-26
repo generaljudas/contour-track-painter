@@ -1,7 +1,7 @@
 """Stage-local virtual texture inputs for the two halves of ACR's gravel trim.
 
 Use the installed material permutations. Supply original periodic control maps,
-not Elatia's road layout, shading or terrain tiles. Build 26756580 only.
+without transferring the donor road layout, shading or terrain tiles. Build 26756580 only.
 """
 import hashlib
 import io
@@ -12,6 +12,10 @@ from PIL import Image
 
 
 SOURCE = '/Game/Environments/GreeceS3Elatia/'
+WELSH = '/Game/Environments/WalesS4HafrenSouth/'
+FOREST_ROAD = WELSH + 'GravelMaterial/MI_WalesS4HafrenSouthGravelRoad1'
+FOREST_TRIM = WELSH + 'GravelMaterialInstances/MI_HafrenSouthGravelRoadside1003'
+FOREST_SOIL = WELSH + 'TerrainMaterialInstances/MI_Terrain9MatBlend1003'
 TRIM = SOURCE + 'RoadMaterialInstances/MI_ElatiaGravelRoadside1030'
 TERRAIN = SOURCE + 'TerrainMaterialInstances/MI_ElatiaTerrainMatBlend1030'
 INPUTS = {'MasksA (T2d)': 'M1', 'MasksB (T2d)': 'M2', 'Normal (T2d)': 'N'}
@@ -101,47 +105,6 @@ def _texture(game, path, image, normal):
             asset_file(path).replace('.uasset', '.ubulk'): (source.replace('.uasset', '.ubulk'), bulk)}
 
 
-def _forest_parent(game, source, path, art):
-    """Redirect complete colour, normal and layer sets in a stage-local parent."""
-    from goldhill_bend_native import asset_file
-    from native import import_path
-    from stagegen.build.rename import rename_package
-    from stagegen.extract.zen import Package
-
-    original = Package(game.read(asset_file(source)))
-    names = {source: path, source.split('/')[-1]: path.split('/')[-1]}
-    families = {'T_SoilAndGravel_00': 'T_MossyGround_00',
-                'T_SoilAndGravel_01': 'T_GravelOnSoil_00',
-                'T_GrassDried_01': 'T_LowGrass_00',
-                'T_TrampledSoil': 'T_TallGrass_00',
-                'T_GroundGravel_00': 'T_CoarseRocks_00'}
-    refs = {}
-    for i, obj in enumerate(original.imports):
-        if obj >> 62 != 2:
-            continue
-        old = import_path(original, -1-i)
-        stem, _, channel = old.rsplit('/', 1)[-1].rpartition('_')
-        if stem not in families or channel not in ('BC', 'N', 'L'):
-            continue
-        target = '/Game/Environments/WalesShared/TerrainTextures/'+families[stem]+'_'+channel
-        names[old] = target
-        refs[i] = (target, Package(game.read(asset_file(target))).exports[0].public_hash)
-    if len(refs) != len(families)*3 or len(original.exports) != 1:
-        raise ValueError('The installed ground texture families changed.')
-    raw = bytearray(rename_package(original.d, lambda key: names.get(key, key)))
-    local = Package(bytes(raw))
-    for i, (_, value) in refs.items():
-        index = local.imports[i] & 0xffffffff
-        struct.pack_into('<Q', raw, local.imported_hashes_off + 8*index, value)
-    saved = Package(bytes(raw))
-    if (saved.name != path or saved.export_bytes(saved.exports[0]) != original.export_bytes(original.exports[0])
-            or any(import_path(saved, -1-i) != target or struct.unpack_from(
-                '<Q', saved.d, saved.imported_hashes_off+8*(saved.imports[i] & 0xffffffff))[0] != value
-                   for i, (target, value) in refs.items())):
-        raise ValueError('Forest material references failed readback.')
-    art[asset_file(path)] = (asset_file(source), saved.d)
-
-
 def _material(game, source, path, targets, art, *, forest=False):
     """Keep the compiled switches, changing only the three tile inputs."""
     from goldhill_bend_native import asset_file
@@ -153,21 +116,14 @@ def _material(game, source, path, targets, art, *, forest=False):
     names = {source: path, source.split('/')[-1]: path.split('/')[-1]}
     body = base.export_bytes(base.exports[0])
     bindings = {}
-    if forest:
-        parent, = [s for s in base.imported_package_names() if s.endswith('Parent')]
-        local = path + 'Parent'
-        _forest_parent(game, parent, local, art)
-        ref, = [-1-i for i, obj in enumerate(base.imports)
-                if obj >> 62 == 2 and import_path(base, -1-i) == parent]
-        names[parent] = local
-        bindings[ref] = local
     for slot, suffix in INPUTS.items():
         key = struct.pack('<IIBi', base.names.index(slot), 0, 2, -1)
         if body.count(key) != 1:
             raise ValueError('Missing ground input ' + slot)
         ref, = struct.unpack_from('<i', body, body.index(key) + len(key))
         original = import_path(base, ref)
-        if original != SOURCE + 'TerrainMasks/T_Elatia1030_' + suffix:
+        tile = WELSH + 'TerrainMasks/T_HafrenSouth1003_' if forest else SOURCE + 'TerrainMasks/T_Elatia1030_'
+        if original != tile + suffix:
             raise ValueError('Unrecognized ground material pairing.')
         names[original] = targets[suffix]
         bindings[ref] = targets[suffix]
@@ -196,6 +152,6 @@ def materials(game, level, *, forest=False):
     for suffix, image in control_maps().items():
         art.update(_texture(game, targets[suffix], image, suffix == 'N'))
     trim, terrain = root + 'MI_RoadEdge', root + 'MI_Soil'
-    _material(game, TRIM, trim, targets, art, forest=forest)
-    _material(game, TERRAIN, terrain, targets, art, forest=forest)
+    _material(game, FOREST_TRIM if forest else TRIM, trim, targets, art, forest=forest)
+    _material(game, FOREST_SOIL if forest else TERRAIN, terrain, targets, art, forest=forest)
     return art, trim, terrain, targets

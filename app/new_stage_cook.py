@@ -275,7 +275,7 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
             if uses_static_mesh(mesh):
                 raw, record = encode_structure(batch[0], fit, track.level, index_start+i, mesh)
             else:
-                raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece, dense=dense)
+                raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece, dense=dense, forest=forest)
         except (ValueError, KeyError, NotImplementedError) as exc:
             raise ValueError('Cannot build this asset: '+mesh+'. Your saved draft is safe. '+str(exc)) from exc
         record['mesh'] = mesh
@@ -476,7 +476,12 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         forward = local_gravel(forward, ground_report)
         if fresh:
             from gravel_surface import generate
-            progress('Laying Elatia Blend 1.0 gravel and blending the shoulders.')
+            if forest:
+                from ground_masks import FOREST_ROAD, FOREST_TRIM, FOREST_SOIL
+                ground_report.update(forest_sources=[FOREST_ROAD, FOREST_TRIM, FOREST_SOIL])
+                progress('Laying Hafren gravel and blending forest shoulders.')
+            else:
+                progress('Laying Elatia Blend 1.0 gravel and blending the shoulders.')
             forward = generate(forward, ground_report, forest=forest)
         if fresh or 'gravel_uv' in ground_report:
             for check in width_checks:

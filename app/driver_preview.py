@@ -70,9 +70,14 @@ def _png(path, direct):
     return stream.getvalue()
 
 
-def colour(path, slot, greece):
+def colour(path, slot, greece, forest=False):
     # Never accept arbitrary archive paths from the view. Resolve each material
     # through the same catalog and section index used to build the draw list.
+    if forest and path == 'road':
+        from ground_masks import FOREST_ROAD
+        return _png(FOREST_ROAD, False)
+    if forest and path == 'verge':
+        return _png(TEXTURES[2][0], True)
     if path == 'road':
         from new_stage_cook import PALETTE
         try:
@@ -268,5 +273,5 @@ def request(method, path, query, body, get_track):
     if path == 'model':
         return 'application/octet-stream', model(asset, greece)
     if path == 'colour':
-        return 'image/png', colour(asset, int(query.get('slot', ['0'])[0]), greece)
+        return 'image/png', colour(asset, int(query.get('slot', ['0'])[0]), greece, query.get('forest') == ['1'])
     raise ValueError('Unknown preview request.')
