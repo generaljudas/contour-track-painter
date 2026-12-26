@@ -30,12 +30,37 @@ class ForestTests(TestCase):
         self.assertGreater(a['stats']['rejected_cliff'], 50)
         rows = a['placements']
         self.assertGreater(len(rows), 500)
+        self.assertTrue(any(p['id'].startswith(forest.MARK+'bank') and p['y'] > 8 for p in rows))
+        self.assertTrue(all(p['id'].startswith(forest.MARK) for p in rows))
         self.assertEqual(len({p['id'] for p in rows}), len(rows))
         for p in rows:
             self.assertGreaterEqual(p['y'], 2.17)
             self.assertGreaterEqual(np.hypot(p['x']-82., p['y']-4.), .65)
             if abs(p['x']-134) < 14 and p['asset'] in forest.TREES:
                 self.assertGreater(p['y'], 7.1)
+
+    def test_clearings_and_closed_stands_share_one_continuous_field(self):
+        xy = np.indices((100, 100)).reshape(2, -1).T*11.
+        density, _ = forest.woodland(xy)
+        self.assertGreater(np.mean(density < .1), .05)
+        self.assertGreater(np.mean(density > .9), .35)
+        for outer in (False, True):
+            same, indexes, sizes = forest.trees(xy, np.random.default_rng(7), outer=outer)
+            np.testing.assert_array_equal(same, density)
+            self.assertTrue(np.all((indexes >= 0) & (indexes < len(forest.TREES))))
+            self.assertTrue(np.all(sizes > 0))
+
+    def test_writer_rejects_pending_legacy_forest_but_keeps_other_roads(self):
+        from new_stage_cook import writers
+        from workflow import requires_rebuild
+        job = dict(stage='lidar-123456789abc', plan=dict(stage_version=dict(surround='forest_360')),
+                   writers=writers())
+        with patch('stage_protection.policies', return_value={}), patch('workflow._showcase', return_value=None):
+            self.assertTrue(requires_rebuild(job))
+            job['writers'] = writers(forest=True)
+            self.assertFalse(requires_rebuild(job))
+            self.assertEqual(job['writers']['gravel_surface'], 'hafren-gravel-v2')
+            self.assertNotIn('forest', writers())
 
     def test_older_ground_needs_new_forest_gravel(self):
         from incremental_paint import _has_continuous_dunes
@@ -50,9 +75,37 @@ class ForestTests(TestCase):
                                   forest_instances=350, open_survey_edges=0))
         self.assertFalse(_has_continuous_dunes(audit))
         audit['ground_style']['surface_trial'] = dict(profile='hafren-gravel-v1')
+        self.assertFalse(_has_continuous_dunes(audit))
+        audit['horizon']['forest_version'] = 4
+        self.assertFalse(_has_continuous_dunes(audit))
+        audit['ground_style']['surface_trial'] = dict(profile='hafren-gravel-v2')
         self.assertTrue(_has_continuous_dunes(audit))
         audit['horizon']['open_survey_edges'] = 1
         self.assertFalse(_has_continuous_dunes(audit))
+
+    def test_native_grass_material_is_confined_to_forests(self):
+        from native_foliage import FOREST_GRASS, FOREST_MATERIAL, GRASS_MATERIALS, overrides
+        from driver_preview import section_material
+        stock, bright = GRASS_MATERIALS[FOREST_GRASS]
+        self.assertNotIn(FOREST_MATERIAL, (stock, bright))
+        self.assertEqual(section_material(FOREST_GRASS, stock, True, True), FOREST_MATERIAL)
+        self.assertEqual(section_material(FOREST_GRASS, stock, True), bright)
+        self.assertEqual(overrides(True, True)[FOREST_GRASS], (stock, FOREST_MATERIAL))
+        self.assertEqual(overrides(True, False)[FOREST_GRASS], (stock, bright))
+        for path, pair in GRASS_MATERIALS.items():
+            if path != FOREST_GRASS:
+                self.assertEqual(overrides(True, True)[path], pair)
+
+    def test_forest_ground_has_its_own_paired_masks(self):
+        from ground_masks import control_maps, _pages, PAGE_BYTES, MIPS
+        welsh, legacy = control_maps(forest=True), control_maps()
+        first, second = (np.asarray(welsh[k]) for k in ('M1', 'M2'))
+        np.testing.assert_array_equal(first[..., 3], second[..., 0])
+        self.assertGreater(np.mean(first[..., 3]), 200)
+        self.assertGreater(np.std(first[..., 3]), 10)
+        self.assertTrue((np.asarray(legacy['M1'])[..., 3] == 0).all())
+        for name in ('M1', 'M2'):
+            self.assertEqual(len(_pages(welsh[name], False)), 4+MIPS*PAGE_BYTES)
 
     def test_join_and_no_survey_overlap(self):
         validate_config(dict(preset=FOREST_PRESET))

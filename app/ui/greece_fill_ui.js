@@ -3,8 +3,16 @@ const isLegacyFill=id=>/^elatia-ground-\d+$|^refill-elatia-ground-\d+-\d+$/.test
 export const isGreeceFill=id=>id.startsWith('greece-soft-fill-');
 
 const generated=id=>isGreeceFill(id)||id.startsWith('welsh-forest-');
+export function setBackground(doc,preset){
+ const wasForest=doc.far_away?.preset==='forest_360';
+ if(preset==='forest_360' && doc.road_texture_width_m===5.5)doc.road_texture_width_m=1.2;
+ if(preset!=='forest_360' && wasForest && doc.road_texture_width_m===1.2)doc.road_texture_width_m=5.5;
+ doc.far_away=preset?{preset}:null;
+}
+
 export function applyGreeceFill(doc,placements,forest=false){
- if(forest)doc.far_away={preset:'forest_360'};
+ if(forest)setBackground(doc,'forest_360');
+ else if(doc.far_away?.preset==='forest_360')setBackground(doc,'elatia_360');
  doc.added=doc.added.filter(placement=>!generated(placement.id)).concat(placements);
 }
 

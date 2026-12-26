@@ -91,7 +91,7 @@ An editable full LiDAR draft can carry `pace_note_edits`. Each edit supplies `st
 
 ## Generate Welsh Forest on the local preview branch
 
-Pass `forest: true` with `stage`, `revision` and optional `manual` to `greece_fill.start`. Follow the same polling and paging protocol as Greece Style Fill. Replace placements beginning with `welsh-forest-` or `greece-soft-fill-`, retaining manual objects. Set `far_away` to `{"preset":"forest_360"}` and save explicitly. The surrounding trees are generated during the build and stay outside the editable painting. Do not open a forest draft with older editors.
+Pass `forest: true` with `stage`, `revision` and optional `manual` to `greece_fill.start`. Follow the same polling and paging protocol as Greece Style Fill. Replace placements beginning with `welsh-forest-` or `greece-soft-fill-`, retaining manual objects. Set `far_away` to `{"preset":"forest_360"}` and save explicitly. Match the UI by changing the standard `road_texture_width_m` from 5.5 to 1.2 for forest. Leaving forest restores 5.5 if the width is 1.2. Preserve other widths, including null. The surrounding trees are generated during the build and stay outside the editable painting. Do not open a forest draft with older editors.
 
 ## Generate Greece Style Fill
 

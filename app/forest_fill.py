@@ -7,8 +7,8 @@ from scipy.spatial import cKDTree
 from ground_sampling import sample_heights
 from habitat import noise, smooth
 
-MARK = 'welsh-forest-v1-'
-REACH = 230.
+MARK = 'welsh-forest-v2-'
+REACH = 345.
 TREES = ('SpruceWales05', 'SpruceWales02', 'SpruceWales06', 'SpruceWales08',
          'SpruceWales07', 'BeechBare03', 'SilverbirchWales07')
 COVER = ('Willow_04a', 'WildGrass01', 'Ribwort_01', 'Drygrass09',
@@ -31,19 +31,21 @@ def woodland(xy):
     stand = noise(xy, 92., 73) + .44*noise(xy, 31., 29)
     edge = stand + .24*noise(xy, 9., 42)
     age = noise(xy, 48., 102) + .33*noise(xy, 14., 77)
-    return smooth((edge+.75)/.67), age
+    # Allow real breaks in the tree line. A persistent floor of scattered
+    # full-size trees hides the view even where the stand field is lowest.
+    return .025 + .975*smooth((edge+.60)/.51), age
 
 
 def trees(xy, rng, outer=False):
     density, age = woodland(xy)
     draw = rng.random(len(xy))
-    young = age + .42*draw < -.12
+    young = age + .42*draw < -.39
     species = np.where(young, np.where(draw < .68, 3, 2),
-                       np.where(draw < .39, 0, np.where(draw < .70, 1, 2)))
+                       np.where(draw < .34, 0, np.where(draw < .78, 1, 2)))
     if not outer:
         broad = noise(xy, 26., 64) + .35*rng.random(len(xy))
-        species[broad > .84] = 5
-    scale = np.clip(.97 + .16*age + rng.uniform(-.19, .19, len(xy)), .67, 1.29)
+        species[broad > .96] = 5
+    scale = np.clip(1.04 + .13*age + rng.uniform(-.16, .16, len(xy)), .76, 1.31)
     return density, species, scale
 
 
@@ -103,21 +105,31 @@ def generate(track, progress=lambda *_: None, *, manual=()):
             ids = ix2[ok]
             result.extend(rows(q[ids], j[ids], size[ids], rng, MARK+layer+str(part)+'-', assets))
 
-    xy = lattice(track, 3.55, 22., rng)
+    xy = lattice(track, 3.05, 22., rng)
     density, species, scale = trees(xy, rng)
-    keep = rng.random(len(xy)) < .92*density
+    keep = rng.random(len(xy)) < .98*density
     crown = np.array([5., 3.6, 3.5, 2.4, 1.8, 2.6, 1.3])[species]*scale
     add(xy[keep], species[keep], scale[keep], crown[keep]+.55, .92, 'canopy')
-    xy = lattice(track, 1.63, 17., rng)
+    xy = lattice(track, 1.79, 17., rng)
     density, age = woodland(xy)
     scrub = noise(xy, 6., 327)
-    species = np.where(scrub > .51, 7, np.where(age < 0, 4, 6))
-    keep = rng.random(len(xy)) < (.14+.58*smooth(scrub+.32))*(.48+.52*density)
+    species = np.where(scrub > .23, 7, np.where(age < 0, 4, 6))
+    keep = rng.random(len(xy)) < (.19+.53*smooth(scrub+.32))*(.56+.44*density)
     scale = rng.uniform(.55, 1.08, len(xy))
     add(xy[keep], species[keep], scale[keep], np.where(species[keep]==4, 2., 1.35), .96, 'scrub')
 
+    # A low, broken carpet across the whole surveyed bank. Damp hollows
+    # and the edges of clearings carry more grass than dense spruce stands.
+    xy = lattice(track, 1.12, 18., rng)
+    density, _ = woodland(xy)
+    wet = noise(xy, 7., 583) + .43*noise(xy, 2.4, 375)
+    keep = rng.random(len(xy)) < (.38+.57*smooth(wet+.55))*(1-.3*density)
+    species = np.where(wet < -.54, 9, 8)
+    size = rng.uniform(1.18, 1.72, len(xy))
+    add(xy[keep], species[keep], size[keep], .85, 1.18, 'bank')
+
     # Sample by station for sub-metre shoulders, then recheck against all nearby bends.
-    for layer, rate in [('verge', 33.), ('litter', 12.)]:
+    for layer, rate in [('verge', 38.), ('litter', 9.)]:
         count = int(rate*track.station[-1])
         st = rng.uniform(0, track.station[-1], count)
         i, u = profile._rows(st)
@@ -125,10 +137,10 @@ def generate(track, progress=lambda *_: None, *, manual=()):
             return a[i]+(a[i+1]-a[i])*u[:, None]
         right = blend(profile.right)
         right /= np.maximum(np.linalg.norm(right, axis=1)[:, None], .0001)
-        distance = rng.exponential(1.05 if layer=='litter' else 2.25, count)
+        distance = rng.exponential(1.05 if layer=='litter' else 1.92, count)
         width = np.interp(st, track.station, track.width)
         sign = rng.choice([-1., 1.], count)
-        xy = blend(profile.centres)+right*((width/2+distance+(.08 if layer=='litter' else .49))*sign)[:, None]
+        xy = blend(profile.centres)+right*((width/2+distance+(.08 if layer=='litter' else .53))*sign)[:, None]
         patch = noise(xy, 2.5, 87)+.42*noise(xy, 9., 19)
         if layer=='litter':
             species = np.where((distance > .83) & (patch > .12), 12, 11)
@@ -136,11 +148,13 @@ def generate(track, progress=lambda *_: None, *, manual=()):
             keep = patch > -.64
             clearance = .07
         else:
-            species = np.where((distance > 1.) & (patch > .37), 10,
-                               np.where(noise(xy, 2., 741) > .23, 9, 8))
-            size = rng.uniform(.64, 1.26, count)*np.where(species==10, .68, 1.)
-            keep = rng.random(count) < .28+.71*smooth(patch+.64)
-            clearance = .48
+            species = np.where((distance > 1.35) & (patch > .56), 10,
+                               np.where(noise(xy, 3., 741) > .55, 9, 8))
+            # Short fine tufts at the wheel line, taller behind them.
+            size = rng.uniform(1.03, 1.62, count)*np.where(species==10, .47, 1.)
+            size *= .52 + .48*smooth(distance/1.05)
+            keep = rng.random(count) < .62+.37*smooth(patch+.64)
+            clearance = .49
         add(xy[keep], species[keep], size[keep], clearance, 1., layer)
     if not result:
         raise ValueError('No woodland fits this survey.')
@@ -152,12 +166,28 @@ def outer_rows(track):
     rng = np.random.default_rng(8043)
     chunks = []
     assets = palette()
-    for band, (low, high, step) in enumerate(((0., 47., 4.1), (47., 104., 6.3), (104., REACH, 10.))):
+    for band, (low, high, step) in enumerate(((0., 48., 3.55), (48., 120., 5.9), (120., REACH, 10.4))):
         xy = lattice(track, step, high, rng)
         d = track.index.query(xy)[0]
         density, species, scale = trees(xy, rng, outer=True)
         # Recede into open moor in irregular fingers instead of a fixed radius.
-        edge = smooth((REACH-d+40*noise(xy, 87., 231))/100.)
+        edge = smooth((REACH-d+68*noise(xy, 87., 231))/145.)
+        # Fill the skyline with mature crowns while retaining young stands
+        # near the road. Keep placement density low at the outer boundary.
+        far = smooth((d-48.)/140.)
+        scale *= 1. + .32*far
+        density += .24*far*(1.-density)
         keep = (d >= low) & (rng.random(len(d)) < density*edge)
         chunks.extend(rows(xy[keep], species[keep], scale[keep], rng, 'forest-edge-'+str(band)+'-', assets))
+    # Break up the transition behind the last row of hand-editable trees.
+    # Short young spruce fill only part of the visible strip beyond the rim.
+    xy = lattice(track, 3.2, 39., rng)
+    d = track.index.query(xy)[0]
+    stand, age = woodland(xy)
+    patch = smooth(.38 + noise(xy, 11., 311) - .3*age)
+    keep = rng.random(len(xy)) < stand*patch*smooth((39.-d)/17.)
+    saplings = xy[keep]
+    if len(saplings):
+        chunks.extend(rows(saplings, np.full(len(saplings), 4), rng.uniform(.66, 1.3, len(saplings)),
+                           rng, 'forest-edge-scrub-', assets))
     return chunks

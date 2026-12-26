@@ -25,7 +25,7 @@ PAGE_BYTES = (SIDE + 2 * GUTTER)**2
 MIPS = 8
 
 
-def control_maps():
+def control_maps(*, forest=False):
     """Low-frequency soil variation. The material supplies the fine grains.
 
     Use the active red/blue and red/alpha channel families observed on tile
@@ -39,6 +39,15 @@ def control_maps():
              + .18*np.sin(17*u + 11*v))
     a = np.zeros((SIDE, SIDE, 4), np.uint8)
     b = np.zeros_like(a)
+    if forest:
+        # Hafren's nine-layer shader uses a paired A-alpha/B-red blend.
+        # Keep the rock layer low and interleave grass, moss and leaf litter.
+        cover = np.clip(225 + 51*broad + 32*grain, 96, 255)
+        a[..., 0] = np.rint(101 + 45*grain - 23*broad)
+        a[..., 3] = b[..., 0] = np.rint(cover)
+        b[..., 1] = np.rint(np.clip(22 + 70*grain - 34*broad, 0, 115))
+        return {'M1': Image.fromarray(a), 'M2': Image.fromarray(b),
+                'N': Image.new('RGB', (SIDE, SIDE), (128, 128, 255))}
     a[..., 0] = np.rint(99 + 55*broad + 24*grain)
     a[..., 2] = np.rint(115 - 49*broad + 29*grain)
     b[..., 0] = np.rint(40 + 21*broad - 15*grain)
@@ -149,7 +158,7 @@ def materials(game, level, *, forest=False):
     root = '/Game/Stagegen/' + level + '/ContinuousGround/'
     targets = {suffix: root + 'T_Soil' + suffix for suffix in INPUTS.values()}
     art = {}
-    for suffix, image in control_maps().items():
+    for suffix, image in control_maps(forest=forest).items():
         art.update(_texture(game, targets[suffix], image, suffix == 'N'))
     trim, terrain = root + 'MI_RoadEdge', root + 'MI_Soil'
     _material(game, FOREST_TRIM if forest else TRIM, trim, targets, art, forest=forest)

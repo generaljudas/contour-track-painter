@@ -38,6 +38,7 @@ export class Driver {
   this.dressing=null;
   this.apron=null;
   this.apronSource=null;
+  this.forest=false;
   this.imperial=false;
   this.preparingApron=false;
   this.apronRequest=(this.apronRequest||0)+1;
@@ -186,7 +187,7 @@ export class Driver {
   const entry={used:this.tick};
   this.models.set(path,entry);
   this.enqueue(async current=>{
-   const {info,floats,indices}=await packet(endpoint('model',{asset:path,greece:+this.greece}));
+   const {info,floats,indices}=await packet(endpoint('model',{asset:path,greece:+this.greece,forest:+this.forest}));
    if(!current())return;
    const v=floats(8*info.vertices), f=indices(info.parts.reduce((n,p)=>n+p.count,0));
    info.parts.forEach((part,i)=>{

@@ -324,8 +324,9 @@ def _has_continuous_dunes(audit):
     if ground.get('style') != STYLE or not uses_dunes(horizon) or not ground.get('material'):
         return False
     if horizon['preset'] == 'forest_360':
-        return (horizon.get('material') == ground['material'] and horizon.get('forest_version') == 3
-                and (ground.get('surface_trial') or {}).get('profile') == 'hafren-gravel-v1'
+        from gravel_surface import FOREST_PROFILE
+        return (horizon.get('material') == ground['material'] and horizon.get('forest_version') == 4
+                and (ground.get('surface_trial') or {}).get('profile') == FOREST_PROFILE
                 and horizon.get('open_survey_edges') == 0 and 'forest_instances' in horizon)
     if horizon['preset'] == IMPERIAL_PRESET:
         from imperial_dunes import SHA, SCALE
@@ -512,7 +513,8 @@ def select_parent(current, progress, *, preview=False):
     from scene import fingerprint
     from new_stage_cook import writers
     if not audit.get('experimental_notice'):
-        if (audit.get('writers') != writers()
+        forest = (current.get('far_away') or {}).get('preset') == 'forest_360'
+        if (audit.get('writers') != writers(forest=forest)
                 or audit.get('photo_sha256') != fingerprint(current.get('loading_photo'))):
             return None
         approach = (audit.get('native_world') or {}).get('start_approach') or {}

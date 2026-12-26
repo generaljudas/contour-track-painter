@@ -26,7 +26,7 @@ from scene import fingerprint
 WRITER_VERSION = 5
 
 
-def writers(*, driver_trial=False):
+def writers(*, driver_trial=False, forest=False):
     # Stored in the build and the pending job. Only the road writer
     # participates in the immutable ground key.
     from replay_cameras import VERSION as replay
@@ -35,9 +35,11 @@ def writers(*, driver_trial=False):
     versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4)
     if not driver_trial:
         from gravel_uv import VERSION
-        from gravel_surface import PROFILE_ID
+        from gravel_surface import PROFILE_ID, FOREST_PROFILE
         versions['gravel_uv'] = VERSION
-        versions['gravel_surface'] = PROFILE_ID
+        versions['gravel_surface'] = FOREST_PROFILE if forest else PROFILE_ID
+        if forest:
+            versions['forest'] = 2
     return versions
 
 
@@ -461,7 +463,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from continuous_ground import apply as apply_continuous, BAND_M
         forward, ground_art, ground_report = apply_continuous(
             base.read(forward_path), fs, track, progress, doc.get('road_texture_width_m'),
-            band_m=6. if imperial else (3.2 if forest else BAND_M), forest=forest)
+            band_m=6. if imperial else (1.8 if forest else BAND_M), forest=forest)
         width_checks.append(ground_report['transition'])
     else:
         from wales_ground import apply as apply_ground
@@ -628,7 +630,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     surface = ground_report.get('surface_trial')
     recipe = dict(build_inputs=dict(surface_trial=surface['version'], surface_profile=surface['profile'])) if surface else {}
     return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision, **recipe,
-                project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(driver_trial=driver_trial),
+                project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(driver_trial=driver_trial, forest=forest),
                 photo_sha256=fingerprint(doc.get("loading_photo")), lighting=lighting,
                 representation='lidar-world-native-hism', changes=len(doc.get('added', [])),
                 terrain_faces=terrain_faces, painted_instances=len(plants), saved_painted_instances=len(all_ids) + len(omitted),

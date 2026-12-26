@@ -14,7 +14,7 @@ from assets import mesh, native_mesh
 from fence_orientation import X_AXIS_FENCES
 from grass_alignment import SLOPE_ALIGNED_MESHES
 from ground_contact import SUPPORTED_MESHES, apply_ground_contact
-from native_foliage import GRASS_MATERIALS, GANTRY_MATERIALS, GREECE_PEBBLE_MATERIALS
+from native_foliage import overrides
 from project import catalog, locate_placements, PlacementError, validate
 from textured_preview import material_texture, texture
 from wales_ground import TEXTURES
@@ -30,15 +30,13 @@ def packet(info, *arrays):
     return b''.join((struct.pack('<I', len(header)), header, *(a.tobytes() for a in arrays)))
 
 
-def section_material(path, material, greece):
-    for choices in (GRASS_MATERIALS, GANTRY_MATERIALS, GREECE_PEBBLE_MATERIALS if greece else {}):
-        if path in choices and material == choices[path][0]:
-            return choices[path][1]
-    return material
+def section_material(path, material, greece, forest=False):
+    choice = overrides(greece, forest).get(path)
+    return choice[1] if choice and material == choice[0] else material
 
 
 @lru_cache(32)
-def model(path, greece):
+def model(path, greece, forest=False):
     asset = catalog()[path]
     if asset['group'] == 'Terrain':
         raise ValueError('Use ground colour for a terrain material.')
@@ -50,7 +48,7 @@ def model(path, greece):
         m = dict(vertices=vertices, normals=np.zeros_like(vertices), uv=np.zeros((len(vertices), 1, 2)),
                  sections=[dict(material=None, faces=faces)])
     vertices = np.column_stack((m['vertices'] / 100., m['normals'], m['uv'][:, 0])).astype('<f4')
-    parts = [dict(material=section_material(path, p['material'], greece), count=int(p['faces'].size))
+    parts = [dict(material=section_material(path, p['material'], greece, forest), count=int(p['faces'].size))
              for p in m['sections']]
     info = dict(vertices=len(vertices), parts=parts, quarterTurn=path in X_AXIS_FENCES,
                 contact=path in SUPPORTED_MESHES, slope=path in SLOPE_ALIGNED_MESHES)
@@ -91,7 +89,7 @@ def colour(path, slot, greece, forest=False):
     sections = native_mesh(path)['sections']
     if not 0 <= slot < len(sections):
         raise ValueError('Unknown material section.')
-    return _png(section_material(path, sections[slot]['material'], greece), False)
+    return _png(section_material(path, sections[slot]['material'], greece, forest), False)
 
 
 def road_frame(t, xy):
@@ -271,7 +269,7 @@ def request(method, path, query, body, get_track):
             t, int(query.get('variation', ['0'])[0]), query.get('imperial') == ['1'], query.get('forest') == ['1']))
     asset = query['asset'][0]
     if path == 'model':
-        return 'application/octet-stream', model(asset, greece)
+        return 'application/octet-stream', model(asset, greece, query.get('forest') == ['1'])
     if path == 'colour':
         return 'image/png', colour(asset, int(query.get('slot', ['0'])[0]), greece, query.get('forest') == ['1'])
     raise ValueError('Unknown preview request.')

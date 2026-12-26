@@ -169,18 +169,20 @@ class Unbanked:
             # Only inherit a previously installed trial. Recreate it on
             # fresh bytes before fitting camber, then preserve_edges checks
             # the complete UVs and keeps the approved shoulder shading.
-            from gravel_surface import PROFILE_ID, PROFILE_NAME, VERSION, apply
+            from gravel_surface import PROFILE_ID, PROFILE_NAME, VERSION, FOREST_PROFILE, FOREST_LABEL, apply
             counts = self.audit['ground_style'].get('transition', {}).get('triangles', {})
             sections = [0, 1, 2] if counts.get('road', 1) else [0, 1]
             if (not isinstance(trial, dict) or trial.get('version') != VERSION
                     or trial.get('sections') != sections or version != VERSION):
                 raise ValueError('Unsupported gravel trial on the installed road.')
+            forest = (self.audit.get('horizon') or {}).get('preset') == 'forest_360'
+            expected, profile_label = (FOREST_PROFILE, FOREST_LABEL) if forest else (PROFILE_ID, PROFILE_NAME)
             # The original study builds predate named profiles.
-            if 'profile' in trial or 'label' in trial or 'surface_profile' in inputs:
-                if (trial.get('profile') != PROFILE_ID or trial.get('label') != PROFILE_NAME
-                        or inputs.get('surface_profile') != PROFILE_ID):
+            if forest or 'profile' in trial or 'label' in trial or 'surface_profile' in inputs:
+                if (trial.get('profile') != expected or trial.get('label') != profile_label
+                        or inputs.get('surface_profile') != expected):
                     raise ValueError('Inconsistent gravel profile on the installed road.')
-            raw, lane = apply(raw, self.audit['ground_style'])
+            raw, lane = apply(raw, self.audit['ground_style'], **({'forest': True} if forest else {}))
             if lane != self.parent.audit['ground_style']['road_section_sha256']:
                 raise ValueError('The replacement gravel lane has changed.')
         return label, raw

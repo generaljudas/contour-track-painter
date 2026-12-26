@@ -11,7 +11,7 @@ import {matchesTestingFilter,testingDescription} from "./asset_testing.js";
 import {fineDetailSize,matchesSizeFilter} from "./asset_size.js";
 import {Survey,View,ink,tint} from "./map.js";
 import {CollaborationUI} from "./collaboration_ui.js";
-import {GreeceFillUI, applyGreeceFill} from "./greece_fill_ui.js";
+import {GreeceFillUI, applyGreeceFill, setBackground} from "./greece_fill_ui.js";
 import {bindDressing,showDressing,dressingPreview} from "./stage_dressing.js";
 import {WorkflowUI} from "./workflow_ui.js";
 import {startNotice,startScreen} from "./start.js";
@@ -592,8 +592,8 @@ $('duneView').onchange=()=>{
 function changeFar(){
  if(!doc||loading)return;const before=snapshot(),preset=$('farPreset').value;
  if(doc.stage.startsWith('lidar-')){
-  doc.far_away=preset?{preset}:null;
-  syncFar();record(before);
+  setBackground(doc,preset);
+  syncFar();syncRoadWidth();record(before);
   if(preset==='imperial_360')prepareImperial();
   const incompatible=preset==='imperial_360'?'s':'i';
   if(doc.added.some(p=>p.id.startsWith('greece-soft-fill-v2-'+incompatible+'-')))
@@ -1132,7 +1132,7 @@ const greeceFillUI=new GreeceFillUI({
  apply:(placements,forest)=>{
   const before=snapshot();
   applyGreeceFill(doc,placements,forest);
-  syncFar();
+  syncFar();syncRoadWidth();
   record(before);
  },
 });

@@ -41,7 +41,7 @@ class GoldHillTests(unittest.TestCase):
                 base.original('paint', '', None)
             old['ground_style']['surface_trial'] = dict(version=VERSION, sections=[0, 1, 2])
             self.assertEqual(base.original('world', '', None)[1], b'fresh')
-            self.assertEqual(base.original('paint', '', None)[1], b'trial')
+            self.assertEqual(base.original('paint', '', None), ('paint', b'trial'))
             apply.assert_called_once_with(b'fresh', {})
             trial = old['ground_style']['surface_trial']
             trial.update(profile=PROFILE_ID, label=PROFILE_NAME)
@@ -54,7 +54,16 @@ class GoldHillTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'profile'):
                 base.original('paint', '', None)
             trial['label'] = PROFILE_NAME
-            self.assertEqual(base.original('paint', '', None)[1], b'trial')
+            self.assertEqual(base.original('paint', '', None), ('paint', b'trial'))
+            from gravel_surface import FOREST_PROFILE, FOREST_LABEL
+            base.audit.update(horizon=dict(preset='forest_360'))
+            with self.assertRaisesRegex(ValueError, 'profile'):
+                base.original('paint', '', None)
+            trial.update(profile=FOREST_PROFILE, label=FOREST_LABEL, sections=[0, 1])
+            base.audit['ground_style'] = dict(transition=dict(triangles=dict(road=0)))
+            old['build_inputs']['surface_profile'] = FOREST_PROFILE
+            self.assertEqual(base.original('paint', '', None), ('paint', b'trial'))
+            apply.assert_called_with(b'fresh', base.audit['ground_style'], forest=True)
             old['ground_style']['road_section_sha256'] = 'other'
             with self.assertRaisesRegex(ValueError, 'lane'):
                 base.original('paint', '', None)
@@ -88,6 +97,32 @@ class GoldHillTests(unittest.TestCase):
                     self.assertEqual((uv[:, :, 2].min(), uv[:, :, 2].max()), (.25, .75))
             self.assertEqual(lab.seam(*result[:2])['max_repeat_error'], 0.)
             self.assertEqual(lab.seam(*result[1:], outer_edges=22)['max_repeat_error'], 0.)
+
+    def test_forest_wear_follows_the_bend_and_preserves_both_joins(self):
+        from gravel_surface import _bend_wear, _forest_tracks, _map, _join, stations, DRY_GRAVEL
+        from gravel_uv import local_section
+        for shift in (0, 3):
+            source = [lab.advance(part, shift*lab.OFFSET) for part in fixture()]
+            source[0] = local_section(source[0])[0]
+            d = stations(source)
+            bends = _bend_wear(source[0], d[0])
+            self.assertGreater(np.ptp(bends[1]), .1)
+            parts = [_map(part, i == 0, d[i], forest=True, bends=bends)
+                     for i, part in enumerate(source)]
+            _join(parts)
+            lane = attrs(parts[0])
+            self.assertGreater(np.ptp(lane['color'] >> 24), 2)
+            for i, part in enumerate(parts):
+                original = attrs(source[i])[arrays(source[i])[1]]
+                current = attrs(part)[arrays(part)[1]]
+                for key in ('position', 'normal', 'tangent'):
+                    np.testing.assert_array_equal(original[key], current[key])
+                if i:
+                    np.testing.assert_array_equal(current['color'], DRY_GRAVEL)
+        distance = np.arange(800)
+        line = _forest_tracks(distance, np.zeros(800), np.full(800,.5))
+        turn = _forest_tracks(distance, np.full(800,.84), np.full(800,.5))
+        self.assertGreater(np.mean(turn >> 24), np.mean(line >> 24))
 
     def test_shared_vertices_must_agree_after_half_precision_rounding(self):
         from gravel_surface import _join, _map, stations

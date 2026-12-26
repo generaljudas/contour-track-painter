@@ -115,8 +115,22 @@ def template():
     r.i32();r.raw(4*r.u32());tail=r.d[r.p:]
     return pk,actor,tail
 
+# The stock mesh's default material needs a level-specific colour input.
+# Use a standalone grass material for the forest floor.
+FOREST_GRASS = '/Game/Foliage/GroundCover/WildGrass/SM_WildGrass01'
+FOREST_MATERIAL = '/Game/Foliage/GroundCover/WildGrass/MI_WildGrassServicePark01'
+
+
+@lru_cache(8)
+def overrides(greece, forest):
+    selected = {**GRASS_MATERIALS, **GANTRY_MATERIALS, **(GREECE_PEBBLE_MATERIALS if greece else {})}
+    if forest:
+        selected[FOREST_GRASS] = (GRASS_MATERIALS[FOREST_GRASS][0], FOREST_MATERIAL)
+    return selected
+
+
 @lru_cache(64)
-def variant_template(mesh_path, greece=False):
+def variant_template(mesh_path, greece=False, forest=False):
     source,actor,tail=template()
     if mesh_path==MESH:return source,actor,tail,-37
     from native import add_materials,import_path
@@ -130,7 +144,7 @@ def variant_template(mesh_path, greece=False):
     if dependencies[2].count(-37)!=1:raise ValueError('Stock mesh dependency changed.')
     dependencies[2]=[mesh_ref if x==-37 else x for x in dependencies[2]]
     pk=replace(pk,{1:dependencies})
-    materials = {**GRASS_MATERIALS, **GANTRY_MATERIALS, **(GREECE_PEBBLE_MATERIALS if greece else {})}
+    materials = overrides(greece, forest)
     if mesh_path in materials:
         pk=_grass_material(pk,mesh_path,mesh_ref,materials)
     return pk,actor,tail,mesh_ref
@@ -253,7 +267,7 @@ def _cell_package(source, actor, tail, level, ident, component_body, *, static=N
 @lru_cache(160)
 def _dense_template(mesh, greece, count, forest=False):
     """Rebuild a stock HISM tree with up to four contiguous child subtrees."""
-    pk,actor,tail,mesh_ref=variant_template(mesh,greece)
+    pk,actor,tail,mesh_ref=variant_template(mesh,greece,forest)
     body=pk.export_bytes(pk.exports[1])
     r=Reader(body);fields,zeros=r.header_full();head=r.p
     expected=[2,3,4,9,10,15,26,29,30,31,36,161,174,191,220,231]
@@ -341,7 +355,7 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
         raise ValueError("Invalid native batch size.")
     capacity = next(n for n in (56, 112, 224) if n >= len(plants))
     source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity, forest) if dense
-                                 else variant_template(mesh_path, greece))
+                                 else variant_template(mesh_path, greece, forest))
     body=source.export_bytes(source.exports[1]);off,count=find_instances(body)
     if count!=capacity:raise ValueError("Instance count changed.")
     matrices=np.zeros((count,4,4),dtype="<f8");matrices[:,3,3]=1
@@ -410,8 +424,7 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
     return result,{"copy_id":ident,"bounds_cm":world_bounds,"instances":len(plants),
                    "hidden_slots":count-len(plants),"bytes":len(result),"cluster_nodes":tree[1],
                    "position_error_cm":0,"actor_class":"Actor","component":"HierarchicalInstancedStaticMeshComponent",
-                   **({'material_override': ({**GRASS_MATERIALS, **GANTRY_MATERIALS, **(GREECE_PEBBLE_MATERIALS if greece else {})})[mesh_path][1]}
-                      if mesh_path in GRASS_MATERIALS or mesh_path in GANTRY_MATERIALS
-                      or (greece and mesh_path in GREECE_PEBBLE_MATERIALS) else {}),
+                   **({'material_override': overrides(greece, forest)[mesh_path][1]}
+                      if mesh_path in overrides(greece, forest) else {}),
                    "runtime":"Unverified. Source PCG exports remain detached and require runtime lifecycle validation."}
 

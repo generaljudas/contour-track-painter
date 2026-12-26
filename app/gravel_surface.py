@@ -13,13 +13,47 @@ from gravel_uv import PERIOD, local_section
 VERSION = 'gravel-study-12'
 PROFILE_ID = 'elatia-blend-v1'
 PROFILE_NAME = 'Elatia Blend 1.0'
+FOREST_PROFILE = 'hafren-gravel-v2'
+FOREST_LABEL = 'Welsh forest gravel'
 PITCH_M = 4.05
 DRY_GRAVEL = 0x00008000
 # One lateral repeat in the source writer's mirrored channels.
 TILE_M = 5.5
 
 
-def _map(section, lane, station, *, short_control=False, trim=False, forest=False):
+def _bend_wear(lane, distances):
+    """Signed heading change on a 24 m baseline along the actual road."""
+    from elatia_road_shoulder import attrs
+    rows = attrs(lane)
+    middle = np.isclose(rows['uv'][:, 2], .5)
+    s, ix = np.unique(distances[middle], return_index=True)
+    xy = rows['position'][middle][ix, :2] / 100.
+    if len(s) < 3:
+        raise ValueError('Forest wear needs a sampled centre line.')
+
+    def chord(offset):
+        return np.column_stack([np.interp(s+offset, s, a) for a in xy.T]) - xy
+
+    a, b = -chord(-12.), chord(12.)
+    turn = np.arctan2(a[:, 0]*b[:, 1]-a[:, 1]*b[:, 0], (a*b).sum(axis=1))
+    return s, np.tanh(turn*2.8)
+
+
+def _forest_tracks(station, bend, fraction):
+    """Vary the tyre mask along the route. Ease it out before the verge."""
+    from habitat import smooth
+    brake = np.abs(bend)
+    patch = (.5 + .27*np.sin(.031*station+.5*np.sin(.073*station))
+             + .16*np.cos(.047*station+1.4) + .07*np.sin(.14*station))
+    ruts = smooth((.52*brake+.64*patch-.25)/.86)
+    edge = 1.-smooth((abs(fraction-.5)-.31)/.21)
+    # This layer reaches a dark, nearly saturated track at very low alpha.
+    # Leave pale stretches between the more heavily worked corners.
+    wear = np.rint((.65+6.4*ruts*ruts)*edge).astype('<u4')
+    return DRY_GRAVEL | (wear << 24)
+
+
+def _map(section, lane, station, *, short_control=False, trim=False, forest=False, bends=None):
     from cook import arrays
     from elatia_road_shoulder import attrs
 
@@ -58,7 +92,7 @@ def _map(section, lane, station, *, short_control=False, trim=False, forest=Fals
         x, y = records['position'][:, :2].T
         scale = 3.35 + .26*np.sin(.32*x/100+.27*y/100+side) + .14*np.sin(.8*x/100-.58*y/100)
         if forest:
-            scale = 2.25 + .49*np.sin(.26*x/100+.18*y/100+side) + .31*np.cos(.73*x/100-.61*y/100)
+            scale = 2.30 + .62*np.sin(.26*x/100+.18*y/100+side) + .38*np.cos(.73*x/100-.61*y/100)
         phase = np.minimum(distance/scale, 1.)
         if trim:
             # On a narrow survey the soil can start inside the normal fade.
@@ -80,9 +114,12 @@ def _map(section, lane, station, *, short_control=False, trim=False, forest=Fals
     # Offset wear smoothly in route metres, independent of render tiles.
     uv[:, 4] += .045*np.sin(station*.108) + .038*np.sin(station*.24 + .7)
     if forest:
-        uv[:, 4] += .022*np.sin(station*.53 + 1.6*np.sin(.124*station))
+        # Forest tracks occupy a narrower range of the coarse wear map.
+        bend = np.interp(station, *bends) if bends is not None else np.zeros_like(station)
+        uv[:, 4] = .5 + .76*(uv[:, 4]-.5) + .009*np.sin(station*.53 + 1.6*np.sin(.124*station))
+        uv[:, 4] += .045*bend
     uv[:, 6] = 1-uv[:, 4]
-    records['color'] = DRY_GRAVEL
+    records['color'] = _forest_tracks(station, bend, fraction) if forest else DRY_GRAVEL
     out = local_section(bytes(buf), metres_per_tile=PITCH_M)[0]
     after = attrs(out)[arrays(out)[1]]
     before = attrs(section)[faces]
@@ -177,7 +214,8 @@ def apply(raw, report, *, version=VERSION, short_control=False, forest=False):
         distances = [np.round(attrs(b)['uv'][:, 5]*100, 6) for b in parts[:3]]
     else:
         distances = stations(parts[:trim+1])
-    mapped = [_map(part, i == 0, distances[i], short_control=short_control,
+    bends = _bend_wear(parts[0], distances[0]) if forest else None
+    mapped = [_map(part, i == 0, distances[i], short_control=short_control, bends=bends,
                    forest=forest, trim=i == trim and not short_control and report['transition']['nominal_blend_m'] < 4)
               for i, part in enumerate(parts[:trim+1])]
     _join(mapped)
@@ -201,6 +239,6 @@ def generate(raw, report, *, forest=False):
     raw, lane = apply(raw, report, forest=forest)
     sections = [0, 1, 2] if report['transition']['triangles'].get('road') else [0, 1]
     report.update(road_section_sha256=lane, surface_trial=dict(
-        version=VERSION, profile='hafren-gravel-v1' if forest else PROFILE_ID,
-        label='Welsh forest gravel' if forest else PROFILE_NAME, sections=sections))
+        version=VERSION, profile=FOREST_PROFILE if forest else PROFILE_ID,
+        label=FOREST_LABEL if forest else PROFILE_NAME, sections=sections))
     return raw

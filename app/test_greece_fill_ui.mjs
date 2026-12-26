@@ -82,7 +82,9 @@ state.testWindow=null;
 state.doc.added=[{id:'hand'},{id:'greece-soft-fill-old'}];
 elements.get('autofillType').value='forest';
 globalThis.confirm=()=>true;
-const forest=[{id:'welsh-forest-v1-canopy0-0'},{id:'welsh-forest-v1-verge0-0'}];
+state.doc.road_texture_width_m=5.5;
+state.doc.added.push({id:'welsh-forest-v1-canopy0-0'});
+const forest=[{id:'welsh-forest-v2-canopy0-0'},{id:'welsh-forest-v2-bank0-0'}];
 ui.rpc=async(method,params)=>{
  if(method==='greece_fill.start'){
   assert.equal(params.forest,true);
@@ -101,4 +103,12 @@ elements.get('autofillType').value='greece';
 state.doc=structuredClone(state.doc);
 ui.render();
 assert.equal(elements.get('autofillType').value,'forest');
-console.log('Forest preset, reopen and reversible replacement passed.');
+assert.equal(state.doc.road_texture_width_m,1.2);
+applyGreeceFill(state.doc,placements,false);
+assert.equal(state.doc.far_away.preset,'elatia_360');
+assert.equal(state.doc.road_texture_width_m,5.5);
+state.doc.road_texture_width_m=3;
+applyGreeceFill(state.doc,forest,true);
+assert.equal(state.doc.road_texture_width_m,3);
+assert.deepEqual(state.doc.added,[{id:'hand'},...forest]);
+console.log('Forest preset, custom width, reopen and reversible replacement passed.');
