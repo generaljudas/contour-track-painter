@@ -1,5 +1,7 @@
 # Contributing
 
+Use the [engineering index](docs/engineering.md) to find the code, its callers and the tests that cover the workflow. Check [what has shipped](docs/status.md) against the reported version. When behavior changes, follow the [documentation checklist](docs/development.md#maintain-the-documentation) and run `python -B build/CheckDocs.py` before review.
+
 Start with [the roadmap](docs/roadmap.md), [developer setup](docs/development.md) and [architecture](docs/architecture.md). Read [AGENTS.md](AGENTS.md) for safe local workflows. Contour is a tester preview, so a useful contribution explains the user problem, supported workflow and what would confirm the change works.
 
 Report app/game versions, source/project type, reproduction steps, expected/actual behavior and the last successful save/build/install phase. For rendering/performance, include hardware, settings, route location and comparable measurements. Review logs before sharing; omit paintings, saves, credentials and game content unless a permitted, sanitized reproduction is explicitly needed.

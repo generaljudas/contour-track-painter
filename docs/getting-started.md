@@ -1,10 +1,10 @@
 # Setup and first track
 
-To drive El Habal or Pánuco Forward without the editor, [pick a Windows stage installer](https://generaljudas.github.io/contour-track-painter/). If you already installed that stage in Contour, keep managing it in Contour.
+**Drive a finished stage.** [Download a Christmas Rally R2 ZIP](https://generaljudas.github.io/contour-track-painter/) for El Habal, Pánuco, Free Draw Hairpin Test or Kuri Bush. For Kuri Bush, [join both parts](https://generaljudas.github.io/contour-track-painter/#join-kuri) first. Verify the complete ZIP against the [R2 release checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). Close the game and remove any previous copy of that route through its original manager. In ACR Launcher choose **Install mods**, select the unopened ZIP, choose **Install**, then **Launch**. Look under **Contour Stages** in offline Free Practice.
 
-Contour lets you make or decorate a rally stage and drive it offline in Assetto Corsa Rally. Try a finished stage first to see what Contour builds. Then open a copy to decorate or bring your own elevation map. You build the stage in Contour and drive it in Assetto Corsa Rally.
+**Make or edit a stage.** [Download the complete Contour 0.3.26 Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26). It includes El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey.
 
-Download the complete **0.3.26 Windows** ZIP. It comes with El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey. [Windows downloads](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26) · [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md)
+[Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md) · [What’s released and what’s on main](https://github.com/generaljudas/contour-track-painter/blob/main/docs/status.md)
 
 ## First run and updates
 
@@ -31,15 +31,13 @@ The draft status appears beside the Contour logo. Open **Project** to start a ne
 
 ### Update Contour
 
-Save your draft and click **Update available** to install 0.3.26. Keep your existing workspace to retain your drafts, saved camber and any fitted foliage layouts. New Free Draw and LiDAR roads use Elatia Blend 1.0 automatically. The install review shows the profile with the build ID. A full painting build updates ordinary unbanked roads. Repainting a banked road preserves its installed surface and camber. Updating Contour leaves existing installs in place. To compare new vegetation, first use **Save As**, select the background, then reapply Greece Style Fill and save. An editable showcase copy has its own installation identity. A second draft of the same project shares the installation identity. For a manual update, extract the entire ZIP to a fresh folder. Use **Project** for New Track, Drafts, Save, Save As and Share & Combine.
+Save your draft and finish any active build or installation. When **Update available** appears beside the Contour logo, click it to download the verified Windows package and restart at the same shortcut. With unsaved edits you can choose **Save & update**, **Discard & update** or **Cancel**. The first save asks for a draft name. If the editor was already open when the update came out, reopen it to check again.
 
-Choose **Imperial Dunes (LiDAR)** for the 360° background. Contour prepares the survey automatically on first use (about 390 MB). Greece Style Fill skips slopes of 45° and steeper. A full build fades the plants across the first 54 m of dunes. Use **Camber in 3D** on the matching installed stage and choose **Build & Install** to apply the smoother inside verges.
+The updater replaces released files in the extracted app folder. Keep that folder writable. Keep your existing workspace to retain projects, drafts, saved camber, foliage layouts and recovery records. Updating the editor leaves installed stages in place.
 
-The [Wizard](#contour-wizard) now understands follow-up requests about your layout and can put **Edit sketch** and **Back to painting** in the same corner on Free Draw stages. Existing saved tools remain available. Practice editor experiments do not transfer into the live editor. If Contour was already running when the update came out, reopen it to check again. Existing drafts keep their geometry. To correct a mirrored road, [import the survey as a separate route](survey-review.md#check-the-direction-of-turns).
+In **0.3.26**, new Free Draw and LiDAR roads use **Elatia Blend 1.0** automatically. The install review shows the profile and build ID. A full painting build updates ordinary unbanked roads. Repainting a banked road preserves its installed surface and camber. To test different planting, use **Save As**, select the background, apply Greece Style Fill again and save. Both drafts still target the same installation. Use **Open editable copy** on a showcase for a separate stage.
 
-Contour checks for releases in the background. When **Update available** appears next to the Contour logo and name at the top left, click it to download the verified Windows package and restart at the same shortcut. If your draft has unsaved edits, choose **Save & update**, **Discard & update**, or **Cancel**. The first save asks for a draft name. Finish any active stage build or installation before restarting.
-
-The updater replaces released app files in the extracted folder. It keeps your workspace, drafts, builds, installed stages and files you added to the folder. Use a writable local folder for the app.
+[Ground and scenery options](#ground-road-width-and-distant-scenery) · [Wizard tools](#contour-wizard) · [Correct a mirrored road by importing a new route](survey-review.md#check-the-direction-of-turns)
 
 ### Move from a preview without the update button
 
@@ -54,7 +52,7 @@ Hover over an asset choice, Paint, Erase or Dropper for a moment to see a short 
 
 ## Drive a finished stage
 
-1. Open **New Track → Showcase stages**. Choose **El Habal – La Noria** for a 6 km gravel stage, **Pánuco – Copala** for a longer drive, or **FENCING/CONES TEST** for a 69 m test.
+1. Open **New Track → Showcase stages**. Choose **El Habal – La Noria** for a 6.20 km gravel stage, **Pánuco – Copala** for 13.35 km or **FENCING/CONES TEST** for a 69 m test. Check for an existing ZIP or older Setup copy before installing the same stage from the editor.
 2. Choose **Build & Install**. Once Contour finishes, open **Installation details** to review the files and destination. Close Assetto Corsa Rally and click **Install this draft**.
 3. Reopen the game and find the stage under **Wales** in Free Practice. If you use the optional Quick Drive launcher, choose it under **Local stages**. [Showcase directions, testing and recovery](beta.md)
 
@@ -128,7 +126,7 @@ For **Desert Dunes Fill**, use **Skyline** on an imported survey to compare the 
 3. As you cruise, **Added camber** and **Bank width** follow your position, including where banks overlap. Grab either slider to adjust just the stretch you travel. The other slider keeps following the road. Release to keep cruising. You can also hold the left mouse button on the road preview and drag sideways to change the angle. **Esc** cancels a gesture. **Undo** reverses the entire gesture, even when changing direction takes more than one 16° pass.
 4. For a fixed-length adjustment, stop and drag a yellow handle or use **Added camber**. Right lowers the right edge as you look along the route. Set **Section length** and **Bank width**, then choose **Add turn**. Starting to cruise with a valid pending turn adds it to the unsaved list at that spot. Repeat for other turns. The angle eases in over the first third and out over the last third. The original bumps, crown and centre heights remain. The shoulders blend back into the existing ground.
 5. Stop on an existing bank to select it. Where banks overlap, Contour selects the nearest centre. Choose a specific turn or pass in the list to override that selection. Adjust **Bank width** and click **Update turn** or **Update width**. The centre and recorded angles stay in place. Use **+ New turn** to add a separate adjustment at the same spot. Use **Save** or **Ctrl+S** to keep this camber draft. **Build & Install** saves pending adjustments and prepares a review. Close ACR and choose **Install this revision**. Only the selected stage's world and painting archives are replaced. Allow space for the build and a recovery copy.
-6. To return to the original road, remove all the turns and build and install again. A normal painting rebuild uses the original survey and can replace custom stage details. Keep using the camber editor for these changes.
+6. To remove added camber, use **Camber in 3D** to remove every turn, then build and install the change. A scenery refresh can preserve the installed camber. Check the build ID, gravel profile and camber count in the review.
 
 ### Paint width while cruising
 
@@ -268,26 +266,32 @@ On LiDAR stages, Build automatically fits supported roadside grass and pebble pa
 
 1. Open **Build & Install** and click **Build current draft**. If you have edits, **Save & build current draft** updates that draft first. **Name draft & build** asks you to name a new draft. Contour builds from a saved snapshot, so you can continue painting while it runs. You can also build a road before adding scenery.
 2. Check the **Built draft** name and summary. An earlier built draft can differ from the painting now on screen. Build again if you want the newer edits. Expand **Installation details** to review the destination, files and sizes. **Open built files** opens the output folder for that build.
-3. Close ACR and click **Install this draft**. To replace your previous installed painting for the same route, build the desired draft and choose **Update installed stage** when shown. Contour keeps the rollback files during installation. After a successful update it removes temporary backups and verified older builds of the same stage. If a plan becomes stale because installed content changed, rebuild and review the new plan.
-4. Test in ACR's local Free Practice under the **Wales** menu. Use the installed draft's stage name and check the full road, start and finish, reset, collision, scenery, lighting and performance. Or use **ACR Quick Drive** to select the installed stage, car and **Hot Lap** or **Free Roam**. If Quick Drive was already open when you installed, reopen it to refresh its catalog. [Quick Drive setup and driving](https://github.com/generaljudas/acr-quick-drive/blob/main/docs/getting-started.md)
+3. Close ACR and click **Install this draft**. For another painting of the same route, build the desired draft and choose **Update installed stage** when shown. Check the build ID, gravel profile and camber count before replacing an installed version. If installed content has changed since review, build again and review the new plan.
+4. In offline Free Practice, choose the stage under **Wales**. Check the full road, start and finish, reset, collision, scenery, lighting and performance. The optional **ACR Quick Drive** launcher lists recognized stages under **Local stages**. Reopen it after installation to refresh the catalog. [Quick Drive setup](https://github.com/generaljudas/acr-quick-drive/blob/main/docs/getting-started.md)
 
-With a separately registered Contour stage-management service, **Installed stages...** in Quick Drive can uninstall the track while keeping your Contour drafts. **Recovery copies...** can restore an eligible uninstalled stage or recover an interrupted Quick Drive change. Leave ACR closed for these operations. The Contour build rollback API restores the installed files and their stage and launcher listings together. To return to a previous painting, reopen that draft in Contour, rebuild it and review the update. See [Quick Drive removal and recovery](https://github.com/generaljudas/acr-quick-drive/blob/main/docs/getting-started.md#uninstalling-tracks) and the [Contour automation reference](https://github.com/generaljudas/contour-track-painter/blob/main/app/AUTOMATION.md) for the managed restore API.
+For editor-managed stages, [Stage Manager setup and removal](beta.md#upgrade-remove-or-recover) explains the optional Quick Drive integration. Keep ACR closed during changes. Recovering an interrupted removal and rolling back an editor update are separate operations.
 
 ### How much build history does Contour keep?
 
-Contour keeps only the active build after a successful LiDAR or Free Draw update. Save a named draft for any unpublished version you want to rebuild. Protected stages keep the small installation plans required for verification. Local drafts, surveys, current camber inputs, pending builds, other stages and Stage Manager recovery copies stay in place. Contour skips files it cannot verify. A cleanup warning does not mean the installation failed.
+**Released editor 0.3.26** keeps recovery files for the previous build when updating a stage. Keep the workspace and its receipts together. To return to an earlier painting, reopen its named draft, rebuild and review the update. For a managed rollback, see the [0.3.26 automation reference](https://github.com/generaljudas/contour-track-painter/blob/v0.3.26/app/AUTOMATION.md).
+
+**Newer source builds on `main`** keep temporary rollback files through installation. After a successful LiDAR or Free Draw update, automatic cleanup keeps the active build and removes verified older builds of that stage. It preserves required protected plans, local drafts, surveys, current camber inputs, pending builds, other stages and Stage Manager recovery copies. It skips files it cannot verify. A cleanup warning does not mean the installation failed. Avoid reinstalling just to retry cleanup.
+
+Save a named draft for each unpublished painting you want to rebuild. Once the earlier packages are cleared, the update cannot be rolled back from that plan. Keep a separate workspace backup if you need the exact old build.
 
 ### Recover a published stage
 
-Choose **Project → Recover published stage**. Pick a Christmas Rally R2 Forward stage and click **Download ZIP**. Contour downloads from [GitHub Releases](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2), joins both Kuri Bush parts when needed and checks the complete ZIP against the published SHA-256 digest. The ZIP goes into Downloads. An existing matching ZIP is reused. A different file with the same name stays untouched.
+**In 0.3.26**, use the [R2 download page](https://generaljudas.github.io/contour-track-painter/) to get another copy of a published stage. Use its Kuri Bush join tool for the two-part download.
 
-Use **All GitHub releases** for other published versions. Follow the instructions for that release with ACR closed. Never extract over a managed stage. Use its original manager to remove the previous copy before installing a release. These ZIPs restore the published playable stage. Keep your local workspace for editable projects and unpublished changes. You can remove a downloaded ZIP when you finish with it.
+**On `main`**, choose **Project → Recover published stage**. Pick a Christmas Rally R2 Forward stage and click **Download ZIP**. Contour downloads from [GitHub Releases](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2), joins both Kuri Bush parts when needed and verifies the complete ZIP against the published SHA-256 digest. The ZIP goes into Downloads. An existing matching ZIP is reused. A different file with the same name stays untouched. **All GitHub releases** opens the other releases.
+
+A download leaves your game and drafts unchanged. Follow that release’s instructions with ACR closed. Remove any previous copy with its original manager before installing. Keep the local workspace for editable projects and unpublished changes. The downloaded ZIP contains the published playable stage only.
 
 ## Troubleshooting
 
 - **Unsupported game build.** Check the Steam ACR build against the supported build above. Run **Open setup.cmd** if you selected the wrong installation.
 - **Contour won't open.** Extract the complete ZIP again and start **Contour.exe** from the extracted folder. If setup asks for WebView2, install it from the link Contour provides.
-- **I don’t see Import LiDAR.** Check the app version. The guided importer is available under **New Track** in 0.3.2. [Update Contour](#update-contour) · [Survey walkthrough](survey-review.md)
+- **I don’t see Import LiDAR.** In the released editor choose **New Track → Import LiDAR**. Check the editor version if the option is missing. [Update Contour](#update-contour) · [Survey walkthrough](survey-review.md)
 - **Contour opens my survey but can’t build a road.** Check for missing ground on either side, a guide that leaves the survey, or a point cloud with no usable ground classification. [Supported inputs](survey-review.md#what-opens)
 - **Build or installation stops.** Keep the error message, the workspace's `native-errors.log` if present, the build report and the reviewed plan. Check available space and whether ACR is closed. Directory-linked game mods require ownership and location checks. Use the managed recovery tools for Contour builds and the original installer for other mods.
 - **A stage is missing in Quick Drive.** Confirm the build says **Installed** in Contour, then reopen Quick Drive with the same supported game installation. Its picker uses verified installed catalog entries. Contour's **Drafts** list includes paintings that have not been installed.

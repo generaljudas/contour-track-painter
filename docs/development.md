@@ -6,6 +6,9 @@ Use the public repository's `main` as your base. [Contribution workflow](../CONT
 
 | Start here | What to use |
 | --- | --- |
+| Locate a workflow, dependencies, checks and research | [Engineering index](engineering.md) |
+| Compare a download with a local build | [Release status](status.md) |
+| Update guides and run the link and version checks | [Maintain the documentation](#maintain-the-documentation) |
 | Find the code and understand how projects are stored | [Architecture and workspaces](architecture.md) |
 | Build and test the Windows stage installers | [Community stage installers](../driver/README.md) |
 | Exercise a change from scripts or a development worker | [Automation API](../app/AUTOMATION.md) |
@@ -34,7 +37,32 @@ python3.12 -m venv .venv
 
 The offline suite runs the editor tests and selected Python checks for survey input, road review, scenery, replays, install validation and recovery. It creates a disposable workspace and profile. Add `--survey north-wales-run` to measure replay planning on a prepared survey, or use `--ui-only` to run just the editor suites.
 
-### Check the installed stage before a drive
+## Maintain the documentation
+
+Use [the engineering index](engineering.md) to find the workflow. Keep one detailed explanation per topic and link to it from other guides. Put a feature in the guide for the people who use it, even if the change started in the build worker.
+
+| What changed | Where the explanation belongs |
+|---|---|
+| A player can do something new | Update the relevant step in [Getting started](getting-started.md), [survey import](survey-review.md) or [showcases](beta.md). Mark a source-only step and give the current download’s alternative. |
+| Files, interfaces or regression tests moved | Change the matching task in the [engineering index](engineering.md). Link the entry point, its dependency, the targeted test and the relevant evidence. Record changed boundaries in [architecture](architecture.md), [generation decisions](integration.md) or the [API contract](../app/AUTOMATION.md). |
+| A trial succeeded or failed | Preserve the original build, conditions, limitations and driver verdict. Link the dated results from the [roadmap](roadmap.md). Keep the [performance study](stage-performance/README.md) as a baseline. |
+| Code merged or a download shipped | Update [release status](status.md). Before publication keep the existing download links and note the behavior on main separately. At publication reconcile the [README](../README.md), user guide, [changelog](../CHANGELOG.md) and relevant stage or editor links. |
+
+### Check the guides
+
+Run these commands at the repository root with Git and Python 3.12. Stage new files first so the checker can see them in Git’s index. It reads the current working files and needs no game, profile, network or third-party Python libraries.
+
+```sh
+python -B build/CheckDocs.py
+python -B -m unittest discover -s build -p "test_doc*.py"
+python -B docs/stage-performance/verify.py
+```
+
+The [documentation job](../.github/workflows/offline.yml) runs the same checks on pull requests. It follows links from the README, checks paths, heading anchors and source line ranges, and checks the guide layout produced by [the Windows packager](../build/Package.py). A new guide needs an incoming link from the appropriate topic. Use repository-relative paths and meaningful heading links. For evidence tied to one revision, use a commit permalink.
+
+The editor and stage downloads can change independently. The checks compare the published links in [status](status.md) with the README, player guide, stage download page and recovery catalog. Run `python -B build/CheckDocs.py --published` when reviewing a release to check the public GitHub metadata as well. This optional step reads release records only. Verify downloaded hashes and test the actual extracted package separately.
+
+## Check the installed stage before a drive
 
 Run `python -B build/StageStatus.py` with the same profile and environment as Contour.
 Pass one or more exact stage IDs to limit the check or `--json` to see full fingerprints.
@@ -136,7 +164,7 @@ materials, in-game performance, collision or an installed custom route.
 
 ## Guided LiDAR import and road review
 
-Contour 0.3.2 offers guided import in **New Track → Import LiDAR**. Saved starter drafts continue to open through **Drafts**. The prepared starter catalog and its automation endpoints remain available for offline and packaged fixtures. [Public releases](https://github.com/generaljudas/contour-track-painter/releases)
+Choose **New Track → Import LiDAR** for guided import. Saved starter drafts continue to open through **Drafts**. The prepared starter catalog and its automation endpoints remain available for offline and packaged fixtures. [Public releases](https://github.com/generaljudas/contour-track-painter/releases)
 
 The importer uses laspy and lazrs for classified point clouds and pyproj for projection and GPX alignment. The package script copies the pinned distributions, native libraries, projection data and notices. The desktop worker preloads scientific and projection modules before its Windows stdin loop blocks. Exercise the desktop WebView with that pipe open as part of package validation.
 
@@ -168,7 +196,7 @@ py -3.12 -B ./build/PackageStageManager.py --base '<complete preview folder>' --
 
 Stage Manager 1.0.0-preview.8 advertises `permanent_uninstall` and recognizes community background tables in Contour menus. For permanent plans, approval covers the removal mode. The service renames verified files in place while it replaces the menu and receipts. Before the commit, recovery rolls back interrupted changes. After the commit, recovery finishes deleting the renamed files. No stage backup remains. Older clients and standalone installers keep their original behavior.
 
-The builder copies the tested engine, runtimes and notices, overlays the service modules, and writes `SERVICE-MANIFEST.json`. The ZIP includes **Register with Quick Drive.cmd**. Maintainers may also add `--register-local` to verify the artifact and pin its location and manifest in `%LOCALAPPDATA%/CreatorRallyQuickDrive/providers/contour.json` for a source launcher. The Quick Drive ZIP can bundle the service directly. Run `app/test_stage_management.py` and `app/test_new_stage_install.py` with isolated user and workspace paths. Quick Drive's **Previous backups** window shows recovery copies stored in the configured workspace's `stage-management/` directory. Restore checks that any later menu, installation or catalog changes are safe, so multiple removals may need to be restored in reverse order. The service refuses deletion while an operation is interrupted. Independent clean-PC and in-game removal validation remain pending.
+The builder copies the tested engine, runtimes and notices, overlays the service modules, and writes `SERVICE-MANIFEST.json`. The ZIP includes **Register with Quick Drive.cmd**. Maintainers may also add `--register-local` to verify the artifact and pin its location and manifest in `%LOCALAPPDATA%/CreatorRallyQuickDrive/providers/contour.json` for a source launcher. The Quick Drive ZIP can bundle the service directly. Run `app/test_stage_management.py` and `app/test_new_stage_install.py` with isolated user and workspace paths. Quick Drive's **Recovery copies** window shows recovery copies stored in the configured workspace's `stage-management/` directory. Restore checks that any later menu, installation or catalog changes are safe, so multiple removals may need to be restored in reverse order. The service refuses deletion while an operation is interrupted. Independent clean-PC and in-game removal validation remain pending.
 
 `app/` contains the C# host, web UI and Python worker. `app/engine/` vendors the required Stage Lab source closure and pinned ACR Remixer source. [Source provenance](source-provenance.md) records the original checkpoint and subsequent dependency extraction.
 
@@ -371,7 +399,7 @@ For an already registered LiDAR installation, a saved painting that only deletes
 
 For compatible installed stages, edits affecting up to 1,024 placement IDs can also add or change native scenery. Dressed stages must pass the [clearance checks](integration.md) first. The cook preserves existing group identities, hides retired slots and encodes the added or moved placements in new groups. It appends their streaming references and streams a complete replacement painting archive with byte-identical copies of untouched packages. Contour checks the installed parent again at plan preparation and application. Changed settings, terrain painting, removal or movement of existing static structures and incompatible parent builds use the ordinary cook. The recognized older Hafren Greece recipe can retain its verified ground and horizon for compatible scenery edits. Unknown custom recipes retain the existing protection against incompatible changes.
 
-Incremental builds still copy and verify the painting archive and prepare rollback files. They retain conservative bounds for retired slots. The native binary and isolated installer checks cover slot mapping, package retention, streaming references and stale parents. Driving checks are tracked separately.
+Incremental builds still copy and verify the painting archive and prepare temporary rollback files. On `main`, successful registration triggers [build cleanup](architecture.md#workspace-and-identities). Keep named drafts for unpublished edits. Retired slots have conservative bounds. The native binary and isolated installer checks cover slot mapping, package retention, streaming references and stale parents. Driving checks are tracked separately.
 
 The full LiDAR cook caches mesh bounds for the duration of the worker. Larger paintings can distribute terrain sampling and placement transforms across up to four processes, based on the size of the painting, CPU count and available RAM. The worker consumes results in draft order. The build audit records the worker count and timings for placement calculation, scenery encoding, terrain and streaming work, and packaging.
 

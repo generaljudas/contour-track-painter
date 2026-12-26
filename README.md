@@ -1,10 +1,22 @@
 # Contour Track Painter
 
-**[Download El Habal, Pánuco, Free Draw Hairpin Test and Kuri Bush for Windows](https://generaljudas.github.io/contour-track-painter/)**
+| What you want to do | Start here |
+| --- | --- |
+| Drive a finished stage | [Christmas Rally R2 stage ZIPs](https://generaljudas.github.io/contour-track-painter/) · [Stage checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) |
+| Make or edit a stage | [Contour 0.3.26 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26) · [Setup and first track](docs/getting-started.md) |
+| Check what has shipped | [Release status and changes on main](docs/status.md) |
+| Work on Contour | [Engineering guide](docs/engineering.md) · [Roadmap](docs/roadmap.md) |
 
-Each stage comes in one prebuilt ZIP for Assetto Corsa Rally Steam build **26756580**. Close the game, then import each unopened ZIP separately in ACR Launcher using **Install mods**. Choose **Launch** to merge the menus. For a single stage on a clean game, follow the [manual installation instructions](https://generaljudas.github.io/contour-track-painter/#install). Manage any existing copy with its original tool before installing the same route again.
+Both the editor and playable stages require **Assetto Corsa Rally Steam build 26756580** on Windows. Use offline Free Practice for custom stages.
 
-Find your stage in **offline Free Practice → Change Rally Stage → Contour Stages → Forward**. [Release notes and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r1) · [Troubleshooting](https://generaljudas.github.io/contour-track-painter/#help)
+## Drive a downloaded stage
+
+Choose **El Habal, Pánuco, Free Draw Hairpin Test or Kuri Bush** on the [stage download page](https://generaljudas.github.io/contour-track-painter/). The R2 downloads contain playable stage files. You can drive them without installing the editor.
+
+1. Download the stage ZIP. For **Kuri Bush**, [download and join both parts](https://generaljudas.github.io/contour-track-painter/#join-kuri) first. Check the complete ZIP against the [R2 SHA-256 checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). Kuri Bush still says **Desert R1** in the game.
+2. Close ACR. Check for an earlier copy of the same route, including disabled mods and event packs. Use its original manager to remove it before switching to R2. Keep your projects and receipts.
+3. In **ACR Launcher**, choose **Install mods**, select one unopened ZIP and confirm **Install**. Repeat for each stage, then choose **Launch** to combine the menus. For one stage on a clean game, [manual installation](https://generaljudas.github.io/contour-track-painter/#install) is also available.
+4. Choose **Free Practice → Change Rally Stage → Contour Stages → your stage → Forward**. [Troubleshooting and removal](https://generaljudas.github.io/contour-track-painter/#help) · [Older Setup installations](driver/README.md)
 
 ## Make and edit stages
 
@@ -24,11 +36,11 @@ New Free Draw and LiDAR roads use **Elatia Blend 1.0** gravel by default. The in
 
 ## Try your first stage
 
-You’ll need a Windows PC and a Steam copy of Assetto Corsa Rally on build **26756580**.
+The editor includes three showcase projects. If you already have a playable download of the same stage, choose **Open editable copy** for an independent project before installing your edits.
 
 1. Download the **0.3.26** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26)
 2. Open **New Track → Showcase stages**, choose **El Habal – La Noria**, and click **Build & Install**. Contour prepares a 6.20 km gravel stage from your game files. Review the file list, close Assetto Corsa Rally, and click **Install this draft**.
-3. For new stages installed from the editor, look under **Wales** in Free Practice. Downloaded stages use **Contour Stages**. If you use the optional Quick Drive launcher, choose **Local stages** there. [Setup and driving guide](docs/getting-started.md)
+3. Choose **Free Practice → Wales** for an editor-built stage or **Local stages** in the optional Quick Drive launcher. [Setup and driving guide](docs/getting-started.md)
 
 Try **Pánuco – Copala** for a longer run or **FENCING/CONES TEST** for a quick test. To edit a showcase, choose **Open editable copy**. Choose **Testing Area** to practise placing scenery on a short stretch of gravel. [Showcases and recovery](docs/beta.md)
 
@@ -76,6 +88,8 @@ For a real road, choose **New Track → Import LiDAR** and load a supported grou
 - **Quick Drive** can launch stages you’ve already installed. The optional Contour Stage Manager adds uninstall and recovery to Quick Drive. [Quick Drive](https://github.com/generaljudas/acr-quick-drive/releases) · [Stage Manager setup](docs/beta.md#upgrade-remove-or-recover)
 
 ## For developers
+
+The [engineering guide](docs/engineering.md) maps tasks to code, tests and research. Check [release status](docs/status.md) before relying on a feature from `main`. Automatic cleanup of older builds and **Project → Recover published stage** are on `main` and absent from the 0.3.26 ZIP.
 
 Contour has a C# Windows host, a JavaScript editor in WebView2, and a Python worker. The worker fits the road from the survey, prepares scenery and timing, and packs the stage with resources from the user’s game. The build uses a saved copy of the draft. The installer applies the file changes the user reviewed and records them for recovery.
 

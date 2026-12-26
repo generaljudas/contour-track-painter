@@ -1,5 +1,7 @@
 # Stage generation decisions
 
+[Engineering index](engineering.md) · [Architecture](architecture.md) · [Release status](status.md)
+
 ## One survey and one owner per installation
 
 A fitted LiDAR survey defines playable geometry. A project holds stable painted IDs and settings. A manual save creates or replaces a named checkpoint with revision checks and recovery. Build freezes its revision. A compatible shared project keeps its identity. Combine appends new IDs after review and preserves the target's settings, removals and previous revision.
@@ -48,4 +50,4 @@ Use the same parent selection for the dressing preview and repeat builds. Read t
 
 Loading photos are metadata-free 1920 × 1080 PNG frames in the draft. The private painting contains the local texture. The shared loading table preserves other rows. Check the entire saved photo fingerprint before reusing an archive, including same-name replacement. A clear operation removes the row during an update.
 
-Review the plan against the active game build, managed inventory, source hashes and physical destination. Apply its exact ID only with ACR closed. Preserve ownership, previous files, menu tables and launcher descriptors together. Restore newer dependent changes first. Uninstall keeps independent projects. Quick Drive can request permanent removal without a recovery copy. Standalone installers retain their recovery workflow. [Architecture and storage](architecture.md) · [Developer checks](development.md)
+Review the plan against the active game build, managed inventory, source hashes and physical destination. Apply its exact ID only with ACR closed. Preserve ownership, previous files, menu tables and launcher descriptors together until registration commits. On `main`, [active build retention](architecture.md#workspace-and-identities) then removes verified superseded editor builds and temporary rollback files. Rebuild unpublished changes from saved drafts. For independent recovery copies, restore newer dependent changes first. Uninstall keeps independent projects. Quick Drive can request permanent removal without a recovery copy. Standalone installers retain their recovery workflow. [Architecture and storage](architecture.md) · [Developer checks](development.md)

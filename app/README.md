@@ -4,6 +4,8 @@ Contour is a Windows app for making gravel rally stages you can drive offline in
 
 ## For developers
 
+Find a workflow, its dependencies and its tests in the [engineering index](../docs/engineering.md). Check [release status](../docs/status.md) before comparing a local build with the published editor.
+
 Start with the [developer guide](../docs/development.md) for setup, tests and Windows packaging. Use the [architecture map](../docs/architecture.md) to find the code and see how saved drafts, builds and installed stages relate.
 
 `NativeHost.cs` hosts the editor in WebView2 and starts the Python worker. `ui/` contains the editor, New Track picker, draft workflow and sharing dialogs. `bridge.py` handles the host requests. `automation.py` exposes the same authoring and build operations for scripts. The portable runtime uses the vendored engine under `engine/`; the source repository holds the build recipes.

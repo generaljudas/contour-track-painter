@@ -1,8 +1,23 @@
-# ACR community stages · Windows public beta
+# Playable stages and older Windows installers
 
-**[Download El Habal, Pánuco and Free Draw Hairpin Test](https://generaljudas.github.io/contour-track-painter/)** · [Pánuco checksums and source](https://github.com/generaljudas/contour-track-painter/releases/tag/panuco-forward-v1.0.20.9) · [El Habal and Hairpin checksums and source](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.22)
+[Release status](../docs/status.md) · [Editor showcases](../docs/beta.md) · [Engineering guide](../docs/engineering.md)
 
-Pánuco Forward 1.0.20.9 includes 36 camber edits and repairs three gaps in the verge, including both raised edges on the inside of the last hairpin. El Habal uses 1.0.20.8. Free Draw Hairpin Test uses 1.0.20.2. Both installer types include the Imperial Dunes survey crop, lighting fixes, slope checks and gradual foliage transition. Hairpin includes 11 banking edits. The [original Hairpin release](https://github.com/generaljudas/contour-track-painter/releases/tag/free-draw-hairpin-v1) contains the earlier sketch and project.
+## Christmas Rally R2
+
+[Download El Habal, Pánuco, Free Draw Hairpin Test or Kuri Bush](https://generaljudas.github.io/contour-track-painter/). The R2 release supplies playable stage files for **Assetto Corsa Rally Steam build 26756580** on Windows. No installer EXE or editor is required.
+
+1. **Get one complete ZIP per stage.** For Kuri Bush, [download and join both parts](https://generaljudas.github.io/contour-track-painter/#join-kuri) on the same device. Allow 11 GB for the parts, joined ZIP and installed stage. Keep the resulting `Kuri-Bush-R2.zip` for installation. The in-game label **Kuri Bush – Desert R1** is unchanged.
+2. **Verify the complete ZIP.** Compare its hash with the exact filename in the [R2 release notes and SHA-256 list](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). For example, open PowerShell in the download folder and run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\Kuri-Bush-R2.zip'`. If the values differ, stop and check the download.
+3. **Check ownership.** Close ACR. Look for copies of the same stage, including disabled mods, editor installations and event packs. Use the original tool to remove the previous copy before switching. Keep projects and receipts.
+4. **Install and drive.** In ACR Launcher, choose **Install mods**, select the unopened ZIP, confirm the stage and choose **Install**. Repeat for each stage. Choose **Launch** to merge the menus, then **offline Free Practice → Change Rally Stage → Contour Stages → your stage → Forward**. For a single stage on a clean game, use the [manual installation guide](https://generaljudas.github.io/contour-track-painter/#install).
+
+To remove a launcher import, close ACR, remove the mod in ACR Launcher and refresh the menu. For a manual installation, compare against the ZIP and remove only the unchanged files you added. [Troubleshooting and removal](https://generaljudas.github.io/contour-track-painter/#help)
+
+## Older Windows installers
+
+The rest of this guide covers earlier **Contour Setup** and **ACRLauncher Edition** executables. Use it to maintain existing installations and reproduce historical builds. The R2 ZIPs work directly in ACR Launcher. Setup’s **Update stage**, **Verify and repair** and **Stage Doctor** belong to the older tools.
+
+[Archived Pánuco 1.0.20.9](https://github.com/generaljudas/contour-track-painter/releases/tag/panuco-forward-v1.0.20.9) · [Archived El Habal 1.0.20.8 and Hairpin 1.0.20.2](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.22) · [Original Hairpin sketch and project](https://github.com/generaljudas/contour-track-painter/releases/tag/free-draw-hairpin-v1)
 
 ### Gold Hill short installer test
 
@@ -14,7 +29,7 @@ Use offline Free Practice → Change Rally Stage → Contour Stages. Check the s
 
 ### ACRLauncher Edition
 
-Use this separate Windows download for installs and updates with [VictorLab75’s ACR Launcher](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/docs/README.md#install-mods). If you already installed this stage with the editor or standard Setup, keep managing it there. Installing both can create a duplicate.
+This earlier EXE builds a ZIP locally for [VictorLab75’s ACR Launcher](https://github.com/VictorLab75/AssettoCorsaRally-Launcher/blob/v0.1.0/docs/README.md#install-mods). Keep managing any editor or standard Setup installation with its original tool. Installing both can create a duplicate.
 
 1. Close ACR. Run the ACRLauncher Edition EXE and choose **Create launcher ZIP**. Allow several minutes.
 2. Choose **Show ZIP**. In ACR Launcher, choose **Install mods…** and open the ZIP without extracting it. Confirm the single matching Contour mod and choose **Install**.
@@ -40,57 +55,25 @@ Use the public installers only. Earlier trials, binary differences, cooked game 
 
 Sizes are decimal. Allow several minutes for local reconstruction. Build time depends on the processor, memory and storage. Verification, copying, menu work, caching and backups take additional time and space.
 
-## Driver experience
+### Older Setup repairs and menu checks
 
-### Temporary files during reconstruction
+| Installed tool or symptom | What to check |
+| --- | --- |
+| `TEMP-CLEANUP` or Windows error 145 during reconstruction | Setup 1.0.15 added retries. If a second error appears, follow the first message. Keep files in place and use **Copy report** if the issue persists. |
+| Pánuco `MENU-READ` | 1.0.11.7 improved source-table reports. 1.0.12.7 added support for Oodle-compressed menu contributions. Close ACR and the launcher before review. |
+| ACR Launcher supplies the combined menu | Stage Doctor, introduced in 1.0.8.7, checks the stage, Forward entry, category and loading photo. If Setup is waiting on the launcher, make an ordinary launch, close ACR and ACR Launcher, then reopen Setup to check the menu. Leave unrelated mods in place. |
+| Earlier Contour stages under Wales | Setup 1.0.8.7 introduced the **Contour Stages** category. Check each installation’s edition and ownership before reviewing a menu update. Editor installations still use **Wales**. |
+| Castle Creek Edition 8 | This 6.70 km legacy stage is outside R2. Manage it with its original installer. The earlier 6.36 km [survey example](../docs/survey-review.md#castle-creek-arizona) describes a different revision. |
 
-If Stage Doctor reports `UNKNOWN-6C645F1D-REVIEW` with Windows error 145 during reconstruction, Setup stopped before changing your game. Close Setup and ACR. Download the matching installer above for your stage and try again. Both editions now handle long temporary paths on Windows and retry cleanup. Keep your files in place. If it happens again, use **Copy report**.
-
-Setup 1.0.15 adds automatic retries for temporary folder cleanup in standard Setup and ACRLauncher Edition. Check the version in Stage Doctor. Older downloads and saved maintenance tools keep their original behavior. If you see `TEMP-CLEANUP` alongside another error, follow the first message in the report.
-
-### Castle Creek Edition 8 in Setup 1.0.10.8
-
-Castle Creek downloads are paused. Manage existing copies with the original installation tool. The 6.70 km timed stage now continues through the downhill bends to a gently rising finish straight. Allow 350 m after the line to brake for the marshal. Updated desert autofill covers the whole route. The stage ID and loading photo are unchanged.
-
-For the latest terrain, update to El Habal Edition 8, Pánuco Edition 9 and Hairpin Edition 2 with the same installation method you used before.
-
-### Oodle-compressed source tables in Setup 1.0.12.7
-
-Pánuco Setup can now read supported Oodle blocks when checking a mod’s contribution to the ACR Launcher menu. If an earlier download stopped on Oodle compression, use the new download with ACR and ACR Launcher closed. If Setup still stops, select **Copy report** and leave your mods in place.
-
-### Source table reports in Setup 1.0.11.7
-
-If an earlier Pánuco installer stopped with `MENU-READ`, open Setup 1.0.11.7 with the game and ACR Launcher closed. If Setup still stops, choose **Copy report** and send it to the stage creator. The report distinguishes a failed source table from a failed combined menu and includes the table, priority and reason.
-
-### Worldlaps and ACR Launcher in Setup 1.0.9.7
-
-If Setup 1.0.8.7 reported `MENU-READ` for levels after ACR Launcher combined your stages, close the game and launcher and open the latest download. Leave the other stages installed. Stage Doctor now reads the fixed-size world references in the combined levels table.
-
-### Contour Stages in Setup 1.0.8.7
-
-The menu update adds a **Contour Stages** rally card to offline Free Practice. It is a dedicated category alongside the existing game and other stage makers' rallies. Stage Doctor accepts earlier Wales entries and reports which category the game menu currently uses. Choose **Update stage** to rebuild earlier editions. A menu-only update within the same edition can reuse verified world and paint files. In the ACR Launcher layout, the update replaces superseded owned menu inputs so the older Wales membership cannot be reintroduced by a merge. Other stage registrations and Quick Drive catalogs are preserved.
-
-Update each older stage separately. Contour does not use the launcher's generated Mod Stages row, which can replace explicitly registered stage links when it discovers unlisted worlds.
-
-### Stage Doctor in Setup 1.0.8.7
-
-[Stage maker integration and release checks](MENU-COMPATIBILITY.md)
-
-Open the same installer after a change to check the menu. Stage Doctor shows whether each Contour stage has the correct level, Forward entry, rally category and loading photo. It reports the likely provider of each table and any missing references. Unrelated indexed mods can stay in place. Unsupported menu writers, unreadable packages, priority conflicts and uncertain ownership stop review. Keep all files in place and use **Copy report**. See [support decisions](STAGE-DOCTOR.md#support-decisions).
-
-The installer verifies its own changes. If ACR Launcher manages the final list, Setup reports that it is waiting. After an ordinary launcher start, close ACR and the launcher, then reopen Setup for the read-only check. Do not force a merge for an unidentified combined menu.
-
-### ACR Launcher compatibility in Setup 1.0.8.7
-
-If you use VictorLab75’s ACR Launcher, close the game and the launcher before opening the new installer. Setup recognizes the launcher’s layout and keeps the three Contour stages in their own group. Leave your other mods where they are. Setup now checks higher numbered combined menus generated by ACR Launcher and reads Worldlaps Forward entries. If an older download stopped on a menu warning, try again with the new one.
+[Version-by-version installer notes](https://github.com/generaljudas/contour-track-painter/blob/v0.3.26/driver/README.md#driver-experience) · [Menu integration](MENU-COMPATIBILITY.md) · [Support decisions](STAGE-DOCTOR.md#support-decisions)
 
 If Setup says **Waiting for ACR Launcher**, reopen **ACR Launcher** and choose **Launch**. Wait for the game to start, then check offline **Free Practice → Change Rally Stage → Contour Stages**. If Setup stops, leave all menus in place and choose **Copy report**. See [compatibility notes](STAGE-DOCTOR.md#acr-launcher-compatibility).
 
 ### Standard installation
 
-Close ACR and open the named Contour stage download. Keep the Contour prefix. The game-running check treats filenames starting with ACR followed by a hyphen as game processes. Select **Review installation**. The program locates Steam, checks for conflicts, builds from local game files in a private workspace and verifies the exact output. Expand the summary to review the files. Only **Install stage** applies the approved plan. **Open ACR** starts the game through Steam. Use offline Free Practice and look under **Contour Stages**. The tool cannot enforce offline use or protect against leaderboard submissions.
+Close ACR and open the original Setup EXE. Keep its Contour filename prefix so the game-running check can distinguish it from ACR processes. **Review installation** locates Steam, checks for conflicts, reconstructs the stage locally and verifies output. Expand the summary to review the files. **Install stage** applies the plan. **Open ACR** starts the game through Steam. Choose offline Free Practice. Setup cannot enforce offline use or prevent leaderboard submissions.
 
-Open the same download to **Verify and repair** or **Uninstall**. To upgrade, download the latest installer for each stage and choose **Update stage**. The original download only contains the edition you saved. An older download cannot downgrade an installed stage. Windows **Settings → Apps → Installed apps** lists each stage under **ACR Stage** and runs its saved maintenance tool even after the original download is deleted. Interrupted operations may require **Recover**. Removing the final managed stage can restore the stock menu when the entire inventory matches. Other removals rebuild the shared menu for the surviving stages. The editor and Quick Drive keep their existing removal defaults.
+Reopen the same Setup EXE for **Verify and repair** or **Uninstall**. Windows **Settings → Apps → Installed apps** also lists each stage under **ACR Stage** and runs its saved maintenance tool. **Update stage** requires a newer compatible Setup EXE. Older editions cannot downgrade a stage. Interrupted operations may require **Recover**. Removing the final managed stage can restore the stock menu when the entire inventory matches. Other removals rebuild the menu for the surviving stages.
 
 ## When Setup says another installation owns the stage
 
@@ -98,9 +81,9 @@ Keep ACR closed. Setup identifies an existing installation even if another check
 
 For a Setup installation, **Already installed** shows the installed edition. Choose **Review update** for an available update or **Verify and repair** to check the same edition and restore missing private files. Older downloads cannot downgrade a newer edition. If ACR Launcher supplies the combined menu, close it before review and choose **Launch** in ACR Launcher after installation to refresh the menu.
 
-If Setup stops, click **Copy report** and paste it into your reply. Click **Stage Doctor** to see the report first. Nothing is sent automatically. Older downloads with **Copy support code** can still share that code.
+If Setup stops, preview the **Stage Doctor** report and choose **Copy report**. Review it before sharing. Nothing is sent automatically. Older downloads with **Copy support code** can still share that code.
 
-Stage Doctor is built into Setup and the Windows maintenance tool it installs. Open the latest download for checks without reinstalling. Older downloads and previously saved maintenance tools keep their original screens. See the [support guide](STAGE-DOCTOR.md) for the checks, sample reply, code reference and Windows screen previews.
+Stage Doctor is built into Setup and the Windows maintenance tool it installs. Open the matching Setup EXE to check without reinstalling. The [support guide](STAGE-DOCTOR.md) explains the checks and codes.
 
 ## Storage and ownership
 
@@ -112,7 +95,7 @@ Setup shows the first two findings on the error screen and includes the full set
 
 ## Edition 7 spectators
 
-El Habal and Pánuco keep their stage IDs. To get the extra spectators on an earlier standalone installation, download the stage again and choose **Update stage**.
+The historical Edition 7 update added spectators while preserving the El Habal and Pánuco stage IDs.
 
 The [crowd planner](crowd_banks.py) adds standing groups after the base layout is complete. It ranks bends, crests and dips along the timed road, prefers the inside bank and tries the approach and exit if the turn itself has little safe ground. It then looks for longer gaps. Existing people, runner paths, boards, tape, painted objects and replay sightlines take priority. The stage-wide budget is 340 standing spectators per timed kilometre, including the original crowd. An unsuitable site stays empty. The default editor preview and new projects keep their original plans.
 
