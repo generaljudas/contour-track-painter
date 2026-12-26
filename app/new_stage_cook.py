@@ -39,7 +39,7 @@ def writers(*, driver_trial=False, forest=False):
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = FOREST_PROFILE if forest else PROFILE_ID
         if forest:
-            versions['forest'] = 9
+            versions['forest'] = 10
     return versions
 
 

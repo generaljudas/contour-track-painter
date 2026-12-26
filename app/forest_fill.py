@@ -8,11 +8,19 @@ from ground_sampling import sample_heights
 from habitat import noise, smooth
 
 MARK = 'welsh-forest-v2-'
+LITTER_MAX_SCALE = 1.58
 REACH = 345.
 TREES = ('SpruceWales05', 'SpruceWales02', 'SpruceWales06', 'SpruceWales08',
          'SpruceWales07', 'BeechBare03', 'SilverbirchWales07')
 COVER = ('Willow_04a', 'WildGrass01', 'Ribwort_01', 'Drygrass09',
          'Stones_and_Pebbles_Pack_001', 'DeadBranchesqjuwd01')
+
+
+def low_branch_litter(p):
+    """Only surface debris from this recipe, within its generated scale range."""
+    return (p['asset'] == '/Game/Props/Nature/DeadBranchesqjuwd/SM_DeadBranchesqjuwd01'
+            and p.get('id', '').startswith(MARK + 'litter')
+            and 0 < p['scale'] <= LITTER_MAX_SCALE)
 
 
 def palette():
@@ -144,7 +152,7 @@ def generate(track, progress=lambda *_: None, *, manual=()):
         patch = noise(xy, 2.5, 87)+.42*noise(xy, 9., 19)
         if layer=='litter':
             species = np.where((distance > .83) & (patch > .12), 12, 11)
-            size = rng.uniform(.66, 1.58, count)
+            size = rng.uniform(.66, LITTER_MAX_SCALE, count)
             keep = patch > -.64
             clearance = .07
         else:

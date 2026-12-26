@@ -21,6 +21,12 @@ Keep the stock woody draw ranges. The previous bush pop-in failure rules out jud
 
 The review targets visual continuity, correct materials and evidence of streaming. A road at rest does not test driving hitches or motion-dependent pop-in. For future iterations, stage dressing and camera planning consumed 115–136 seconds of the first two successful cooks. During composition studies on disposable test drafts leave optional crowd dressing out, then restore it and inspect before delivery.
 
+## Replay clearance on Kuri Bush
+
+On a 7.51 km Kuri Bush survey, six pieces of fallen branch litter overlapped two planned camera positions near 3,818 m and 6,100 m from the start of the survey. The camera planner treated each as an upright prop, although the ground fitter lays these twigs on the verge. The first build stopped at the clearance check.
+
+Forest writer 10 treats the generated branch mesh at its normal scale as ground cover for [replay sightlines](../app/replay_cameras.py). The footprint still reserves space for course markers and spectators. Manual props, enlarged branches, trees, terrain and crowd checks keep their previous rules. Rebuild older forest drafts to refresh the replay plan.
+
 ## First preview on Hafren Ridge
 
 The branch preview regenerated exactly 198,229 saved placements through the paged editor API. The final build took 231 seconds during another review, including 146 seconds on dressing and cameras. The cooked stage had 33,442 additional trees, 5,388 joined survey edges, zero open edges and 803,811,546 bytes in the build audit. Reading the installed Forward section confirmed the Hafren South lane material, two local shoulder bindings and shared local soil. The local shoulder and soil exports match their Welsh material templates and each binds three local control maps. The fresh build isolated the sky and disabled precomputed sun lighting. Only clear noon was checked live.
