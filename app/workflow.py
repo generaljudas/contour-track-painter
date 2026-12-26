@@ -258,7 +258,12 @@ def worker(identity,phase):
             from install_plan import apply
             receipt=apply(Path(record['folder'])/'install-plan.json',record['approval'],
                           replace_content=record.get('replace_content'))
-            emit(identity,status='installed',receipt=receipt,message='Installed successfully. Your current painting is unchanged.')
+            message = 'Installed successfully. Your current painting is unchanged.'
+            if receipt.get('cleanup_error'):
+                message += ' Automatic cleanup was incomplete. ' + receipt['cleanup_error']
+            elif receipt.get('cleanup', {}).get('builds'):
+                message += ' Freed {:.1f} GB from older builds.'.format(receipt['cleanup']['bytes']/1e9)
+            emit(identity,status='installed',receipt=receipt,message=message)
         except Exception as exc:
             import traceback;traceback.print_exc()
             emit(identity,status='ready',install_error=str(exc) or type(exc).__name__,

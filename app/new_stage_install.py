@@ -537,6 +537,13 @@ def _apply_locked(plan, source, g, mods, approval, replace_content=None):
             # metadata error rather than reporting the track itself as failed.
             receipt['stage_management_error'] = str(error)
             write_atomic(source/'installation.json', packed(receipt))
+        else:
+            # The install has committed. Cleanup must never invite a second install.
+            try:
+                from build_retention import retire
+                receipt['cleanup'] = retire(plan, source)
+            except Exception as error:
+                receipt['cleanup_error'] = str(error) or type(error).__name__
     return receipt
 
 
@@ -693,6 +700,10 @@ def restore(file, approval):
         current = _metadata(plan)
         row = current['registration']
         prior_row = before['registration']
+        if prior_row and prior_row.get('state') == 'installed':
+            prior = Path(prior_row['source'])
+            if not (prior/'installation.json').is_file() or not (prior/'audit.json').is_file():
+                raise ValueError('The previous build is no longer available. Rebuild its saved draft.')
         if (row and not _same_registration(row, prior_row)
                 and (row.get('source') != str(source) or row.get('state') != 'installed')):
             raise ValueError('Another installation owns the stage listing. Review the current build.')

@@ -273,6 +273,12 @@ On LiDAR stages, Build automatically fits supported roadside grass and pebble pa
 
 With a separately registered Contour stage-management service, **Installed stages...** in Quick Drive can uninstall the track while keeping your Contour drafts. **Recovery copies...** can restore an eligible uninstalled stage or recover an interrupted Quick Drive change. Leave ACR closed for these operations. The Contour build rollback API restores the installed files and their stage and launcher listings together. To return to a previous painting, reopen that draft in Contour, rebuild it and review the update. See [Quick Drive removal and recovery](https://github.com/generaljudas/acr-quick-drive/blob/main/docs/getting-started.md#uninstalling-tracks) and the [Contour automation reference](https://github.com/generaljudas/contour-track-painter/blob/main/app/AUTOMATION.md) for the managed restore API.
 
+### How much build history does Contour keep?
+
+After a successful LiDAR or Free Draw update, Contour keeps the installed build and the previous build for recovery. It automatically clears verified older builds of that stage from the same workspace. Save a named draft for any version you want to rebuild later. To keep an exact older package, export or copy it outside the builds folder before updating.
+
+Protected stages keep the plans needed to verify their history. Their normal rollback remains disabled. Contour leaves your saved drafts, surveys, pending builds, other stages and Stage Manager recovery copies alone. It skips older builds it cannot verify. A cleanup warning does not mean the installation failed.
+
 ## Troubleshooting
 
 - **Unsupported game build.** Check the Steam ACR build against the supported build above. Run **Open setup.cmd** if you selected the wrong installation.
