@@ -17,6 +17,16 @@ class EcosystemTests(unittest.TestCase):
                                      '/Game/Foliage/GroundCover/Fern/Fern_02'})
         self.assertTrue(all(row['available'] and row['group'] == 'Grass' for row in rows.values()))
 
+    def test_pavement_painter_includes_generated_birches_and_flowers(self):
+        from ecosystem import collection
+        from munster_canopy import BIRCHES
+        from munster_forest import FLOWERS
+        catalog = {p: {'available': True} for p in (*BIRCHES, FLOWERS)}
+        self.assertEqual(collection('forest_pavement', catalog)['assets'], sorted(catalog))
+        self.assertEqual(collection('forest_gravel', catalog)['assets'], [])
+        catalog[FLOWERS]['available'] = False
+        self.assertEqual(collection('forest_pavement', catalog)['assets'], sorted(BIRCHES))
+
     def test_recipe_assets_and_legacy_collection(self):
         spruce = '/Game/Foliage/Trees/SpruceWales/SM_SpruceWales05'
         maple = '/Game/Foliage/Trees/Blackmaple/SM_Blackmaple01'

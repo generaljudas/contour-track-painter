@@ -39,6 +39,7 @@ export class Driver {
   this.apron=null;
   this.apronSource=null;
   this.forest=false;
+  this.pavement=false;
   this.imperial=false;
   this.preparingApron=false;
   this.apronRequest=(this.apronRequest||0)+1;
@@ -60,12 +61,14 @@ export class Driver {
  open(view,state) {
   if(!this.renderer)this.renderer=new Renderer(this.canvas);
   this.camera.reset(view.survey,view.station);
-  if(this.survey===view.survey && this.greece===!!state.doc.far_away && this.forest===(state.doc.far_away?.preset==='forest_360') && !this.failed)return;
+  if(this.survey===view.survey && this.greece===!!state.doc.far_away && this.forest===(state.doc.far_away?.preset==='forest_360') &&
+     this.pavement===!!state.doc.pavement && !this.failed)return;
   this.resetScene();
   this.survey=view.survey;
   this.failed=false;
   this.greece=!!state.doc.far_away;
   this.forest=state.doc.far_away?.preset==='forest_360';
+  this.pavement=!!state.doc.pavement;
   const survey=this.survey, generation=this.generation;
   const {key,revision}=survey.stage;
   this.status('Reading road and survey…');
@@ -187,7 +190,7 @@ export class Driver {
   const entry={used:this.tick};
   this.models.set(path,entry);
   this.enqueue(async current=>{
-   const {info,floats,indices}=await packet(endpoint('model',{asset:path,greece:+this.greece,forest:+this.forest}));
+   const {info,floats,indices}=await packet(endpoint('model',{asset:path,greece:+this.greece,forest:+this.forest,pavement:+this.pavement}));
    if(!current())return;
    const v=floats(8*info.vertices), f=indices(info.parts.reduce((n,p)=>n+p.count,0));
    info.parts.forEach((part,i)=>{
@@ -282,7 +285,8 @@ export class Driver {
   return ids;
  }
  draw(view,state,selected,brushRadius,preview) {
-  if(this.survey!==view.survey || this.greece!==!!state.doc.far_away || this.forest!==(state.doc.far_away?.preset==='forest_360')) {
+  if(this.survey!==view.survey || this.greece!==!!state.doc.far_away || this.forest!==(state.doc.far_away?.preset==='forest_360') ||
+     this.pavement!==!!state.doc.pavement) {
    const {eye,yaw,pitch}=this.camera;
    const same=this.survey===view.survey;
    this.open(view,state);

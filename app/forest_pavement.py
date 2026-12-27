@@ -143,9 +143,9 @@ def _materials(game, level):
     lane = root+LANE.rsplit('/', 1)[1]
     art.update(override(game, LANE, lane, {
         'Base_Tint': ((.5, .5, .5, 0.), (.495, .525, .568, 0.)),
-        'AsphaltTyreMarks_PersistentTyreMarksIntensity': (.2, .055),
-        'AsphaltTyreMarks_VertexColorRemapMiddleValue': (1.6, .46),
-        'AsphaltTyreMarks_NormalBlendPower': (.6, .28),
+        'AsphaltTyreMarks_PersistentTyreMarksIntensity': (.2, .13),
+        'AsphaltTyreMarks_VertexColorRemapMiddleValue': (1.6, 1.2),
+        'AsphaltTyreMarks_NormalBlendPower': (.6, .48),
     }))
     _edge_parent(game, art, root, lane, trim)
     _inner_edge(game, art, root, lane)
@@ -175,7 +175,33 @@ def _texture_station(s):
     return s + 2.4*np.sin(.0084*s) + .7*np.sin(.017*s)
 
 
-def _project(rows, x, s, span, tangent, bend, *, edge=None):
+def _racing_line(station, bend, visual, shift):
+    """Position the paired wheel paths on the visible asphalt, in metres."""
+    from habitat import smooth
+
+    s = station[:, 0]
+    # At a route cap one of the two heading chords has zero length.
+    # Extend the nearest measured heading rather than trusting atan2(0, 0).
+    def turn(distance):
+        return np.interp(s+distance, s[1:-1], bend[1:-1, 0])
+
+    # Set up wide for a bend, clip its inside, then let the car run out.
+    # In a linked sequence a following opposite turn reinforces the exit.
+    here = (.25*turn(-3.)+.5*turn(0.)+.25*turn(3.))[:, None]
+    ahead = (.25*turn(10.)+.5*turn(16.)+.25*turn(22.))[:, None]
+    behind = (.25*turn(-10.)+.5*turn(-16.)+.25*turn(-22.))[:, None]
+    apex = smooth((abs(here)-.11)/.72)
+    braking = smooth((abs(ahead)-.28)/.53)
+    load = np.maximum(apex, .65*braking)
+    drift = .085*np.sin(.153*station)+.11*np.sin(.047*station+.5)
+    target = 1.25*here+(1.-apex)*(drift-.49*ahead-.34*behind)
+    # Keep the outside wheel and its footprint clear of the dirt when
+    # the measured width pinches or a cut narrows one shoulder.
+    room = np.maximum(0., visual/2.-1.)
+    return shift+np.clip(target, -room, room), load
+
+
+def _project(rows, x, s, span, tangent, bend, line, load, *, edge=None, damage=None):
     """Fit four noncollapsed texture pairs to this survey, in metres.
 
     Keep U0 in 0..1 across the lane and restart it at both edges. The
@@ -186,8 +212,7 @@ def _project(rows, x, s, span, tangent, bend, *, edge=None):
     if np.any(span <= 0) or not np.isfinite(span).all():
         raise ValueError('A measured asphalt strip has zero or invalid width.')
     u = x/span
-    drift = .085*np.sin(.153*s) + .11*np.sin(.047*s + .5)
-    wear = x - drift - .32*bend
+    wear = x-line
     uv = rows['uv']
     uv[..., 0] = .5+u if edge is None else edge
     # U grows to the right. Increasing V points back down the route.
@@ -207,20 +232,32 @@ def _project(rows, x, s, span, tangent, bend, *, edge=None):
     seam = np.zeros_like(fine, dtype=bool)
     seam[:-1] = origins[:-1] != origins[1:]
     uv[..., 5] = np.where(seam, np.rint(coarse*512)/512, coarse)
-    uv[..., 6] = -.54*wear+.05+.04*np.cos(.09*s)
-    uv[..., 7] = -(.565/.54)*uv[..., 6]+_separation(s)
+    separation = _separation(s)-.22
+    uv[..., 6] = -.54*wear+(.5*.54/.565)*separation
+    uv[..., 7] = .565*wear+.5*separation
     n = rows['normal']
     t = tangent-n*np.sum(tangent*n, axis=-1, keepdims=True)
     length = np.linalg.norm(t, axis=-1, keepdims=True)
     if np.any(length < 1.e-7):
         raise ValueError('A pavement tangent collapsed.')
     rows['tangent'] = t/length
-    # Stock colour ranges are small. Vary the wear across corners while
-    # leaving the soil-facing channels at zero in the open centre.
+    # Sampled Munster centre vertices reach about 200 alpha and 20 red
+    # in tight corners. Keep the long straight runs substantially lighter.
     patch = .5+.31*np.sin(.071*s)+.19*np.cos(.162*s)
-    alpha = np.rint(18*patch).astype('<u4')
-    red = np.rint(2*patch*np.maximum(0, 1-4*u*u)).astype('<u4')
-    green = np.rint(76*np.clip(2*u*bend, 0, 1)**2).astype('<u4')
+    alpha = np.rint(8+20*patch+(148+62*patch)*load).astype('<u4')
+    red = (3*patch+20*load)*np.maximum(0, 1-4*u*u)
+    green = 145*np.clip(2*u*bend, 0, 1)**2
+    if damage is not None:
+        # Use the same local mask as the physical depressions. Keep the
+        # wheel paths and the shoulder blend independent of this patch.
+        damage = np.asarray(damage, dtype=float)
+        if (damage.shape != x.shape or not np.isfinite(damage).all()
+                or np.any(damage < 0.) or np.any(damage > 1.)):
+            raise ValueError('Expected pavement wear in [0, 1] at every lane vertex.')
+        red = np.maximum(red, 24*damage)
+        green = np.maximum(green, 198*damage)
+    red = np.rint(red).astype('<u4')
+    green = np.rint(green).astype('<u4')
     if edge is not None:
         # The installed Munster outer edge ramps to about 240 alpha.
         # Retain the actual lane at the join and finish on a neutral verge.
@@ -230,19 +267,8 @@ def _project(rows, x, s, span, tangent, bend, *, edge=None):
     rows['color'] = (alpha << 24) | (red << 16) | (green << 8)
 
 
-def _partition(section, *, bank=False, lane=False):
-    """Cut original triangles in their own planes, including each shared diagonal.
-
-    The first cut in the lane follows a continuous UV isoline on each
-    side. The margin carries the two trim materials. At the approach
-    and finish those bands taper to an existing lane vertex.
-    """
-    from cook import arrays
-    from continuous_ground import _section
-    from elatia_road_shoulder import attrs
-
-    v, faces = attrs(section), arrays(section)[1]
-    u = v['uv'][:, 0]
+def _clip_triangles(positions, faces, u, *, bank=False, lane=False):
+    """Cut each visible or contact triangle in its plane, including shared diagonals."""
     # The optional first cut clips the entire pair of trim materials.
     # Outside U stores the reciprocal of the usable shoulder fraction.
     if lane:
@@ -268,15 +294,54 @@ def _partition(section, *, bank=False, lane=False):
     i, j = pairs.T
     cut = u[j] > limit
     cross = j.copy()
-    cross[cut] = len(v)+np.arange(cut.sum())
-    left, right = v[i[cut]], v[j[cut]]
-    shared = left.copy()
+    cross[cut] = len(positions)+np.arange(cut.sum())
+    i, j = i[cut], j[cut]
     if lane:
-        a0, a1 = u[i[cut]], u[j[cut]]
+        a0, a1 = u[i], u[j]
         fraction = -a0/(a1-a0)
     else:
-        fraction = 1./u[j[cut]] if bank else np.full(len(left), INNER_FRACTION)
-    for key in ('position', 'normal', 'tangent', 'uv'):
+        fraction = 1./u[j] if bank else np.full(len(i), INNER_FRACTION)
+    shared = positions[i]+fraction[:, None]*(positions[j]-positions[i])
+    xyz = np.concatenate((positions, shared))
+    p, q = cross[inverse.ravel()].reshape(2, -1)
+    apex = np.stack([a, p, q], axis=1)
+    tail = np.stack([p, b, c], axis=1)
+    base = np.stack([p, c, q], axis=1)
+    # Every parent must retain its oriented area in its original plane.
+    def area(ids):
+        points = xyz[ids]
+        return np.cross(points[:, 1]-points[:, 0], points[:, 2]-points[:, 0])
+
+    original = area(triangles)
+    children = area(apex)+area(tail)+area(base)
+    if not np.allclose(original, children, atol=1.e-7, rtol=1.e-9):
+        raise ValueError('Invalid shoulder partition.')
+
+    # At an end cap the cut touches an existing vertex. Omit the
+    # resulting zero-area child rather than exporting a degenerate face.
+    def band(which):
+        idx = np.vstack((apex[lone == which], tail[lone != which], base[lone != which]))
+        idx = np.vstack((idx, faces[counts == (3 if which else 0)]))
+        valid = np.all(idx != np.roll(idx, 1, axis=1), axis=1)
+        return idx[valid]
+
+    return xyz, i, j, fraction, band(True), band(False)
+
+
+def _partition(section, *, bank=False, lane=False):
+    """Cut the visible lane and interpolate its material attributes at each seam."""
+    from cook import arrays
+    from continuous_ground import _section
+    from elatia_road_shoulder import attrs
+
+    v, faces = attrs(section), arrays(section)[1]
+    u = v['uv'][:, 0]
+    xyz, i, j, fraction, inside, outside = _clip_triangles(
+        v['position'], faces, u, lane=lane, bank=bank)
+    left, right = v[i], v[j]
+    shared = left.copy()
+    shared['position'] = xyz[len(v):]
+    for key in ('normal', 'tangent', 'uv'):
         shared[key] += fraction[:, None]*(right[key]-left[key])
     # Reserve distinct half-float V values along a diagonal. The lane's
     # detached margin has a second cut, so allow an additional step
@@ -303,7 +368,7 @@ def _partition(section, *, bank=False, lane=False):
     normal /= np.linalg.norm(normal, axis=1, keepdims=True)
     tangent -= normal*np.sum(normal*tangent, axis=1, keepdims=True)
     tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
-    shared['uv'][:, 0] = (shared['uv'][:, 0] > .5) if lane else limit
+    shared['uv'][:, 0] = (shared['uv'][:, 0] > .5) if lane else (1. if bank else TRIM_U)
     colors = shared['color']
     colors[:] = 0
     for shift in (0, 8, 16, 24):
@@ -312,37 +377,17 @@ def _partition(section, *, bank=False, lane=False):
         value = x if lane else (y if bank else np.rint((1.-fraction)*x+fraction*y))
         colors |= value.astype('<u4') << shift
     vertices = np.concatenate([v, shared])
-    p, q = cross[inverse.ravel()].reshape(2, -1)
-    apex = np.stack([a, p, q], axis=1)
-    tail = np.stack([p, b, c], axis=1)
-    base = np.stack([p, c, q], axis=1)
-    # Every parent must retain its oriented area in its original plane.
-    def area(ids):
-        points = vertices['position'][ids]
-        return np.cross(points[:, 1]-points[:, 0], points[:, 2]-points[:, 0])
-
-    original = area(triangles)
-    children = area(apex)+area(tail)+area(base)
-    if (not np.allclose(original, children, atol=1.e-7, rtol=1.e-9)
-            or not np.isfinite(normal).all() or not np.isfinite(tangent).all()):
+    if not np.isfinite(normal).all() or not np.isfinite(tangent).all():
         raise ValueError('Invalid shoulder partition.')
 
-    # At an end cap the cut touches an existing vertex. Omit the
-    # resulting zero-area child rather than exporting a degenerate face.
-    def band(which):
-        idx = np.vstack((apex[lone == which], tail[lone != which], base[lone != which]))
-        idx = np.vstack((idx, faces[counts == (3 if which else 0)]))
-        valid = np.all(idx != np.roll(idx, 1, axis=1), axis=1)
-        return _section(vertices, idx[valid]) if valid.any() else None
-
-    inside_section = band(True)
+    inside_section = _section(vertices, inside) if len(inside) else None
     if lane:
         # Start a fresh shoulder coordinate on the detached margin.
         # Original outer corners are at 1, seam vertices at 0. Reuse
         # the cap vertex at the trim split to avoid a T-junction.
         vertices['uv'][:, 0] = 0.
-        vertices['uv'][:len(v), 0] = np.where(u == 0., TRIM_U, 1.)
-    return inside_section, band(False)
+        vertices['uv'][:len(v), 0] = np.where((u == 0.) | (u == 1.), TRIM_U, 1.)
+    return inside_section, _section(vertices, outside) if len(outside) else None
 
 
 def _bank_limit(height):
@@ -425,6 +470,23 @@ def _verge(lane, shoulder):
 
 
 
+def _lane_coordinates(station, pos, shoulders):
+    """Shared visual and tyre-contact widths from the same world-space survey."""
+    across = pos[:, -1:] - pos[:, :1]
+    span = np.linalg.norm(across[..., :2], axis=2)/100
+    x = np.linalg.norm((pos-pos[:, :1])[..., :2], axis=2)/100-span/2
+    lip = pos[:, [0, -1], 2].T
+    rise = (shoulders[[0, 1], :, [0, 1], 2]-lip)/100
+    edge_width = np.vstack((x[:, 1]-x[:, 0], x[:, -1]-x[:, -2]))
+    inset = _insets(station, span[:, 0], edge_width, rise)
+    visual = span-inset.sum(axis=0)[:, None]
+    shift = (inset[0]-inset[1])[:, None]/2.
+    u = .5+(x-shift)/visual
+    u[[0, -1], 0] = 0.
+    u[[0, -1], -1] = 1.
+    return SimpleNamespace(x=x, across=across, span=span, visual=visual, shift=shift, u=u, rise=rise)
+
+
 def _sections(parts, track):
     """Retain the surveyed surface while splitting the two shoulder materials."""
     from cook import arrays
@@ -445,21 +507,14 @@ def _sections(parts, track):
     inner[:] = lane[0, 0]
     inner['position'] = attrs(parts[1])['position'].reshape(2, len(s), 2, 3)
     pos = lane['position']
-    across = pos[:, -1:] - pos[:, :1]
-    span = np.linalg.norm(across[..., :2], axis=2)/100
-    x = np.linalg.norm((pos-pos[:, :1])[..., :2], axis=2)/100-span/2
+    profile = _lane_coordinates(s[:, 0], pos, inner['position'])
+    x, across, span = profile.x, profile.across, profile.span
+    visual, shift = profile.visual, profile.shift
     _, turn = _bend_wear(parts[0], np.repeat(s[:, 0], 7))
     bend = turn[:, None]
-    lip = pos[:, [0, -1], 2].T
-    rise = (inner['position'][[0, 1], :, [0, 1], 2]-lip)/100
-    edge_width = np.vstack((x[:, 1]-x[:, 0], x[:, -1]-x[:, -2]))
-    inset = _insets(s[:, 0], span[:, 0], edge_width, rise)
-    visual = span-inset.sum(axis=0)[:, None]
-    shift = (inset[0]-inset[1])[:, None]/2.
-    _project(lane, x, s, span, across, bend)
-    lane['uv'][..., 0] = .5+(x-shift)/visual
-    lane['uv'][[0, -1], 0, 0] = 0.
-    lane['uv'][[0, -1], -1, 0] = 1.
+    line, load = _racing_line(s, bend, visual, shift)
+    _project(lane, x, s, span, across, bend, line, load, damage=track.road.get('pavement_wear'))
+    lane['uv'][..., 0] = profile.u
     records = [attrs(p) for p in parts[1:]]
     all_ground = np.concatenate(records)
     normals, welded = shared_normals(lane.ravel(), all_ground)
@@ -478,7 +533,7 @@ def _sections(parts, track):
         width = distance.max(axis=1, keepdims=True)
         if np.any(width < .001):
             raise ValueError('A shoulder has no width.')
-        _project(strip, sign*(span/2+distance), s, span, across, bend, edge=distance/width)
+        _project(strip, sign*(span/2+distance), s, span, across, bend, line, load, edge=distance/width)
         # Break up the moist soil line over shorter distances than the
         # road width. Give both copies of this shared row the same mask.
         along = s[1:-1, 0]

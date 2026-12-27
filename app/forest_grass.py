@@ -22,9 +22,9 @@ TUNING = {
 }
 
 
-def preview_gain(material):
+def preview_gain(material, *, pavement=False):
     """Approximate the linear parameter change on the editor's sRGB texture."""
-    values = TUNING[material]
+    values = tuning(material, pavement)
     old, new = values['Color Intensity']
     neutral = (1., 1., 1.)
     before, after = values.get('Color Modulate', (neutral, neutral))
@@ -36,8 +36,17 @@ def destination(level, material):
     return '/Game/Stagegen/' + level + '/ForestGrass/' + material.rsplit('/', 1)[1]
 
 
-def materials(game, level):
+def tuning(source, pavement):
+    # Keep the standalone Ribwort variant's original colour in Alsace.
+    # The muted Welsh setting produces near-black rosettes on these banks.
+    if pavement and source == RIBWORT:
+        return {name: (old, old) for name, (old, _) in TUNING[source].items()}
+    return TUNING[source]
+
+
+def materials(game, level, *, pavement=False):
     art = {}
-    for source, values in TUNING.items():
+    for source in TUNING:
+        values = tuning(source, pavement)
         art.update(override(game, source, destination(level, source), values))
     return art

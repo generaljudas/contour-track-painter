@@ -158,6 +158,68 @@ class MunsterForest(TestCase):
         self.assertLess(willow['scale'], .84)
         self.assertTrue(all(p['scale'] == 1. for p in unchanged))
 
+    def test_apex_litter_follows_inside_of_both_turns_and_resamples_the_lane(self):
+        from lidar_scene import build_scene
+
+        x = np.arange(281.)
+        y = -10.*np.exp(-((x-80.)/20.)**2)+10.*np.exp(-((x-200.)/20.)**2)
+        offsets = np.arange(-8., 9.)
+        road, _ = build_scene(dict(center=np.column_stack((x, y, .04*x)), surface='asphalt',
+                                   heights=.04*x[:, None]+.08*offsets, offsets=offsets,
+                                   widths=np.full_like(x, 5.)), decorate=False)
+        track = SimpleNamespace(road=road, station=np.array(road['station']), ground=Ground(road))
+        assets = {i: dict(path=forest.ASSETS[i]) for i in
+                  (forest.LEAVES, forest.STONES, forest.CHIPS, forest.GRIT, forest.TWIGS)}
+        rows = []
+        # The first apex turns right and the second turns left. Include
+        # both banks, an open straight and a deliberately oversized stone.
+        for apex, inside in ((80, 1), (200, -1), (140, 0)):
+            for side in (1, -1):
+                for k in range(apex-9, apex+10):
+                    xy = np.array(road['centre'][k][:2])+side*2.7*np.array(road['road_right'][k])
+                    z = track.ground.sample(*xy)[0]
+                    for kind in assets:
+                        rows.append(dict(id=forest_fill.MARK+'litter-munster-0-'+str(len(rows)),
+                                         mesh=kind, station_m=track.station[k], offset_m=side*2.7,
+                                         road_clearance_m=.2, axes=np.eye(3).tolist(), scale=.5,
+                                         position=[*xy, z], apex=apex, inside=side == inside))
+        rows.extend((deepcopy(dict(rows[1], id='manual')),
+                     deepcopy(dict(rows[1], id=forest_fill.MARK+'litter-munster-0-large', scale=2.))))
+        saved = deepcopy(rows)
+        forest.seat(rows, assets, track)
+        reverse = deepcopy(saved[::-1])
+        forest.seat(reverse, assets, track)
+        self.assertEqual(rows, reverse[::-1])
+        self.assertEqual(saved[-2], rows[-2])
+        self.assertEqual(saved[-1]['position'][:2], rows[-1]['position'][:2])
+        # The inside of both bends gets extra leaves. Keep the existing
+        # drifts on the outside and on straights byte-for-byte unchanged.
+        leaves = [r for r in rows if r['mesh'] == forest.LEAVES]
+        baseline = deepcopy([r for r in saved if r['mesh'] == forest.LEAVES])
+        with patch.object(forest, '_apex_drift',
+                          side_effect=lambda s, lane, along, side, xy: (along, np.zeros_like(along))):
+            forest.seat(baseline, assets, track)
+        extra = set()
+        for before, after in zip(baseline, leaves, strict=True):
+            if before != after:
+                self.assertTrue(after['inside'])
+                extra.add(after['apex'])
+        self.assertEqual(extra, {80, 200})
+        lane = Ground(dict(road, terrain={'drive': road['driving_mesh']}))
+        moved = {80: [], 200: []}
+        for before, after in zip(saved, rows, strict=True):
+            if before['position'][:2] == after['position'][:2] or after['mesh'] == forest.LEAVES:
+                continue
+            self.assertTrue(after['inside'])
+            self.assertIn(after['mesh'], (forest.STONES, forest.CHIPS, forest.GRIT))
+            px, py, z = after['position']
+            self.assertAlmostEqual(z, lane.sample(px, py)[0]+forest.OFFSET[assets[after['mesh']]['path']]*.5)
+            moved[after['apex']].append(px)
+        for apex, points in moved.items():
+            self.assertGreater(len(points), 20)
+            self.assertLess(np.ptp(points), 10.)
+            self.assertAlmostEqual(np.median(points), apex, delta=2.8)
+
     def test_maple_downhill_cannot_overhang_at_vehicle_height(self):
         kinds = np.full(3, forest.MAPLE)
         chosen = forest.clear_crowns(kinds, np.ones(3), np.array([-4., 1., -3.]), np.array([4., 3., 8.]))

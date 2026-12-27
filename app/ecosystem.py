@@ -71,11 +71,12 @@ def collection(style, catalog):
     if not isinstance(style, str) or style not in REGIONS:
         raise ValueError('Choose forest_pavement, forest_gravel or desert_gravel.')
     if style == 'forest_pavement':
-        from munster_forest import ASSETS
+        from munster_forest import ASSETS, FLOWERS
+        from munster_canopy import BIRCHES
         from munster_banks import ROCKS
         from forest_posts import POST, BOARD
         from forest_rails import ASSET
-        palette = {*ASSETS, *ROCKS, POST, BOARD, *(ASSET+k for k in ('Begin', 'Center', 'End'))}
+        palette = {*ASSETS, *BIRCHES, FLOWERS, *ROCKS, POST, BOARD, *(ASSET+k for k in ('Begin', 'Center', 'End'))}
     elif style == 'forest_gravel':
         from forest_fill import TREES, COVER
         names = {'SM_'+n for n in TREES+COVER}

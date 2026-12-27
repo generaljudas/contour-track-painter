@@ -1,6 +1,6 @@
 # Forest pavement rendering study
 
-The [forest pavement writer](../app/forest_pavement.py) is a separate visual path for a full Forest Pavement route without installed camber edits. It targets ACR Steam build 26756580. This study covers the rendered road and verge. Tyre contact, driving behaviour, guardrails and replay sight lines need their own checks.
+The [forest pavement writer](../app/forest_pavement.py) is a separate visual path for a full Forest Pavement route without installed camber edits. It targets ACR Steam build 26756580. This study records the visual iterations in order. For the current physical surface see [tyre contact](forest-pavement.md#how-the-tyre-surface-follows-the-road). Earlier runs used a single tarmac material across the whole survey width.
 
 ## Reference and design
 

@@ -38,7 +38,7 @@ def section_material(path, material, greece, forest=False):
 
 
 @lru_cache(32)
-def model(path, greece, forest=False):
+def model(path, greece, forest=False, *, pavement=False):
     asset = catalog()[path]
     if asset['group'] == 'Terrain':
         raise ValueError('Use ground colour for a terrain material.')
@@ -58,7 +58,7 @@ def model(path, greece, forest=False):
             if path in forest_canopy.SLOTS and source in forest_canopy.TUNING:
                 part['foliageGain'] = forest_canopy.preview_gain(source)
             elif path in overrides(greece, forest) and source in forest_grass.TUNING:
-                part['foliageGain'] = forest_grass.preview_gain(source)
+                part['foliageGain'] = forest_grass.preview_gain(source, pavement=pavement)
     info = dict(vertices=len(vertices), parts=parts, quarterTurn=path in X_AXIS_FENCES,
                 contact=path in SUPPORTED_MESHES, slope=path in SLOPE_ALIGNED_MESHES)
     return packet(info, vertices, np.concatenate([p['faces'] for p in m['sections']]).astype('<u4'))
@@ -289,7 +289,8 @@ def request(method, path, query, body, get_track):
             t, int(query.get('variation', ['0'])[0]), query.get('imperial') == ['1'], query.get('forest') == ['1']))
     asset = query['asset'][0]
     if path == 'model':
-        return 'application/octet-stream', model(asset, greece, query.get('forest') == ['1'])
+        return 'application/octet-stream', model(
+            asset, greece, query.get('forest') == ['1'], pavement=query.get('pavement') == ['1'])
     if path == 'colour':
         return 'image/png', colour(asset, int(query.get('slot', ['0'])[0]), greece, query.get('forest') == ['1'])
     raise ValueError('Unknown preview request.')
