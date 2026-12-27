@@ -9,7 +9,7 @@ Choose the row that matches what you installed. The editor and prebuilt stages h
 | Product | Where to get it | What to expect |
 |---|---|---|
 | Windows editor | [Contour 0.3.26](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26) | Extract the complete editor ZIP. New Free Draw and LiDAR gravel roads use Elatia Blend 1.0. Review the build ID, gravel profile and camber count before installing. [Guide at the release tag](https://github.com/generaljudas/contour-track-painter/blob/v0.3.26/docs/getting-started.md) |
-| Prebuilt Forward stages | [Christmas Rally R2](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) | GitHub marks this stage collection as a prerelease. Use the [download page](https://generaljudas.github.io/contour-track-painter/) for El Habal, Pánuco, Free Draw Hairpin Test and Kuri Bush. Join both Kuri Bush parts before importing the single ZIP. Its in-game name still says Desert R1. Use the R2 checksums for the R2 files. |
+| Prebuilt Forward stages | [Christmas Rally R2](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) | GitHub marks this stage collection as a prerelease. Use the [download page](https://generaljudas.github.io/contour-track-painter/) for El Habal, Pánuco and Free Draw Hairpin Test. The GitHub release also retains the two Kuri Bush files for rally setup and recovery. |
 
 For a stage you already installed, use its original management tool. Close ACR for installation and use offline Free Practice. For the editor, keep named drafts and your existing workspace. A prebuilt stage download cannot recreate an editable draft.
 
@@ -24,7 +24,7 @@ These changes are in the public source after the editor tag above. Check the nex
 | Change | How to recognize it | Evidence |
 |---|---|---|
 | Editor build retention | Once installation and registration succeed, the editor removes verified superseded builds and temporary rollback packages. It preserves required protected plans, pending work and independent Stage Manager recovery copies. Keep named drafts for unpublished edits. | [Initial cleanup](https://github.com/generaljudas/contour-track-painter/pull/149) and [active build policy](https://github.com/generaljudas/contour-track-painter/pull/151) |
-| Published stage recovery | **Project → Recover published stage** downloads a verified R2 ZIP to Downloads. Kuri Bush joins automatically. Installation is a separate action. If the menu is absent, use the published download page above. | [Recovery implementation](../app/stage_releases.py) and [automation API](../app/AUTOMATION.md) |
+| Published stage recovery | **Project → Recover published stage** downloads a verified R2 ZIP to Downloads. Kuri Bush joins automatically. Installation is a separate action. If the menu is absent, use the download page or the GitHub release above. | [Recovery implementation](../app/stage_releases.py) and [automation API](../app/AUTOMATION.md) |
 | Developer tools and research | The [replay inspection tool](../build/StageInspection/README.md) is experimental. The [stage performance study](stage-performance/README.md) supplies an offline comparison and measurements. Neither changes the editor’s foliage defaults. | [Inspection](https://github.com/generaljudas/contour-track-painter/pull/144) and [performance baseline](https://github.com/generaljudas/contour-track-painter/pull/150) |
 
 ## Experiments and open questions

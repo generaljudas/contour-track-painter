@@ -4,10 +4,10 @@
 
 ## Christmas Rally R2
 
-[Download El Habal, Pánuco, Free Draw Hairpin Test or Kuri Bush](https://generaljudas.github.io/contour-track-painter/). The R2 release supplies playable stage files for **Assetto Corsa Rally Steam build 26756580** on Windows. No installer EXE or editor is required.
+[Download El Habal, Pánuco or Free Draw Hairpin Test](https://generaljudas.github.io/contour-track-painter/). The R2 release supplies playable stage files for **Assetto Corsa Rally Steam build 26756580** on Windows. No installer EXE or editor is required.
 
-1. **Get one complete ZIP per stage.** For Kuri Bush, [download and join both parts](https://generaljudas.github.io/contour-track-painter/#join-kuri) on the same device. Allow 11 GB for the parts, joined ZIP and installed stage. Keep the resulting `Kuri-Bush-R2.zip` for installation. The in-game label **Kuri Bush – Desert R1** is unchanged.
-2. **Verify the complete ZIP.** Compare its hash with the exact filename in the [R2 release notes and SHA-256 list](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). For example, open PowerShell in the download folder and run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\Kuri-Bush-R2.zip'`. If the values differ, stop and check the download.
+1. **Get one complete ZIP per stage.**
+2. **Verify the complete ZIP.** Compare its hash with the exact filename in the [R2 release notes and SHA-256 list](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). For example, open PowerShell in the download folder and run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\Free-Draw-Hairpin-R2.zip'`. If the values differ, stop and check the download.
 3. **Check ownership.** Close ACR. Look for copies of the same stage, including disabled mods, editor installations and event packs. Use the original tool to remove the previous copy before switching. Keep projects and receipts.
 4. **Install and drive.** In ACR Launcher, choose **Install mods**, select the unopened ZIP, confirm the stage and choose **Install**. Repeat for each stage. Choose **Launch** to merge the menus, then **offline Free Practice → Change Rally Stage → Contour Stages → your stage → Forward**. For a single stage on a clean game, use the [manual installation guide](https://generaljudas.github.io/contour-track-painter/#install).
 
