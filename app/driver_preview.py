@@ -99,6 +99,10 @@ def colour(path, slot, greece, forest=False):
     if not 0 <= slot < len(sections):
         raise ValueError('Unknown material section.')
     material = section_material(path, sections[slot]['material'], greece, forest)
+    if forest:
+        from munster_forest import ATLAS
+        if path in ATLAS:
+            return _png(ATLAS[path], True, cutout=True)
     if forest and material == forest_canopy.SHRUB:
         return _png('/Game/Foliage/GroundCover/Willow/T_Willow4_A', True, cutout=True)
     if forest and material == forest_grass.RIBWORT:

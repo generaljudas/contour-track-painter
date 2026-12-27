@@ -91,11 +91,34 @@ def _eye_heights(xy, targets, edges):
     return needed
 
 
+def _rail_faces(boxes):
+    """Top surfaces of fitted barriers, including pitched terminal boxes."""
+    b = np.asarray(boxes, dtype=float)
+    pitch, yaw = np.radians(b[:, 3:5].T)
+    c, s = np.cos(yaw), np.sin(yaw)
+    x = np.column_stack((c*np.cos(pitch), s*np.cos(pitch), np.sin(pitch)))
+    y = np.column_stack((-s, c, np.zeros(len(s))))
+    top = b[:, :3] + np.cross(x, y)*b[:, 8:9]*.5
+    dx, dy = x*b[:, 6:7]*.5, y*b[:, 7:8]*.5
+    corners = np.stack((top-dx-dy, top-dx+dy, top+dx+dy, top+dx-dy), axis=1)
+    return corners[:, [[0,1,2], [2,3,0]]].reshape(-1,3,3)
+
+
 class _SightLines:
-    def __init__(self, track, placements):
+    def __init__(self, track, placements, rail_boxes=()):
         mesh = track.road['driving_mesh']
         drive = np.asarray(mesh['vertices'])[mesh['triangles']]
         self.faces = np.concatenate((track.ground.surfaces, drive))
+        self.rails = None
+        if len(rail_boxes):
+            from forest_rails import ASSET, rail_index
+            self.rails = rail_index({'boxes':rail_boxes})
+            # Keep the fitted rail off the tripod footprint and test its
+            # height along each ray, just like a crest. Hand-painted props
+            # retain their original full-height obstruction checks.
+            self.faces = np.concatenate((self.faces, _rail_faces(rail_boxes)))
+            placements = (p for p in placements if not (
+                p.get('id','').startswith('course-guardrail-') and p['asset'].startswith(ASSET)))
         self.low = self.faces[:, :, :2].min(axis=1)
         self.high = self.faces[:, :, :2].max(axis=1)
         mid = (self.low + self.high) / 2
@@ -213,7 +236,7 @@ def _protect_gates(start, end, length, timing):
     return end
 
 
-def plan(track, placements=(), *, timing=None):
+def plan(track, placements=(), *, timing=None, rail_boxes=()):
     """Cover the whole physical route, including approach and finish runoff."""
     points = np.asarray(track.points)
     station = np.asarray(track.station)
@@ -222,7 +245,7 @@ def plan(track, placements=(), *, timing=None):
             np.any(np.diff(station) <= 0)):
         raise ValueError('Replay cameras require a finite, ordered route.')
     right = np.asarray(track.road['road_right'])
-    views = _SightLines(track, placements)
+    views = _SightLines(track, placements, rail_boxes)
     shots = []
 
     def sample(s):
@@ -244,6 +267,8 @@ def plan(track, placements=(), *, timing=None):
                 for side in (preferred, -preferred):
                     offset = side * (half + extra)
                     xy = centre[:2] + normal * offset
+                    if views.rails is not None and views.rails.query(xy)[0] < .8:
+                        continue
                     _, _, clearance, hit = track.anchor(*xy)
                     if not hit or clearance < .04:
                         continue

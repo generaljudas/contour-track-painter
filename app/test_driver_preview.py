@@ -39,11 +39,12 @@ class PreviewTests(unittest.TestCase):
         np.testing.assert_array_equal(np.frombuffer(data, '<u4', 6, 96), [2, 0, 1, 1, 2, 0])
 
     def test_material_overrides_require_matching_source_and_style(self):
-        for choices in (driver.GRASS_MATERIALS, driver.GANTRY_MATERIALS, driver.GREECE_PEBBLE_MATERIALS):
+        from native_foliage import GRASS_MATERIALS, GANTRY_MATERIALS, GREECE_PEBBLE_MATERIALS
+        for choices in (GRASS_MATERIALS, GANTRY_MATERIALS, GREECE_PEBBLE_MATERIALS):
             for path, (original, replacement) in choices.items():
                 self.assertEqual(driver.section_material(path, original, True), replacement)
                 self.assertEqual(driver.section_material(path, 'another', True), 'another')
-                if choices is driver.GREECE_PEBBLE_MATERIALS:
+                if choices is GREECE_PEBBLE_MATERIALS:
                     self.assertEqual(driver.section_material(path, original, False), original)
 
     def test_continuous_surround_packet_shares_verge_material(self):

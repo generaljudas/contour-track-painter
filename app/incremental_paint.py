@@ -510,11 +510,19 @@ def select_parent(current, progress, *, preview=False):
         raise ValueError('The surveyed route changed since this stage was installed.')
     if audit.get('native_crowds') or audit.get('crowd_manifest_sha256'):
         raise ValueError('This showcase has a separate crowd recipe. Use its original builder or start a new route.')
+    if current.get('pavement') or previous.get('pavement'):
+        # Refit generated roadside fixtures and their exclusion zones together.
+        return None
     from scene import fingerprint
     from new_stage_cook import writers
     if not audit.get('experimental_notice'):
         forest = (current.get('far_away') or {}).get('preset') == 'forest_360'
-        if (audit.get('writers') != writers(forest=forest)
+        from dune_fade import wide_survey
+        wide = forest and wide_survey(track(current['stage']))
+        if wide and previous.get('added') != current.get('added'):
+            # Reapply manual exclusions to the trees on the measured apron.
+            return None
+        if (audit.get('writers') != writers(forest=forest, wide_survey=wide)
                 or audit.get('photo_sha256') != fingerprint(current.get('loading_photo'))):
             return None
         if forest:

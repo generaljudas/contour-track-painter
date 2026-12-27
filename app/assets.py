@@ -36,6 +36,10 @@ def material_slots(path):
     pk,data,*_=mesh(path)
     r=Reader(data);fields,_=r.header_full()
     if 3 not in fields:raise ValueError("No supported material slots for "+path)
+    if path == '/Game/Foliage/GroundCover/GreenGrassLong02/SM_GreengrassLong02':
+        # This installed grass has a per-platform LOD entry before the slots.
+        if fields != [1, 3, 4, 26] or (r.u32(), r.u32()) != (1, 1):
+            raise ValueError("Unsupported Munster grass layout.")
     count=r.u32();mats=[]
     if not 1<=count<=128:raise ValueError("Unexpected material slot count.")
     for i in range(count):

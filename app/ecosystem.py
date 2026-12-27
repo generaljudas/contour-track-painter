@@ -1,4 +1,4 @@
-"""Find catalog assets referenced by the installed Wales stage and cells."""
+"""Find available assets for a route style or the legacy Wales collection."""
 from functools import lru_cache
 from pathlib import Path
 import hashlib
@@ -47,3 +47,44 @@ def wales_assets():
     finally:
         temp.unlink(missing_ok=True)
     return tuple(sorted(found))
+
+
+# Named styles use the active generator's assets and the installed regional
+# props. Opening a new survey need not decode every reference stage cell.
+REGIONS = {
+    'forest_pavement': ('AlsaceProps', 'AlsaceBuildings', 'AlsaceSignage', 'FranceTrafficSigns'),
+    'forest_gravel': ('WalesProps', 'WalesBuildings', 'WalesSignage'),
+    'desert_gravel': ('GreeceProps', 'GreeceBuildings', 'GreeceSignage'),
+}
+BASIS = {
+    'forest_pavement': 'Forest Pavement · Munster woodland, roadside fixtures and French props',
+    'forest_gravel': 'Forest Gravel · Welsh forest planting and props',
+    'desert_gravel': 'Desert Gravel · Greece planting and props',
+}
+
+
+def collection(style, catalog):
+    """Resolve only available local assets. Preserve the original no-parameter API."""
+    if style is None:
+        return dict(assets=[path for path in wales_assets() if catalog[path].get('available', True)],
+                    basis='Wales stage references and the tested imported palette')
+    if not isinstance(style, str) or style not in REGIONS:
+        raise ValueError('Choose forest_pavement, forest_gravel or desert_gravel.')
+    if style == 'forest_pavement':
+        from munster_forest import ASSETS
+        from munster_banks import ROCKS
+        from forest_posts import POST, BOARD
+        from forest_rails import ASSET
+        palette = {*ASSETS, *ROCKS, POST, BOARD, *(ASSET+k for k in ('Begin', 'Center', 'End'))}
+    elif style == 'forest_gravel':
+        from forest_fill import TREES, COVER
+        names = {'SM_'+n for n in TREES+COVER}
+        palette = {p for p in catalog if p.startswith(('/Game/Foliage/', '/Game/Props/'))
+                   and '/DestructibleTrees/' not in p and p.rsplit('/', 1)[-1] in names}
+    else:
+        from greece_soft_fill import CLUMP, STRAW, WIDE_GRASS, load_profile
+        palette = (set(load_profile()['assets']) | {CLUMP, STRAW}) - {WIDE_GRASS}
+    prefixes = tuple('/Game/Props/'+name+'/' for name in REGIONS[style])
+    assets = sorted(p for p, a in catalog.items()
+                    if a.get('available', True) and (p in palette or p.startswith(prefixes)))
+    return dict(assets=assets, basis=BASIS[style])

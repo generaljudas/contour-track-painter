@@ -61,6 +61,12 @@ def fit_world(road,placements):
     def moved(m): return {**m,'vertices':np.asarray(m['vertices'])+shift}
     result={**road,'centre':np.asarray(road['centre'])+shift,'mesh':moved(road['mesh']),
             'driving_mesh':moved(road['driving_mesh']),'terrain':{k:moved(m) for k,m in road['terrain'].items()}}
+    if road.get('guardrail_boxes'):
+        if road['surface'] != 'asphalt':
+            raise ValueError('Guardrails require a paved survey.')
+        # Like the visible pieces, boxes use survey metres until this single translation.
+        result['guardrail_boxes'] = [[*(np.asarray(row[:3]) + origin), *row[3:]]
+                                     for row in road['guardrail_boxes']]
     if road['station'][-1]>=3041:
         from lidar_walls import course_perimeters
         result['finish_runout_m']=min(120.,road['station'][-1]-16.-3000.)
@@ -102,11 +108,88 @@ def collision_meshes(road):
             yield name,dict(vertices=v[used],triangles=ix.reshape(-1,3)),p
 
 
+def _rail_group(bf, ref, boxes):
+    # ACR's fixed metal wall shape stores full dimensions and a UE rotation.
+    # Only physical space uses centimetres. Keep the survey fit in metres.
+    values = np.array(boxes, dtype=float)
+    if (values.ndim != 2 or values.shape[1] != 9 or not np.all(np.isfinite(values))
+            or np.any(values[:, 6:] <= 0)):
+        raise ValueError('Invalid guardrail collision boxes')
+    values[:, :3] *= 100.
+    values[:, 6:] *= 100.
+    header = W._hdr_for(list(range(9)), [5, 6])
+    shapes = b''.join(header + struct.pack('<6d3fBB', *row, 1, 3) for row in values)
+    owner = bf.meshes[10]
+    soft = struct.pack('<4I', *owner.soft_pkg, *owner.soft_asset) + owner.soft_sub
+    return (W._hdr(5) + struct.pack('<I', len(values)) + shapes
+            + struct.pack('<IIi', 0, 0, ref) + soft)
+
+
+def _rail_ranges(pk, bf, index, *, append=False):
+    """Keep the host shape registry byte-for-byte except for one active span."""
+    r = Reader(bf.rest)
+    W._read_list(r)
+    offset = None
+    owners = []
+    for _ in range(r.i32()):
+        key, _number = r.i32(), r.i32()
+        r.raw(2)
+        if r.i32():
+            raise ValueError('Unexpected removed entries in the collision registry')
+        size_at = r.p
+        count = r.i32()
+        for _ in range(count):
+            fields = {k: r.i32() for k in r.header()}
+            start = fields.get(0, 0)
+            if start <= index < start + fields.get(1, 0):
+                owners.append(pk.names[key])
+        if pk.names[key] == 'None':
+            if offset is not None:
+                raise ValueError('Multiple always-active collision groups')
+            offset = (size_at, count, r.p)
+    if bf.rest[r.p:] != bytes(4) or offset is None or owners != ([] if append else ['None']):
+        raise ValueError('Guardrail shape registry failed verification')
+    if append:
+        size_at, count, end = offset
+        bf.rest = (bf.rest[:size_at] + struct.pack('<i', count + 1) + bf.rest[size_at+4:end]
+                   + W._hdr(2) + struct.pack('<ii', index, 1) + bf.rest[end:])
+
+
+def _add_guardrails(pk, bf, ref, boxes, bounds):
+    from forest_rails import MATERIAL
+    if import_path(pk, ref) != MATERIAL or pk.names[bf.meshes[10].group] != 'None':
+        raise ValueError('Guardrails require a registered metal wall and active owner')
+    body = _rail_group(bf, ref, boxes)
+    values = np.asarray(boxes)
+    radius = np.linalg.norm(values[:, 6:], axis=1)[:, None]/2
+    if np.any(values[:, :3]-radius < bounds[0]) or np.any(values[:, :3]+radius > bounds[1]):
+        raise ValueError('Guardrail leaves the physics world')
+    index, = struct.unpack_from('<I', bf.mid)
+    if bf.mid[-4:] != bytes(4):
+        raise ValueError('Unexpected end of collision data')
+    _rail_ranges(pk, bf, index, append=True)
+    bf.mid = struct.pack('<I', index+1) + bf.mid[4:-4] + body + bytes(4)
+
+
+def _verify_guardrails(pk, bf, boxes):
+    from forest_rails import MATERIAL
+    ref = unique((-i-1 for i, obj in enumerate(pk.imports)
+                  if obj >> 62 == 2 and import_path(pk, -i-1) == MATERIAL), 'guardrail material')
+    if not bf.mid.endswith(_rail_group(bf, ref, boxes) + bytes(4)):
+        raise ValueError('Guardrail collision differs from the visible layout')
+    count, = struct.unpack_from('<I', bf.mid)
+    _rail_ranges(pk, bf, count-1)
+
+
+
 def baked_world(game,road):
     pk=Package(game.read(BAKED))
     bf=W.read_baked_full(pk)
     materials={import_path(pk,m.material_ref):m.material_ref for m in bf.meshes if m.material_ref<0}
     wanted={p for _,_,p in ground_meshes(road)}
+    if road.get('guardrail_boxes'):
+        from forest_rails import MATERIAL
+        wanted.add(MATERIAL)
     registry=set(Package(game.read(REGISTRY)).imported_package_names())
     if wanted-registry: raise ValueError(f'Unregistered Kunos surface: {wanted-registry}')
     missing=sorted(wanted-materials.keys())
@@ -155,6 +238,8 @@ def baked_world(game,road):
     template=bf.meshes[10]
     for _,vertices,indices,p in bands:
         bf.meshes.append(dataclasses.replace(template,vertices=vertices,indices=indices,material_ref=materials[p]))
+    if road.get('guardrail_boxes'):
+        _add_guardrails(pk, bf, materials[MATERIAL], road['guardrail_boxes'], box)
     return rewrite_package(pk,{0:W.baked_payload_full(bf,bf.meshes)}),sources,changes
 
 
@@ -304,7 +389,10 @@ def verify_world(c,paths,game,road,visual_index,sections,palette,old_count,seque
     r.i32()
     if (r.fname(main.names),r.fname(main.names))!=(bp.name,bp.exports[0].name):
         raise ValueError('Native track avatar does not resolve to stage physics')
-    meshes=W.read_baked_full(bp).meshes
+    baked=W.read_baked_full(bp)
+    if road.get('guardrail_boxes'):
+        _verify_guardrails(bp, baked, road['guardrail_boxes'])
+    meshes=baked.meshes
     visual,refs=read_component(cp.export_bytes(cp.exports[visual_index]))
     if len(visual)!=len(sections)+extra_visual_sections or len(refs)!=len(visual):
         raise ValueError('Unexpected visual section count')

@@ -1,0 +1,225 @@
+"""Paved forest planting. Only installed mesh references are stored in the draft."""
+from collections import Counter
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+from forest_fill import MARK, lattice, rows, woodland
+from ground_sampling import sample_heights
+from habitat import noise, smooth
+from munster_banks import outcrops, seat_rocks
+
+
+def _tree(name):
+    return '/Game/Foliage/Trees/'+name[:-2]+'/SM_'+name
+
+
+MAPLE, BIRCH, SPRUCE, LARCH, PINE, YOUNG, SAPLING, DISTANT, RIDGE = range(9)
+GRASS, WILLOW, HERBS, CLOVER, LEAVES, STONES, TWIGS, MEADOW = range(9, 17)
+ROOT = '/Game/Foliage/GroundCover/'
+ASSETS = tuple(_tree(name) for name in (
+    'Blackmaple01', 'Silverbirch01', 'Spruce02', 'Larch02', 'Blackpine01',
+    'Silverbirch08', 'Blackmaple04', 'Silverbirch02', 'Larch06')) + (
+    ROOT+'GreenGrassLong02/SM_GreengrassLong02',
+    ROOT+'Willow/SM_Willow_01',
+    ROOT+'Ribwort/SM_Ribwort_01',
+    ROOT+'Sorrel/SM_Sorrel_01',
+    ROOT+'DeadLeaves/SM_Dead_Leaves_01',
+    '/Game/Props/Rocks/SM_Stones_and_Pebbles_Pack_001',
+    '/Game/Props/Nature/DeadBranchesqjuwd/SM_DeadBranchesqjuwd01',
+    ROOT+'GreenGrassLongExtended01/SM_Greengrass_Extended_long_01',
+)
+# These albedo/opacity maps use nonstandard suffixes in the local preview.
+GRASS_TEXTURE = '/Game/Materials/General/SharedTextures/T_Wild_Grass_oilpa0_4K_D'
+ATLAS = {ASSETS[GRASS]: GRASS_TEXTURE, ASSETS[MEADOW]: GRASS_TEXTURE,
+         ASSETS[WILLOW]: ROOT+'Willow/T_Willow_A', ASSETS[CLOVER]: ROOT+'Sorrel/T_Sorrel_A'}
+
+# Munster's 87 cm maple is groundcover in the installed GrassRegister.
+# Keep its short-detail draw policy separate from the mature trees.
+DETAIL = {ASSETS[i]: limits for i, limits in (
+    (SAPLING, (100, 155)), (GRASS, (68, 100)), (WILLOW, (95, 150)),
+    (HERBS, (52, 85)), (CLOVER, (42, 70)), (LEAVES, (35, 60)), (MEADOW, (75, 125)))}
+
+
+def mixture(xy, rng):
+    """Mixed-age deciduous stands with groups of conifers that span several tiles."""
+    stand, age = woodland(xy)
+    mosaic = noise(xy, 39., 198) + .4*noise(xy, 12., 347)
+    choice = rng.random(len(xy))
+    broad = np.where(age + .45*choice < -.16, BIRCH, MAPLE)
+    evergreen = np.where(age > .29, SPRUCE, np.where(mosaic > .55, LARCH, PINE))
+    species = np.where(mosaic+.46*(choice-.5) < .23, broad, evergreen)
+    size = np.clip(.98+.12*age+rng.uniform(-.16, .15, len(xy)), .73, 1.24)
+    return .38+.62*stand, species, size
+
+
+def clear_crowns(species, scale, height, clearance):
+    """Use slender birch where mature branches reach down into the drive."""
+    # Rounded-out radii for the five mature meshes up to 3, 4, 5 m
+    # and over the full crown. Include the 16 cm trunk seating offset.
+    widths = np.array([[.4, 5.33, 6.43, 7.27], [4.55, 5.30, 5.61, 5.81],
+                       [1.99, 2.29, 2.67, 3.21], [3.13, 3.77, 4.12, 4.12],
+                       [1.46, 2.03, 2.03, 4.52]])
+    band = np.searchsorted([3., 4., 5.], (3.25-height)/scale+.16)
+    return np.where(clearance < widths[species, band]*scale+.28, YOUNG, species)
+
+
+def slope_weight(grade):
+    """Keep the full understory to 1.35 rise/run, then give way to the rock face."""
+    return np.where(grade > 2.35, 0., 1.-.75*smooth(grade-1.35))
+
+
+def generate(track, progress, manual):
+    from greece_soft_fill import _RoadProfiles
+    from project import catalog
+
+    library = catalog()
+    missing = [p for p in ASSETS if not library.get(p, {}).get('available')]
+    if missing:
+        raise ValueError('Missing installed Munster scenery: '+', '.join(missing))
+    progress('Surveying the paved shoulders and forest banks.')
+    profile = _RoadProfiles(track, measure=False)
+    reserved = cKDTree(manual) if len(manual) else None
+    length = track.station[-1]
+    runout = min(120., length-3016.) if length >= 3041 else 25.
+    finish = length-track.road.get('showcase_runout_m', track.road.get('authored_runout_m', runout))
+    rng = np.random.default_rng(31927)
+    result = []
+    cliffs = 0
+
+    def plant(layer, xy, kinds, size, margin, limit, *, cover=False):
+        nonlocal cliffs
+        for part, first in enumerate(range(0, len(xy), 32000)):
+            progress('Fitting Munster '+layer+' to the surveyed terrain.')
+            batch = slice(first, first+32000)
+            q, j, scale = xy[batch], kinds[batch], size[batch]
+            s, _, _, clearance = profile._project(q, sorted_candidates=True)
+            keep = clearance >= np.broadcast_to(margin, len(xy))[batch]
+            gate = (s < 48.) | (s > length-32.) | (abs(s-finish) < 14.) | (abs(s-finish+100.) < 6.)
+            keep &= ~gate | (clearance > 5.) | ((j >= GRASS) & (j != WILLOW) & (j != TWIGS))
+            if reserved is not None:
+                keep &= reserved.query(q)[0] >= np.where(j <= YOUNG, 3., .7)
+            pick = np.flatnonzero(keep)
+            grade = np.empty(len(pick))
+            z = sample_heights(track.ground, q[pick], grades=grade)
+            cliffs += int(np.sum(grade > limit))
+            chance = slope_weight(grade) if cover else smooth((limit-grade)/.29)
+            ids = pick[np.isfinite(z) & (grade <= limit) & (rng.random(len(pick)) < chance)]
+            chosen = j[ids]
+            if layer == 'canopy':
+                rise = z[np.searchsorted(pick, ids)]-np.interp(s[ids], track.station, track.points[:, 2])
+                chosen = clear_crowns(chosen, scale[ids], rise, clearance[ids])
+            result.extend(rows(q[ids], chosen, scale[ids], rng, MARK+layer+'-munster-'+str(part)+'-', ASSETS))
+
+    # Keep the trunk and low branches off every road leg. Mature maple
+    # crowns can overhang the shoulder above the car.
+    xy = lattice(track, 4.52, 22., rng)
+    stand, species, scale = mixture(xy, rng)
+    keep = rng.random(len(xy)) < stand
+    margin = np.array([1.8, 4.5, 2.6, 3.2, 2.4])[species]*scale+.55
+    plant('canopy', xy[keep], species[keep], scale[keep], margin[keep], 1.43)
+
+    # The low maple and willow layers share damp pockets. Keep taller
+    # birch regeneration in broken groups to retain views between trunks.
+    xy = lattice(track, 1.4, 17., rng)
+    scrub = noise(xy, 6.7, 237)+.42*noise(xy, 2.8, 202)
+    group = noise(xy, 18., 71)+.26*rng.random(len(xy))
+    species = np.where(group > .96, YOUNG, np.where(group > .15, SAPLING, WILLOW))
+    keep = rng.random(len(xy)) < .14+.64*smooth(scrub+.5)
+    scale = rng.uniform(.70, 1.25, len(xy))
+    plant('scrub', xy[keep], species[keep], scale[keep],
+          np.where(species[keep] == YOUNG, 1.85, 1.05), 1.6)
+
+    # Small overlapping tufts on banks, wider meadow meshes only on gentle
+    # terrain away from the driving edge. The large patch spans over 6 m.
+    xy = lattice(track, 1.38, 15., rng)
+    wet = noise(xy, 6.7, 237)+.46*noise(xy, 2., 177)
+    keep = rng.random(len(xy)) < .34+.57*smooth(wet+.5)
+    species = np.where(wet > .7, WILLOW, GRASS)
+    plant('bank', xy[keep], species[keep], rng.uniform(.86, 1.52, keep.sum()), .85, 2.35, cover=True)
+    xy = lattice(track, 3.1, 22., rng)
+    plant('meadow', xy, np.full(len(xy), MEADOW), rng.uniform(.66, .94, len(xy)), 4., .57)
+
+    # A second broken layer on steep cuts replaces the grass area lost to
+    # foreshortening. Keep the lighter leaf clumps tight to the face.
+    xy = lattice(track, .88, 11., rng)
+    grades = np.empty(len(xy))
+    heights = sample_heights(track.ground, xy, grades=grades)
+    wet = noise(xy, 4., 812)+.43*noise(xy, 1.4, 977)
+    chance = smooth((grades-.46)/.62)*(.35+.63*smooth(wet+.5))
+    keep = np.isfinite(heights) & (rng.random(len(xy)) < chance)
+    species = np.where(wet[keep] > .05, WILLOW, GRASS)
+    plant('bank-cut', xy[keep], species, rng.uniform(.79, 1.31, len(species)), .76, 2.35, cover=True)
+
+    # Use station-space samples for fine verge transitions and leaf drifts.
+    for litter, rate in ((False, 14.), (True, 5.)):
+        s = rng.uniform(0., length, int(length*rate))
+        i, t = profile._rows(s)
+        def blend(a):
+            return a[i]+(a[i+1]-a[i])*t[:, None]
+        right = blend(profile.right)
+        right /= np.maximum(1e-8, np.linalg.norm(right, axis=1)[:, None])
+        gap = rng.exponential(.92 if litter else 1.38, len(s)) + (.1 if litter else .42)
+        offset = (np.interp(s, track.station, track.width)/2+gap)*rng.choice([-1., 1.], len(s))
+        xy = blend(profile.centres) + right*offset[:, None]
+        patch = noise(xy, 3., 871)+.52*noise(xy, 1., 513)
+        keep = patch > -.68
+        if litter:
+            kinds = np.where(gap > 1.45, TWIGS, np.where(patch > -.1, LEAVES, STONES))
+            plant('litter', xy[keep], kinds[keep], rng.uniform(.7, 1.23, keep.sum()), .09, .95)
+        else:
+            kinds = np.where(gap > 1.55, GRASS, np.where(patch < -.12, CLOVER, HERBS))
+            scale = rng.uniform(.69, 1.27, len(s))*(.64+.36*smooth(gap-.42))
+            plant('verge', xy[keep], kinds[keep], scale[keep], .41, 2.35, cover=True)
+    result.extend(outcrops(track, profile, reserved))
+    if not result:
+        raise ValueError('No woodland fits this paved survey.')
+    return dict(placements=result, stats=dict(recipe='munster-forest-v1', placed=len(result),
+                rejected_cliff=cliffs, asset_counts=dict(Counter(p['asset'] for p in result))))
+
+
+def fringe(track):
+    """Fill only the gap between a narrow survey and the 22 m canopy limit."""
+    rng = np.random.default_rng(4671)
+    xy = lattice(track, 4.05, 22., rng)
+    density, species, scale = mixture(xy, rng)
+    keep = rng.random(len(xy)) < density
+    return rows(xy[keep], species[keep], scale[keep], rng, 'forest-edge-paved-fringe-', ASSETS)
+
+
+# Height offsets in survey metres at scale 1. Keep the broad clumps embedded,
+# but let paper-thin leaf meshes follow the local surface.
+OFFSET = {ASSETS[i]: z for i, z in (
+    (GRASS, -.018), (WILLOW, -.027), (CLOVER, .002), (LEAVES, .002),
+    (HERBS, -.012), (TWIGS, -.016), (STONES, -.009), (MEADOW, -.095))}
+
+
+def seat(plants, assets, track):
+    """Seat just this recipe's floor cover on the triangles used by the survey."""
+    seat_rocks(plants, assets, track)
+    floor = []
+    for item in plants:
+        if not item['id'].startswith(MARK) or '-munster-' not in item['id']:
+            continue
+        path = assets[item['mesh']]['path']
+        if path in OFFSET:
+            floor.append((item, OFFSET[path]))
+        elif path in ASSETS:
+            # The pivot on the maple trunk is only two centimetres underground.
+            item['position'][2] -= (.035 if path == ASSETS[SAPLING] else .16)*item['scale']
+    for start in range(0, len(floor), 96000):
+        batch = floor[start:start+96000]
+        positions = np.asarray([p['position'] for p, _ in batch])
+        gradient = np.empty((len(batch), 2))
+        z = sample_heights(track.ground, positions[:, :2], gradients=gradient)
+        if not np.isfinite(z).all() or np.max(abs(z-positions[:, 2])) > .002:
+            raise ValueError('The paved bank no longer matches its placement survey.')
+        forward = np.array([p['axes'][0] for p, _ in batch], dtype=float)
+        forward[:, 2] = np.sum(gradient*forward[:, :2], axis=1)
+        up = np.column_stack((-gradient, np.ones(len(batch))))
+        forward /= np.linalg.norm(forward, axis=1)[:, None]
+        up /= np.linalg.norm(up, axis=1)[:, None]
+        axes = np.stack((forward, np.cross(up, forward), up), axis=1)
+        for (p, offset), frame in zip(batch, axes, strict=True):
+            p['axes'] = frame.tolist()
+            p['position'][2] += offset*p['scale']

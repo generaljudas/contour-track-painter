@@ -444,7 +444,7 @@ export class Driver {
    objects.push(...this.dressing.draw(state.dressing,x,y,distanceFor('Spectators',factor)));
   }
   this.frame={camera,ground,objects,gravel:this.gravel.gpu,selected:selectedIndex,focus,
-   width:state.doc.road_texture_width_m??0,continuous:this.greece,brush,eraser:state.tool==='erase'};
+   width:state.doc.road_texture_width_m??0,pavement:!!state.doc.pavement,continuous:this.greece,brush,eraser:state.tool==='erase'};
   this.renderer.render(this.frame);
   this.trimCache();
   const loading=this.busy+this.queue.length+Number(this.loadingHorizon)+Number(moreAtlases);

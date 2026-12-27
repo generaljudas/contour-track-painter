@@ -34,7 +34,70 @@ def exposed_bank(left, right):
     return 0
 
 
-def plan_tape(start, finish, turn, density, groups, fit, profile=None):
+def rail_overlap(reservations, side, start, stop):
+    """Keep every span at least three metres from the ends of same-side rails."""
+    return any(bank == side and start <= b + 3. and stop >= a - 3.
+               for bank, a, b in reservations)
+
+
+def clear_for_tape(track, placements, density, reservations):
+    """Reserve only generated obstacles near likely ribbon runs before saving.
+
+    Use the normal bend and drop priorities, without guessing the final crowd
+    or camera positions. Cooking still tests every actual pole and span.
+    """
+    from math import atan2
+    from scipy.spatial import cKDTree
+    from stage_dressing import obstacles
+    from native import contour_start_line
+    from new_stage_cook import world_road
+
+    road, _ = world_road(track)
+    length = float(track.station[-1])
+    start = contour_start_line(road) if road['contour_long_start'] else 16.
+    runout = 25.
+    if length >= 3041.:
+        default = min(120., length - 3016.)
+        runout = road.get('showcase_runout_m', road.get('authored_runout_m', default))
+    finish = length - road.get('event_timing_runout_m', runout)
+    _, tangent, xy = survey_frame(track)
+    profile = bank_profile(track, 0., length)
+    sites, samples = [], []
+
+    def turn(s):
+        a, b = (atan2(*tangent(t)[::-1]) for t in (s-14, s+14))
+        return (np.degrees(b-a) + 180.) % 360. - 180.
+
+    def reserve(s, side, spacing):
+        stations = s + np.arange(-2, 3) * spacing
+        if rail_overlap(reservations, side, stations[0], stations[-1]):
+            return False
+        sites.append((s, side, stations))
+        return True
+
+    plan_tape(start, finish, turn, density, [], reserve, profile)
+    # Leave distinct wooded intervals between technical sites. The first
+    # candidate in each neighbourhood is the strongest local bend or drop.
+    separation = {'sparse': 220., 'auto': 140., 'dense': 95.}[density]
+    selected = []
+    for s, side, stations in sites:
+        if any(abs(s-other) < separation for other in selected):
+            continue
+        offset = .5*np.max(np.interp(stations, track.station, track.width)) + 1.32
+        poles = np.array([xy(t, side*offset) for t in stations])
+        samples.extend(np.linspace(a, b, 10) for a, b in zip(poles, poles[1:]))
+        selected.append(s)
+    if not samples:
+        return placements
+    props = obstacles(placements, [])
+    distance = cKDTree(np.vstack(samples)).query(props[:, :2])[0]
+    # Allow the fitter a little lateral adjustment at the lip. Preserve
+    # ordinary low ground cover, which produces no obstacle footprint.
+    blocked = set(map(tuple, props[distance < props[:, 2]+.32, :2]))
+    return [p for p in placements if (p['x'], p['y']) not in blocked]
+
+
+def plan_tape(start, finish, turn, density, groups, fit, profile=None, *, paved=False):
     """Fit barriers to real groups, then mark exposed edges and bend approaches."""
     if profile is None:
         profile = ([start, finish], np.zeros((2, 2)))
@@ -45,12 +108,15 @@ def plan_tape(start, finish, turn, density, groups, fit, profile=None):
         return tuple(np.interp(s, stations, h) for h in heights.T)
 
     def try_run(goal, side, size=0):
-        # Vary run length with the crowd and curvature while retaining the
-        # native five-pole chain. Shorten it again if the verge narrows.
+        # Keep the native chain intact. Try narrower gaps on a paved
+        # viewing bank before abandoning an otherwise suitable crowd.
         bend = abs(turn(goal))
         span = min(5.55, 4.45 + .08*size) if size else max(4., 5.55-.035*bend)
+        shifts = (0, 3, -3, 6, -6)
+        if paved and size:
+            shifts += (1, -1, 2, -2, 4, -4, 5, -5, 7, -7, 8, -8, 9, -9)
         for spacing in (span, min(4.1, span-.25)):
-            for shift in (0, 3, -3, 6, -6):
+            for shift in shifts:
                 s = goal + shift
                 if not start + 2*spacing + 2 <= s <= finish - 2*spacing - 2:
                     continue
@@ -58,7 +124,9 @@ def plan_tape(start, finish, turn, density, groups, fit, profile=None):
                 if size:
                     # Never move a barrier away from its spectators. Leave
                     # small clusters on the high bank out of a cliff section.
-                    if drop == -side and size < 6:
+                    # Paved routes also test every pole against lane
+                    # height. A short group on a low shelf is eligible.
+                    if drop == -side and size < (3 if paved else 6):
                         continue
                     sides = (side,)
                 elif drop:

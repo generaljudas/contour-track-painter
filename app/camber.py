@@ -59,7 +59,7 @@ def _installed_copy(stage, parents):
     return None
 
 
-def list_roads(stage=None):
+def list_roads(stage=None, *, inspection=False):
     from stage_protection import policies, target
     mapped = target(stage) if stage else None
     aliases = {p['editor_stage'] for k,p in policies().items() if k != p['editor_stage']}
@@ -70,7 +70,7 @@ def list_roads(stage=None):
             continue
         if row.get('state') == 'installed' and Path(row['workspace']).resolve() == DATA:
             try:
-                parent = Installed(key)
+                parent = RoadArchive(key) if inspection else Installed(key)
             except (ValueError, KeyError, OSError):
                 continue
             parents[key] = parent
@@ -89,7 +89,15 @@ def list_roads(stage=None):
     return sorted(items, key=lambda row: row['title'].casefold())
 
 
-class Installed:
+class RoadArchive:
+    """Read and verify the original corridor for an offline replay inspection."""
+    def _accept(self, audit):
+        from forest_pavement import STYLE
+        style = (audit.get('ground_style') or {}).get('style')
+        return (style == 'continuous-dirt-v1' or
+                (style == STYLE and audit.get('road_surface') == 'asphalt'
+                 and (audit.get('writers') or {}).get('forest_pavement')))
+
     def __init__(self, stage):
         _identity(stage)
         row = registry()['stages'].get(stage, {})
@@ -106,7 +114,7 @@ class Installed:
             raise ValueError('The installed build receipt changed.')
         audit = read(source/'audit.json')
         if (audit['stage'] != stage or audit['level'] != row['level'] or audit.get('reverse')
-                or audit.get('test_window') or (audit.get('ground_style') or {}).get('style') != 'continuous-dirt-v1'):
+                or audit.get('test_window') or not self._accept(audit)):
             raise ValueError('Camber requires a full Forward road with continuous dirt.')
         self.stems = {role:stem for stem,role in audit['container_roles'].items() if role in ('paint','world')}
         owner = read(RECEIPT)
@@ -156,9 +164,6 @@ class Installed:
         _, raw = self.original('world', self.forward, self.archive('world'))
         return geometry.corridor(raw)
 
-    def draft(self):
-        return read(self.file) if self.file.exists() else dict(parent=self.token, edits=self.installed)
-
     def verify_install(self, plan_id):
         if not plan_id or plan_id != self.plan_id:
             raise ValueError('The installed stage changed. Reopen Camber in 3D to check it.')
@@ -168,6 +173,15 @@ class Installed:
             for path in paths:
                 if sha(archive.read(path)) != expected[path]:
                     raise ValueError('The installed road or tyre surface differs from the reviewed build.')
+
+
+class Installed(RoadArchive):
+    """Editing camber requires the continuous gravel layout."""
+    def _accept(self, audit):
+        return (audit.get('ground_style') or {}).get('style') == 'continuous-dirt-v1'
+
+    def draft(self):
+        return read(self.file) if self.file.exists() else dict(parent=self.token, edits=self.installed)
 
     def open(self):
         from stage_version import describe

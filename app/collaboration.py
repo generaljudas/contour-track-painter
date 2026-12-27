@@ -29,10 +29,13 @@ def _project(doc):
     if not isinstance(doc, dict) or doc.get('format') != 'elatia-painter/1':
         raise ValueError('This is not a Contour painting snapshot.')
     if set(doc) - {'format', 'stage', 'revision', 'added', 'removed', 'far_away', 'road_texture_width_m',
-                   'stage_dressing', 'loading_photo', 'pace_note_edits'}:
+                   'stage_dressing', 'loading_photo', 'pace_note_edits', 'pavement'}:
         raise ValueError('The shared painting has unsupported fields. Use compatible Contour versions.')
     from stage_dressing import validate as validate_dressing
     validate_dressing(doc.get('stage_dressing'))
+    if 'pavement' in doc:
+        from project import validate_pavement
+        validate_pavement(doc)
     if 'pace_note_edits' in doc:
         from imported_track import is_imported
         from pace_note_edits import validate as validate_notes
@@ -75,7 +78,7 @@ def merge(base, target, source):
         else:
             different += 1
     total = len(result['added'])
-    settings = [key for key in ('road_texture_width_m', 'far_away', 'stage_dressing', 'pace_note_edits')
+    settings = [key for key in ('road_texture_width_m', 'far_away', 'stage_dressing', 'pace_note_edits', 'pavement')
                 if target.get(key) != source.get(key)]
     missing = object()
     if target.get('loading_photo', missing) != source.get('loading_photo', missing):

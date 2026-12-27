@@ -38,7 +38,7 @@ def load_profile():
 
 
 class _RoadProfiles:
-    def __init__(self, track, scale=1.):
+    def __init__(self, track, scale=1., *, measure=True):
         from project import Ground
 
         self.track = track
@@ -54,6 +54,10 @@ class _RoadProfiles:
         self.window = track.info.get('test_window')
         self.start = float(self.window['from_m']) if self.window else 0.
         self.end = float(self.window['to_m']) if self.window else float(self.station[-1])
+        if not measure:
+            # Paved woodland samples the actual placement faces. It needs
+            # the same road projection but no 145-column ground transect.
+            return
         # Destination terrain is authoritative, even when the portable source
         # sample only recorded the original narrow road ribbon.
         road = {**track.road, 'terrain': {'driving_surface': track.road['driving_mesh'], **track.road['terrain']}}

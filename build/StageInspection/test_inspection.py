@@ -29,6 +29,29 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             stations(100, 25, [101])
 
+    def test_wet_review_checks_launcher_selection_and_cannot_resume_dry(self):
+        wet = dict(self.info, wetness_percent=100)
+        review.publish(wet, self.folder)
+        with self.assertRaisesRegex(ValueError, "wetness"):
+            review.resume(self.info, self.folder)
+        review.publish(self.info, self.folder)
+        with self.assertRaisesRegex(ValueError, "wetness"):
+            review.resume(wet, self.folder)
+        game = self.folder / "Quick Drive.exe"
+        level = "ContourLidar000000000001"
+        config = dict(world=level, stage=level+"FullForward", car=review.CAR, mode="hotlap",
+                      build="26756580", start_minute=720, weather="clear", wetness_percent=100, snow_percent=0)
+        with patch.object(review.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = json.dumps(dict(adapter_ready=True, selection=config)).encode()
+            review.quick_drive(game, level, "Preview", wetness=100)
+            command = run.call_args.args[0]
+            self.assertEqual(command[command.index("-Wetness")+1], "100")
+            with self.assertRaisesRegex(RuntimeError, "stage selection"):
+                review.quick_drive(game, level, "Preview")
+            with self.assertRaises(ValueError):
+                review.quick_drive(game, level, "Start", wetness=101)
+
     def test_grade_and_units(self):
         shots = self.info["shots"]
         self.assertEqual([s["metres"] for s in shots], [0, 80])
@@ -124,7 +147,9 @@ class ReviewTests(unittest.TestCase):
             dll.user32.GetWindowThreadProcessId.side_effect = reply
             dll.user32.IsIconic.return_value = False
             dll.user32.GetForegroundWindow.return_value = 11
+            self.info["wetness_percent"] = 100
             review.capture(self.info, self.folder, None, self.folder, 1)
+            self.assertEqual([c.kwargs["wetness"] for c in start.call_args_list], [100, 100])
             self.assertEqual([c.args[-1] for c in start.call_args_list], ["Preview", "Start"])
             self.assertEqual(dll.user32.PostMessageW.call_args.args, (11, 16, 0, 0))
         self.assertEqual(shown, [1, 2])

@@ -181,7 +181,7 @@ def _verify(before, raw, shots, cuts, origin, focus):
         _require(r.u8() == 3 and r.d[r.p:] == bytes(8))
 
 
-def apply(raw, track, placements, build, progress, *, timing=None, shots=None):
+def apply(raw, track, placements, build, progress, *, timing=None, shots=None, rail_boxes=None):
     """Update only the replay actor in the painting's final Forward override."""
     if build != '26756580':
         raise ValueError('Unsupported ACR replay camera layout.')
@@ -193,7 +193,7 @@ def apply(raw, track, placements, build, progress, *, timing=None, shots=None):
     origin = np.asarray(track.fit['origin_ue_m'])
     spline_cm = _spline_stations(pk, track, origin)
     if shots is None:
-        shots = plan(track, placements, timing=timing)
+        shots = plan(track, placements, timing=timing, **({'rail_boxes': rail_boxes} if rail_boxes else {}))
     _require(shots and shots[0].start == 0 and shots[-1].end == track.station[-1]
              and all(a.end == b.start for a, b in zip(shots, shots[1:])))
     cuts = [np.interp(s.knots, track.station, spline_cm).astype('<f4') for s in shots]

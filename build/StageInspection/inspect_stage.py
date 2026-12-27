@@ -17,11 +17,13 @@ HERE = Path(__file__).resolve().parent
 CAR = "SkodaFabiaRSRally2"
 
 
-def quick_drive(exe, level, action):
+def quick_drive(exe, level, action, *, wetness=0):
+    if type(wetness) is not int or wetness not in (0, 100):
+        raise ValueError("Use zero or 100 percent starting wetness.")
     variant = level + "FullForward"
     args = [str(exe), "-Action", action, "-Stage", variant, "-Car", CAR,
             "-Mode", "hotlap", "-TimeOfDay", "noon", "-Weather", "clear",
-            "-Wetness", "0", "-Snow", "0"]
+            "-Wetness", str(wetness), "-Snow", "0"]
     result = subprocess.run(args, cwd=exe.parent, capture_output=True, timeout=330)
     lines = result.stdout.decode("utf-8-sig").splitlines()
     if result.returncode or not lines:
@@ -29,7 +31,7 @@ def quick_drive(exe, level, action):
     state = json.loads(lines[-1])
     if action == "Preview":
         wanted = dict(world=level, stage=variant, car=CAR, mode="hotlap", build="26756580",
-                      start_minute=720, weather="clear", wetness_percent=0, snow_percent=0)
+                      start_minute=720, weather="clear", wetness_percent=wetness, snow_percent=0)
         if not state.get("adapter_ready") or not wanted.items() <= state["selection"].items():
             raise RuntimeError("Check the Quick Drive adapter, game build and stage selection.")
     elif state["state"] != "park" or level not in state["detail"]:
@@ -157,6 +159,8 @@ def start_session(pid, hwnd):
 
 def resume(info, folder):
     previous = json.loads((folder / "route.json").read_bytes())
+    if previous.get("wetness_percent", 0) != info.get("wetness_percent", 0):
+        raise ValueError("Starting wetness changed. Use a new output folder.")
     if previous.get("lighting", False) != info.get("lighting", False):
         raise ValueError("Exposure settling changed. Use the original lighting option.")
     if any(previous.get(k) != v for k, v in info.items() if k != "shots"):
@@ -184,7 +188,8 @@ def capture(info, bin_dir, exe, folder, settle):
     scripts = helper / "Scripts"
     if not (mods / "CreatorRallySession" / "Scripts" / "main.lua").is_file():
         raise RuntimeError("Quick Drive helper missing.")
-    quick_drive(exe, info["level"], "Preview")
+    wetness = info.get("wetness_percent", 0)
+    quick_drive(exe, info["level"], "Preview", wetness=wetness)
     user = ctypes.windll.user32
     user.SetProcessDPIAware()
     owned = None
@@ -198,7 +203,7 @@ def capture(info, bin_dir, exe, folder, settle):
         command(scripts, -1)  # Stay disarmed until Quick Drive confirms the session.
         (helper / "enabled.txt").touch()
         print("Opening offline Free Practice", flush=True)
-        quick_drive(exe, info["level"], "Start")
+        quick_drive(exe, info["level"], "Start", wetness=wetness)
         owned = window(bin_dir)
         pid, hwnd = owned
         print("Service park confirmed", flush=True)
@@ -253,7 +258,7 @@ def capture(info, bin_dir, exe, folder, settle):
 
 
 def choose(args):
-    roads = reader().list_roads()
+    roads = reader().list_roads(inspection=True)
     if not roads:
         raise RuntimeError("No supported installations in this Contour workspace.")
     for i, road in enumerate(roads, 1):
@@ -287,6 +292,7 @@ def main():
     parser.add_argument("--out", type=Path)
     parser.add_argument("--quick-drive", type=Path)
     parser.add_argument("--capture", action="store_true")
+    parser.add_argument("--wet", action="store_true", help="Start at 100 percent wetness in clear weather")
     parser.add_argument("--lighting", action="store_true", help="Allow real-time exposure settling for up to ten views")
     parser.add_argument("--resume", action="store_true", help="Continue a matching partial review in --out")
     parser.add_argument("--choose", action="store_true", help="Select a stage and views interactively")
@@ -300,6 +306,8 @@ def main():
     if args.capture and (not args.quick_drive or not args.quick_drive.is_file() or not args.stage):
         parser.error("Capture requires a stage and --quick-drive pointing to Quick Drive.exe.")
     info, bin_dir = installed(args.stage, args.step, args.views, args.extra)
+    if args.wet:
+        info.update(wetness_percent=100, note="ACR replay · Clear noon · 100% starting wetness · No snow")
     if args.lighting:
         info["lighting"] = True
         if len(info["shots"]) > 10:

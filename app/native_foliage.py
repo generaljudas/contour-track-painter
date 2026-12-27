@@ -286,7 +286,7 @@ def _cell_package(source, actor, tail, level, ident, component_body, *, static=N
 
 
 @lru_cache(160)
-def _dense_template(mesh, greece, count, forest=False, distant=False):
+def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=False):
     """Rebuild a stock HISM tree with up to four contiguous child subtrees."""
     pk,actor,tail,mesh_ref=variant_template(mesh,greece,forest)
     body=pk.export_bytes(pk.exports[1])
@@ -347,6 +347,10 @@ def _dense_template(mesh, greece, count, forest=False, distant=False):
         # Only ground detail. Leave all woody ranges, LOD scales and shadows alone.
         detail = {'SM_Stones_and_Pebbles_Pack_001': (22, 40), 'SM_DeadBranchesqjuwd01': (25, 52),
                   'SM_WildGrass01': (42, 76), 'SM_Ribwort_01': (42, 76), 'SM_Drygrass09': (60, 95)}
+        if pavement:
+            from munster_forest import DETAIL
+            if mesh in DETAIL:
+                detail[mesh.rsplit('/', 1)[-1]] = DETAIL[mesh]
         limits = detail.get(mesh.rsplit('/', 1)[-1])
         if limits:
             if game().build != '26756580':
@@ -375,11 +379,11 @@ def _dense_template(mesh, greece, count, forest=False, distant=False):
     return result,actor,tail,mesh_ref
 
 
-def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,forest=False,distant=False):
+def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,forest=False,distant=False,pavement=False):
     if not 1 <= len(plants) <= (224 if dense else CAPACITY):
         raise ValueError("Invalid native batch size.")
     capacity = next(n for n in (56, 112, 224) if n >= len(plants))
-    source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity, forest, distant) if dense
+    source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity, forest, distant, pavement) if dense
                                  else variant_template(mesh_path, greece, forest))
     body=source.export_bytes(source.exports[1]);off,count=find_instances(body)
     if count!=capacity:raise ValueError("Instance count changed.")
@@ -460,4 +464,3 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
                    **({'material_override': material} if material else {}),
                    **({'canopy_overrides': list(local.values())} if local and not material else {}),
                    "runtime":"Unverified. Source PCG exports remain detached and require runtime lifecycle validation."}
-

@@ -37,7 +37,7 @@ GUIDES = (
     'getting-started.md', 'beta.md', 'integration.md', 'driver-view.md',
     'loading-screens.md', 'collaboration.md', 'preview-0.2.md', 'research-greece-fill.md',
     'licensing.md', 'survey-review.md', 'starter-road-workflow.md', 'forest-autofill-drive-review.md',
-    'continuous-ground.md', 'roadmap.md', 'wizard-roadmap.md',
+    'forest-pavement.md', 'forest-pavement-render.md', 'continuous-ground.md', 'roadmap.md', 'wizard-roadmap.md',
 )
 REPO = 'https://github.com/generaljudas/contour-track-painter/blob/main/'
 ONLINE_GUIDES = ('architecture.md', 'development.md', 'engineering.md', 'status.md',
@@ -50,6 +50,7 @@ def write_guides(output):
     guides.mkdir()
     for name in GUIDES:
         text = (ROOT/'docs'/name).read_text(encoding='utf-8')
+        text = text.replace('(../app/test_', '('+REPO+'app/test_')
         text = text.replace('(../app/', '(../')
         for prefix in ('../CONTRIBUTING.md', '../driver/', '../build/'):
             text = text.replace('('+prefix, '('+REPO+prefix[3:])
@@ -186,7 +187,7 @@ def main():
         'Extract the complete folder and open Contour.exe. First-run setup finds your Steam ACR installation '
         'and asks where to keep projects and builds. Microsoft Edge WebView2 Runtime is required. '
         'Contour offers the official Microsoft download if it is missing.\n\n'
-        'Contour makes gravel rally stages you can drive offline in Assetto Corsa Rally. To try a finished stage, '
+        'Contour makes gravel and paved rally stages you can drive offline in Assetto Corsa Rally. To try a finished stage, '
         'open New Track, select El Habal - La Noria, Pánuco - Copala or FENCING/CONES TEST, then choose Build & Install. '
         'Review the install plan and close ACR before installing.\n\n'
         'To draw an original stage, choose New Track > Open Free Draw. Save its JSON in the browser, '
@@ -194,7 +195,7 @@ def main():
         'For a real location, choose New Track > Import LiDAR. LiDAR supplies the terrain. '
         'Trace the road yourself or use a GPX file as an optional route guide. Shape the route, add scenery, '
         'save your draft and choose Build & Install. The creator workflow has been tested with desert and Greece-style '
-        'gravel. Choose Ecosystem for Welsh Forest or Desert Dunes. Pavement is experimental. See docs/getting-started.md for setup or '
+        'gravel. Choose Ecosystem for Welsh Forest gravel, Welsh Forest pavement or Desert Dunes. See docs/getting-started.md for setup or '
         'docs/survey-review.md for the full import walkthrough.\n\n'
         'To update, save your draft, reopen Contour and click Update available next to the logo. '
         'For a manual update, extract the whole ZIP into a new folder and open Contour.exe with your existing workspace.\n\n'

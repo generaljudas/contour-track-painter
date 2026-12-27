@@ -15,6 +15,11 @@ VERSION = 1
 WIDTH = 54.
 SOURCE_DEPTH = 9.
 
+# Editable Welsh Forest canopy is sampled out to 22 m. A LiDAR survey may
+# continue much farther before the 360° mesh takes over.
+PAINTED_CANOPY_M = 22.
+WOODLAND_REACH = 640.
+
 
 def sources(rows):
     return (p for p in rows if p['id'].startswith(PREFIX))
@@ -100,7 +105,73 @@ def candidates(rows, rim, edges):
                  x=float(points[i, 0]), y=float(points[i, 1])) for i in np.flatnonzero(keep)]
 
 
-def fit_band(track, vertices, faces, rim, edges, rows, *, width=WIDTH):
+def wide_survey(track):
+    """Does the measured apron extend beyond the editable woodland?"""
+    verge = track.road.get('terrain', {}).get('survey-verge')
+    if not verge or not len(verge['vertices']):
+        return False
+    points = np.asarray(verge['vertices'])[:, :2]
+    return bool(np.any(track.index.query(points)[0] > PAINTED_CANOPY_M + .001))
+
+
+def _clear_paint(track, placed, rows, *, measured_only=False):
+    """Keep manual exclusions local, after generating every stand and ID."""
+    from forest_fill import MARK
+    manual = [(p['x'], p['y']) for p in placed if not p['id'].startswith(MARK)]
+    if not manual or not rows:
+        return rows
+    xy = np.asarray([(p['x'], p['y']) for p in rows])
+    keep = cKDTree(manual).query(xy, distance_upper_bound=5.)[0] >= 5.
+    if measured_only:
+        # Preserve every existing gravel placement beyond the survey rim.
+        keep[~keep] = ~np.isfinite(sample_heights(track.ground, xy[~keep]))
+    return [rows[i] for i in np.flatnonzero(keep)]
+
+
+def paved_woodland(track, placed, rim):
+    """Continue the canopy across the measured banks and onto the skyline."""
+    from forest_fill import lattice, outer_rows, rows
+    from munster_forest import ASSETS, DISTANT, RIDGE, mixture
+    from habitat import noise, smooth
+
+    rng = np.random.default_rng(92231)
+    result = []
+    # Keep mixed-age stands near the editor's last trees. Across the valley,
+    # use broader mature crowns and fewer species to limit streaming groups.
+    bands = ((PAINTED_CANOPY_M, 65., 4.42), (65., 180., 6.45),
+             (180., 340., 9.35), (340., WOODLAND_REACH, 12.7))
+    for band, (low, high, spacing) in enumerate(bands):
+        xy = lattice(track, spacing, high, rng)
+        distance = track.index.query(xy)[0]
+        keep = distance >= low
+        xy, d = xy[keep], distance[keep]
+        if not len(xy):
+            continue
+        stand, species, scale = mixture(xy, rng)
+        ridge = noise(xy, 85., 231)
+        far = smooth((d-48.)/260.)
+        density = stand + (.36+.37*far)*(1.-stand)
+        fade = smooth((WOODLAND_REACH-d+60.*ridge)/145.)
+        if band >= 2:
+            species[:] = DISTANT
+        elif band == 1:
+            species[:] = np.where(ridge > .14, RIDGE, DISTANT)
+        scale *= 1. + .24*far + .06*smooth((d-22.)/65.)
+        keep = rng.random(len(d)) < density*fade
+        result.extend(rows(xy[keep], species[keep], scale[keep], rng,
+                           'forest-edge-paved-'+str(band)+'-', ASSETS))
+    # A narrower measured strip can end before the canopy limit. Retain
+    # the original mixed fringe there, clipped to the exterior by fit_band.
+    if np.any(track.index.query(rim[:, :2])[0] < PAINTED_CANOPY_M):
+        fringe = outer_rows(track, pavement=True)
+        if fringe:
+            xy = np.asarray([(p['x'], p['y']) for p in fringe])
+            distance = track.index.query(xy)[0]
+            result.extend(fringe[i] for i in np.flatnonzero(distance < PAINTED_CANOPY_M))
+    return _clear_paint(track, placed, result)
+
+
+def fit_band(track, vertices, faces, rim, edges, rows, *, width=WIDTH, fill_apron=False):
     """Test actual faces, never the deliberately softened lighting normals."""
     from project import Ground
     from imperial_dunes import subdivide
@@ -110,29 +181,37 @@ def fit_band(track, vertices, faces, rim, edges, rows, *, width=WIDTH):
     # Include the apron and a margin for root and alignment samples.
     near = cKDTree(data[:, :2]).query(vertices[:, :2], distance_upper_bound=width+12.)[0] < np.inf
     apron = dict(vertices=vertices, triangles=faces[near[faces].any(axis=1)])
-    sand = Ground(dict(track.road, terrain={'dune_fade': apron}))
+    extended = copy(track)
+    extended.road = dict(track.road, terrain=dict(track.road['terrain'], dune_fade=apron))
+    extended.ground = Ground(extended.road)
     xy = np.asarray([(p['x'], p['y']) for p in rows])
     grades = np.empty(len(rows))
-    heights = sample_heights(sand, xy, grades=grades)
-    outside = ~np.isfinite(sample_heights(track.ground, xy))
+    if fill_apron:
+        # Some surveys include coarse terrain beyond the high-resolution
+        # verge. Seat the new stand on that terrain until the actual rim.
+        heights = sample_heights(extended.ground, xy, grades=grades)
+        outside = track.index.query(xy)[0] >= PAINTED_CANOPY_M
+        inside = ~outside
+        outside[inside] = ~np.isfinite(sample_heights(track.ground, xy[inside]))
+    else:
+        sand = Ground(dict(track.road, terrain={'dune_fade': apron}))
+        heights = sample_heights(sand, xy, grades=grades)
+        outside = ~np.isfinite(sample_heights(track.ground, xy))
     keep = outside & np.isfinite(heights) & (grades < CLIFF_GRADE)
     # The new recipe shares its slope ramp with the editable side of the rim.
     if rows[0]['id'].startswith('dune-edge-v2-'):
         from habitat import slope_weight
         roll = np.array([int(p['id'][-8:], 16) / 2**32 for p in rows])
         keep &= roll < slope_weight(grades)
-    extended = copy(track)
-    extended.road = dict(track.road, terrain=dict(track.road['terrain'], dune_fade=apron))
-    extended.ground = Ground(extended.road)
     return extended, [rows[i] for i in np.flatnonzero(keep)], int(np.sum(outside & (grades >= CLIFF_GRADE)))
 
 
-def fit_scene(track, mesh, rows, progress, *, width=WIDTH):
+def fit_scene(track, mesh, rows, progress, *, width=WIDTH, fill_apron=False):
     import project
     from assets import mesh as asset_mesh
     from ground_contact import apply_ground_contact
     vertices, faces, rim, edges = mesh
-    extended, rows, cliffs = fit_band(track, vertices, faces, rim, edges, rows, width=width)
+    extended, rows, cliffs = fit_band(track, vertices, faces, rim, edges, rows, width=width, fill_apron=fill_apron)
     radii = {}
     accepted, locations = [], []
     for row, location in zip(rows, project._locate_placements(extended, rows), strict=True):
@@ -158,14 +237,24 @@ def habitat_rows(track, progress):
     return generate(track, progress, imperial=True, exterior=True)['placements']
 
 
-def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False):
+def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False, pavement=False):
     from new_stage_cook import encode_cells
     width = WIDTH
-    if forest:
+    fill_apron = pavement
+    if pavement:
+        if not forest or track.road.get('surface') != 'asphalt':
+            raise ValueError('The paved woodland requires a forest asphalt route.')
+        progress('Extending Munster woodland onto the surveyed banks and distant ridges.')
+        width = WOODLAND_REACH
+        band = paved_woodland(track, placed, mesh[2])
+    elif forest:
         from forest_fill import outer_rows, REACH
         progress('Extending spruce stands onto the surrounding ridges.')
         width = REACH
         band = outer_rows(track)
+        fill_apron = wide_survey(track)
+        if fill_apron:
+            band = _clear_paint(track, placed, band, measured_only=True)
     else:
         progress('Fading Greece Style Fill into the first 54 m of surveyed dunes.')
     if band is None:
@@ -174,7 +263,7 @@ def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False
             band = habitat_rows(track, progress)
         else:
             band = candidates(placed, mesh[2], mesh[3])
-    accepted, scene, cliffs = fit_scene(track, mesh, band, progress, width=width)
+    accepted, scene, cliffs = fit_scene(track, mesh, band, progress, width=width, fill_apron=fill_apron)
     if not accepted:
         return [], [], cliffs
     records, cells = encode_cells(scene['instances'], scene['assets'], fit, track, True,

@@ -82,7 +82,7 @@ const assistant=helper({
   let index;
   const current=()=>trialReady()&&doc===original&&version===serial&&survey===view.survey&&rows===doc.added&&
    rows.length===count&&visible===ctx.edits;
-  return {current,version,width:doc.road_texture_width_m??null,rows,assets:ctx.assets,center:[cx,cy],survey,visible,
+  return {current,version,pavement:doc.pavement,width:doc.road_texture_width_m??null,rows,assets:ctx.assets,center:[cx,cy],survey,visible,
    nearby(radius){
     index??=view.painted(ctx);
     return index.query(cx-radius,cy-radius,cx+radius,cy+radius);
@@ -438,10 +438,10 @@ const syncDressingPreview=dressingPreview(
  project=>rpc('dressing.preview',{stage:project.stage,project},draftUpdateBody),
  layout=>{ctx.dressing=layout;redraw()}
 );
-function refresh(){if(selected&&!doc.added.includes(selected)){selectObject(null);hint()}ctx.buildIssue=null;ctx.doc=doc;ctx.removed=new Set(doc.removed);$("changes").textContent=doc.added.length+" painted  ·  "+doc.removed.length+" removed";$("undo").disabled=!history.length;$("redo").disabled=!future.length;layersUI.refresh();syncDressingPreview();redraw()}
+function refresh(){if(selected&&!doc.added.includes(selected)){selectObject(null);hint()}ctx.buildIssue=null;ctx.doc=doc;ctx.removed=new Set(doc.removed);$("changes").textContent=doc.added.length+" painted  ·  "+doc.removed.length+" removed";$("undo").disabled=!history.length;$("redo").disabled=!future.length;layersUI.refresh();if(resetEcosystem())library();syncDressingPreview();redraw()}
 function clone(x){return JSON.parse(JSON.stringify(x))}
 function snapshot(replacing=false){
- const saved={stage_dressing:doc.stage_dressing,loading_photo:doc.loading_photo,added:replacing?doc.added:[...doc.added],removed:[...doc.removed],far_away:doc.far_away?{...doc.far_away}:null,road_texture_width_m:doc.road_texture_width_m??null};
+ const saved={pavement:doc.pavement,stage_dressing:doc.stage_dressing,loading_photo:doc.loading_photo,added:replacing?doc.added:[...doc.added],removed:[...doc.removed],far_away:doc.far_away?{...doc.far_away}:null,road_texture_width_m:doc.road_texture_width_m??null};
  // UI state follows undo but must never enter the saved painting.
  Object.defineProperty(saved,'selection',{value:{ids:new Set([...selection].map(p=>p.id)),pose:groupPose}});
  return saved;
@@ -512,6 +512,7 @@ function removeLayerPlacements(path){
  note('Removed '+count.toLocaleString()+' · '+chosen.name+'. Use Undo to restore.');
 }
 function syncRoadWidth(){
+ $('roadWidthPanel').hidden=!!doc?.pavement;
  const width=doc?.road_texture_width_m;
  $('roadWidthEnabled').checked=width!=null;
  $('roadWidth').disabled=width==null;
@@ -519,7 +520,7 @@ function syncRoadWidth(){
  $('roadWidthOut').textContent=width==null?'Current appearance':width+' m per side';
 }
 function changeRoadWidth(){
- if(!doc||loading)return;
+ if(!doc||loading||doc.pavement)return;
  const before=snapshot();
  doc.road_texture_width_m=$('roadWidthEnabled').checked?Number($('roadWidth').value):null;
  syncRoadWidth();record(before);
@@ -528,7 +529,7 @@ $('roadWidthEnabled').onchange=changeRoadWidth;
 $('roadWidth').oninput=()=>{$('roadWidthOut').textContent=$('roadWidth').value+' m per side';};
 $('roadWidth').onchange=changeRoadWidth;
 const farPaths={elatia_a:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountA',elatia_b:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountB'};
-const surroundOptions=[['','No added background'],['elatia_360','Desert Dunes Fill'],['imperial_360','Imperial Dunes (LiDAR)'],['forest_360','Welsh Forest 360°']];
+const surroundOptions=[['','No added background'],['elatia_360','Desert Dunes Fill'],['imperial_360','Imperial Dunes (LiDAR)'],['forest_360','Forest 360°']];
 let surveyRequest=null;
 async function prepareImperial(){
  const target=doc, token=loadToken;
@@ -574,7 +575,7 @@ function syncFar(){
  $('farSurroundNote').hidden=!imported||imperial||forest;
  $('farDescription').textContent=imported?'Fit a distant landscape around the surveyed terrain.':'Place one distant Greece mountain model beyond the survey.';
  if(imported&&$('farPreset').value==='elatia_360')$('farDescription').textContent='Gravel blends into the surrounding soil when you build. The same soil continues onto the dunes.';
- if(forest)$('farDescription').textContent='Forest gravel and ridges with distant spruce stands. The outer trees appear in the built stage.';
+ if(forest)$('farDescription').textContent=doc.pavement?'Forest Pavement uses Munster asphalt and mixed woodland. The build fits rails on exposed bends.':'Forest gravel and ridges with distant spruce stands. The outer trees appear in the built stage.';
  if(imperial)$('farDescription').textContent='Surveyed dunes blend into the road edges. Lighting is corrected automatically when you build.';
  if(!f||imported)return;
  $('farSide').value=f.side;$('farDistance').value=f.distance_m;$('farSize').value=Math.round(f.scale*100);
@@ -608,6 +609,7 @@ function changeFar(){
 for(const id of ['farPreset','farSide','farDistance','farSize','farStation','farHeight'])$(id).onchange=changeFar;
 Object.assign($('farDistance'),{value:600});Object.assign($('farSize'),{value:25});Object.assign($('farStation'),{value:50});Object.assign($('farHeight'),{value:0});
 function hist(undo){if(undo&&assistant.trials.active){assistant.trials.discard();note('Preview removed. Your painting is unchanged.');return}const a=undo?history:future,b=undo?future:history;if(!a.length||gesture)return;b.push(snapshot());const saved=a.pop();Object.assign(doc,saved);
+ if(!doc.pavement)delete doc.pavement;
  if(live){
   copies=copyPose=null;
   selection=new Set(doc.added.filter(p=>saved.selection?.ids.has(p.id)));
@@ -623,25 +625,68 @@ function assetArt(a){let shell=document.createElement("div");shell.className="ar
  img.onload=()=>spinner.remove();
  img.onerror=()=>{spinner.remove();let msg=document.createElement("span");msg.className="preview-error";msg.textContent="Preview unavailable";img.replaceWith(msg)};
  shell.append(img,spinner);img.src="/api/thumb?asset="+encodeURIComponent(a.path);return shell}
-let ecosystemAssets=null, ecosystemPending=null;
+let ecosystemAssets=null, ecosystemPending=null, ecosystemOwner, ecosystemStyle;
+const ecosystemChoices={
+ forest_pavement:['Forest Pavement','/Game/Foliage/Trees/Blackmaple/SM_Blackmaple01'],
+ forest_gravel:['Forest Gravel','/Game/Foliage/Trees/SpruceWales/SM_SpruceWales05'],
+ desert_gravel:['Desert Gravel','/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03'],
+};
+function currentEcosystem(){
+ if(!stage?.new_stage||!doc?.stage?.startsWith('lidar-'))return null;
+ if(doc.pavement)return 'forest_pavement';
+ return doc.far_away?.preset==='forest_360'?'forest_gravel':'desert_gravel';
+}
+function resetEcosystem(){
+ const style=currentEcosystem();
+ if(ecosystemOwner===doc&&ecosystemStyle===style)return false;
+ ecosystemOwner=doc;ecosystemStyle=style;
+ ecosystemAssets=ecosystemPending=null;
+ $('alphaPalette').textContent='';
+ if($('collection').value!=='ecosystem')return false;
+ limit=36;$('assetList').scrollTop=0;
+ return true;
+}
 async function loadEcosystem(){
- if(ecosystemAssets||ecosystemPending)return ecosystemPending;
- $('alphaPalette').textContent='Finding assets used by the Wales stage…';
- ecosystemPending=rpc('asset.ecosystem',{}).then(result=>{
+ if(ecosystemAssets||ecosystemPending)return;
+ const style=ecosystemStyle,previous=chosen,request={};
+ const [label,preferred]=ecosystemChoices[style]||['Wales',null];
+ ecosystemPending=request;
+ // A restore may replace the document with a draft of the same style.
+ // Ticket identity also protects a quick switch away and back via undo.
+ const current=()=>ecosystemPending===request&&ecosystemOwner===doc&&currentEcosystem()===style&&$('collection').value==='ecosystem';
+ $('alphaPalette').textContent='Finding '+label+' assets…';
+ try{
+  const result=await rpc('asset.ecosystem',style?{style}:{});
+  if(!current())return;
   ecosystemAssets=new Set(result.assets);
-  $('alphaPalette').textContent='Assets referenced by Wales, plus the two tested plants. Other assets may need testing.';
- }).catch(e=>{$('collection').value='local';$('alphaPalette').textContent='Could not load the Wales filter: '+e.message;})
- .finally(()=>{ecosystemPending=null;library()});
- return ecosystemPending;
+  $('alphaPalette').textContent=result.basis?result.basis+'.':'';
+  if(style&&chosen===previous&&!selected&&!gesture&&!layersUI.active&&!ecosystemAssets.has(chosen?.path)){
+   const asset=ecosystemAssets.has(preferred)?ctx.assets.get(preferred):
+    [...ctx.assets.values()].find(a=>a.available!==false&&ecosystemAssets.has(a.path));
+   if(asset)pick(asset);
+  }
+ }catch(e){
+  if(!current())return;
+  $('collection').value='local';
+  note('Could not load '+label+' assets. Showing all installed assets. '+e.message);
+ }finally{
+  if(ecosystemPending===request){
+   ecosystemPending=null;
+   library();
+  }
+ }
 }
 function library(){
  const text=$("search").value.toLowerCase(),group=$("group").value,collection=$("collection").value,kit=collection==="featured";
- if(collection==='ecosystem'&&!ecosystemAssets)loadEcosystem();
+ resetEcosystem();
+ $('alphaPalette').hidden=collection!=='ecosystem'||!stage?.new_stage;
+ if(collection==='ecosystem')loadEcosystem();
+ else ecosystemPending=null;
  const list=[...ctx.assets.values()].filter(a=>a.available!==false&&matchesSizeFilter(a.path,$('sizeFilter').value)&&matchesTestingFilter(a.path,$('testingFilter').value)&&(collection!=='ecosystem'||(ecosystemAssets&&ecosystemAssets.has(a.path)))&&(!kit||a.featured)&&(!group||a.group===group)&&(!text||(a.name+" "+a.path).toLowerCase().includes(text)));
  $("catalogLabel").textContent=kit?"FIELD KIT":collection==='ecosystem'?"THIS ECOSYSTEM":"INSTALLED ASSETS";$("assetCount").textContent=list.length.toLocaleString();
  let frag=document.createDocumentFragment();for(const a of list.slice(0,limit)){let b=document.createElement("button");b.dataset.path=a.path;b.className="card"+(chosen?.path===a.path?" selected":"");b.setAttribute("aria-pressed",String(chosen?.path===a.path));b.append(assetArt(a));let title=document.createElement("strong");title.textContent=a.name;b.append(title);if(fineDetailSize(a.path)!==null){let tag=document.createElement('span');tag.className='detail-badge';tag.textContent='Fine detail';b.append(tag)}b.onclick=()=>{if($('assetBrowser').open)return openPreview(a);pick(a);if(live&&ctx.tool==="select")tool("stamp")};frag.append(b)}
  if(list.length>limit){let b=document.createElement("button");b.className="more";b.textContent="Show more assets";b.onclick=()=>{limit+=48;library()};frag.append(b)}
- if(!list.length){let b=document.createElement(kit?"button":"p");b.className="more";b.textContent=collection==='ecosystem'&&!ecosystemAssets?'Finding Wales assets…':kit?"Search all installed assets":$('sizeFilter').value==='standard'?"No matching assets. Choose All sizes to include fine details.":"No matching assets";if(kit)b.onclick=()=>{$("collection").value="local";library()};frag.append(b)}
+ if(!list.length){let b=document.createElement(kit?"button":"p");b.className="more";b.textContent=collection==='ecosystem'&&!ecosystemAssets?'Finding '+(ecosystemChoices[ecosystemStyle]?.[0]||'Wales')+' assets…':kit?"Search all installed assets":$('sizeFilter').value==='standard'?"No matching assets. Choose All sizes to include fine details.":"No matching assets";if(kit)b.onclick=()=>{$("collection").value="local";library()};frag.append(b)}
  $("assetList").replaceChildren(frag)
 }
 function pick(a){
@@ -1133,9 +1178,9 @@ const greeceFillUI=new GreeceFillUI({
  onReady:()=>{
   if(!$('buildDialog').open)workUI.openBuild().catch(e=>workUI.fail(e));
  },
- apply:(placements,forest,preset)=>{
+ apply:(placements,forest,preset,pavement)=>{
   const before=snapshot(true);
-  applyGreeceFill(doc,placements,forest,preset);
+  applyGreeceFill(doc,placements,forest,preset,pavement);
   syncFar();syncRoadWidth();
   record(before);
  },
@@ -1159,10 +1204,6 @@ function syncPalette(){
  $('group').value=validGroups.includes(previous)?previous:'';
  if(imported){
   $('collection').value='ecosystem';
-  if(!chosen||!ecosystemAssets||!ecosystemAssets.has(chosen.path)){
-   const first=ctx.assets.get('/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03');
-   if(first)pick(first);
-  }
  }
  document.querySelector('.far-panel').hidden=false;
  library();

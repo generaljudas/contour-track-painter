@@ -141,6 +141,16 @@ def plan(track, timing, placed):
     for label, station, name in (('start', start, 'Start'), ('flying-finish', finish, 'FlyingFinish')):
         boards = pair(label, ROOT + 'Signs/SM_Race' + name, station - .5)
         if not boards and not any(obj['placement']['id'] == 'course-' + label + '-gantry' for obj in objects):
+            # On a steep paved cut the uphill bank may have no level shelf.
+            # Keep one fully checked timing board on the open side. Never
+            # relocate the trigger or relax contact and traffic clearances.
+            if track.road.get('surface') == 'asphalt':
+                single = next((item for side, edge in ((-1, 'left'), (1, 'right'))
+                               if (item := roadside(label + '-' + edge, ROOT + 'Signs/SM_Race' + name,
+                                                    station - .5, side, .82)) is not None), None)
+                if single:
+                    objects.append(single)
+                    continue
             raise ValueError(f'No clear {label} gate at {station:.0f} m. Choose a wider, flatter section when trimming.')
     if finish - start > 125.:
         pair('finish-warning', ROOT + 'Signs/SM_RacePreFlyingFinish', finish - 100.5)

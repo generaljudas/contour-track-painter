@@ -65,7 +65,7 @@ uniform highp sampler2DShadow shadowMap;
 uniform vec3 tint, foliageGain;
 uniform vec4 brush;
 uniform float shoulder, blendRadius;
-uniform bool textured, green, eraser, highlighted;
+uniform bool textured, green, eraser, highlighted, pavement;
 out vec4 pixel;
 vec3 accent() {
  if(object==-2)return vec3(1.,.26,.14);
@@ -105,7 +105,15 @@ void main() {
   vec3 soil=textured ? texture(albedo,st).rgb : tint;
   if(kind==1 || kind==2) {
    vec2 roadUV=uv.xy/vec2(2.,3.6);
+   // Layout preview only. Fine speckle fades before subpixel size.
    vec3 road=texture(gravel,roadUV).rgb;
+   if(pavement){
+    vec2 cell=floor(uv.xy*52.);
+    vec3 noise=fract(vec3(cell.xyx)*vec3(.1031,.11369,.13787));
+    noise+=dot(noise,noise.yzx+19.19);
+    float fleck=fract((noise.x+noise.y)*noise.z)-.5;
+    road=vec3(.32,.325,.33)+.12*fleck*(1.-smoothstep(.006,.027,length(fwidth(uv.xy))));
+   }
    road*=.93+.09*smoothstep(.04,.35,abs(abs(uv.x)-.86));
    float blend=kind==1 ? 0. : smoothstep(max(0.,shoulder-blendRadius),shoulder+blendRadius,uv.z);
    soil=mix(road,soil,blend);
@@ -360,7 +368,8 @@ export class Renderer {
   gl.uniform1i(u.albedo,0);gl.uniform1i(u.gravel,1);gl.uniform1i(u.shadowMap,2);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D,frame.gravel || this.fallback);
-  gl.uniform1f(u.shoulder,frame.width);gl.uniform1f(u.blendRadius,frame.continuous?1.:.08);
+  gl.uniform1i(u.pavement,!!frame.pavement);
+  gl.uniform1f(u.shoulder,frame.width);gl.uniform1f(u.blendRadius,frame.continuous&&!frame.pavement?1.:.08);
   gl.uniform4fv(u.brush,frame.brush || [0,0,0,0]);
   gl.uniform1i(u.eraser,frame.eraser);
   gl.uniform3fv(u.lightCentre,camera.eye.map((v,i)=>v+camera.forward[i]*15));

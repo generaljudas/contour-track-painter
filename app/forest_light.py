@@ -21,13 +21,14 @@ _ZERO = [321, 389]
 _FIELDS = [4, 6, *_FLAGS, 258, 260, *_VALUES]
 
 
-def _graded(body):
+def _graded(body, pavement=False):
     r = Reader(body)
     if r.header_full() != ([0, 7, 39, 47], [38]):
         raise ValueError('Unexpected forest post process component.')
     start = r.p
     fields, zeros = r.header_full()
-    settings = struct.pack('<8d', 1., 1., 1., CONTRAST, *GAIN, 1.)
+    contrast, gain = (1.0, (.89, .893, .886)) if pavement else (CONTRAST, GAIN)
+    settings = struct.pack('<8d', 1., 1., 1., contrast, *gain, 1.)
     if zeros != _ZERO or fields not in (_FLAGS+_VALUES, _FIELDS):
         raise ValueError('Unexpected forest post process settings.')
     if fields == _FIELDS and r.raw(2) != b'\x01\x01':
@@ -42,7 +43,7 @@ def _graded(body):
     return body[:start]+_hdr_for(_FIELDS, _ZERO)+b'\x01\x01'+flags+settings+body[r.p:]
 
 
-def apply(raw, build):
+def apply(raw, build, *, pavement=False):
     """Adjust only the existing unbound component on a local LiDAR stage."""
     from native import export_index
     from sand_transition import _sun, isolate_sky
@@ -58,13 +59,13 @@ def apply(raw, build):
             or not p.exports[export.outer].name.startswith('BC_DMSky_Candidate_C_')):
         raise ValueError('Unexpected forest sky component.')
     before = p.export_bytes(export)
-    body = _graded(before)
+    body = _graded(before, pavement)
     if body == before:
         return raw
     result = rewrite_package(p, {index: body})
     saved = Package(result)
     if (saved.imported_package_names() != p.imported_package_names()
-            or len(saved.exports) != len(p.exports) or _graded(body) != body
+            or len(saved.exports) != len(p.exports) or _graded(body, pavement) != body
             or any(saved.export_bytes(saved.exports[i]) != (body if i == index else p.export_bytes(e))
                    for i, e in enumerate(p.exports))):
         raise ValueError('Forest light balance failed readback.')

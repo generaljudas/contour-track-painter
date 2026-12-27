@@ -79,7 +79,10 @@ def lattice(track, step, reach, rng):
     return xy[d < reach]
 
 
-def generate(track, progress=lambda *_: None, *, manual=()):
+def generate(track, progress=lambda *_: None, *, manual=(), pavement=False):
+    if pavement:
+        from munster_forest import generate as paved
+        return paved(track, progress, manual)
     from greece_soft_fill import _RoadProfiles
     assets = palette()
     rng = np.random.default_rng(71259)
@@ -170,7 +173,10 @@ def generate(track, progress=lambda *_: None, *, manual=()):
                 asset_counts=dict(Counter(p['asset'] for p in result))))
 
 
-def outer_rows(track):
+def outer_rows(track, *, pavement=False):
+    if pavement:
+        from munster_forest import fringe
+        return fringe(track)
     rng = np.random.default_rng(8043)
     chunks = []
     assets = palette()

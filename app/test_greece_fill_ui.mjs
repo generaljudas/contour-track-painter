@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 const code=await readFile(new URL('./ui/greece_fill_ui.js',import.meta.url),'utf8');
-const {GreeceFillUI,applyGreeceFill,ecosystemWarning}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {GreeceFillUI,applyGreeceFill,ecosystemWarning,setBackground}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const html=await readFile(new URL('./ui/index.html',import.meta.url),'utf8');
+const chooser=html.split('<dialog id="ecosystemDialog"')[1].split('</dialog>')[0];
+assert.deepEqual([...chooser.matchAll(/<strong>([^<]+)<\/strong>/g)].map(m=>m[1]),['Forest Gravel','Forest Pavement','Desert Gravel']);
 const elements=new Map();
-for(const id of ['ecosystem','ecosystemDialog','chooseForest','chooseDesert','ecosystemManual','ecosystemWarning','ecosystemImperial',
+for(const id of ['ecosystem','ecosystemDialog','chooseForest','choosePavement','chooseDesert','ecosystemManual','ecosystemWarning','ecosystemImperial',
  'autofillType','greeceFill','greeceFillPanel','greeceFillDialog','greeceFillProgress','cancelGreeceFill']){
  elements.set(id,{open:false,addEventListener(){},showModal(){this.open=true},close(){this.open=false}});
 }
@@ -144,7 +147,7 @@ ui.rpc=async(method,params)=>{
  }
  if(method==='greece_fill.page')return {total:2,placements:returned,next_offset:null};
 };
-ui.apply=(rows,woods,preset)=>{edits++;applyGreeceFill(state.doc,rows,woods,preset)};
+ui.apply=(rows,woods,preset,pavement)=>{edits++;applyGreeceFill(state.doc,rows,woods,preset,pavement)};
 ui.onReady=()=>built++;
 el('ecosystem').onclick();
 globalThis.confirm=()=>false;
@@ -205,3 +208,49 @@ assert.equal(el('ecosystem').hidden,true);
 assert.equal(el('ecosystemDialog').open,false);
 assert.equal(ui.checkBuild(),true);
 console.log('Ecosystem setup, manual bypass, one-edit replacement, failed survey and background checks passed.');
+
+state.testWindow=null;
+state.doc=structuredClone(woods);
+state.doc.stage_dressing={density:'sparse',tape:false,officials:true};
+const munster=[{id:'welsh-forest-v2-canopy-munster-0-0'},{id:'welsh-forest-v2-outcrop-1'}];
+let paved=true;
+ui.rpc=async(method,params)=>{
+ if(method==='greece_fill.start'){
+  assert.equal(params.forest,true);
+  assert.equal(params.imperial,false);
+  assert.deepEqual(params.manual,[[30,70]]);
+  assert.equal(params.pavement,paved||undefined);
+  if(paved)assert.deepEqual(params.stage_dressing,state.doc.stage_dressing);
+  return ready;
+ }
+ if(method==='greece_fill.page')return {total:2,placements:paved?munster:forest,next_offset:null};
+};
+ui.render();
+el('ecosystem').onclick();
+await el('choosePavement').onclick();
+assert.equal(edits,5);
+assert.equal(built,5);
+assert.equal(state.doc.pavement,true);
+assert.equal(state.doc.road_texture_width_m,0);
+assert.equal(state.doc.far_away.preset,'forest_360');
+assert.deepEqual(state.doc.added,[manual,...munster]);
+assert.equal(ui.checkBuild(),true);
+assert.match(ecosystemWarning({...state.doc,pavement:false}),/different road surface/);
+assert.match(ecosystemWarning({...state.doc,added:forest}),/different road surface/);
+const saved=structuredClone(state.doc);
+state.doc=structuredClone(saved);
+ui.render();
+assert.equal(el('autofillType').value,'pavement');
+await ui.start();
+assert.deepEqual(state.doc,saved);
+assert.equal(built,5);
+paved=false;
+el('ecosystem').onclick();
+await el('chooseForest').onclick();
+assert.equal(Object.hasOwn(state.doc,'pavement'),false);
+assert.equal(state.doc.road_texture_width_m,1.2);
+assert.equal(el('autofillType').value,'forest');
+setBackground(saved,'imperial_360');
+assert.equal(Object.hasOwn(saved,'pavement'),false);
+assert.equal(saved.road_texture_width_m,5.5);
+console.log('Pavement fill, reopen, tape opt-out and switching to gravel passed.');

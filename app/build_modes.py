@@ -68,7 +68,8 @@ def build(doc,directory,progress,*,draft_name=None,omit_unplaceable=False,custom
         if (path in audit['chunks']) != bool(photo):
             raise ValueError('The loading photo in the native painting does not match the draft.')
         loading = menu_patch(game(), t.level, photo=bool(photo), clear='loading_photo' in doc)
-        menu=build_menu(game(),None,directory,stem,t.level,title,audit['timing_gates_m'],loading=loading,reverse=reverse)
+        menu=build_menu(game(),None,directory,stem,t.level,title,audit['timing_gates_m'],loading=loading,reverse=reverse,
+                        pavement=doc.get('pavement', False))
         if photo:
             audit['loading_photo'] = {'action':'set', 'name':photo['name']}
         elif loading:

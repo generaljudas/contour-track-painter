@@ -197,7 +197,9 @@ class Decode:
         def point(support, location):
             pose = self.read(support, 'StaticMeshComponent')
             parent = self.pkg.exports[pose['AttachParent']-1]
-            require(parent.name == 'Root', 'tape root')
+            require(parent.name == 'Root' or (
+                parent.name == 'SceneComponent_0' and self.pkg.exports[e.outer].name.startswith('BC_NarrowTapeActor_C_')
+            ), 'tape root')
             relative, _ = world_pose(pose, location)
             return world_pose(self.read(parent, 'SceneComponent'), relative * 100)[0]
 
@@ -206,7 +208,14 @@ class Decode:
                 and c.name == data['AttachEndToPathToComponent']]
         a = point(start, data['RelativeLocation'])
         b = point(end, data['EndLocation'])
-        np.testing.assert_allclose(np.array(data['InitialParticlesPositions'][-1]), (b-a)*100, atol=.01)
+        particles = np.asarray(data['InitialParticlesPositions'])
+        if self.pkg.exports[e.outer].name.startswith('BC_LargeTapeActor_C_'):
+            require(particles.shape == (33, 3), 'net dimensions')
+            starts = np.array([[0., 0., 0.], [0., 0., -40.], [0., 0., -80.]])
+            np.testing.assert_allclose(particles[::11], starts, atol=.01)
+            np.testing.assert_allclose(particles[10::11], starts + (b-a)*100, atol=.01)
+        else:
+            np.testing.assert_allclose(particles[-1], (b-a)*100, atol=.01)
         return dict(a=a, b=b, length=float(np.linalg.norm(a-b)), nominal=data['TapeLength']/100)
 
     def escape(self, e):

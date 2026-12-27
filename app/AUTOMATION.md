@@ -31,7 +31,7 @@ For machine clients, use `--stdio` and send one JSON-RPC 2.0 request per line. T
 | `stage.create_sketch` | Pass `sketch` as the saved Free Draw JSON text and `name` for a fresh authored gravel route. Preserves the source recipe and adds start and finish space. |
 | `stage.browse` | List editable tracks without opening any survey or painting. Returns `id`, `name` and `modified` (painting file modification time in Unix seconds, or null if unavailable). |
 | `stage.list`, `stage.geometry` | Discover local projects and read centreline, right vector, station and width. Geometry uses metres in the survey-local frame. Optional `from_m`, `to_m` and `step` limit returned samples |
-| `asset.search`, `asset.ecosystem` | Search the owner's installed asset catalog, or find references from the Wales ecosystem and tested palette. Asset IDs are exact `/Game/` paths. Search paginates with `offset`, `limit` and `next_offset` |
+| `asset.search`, `asset.ecosystem` | Search the owner's installed asset catalog or [list assets for an ecosystem](#list-assets-for-an-ecosystem). Asset IDs are exact `/Game/` paths. Search paginates with `offset`, `limit` and `next_offset` |
 
 `stage.create_starter`, `stage.create_sample` and `stage.create` create authoring projects. An install runs separately after cooking. [Supported input and limits](LIDAR-ALPHA.md)
 
@@ -89,6 +89,12 @@ Call `loading_photo.import` with a local `path` to a PNG, JPEG or WebP. Save the
 
 An editable full LiDAR draft can carry `pace_note_edits`. Each edit supplies `station_m` from the generated pace-note table, its `expected` list of original turn tokens, and a `cue` of `KinksStartingLeft`, `KinksStartingRight` or `null` to remove the matched call. Use the table's survey station, which includes the approach, and retain the stored precision. Save the list on the project with `draft.create` or `draft.replace`. Contour checks the original calls before applying edits. Deleting the field restores automatic calls on a full rebuild. The desktop preserves this field when saving.
 
+## List assets for an ecosystem
+
+Call `asset.ecosystem` with `{"style":"forest_pavement"}` for Munster planting, roadside fixtures and French props. Use `forest_gravel` for Welsh forest assets or `desert_gravel` for Greece planting and props with either desert background. Each style uses the installed catalog and its autofill palette. No draft or stage ID is required.
+
+The result contains `assets` (available `/Game/` paths) and `basis` (a description). Omitting `style` preserves the original Wales stage reference scan and tested palette. Listing a fixture does not generate its gameplay collision. Use the pavement build for fitted guardrails.
+
 ## Apply an ecosystem on a full LiDAR or Free Draw route
 
 The editor combines a paged foreground job with the matching background and shoulder settings in a single undoable change. The API keeps these steps explicit. Read `far_away.presets` to discover available backgrounds. Stage creation alone can supply a default skyline without any added plants. Check that the complete placement list loaded before creating or replacing a draft. The desktop warning before building a manual or mismatched layout does not change the headless build contract.
@@ -98,6 +104,10 @@ For Desert Dunes set `far_away` to `{"preset":"elatia_360"}` and use Greece Styl
 ### Welsh Forest
 
 Pass `forest: true` with `stage`, `revision` and optional `manual` to `greece_fill.start`. Follow the same polling and paging protocol as Greece Style Fill. Replace placements beginning with `welsh-forest-` or `greece-soft-fill-`, retaining manual objects. Set `far_away` to `{"preset":"forest_360"}` and save explicitly. Match the UI by changing the standard `road_texture_width_m` from 5.5 to 1.2 for forest. Leaving forest restores 5.5 if the width is 1.2. Preserve other widths, including null. The surrounding trees are generated during the build and stay outside the editable painting. Do not open a forest draft with older editors.
+
+### Forest Pavement
+
+For a full unbanked route, call `greece_fill.start` as for forest with both `forest` and `pavement` true. Pass the painting's `stage_dressing` settings to reserve space for rally tape. Use the same paging and close sequence. Keep manual placements and replace the existing generated fill. In the document save `"pavement": true`, `"far_away": {"preset": "forest_360"}` and `"road_texture_width_m": 0` together. Omit the pavement field entirely on gravel. A changed fill still needs an explicit save. See the [pavement guide](../docs/forest-pavement.md).
 
 ## Generate Greece Style Fill
 

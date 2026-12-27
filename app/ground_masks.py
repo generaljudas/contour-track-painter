@@ -116,7 +116,7 @@ def _texture(game, path, image, normal):
             asset_file(path).replace('.uasset', '.ubulk'): (source.replace('.uasset', '.ubulk'), bulk)}
 
 
-def _material(game, source, path, targets, art, *, forest=False):
+def _material(game, source, path, targets, art, *, forest=False, tile=None):
     """Keep the compiled switches, changing only the three tile inputs."""
     from goldhill_bend_native import asset_file
     from native import import_path
@@ -126,6 +126,8 @@ def _material(game, source, path, targets, art, *, forest=False):
     base = Package(game.read(asset_file(source)))
     names = {source: path, source.split('/')[-1]: path.split('/')[-1]}
     body = base.export_bytes(base.exports[0])
+    if tile is None:
+        tile = WELSH + 'TerrainMasks/T_HafrenSouth1003_' if forest else SOURCE + 'TerrainMasks/T_Elatia1030_'
     bindings = {}
     for slot, suffix in INPUTS.items():
         key = struct.pack('<IIBi', base.names.index(slot), 0, 2, -1)
@@ -133,7 +135,6 @@ def _material(game, source, path, targets, art, *, forest=False):
             raise ValueError('Missing ground input ' + slot)
         ref, = struct.unpack_from('<i', body, body.index(key) + len(key))
         original = import_path(base, ref)
-        tile = WELSH + 'TerrainMasks/T_HafrenSouth1003_' if forest else SOURCE + 'TerrainMasks/T_Elatia1030_'
         if original != tile + suffix:
             raise ValueError('Unrecognized ground material pairing.')
         names[original] = targets[suffix]

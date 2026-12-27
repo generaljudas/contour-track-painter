@@ -4,6 +4,8 @@ Experimental Windows developer tool. Tested in offline Free Practice on ACR buil
 
 ## Choose a route
 
+The read-only corridor reader accepts Forest Pavement as well as continuous gravel. The close road camera keeps the historical name `gravel` on both surfaces. The camera uses the verified original road inside the installed world, including its timing offset. This does not enable camber editing on pavement.
+
 Use the [Contour development environment](../../docs/development.md), your managed installation workspace, Pillow 11.2.1 or later and a configured Quick Drive 0.2.3 installation with its matching UE4SS adapter. Run from the repository root.
 
 ```powershell
@@ -16,7 +18,7 @@ The first command lists compatible managed Forward roads. The second saves a cam
 
 ## Capture a review
 
-Close ACR first. Select this option only when you want the temporary helper installed and a game session launched. Quick Drive starts one local Free Practice session with a Škoda Fabia RS Rally2 at clear noon, zero wetness and zero snow. This uses ACR's renderer and can take focus. Normal session saves and logs apply. Keep the game in front and unobstructed. The tool reads the visible pixels inside the game window. Screen overlays can appear in photos. The local forest preview checks the red selection on a 16:9 service park screen, moves left to Start Session if needed and sends Enter once. If it cannot verify the selection, start manually. When a separate launcher merges menus, check Quick Drive MenuStatus after installing a new stage and use MergeMenu if needed. If the game stays there, choose Start Session. Leave the car at the grid.
+Close ACR first. Select this option only when you want the temporary helper installed and a game session launched. Quick Drive starts one local Free Practice session with a Škoda Fabia RS Rally2 at clear noon, zero wetness and zero snow by default. Add `--wet` for 100% starting wetness in the same clear weather. For a road comparison, keep the stage, camera marks, lighting and angles unchanged. Choose a fresh output folder for the second pass. The tool verifies wetness in the Quick Drive preview and refuses to resume a run under the other condition. This uses ACR's renderer and can take focus. Normal session saves and logs apply. Keep the game in front and unobstructed. The tool reads the visible pixels inside the game window. Screen overlays can appear in photos. The local forest preview checks the red selection on a 16:9 service park screen, moves left to Start Session if needed and sends Enter once. If it cannot verify the selection, start manually. When a separate launcher merges menus, check Quick Drive MenuStatus after installing a new stage and use MergeMenu if needed. If the game stays there, choose Start Session. Leave the car at the grid.
 
 ```powershell
 python -B $review --choose --capture --quick-drive $quickDriveExe

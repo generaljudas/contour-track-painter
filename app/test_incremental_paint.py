@@ -89,6 +89,32 @@ class IncrementalPaintTests(unittest.TestCase):
         _write_uncompressed_chunk(archive, output, 0, 2, b'xy')
         self.assertEqual(output.getvalue(), b'12xy5678')
 
+    def test_pavement_switch_checks_installed_route_and_crowds_before_full_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp)
+            prior = workspace / 'builds' / 'prior'
+            prior.mkdir(parents=True)
+            gravel = dict(self.old, revision='same')
+            paved = dict(gravel, pavement=True, far_away={'preset': 'forest_360'}, road_texture_width_m=0)
+            stage = gravel['stage']
+            row = dict(stage=stage, state='installed', source=prior, workspace=workspace,
+                       owner=workspace / 'engine-state' / 'installed.json')
+            audit = dict(stage=stage, revision='same')
+            for old, new in ((gravel, paved), (paved, gravel), (paved, paved)):
+                values = {'audit.json': audit, 'project.trackpaint.json': old}
+                with self.subTest(previous=bool(old.get('pavement')), current=bool(new.get('pavement'))), \
+                     patch('stage_management.registry', return_value={'stages': {stage: row}}), \
+                     patch('stage_management.read', side_effect=lambda path: values[path.name]), \
+                     patch('project.track', return_value=SimpleNamespace(revision='same')):
+                    self.assertIsNone(try_build(new, workspace / 'out'))
+                    for field in ('native_crowds', 'crowd_manifest_sha256'):
+                        with patch.dict(audit, {field: 'protected'}), self.assertRaisesRegex(ValueError, 'original builder'):
+                            try_build(new, workspace / 'out')
+                    with patch.dict(audit, stage='other'), self.assertRaisesRegex(ValueError, 'do not match'):
+                        try_build(new, workspace / 'out')
+                    with patch.dict(audit, revision='stale'), self.assertRaisesRegex(ValueError, 'surveyed route'):
+                        try_build(new, workspace / 'out')
+
     def test_current_registered_parent_checked_before_build(self):
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp)

@@ -72,7 +72,7 @@ export class PlanTiles {
   const {w, h, x, y, z, dpr, survey} = view;
   const key = [survey, z, dpr, state.base, state.edits, state.contour,
    state.highlightedAsset, state.doc.added, state.doc.added.length, state.removed,
-   state.removed?.size, state.doc.road_texture_width_m];
+   state.removed?.size, state.doc.road_texture_width_m, state.doc.pavement];
   if (!this.key || key.some((v, i) => v !== this.key[i])) {
    this.tiles.clear();
    this.key = key;
