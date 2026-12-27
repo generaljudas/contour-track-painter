@@ -113,7 +113,7 @@ Painting needs measured ground beside the road. The editor keeps placements clea
 | **Forest Pavement** | Tarmac, weathered shoulders, wooded hills and guardrails on suitable drops. Leave rally tape enabled under stage dressing for ribbons where there is room. |
 | **Desert Gravel** | Greece foliage, Elatia Blend 1.0 gravel and a 360° dune skyline. For measured terrain, check **Use Imperial dunes for Desert Gravel** before choosing Desert Gravel. The first use downloads and verifies a 390 MB USGS survey. |
 
-For [forest pavement](forest-pavement.md), start with a full unbanked survey or sketch. The road follows the measured width. The gravel extension stays at zero. Leave space for guardrails when adding objects by hand. The separate Camber editor supports gravel roads.
+For [forest pavement](forest-pavement.md), start with a full unbanked survey or sketch. The asphalt narrows smoothly to leave an earth shoulder on each side. The measured driving surface stays in place and the gravel extension stays at zero. Leave space for guardrails when adding objects by hand. The separate Camber editor supports gravel roads.
 
 Choose **Keep editing manually** to place your own scenery. If the painting has no generated foliage, lacks a 360° background or mixes incompatible settings, Contour warns you before building. Choose an ecosystem then, or select **Build as is** to keep your arrangement. The ecosystem chooser and Welsh Forest are unavailable in 20-yard painting test windows.
 

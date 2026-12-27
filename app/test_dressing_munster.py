@@ -18,6 +18,55 @@ def example(rows):
 
 
 class MunsterTests(TestCase):
+    def test_woodland_viewing_shelves_prefer_inside_and_respect_reserved_banks(self):
+        from stage_dressing import paved_banks
+
+        stations = np.arange(111.)
+        profile = np.zeros((len(stations), 2))
+        profile[55:76, 0] = -5.6
+        profile[55:76, 1] = 1.8
+        def turn(s):
+            return 24. if 35. <= s <= 45. else 0.
+        def exclude(s, side):
+            return (s >= 80.) & (side == -1)
+
+        def choices(rails):
+            return list(paved_banks(0., 110., turn, (stations, profile), exclude, rails))
+
+        sites = choices([])
+        self.assertIn(sites[0], [(38., 1), (42., 1)])
+        self.assertFalse(any(35 <= s <= 45 and side < 0 for s, side in sites))
+        self.assertFalse(any(60 <= s <= 70 for s, side in sites))
+        self.assertFalse(any(s >= 80 and side == -1 for s, side in sites))
+        self.assertFalse(any(25 <= s <= 55 and side == 1 for s, side in choices([(1, 35., 45.)])))
+
+    def test_net_must_cover_every_spectator_with_room_at_both_ends(self):
+        from stage_dressing import group_barrier
+        attempts = []
+
+        def fit(s, side, spacing):
+            reach = 1.5 * spacing * 1.1
+            self.assertLessEqual(s-reach, 70.-.55)
+            self.assertGreaterEqual(s+reach, 80.+.55)
+            self.assertEqual(side, -1)
+            attempts.append(s)
+            return s == 74.
+
+        self.assertTrue(group_barrier([80., 70., 73.], -1, fit))
+        self.assertEqual(attempts, [75., 76., 74.])
+        self.assertFalse(group_barrier([61., 84.], -1, fit))
+        self.assertFalse(group_barrier([70., 80.], 1, lambda *_: False))
+
+    def test_automatic_bend_ribbon_does_not_overlap_reserved_spectator_net(self):
+        from tape_planner import plan_tape
+        sites = []
+        nets = [(80., -1, 5.2)]
+        plan_tape(20., 150., lambda s: 32 if 76 < s < 84 else 0, 'auto', [],
+                  lambda s, side, step: sites.append((s, side)) or True,
+                  paved=True, existing=nets)
+        self.assertFalse(any(side < 0 and abs(s-80) < 24 for s, side in sites))
+        self.assertEqual(nets, [(80., -1, 5.2)])
+
     def test_crowd_net_and_bend_markings(self):
         sites = np.arange(12)*165. + 15.
         for side in (-1, 1):

@@ -78,6 +78,41 @@ def slope_weight(grade):
     return np.where(grade > 2.35, 0., 1.-.75*smooth(grade-1.35))
 
 
+def _steep_patches(track):
+    """Sample exposed cuts by face area. Plan-view spacing leaves gaps on a near-vertical wall."""
+    rng = np.random.default_rng(19607)
+    tri = track.ground.surfaces
+    normal = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0])
+    horizontal = np.linalg.norm(normal[:, :2], axis=1)
+    vertical = abs(normal[:, 2])
+    steep = (horizontal > 2.*vertical) & (horizontal < 6.*vertical)
+    faces = tri[steep]
+    grade = horizontal[steep]/vertical[steep]
+    # Keep remote ridges from absorbing the entire budget. Pad the
+    # face centre by the footprint radius for long, narrow triangles.
+    centre = faces[:, :, :2].mean(axis=1)
+    radius = np.linalg.norm(faces[:, :, :2]-centre[:, None, :], axis=2).max(axis=1)
+    distance, nearest = track.index.query(centre)
+    near = distance < radius+track.width[nearest]/2+7.
+    # Compensate for the missing surface up to a fixed budget per route.
+    weight = .5*np.linalg.norm(normal[steep], axis=1)*smooth((grade-2.)/.84)
+    weight[~near] = 0.
+    count = int(min(1.2*track.station[-1], 1.15*weight.sum()))
+    if not count:
+        return np.empty((0, 2)), np.empty(0, dtype=int), np.empty(0)
+    face = faces[rng.choice(len(faces), count, p=weight/weight.sum())]
+    u, v = rng.random((2, count, 1))
+    t = np.sqrt(u)
+    point = (1.-t)*face[:, 0]+t*((1.-v)*face[:, 1]+v*face[:, 2])
+    # Let patches vary with elevation too, avoiding vertical bands.
+    xy = point[:, :2]
+    level = point[:, 2:]-track.points[0, 2]
+    patch = noise(xy+level*[.4, .9], 1.7, 609)+.47*noise(xy+level*[-.9, .4], .8, 931)
+    keep = patch > -.35
+    kinds = np.where(patch[keep] > .15, HERBS, CLOVER)
+    return xy[keep], kinds, rng.uniform(.53, 1.12, keep.sum())
+
+
 def generate(track, progress, manual):
     from greece_soft_fill import _RoadProfiles
     from project import catalog
@@ -120,6 +155,10 @@ def generate(track, progress, manual):
                 # of uphill cuts. Leave the flat shoulder open for grit.
                 rise = z - np.interp(s[pick], track.station, track.points[:, 2])
                 chance *= smooth((rise-.06)/.14)*smooth((grade-.20)/.40)
+            if layer == 'bank-patch':
+                # The height query resolves overlapping faces on switchbacks.
+                rise = z - np.interp(s[pick], track.station, track.points[:, 2])
+                chance *= (rise > .4) & (clearance[pick] < 5.8) & (grade > 2.)
             ids = pick[np.isfinite(z) & (grade <= limit) & (rng.random(len(pick)) < chance)]
             chosen = j[ids]
             if layer == 'canopy':
@@ -164,8 +203,17 @@ def generate(track, progress, manual):
     wet = noise(xy, 4., 812)+.43*noise(xy, 1.4, 977)
     chance = smooth((grades-.46)/.62)*(.35+.63*smooth(wet+.5))
     keep = np.isfinite(heights) & (rng.random(len(xy)) < chance)
-    species = np.where((wet[keep] > .1) & (grades[keep] < 1.85), WILLOW, GRASS)
+    # Pale, long grass projecting sideways reads as a row of bristles.
+    # Break it into low drifts with leafy pockets on steep ground.
+    grade = grades[keep]
+    exposure = smooth((grade-1.45)/.85)
+    species = np.where((wet[keep] > .1) & (grade < 1.85), WILLOW, GRASS)
+    broad = (species == GRASS) & (noise(xy[keep], 2.5, 277) > 1.-1.27*exposure)
+    species[broad] = np.where(wet[keep][broad] < -.1, CLOVER, HERBS)
     size = rng.uniform(.84, 1.48, len(species))
+    size *= 1.-exposure*np.where(broad, .19, .37)
+    # Keep the full radius of every new leafy clump inside the 80 cm margin.
+    size[broad] = np.minimum(size[broad], (.80-.06)/.62)
     plant('bank-cut', xy[keep], species, size, .80, 3.85)
 
     # Only use the two verified ferns when supported by the installed
@@ -223,10 +271,11 @@ def generate(track, progress, manual):
         elif layer == 'bank-toe':
             margin = np.maximum(margin, .57*size[keep]+.055)
         plant(layer, xy[keep], kinds[keep], size[keep], margin, limit)
+    plant('bank-patch', *_steep_patches(track), .80, 6.)
     result.extend(outcrops(track, profile, reserved))
     if not result:
         raise ValueError('No woodland fits this paved survey.')
-    return dict(placements=result, stats=dict(recipe='munster-forest-v2', placed=len(result),
+    return dict(placements=result, stats=dict(recipe='munster-forest-v3', placed=len(result),
                 rejected_cliff=cliffs, asset_counts=dict(Counter(p['asset'] for p in result))))
 
 
@@ -268,10 +317,13 @@ def seat(plants, assets, track):
         if not np.isfinite(z).all() or np.max(abs(z-positions[:, 2])) > .002:
             raise ValueError('The paved bank no longer matches its placement survey.')
         forward = np.array([p['axes'][0] for p, _ in batch], dtype=float)
-        forward[:, 2] = np.sum(gradient*forward[:, :2], axis=1)
         up = np.column_stack((-gradient, np.ones(len(batch))))
-        forward /= np.linalg.norm(forward, axis=1)[:, None]
         up /= np.linalg.norm(up, axis=1)[:, None]
+        # Rotate local vertical onto the normal by the shortest arc. Projecting
+        # yaw down the slope would align unrelated clumps on steep faces.
+        forward[:, 2] = -np.sum(up[:, :2]*forward[:, :2], axis=1)
+        forward[:, :2] += up[:, :2]*forward[:, 2:]/(1.+up[:, 2:])
+        forward /= np.linalg.norm(forward, axis=1)[:, None]
         axes = np.stack((forward, np.cross(up, forward), up), axis=1)
         for (p, offset), frame in zip(batch, axes, strict=True):
             p['axes'] = frame.tolist()

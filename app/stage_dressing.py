@@ -269,6 +269,40 @@ def banks(start, finish, length, turn, rng, density):
             yield s+19, side
 
 
+def paved_banks(start, finish, turn, profile, excluded, reservations):
+    """Rank clear, nearly level shelves at inside bends before open straights."""
+    from tape_planner import rail_overlap
+    stations, drops = profile
+    candidates = []
+    for at in np.arange(start + 18., finish - 17., 4.):
+        bend = turn(at)
+        window = at + np.array([-5., 0., 5.])
+        for side in (-1, 1):
+            if (side * bend < -15. or excluded(at, side)
+                    or rail_overlap(reservations, side, at-8., at+8.)):
+                continue
+            bank = np.interp(window, stations, drops[:, int(side > 0)])
+            # A low terrace is preferable to standing on a cliff or in a ditch.
+            if np.min(bank) > 1.1 or np.max(bank) < -4.5:
+                continue
+            score = min(28., side * bend) - 12.*np.mean(abs(bank+.22)) - 6.*np.ptp(bank)
+            candidates.append((score, at, side))
+    for _, at, side in sorted(candidates, reverse=True):
+        yield at, side
+
+
+def group_barrier(stations, side, fit):
+    """Keep everyone inside the end posts even after sliding the net to fit."""
+    lo, hi = min(stations), max(stations)
+    for spacing in (5.05, 4.15, 5.3):
+        reach = 1.5 * spacing * 1.1 - .55
+        for shift in (0., 1., -1., 2., -2., 3., -3., 4., -4.):
+            at = (lo+hi)/2. + shift
+            if at - reach <= lo and hi <= at + reach and fit(at, side, spacing):
+                return True
+    return False
+
+
 def reactions(start, finish, density, officials):
     """Keep triggers downstream of green and actors clear of the finish."""
     _, step = SPACING[density]

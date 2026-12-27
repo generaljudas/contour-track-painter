@@ -19,7 +19,7 @@ from native import import_path
 from scene import Ground
 from sequence_scenery import strip_donor_scenery
 from stage_dressing import SEED, VERSION, banks as viewing_banks, obstacles, reactions, spectator_height, survey_frame, validate
-from stage_dressing import escape_lane, viewing_exclusions
+from stage_dressing import escape_lane, viewing_exclusions, paved_banks, group_barrier
 from tape_planner import bank_profile, plan_tape, rail_overlap
 from stagegen.build.rename import rename_package
 from stagegen.build.wp_dup import copy_cell_package, new_cell_id
@@ -181,14 +181,22 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
     runs = []
     poles = []
     viewing_groups = []
+    paved = road.get('surface') == 'asphalt' and layout is None
+    crowd_sites = []
+    crowd_nets = []
+    if crowd_tape is not None:
+        solid, feet = crowd_tape
+        tripods = np.array([[*shot.eye[:2], 1.55] for shot in shots]).reshape(-1, 3)
+        crowd_clearance = clearance_index(np.vstack((solid, tripods)))
+        foot_clearance = clearance_index(feet)
     signposts = []
     sound_count = 0
     guids = set()
 
     # Copy whole native cells. Only the two promoted sequence cells keep their identities.
-    def emit(src, p, payload, coords, verify, override=False, signs_only=False):
+    def emit(src, p, payload, coords, verify, override=False, signs_only=False, sequence=None):
         # A rejected site must not give its actor identities to the next one.
-        cid = src if override else new_cell_id(lvl + src, site)
+        cid = src if override else new_cell_id(lvl + src, site if sequence is None else sequence)
         if not override:
             for i, e in actors(p):
                 b = payload.get(i, p.export_bytes(e))
@@ -254,6 +262,11 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         # Densify the search grid without relaxing clearance or slope limits.
         compact = n <= 4 and attempt > 0
         offsets = np.arange(-45, 46) * .5 if compact else np.arange(-19, 20) * 1.15
+        if paved:
+            # Use one pocket on a single bank. Never scatter the members of a
+            # native group over a 45 m search area to fill the template.
+            offsets = np.arange(-6, 7) * .9
+            compact = True
         ss = (
             anchor
             + np.tile(offsets, 6)
@@ -261,8 +274,12 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             + rng.uniform(-0.09, 0.09, 6 * len(offsets))
         )
         depth = 3.85 if compact else near
-        xx = side * (np.repeat(np.arange(6) * (.65 if compact else 1.16) + depth, len(offsets))
-                     + shift(ss) + rng.uniform(-.21, .21, len(ss)))
+        if paved:
+            xx = side * (edge(ss) + 2.24 + np.repeat(np.arange(6)*.65, len(offsets))
+                         + rng.uniform(-.18, .18, len(ss)))
+        else:
+            xx = side * (np.repeat(np.arange(6) * (.65 if compact else 1.16) + depth, len(offsets))
+                         + shift(ss) + rng.uniform(-.21, .21, len(ss)))
         ss = np.clip(ss, 0, length)
         v = np.array([xy(a, b) for a, b in zip(ss, xx)])
         gap = clearance(v)
@@ -271,6 +288,10 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         valid = ((ss > 1) & (ss < length-1) & (gap > 0) & (prior > 1.)
                  & (distances > np.maximum(near-.6, half[segment]+1.25)))
         valid &= ~excluded(ss, side)
+        if paved:
+            valid &= (distances > half[segment] + 1.9)
+            for centre in crowd_sites:
+                valid &= abs(ss - centre) > 26.
         for ev in runs:
             if ev["side"] == side:
                 valid &= abs(ss - ev["s"]) > 6
@@ -286,6 +307,12 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                 continue
             if any(np.linalg.norm(v[i] + origin[:2] - other[2][:2]) < .97 for other in found):
                 continue
+            if paved:
+                if found and min(np.linalg.norm(v[i] + origin[:2] - o[2][:2]) for o in found) > 2.8:
+                    continue
+                foothold = banks.sample(*v[i])
+                if foothold is None or foothold[1] > .34:
+                    continue
             height = spectator_height(track, v[i])
             if height is None:
                 continue
@@ -305,7 +332,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                 (s + 68, side, 4.45),
                 (s, -side, 4.2),
             ]
-            if attempt < len(options):
+            if not paved and attempt < len(options):
                 nxt, sg, x = options[attempt]
                 return slots(nxt, sg, n, x, attempt + 1)
             raise NoSpace
@@ -610,6 +637,15 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                     spots.append((at, lateral, xyz(at, lateral), yaw))
             else:
                 spots = slots(s, side, sum(count), near)
+            if paved and extra is None:
+                # Fit the entire group and its front net as one unit. A
+                # failed fit leaves no spectators, audio or partial barrier.
+                if crowd_tape is not None:
+                    def fit_group(at, bank, spacing):
+                        return line(at, bank, spacing=spacing, group=spots)
+                    if not group_barrier([o[0] for o in spots], side, fit_group):
+                        raise NoSpace
+                crowd_sites.append(float(np.mean([o[0] for o in spots])))
             for e, n in zip(g, count):
                 targets = spots[:n]
                 spots = spots[n:]
@@ -617,7 +653,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                 coords.extend(t[2] for t in targets)
                 pairs.append((e, targets))
             audio(p, d, pairs, payload, ver)
-            if not layout and options['tape']:
+            if not layout and not paved and options['tape']:
                 middle = np.median([o[0] for _, group in pairs for o in group])
                 viewing_groups.append((float(middle), int(np.sign(pairs[0][1][0][1])), sum(count)))
         emit(src, p, payload, coords, ver, override, signs_only)
@@ -628,7 +664,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             skipped['runners'] += len(inactive)
             rows[-1]['inactive_runners'] = [keyp(p, e) for e in inactive]
 
-    def line(s, side, authored=None, *, spacing=5.23):
+    def line(s, side, authored=None, *, spacing=5.23, group=None):
         # Both native chains stay intact. Munster uses four supports, and
         # the authored Welsh route keeps its five original supports.
         nonlocal tape_metres
@@ -640,14 +676,18 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         if min(ss) < 1 or max(ss) > length-1 or rail_overlap(reservations, side, ss[0], ss[-1]):
             return False
         if authored is None:
+            occupants = occupied_index if group is None else cKDTree(np.asarray(used)[:, :2])
             if any(abs(r["s"] - s) < 22 and r["side"] == side for r in runs):
                 return False
             # A ribbon must separate the whole group from the lane.
             reach = (1.5 if paved else 2.) * spacing + .5
-            nearby = (side*lateral > 0) & (abs(along-s) <= reach)
-            nearest_person = np.min(abs(lateral[nearby]), initial=np.inf)
+            if group is None:
+                nearby = lateral[(side*lateral > 0) & (abs(along-s) <= reach)]
+            else:
+                nearby = np.array([o[1] for o in group])
+            nearest_person = np.min(abs(nearby), initial=np.inf)
             road_z = np.interp(ss, stations, points[:, 2])
-            crowd_site = paved and np.count_nonzero(nearby) >= 3
+            crowd_site = paved and len(nearby) >= 3
             setbacks = [1.32, 1.12, 1.63, 2., 2.34]
             if crowd_site:
                 # Narrow shelves often have only a few usable centimetres
@@ -671,7 +711,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             # the road. Prefer the lip of the drop, keeping the lane clear.
             if not _tape_footing(vv[:, 2] - origin[2] - road_z, crowd_tape is not None):
                 continue
-            if occupied_index.query(vv[:, :2])[0].min() < .91:
+            if occupants.query(vv[:, :2])[0].min() < .91:
                 continue
             if max(abs(np.diff(vv[:, 2]))) > 1.38:
                 continue
@@ -680,7 +720,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             samples = np.vstack([np.linspace(a[:2], b[:2], 10) for a, b in zip(vv, vv[1:])])
             gaps, nearest = route.query(samples - origin[:2])
             if (np.any(gaps < half[nearest]+1.) or np.min(check_spans(samples-origin[:2])) < 0
-                    or occupied_index.query(samples)[0].min() < .65):
+                    or occupants.query(samples)[0].min() < .65):
                 continue
             # Reject a chord through a raised bank between two otherwise
             # valid poles. Allow for the sag of the native ribbon.
@@ -748,7 +788,11 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                 np.testing.assert_allclose(link["b"][:2], vv[j + 1, :2], rtol=0, atol=1e-5)
                 require(abs(link["length"] - link["nominal"]) < 0.001, 'rebuilt ribbon length')
 
-        emit(tape, p, payload, list(vv), [check])
+        emit(tape, p, payload, list(vv), [check], sequence=len(poles)+1 if group else None)
+        if group:
+            crowd_nets.append((s, side, spacing))
+            # The next fitting pass must leave the full barrier clear.
+            used.extend(np.vstack([np.linspace(a, b, 14) for a, b in zip(vv, vv[1:])]))
         if paved:
             rows[-1].update(event_barrier=style, munster_source=RIBBON if style == 'ribbon' else NET)
         tape_metres += float(np.linalg.norm(np.diff(vv, axis=0), axis=1).sum())
@@ -839,7 +883,13 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                     pending_signs = True
                 skipped['reaction_sites'] += 1
 
-        for i, (s, side) in enumerate(viewing_banks(green, finish, length, turn, rng, density)):
+        candidates = (paved_banks(green, finish, turn, profile, excluded, reservations)
+                      if paved else viewing_banks(green, finish, length, turn, rng, density))
+        for i, (s, side) in enumerate(candidates):
+            if paved:
+                spacing = {'sparse': 200., 'auto': 125., 'dense': 75.}[density]
+                if any(abs(s-at) < spacing for at in crowd_sites):
+                    continue
             site = i + 3
             if i and i % 50 == 0:
                 progress(f'Fitted {len(log):,} spectators.')
@@ -847,9 +897,24 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             near = float(rng.choice([5.2, 5.8, 6.3, 7.5, 8.1]))
             if i % 4 == 0 and finish-green > 180 and not options['tape']:
                 near = 4.48
+            if paved:
+                near = 4.4
             if any(side == r["side"] and abs(s - r["s"]) < 20 for r in runs):
                 near = max(near, 7.3)
-            if not attempt(src, s, side, near):
+            if paved:
+                # Fit the 10-person cell before falling back to one of the
+                # smaller four-person cells. Keep clear space between sites.
+                large = src if src in ordinary[:4] else ordinary[3]
+                small = ordinary[4 + i % 2]
+                if attempt(large, s, side, near):
+                    continue
+                if large != ordinary[3] and attempt(ordinary[3], s, side, near):
+                    continue
+                if attempt(small, s, side, near):
+                    compact_groups += 1
+                else:
+                    skipped['banks'] += 1
+            elif not attempt(src, s, side, near):
                 if src in ordinary[-2:] or not attempt(ordinary[-1], s, side, 4.4):
                     skipped['banks'] += 1
                     continue
@@ -860,10 +925,6 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             # line() tests their 3D heights against the actual sampled cuts.
             tripods = np.array([[*shot.eye[:2], 1.55] for shot in shots]).reshape(-1, 3)
             tape_clearance = clearance_index(np.vstack((props, tripods)))
-            if crowd_tape is not None:
-                solid, feet = crowd_tape
-                crowd_clearance = clearance_index(np.vstack((solid, tripods)))
-                foot_clearance = clearance_index(feet)
             occupied_index = cKDTree(np.asarray(used).reshape(-1, 3)[:, :2])
             along = np.asarray([v['s'] for v in log])
             lateral = np.asarray([v['offset'] for v in log])
@@ -874,7 +935,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                 return line(s, side, spacing=spacing)
 
             missed = plan_tape(green, finish, turn, density, viewing_groups, fit, profile,
-                               paved=crowd_tape is not None)
+                               paved=crowd_tape is not None, existing=crowd_nets)
             if missed:
                 skipped['tape_sites'] = missed
 

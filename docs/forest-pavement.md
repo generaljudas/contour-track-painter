@@ -9,9 +9,11 @@ In the source preview, use **Forest Pavement** for a narrow asphalt route throug
 
 ## What is automatic?
 
-The road follows the survey. The editor preserves the measured width, heights, turns and cross slopes. The [rendering study](forest-pavement-render.md) describes how Contour maps the installed Munster asphalt and the corresponding shoulder materials onto new geometry. The gravel extension stays at zero. The measured lane uses smooth tarmac contact and the stage menu offers the tarmac and snow tyre set.
+The editor preserves the surveyed driving width, heights, turns and cross slopes. The visible asphalt narrows gradually to make room for dirt on both sides. This includes a strip on the measured lane where a hillside starts immediately beside the road. The colour change does not change grip. The [rendering study](forest-pavement-render.md) describes how Contour maps the installed Munster asphalt and the corresponding shoulder materials onto new geometry. The gravel extension stays at zero. The measured lane uses smooth tarmac contact and the stage menu offers the tarmac and snow tyre set.
 
-[Guardrails](../app/forest_rails.py) follow exposed banks. The builder checks the beam against the road, grade, adjacent bends and ground under the feet. It declines short segments and places where the rail would hang above the shoulder or sink below the pavement. A steep bank at a timing line can leave room for just one board. The trigger remains at the measured station.
+[Guardrails](../app/forest_rails.py) follow exposed banks. The builder looks for a sustained drop on the outside of a turn or a deeper fall on a straight. It trims uphill ends, avoids wrapping the barrier around the inside of the next bend and keeps nearby ends at least 24 m apart on the same side. The builder checks the beam against the road, grade, adjacent bends and ground under the feet. It declines short segments and places where the rail would hang above the shoulder or sink below the pavement. A steep bank at a timing line can leave room for just one board. The trigger remains at the measured station.
+
+Forest Pavement favours groups on relatively level viewing areas. A smaller group can fit where the larger one cannot. When rally tape is on, the group needs room for a complete spectator net. Empty stretches are intentional where neither group fits.
 
 The [tape planner](../app/tape_planner.py) leaves a buffer at rail ends. Each ribbon needs room for its posts, clearance from spectators and a place to anchor it. On a paved route, automatic tape posts need a footing between 0.70 m below and 0.80 m above the local lane. A spectator ribbon can pass over small generated pebbles and fallen twigs. Pole feet must still clear them. Trees, hand-placed objects, barriers and replay sight lines keep their normal clearance. Changing the survey, vegetation or stage dressing changes which runs fit. Leave generated fixtures out of your hand-painted objects. If a manual prop overlaps a barrier, move it before rebuilding.
 
@@ -19,7 +21,7 @@ The builder also looks for room for [white bollards and curve markers](../app/fo
 
 Foreground plants remain editable. The horizon, rails and event fittings are generated at build time. Driver uses a simplified surface preview. Check reflections, transitions, late appearances and vehicle contact in ACR. The Camber editor requires the continuous gravel layout. The pavement build uses a different shoulder layout and fitted physical barriers.
 
-## Validation on an original climb
+## Earlier validation on an original climb
 
 Moulinet – Forest Ascent uses a section of the D2566 on the Moulinet approach, separate from the original ACR course. The 2,046.43 m survey includes approach and runoff. Timing runs from 40.00 to 2,021.43 m. Ground data came from [IGN LiDAR HD](https://www.data.gouv.fr/datasets/mnt-lidar-hd) under Licence Ouverte 2.0. The alignment uses [way 355771193](https://www.openstreetmap.org/way/355771193) © OpenStreetMap contributors under the [ODbL](https://www.openstreetmap.org/copyright). The repository includes no game assets, survey download or cooked stage.
 
@@ -71,7 +73,7 @@ The three sections averaged 55.30, 64.70, 74.58 FPS before the change and 69.90,
 
 ### Shoulder and ground cover on steep roads
 
-On a full Forest Pavement route, rebuild a saved draft to update the asphalt edge and extend the soil to the base of steep banks. The [bank study](forest-pavement-render.md#keep-asphalt-at-the-foot-of-the-bank) shows how terrain slope limits the two strips. The asphalt surface and the physics still follow the measured road. The boundary is visible in dry weather too.
+On a full Forest Pavement route, rebuild a saved draft to update the asphalt edge and extend the soil to the base of steep banks. The [bank study](forest-pavement-render.md#let-the-pavement-narrow-before-the-bank) explains how the fade starts inside the road and ends on the shoulder. Small patches of low plants break up the steepest faces. Their orientation follows the local slope. The asphalt surface and the physics still follow the measured road. The boundary is visible in dry weather too.
 
 For the new planting, choose **Save As** to keep a copy, apply **Forest Pavement** again and save manually. This replaces generated plants, including edits to them. It retains hand-placed items. A rebuild alone preserves the existing plants. Two drafts of a route still share one installation.
 
