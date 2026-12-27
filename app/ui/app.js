@@ -3,6 +3,7 @@ import {Driver} from "./driver.js";
 import {navigationDelta} from "./navigation.js";
 import {paintingTool,brushWheel} from "./shortcuts.js";
 import {camberEditor} from './camber.js';
+import {mountRoadWizard} from './road_wizard.js';
 import {roadEditor} from './road_editor.js';
 import {applyEdit} from './wizard_paint.js';
 import {helper} from "./helper.js";
@@ -66,6 +67,7 @@ function recordWizard(before){
   hist(true);
  }};
 }
+const wizardRequest=(action,fields)=>json('/api/helper',{action,...fields});
 const assistant=helper({
  capture(){
   if(!doc||loading||!view.survey)throw Error('Open a painting and wait for the view to load.');
@@ -131,7 +133,7 @@ const assistant=helper({
   stopNavigation();
   jump(Math.min(stage.length,Math.max(0,value)));
  },
- request:(action,fields)=>json('/api/helper',{action,...fields})
+ request:wizardRequest
 });
 async function rpc(method,params,encode){
  const request={jsonrpc:'2.0',id:crypto.randomUUID(),method,params};
@@ -1249,7 +1251,7 @@ function drawTestWindow(){
 }
 
 import {SurveyReview} from './survey.js';
-new SurveyReview({
+const surveyReview=new SurveyReview({
  rpc,afterCreate:()=>greeceFillUI.choose(),
  canLeave:()=>!loading&&(!pendingChanges||confirm('Discard unsaved changes and open the new route?')),
  open:async result=>{
@@ -1262,6 +1264,9 @@ new SurveyReview({
   note('New route ready. Choose an ecosystem or paint manually.');
  }
 });
+mountRoadWizard($('sketchWizard'),$('roadEditor'),road.wizard,wizardRequest);
+mountRoadWizard($('cbWizard'),$('camber'),camber.wizard,wizardRequest,camber.pause);
+surveyReview.showWizard=mountRoadWizard($('surveyWizard'),$('surveyDialog'),()=>surveyReview.wizard(),wizardRequest);
 let creatingTrack=false;
 function showNewTrackNotice(message){
  const notice=$('newTrackNotice');

@@ -53,7 +53,7 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    drawing=editor;
    page.dataset.ready='';
    create.disabled=false;
-   tell(fresh?'Draw at least 80 m or try Example. Name the road to create a stage.':
+   tell(fresh?'Name the road to create a stage. Minimum length 80 m.':
     'Sketch edits create a new stage. Camber in 3D edits the installed road.');
    return true;
   }catch(error){
@@ -98,5 +98,10 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    slot.inert=name.disabled=!!created;
   }
  };
- return {open,openNew,canClose,stageLoaded};
+ function wizard(){
+  if(!drawing||busy||created)throw Error('Wait for an editable sketch to open.');
+  const active=drawing,snapshot=active.wizard();
+  return {...snapshot,current:()=>dialog.open&&!busy&&!created&&drawing===active&&snapshot.current()};
+ }
+ return {open,openNew,canClose,stageLoaded,wizard};
 }

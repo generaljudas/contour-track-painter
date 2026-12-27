@@ -500,6 +500,61 @@ function serializeSketch(){
   }
   return JSON.stringify(doc);
 }
+// The parent receives a summary and a single-use proposal, never the mutable
+// sketch. Keep creation, undo and geometry validation on the same edit path.
+function wizardSketch(){
+  const position=()=>$('ride').hidden?route.length*Number($('seek').value)/1000:travel.s;
+  const ready=()=>!action&&!grab&&!pendingHeights()&&!frame;
+  if(!ready())throw Error('Stop cruising and finish the current drag or height edit first.');
+  const before=route,station=position(),mode=$('ride').hidden?'plan':tool;
+  const current=()=>ready()&&route===before&&position()===station&&mode===($('ride').hidden?'plan':tool);
+  const {length,line}=route;
+  const sample=length?Banking.sample(route,station):null;
+  const state={mode,length:Math.round(length),station:Math.round(station),points:doc.path.length,
+    width:sample?.width,bank:sample?-Math.atan(sample.camber/100)*180/Math.PI:0,
+    grade:sample?.grade,warning:route.warning};
+  function propose(kind,value,span){
+    let next,summary,fit=false;
+    if(kind==='straight'){
+      const last=line.at(-1)??{x:0,y:0},heading=last.heading||0;
+      const path=doc.path.length?doc.path:[[0,0]];
+      next={...doc,path:[...path,[last.x+value*Math.cos(heading),last.y+value*Math.sin(heading)]]};
+      summary='Add a '+value+' m straight at the finish.';fit=true;
+    }else{
+      if(!length)throw Error('Start with a straight or draw at least two points.');
+      if(kind==='leftHairpin'||kind==='rightHairpin'){
+        const turn=kind==='rightHairpin'?1:-1;
+        next={...doc,path:[...doc.path,{turn,radius:value}]};
+        summary='Append a '+value+' m radius '+(turn===1?'right':'left')+' hairpin.';fit=true;
+      }else if(kind==='roadWidth'){
+        next={...doc,width:FreeDraw.constant(value)};
+        summary='Replace the whole width profile with a '+value+' m driving lane.';
+      }else if(kind==='grade'){
+        next=FreeDraw.fullSlope(doc,value);
+        summary='Replace every hill and dip with a constant '+value+'% grade.';
+      }else if(kind==='bank'){
+        const half=(span??80)/2,from=Math.max(0,station-half),to=Math.min(length,station+half);
+        const pass=Banking.stroke(route);
+        const slope=-100*Math.tan(value*Math.PI/180);
+        pass.add(from,slope);pass.add(to,slope);
+        next={...doc,camber:pass.finish(doc.camber)};
+        summary='Set '+(value?Math.abs(value)+'° '+(value>0?'right':'left'):'level')+' from '+
+          Math.round(from)+' to '+Math.round(to)+' m with eased ends.';
+      }else throw Error('Choose a sketch edit.');
+    }
+    const checked=build(next);
+    if(checked.warning&&checked.warning!==route.warning)throw Error(checked.warning+'. Try a gentler change.');
+    if(JSON.stringify(doc)===JSON.stringify(checked.doc))throw Error('The sketch already has that setting.');
+    return {summary:summary+' Road length '+Math.round(checked.length)+' m.'+
+      (checked.warning?' Check the existing warning. '+checked.warning:''),
+      apply(){
+        if(!current())throw Error('The sketch or position changed. Ask again here.');
+        edit(checked.doc,fit);
+      }};
+  }
+  return {state,current,propose};
+}
+
 // The desktop editor embeds the same drawing surface. Its parent owns the
 // route name, confirmation and creation of the independent stage.
 if (window.parent!==window) {
@@ -508,6 +563,7 @@ if (window.parent!==window) {
   // Existing stages have separate controls for the installed road.
   $('enterRide').title='Tilt the road in this sketch only';
   window.contourDrawing={
+    wizard:wizardSketch,
     open(sketch,mode){
       if(sketch)$('enterRide').textContent=$('bankMode').textContent=$('bankShortcut').textContent='Sketch tilt';
       if(!change(sketch===undefined?blank():sketch))throw Error(message);

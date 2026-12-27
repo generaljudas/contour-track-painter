@@ -97,6 +97,7 @@
   <h2 id="camberHeading">Camber in 3D</h2>
   <select id="cbRoad" aria-label="Installed stage"></select>
   <span id="cbState"></span>
+  <button class="road-wizard-open" id="cbWizard">✦ Contour Wizard</button>
   <button id="cbSave">Save</button><button id="cbBuild" class="orange">Build &amp; Install</button>
   <button id="cbClose" aria-label="Close camber editor">×</button>
  </div>
@@ -355,6 +356,7 @@
 <dialog id="buildDialog"><form method="dialog"><button class="close" aria-label="Close build window">×</button></form><small>YOUR TRACK</small><h2>Build &amp; Install</h2><p id="buildInfo" class="build-subtitle"></p><div class="build-status"><span class="status-dot" aria-hidden="true"></span><div><strong id="buildHeadline">Ready to build</strong><p id="buildLog" role="status"></p></div></div><section id="installReview" hidden><div class="build-card"><span class="build-card-label">BUILT DRAFT</span><h3 id="builtDraft"></h3><p id="buildSummary"></p></div><p id="installConsent" class="install-note"></p><p id="installError" role="alert" hidden></p><button class="primary install-main" id="installBuild">Install this draft</button><details class="install-details"><summary>Installation details</summary><p class="install-destination" id="installDestination"></p><div class="plan-table"><table><thead><tr><th>Action</th><th>File</th><th>Size</th></tr></thead><tbody id="installFiles"></tbody></table></div><p id="installPlan"></p><button id="reveal">Open built files</button></details></section><div class="build-secondary"><button id="runBuild">Build current draft</button><button id="findBuildIssue" hidden>Show on map</button><button id="buildWithoutIssues" class="primary" hidden>Build without blocked items</button><button id="keepPainting">Keep painting</button></div><p id="buildAlternativeNote" hidden>This skips scenery that Contour cannot place in this build. Your saved draft keeps those items.</p></dialog>
 <dialog id="surveyDialog" aria-labelledby="surveyTitle">
  <header><div><small id="surveySource"></small><h2 id="surveyTitle">Choose a road</h2></div>
+  <button class="road-wizard-open" id="surveyWizard">✦ Contour Wizard</button>
   <button id="exitSurvey" aria-label="Close survey">×</button></header>
  <div class="surveyBody">
   <div class="surveyView">
@@ -415,6 +417,7 @@
   <div id="roadFrame"></div>
   <div class="road-actions">
     <button id="roadBack">Back to painting</button>
+    <button class="road-wizard-open" id="sketchWizard">✦ Contour Wizard</button>
     <button id="roadCamber" title="Open the installed road and keep this sketch open">Camber in 3D</button>
     <div class="road-copy"><label for="roadName">New stage name</label><input id="roadName" maxlength="70" required></div>
     <p id="roadNotice" role="status"></p>

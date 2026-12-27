@@ -109,8 +109,55 @@ class SurveyTests(unittest.TestCase):
         np.testing.assert_allclose(pixels, [[30, 70], [370, 70]], atol=.01)
         dispatch('survey.close', dict(token=token))
         fixture(self.path, nodata=True)
+        args = dict(token=self.open()['token'], path=str(path))
+        report = dispatch('survey.inspect_guide', args)
+        self.assertFalse(report['clean'])
+        self.assertEqual(len(report['choices']), 3)
+        self.assertIn('Missing ground', report['choices'][-1]['warning'])
+        for section in report['choices'][:2]:
+            dispatch('survey.fit', dict(token=args['token'], route_pixels=section['points'],
+                                        lidar_confirmed=True, follow=False))
         with self.assertRaisesRegex(ValueError, 'Missing ground near'):
             dispatch('survey.fit', dict(token=self.open()['token'], route_pixels=pixels, lidar_confirmed=True))
+        self.store.assert_not_called()
+
+    def test_wizard_gpx_sections_and_diagnostics(self):
+        path = self.root/'guide.gpx'
+        args = dict(token=self.open()['token'], path=str(path))
+        inverse = Transformer.from_crs(32612, 4326, always_xy=True)
+
+        def point(x, tag='trkpt'):
+            lon, lat = inverse.transform(500000.5+x, 3999929.5)
+            return f'<{tag} lat="{lat}" lon="{lon}"/>'
+
+        def inspect(xml):
+            path.write_text(xml)
+            result = dispatch('survey.inspect_guide', args)
+            self.assertEqual(path.read_text(), xml)
+            return result
+
+        clean = inspect('<gpx><rte>'+point(30, 'rtept')+point(350, 'rtept')+'</rte></gpx>')
+        self.assertTrue(clean['clean'])
+        xml = ('<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>'+
+               point(-60)+point(30)+point(30)+point(350)+'<trkpt lat="bad"/>'+
+               point(200)+point(300)+'</trkseg><trkseg>'+point(150)+point(220)+'</trkseg></trk></gpx>')
+        result = inspect(xml)
+        self.assertFalse(result['clean'])
+        self.assertEqual(result['counts'], dict(segments=2, duplicates=1, outside=1, invalid=1,
+                                                missing=0, short=0, split=0, warnings=0))
+        self.assertEqual([(c['segment'], c['first'], c['last']) for c in result['choices']],
+                         [(1, 2, 4), (1, 6, 7), (2, 1, 2)])
+        pixels = result['choices'][0]['points']
+        np.testing.assert_allclose(pixels, [[30, 70], [350, 70]], atol=.01)
+        with self.assertRaisesRegex(ValueError, 'single continuous'):
+            dispatch('survey.guide', args)
+        dispatch('survey.fit', dict(token=args['token'], route_pixels=pixels, lidar_confirmed=True,
+                                    width_m=6, follow=False))
+        self.assertFalse(inspect('<gpx><trkseg>'+point(25)+point(28)+'</trkseg></gpx>')['choices'])
+        with self.assertRaisesRegex(ValueError, 'waypoints'):
+            inspect('<gpx><wpt/></gpx>')
+        with self.assertRaisesRegex(ValueError, 'readable XML'):
+            inspect('<gpx>')
         self.store.assert_not_called()
 
     def test_multi_tile_gap_and_misalignment(self):

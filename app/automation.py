@@ -23,6 +23,7 @@ METHODS={
  "collaboration.preview":"Review how many source placements will be added, match or differ. Existing target placements and settings are retained. Required bundle and project.",
  "collaboration.apply":"Add missing source placements in one operation with recovery and stale-save protection. Required bundle and expected_revision.",
  "survey.open":"Preview local paths (GeoTIFF tiles or one LAS/LAZ), or a starter id. Returns a temporary session.",
+ "survey.inspect_guide":"Inspect a local GPX path for this survey token and offer separate continuous guide sections. Read only.",
  "survey.guide":"Read one local GPX track or route into the open survey's pixel coordinates.",
  "survey.fit":"Fit route_pixels on the confirmed LiDAR ground and preview the measured road.",
  "survey.create":"Open the reviewed trim, scale, direction and selected dip repairs as a new full route.",

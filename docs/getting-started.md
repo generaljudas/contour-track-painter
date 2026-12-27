@@ -200,7 +200,18 @@ Give the revised road another name and choose **Create new stage**. Contour vali
 
 ## Contour Wizard
 
-**Source preview** · From a painting, say “Open Free Draw” to start a blank sketch. On a saved Free Draw painting, “Open Edit sketch” reopens the drawing and “Open Bank in 3D” opens its tilt controls. “Open Camber in 3D” opens the installed road editor for a Free Draw or LiDAR draft. These local shortcuts leave editing, saving, building and installation to you.
+**Source preview** · From a painting, say “Open Free Draw” to start a blank sketch. On a saved Free Draw painting, “Open Edit sketch” reopens the drawing and “Open Bank in 3D” opens its tilt controls. “Open Camber in 3D” opens the installed road editor for a Free Draw or LiDAR draft. Open **Contour Wizard** inside either editor to change the road. Select an example or type your own request. Review the proposed numbers, then choose **Apply** or **Discard**. Use the editor’s **Undo** to reverse a change. If you move or switch roads, ask again at the new position.
+
+| Inside | Try asking | What changes |
+|---|---|---|
+| Free Draw | “Add a 200 m straight” then “Add a 24 m right hairpin” | Appends a straight and a semicircle with a 24 m radius, one change at a time. |
+| Free Draw | “Make the road 6 m wide” or “Set grade to -5%” | Replaces the whole width or elevation profile. |
+| Bank in 3D in a sketch | “Bank right 4 degrees over 80 m” | Tilts the sketch around your position, easing into the surrounding road. |
+| Camber in 3D | “Bank left 3 degrees” or “Set bank width to 10 m” | Changes the selected turn. With no selection, an angle adds a turn at your position. An angle cannot replace a recorded pass. Setting a fixed width replaces the selected width profile. |
+| Camber in 3D | “Smooth width by 40 m” | Smooths the selected painted width profile using samples up to 40 m each way. |
+| [Choose a road](survey-review.md) | “Check my GPX” | Explains the import and offers sections to preview on the map. |
+
+These commands and the GPX checks run locally. Other questions need a Wizard host with road editing support. They send your message, recent chat and a summary of the current editor settings or GPX issues to the host and OpenAI. The editor attaches no GPX files, paths or coordinates. Leave private details out of your messages. Close the panel or type “new chat” to clear the conversation. You still choose when to create a stage, save, build or install.
 
 Open a painting and choose **Contour Wizard** in the footer. Write what you want to change. Press **Enter** to send or **Shift+Enter** for a new line. Closing the conversation leaves the tool, map and controls available. Say “new chat” to clear the conversation.
 

@@ -34,6 +34,7 @@ Run `python -B build/OfflineChecks.py` from the repository root. [The runner](..
 ## Change Wizard or a personal tool
 
 - Follow the [editor helper](../app/ui/helper.js) → [desktop request adapter](../app/contour_helper.py) → [workspace planner](../helper/workspace.mjs). Keep [allowed actions](../app/ui/workspace_actions.js) aligned at both ends. The [painting adapter](../app/ui/wizard_paint.js) checks the current snapshot before Apply. A stale proposal must leave edits untouched.
+- The [road Wizard](../app/ui/road_wizard.js) mounts inside each editor dialog. The sketch, camber and survey adapters own validation, undo and stale-state checks. Check [road commands](../app/test_road_wizard.mjs), [camber](../app/test_camber_editor.mjs), [survey UI](../app/test_survey_ui.mjs), [GPX coverage](../app/test_survey_review.py) and [desktop integration](../build/TestPersonalTools.ps1).
 - For [personal tools](../helper/README.md), validate the [shared contract](../app/ui/feature_contract.js) and run [runtime tests](../helper/runtime/test.mjs) plus [workspace tests](../app/test_wizard_workspace.mjs). For the separate [practice editor](../app/ui/editor_lab.js), use [TestEditorExperiment.ps1](../build/TestEditorExperiment.ps1). Check the [Wizard roadmap](wizard-roadmap.md) for planned capabilities.
 
 ## Change the road surface or camber

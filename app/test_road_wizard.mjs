@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import {checkRoadAction,checkActions,projectLayout} from './ui/workspace_actions.js';
+import {localRoadAction,roadReply,proposal} from './ui/road_wizard.js';
+import {planWorkspace} from '../helper/workspace.mjs';
+
+const road=(value,detail)=>({op:'roadEdit',value,detail});
+const bank=road('bank','-4,80');
+for(const [mode,text,expected] of [
+ ['plan','Add a 200 m straight',road('straight','200')],
+ ['plan','Add a 24 m right hairpin',road('rightHairpin','24')],
+ ['plan','Draw a left hairpin with a radius of 15 metres',road('leftHairpin','15')],
+ ['plan','Make the road 6 m wide',road('roadWidth','6')],
+ ['plan','Make it 0.5 m wider',road('roadWidth','6')],
+ ['elevation','Set grade to -5%',road('grade','-5')],
+ ['camber','Bank left 4° over 80 m',bank],
+ ['camber','Could you please bank this corner 4 degrees to the left for 80 meters?',bank],
+ ['installed','Bank right 4° over 80 m',road('bank','4,80')],
+ ['installed','Set bank width to 10 m',road('bankWidth','10')],
+ ['installed','Smooth width by 40 m',road('smoothing','40')],
+ ['survey','Preview section 2',road('section','2')]
+]){
+ const snapshot={state:{mode,width:5.5}};
+ const {operation}=await roadReply(()=>{throw Error('Local requests must stay local')},snapshot,text,[]);
+ assert.deepEqual(operation,expected);
+ checkRoadAction(mode,operation);
+}
+for(const request of ['Do not bank left 4°','Bank left 4° and save','explain bank left 4°','Bank left NaN'])
+ assert.equal(localRoadAction(request,'plan'),undefined);
+for(const item of [road('bank','0,0'),road('grade','Infinity'),road('straight','29001'),road('smoothing','1.1'),
+ road('bank','17'),road('bank','2,80,4'),road('roadWidth','2'),road('section','0'),road('section','2.3'),
+ road('bankWidth','19'),road('leftHairpin','7'),road('install','0')])
+ assert.throws(()=>checkActions([item]));
+assert.throws(()=>checkActions([bank,bank]));
+assert.throws(()=>checkRoadAction('survey',bank));
+assert.throws(()=>projectLayout({layout:{},buttons:{order:[]}},[bank]));
+
+const state={mode:'installed',length:500,station:200,selection:'new'};
+let valid=true,applied=false;
+const snapshot={state,current:()=>valid,propose:(...args)=>{
+ assert.deepEqual(args,['bank',-4,80]);
+ return {summary:'Turn',apply(){applied=true}};
+}};
+const answer={decision:'allow',intent:'preview',actions:[bank],proposal:'',reply:'Try this turn.',revise:false,escalate:false};
+async function plan(context,actions){
+ const fetcher=async()=>Response.json({status:'completed',usage:{input_tokens:100,output_tokens:50},
+  output:[{content:[{type:'output_text',text:JSON.stringify({...answer,actions})}]}]});
+ return planWorkspace('Try a gentle left tilt here',JSON.stringify(context),'fixture',{fetcher});
+}
+const context={state:{roadEditor:state},turns:[]};
+const request=async(method,data)=>{
+ if(method==='status')return {chat:true,workspace:2,roadEditor:1};
+ assert.equal(method,'plan');
+ assert.equal(data.context,'Contour workspace v2\n'+JSON.stringify(context));
+ return plan(context,[bank]);
+};
+const text='Try a gentle left tilt here';
+const result=await roadReply(request,snapshot,text,[]);
+const turn=proposal(snapshot,result.operation);
+assert.equal(applied,false);
+valid=false;
+assert.throws(()=>turn.apply(),/changed/);
+assert.equal(applied,false);
+valid=true;
+await assert.rejects(roadReply(async(method,data)=>{
+ const response=await request(method,data);
+ if(method==='plan')valid=false;
+ return response;
+},snapshot,text,[]),/changed/);
+await assert.rejects(plan(context,[road('grade','4')]));
+await assert.rejects(plan(context,[{op:'editRoute',value:'open',detail:''}]));
+await assert.rejects(plan({state:{},turns:[]},[bank]));
+const old=await roadReply(async method=>{
+ assert.equal(method,'status');
+ return {chat:true,workspace:2};
+},snapshot,text,[]);
+assert.match(old.reply,/local road commands/);
+console.log('Road Wizard quick edits, request boundaries, stale editor checks and planner passed.');
