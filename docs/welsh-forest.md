@@ -1,6 +1,6 @@
 # Welsh Forest iteration log
 
-The [source preview](getting-started.md#choose-your-ecosystem) includes Welsh Forest. The [0.3.26 download](status.md) predates it. These trials used successive builds on one installation. They document what appeared in offline replay and leave full driving and performance checks open. See the [engineering index](engineering.md), [performance study](stage-performance/README.md) and [review procedure](../build/StageInspection/README.md).
+The [Windows beta](getting-started.md#choose-your-ecosystem) includes Welsh Forest. The [0.3.26 download](status.md) predates it. These trials used successive builds on one installation. They document what appeared in offline replay and leave full driving and performance checks open. See the [engineering index](engineering.md), [performance study](stage-performance/README.md) and [review procedure](../build/StageInspection/README.md).
 
 ## Method
 
@@ -11,6 +11,12 @@ The survey ends around 16 m from the centreline. Generate an editable foreground
 **Measured relief in the current source.** The [outer mesh builder](../app/dune_surround.py) now inserts the retained hill samples after preparing the forest grid, so the height blend uses the correct coordinates. The [regression test](../app/test_forest_fill.py) checks two measured points, exclusions and a closed join. Rebuild a full route with measured hills and check its skyline in ACR. The earlier replay observations below describe the builds tested at the time.
 
 Keep the stock woody draw ranges. The previous bush pop-in failure rules out judging these changes from stationary frame times alone. Use the dense native encoder with its corrected hierarchy and a maximum of 224 slots per component. Preserve the legacy presets and individual edits. Keep the active scratch build on SSD, logs and review gallery separate, and all other installs intact.
+
+## Survey width and the Welsh recipe
+
+The Windows beta uses the Hafren road and Welsh woodland. On a wide LiDAR apron, the forest continues across measured ground from 22 m out to the survey boundary, leaving space for manually placed items. Rebuilding such a draft can add trees and change shade or frame times. Narrow surveys retain the earlier exterior fill.
+
+On the Kuri Bush forest sprint, separate runs at the pre-pavement revision and after the woodland changes matched on all 417,977 generated placements, 115,729 fitted outer placements, gravel and shoulder geometry, tyre collision and 360° terrain. The historical draft contained 66 fewer placements than either fresh fill. The test compared generation and lighting settings without driving or replacing the draft.
 
 ## Extended forest visibility
 
@@ -177,7 +183,7 @@ For the regression, start from each original unbanked painting and apply the sam
 
 The largest Pánuco difference occurred at a direct lane-to-outer-gravel join near 4,707 m. For the sprint use 100 m turns centred at 338, 872, 2,238 and 5,100 m with added angles of +8°, +4°, −8° and −6°. Repeat with Original, 6, 10 and 18 m bank widths. All six cases passed the byte checks and both shading vectors matched across the tested gravel joins. The separate soil join retained its previous shading.
 
-These results establish continuity in the generated mesh. Repeat the wet camera and driving checks on a rebuilt banked stage to assess the visible result. The [source preview's camber workflow](getting-started.md#add-camber-to-an-installed-road) can refresh eligible older banks. A scenery-only rebuild retains the previously approved edges.
+These results establish continuity in the generated mesh. Repeat the wet camera and driving checks on a rebuilt banked stage to assess the visible result. The [beta camber workflow](getting-started.md#add-camber-to-an-installed-road) can refresh eligible older banks. A scenery-only rebuild retains the previously approved edges.
 
 ## First preview on Hafren Ridge
 

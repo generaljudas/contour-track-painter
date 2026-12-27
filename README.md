@@ -3,7 +3,7 @@
 | What you want to do | Start here |
 | --- | --- |
 | Drive a finished stage | [Christmas Rally R2 stage ZIPs](https://generaljudas.github.io/contour-track-painter/) · [Stage checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) |
-| Make or edit a stage | [Contour 0.3.26 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26) · [Setup and first track](docs/getting-started.md) |
+| Make or edit a gravel stage | [Stable 0.3.26 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26) · [Forest Gravel beta for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27-beta.1) · [Setup and first track](docs/getting-started.md) |
 | Check what has shipped | [Release status and changes on main](docs/status.md) |
 | Work on Contour | [Engineering guide](docs/engineering.md) · [Roadmap](docs/roadmap.md) |
 
@@ -24,7 +24,9 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 **Contour 0.3.26** uses **Elatia Blend 1.0** gravel by default on new Free Draw and LiDAR roads. The install review identifies the gravel profile and build ID.
 
-**Source preview.** After importing a sketch or survey, [choose an ecosystem](docs/getting-started.md#choose-your-ecosystem) to add editable plants, a road surface and a 360° landscape together. **Forest Gravel** uses Hafren gravel and Welsh woodland. [**Forest Pavement**](docs/forest-pavement.md) pairs Munster asphalt with mixed woods and fitted guardrails. **Desert Gravel** pairs Greece foliage with Elatia gravel. The chooser and Welsh Forest are absent from the 0.3.26 download. Use offline Free Practice to review a built stage.
+**[Forest Gravel for Windows · 0.3.27-beta.1](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27-beta.1)** adds the [ecosystem chooser](docs/getting-started.md#choose-your-ecosystem) to full Free Draw and LiDAR routes. **Forest Gravel** combines Hafren gravel, a blended verge, Welsh woodland, local lighting and forested 360° hills. **Desert Gravel** pairs Greece planting with Elatia gravel and dunes. Extract the beta into a separate folder. Keep a backup of your existing workspace. The stable 0.3.26 editor cannot open Welsh Forest drafts.
+
+[Forest Pavement](docs/forest-pavement.md) remains a developer preview. Use its original editor to open pavement drafts.
 
 [Try a showcase](#try-your-first-stage) · [Draw a stage](#draw-a-stage-in-free-draw) · [Import a survey](#make-a-stage-from-your-own-road) · [Paint in 3D](#paint-in-3d)
 
@@ -89,7 +91,7 @@ For a real road, choose **New Track → Import LiDAR** and load a supported grou
 
 ## For developers
 
-The [engineering guide](docs/engineering.md) maps tasks to code, tests and research. Check [release status](docs/status.md) before relying on a feature from `main`. Automatic cleanup of older builds and **Project → Recover published stage** are on `main` and absent from the 0.3.26 ZIP.
+The [engineering guide](docs/engineering.md) maps tasks to code, tests and research. Check [release status](docs/status.md) before relying on a feature from `main`. Automatic cleanup of older builds and **Project → Recover published stage** are in the Forest Gravel beta. Keep named drafts for unpublished changes.
 
 Contour has a C# Windows host, a JavaScript editor in WebView2, and a Python worker. The worker fits the road from the survey, prepares scenery and timing, and packs the stage with resources from the user’s game. The build uses a saved copy of the draft. The installer applies the file changes the user reviewed and records them for recovery.
 

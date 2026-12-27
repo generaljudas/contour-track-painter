@@ -4,7 +4,7 @@ export const brief={
  allow:'One useful, immediately testable tool or refinement in the requested mode. Creative ideas welcome. Allow short follow-ups to a prior tool.',
  clarify:'Unclear goal or missing information. Ask what the person was doing and what outcome would help.',
  roughness:'Building or modifying road geometry, bumps, dips or driving physics. Reading sample elevations or flagging grade changes is supported.',
- pavement:'Forest Pavement covers a whole route. The assistant can mark possible transitions but cannot change the surface or mix sections.',
+ pavement:'Changing road surfaces or adding pavement. The assistant can mark possible transitions but cannot change the surface or mix sections.',
  environment:'Building weather, puddles, new assets or new scenery systems. Tools placing the chosen scenery asset or removing recent matches with review are supported.',
  core:'Requires file access, a new import format, external data, persistent edits, native editor changes, cooking or installation.',
  smaller:'Several independent changes or too large for one preview. Ask for one testable action.',
@@ -45,6 +45,13 @@ export const guidance={
  slopes:['Try Slope Changes','Open the finished tool to find grade changes on this road. You can refine it afterwards.'],
  example:['Try Corner Scout','Open the finished example to locate bends on this road. You can refine it afterwards.']
 };
+
+// Chat and the feature panel share the same stage-specific answer.
+export function guidanceFor(code,editor){
+ if(code==='pavement'&&editor.read?.()?.survey?.stage?.forest_pavement_available===false)
+  return ['Gravel stages','This version builds gravel stages. You can mark a section on the map and measure its length.','section'];
+ return guidance[code];
+}
 
 export const benefits={
  navigation:'Finding places on the road', visibility:'Making controls or information easier to see',

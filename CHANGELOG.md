@@ -1,5 +1,12 @@
 # Changes
 
+## 0.3.27-beta.1
+
+- On a full Free Draw or LiDAR route, select **Forest Gravel** or **Desert Gravel**. Each choice sets the surface, planting and landscape. Keep editing manually or save a named draft and build.
+- Forest Gravel includes Hafren gravel and verges, woodland on surveyed ground and surrounding ridges, and stage-local lighting. Compatible gravel roads support camber edits.
+- Successful updates remove superseded editor builds. **Project → Recover published stage** downloads a verified copy of a supported published stage. Save and back up unpublished drafts separately.
+- The Windows beta protects Forest Pavement drafts from editing. Use a compatible developer preview for those drafts.
+
 ## 0.3.26
 
 - Use Elatia Blend 1.0 by default on new Free Draw and LiDAR gravel roads, including routes without a distant landscape. Match the wheel tracks and roadside blend across repeated texture tiles.

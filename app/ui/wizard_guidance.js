@@ -1,4 +1,4 @@
-import {ideas,opportunities,guidance,benefits} from './wizard_brief.js';
+import {ideas,opportunities,guidance,guidanceFor,benefits} from './wizard_brief.js';
 
 export function ideaGuide(root,editor){
  const get=name=>root.querySelector('#feature'+name);
@@ -29,7 +29,7 @@ export function ideaGuide(root,editor){
  }
  function show(code,text=prompt.value){
   if(!Object.hasOwn(guidance,code))throw Error('Update Contour to see this suggestion.');
-  const [title,message,...keys]=guidance[code];
+  const [title,message,...keys]=guidanceFor(code,editor);
   const heading=document.createElement('strong'),body=document.createElement('p');
   heading.textContent=title;body.textContent=message;
   panel.replaceChildren(heading,body,...keys.map(pick));

@@ -1,6 +1,6 @@
 # Forest pavement
 
-In the source preview, use **Forest Pavement** for a narrow asphalt route through mixed woodland in the style of Munster. This choice appears in the same [ecosystem chooser](getting-started.md#choose-your-ecosystem) as Forest Gravel and Desert Gravel. The public 0.3.26 installer predates the forest options.
+The Windows Forest Gravel beta excludes this developer preview. In a source build, use **Forest Pavement** for a narrow asphalt route through mixed woodland in the style of Munster. This choice appears in the same [ecosystem chooser](getting-started.md#choose-your-ecosystem) as Forest Gravel and Desert Gravel. The public 0.3.26 installer predates the forest options.
 
 1. Import the ground survey or complete a Free Draw route. Use a full route with no installed camber edits.
 2. Select **Forest Pavement**. To add event ribbons, leave **Stage dressing → Rally tape** checked. Contour reserves room while planting.

@@ -1,4 +1,5 @@
 """Resolve portable application dependencies and per-user state before imports."""
+from functools import cache
 import json
 import os
 import struct
@@ -9,6 +10,21 @@ from pathlib import Path
 APP = Path(__file__).resolve().parent
 PROFILE = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'ContourTrackPainter'
 SETTINGS = PROFILE / 'setup.json'
+
+
+@cache
+def forest_pavement_available():
+    """Source editors keep the preview. A distribution declares its own presets."""
+    manifest = APP / 'PACKAGE-MANIFEST.json'
+    if not manifest.is_file():
+        return True
+    return json.loads(manifest.read_bytes()).get('forest_pavement_available', True) is True
+
+
+def require_forest_pavement():
+    if not forest_pavement_available():
+        raise ValueError('Forest Pavement requires a compatible preview of Contour. '
+                         'Your saved draft has not been changed.')
 
 
 def settings():

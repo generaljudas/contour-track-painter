@@ -264,8 +264,8 @@
 </section>
 <section id="greeceFillPanel" class="layers" aria-labelledby="autofillHeading" hidden>
 <h4 id="autofillHeading">Custom autofill</h4>
-<p>For a complete stage, choose Ecosystem above. Forest Gravel uses a 1.2 m shoulder by default. Forest Pavement fits the road edge. Greece Style Fill uses the selected desert background.</p>
-<div class="autofill-controls"><select id="autofillType" aria-label="Autofill type" disabled><option value="greece">Greece Style Fill</option><option value="forest">Forest Gravel</option><option value="pavement">Forest Pavement</option></select><button type="button" id="greeceFill" disabled>Apply fill</button></div>
+<p>For a complete stage, choose Ecosystem above. Forest Gravel uses a 1.2 m shoulder by default. <span id="pavementHint" hidden>Forest Pavement fits the road edge. </span>Greece Style Fill uses the selected desert background.</p>
+<div class="autofill-controls"><select id="autofillType" aria-label="Autofill type" disabled><option value="greece">Greece Style Fill</option><option value="forest">Forest Gravel</option><option id="autofillPavement" value="pavement" hidden disabled>Forest Pavement</option></select><button type="button" id="greeceFill" disabled>Apply fill</button></div>
 </section>
 <div class="selection"><div id="bigIcon"></div><div id="assetGroup"></div><h3 id="assetName">Select an asset</h3><div id="assetPath"></div><p id="assetSizeNotice" class="asset-size-notice" hidden></p><p id="assetAdvisory" class="asset-advisory" role="status" hidden></p></div>
 <div class="settings"><div class="setting-title"><h4>Placement</h4><span id="brushType">Scatter</span></div>
@@ -304,7 +304,7 @@
    <span>Hafren gravel, grassy banks and dense spruce stands that continue onto the ridges.</span>
    <b>Apply forest gravel →</b>
   </button>
-  <button id="choosePavement" type="button">
+  <button id="choosePavement" type="button" hidden disabled>
    <svg viewBox="0 0 320 108" aria-hidden="true" fill="none">
     <use href="#ecoWoods"/>
     <g id="ecoMaple">

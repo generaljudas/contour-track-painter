@@ -11,7 +11,7 @@ import {matchesTestingFilter,testingDescription} from "./asset_testing.js";
 import {fineDetailSize,matchesSizeFilter} from "./asset_size.js";
 import {Survey,View,ink,tint} from "./map.js";
 import {CollaborationUI} from "./collaboration_ui.js";
-import {GreeceFillUI, applyGreeceFill, setBackground} from "./greece_fill_ui.js";
+import {GreeceFillUI, applyGreeceFill, checkDraftSurface, setBackground} from "./greece_fill_ui.js";
 import {bindDressing,showDressing,dressingPreview} from "./stage_dressing.js";
 import {WorkflowUI} from "./workflow_ui.js";
 import {startNotice,startScreen} from "./start.js";
@@ -142,6 +142,7 @@ async function checkpoint(name,replaceDraft,{showProgress=false}={}){
 }
 async function restoreDraft(id){
  if(pendingChanges&&!confirm('Discard unsaved changes and open this draft?'))throw Error('Draft opening cancelled.');await saveChain.catch(()=>{});const result=await rpc('draft.restore',{stage:doc.stage,id,expected_revision:savedRevision});
+ checkDraftSurface(stage,result.project);
  doc=result.project;savedRevision=result.revision;serial++;pendingChanges=false;history=[];future=[];refresh();syncFar();syncRoadWidth();syncLoadingPhoto();$('saveStatus').textContent='Draft opened';return result;
 }
 window.contourClose=async()=>{
@@ -790,6 +791,8 @@ async function load(key,imported=null,drive=null){
     await rpc('draft.restore',{stage:key,id:drive.id,expected_revision:current.revision});
    s.name=d.draft.name;
   }
+  checkDraftSurface(s,imported||d.project);
+  greeceFillUI.configure(s);
   if(home){
    const assets=[...ctx.assets.values()];
    const first=s.new_stage&&ctx.assets.get('/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03');

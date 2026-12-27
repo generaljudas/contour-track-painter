@@ -4,7 +4,7 @@ This guide covers the three **editor showcases** in [Contour 0.3.26 for Windows]
 
 **Looking for downloadable stages?** The [stage download page](https://generaljudas.github.io/contour-track-painter/) offers playable ZIPs for El Habal, Pánuco and Free Draw Hairpin Test. Check the [R2 ZIP checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). Remove any previous copy of the same stage through its original manager before changing installation methods. For an older Setup installation, reopen its installer for maintenance.
 
-Use **New Track → Import LiDAR** to make a stage from your own survey. The [ecosystem chooser and Welsh Forest](getting-started.md#choose-your-ecosystem) are in the source preview. The 0.3.26 ZIP and these three showcase layouts are unchanged. [Survey guide](survey-review.md) · [Release status and changes on main](https://github.com/generaljudas/contour-track-painter/blob/main/docs/status.md)
+Use **New Track → Import LiDAR** to make a stage from your own survey. The [ecosystem chooser and Welsh Forest](getting-started.md#choose-your-ecosystem) are in the [Windows beta 0.3.27-beta.1](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27-beta.1). The 0.3.26 ZIP and these three showcase layouts are unchanged. [Survey guide](survey-review.md) · [Release status and changes on main](https://github.com/generaljudas/contour-track-painter/blob/main/docs/status.md)
 
 ## Get on the road
 

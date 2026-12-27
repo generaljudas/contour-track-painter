@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.3.26'
+VERSION = '0.3.27-beta.1'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -187,15 +187,15 @@ def main():
         'Extract the complete folder and open Contour.exe. First-run setup finds your Steam ACR installation '
         'and asks where to keep projects and builds. Microsoft Edge WebView2 Runtime is required. '
         'Contour offers the official Microsoft download if it is missing.\n\n'
-        'Contour makes gravel and paved rally stages you can drive offline in Assetto Corsa Rally. To try a finished stage, '
+        'Contour makes gravel rally stages you can drive offline in Assetto Corsa Rally. To try a finished stage, '
         'open New Track, select El Habal - La Noria, Pánuco - Copala or FENCING/CONES TEST, then choose Build & Install. '
         'Review the install plan and close ACR before installing.\n\n'
         'To draw an original stage, choose New Track > Open Free Draw. Save its JSON in the browser, '
         'then choose Import sketch and paint, save and build the new road. '
         'For a real location, choose New Track > Import LiDAR. LiDAR supplies the terrain. '
         'Trace the road yourself or use a GPX file as an optional route guide. Shape the route, add scenery, '
-        'save your draft and choose Build & Install. The creator workflow has been tested with desert and Greece-style '
-        'gravel. Choose Ecosystem for Welsh Forest gravel, Welsh Forest pavement or Desert Dunes. See docs/getting-started.md for setup or '
+        'choose Ecosystem > Forest Gravel or Desert Gravel, save your draft and choose Build & Install. '
+        'See docs/getting-started.md for setup or '
         'docs/survey-review.md for the full import walkthrough.\n\n'
         'To update, save your draft, reopen Contour and click Update available next to the logo. '
         'For a manual update, extract the whole ZIP into a new folder and open Contour.exe with your existing workspace.\n\n'
@@ -209,7 +209,8 @@ def main():
     # locally and do not belong in the portable payload.
     for file in output.rglob('*.pyc'):
         file.unlink()
-    manifest = dict(version=VERSION, desktop_update=1, upstream=REMIX_PIN, python='3.12', numpy='2.3.5', scipy='1.16.3', pillow='13.0.0',
+    manifest = dict(version=VERSION, desktop_update=1, forest_pavement_available=False,
+                    upstream=REMIX_PIN, python='3.12', numpy='2.3.5', scipy='1.16.3', pillow='13.0.0',
                     laspy='2.7.0', lazrs='0.9.0', pyproj='3.8.0', certifi='2026.11.20',
                     node=node_version, wasm_sha256=WASM_HASH,
                     files={p.relative_to(output).as_posix():digest(p) for p in output.rglob('*') if p.is_file()})
