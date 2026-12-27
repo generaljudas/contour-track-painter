@@ -22,20 +22,27 @@ def sponsored_origin():
         origin, expires = _directory
         if time.monotonic() < expires:
             return origin
-        conn = http.client.HTTPSConnection('raw.githubusercontent.com', timeout=5)
-        try:
-            conn.request('GET', '/generaljudas/contour-track-painter/main/docs/wizard-host.json')
-            response = conn.getresponse()
-            if response.status != 200:
-                raise ValueError('Wizard directory unavailable.')
-            origin = json.loads(response.read(1024)).get('origin')
-            if origin is not None and not re.fullmatch(
-                    r'https://[a-z0-9][a-z0-9-]{0,62}\.ngrok-free\.(?:app|dev)', origin):
-                raise ValueError('Invalid Wizard address.')
-            _directory = (origin, time.monotonic() + (300 if origin else 30))
-            return origin
-        finally:
-            conn.close()
+        # A transient directory error should not disable planning for the whole turn.
+        for attempt in range(2):
+            conn = http.client.HTTPSConnection('raw.githubusercontent.com', timeout=5)
+            try:
+                conn.request('GET', '/generaljudas/contour-track-painter/main/docs/wizard-host.json')
+                response = conn.getresponse()
+                if response.status in (502, 503, 504) and not attempt:
+                    continue
+                if response.status != 200:
+                    raise ValueError('Wizard directory unavailable.')
+                origin = json.loads(response.read(1024)).get('origin')
+                if origin is not None and not re.fullmatch(
+                        r'https://[a-z0-9][a-z0-9-]{0,62}\.ngrok-free\.(?:app|dev)', origin):
+                    raise ValueError('Invalid Wizard address.')
+                _directory = (origin, time.monotonic() + (300 if origin else 30))
+                return origin
+            except (OSError, http.client.HTTPException):
+                if attempt:
+                    raise
+            finally:
+                conn.close()
 
 
 def installation_token(origin):

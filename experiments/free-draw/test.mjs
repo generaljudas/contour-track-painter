@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 import g from './geometry.js';
+import generateStage from './stage.js';
 import bank from './banking.js';
 
 const near = (x,y) => assert.ok(Math.abs(x-y)<1e-8, x+' vs '+y);
@@ -433,4 +434,34 @@ test('the sky disk stays on one world bearing and leaves the frame behind the ca
   near(Math.atan((x-600)/672)-Math.atan((u-600)/672),.3);
   assert.ok(y>0&&v>0&&x>u);
   assert.deepEqual(sky(Math.PI),[]);
+});
+
+test('generation keeps distance, sketch limits, grade and banking across styles',()=>{
+  let seed=17;
+  const random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+  const shapes=new Set();
+  for(const style of ['wild','flowing','fast']){
+    for(const terrain of ['rolling','climb','flat','descent']){
+      for(const length of [500,4200,10000]){
+        const width=length===500?12:5.5;
+        const {road,bends}=generateStage(g,length,style,terrain,width,random);
+        assert.equal(road.warning,'');
+        assert.ok(Math.abs(road.length-length)<.05);
+        assert.ok(road.peak<18&&bends>1);
+        assert.ok(road.doc.path.length<=2000);
+        const end=road.line.at(-1);
+        if(terrain==='flat')assert.equal(road.peak,0);
+        if(terrain==='climb')assert.ok(end.z>0);
+        if(terrain==='descent')assert.ok(end.z<0);
+        if(style==='wild'&&length>=4200){
+          assert.ok(bends>=25);
+          assert.ok(road.line.some(p=>p.camber>3)&&road.line.some(p=>p.camber< -3));
+        }
+        assert.ok(road.line.every(p=>p.width===width&&Math.abs(p.camber)<10));
+        assert.equal(end.camber,0);
+        shapes.add(JSON.stringify(road.doc.path));
+      }
+    }
+  }
+  assert.equal(shapes.size,36);
 });

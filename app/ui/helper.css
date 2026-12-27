@@ -178,7 +178,10 @@ dialog:has(>.road-wizard:not([hidden])){--wizard-space:320px}
 .road-wizard button,#camber .road-wizard button{font-size:13px;white-space:normal;text-align:left;padding:8px 10px}
 .rw-options button{background:#fffef9;color:#235540;border-color:#b9cbb9}
 .rw-plan{padding:13px;border-radius:8px;background:#fcf0cc;color:#3f371e}
-.rw-plan>div{display:flex;gap:6px;margin-top:12px}
+.rw-plan>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.rw-map{width:100%;margin-top:10px;border-radius:6px;background:#153d34}
+.rw-plan label{display:flex;align-items:center;font-size:13px;margin-top:9px;gap:6px;cursor:pointer}
+.rw-plan input{margin:0;accent-color:#194636}
 .road-wizard form{display:flex;gap:6px;align-items:end;padding:12px 12px 6px;border-top:1px solid var(--line)}
 .road-wizard textarea{resize:none;flex:1;min-width:0;border-radius:6px;padding:9px;background:#fff;border:1px solid #b5c4b5;color:inherit;font:inherit}
 .rw-privacy{color:#526758;font-size:11px;line-height:1.4;padding:3px 13px 13px}

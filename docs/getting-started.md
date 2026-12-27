@@ -202,6 +202,10 @@ Give the revised road another name and choose **Create new stage**. Contour vali
 
 **Source preview** · From a painting, say “Open Free Draw” to start a blank sketch. On a saved Free Draw painting, “Open Edit sketch” reopens the drawing and “Open Bank in 3D” opens its tilt controls. “Open Camber in 3D” opens the installed road editor for a Free Draw or LiDAR draft. Open **Contour Wizard** inside either editor to change the road. Select an example or type your own request. Review the proposed numbers, then choose **Apply** or **Discard**. Use the editor’s **Undo** to reverse a change. If you move or switch roads, ask again at the new position.
 
+**Draw a complete stage** · In Free Draw, try “Surprise me with a wild stage” or “Draw a fast 3 km downhill stage.” Pick a length from 0.5 to 10 km. The Wizard draws linked bends, sets the banking and shapes the elevation. Choose **Shuffle** for another layout. You can also ask for a flowing route, flatter terrain, an uphill run or a road width from 3 to 12 m. Review the proposed dimensions before accepting. A whole stage replaces the sketch and its profiles in one undoable step.
+
+**Drive it blind** · Check **Start in 3D with the map hidden** before you apply. Surprise requests check it for you. Hold **W** to move in the 3D editor and use **Space** to stop. Choose **Map** to see the route. To keep editing, return to **Plan**. Name the road and choose **Create new stage** when ready. You still need to build and install to drive it in ACR.
+
 | Inside | Try asking | What changes |
 |---|---|---|
 | Free Draw | “Add a 200 m straight” then “Add a 24 m right hairpin” | Appends a straight and a semicircle with a 24 m radius, one change at a time. |
@@ -211,7 +215,7 @@ Give the revised road another name and choose **Create new stage**. Contour vali
 | Camber in 3D | “Smooth width by 40 m” | Smooths the selected painted width profile using samples up to 40 m each way. |
 | [Choose a road](survey-review.md) | “Check my GPX” | Explains the import and offers sections to preview on the map. |
 
-These commands and the GPX checks run locally. Other questions need a Wizard host with road editing support. They send your message, recent chat and a summary of the current editor settings or GPX issues to the host and OpenAI. The editor attaches no GPX files, paths or coordinates. Leave private details out of your messages. Close the panel or type “new chat” to clear the conversation. You still choose when to create a stage, save, build or install.
+The quick examples and GPX checks run locally. If the host is unavailable, Free Draw can still interpret common whole-stage requests. Other requests use a Wizard host with road editing support. They send your message, recent chat and a summary of the current editor settings or GPX issues to the host and OpenAI. The editor attaches no GPX files, paths or coordinates. Leave private details out of your messages. Close the panel or type “new chat” to clear the conversation. You still choose when to create a stage, save, build or install.
 
 Open a painting and choose **Contour Wizard** in the footer. Write what you want to change. Press **Enter** to send or **Shift+Enter** for a new line. Closing the conversation leaves the tool, map and controls available. Say “new chat” to clear the conversation.
 

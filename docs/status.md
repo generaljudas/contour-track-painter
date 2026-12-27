@@ -29,7 +29,7 @@ Contour 0.3.27 includes editor build retention and published stage recovery. The
 
 ## Source preview after 0.3.27
 
-[New Track](getting-started.md#start-a-road-in-the-source-preview) groups the four starting choices and opens Free Draw inside Contour. The [Wizard](getting-started.md#contour-wizard) can open the drawing and installed camber editors and propose reversible road changes inside them. [GPX review](survey-review.md) can diagnose imports and preview a single cleaned section. Quick edits run locally. Free-form road planning needs the updated Wizard host. The sketch preview keeps visible roads around sharp bends and anchors the sky disk to the landscape. The 0.3.27 download still uses a browser and JSON import for new drawings.
+[New Track](getting-started.md#start-a-road-in-the-source-preview) groups the four starting choices and opens Free Draw inside Contour. The [Wizard](getting-started.md#contour-wizard) can open the drawing and installed camber editors and propose reversible road changes inside them. [GPX review](survey-review.md) can diagnose imports and preview a single cleaned section. Free Draw can generate and shuffle a whole stage and start a 3D preview with the map hidden. Quick edits run locally. Free-form road planning needs the updated Wizard host. The sketch preview keeps visible roads around sharp bends and anchors the sky disk to the landscape. The 0.3.27 download still uses a browser and JSON import for new drawings.
 
 ## Experiments and open questions
 

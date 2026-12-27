@@ -8,7 +8,7 @@ export const shortcuts=['newTrack','paint','saveDraft','build','driverMode','dra
 export const examples=['Roadside Rows','Nearby Cleanup','Hillside Groves','Corner Scout','Slope Changes'];
 const navigation=['editRoad','roadBack',...shortcuts];
 export const roadOperations={
- plan:['straight','leftHairpin','rightHairpin','roadWidth','grade','bank'],
+ plan:['stage','straight','leftHairpin','rightHairpin','roadWidth','grade','bank'],
  installed:['bank','bankWidth','smoothing'],survey:['section']
 };
 export const vocabulary={
@@ -38,6 +38,13 @@ export function checkActions(actions){
   if(Array.isArray(vocabulary[op])&&!vocabulary[op].includes(value))bad();
   if(op==='roadEdit'){
    const parts=detail.split(',');
+   if(value==='stage'){
+    const [length,style,terrain,width]=parts;
+    if(parts.length!==4||!numeric(length)||Number(length)<500||Number(length)>10000||
+       !['wild','flowing','fast'].includes(style)||!['flat','rolling','climb','descent'].includes(terrain)||
+       !numeric(width)||Number(width)<3||Number(width)>12)bad();
+    return {op,value,detail};
+   }
    if(parts.length>(value==='bank'?2:1)||!parts.every(numeric))bad();
    const [n,span]=parts.map(Number);
    const [lo,hi]={straight:[1,29000],leftHairpin:[8,100],rightHairpin:[8,100],
@@ -89,5 +96,9 @@ export function checkRoadAction(mode,action){
  const group=['plan','camber','elevation'].includes(mode)?'plan':mode;
  if(checked.op!=='roadEdit'||!Object.hasOwn(roadOperations,group)||!roadOperations[group].includes(checked.value))
   throw Error('That action is unavailable in this editor.');
+ if(checked.value==='stage'){
+  const [length,style,terrain,width]=checked.detail.split(',');
+  return ['stage',Number(length),style,terrain,Number(width)];
+ }
  return [checked.value,...checked.detail.split(',').map(Number)];
 }

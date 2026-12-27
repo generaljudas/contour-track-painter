@@ -36,7 +36,7 @@ Copy-Item -LiteralPath (Join-Path $appSource 'ui') -Destination $output -Recurse
 $freeDrawSource = Join-Path (Split-Path -Parent $PSScriptRoot) 'experiments\free-draw'
 $freeDrawOutput = Join-Path $output 'free-draw'
 [void][IO.Directory]::CreateDirectory($freeDrawOutput)
-foreach ($name in @('index.html','sketch.css','geometry.js','banking.js','drive-view.js','sketch.js','side-view.js','ride.js')) {
+foreach ($name in @('index.html','sketch.css','geometry.js','stage.js','banking.js','drive-view.js','sketch.js','side-view.js','ride.js')) {
     Copy-Item -LiteralPath (Join-Path $freeDrawSource $name) -Destination $freeDrawOutput
 }
 if ($Wizard) { Copy-Item -LiteralPath $wizardBundle -Destination (Join-Path $output 'ui') }

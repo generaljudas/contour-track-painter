@@ -1,5 +1,6 @@
 import {checkRoadAction} from './workspace_actions.js';
 
+const newStages=['Surprise me with a wild stage','Draw a fast 3 km stage','Draw a technical downhill stage'];
 const examples={
  sketch:['Add a 200 m straight','Add a 24 m right hairpin','Make the road 6 m wide','Set grade to -5%','Bank right 4° over 80 m'],
  installed:['Bank right 4° over 80 m','Bank left 3°','Set bank width to 10 m','Smooth width by 40 m']
@@ -38,13 +39,62 @@ export function localRoadAction(text,mode,state={}){
   return action('bank',m[2]==='left'?-Number(m[1]):Number(m[1]),m[3]);
 }
 
+// Keep whole-stage requests useful even when the sponsor cannot be reached.
+// Always preview, and never turn a question or a local adjustment into a replacement.
+function stageRequest(text,state){
+ if(state.stageGenerator!==1||group(state.mode)!=='sketch')return;
+ const s=text.toLowerCase().trim().replace(/^(?:(?:could|can|would) you |please )+/,'');
+ if(!/^(?:draw|build|design|make|give|create|generate|surprise|sketch|i want|i'd like)\b/.test(s)||
+   !/\b(?:track|road|stage|route|course|surprise me)\b/.test(s)||
+   /^(?:make|give) (?:the|this|my|that) (?:road|stage|track|route|course)\b/.test(s)||
+   /\b(?:do not|don['’]?t|never|without|no)\s+(?:make|draw|generate|replace|change|build|create|add|turns|hairpins)\b/.test(s))return;
+ const distance=s.match(/(\d+(?:\.\d+)?)\s*(km|kilomet(?:er|re)s?|miles?|mi|m|met(?:er|re)s?)\b(?!\s+wide)/);
+ const metres=distance?Math.round(Number(distance[1])*(distance[2][0]==='k'?1000:distance[2].startsWith('mi')?1609.344:1)):
+  /\bshort\b/.test(s)?1500:/\blong\b/.test(s)?7200:4200;
+ const style=/wild|turn after turn|twist|crazy|surprise|unpredict|hairpin|switchback|technical|tight|blind|winding|chaos/.test(s)?'wild':
+  /fast|quick|speed|sweep/.test(s)?'fast':'flowing';
+ const terrain=/flat/.test(s)?'flat':/downhill|descent/.test(s)?'descent':/uphill|climb/.test(s)?'climb':'rolling';
+ const width=s.match(/(\d+(?:\.\d+)?)\s*(?:m|met(?:er|re)s?)\s+wide\b/)?.[1]??5.5;
+ return action('stage',[metres,style,terrain,width].join(','));
+}
+
+function stagePreview(box,samples,blind){
+ const canvas=document.createElement('canvas');
+ canvas.width=480;canvas.height=260;canvas.className='rw-map';
+ canvas.setAttribute('aria-label','Stage layout and elevation profile');
+ const ctx=canvas.getContext('2d');
+ const extent=i=>{
+  const values=samples.map(p=>p[i]);
+  const low=Math.min(...values);
+  return [low,Math.max(1,Math.max(...values)-low)];
+ };
+ const [l,w]=extent(0),[t,h]=extent(1),[z,d]=extent(2);
+ const k=Math.min(428/w,150/h);
+ const xy=([x,y])=>[240+(x-l-w/2)*k,99+(y-t-h/2)*k];
+ const path=(points,color,size)=>{
+  ctx.beginPath();for(const p of points)ctx.lineTo(...p);
+  ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=size;ctx.strokeStyle=color;ctx.stroke();
+ };
+ path(samples.map(xy),'#fff6d1',5);
+ for(const [p,color] of [[samples[0],'#74eeb3'],[samples.at(-1),'#ffc44c']]){
+  ctx.fillStyle=color;ctx.beginPath();ctx.arc(...xy(p),8,0,2*Math.PI);ctx.fill();
+ }
+ path(samples.map((p,i)=>[18+444*i/(samples.length-1),242-(p[2]-z)/d*36]),'#ffca66',3);
+ const label=document.createElement('label'),toggle=document.createElement('input');
+ toggle.type='checkbox';toggle.checked=canvas.hidden=blind;
+ label.append(toggle,' Start in 3D with the map hidden');
+ toggle.onchange=()=>{canvas.hidden=toggle.checked;label.scrollIntoView({block:'nearest'})};
+ box.append(canvas,label);
+ return toggle;
+}
+
 export function proposal(snapshot,operation){
  const args=checkRoadAction(snapshot.state.mode,operation);
  if(!snapshot.current())throw Error('The editor changed. Ask again here.');
  const plan=snapshot.propose(...args);
- return {...plan,apply(){
+ return {...plan,apply(blind=false){
   if(!snapshot.current())throw Error('The editor changed. Ask again here.');
-  plan.apply();
+  plan.apply(blind);
  }};
 }
 
@@ -55,12 +105,21 @@ export async function roadReply(request,snapshot,text,turns){
  if(/^(?:help|what can you do|what can i ask)[.!?]*$/i.test(text))
   return {reply:state.mode==='survey'?snapshot.description:'Try one of these requests with your own numbers.\n\n'+examples[group(state.mode)].join('\n')};
 
+ const fallback=stageRequest(text,state);
+ if(fallback&&newStages.includes(text))
+  return {operation:fallback};
  const config=await request('status',{}).catch(()=>({}));
+ if(fallback&&(!config.chat||config.workspace!==2||config.roadEditor!==1||config.stageGenerator!==1))return {operation:fallback};
  if(!config.chat||config.workspace!==2||config.roadEditor!==1)
-  return {reply:state.mode==='survey'?snapshot.description:'This connection supports the local road commands. Try one of the examples above with your own numbers.'};
+  return {reply:state.mode==='survey'?snapshot.description:'I couldn’t reach the road planner. Try sending again. The local road commands above still work.'};
  if(!snapshot.current())throw Error('The editor changed. Ask again here.');
  const context='Contour workspace v2\n'+JSON.stringify({state:{roadEditor:state},turns:turns.slice(-6)});
- const result=await request('plan',{text,context});
+ let result;
+ try{result=await request('plan',{text,context})}
+ catch(error){
+  if(fallback&&/offline|unavailable|timed out|couldn.t finish planning/i.test(error.message))return {operation:fallback};
+  throw error;
+ }
  if(!snapshot.current())throw Error('The editor changed while I was thinking. Ask again here.');
  if(!result.reply||result.proposal||!Array.isArray(result.actions))throw Error('I couldn’t verify that reply. Try a road command.');
  if(result.intent==='discuss'&&!result.actions.length)return {reply:result.reply};
@@ -110,9 +169,11 @@ export function mountRoadWizard(button,dialog,read,request,pause){
    const label=mode==='installed'?'Installed road':state.mode==='plan'?'Free Draw':'3D sketch';
    say(label+' · '+state.station+' m of '+state.length+' m','rw-caption');
    say(mode==='installed'?'Change a selected turn or add one at your current position. Save camber separately.':
-    state.length?'Extend the road, change its profile or bank it here. You can undo each change.':'Start a road with a straight, then add a hairpin. Try a different distance in your message.');
+    state.length?'Extend the road, change its profile or bank it here. You can undo each change.':'Describe a whole stage. Tell me the distance, terrain or how you want it to feel. You can shuffle the layout before you commit.');
    const actions=say('','rw-options');
-   for(const label of examples[mode])option(actions,label,()=>ask(label));
+   const prompts=mode==='sketch'&&!state.points?
+    [...newStages,'Add a 200 m straight']:examples[mode];
+   for(const label of prompts)option(actions,label,()=>ask(label));
   }
  }
  function show(){
@@ -120,10 +181,12 @@ export function mountRoadWizard(button,dialog,read,request,pause){
   try{intro()}catch(error){say(error.message)}
   log.scrollTop=0;input.focus({preventScroll:true});
  }
- async function ask(text){
+ async function ask(text,shuffle,hideRoute){
   if(!text||send.disabled||panel.hidden)return;
   if(/^new chat[.!]?$/i.test(text)){show();return}
-  discard();say(text,'rw-mine');input.value='';send.disabled=true;
+  discard();
+  if(!shuffle){say(text,'rw-mine');input.value=''}
+  send.disabled=true;
   const turn=++serial;
   const wait=say('Checking…','rw-caption');
   try{
@@ -132,7 +195,7 @@ export function mountRoadWizard(button,dialog,read,request,pause){
    if(snapshot.state.mode==='survey'&&/^(?:(?:can|could) you )?(?:please )?(?:check|fix|repair|help(?: me)? with|inspect|open|load)(?: my| the| this)? gpx(?: file)?[.!?]*$/i.test(text)){
     wait.remove();intro();return;
    }
-   const {reply,operation}=await roadReply(request,snapshot,text,turns);
+   const {reply,operation}=shuffle?{operation:shuffle}:await roadReply(request,snapshot,text,turns);
    if(serial!==turn)return;
    wait.remove();
    if(reply)say(reply);
@@ -143,19 +206,21 @@ export function mountRoadWizard(button,dialog,read,request,pause){
    record.actions=[operation];record.outcome='Proposed only.';
    const box=say(plan.summary,'rw-plan');
    pending={box,plan};
+   const blind=plan.samples&&stagePreview(box,plan.samples,hideRoute??/surprise|blind|unpredict|don['’]?t want to know|no spoilers/i.test(text));
    const buttons=document.createElement('div');box.append(buttons);
    option(buttons,'Apply',()=>{
     try{
-     plan.apply();record.outcome='Applied as an unsaved edit.';discard();
-     say('Applied. You can undo this in the editor.');
+     plan.apply(!!blind?.checked);record.outcome='Applied as an unsaved edit.';discard();
+     say(blind?.checked?'Ready at the start. Hold W to ride. Map reveals the route. Undo restores your previous sketch.':'Applied. You can undo this in the editor.');
     }catch(error){discard();say(error.message)}
    },true);
+   if(plan.samples)option(buttons,'Shuffle',()=>{record.outcome='Shuffled.';ask(text,operation,blind.checked)});
    option(buttons,'Discard',()=>{discard();record.outcome='Discarded.';say('Discarded. The road is unchanged.')});
   }catch(error){
    if(serial===turn){
     wait.remove();
     say(error.message==='Unsupported workspace operation.'?
-     'Check the example and range. Straights can extend to 29 km, hairpin radius 8–100 m, road width 3–12 m, grade ±50%, banking ±16°, bank width 6–18 m and smoothing 0–100 m.':error.message);
+     'Use 0.5–10 km for a generated stage. Straights can extend to 29 km, hairpin radius 8–100 m, road width 3–12 m, grade ±50%, banking ±16°, bank width 6–18 m and smoothing 0–100 m.':error.message);
    }
   }finally{if(serial===turn){send.disabled=false;log.scrollTop=log.scrollHeight}}
  }
