@@ -97,12 +97,12 @@ def clear_for_tape(track, placements, density, reservations):
     return [p for p in placements if (p['x'], p['y']) not in blocked]
 
 
-def plan_tape(start, finish, turn, density, groups, fit, profile=None, *, paved=False):
+def plan_tape(start, finish, turn, density, groups, fit, profile=None, *, paved=False, existing=()):
     """Fit barriers to real groups, then mark exposed edges and bend approaches."""
     if profile is None:
         profile = ([start, finish], np.zeros((2, 2)))
     stations, heights = profile
-    placed = []
+    placed = list(existing)
 
     def relief(s):
         return tuple(np.interp(s, stations, h) for h in heights.T)
@@ -161,6 +161,8 @@ def plan_tape(start, finish, turn, density, groups, fit, profile=None, *, paved=
     score = np.minimum(abs(bends)/22., 2.) + np.clip(falls.max(axis=1)/2., 0., 2.)
     peaks = maximum_filter1d(score, size=9, mode='nearest')
     separation = {'sparse': 80., 'auto': 45., 'dense': 36.}[density]
+    if paved:
+        separation *= 2.
     for i in np.argsort(-score, kind='stable'):
         if score[i] < .6 or score[i] < peaks[i]:
             continue

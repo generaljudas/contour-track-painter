@@ -14,8 +14,10 @@ from lidar_scene import build_scene
 from procmesh import make_sections, ORIGIN, write_section
 
 
-def _survey(*, cut=False):
+def _survey(*, cut=False, dense=False):
     x = np.arange(321)*.8
+    if dense:
+        x = np.r_[x[:220], 176.+np.arange(89)*.4]
     y = 4.*np.sin(x*.058)
     offsets = np.arange(-12., 13.)
     centre = np.column_stack((x, y, .06*x))
@@ -61,16 +63,17 @@ class PavementTests(unittest.TestCase):
         np.testing.assert_allclose(divided, area, rtol=1.e-10)
         np.testing.assert_allclose(total, projection, rtol=1.e-10, atol=1.e-6)
 
-    def test_lane_and_ground_unchanged_and_shoulder_partition_watertight(self):
+    def test_road_subdivided_on_original_surface_and_shoulders_watertight(self):
         sections, splits, counts, welded = _sections(self.parts, self.track)
         self.assertEqual(len(sections), 4)
         self.assertEqual(welded, 2*len(self.track.station))
         self.assertTrue(all(n > 0 for n in splits))
         self.assertEqual(counts['soil'], sum(len(arrays(p)[1]) for p in self.parts[2:]))
-        old, faces, _ = arrays(self.parts[0])
-        new, tris, _ = arrays(sections[0])
-        np.testing.assert_array_equal(old[faces], new[tris])
-        self.assert_same_surface(self.parts[1:2], sections[1:3])
+        old = arrays(self.parts[0])[0]
+        new = arrays(sections[0])[0]
+        self.assert_same_surface(self.parts[:2], sections[:3])
+        # The five central columns remain in the pavement.
+        self.assertEqual(np.max(cKDTree(new).query(old.reshape(-1, 7, 3)[:, 1:-1])[0]), 0.)
         source, lane, soil = map(attrs, (self.parts[0], sections[0], sections[-1]))
         self.assertTrue(np.all(soil['color'] == source['color'][0]))
         self.assertAlmostEqual(np.ptp(lane['uv'][:, 0]), 1.)
@@ -164,21 +167,27 @@ class PavementTests(unittest.TestCase):
         sections, _, counts, _ = _sections(parts, track)
         # The same cached geometry can still supply a gravel build.
         self.assertEqual(parts, original)
-        lane, faces, _ = arrays(original[0])
-        asphalt, tris, _ = arrays(sections[0])
-        np.testing.assert_array_equal(lane[faces], asphalt[tris])
+        self.assert_same_surface(original, sections)
+        for p in sections[:3]:
+            uv = attrs(p)['uv'][arrays(p)[1]]
+            self.assertTrue((np.ptp(uv[..., 1].astype('f2'), axis=1) > 0).all())
         self.assertGreater(counts['soil'], sum(len(arrays(p)[1]) for p in parts[2:]))
-        self.assert_same_surface(parts[1:], sections[1:])
         self.assert_wet_phases(sections)
         self.assert_shared_edges(sections, len(track.station))
 
         # Test the final mesh in centimetres. The original shoulders
         # reached 180 cm above and 90 cm below the level lane.
-        for section, height, width in ((sections[1], 5.16, 38.7), (sections[2], 12., 90.)):
+        lane = attrs(sections[0])['position']-ORIGIN*100
+        steep = lane[(lane[:, 0] > 8000.) & (lane[:, 0] < 21000.)]
+        self.assertLessEqual(np.max(abs(steep[:, 1])), 152.)
+        for section, height in ((sections[1], 0.), (sections[2], 12.)):
             xyz = attrs(section)['position']-ORIGIN*100
             self.assertLessEqual(np.max(abs(xyz[:, 2])), height+1.e-7)
             flat = xyz[(xyz[:, 0] > 500.) & (xyz[:, 0] < 1500.)]
-            self.assertAlmostEqual(np.max(abs(flat[:, 1]))-200., width)
+            if height:
+                self.assertAlmostEqual(np.max(abs(flat[:, 1]))-200., 90.)
+            else:
+                self.assertLess(np.max(abs(flat[:, 1])), 200.)
             bank = xyz[(xyz[:, 0] > 8000.) & (xyz[:, 0] < 21000.)]
             np.testing.assert_allclose([bank[:, 2].min(), bank[:, 2].max()], [-height, height], atol=1.e-7)
         soil = attrs(sections[-1])
@@ -193,6 +202,89 @@ class PavementTests(unittest.TestCase):
             contact = here & np.isclose(xyz[:, 1]*side, edge)
             np.testing.assert_allclose(soil['normal'][contact, 2], 1./np.hypot(1., slope))
         self.assertTrue(np.all(np.isfinite(soil['uv'])))
+
+    def test_both_edges_drift_gradually_even_on_a_constant_width_survey(self):
+        from forest_pavement import _insets
+        s = np.arange(0., 400., .8)
+        w = np.full_like(s, 5.1)
+        edges = np.full((2, len(s)), .85)
+        margin = _insets(s, w, edges, np.zeros_like(edges))
+        a, b = margin[:, 35:-35]
+        self.assertGreater(np.ptp(a+b), .18)
+        self.assertGreater(np.ptp(a-b), .19)
+        self.assertGreater(min(a.min(), b.min()), .38)
+        self.assertLessEqual(np.max(abs(np.diff(margin))/np.diff(s)), .0450001)
+
+    def test_leaf_drifts_use_lane_height_and_leave_manual_items_and_stones_outside(self):
+        for cross_slope in (0., .08):
+            with self.subTest(cross_slope=cross_slope):
+                self._check_leaf_drift(cross_slope)
+
+    def _check_leaf_drift(self, cross_slope):
+        from copy import deepcopy
+        from forest_fill import MARK
+        from ground_sampling import sample_heights
+        import munster_forest as forest
+
+        track, _ = _survey(cut=True)
+        for surface in [track.road['driving_mesh'], *track.road['terrain'].values()]:
+            surface['vertices'] = [(x, y, z+y*cross_slope) for x, y, z in surface['vertices']]
+        track.ground = project.Ground(track.road)
+        paths = {'leaf': forest.LEAVES, 'stone': forest.STONES, 'curl': forest.CURLS}
+        assets = {key: dict(path=forest.ASSETS[k]) for key, k in paths.items()}
+        xy = np.array([(s, y) for s in np.arange(80., 210., .7) for y in (-2.2, 2.2)])
+        z = sample_heights(track.ground, xy)
+        rows = [dict(id=MARK+'litter-munster-0-'+str(i), mesh=('leaf', 'curl')[i%2],
+                     road_clearance_m=.2, station_m=x, offset_m=y, position=[x, y, h],
+                     axes=np.eye(3).tolist(), scale=1.)
+                for i, ((x, y), h) in enumerate(zip(xy, z, strict=True))]
+        hand = deepcopy(dict(rows[0], id='manual'))
+        stones = [deepcopy(dict(p, mesh='stone')) for p in rows[:30]]
+        before = deepcopy(hand)
+        forest.seat(rows+stones+[hand], assets, track)
+        self.assertEqual(before, hand)
+        self.assertTrue(all(abs(p['position'][1]) == 2.2 for p in stones))
+        for side in (-1, 1):
+            moved = [p for p in rows if p['offset_m']*side > 0 and abs(p['position'][1]) < 2.]
+            self.assertGreater(len(moved), 10)
+            self.assertLess(len(moved), len(rows)//2)
+            for p in moved:
+                self.assertGreater(p['position'][1]*side, 1.52)
+                self.assertAlmostEqual(p['position'][2], .002+cross_slope*p['position'][1])
+                up = np.array([0., -cross_slope, 1.])/np.hypot(1., cross_slope)
+                np.testing.assert_allclose(p['axes'][2], up, atol=1.e-10)
+
+    def test_inset_rate_and_width_budget_across_pinches_and_irregular_rows(self):
+        from forest_pavement import _insets
+        s = np.cumsum(np.resize([.4, .8, 1.8], 165))
+        span = np.full_like(s, 5.5)
+        span[80] = 3.25
+        slope = np.zeros((2, len(s)))
+        slope[0, 30:124] = 1.3
+        widths = np.tile(span/6., (2, 1))
+        widths[1, 48] = .24
+        inset = _insets(s, span, widths, slope)
+        self.assertTrue((inset[:, [0, -1]] == 0).all())
+        self.assertTrue((inset[:, 1:-1] > 0).all())
+        self.assertGreaterEqual(np.min(inset[:, 10:-10]), .18)
+        self.assertGreater(inset[0, 42], inset[1, 42]+.15)
+        self.assertGreaterEqual((span-inset.sum(axis=0)).min(), 2.85)
+        self.assertTrue((inset < .87*widths).all())
+
+        # A narrower row that still leaves room in the first column
+        # should smooth out completely in the visible asphalt.
+        span[80] = 4.9
+        widths = np.tile(span/6., (2, 1))
+        half = span/2 - _insets(s, span, widths, slope)
+        self.assertLessEqual(np.max(abs(np.diff(half))/np.diff(s)), .0450001)
+
+    def test_half_precision_wet_highlights_survive_closer_rows(self):
+        track, parts = _survey(cut=True, dense=True)
+        sections = _sections(parts, track)[0]
+        self.assert_same_surface(parts, sections)
+        for part in sections[:3]:
+            uv = attrs(part)['uv'][arrays(part)[1]]
+            self.assertTrue((np.ptp(uv[..., 1].astype('f2'), axis=1) > 0).all())
 
     def test_gravel_default_still_wraps_all_four_periodic_v_coordinates(self):
         part = self.parts[0]

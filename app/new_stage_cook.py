@@ -59,7 +59,7 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
             raise ValueError('Pavement requires a full Welsh Forest editor build.')
         del versions['gravel_uv'], versions['gravel_surface']
         from forest_pavement import STYLE as pavement_style
-        versions.update(forest_pavement=12, ground=pavement_style)
+        versions.update(forest_pavement=16, ground=pavement_style)
     return versions
 
 

@@ -30,6 +30,53 @@ def survey(left=0., right=0., shoulder=0.):
 
 
 class ForestRails(unittest.TestCase):
+    def test_fitted_run_needs_sustained_exposure_and_sound_ends(self):
+        def spans(drop, outside, valid=True):
+            v, d, b = np.broadcast_arrays(valid, drop, outside)
+            return [(lo, hi) for lo, hi, score in rails._exposed(v, d, b)]
+        # Shallow fall needs an outside bend. A drop hidden behind an
+        # unsupported module cannot qualify a neighbouring flat fragment.
+        self.assertEqual(spans(np.full(10, 1.8), 0.), [])
+        self.assertEqual(spans(np.full(10, 1.8), -24.), [])
+        self.assertEqual(spans(np.full(10, 1.8), 24.), [(0, 10)])
+        self.assertEqual(spans(np.r_[np.zeros(7), np.full(3, 4.)], 35.), [])
+        self.assertEqual(spans(4., 0., np.arange(13) != 6), [])
+        self.assertEqual(spans(4., 0., np.arange(17) != 8), [(0, 8), (9, 17)])
+        self.assertEqual(spans(2., np.full(5, 18.)), [])
+        self.assertEqual(spans(2., np.full(5, 45.)), [(0, 5)])
+        # A pair of approach and exit panels fits, except at a sharp
+        # inside turn or where the road meets an uphill cut.
+        bend = np.r_[-35., 0., np.full(6, 17.), 0., 0.]
+        self.assertEqual(spans(np.r_[np.full(9, 2.), -.2], bend), [(1, 9)])
+
+    def test_keep_stronger_site_when_same_side_terminals_are_too_close(self):
+        track = survey(-3., -3.)
+        def bank(side, a, b, fall):
+            return side, a, b, np.array([a, b]), np.full(2, fall)
+        zones = [bank(-1, 180., 220., 2.5), bank(-1, 228., 268., 4.),
+                 bank(1, 180., 220., 2.5), bank(-1, 300., 340., 2.5)]
+        with patch.object(rails, '_banks', return_value=zones):
+            result = rails.plan(track)
+        self.assertEqual(result['reservations'], [[-1, 227., 269.], [-1, 299., 341.], [1, 179., 221.]])
+        self.assertEqual(len(result['boxes']), 30)
+        self.assertEqual(len(result['fixtures']), 30)
+
+    def test_mirrored_turns_and_reversed_module_order_keep_the_outside(self):
+        track = survey(-2., -2.)
+        banks = [(side, 180., 220., np.array([180., 220.]), np.full(2, 1.8)) for side in (-1, 1)]
+        def line(_, side, a, b):
+            yield np.linspace(a, b, 11)[::-side], np.zeros((11, 3))
+        fit = np.ones(10, dtype=bool), np.full(10, .4), np.ones(10), np.zeros((10, 3, 3))
+        with patch.object(rails, '_banks', return_value=banks), patch.object(rails, '_pieces', line), \
+                patch.object(rails, '_fit', return_value=fit):
+            for sign in (-1, 1):
+                # Pass through the arctan2 wrap at 180 degrees.
+                angle = np.deg2rad(180.+sign*(track.station-200.))
+                track.road['road_right'] = np.column_stack((np.cos(angle), np.sin(angle)))
+                run, = rails._runs(track)
+                self.assertEqual(run.side, -sign)
+                self.assertTrue(np.all(sign*np.diff(run.stations) > 0.))
+
     def test_only_sustained_exposed_banks_and_seated_posts(self):
         for track in (survey(), survey(3., 1.), survey(-4., -4., shoulder=-1.)):
             self.assertEqual(rails.plan(track)['boxes'], [])

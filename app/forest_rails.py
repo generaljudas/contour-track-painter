@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+from dataclasses import dataclass
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -39,7 +40,36 @@ def _banks(track):
             else:
                 sites.append([a, b])
         for start, stop in sites:
-            yield side, start, stop
+            yield side, start, stop, stations, drop
+
+
+def _exposed(valid, drop, outside):
+    """Choose continuous runs from the modules that can actually stand here.
+
+    Survey-wide relief alone can put an orphaned beam on the inside of a
+    switchback. Require an exposed outside turn or a deeper fall along a
+    straight. Keep up to two sound panels of approach and exit beyond it.
+    """
+    exposed = ((drop >= 1.55) & (outside >= 10.)) | ((drop >= 2.35) & (outside >= -7.))
+    # Never wrap a terminal round the inside of the next turn or uphill.
+    for start, end in _spans(valid & (drop > .55) & (outside > -20.)):
+        spans = []
+        for a, b in _spans(exposed[start:end]):
+            if b-a < 4:
+                continue
+            lo, hi = max(start, start+a-2), min(end, start+b+2)
+            if spans and lo <= spans[-1][1]:
+                spans[-1][1] = hi
+            else:
+                spans.append([lo, hi])
+        for lo, hi in spans:
+            mask = exposed[lo:hi]
+            bend = outside[lo:hi][mask]
+            # Reserve the shortest possible run for a sustained tight bend.
+            if hi-lo < 7 and (hi-lo < 5 or np.count_nonzero(bend >= 35.) < 4):
+                continue
+            score = np.sum(np.minimum(drop[lo:hi][mask], 6.) + np.clip(bend, 0., 60.)/20.)
+            yield lo, hi, score
 
 
 def _offset(track, s, side, distance):
@@ -140,25 +170,58 @@ def _fixture(index, suffix, point, axes, scale, station, offset):
     return item, box
 
 
+@dataclass
+class _Run:
+    side: int
+    start: float
+    stop: float
+    score: float
+    clearance: float
+    stations: np.ndarray
+    points: np.ndarray
+    axes: np.ndarray
+    scales: np.ndarray
+
+
+def _runs(track):
+    right = np.asarray(track.road['road_right'])
+    heading = np.unwrap(np.arctan2(right[:, 1], right[:, 0]))
+    candidates = []
+    for side, start, stop, stations, drop in _banks(track):
+        for s, points in _pieces(track, side, start, stop):
+            valid, gap, scales, axes = _fit(track, side, s, points)
+            mid = .5*(s[:-1]+s[1:])
+            # Use the driving direction even on reverse-assembled right runs.
+            change = np.interp(mid+12., track.station, heading) - np.interp(mid-12., track.station, heading)
+            for lo, hi, score in _exposed(valid, np.interp(mid, stations, drop), -side*np.degrees(change)):
+                a, b = sorted((float(s[lo]), float(s[hi])))
+                candidates.append(_Run(side, a, b, score, float(gap[lo:hi].min()),
+                                       s[lo:hi], points[lo:hi], axes[lo:hi], scales[lo:hi]))
+
+    # Never bridge a failed support or a tight joint to manufacture a longer
+    # run. If two pairs of terminals would be close, keep the stronger site.
+    chosen = []
+    for run in sorted(candidates, key=lambda c: -c.score):
+        if not any(run.side == other.side and run.start < other.stop+24. and run.stop > other.start-24.
+                   for other in chosen):
+            chosen.append(run)
+    return sorted(chosen, key=lambda c: (c.side, c.start))
+
+
 def plan(track):
     if track.road['surface'] != 'asphalt':
         raise ValueError('Forest guardrails require a paved survey.')
     fixtures, boxes, reservations, gaps = [], [], [], []
-    for side, start, stop in _banks(track):
-        for s, points in _pieces(track, side, start, stop):
-            valid, gap, scales, axes = _fit(track, side, s, points)
-            for lo, hi in _spans(valid):
-                if hi-lo < 5:
-                    continue
-                reservations.append([side, float(min(s[lo], s[hi])-1.), float(max(s[lo], s[hi])+1.)])
-                gaps.append(float(min(gap[lo:hi])))
-                for i in range(lo, hi):
-                    suffix = 'Begin' if i == lo else 'End' if i == hi-1 else 'Center'
-                    offset = side*(np.interp(s[i], track.station, track.width)/2 + SETBACK)
-                    item, box = _fixture(len(fixtures), suffix, points[i], axes[i],
-                                         float(scales[i]), s[i], offset)
-                    fixtures.append(item)
-                    boxes.append(box)
+    for run in _runs(track):
+        reservations.append([run.side, run.start-1., run.stop+1.])
+        gaps.append(run.clearance)
+        for i, station in enumerate(run.stations):
+            suffix = 'Begin' if not i else 'End' if i == len(run.stations)-1 else 'Center'
+            offset = run.side*(np.interp(station, track.station, track.width)/2 + SETBACK)
+            item, box = _fixture(len(fixtures), suffix, run.points[i], run.axes[i],
+                                 float(run.scales[i]), station, offset)
+            fixtures.append(item)
+            boxes.append(box)
     result = dict(version=1, fixtures=fixtures, boxes=boxes, reservations=reservations)
     raw = json.dumps(result, sort_keys=True, separators=(',', ':'), allow_nan=False)
     result['digest'] = hashlib.sha256(raw.encode()).hexdigest()

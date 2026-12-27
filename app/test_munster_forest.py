@@ -97,6 +97,66 @@ class MunsterForest(TestCase):
             self.assertLess(p['y'], -2.)
             self.assertGreater(-p['y']-2., .57*p['scale']+.05)
         self.assertTrue(any('bank-cut-' in p['id'] and p['y'] < -3. for p in rows))
+        cuts = [p for p in rows if 'bank-cut-' in p['id'] and p['y'] < -3.]
+        self.assertEqual({p['asset'] for p in cuts},
+                         {forest.ASSETS[j] for j in (forest.GRASS, forest.HERBS, forest.CLOVER)})
+        self.assertLess(max(p['scale'] for p in cuts if p['asset'] == forest.ASSETS[forest.GRASS]), 1.)
+
+    def test_leaf_patches_reach_steep_faces_within_budget_and_keep_clear(self):
+        track = survey()
+        self.assertEqual(len(forest._steep_patches(track)[0]), 0)
+        terrain = track.road['terrain']['banks']
+        terrain['vertices'] = [(x, y, 90. if y == -22. else z) for x, y, z in terrain['vertices']]
+        track.ground = Ground(track.road)
+        with patch('project.catalog', return_value={p: dict(available=True) for p in forest.ASSETS}):
+            def patches():
+                rows = forest_fill.generate(track, pavement=True, manual=[(130., -4.)])['placements']
+                return [p for p in rows if 'bank-patch-' in p['id']]
+            leaves = patches()
+            self.assertEqual(leaves, patches())
+        self.assertGreater(len(leaves), 10)
+        self.assertLessEqual(len(leaves), 1.2*track.station[-1])
+        for p in leaves:
+            self.assertIn(p['asset'], (forest.ASSETS[forest.CLOVER], forest.ASSETS[forest.HERBS]))
+            self.assertTrue(.8 <= -p['y']-2. < 5.8)
+            self.assertGreaterEqual(np.hypot(p['x']-130., p['y']+4.), .7)
+            self.assertLess(.62*p['scale']+.06, .8)
+
+    def test_rotating_to_the_bank_preserves_random_angles_between_clumps(self):
+        track = survey()
+        assets = {'grass': dict(path=forest.ASSETS[forest.GRASS])}
+        plants = []
+        for i, a in enumerate((0., np.pi/4, np.pi/2)):
+            c, s = np.cos(a), np.sin(a)
+            plants.append(dict(id=forest_fill.MARK+'bank-cut-munster-0-'+str(i),
+                               mesh='grass', scale=1., position=[4.+i, -10., 14.4],
+                               axes=[[c, s, 0.], [-s, c, 0.], [0., 0., 1.]]))
+        forward = np.array([p['axes'][0] for p in plants])
+        forest.seat(plants, assets, track)
+        frames = np.array([p['axes'] for p in plants])
+        np.testing.assert_allclose(frames[:, 0] @ frames[:, 0].T, forward @ forward.T, atol=1.e-10)
+        np.testing.assert_allclose(np.linalg.det(frames), np.ones(len(plants)), atol=1.e-10)
+
+    def test_only_long_generated_clumps_shorten_on_steep_faces(self):
+        track = survey()
+        assets = {k: dict(path=forest.ASSETS[k]) for k in (forest.GRASS, forest.WILLOW, forest.HERBS)}
+        def item(kind, x, y, layer):
+            return dict(id=forest_fill.MARK+layer+'-munster-0-'+str(x), mesh=kind,
+                        scale=1., position=[x, y, 14.4 if y < 0 else 0.], axes=np.eye(3).tolist())
+
+        tall = [item(forest.GRASS, x, -10., 'bank-cut') for x in range(5, 226)]
+        willow = item(forest.WILLOW, 60, -10., 'scrub')
+        unchanged = [item(forest.GRASS, 4, 10., 'bank'),
+                     item(forest.GRASS, 8, -10., 'bank-toe'),
+                     item(forest.HERBS, 9, -10., 'bank-cut'),
+                     dict(item(forest.GRASS, 10, -10., 'bank'), id='manual')]
+        forest.seat(tall+[willow]+unchanged, assets, track)
+        sizes = [p['scale'] for p in tall]
+        self.assertGreater(np.ptp(sizes), .32)
+        self.assertGreaterEqual(min(sizes), .36)
+        self.assertLess(max(sizes), .84)
+        self.assertLess(willow['scale'], .84)
+        self.assertTrue(all(p['scale'] == 1. for p in unchanged))
 
     def test_maple_downhill_cannot_overhang_at_vehicle_height(self):
         kinds = np.full(3, forest.MAPLE)
