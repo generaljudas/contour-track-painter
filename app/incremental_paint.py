@@ -504,15 +504,15 @@ def select_parent(current, progress, *, preview=False):
         raise ValueError('The installed stage source or ownership path is unexpected.')
     audit = read(prior / 'audit.json')
     previous = read(prior / 'project.trackpaint.json')
-    if current.get('pavement') or previous.get('pavement'):
-        # Refit generated roadside fixtures and their exclusion zones together.
-        return None
     if audit.get('stage') != current.get('stage') or row.get('stage') != audit.get('stage'):
         raise ValueError('The installed stage and source do not match.')
     if current.get('revision') != audit.get('revision') or track(current['stage']).revision != audit.get('revision'):
         raise ValueError('The surveyed route changed since this stage was installed.')
     if audit.get('native_crowds') or audit.get('crowd_manifest_sha256'):
         raise ValueError('This showcase has a separate crowd recipe. Use its original builder or start a new route.')
+    if current.get('pavement') or previous.get('pavement'):
+        # Refit generated roadside fixtures and their exclusion zones together.
+        return None
     from scene import fingerprint
     from new_stage_cook import writers
     if not audit.get('experimental_notice'):

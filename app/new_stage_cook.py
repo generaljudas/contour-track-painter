@@ -52,7 +52,7 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
             raise ValueError('Pavement requires a full Welsh Forest editor build.')
         del versions['gravel_uv'], versions['gravel_surface']
         from forest_pavement import STYLE as pavement_style
-        versions.update(forest_pavement=9, ground=pavement_style)
+        versions.update(forest_pavement=10, ground=pavement_style)
     return versions
 
 
@@ -275,8 +275,8 @@ def _appearance(raw, track, width):
     return changed, [check]
 
 
-def distant_trees(plants, assets, track):
-    """Keep every stem within 65 m of any road edge casting shadows.
+def distant_trees(plants, assets, track, *, paved_exterior=False):
+    """Keep a continuous strip of tree shadows beside every road edge.
 
     Project onto the horizontal plane so that cliffs and switchbacks always
     retain nearby casters. Half a sample step bounds the distance to a segment.
@@ -287,7 +287,10 @@ def distant_trees(plants, assets, track):
     half_step = np.linalg.norm(np.diff(track.points[:, :2], axis=0), axis=1).max() / 2
     xy = np.asarray([p['position'][:2] for p in trees])
     clearance = track.index.query(xy)[0] - half_step - max(track.width) / 2
-    return {p['id'] for p, far in zip(trees, clearance > 65.) if far}
+    # Paved exterior trees include dense, broad crowns down the valley.
+    # Keep the foreground and hand-placed trees on the original policy.
+    radius = 32. if paved_exterior else 65.
+    return {p['id'] for p, far in zip(trees, clearance > radius) if far}
 
 
 def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, forest=False, exterior=False):
@@ -298,9 +301,9 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
     tiles = defaultdict(list)
     # The outer pass contains only non-interactive vegetation. Keep
     # foreground batching tight for the verge and high-frequency detail.
-    far = distant_trees(plants, assets, track) if forest else set()
     packing = bool(forest and FOREST_PACKING)
     pavement = forest and getattr(track, 'road', {}).get('surface') == 'asphalt'
+    far = distant_trees(plants, assets, track, paved_exterior=pavement and exterior) if forest else set()
     span = (75 if packing else 100) if exterior else 50
     structures = []
     for plant in plants:

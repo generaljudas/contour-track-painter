@@ -7,7 +7,7 @@ Choose **New Track → Import LiDAR**. Open compatible ground GeoTIFF tiles or o
 ## Single-raster automation and earlier quick test
 
 1. Use `stage.create_starter` for one of the prepared test routes, or choose **New Track → Testing Area** for Gold Hill. You can also reopen an existing route or open a teammate’s shared draft. [Earlier prepared roads](../docs/starter-road-workflow.md)
-2. For scripted single-file GeoTIFF import, use `source.inspect` and `stage.create`. Supply the route points, source declaration and physical width, and choose `test` or `full`. Contour builds gravel stages even if the real road is paved. [Automation API](AUTOMATION.md)
+2. For scripted single-file GeoTIFF import, use `source.inspect` and `stage.create`. Supply the route points, source declaration and physical width, and choose `test` or `full`. New imports default to gravel. Choose **Forest Pavement** on a full route to build asphalt. [Automation API](AUTOMATION.md)
 3. Paint with the supported assets. **Save** updates the current named draft and **Save As** creates another. **Build & Install** freezes a saved snapshot, cooks the world and groups vegetation into native instances. You can keep painting during the build.
 4. With ACR closed, review the install and click **Install this draft**. This approves its exact plan. First installation adds a Forward track to the Wales menu while preserving existing entries. Subsequent iterations reuse unchanged terrain and menu files. Test in offline Free Practice.
 
@@ -21,11 +21,11 @@ The single-file importer accepts a north-up, single-band, projected-metre ground
 
 Full marked routes require at least 80 measured metres. Quick tests require 98.288 horizontal metres: 40 m approach, 18.288 m paint area and 40 m runoff. Station limits are mapped to actual 3D road distance on slopes. The current terrain corridor extends approximately 16 m to either side of the centreline. It does not import an entire regional terrain tile as a surrounding world.
 
-The asset library includes the installed mesh and ground-material catalog. **This ecosystem** filters it to assets referenced by the Wales world and cells plus the two previously tested plants. Additional assets and terrain strokes can be built and need in-game validation. Static placements are primarily visual. The **360° background** selector offers **Desert Dunes Fill** or no surround. Road texture extension remains available as a visual width setting.
+The asset library includes the installed mesh and ground-material catalog. **This ecosystem** filters it by the selected recipe. Additional assets and terrain strokes can be built and need in-game validation. Static placements are primarily visual. The **360° background** selector offers forest hills and dunes on full routes. Road texture extension controls visual width on gravel.
 
 ## Why Wales, and why one ground style?
 
-Wales/Hafren supplies streaming, collision integration, start/finish sequences and the menu schema. The build applies Elatia gravel to the driving surface and the Wales treatment to the surveyed ground beside it. The 360° background uses a separate visual surround. Visual road width and physical road width are separate controls. Complete snow, mud and desert presets would need compatible physics, materials and lighting checks.
+Wales/Hafren supplies streaming, collision integration, start/finish sequences and the menu schema. The ecosystem sets the surface and surrounding soil. Forest Gravel uses Hafren gravel, Forest Pavement uses Munster asphalt and Desert Gravel uses Elatia gravel. The 360° background uses a separate visual surround. Visual road width and physical road width are separate controls. Check snow and mud in ACR before relying on the result.
 
 Standard cooks reserve the first 40 m of surveyed road for the two ACR start modes. **Drive to Start** spawns 35 m before the timing line with another 5 m of road behind the car. **Quick Start** uses ACR's native start trigger near the line. The build checks road contact along the approach and restores the linked marshal actors. Rebuild and install an existing draft to use the new layout. If you painted start-line props on a standard route, review their positions against the 40 m station. Dedicated recipes for stages such as North Wales keep their custom timing lines and place the approach spawn 35 m behind them.
 

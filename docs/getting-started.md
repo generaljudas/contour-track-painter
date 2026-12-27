@@ -125,7 +125,7 @@ After the fill finishes, **Build & Install** opens. Choose **Keep painting** to 
 
 ### Ground, road width and distant scenery
 
-Contour builds a gravel driving surface even on roads that are paved in real life. Use **Autofill** and **360° background** separately to fine-tune the planting and landscape.
+New imports start on gravel, whatever the real road surface. Select **Forest Pavement** in the ecosystem chooser for asphalt. Use **Autofill** and **360° background** separately to fine-tune the planting and landscape.
 
 **360° background → Desert Dunes Fill** blends gravel into roadside soil and continues that soil onto the dunes, even without foliage. The distant landscape has no collision. **No added background** keeps the Wales ground and leaves the surround off.
 

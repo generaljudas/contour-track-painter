@@ -45,6 +45,32 @@ class ImportedCookTests(unittest.TestCase):
                     self.assertEqual(record['placement_ids'], ['far'])
             self.assertCountEqual([pid for r in records for pid in r['placement_ids']], [p['id'] for p in plants])
 
+    def test_shadow_range_changes_only_on_exterior_paved_woodland(self):
+        import numpy as np
+        from scipy.spatial import cKDTree
+        route = self.track()
+        route.points = np.array([(0, 0, 0), (2, 0, 0), (4, 0, 0)])
+        route.index = cKDTree(route.points[:, :2])
+        route.width = np.full(3, 4.)
+        assets = {'tree': {'path': '/Game/Foliage/Trees/SM_Maple'}}
+        # Retain the 2 m half width plus a 1 m sampling allowance on both sides.
+        plants = [dict(id=name, mesh='tree', position=[2., y, 120.]) for name, y in
+                  [('near', 35.), ('middle', -35.1), ('far', 68.1)]]
+        fit = dict(rotation=np.eye(3), origin_ue_m=np.zeros(3))
+        for paved in (False, True):
+            route.road['surface'] = 'asphalt' if paved else 'fine_gravel'
+            for exterior in (False, True):
+                with self.subTest(paved=paved, exterior=exterior), patch(
+                        'native_foliage.encode', side_effect=lambda *a, **kw: (b'', {'copy_id': str(a[3])})) as enc:
+                    records, _ = cooker.encode_cells(plants, assets, fit, route, False, lambda _: None,
+                                                     forest=True, exterior=exterior)
+                    expected = {'middle', 'far'} if paved and exterior else {'far'}
+                    self.assertCountEqual([p for r in records for p in r['placement_ids']], ['near', 'middle', 'far'])
+                    for r, call in zip(records, enc.call_args_list, strict=True):
+                        for pid in r['placement_ids']:
+                            self.assertEqual(call.kwargs['distant'], pid in expected)
+                            self.assertEqual(r.get('distant_tree', False), pid in expected)
+
     def test_forest_grouping_respects_footprint_and_mesh(self):
         fit = dict(rotation=[[1,0,0],[0,1,0],[0,0,1]], origin_ue_m=[-150,0,0])
         assets = {'tree': {'path': '/Game/Foliage/Trees/SM_Tree'},

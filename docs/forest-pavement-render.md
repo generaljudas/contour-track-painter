@@ -1,6 +1,6 @@
 # Forest pavement rendering study
 
-The [forest pavement writer](../app/forest_pavement.py) is a separate visual path for a fresh, unbanked Welsh Forest survey. It targets ACR Steam build 26756580. This study covers the rendered road and verge. Tyre contact, driving behaviour, guardrails and replay sight lines need their own checks.
+The [forest pavement writer](../app/forest_pavement.py) is a separate visual path for a full Forest Pavement route without installed camber edits. It targets ACR Steam build 26756580. This study covers the rendered road and verge. Tyre contact, driving behaviour, guardrails and replay sight lines need their own checks.
 
 ## Reference and design
 
@@ -114,7 +114,7 @@ The Munster 0610 mesh names the regular inner material. Its level supplies the f
 
 The v8 trial adds a stage-local `MI_RoadInner` using the forest inner material and the same underlying asphalt. It places U=0.2 at 43% of the surveyed shoulder, giving the same 0.387 m inner width on D2566. The outer strip uses the remaining 0.513 m to finish the blend before the steep bank. Each original shoulder triangle is split in its own plane. Adjacent faces share a single crossing on each diagonal. At the route ends the new strip tapers to the lane vertex to leave both caps intact.
 
-D2566 offline verification found 15,294 inner and 15,298 outer triangles in place of the original 10,200 shoulder triangles. The 30,600 lane and 67,543 soil triangles keep their original positions. The two strips share exactly matching normals and UV phases across 10,210 vertices, including precision duplicates. All three asphalt sections retained the expected half-precision shifts of 100, 50, 4 and 0. The extra section and 20,392 extra triangles need a runtime cost check.
+D2566 offline verification found 15,294 inner and 15,298 outer triangles in place of the original 10,200 shoulder triangles. The 30,600 lane and 67,543 soil triangles keep their original positions. The two strips share exactly matching normals and UV phases across 10,210 vertices, including precision duplicates. All three asphalt sections retained the expected half-precision shifts of 100, 50, 4 and 0. The [moving-camera test](forest-pavement.md#final-offline-checks) measures the whole stage. It cannot isolate the cost of the extra section and 20,392 extra triangles.
 
 ## Render checks
 

@@ -35,10 +35,34 @@ The second comparison exposed ribbons several metres up a cut above the spectato
 
 The **Forest Pavement** choice now uses [mixed woodland](../app/munster_forest.py) in place of the early Welsh spruce trial. Use this preset again on early experimental drafts to replace the generated foliage. Rebuilding alone preserves the saved foreground planting. The measured road remains available as a gravel source if you later switch ecosystems.
 
-On the same climb, the new fill saved 73,013 editable objects. Of 2,547 mature trees, about 65% are maple or birch. The build added 23,543 exterior placements. The recipe uses maple saplings, willow, green grasses, ribwort, sorrel and leaf litter low on the slopes. It aligns ground cover to the surveyed faces. It places clusters of the three forest boulder types observed on Munster on exposed uphill cuts. The climb has 473 of these rocks. They provide visual relief and keep the existing noncolliding scenery profile. The fitted metal guardrails have separate physical contact.
+In the eighth build of the climb, the new fill saved 73,013 editable objects. Of 2,547 mature trees, about 65% are maple or birch. The build added 23,543 exterior placements. The recipe uses maple saplings, willow, green grasses, ribwort, sorrel and leaf litter low on the slopes. It aligns ground cover to the surveyed faces. It places clusters of the three forest boulder types observed on Munster on exposed uphill cuts. The climb has 473 of these rocks. They provide visual relief and keep the existing noncolliding scenery profile. The fitted metal guardrails have separate physical contact.
 
 The [bank projection](../app/munster_banks.py) rotates each ground edge toward its local tangent plane and solves for texture coordinates across the mesh. Vertices at the shoulder and the survey rim stay fixed. The code checks orientation and stretch before writing the new mapping. On the 2,012 ground triangles steeper than two metres of rise per metre of run, the median ratio of texture area to surface area rose from 0.397 to 0.697. The perfect flat-ground ratio is 1.0. No triangle changed winding. This measures texture coverage, not rendered sharpness.
 
 The [Munster event planner](../app/dressing_munster.py) uses the installed stage's red stakes with narrow ribbon and its full safety nets. In a sample close to the Munster road, 57 of 70 spans near spectator groups were nets. Away from the groups, 154 of 201 were narrow ribbons. Use netting by spectators, with orange and blue grouped by bend. Fit short sections of ribbon at suitable technical gaps. The two stake meshes have different anchor heights. Each run is checked against the verge, obstacles, rails, spectators and replay cameras.
 
 Use the [offline checks](development.md) for synthetic geometry and registration tests. These checks do not measure steering feedback, braking distance or actual vehicle response to a rail strike.
+
+## Final offline checks
+
+The tenth build keeps the two shoulder strips and the 73,013 editable objects. Near the road, the planter checks the width of a mature tree at vehicle height. If low branches would reach the lane, it substitutes a young birch. On steep cuts the builder sinks each rock according to its size and the local slope. These checks reduce overhangs and exposed rock bases. Very steep cuts can still look more uniform than the gentler banks on Munster.
+
+The installed route has 104 spectators, three additional marshals, 19 replay cameras, six white bollards and 18 metal rail runs covering 567.58 m. The cooked barrier cells contain ten runs of narrow ribbon, four orange nets and two blue nets. Their 48 spans use 64 posts and cover 232.43 m. Readback checked the pole components, both anchors on the same side, clearance from the rails and lengths within 1 mm of the recorded spans.
+
+In offline Free Practice, ten dry views and ten at 100% starting wetness covered the road, shoulders and banks in clear weather at noon with no snow. The 187 m views show both shoulders around a bend beside a guardrail. The 818 m view no longer showed the earlier diagonal reflection line or abrupt orange strip against the bank. Checks through the five texture boundaries found no comparable break. Other weather, viewpoints and road widths can expose different issues.
+
+### Frame times
+
+Three moving replay cameras followed 320 m each at 20 m/s, in dry daylight at 1920 × 1080 and 75 Hz. Starting marks were 455, 1,410 and 2,760 m on stock Munster and 85, 804 and 1,468 m from the timing line on Moulinet. PresentMon recorded the primary swap chain. The calculation excludes 120 ms at each end of each traversal and pools the remaining frame intervals.
+
+| Course | Intervals | Mean FPS | 95th percentile | 99th percentile |
+| --- | ---: | ---: | ---: | ---: |
+| ACR Munster | 3,555 | 74.97 | 13.40 ms | 13.46 ms |
+| Moulinet, 65 m | 3,067 | 64.86 | 21.71 ms | 22.65 ms |
+| Moulinet, 32 m | 3,435 | 72.59 | 15.54 ms | 16.02 ms |
+
+The slowest part of the climb was the opening 320 m sample. In the eleventh build, only the automatically generated exterior trees on pavement switched to a 32 m shadow range. This distance is measured from the nearest road edge along the whole route, including the return legs of bends. The 65 m rule still protects foreground and manually placed trees, and both gravel recipes keep their earlier settings. The exterior trees remain visible beyond the cutoff. At low sun, distant slopes may cast less shade.
+
+The two cooked builds matched all 96,711 placement IDs and mesh references, including roadside fittings. The road, rail layout, timing, cameras and lighting settings matched. The number of trees eligible to cast shadows dropped from 8,945 to 4,769. These counts exclude small maple saplings treated as ground cover.
+
+The three sections averaged 55.30, 64.70, 74.58 FPS before the change and 69.90, 72.88, 74.97 FPS after it. These are short replay samples on different routes. The 75 Hz ceiling limits what they can tell us about available GPU capacity. Check cockpit frame times, pop-in, braking on wet pavement and guardrail contact in a full drive.
