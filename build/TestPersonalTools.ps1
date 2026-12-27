@@ -37,7 +37,7 @@ class PersonalTools {
     for(int i=0;i<200;i++){
      await Task.Delay(100);
      string result=await core.ExecuteScriptAsync("window.testResult");
-     if(result=="\"passed\""){Console.WriteLine("Project menu, header alignment, conversation, paired buttons, native controls, stale preview, discard, apply, undo, redo, keep, reopen, cleanup, chart, reload, shortcut, saved spacing, Plan and Driver experiments passed.");return;}
+     if(result=="\"passed\""){Console.WriteLine("New Track sources, Free Draw, road commands, project menu, header alignment, conversation, paired buttons, native controls, stale preview, discard, apply, undo, redo, keep, reopen, cleanup, chart, reload, shortcut, saved spacing, Plan and Driver experiments passed.");return;}
      if(result!="null")throw new Exception(result);
     }
     throw new Exception("Personal tool test timed out");
@@ -72,6 +72,11 @@ async function workspacePlan(data){
   intent:plans===1?'discuss':'preview',actions:plans===1?[]:[{op:'roadSwitch',value,detail:''}]});
 }
 window.fetch=async(url,options)=>{
+ if(url==='/api/v1/rpc'){
+  const {method}=JSON.parse(options.body);
+  if(method==='showcase.list')return Response.json({result:[{id:'preview',title:'El Habal - La Noria',distance_km:6.2}]});
+  if(method==='camber.list')return Response.json({result:[]});
+ }
  if(url.startsWith('/api/driver/surface')){
   const json=JSON.stringify({vertices:4,ground:4,indices:6}).padEnd(64);
   const vertices=new Float32Array([0,-3,.1,110,103,.1,110,109,.1,0,3,.1]);
@@ -214,6 +219,43 @@ addEventListener('DOMContentLoaded',async()=>{
   };
   check(el('helperForm').querySelectorAll('textarea,input,select').length===1,'Expected one composer');
   check(el('helper').querySelectorAll('button:not(#wizardTrials button)').length===6,'Unexpected wizard controls');
+  project.click();el('newTrack').click();
+  await wait(()=>el('showcaseChoice').value,'Showcase choices');
+  for(const radio of el('trackSources').elements){
+   radio.focus();radio.click();
+   const panels=document.querySelectorAll('.track-detail section:not([hidden])');
+   check(panels.length===1&&panels[0].id===radio.getAttribute('aria-controls'),'Track source selection');
+   for(const button of panels[0].querySelectorAll('button')){
+    const r=button.getBoundingClientRect();
+    check(!button.disabled&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===button,'Track action '+button.id);
+   }
+  }
+  el('trackSources').elements[0].click();
+  el('sketchName').value='A new road';
+  const drawing=()=>document.querySelector('#roadFrame iframe[data-ready]')?.contentWindow;
+  el('openFreeDraw').click();
+  await wait(drawing,'New Free Draw frame');
+  const child=id=>drawing().document.getElementById(id);
+  check(!JSON.parse(drawing().contourDrawing.serialize()).path.length&&el('roadName').value==='A new road','Blank sketch');
+  check(el('roadCamber').hidden&&el('roadBack').textContent==='Back to New Track','Wrong new road actions');
+  child('demo').click();child('enterRide').click();
+  check(!child('ride').hidden&&child('drive').width>0,'Bank in 3D');
+  const confirmBefore=window.confirm;
+  window.confirm=()=>false;el('roadBack').click();
+  check(drawing()&&!child('ride').hidden,'Lost sketch on cancel');
+  window.confirm=()=>true;el('roadBack').click();window.confirm=confirmBefore;
+  check(el('newTrackDialog').open&&!el('roadEditor').open,'Return to New Track');
+  el('newTrackDialog').close();
+  await ask('Open Free Draw');
+  check(drawing()&&el('roadName').value===''&&el('roadBack').textContent==='Back to painting','Wizard new sketch');
+  el('roadBack').click();
+  await ask('Open Bank in 3D');
+  check(drawing()&&!child('ride').hidden&&!el('roadCamber').hidden,'Wizard bank tool');
+  el('roadBack').click();
+  await ask('Open Camber in 3D');
+  check(el('camber').open&&!el('cbPicker').hidden,'Wizard installed camber');
+  el('cbClose').click();
+  await ask('new chat');
   const checkPair=async corner=>{
    check(document.body.dataset.roadSwitch===corner,'Wrong corner '+document.body.dataset.roadSwitch+' '+el('helperChat').lastChild.textContent);
    const a=el('editRoad').getBoundingClientRect();

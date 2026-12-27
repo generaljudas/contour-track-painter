@@ -503,16 +503,19 @@ function serializeSketch(){
 // The desktop editor embeds the same drawing surface. Its parent owns the
 // route name, confirmation and creation of the independent stage.
 if (window.parent!==window) {
-  // The parent offers Camber in 3D for the installed road separately.
-  $('enterRide').textContent=$('bankMode').textContent=$('bankShortcut').textContent='Sketch tilt';
+  document.querySelector('header em').hidden=true;
+  $('saved').nextElementSibling.textContent='Save sketch exports a JSON copy';
+  // Existing stages have separate controls for the installed road.
   $('enterRide').title='Tilt the road in this sketch only';
   window.contourDrawing={
-    open(sketch){
-      if(!change(sketch))throw Error(message);
+    open(sketch,mode){
+      if(sketch)$('enterRide').textContent=$('bankMode').textContent=$('bankShortcut').textContent='Sketch tilt';
+      if(!change(sketch===undefined?blank():sketch))throw Error(message);
       past.length=future.length=0;
       saved=JSON.stringify(doc);
       profileStart=null;
       fitView();paint();
+      if(mode==='tilt')enterRide('camber');
     },
     changed:()=>!!action||pendingHeights()||JSON.stringify(doc)!==saved,
     serialize:serializeSketch
@@ -526,7 +529,7 @@ $('save').onclick=()=>{
   a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   saved=data;paint();
-  $('saved').textContent='Download requested · Check your downloads';
+  $('saved').textContent=window.parent===window?'Download requested · Check your downloads':'Export requested · Check your workspace exports folder';
 };
 if(window.parent===window)window.onbeforeunload=e=>{
   if (pendingHeights() || JSON.stringify(doc)!==saved) {e.preventDefault();e.returnValue=true;}

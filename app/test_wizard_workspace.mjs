@@ -60,3 +60,18 @@ assert.equal(applied,0);
 await answer('apply');
 assert.equal(applied,1);
 console.log('Workspace routing, local privacy, preview limits and confirmations passed.');
+
+// Direct commands never go to the planner. Questions and layout requests still do.
+{
+ const targets=[];
+ const session=assistantSession({
+  openRoadEditor:target=>{targets.push(target);return 'Opened locally.'},
+  request:async action=>action==='status'?{chat:true}:{reply:'Discussed.',proposal:''}
+ },{tryText(){}},{},{},()=>{},async()=>null);
+ for(const command of ['Open Free Draw','Open Edit sketch','Open Bank in 3D','Open Camber in 3D']){
+  assert.equal(await session(command),'Opened locally.');
+ }
+ await session('Can you move the Open Free Draw button?');
+ await session('Do not open Camber in 3D');
+ assert.deepEqual(targets,['new','plan','tilt','camber']);
+}
