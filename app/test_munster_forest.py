@@ -137,6 +137,27 @@ class MunsterForest(TestCase):
         np.testing.assert_allclose(frames[:, 0] @ frames[:, 0].T, forward @ forward.T, atol=1.e-10)
         np.testing.assert_allclose(np.linalg.det(frames), np.ones(len(plants)), atol=1.e-10)
 
+    def test_only_long_generated_clumps_shorten_on_steep_faces(self):
+        track = survey()
+        assets = {k: dict(path=forest.ASSETS[k]) for k in (forest.GRASS, forest.WILLOW, forest.HERBS)}
+        def item(kind, x, y, layer):
+            return dict(id=forest_fill.MARK+layer+'-munster-0-'+str(x), mesh=kind,
+                        scale=1., position=[x, y, 14.4 if y < 0 else 0.], axes=np.eye(3).tolist())
+
+        tall = [item(forest.GRASS, x, -10., 'bank-cut') for x in range(5, 226)]
+        willow = item(forest.WILLOW, 60, -10., 'scrub')
+        unchanged = [item(forest.GRASS, 4, 10., 'bank'),
+                     item(forest.GRASS, 8, -10., 'bank-toe'),
+                     item(forest.HERBS, 9, -10., 'bank-cut'),
+                     dict(item(forest.GRASS, 10, -10., 'bank'), id='manual')]
+        forest.seat(tall+[willow]+unchanged, assets, track)
+        sizes = [p['scale'] for p in tall]
+        self.assertGreater(np.ptp(sizes), .32)
+        self.assertGreaterEqual(min(sizes), .36)
+        self.assertLess(max(sizes), .84)
+        self.assertLess(willow['scale'], .84)
+        self.assertTrue(all(p['scale'] == 1. for p in unchanged))
+
     def test_maple_downhill_cannot_overhang_at_vehicle_height(self):
         kinds = np.full(3, forest.MAPLE)
         chosen = forest.clear_crowns(kinds, np.ones(3), np.array([-4., 1., -3.]), np.array([4., 3., 8.]))

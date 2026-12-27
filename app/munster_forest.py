@@ -350,6 +350,27 @@ def _leaf_drift(batch, assets, track, positions, gradient):
         batch[index][0]['position'] = point.tolist()
 
 
+def _bank_cover(batch, assets, positions, gradient):
+    """Keep tall grass and willow in pockets among shorter growth on cuts."""
+    # These two long clumps sit normal to the terrain. At full height on
+    # a bank, their pale tips form conspicuous rows pointing at the road.
+    # Apply this only to generated cover, keeping the small herbs, rocks,
+    # tree sizes and the short tufts at the foot of the slope unchanged.
+    prefixes = (MARK+'bank-munster-', MARK+'bank-cut-munster-', MARK+'scrub-munster-')
+    ids = [i for i, (p, _) in enumerate(batch) if p['id'].startswith(prefixes)
+           and assets[p['mesh']]['path'] in (ASSETS[GRASS], ASSETS[WILLOW])]
+    if not ids:
+        return
+    grade = np.linalg.norm(gradient[ids], axis=1)
+    steep = smooth((grade-.32)/.72)
+    xy = positions[ids, :2]
+    patch = noise(xy, 3.9, 977)+.45*noise(xy, 1.25, 127)
+    reduction = steep*(.63-.46*smooth((patch+.05)/.88))
+    for i, factor in zip(ids, 1.-reduction, strict=True):
+        if factor < 1.:
+            batch[i][0]['scale'] *= float(factor)
+
+
 def seat(plants, assets, track):
     """Seat just this recipe's floor cover on the triangles used by the survey."""
     seat_rocks(plants, assets, track)
@@ -370,6 +391,7 @@ def seat(plants, assets, track):
         z = sample_heights(track.ground, positions[:, :2], gradients=gradient)
         if not np.isfinite(z).all() or np.max(abs(z-positions[:, 2])) > .002:
             raise ValueError('The paved bank no longer matches its placement survey.')
+        _bank_cover(batch, assets, positions, gradient)
         _leaf_drift(batch, assets, track, positions, gradient)
         forward = np.array([p['axes'][0] for p, _ in batch], dtype=float)
         up = np.column_stack((-gradient, np.ones(len(batch))))
