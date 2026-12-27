@@ -4,6 +4,8 @@ Experimental Windows developer tool. Tested in offline Free Practice on ACR buil
 
 ## Choose a route
 
+The read-only corridor reader accepts Welsh Forest pavement as well as continuous gravel. The close road camera keeps the historical name `gravel` on both surfaces. The camera uses the verified original road inside the installed world, including its timing offset. This does not enable camber editing on pavement.
+
 Use the [Contour development environment](../../docs/development.md), your managed installation workspace, Pillow 11.2.1 or later and a configured Quick Drive 0.2.3 installation with its matching UE4SS adapter. Run from the repository root.
 
 ```powershell

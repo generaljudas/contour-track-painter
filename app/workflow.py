@@ -79,11 +79,13 @@ def requires_rebuild(job):
     if target(job['stage']) in policies() and not (job.get('plan') or {}).get('protected_parent'):
         return True
     version = (job.get('plan') or {}).get('stage_version') or {}
-    current = writers(forest=version.get('surround') == 'forest_360')
+    current = writers(forest=version.get('surround') == 'forest_360',
+                      pavement='forest_pavement' in (job.get('writers') or {}),
+                      wide_survey='forest_survey' in (job.get('writers') or {}))
     if ('camber' in job or job.get('base_content')) and 'gravel_surface' not in (job.get('writers') or {}):
         # Banked builds retain the parent's verified mapping, including the
         # original study installs whose identity lives in build_inputs.
-        current.pop('gravel_surface')
+        current.pop('gravel_surface', None)
     if job.get('writers') != current or (job.get('plan') or {}).get('reverse'):
         return True
     if 'camber' in job or job.get('base_content'):
@@ -188,7 +190,13 @@ def install(identity,approval,replace_content=None):
             style = old.get('ground_style')
             row = _showcase(old['stage'])
             original_test = row and row.get('practice') and style == 'greece-gravel-v1'
-            if not original_test and (style == 'greece-gravel-v1' or
+            if 'forest_pavement' in old['writers']:
+                from forest_pavement import STYLE as PAVEMENT_STYLE
+                version = old['plan'].get('stage_version') or {}
+                if (style != PAVEMENT_STYLE or version.get('writers') != old['writers']
+                        or version.get('surround') != 'forest_360' or version.get('extension_m') != 0):
+                    raise ValueError('Build the complete forest pavement draft again before installing.')
+            elif not original_test and (style == 'greece-gravel-v1' or
                     (style not in ('wales-fresh-v2', CONTINUOUS_STYLE) and not _incremental_ground_ready(old,approval))):
                 raise ValueError('Build this draft again to use the updated ground materials.')
         from stage_protection import confirm

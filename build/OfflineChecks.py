@@ -14,6 +14,8 @@ APP = Path(__file__).resolve().parents[1] / 'app'
 SUITES = (
     'test_lidar_import', 'test_fence_orientation', 'test_grass_alignment',
     'test_greece_soft_fill', 'test_forest_fill', 'test_forest_roadside', 'test_dune_fade', 'test_ground_contact', 'test_horizon',
+    'test_forest_shade', 'test_canopy_material', 'test_forest_pavement', 'test_forest_rails', 'test_forest_posts',
+    'test_paved_woodland', 'test_pavement_ui', 'test_paved_build',
     'test_incremental_paint', 'test_native_grass_material', 'test_new_stage_cook',
     'test_preview_cache', 'test_replay_cameras', 'test_scenery_policy',
     'test_showcases', 'test_spectator_preview', 'test_continuous_ground', 'test_stage_dressing',

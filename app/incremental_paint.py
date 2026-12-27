@@ -504,6 +504,9 @@ def select_parent(current, progress, *, preview=False):
         raise ValueError('The installed stage source or ownership path is unexpected.')
     audit = read(prior / 'audit.json')
     previous = read(prior / 'project.trackpaint.json')
+    if current.get('pavement') or previous.get('pavement'):
+        # Refit generated roadside fixtures and their exclusion zones together.
+        return None
     if audit.get('stage') != current.get('stage') or row.get('stage') != audit.get('stage'):
         raise ValueError('The installed stage and source do not match.')
     if current.get('revision') != audit.get('revision') or track(current['stage']).revision != audit.get('revision'):
@@ -514,7 +517,12 @@ def select_parent(current, progress, *, preview=False):
     from new_stage_cook import writers
     if not audit.get('experimental_notice'):
         forest = (current.get('far_away') or {}).get('preset') == 'forest_360'
-        if (audit.get('writers') != writers(forest=forest)
+        from dune_fade import wide_survey
+        wide = forest and wide_survey(track(current['stage']))
+        if wide and previous.get('added') != current.get('added'):
+            # Reapply manual exclusions to the trees on the measured apron.
+            return None
+        if (audit.get('writers') != writers(forest=forest, wide_survey=wide)
                 or audit.get('photo_sha256') != fingerprint(current.get('loading_photo'))):
             return None
         if forest:

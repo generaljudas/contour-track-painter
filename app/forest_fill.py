@@ -79,7 +79,7 @@ def lattice(track, step, reach, rng):
     return xy[d < reach]
 
 
-def generate(track, progress=lambda *_: None, *, manual=()):
+def generate(track, progress=lambda *_: None, *, manual=(), pavement=False):
     from greece_soft_fill import _RoadProfiles
     assets = palette()
     rng = np.random.default_rng(71259)
@@ -115,16 +115,20 @@ def generate(track, progress=lambda *_: None, *, manual=()):
 
     xy = lattice(track, 3.05, 22., rng)
     density, species, scale = trees(xy, rng)
+    if pavement:
+        # On a mountain road the measured bank may be only a few metres
+        # wide. Leave smaller breaks between groups of roadside trees.
+        density = .47 + .53*density
     keep = rng.random(len(xy)) < .98*density
     crown = np.array([5., 3.6, 3.5, 2.4, 1.8, 2.6, 1.3])[species]*scale
-    add(xy[keep], species[keep], scale[keep], crown[keep]+.55, .92, 'canopy')
+    add(xy[keep], species[keep], scale[keep], crown[keep]+.55, 1.28 if pavement else .92, 'canopy')
     xy = lattice(track, 1.79, 17., rng)
     density, age = woodland(xy)
     scrub = noise(xy, 6., 327)
     species = np.where(scrub > .23, 7, np.where(age < 0, 4, 6))
     keep = rng.random(len(xy)) < (.19+.53*smooth(scrub+.32))*(.56+.44*density)
     scale = rng.uniform(.55, 1.08, len(xy))
-    add(xy[keep], species[keep], scale[keep], np.where(species[keep]==4, 2., 1.35), .96, 'scrub')
+    add(xy[keep], species[keep], scale[keep], np.where(species[keep]==4, 2., 1.35), 1.43 if pavement else .96, 'scrub')
 
     # A low, broken carpet across the whole surveyed bank. Damp hollows
     # and the edges of clearings carry more grass than dense spruce stands.
@@ -164,6 +168,20 @@ def generate(track, progress=lambda *_: None, *, manual=()):
             keep = rng.random(count) < .62+.37*smooth(patch+.64)
             clearance = .49
         add(xy[keep], species[keep], size[keep], clearance, 1., layer)
+    if pavement:
+        # Broken clumps of low willow, birch and grass climb steep cuts.
+        # Check the actual faces, the lane margin on every leg, hand-painted
+        # props and the same gate exclusions as the rest of the forest.
+        for woody, spacing in ((True, 1.24), (False, .79)):
+            xy = lattice(track, spacing, 12., rng)
+            grades = np.empty(len(xy))
+            z = sample_heights(track.ground, xy, grades=grades)
+            patch = noise(xy, 4.6, 891) + .45*noise(xy, 1.8, 742)
+            weight = smooth((grades-.57)/.47) * (.2 + .8*smooth(patch+.48))
+            chosen = np.isfinite(z) & (rng.random(len(xy)) < weight)
+            group = np.where(patch[chosen] > .38, 6 if woody else 9, 7 if woody else 8)
+            size = rng.uniform(.53, 1.01, len(group)) if woody else rng.uniform(.83, 1.41, len(group))
+            add(xy[chosen], group, size, 1.48 if woody else .86, 1.73, 'cut' if woody else 'slope')
     if not result:
         raise ValueError('No woodland fits this survey.')
     return dict(placements=result, stats=dict(recipe=MARK, placed=len(result), rejected_cliff=cliffs,

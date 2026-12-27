@@ -183,13 +183,28 @@ def blank(key):
             doc['road_texture_width_m'] = route.metadata['default_road_texture_width_m']
     return doc
 
+def validate_pavement(doc):
+    """Keep the optional surface flag out of older and gravel paintings."""
+    if 'pavement' not in doc:
+        return
+    from horizon import FOREST_PRESET
+    if (doc['pavement'] is not True or not is_imported(doc.get('stage'))
+            or doc.get('far_away') != {'preset': FOREST_PRESET}
+            or type(doc.get('road_texture_width_m')) not in (int, float)
+            or doc['road_texture_width_m'] != 0):
+        raise ValueError('Welsh Forest pavement requires a full forest route with zero extra gravel width.')
+
+
 def validate(doc):
     if not isinstance(doc,dict) or doc.get("format")!="elatia-painter/1":raise ValueError("This file is not a recognized Contour painting.")
     from far_away import validate_config
     validate_config(doc.get('far_away'))
     from road_appearance import validate_width
     validate_width(doc.get('road_texture_width_m'))
+    validate_pavement(doc)
     t=track(doc["stage"])
+    if doc.get('pavement') and (t.info.get('test_window') or doc.get('test_window')):
+        raise ValueError('Welsh Forest pavement requires a full route.')
     if 'pace_note_edits' in doc:
         from pace_note_edits import for_project
         for_project(doc, t)
@@ -292,6 +307,8 @@ def scene_export(doc, *, locate=None, omit_unplaceable=False):
             offset_m=offset,road_clearance_m=clear,position=[p["x"],p["y"],height],axes=axes,scale=p["scale"]))
     result = dict(sc,assets=assets,instances=items,terrain_paint=terrain,far_away=doc.get('far_away'),
                   road_texture_width_m=doc.get('road_texture_width_m'))
+    if doc.get('pavement'):
+        result['pavement'] = True
     if omitted:
         result['omitted_placement_ids'] = omitted
     return result

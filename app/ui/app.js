@@ -82,7 +82,7 @@ const assistant=helper({
   let index;
   const current=()=>trialReady()&&doc===original&&version===serial&&survey===view.survey&&rows===doc.added&&
    rows.length===count&&visible===ctx.edits;
-  return {current,version,width:doc.road_texture_width_m??null,rows,assets:ctx.assets,center:[cx,cy],survey,visible,
+  return {current,version,pavement:doc.pavement,width:doc.road_texture_width_m??null,rows,assets:ctx.assets,center:[cx,cy],survey,visible,
    nearby(radius){
     index??=view.painted(ctx);
     return index.query(cx-radius,cy-radius,cx+radius,cy+radius);
@@ -441,7 +441,7 @@ const syncDressingPreview=dressingPreview(
 function refresh(){if(selected&&!doc.added.includes(selected)){selectObject(null);hint()}ctx.buildIssue=null;ctx.doc=doc;ctx.removed=new Set(doc.removed);$("changes").textContent=doc.added.length+" painted  ·  "+doc.removed.length+" removed";$("undo").disabled=!history.length;$("redo").disabled=!future.length;layersUI.refresh();syncDressingPreview();redraw()}
 function clone(x){return JSON.parse(JSON.stringify(x))}
 function snapshot(replacing=false){
- const saved={stage_dressing:doc.stage_dressing,loading_photo:doc.loading_photo,added:replacing?doc.added:[...doc.added],removed:[...doc.removed],far_away:doc.far_away?{...doc.far_away}:null,road_texture_width_m:doc.road_texture_width_m??null};
+ const saved={pavement:doc.pavement,stage_dressing:doc.stage_dressing,loading_photo:doc.loading_photo,added:replacing?doc.added:[...doc.added],removed:[...doc.removed],far_away:doc.far_away?{...doc.far_away}:null,road_texture_width_m:doc.road_texture_width_m??null};
  // UI state follows undo but must never enter the saved painting.
  Object.defineProperty(saved,'selection',{value:{ids:new Set([...selection].map(p=>p.id)),pose:groupPose}});
  return saved;
@@ -512,6 +512,7 @@ function removeLayerPlacements(path){
  note('Removed '+count.toLocaleString()+' · '+chosen.name+'. Use Undo to restore.');
 }
 function syncRoadWidth(){
+ $('roadWidthPanel').hidden=!!doc?.pavement;
  const width=doc?.road_texture_width_m;
  $('roadWidthEnabled').checked=width!=null;
  $('roadWidth').disabled=width==null;
@@ -519,7 +520,7 @@ function syncRoadWidth(){
  $('roadWidthOut').textContent=width==null?'Current appearance':width+' m per side';
 }
 function changeRoadWidth(){
- if(!doc||loading)return;
+ if(!doc||loading||doc.pavement)return;
  const before=snapshot();
  doc.road_texture_width_m=$('roadWidthEnabled').checked?Number($('roadWidth').value):null;
  syncRoadWidth();record(before);
@@ -574,7 +575,7 @@ function syncFar(){
  $('farSurroundNote').hidden=!imported||imperial||forest;
  $('farDescription').textContent=imported?'Fit a distant landscape around the surveyed terrain.':'Place one distant Greece mountain model beyond the survey.';
  if(imported&&$('farPreset').value==='elatia_360')$('farDescription').textContent='Gravel blends into the surrounding soil when you build. The same soil continues onto the dunes.';
- if(forest)$('farDescription').textContent='Forest gravel and ridges with distant spruce stands. The outer trees appear in the built stage.';
+ if(forest)$('farDescription').textContent=doc.pavement?'Welsh Forest · Pavement. Guardrails follow suitable bends when you build.':'Forest gravel and ridges with distant spruce stands. The outer trees appear in the built stage.';
  if(imperial)$('farDescription').textContent='Surveyed dunes blend into the road edges. Lighting is corrected automatically when you build.';
  if(!f||imported)return;
  $('farSide').value=f.side;$('farDistance').value=f.distance_m;$('farSize').value=Math.round(f.scale*100);
@@ -608,6 +609,7 @@ function changeFar(){
 for(const id of ['farPreset','farSide','farDistance','farSize','farStation','farHeight'])$(id).onchange=changeFar;
 Object.assign($('farDistance'),{value:600});Object.assign($('farSize'),{value:25});Object.assign($('farStation'),{value:50});Object.assign($('farHeight'),{value:0});
 function hist(undo){if(undo&&assistant.trials.active){assistant.trials.discard();note('Preview removed. Your painting is unchanged.');return}const a=undo?history:future,b=undo?future:history;if(!a.length||gesture)return;b.push(snapshot());const saved=a.pop();Object.assign(doc,saved);
+ if(!doc.pavement)delete doc.pavement;
  if(live){
   copies=copyPose=null;
   selection=new Set(doc.added.filter(p=>saved.selection?.ids.has(p.id)));
@@ -1133,9 +1135,9 @@ const greeceFillUI=new GreeceFillUI({
  onReady:()=>{
   if(!$('buildDialog').open)workUI.openBuild().catch(e=>workUI.fail(e));
  },
- apply:(placements,forest,preset)=>{
+ apply:(placements,forest,preset,pavement)=>{
   const before=snapshot(true);
-  applyGreeceFill(doc,placements,forest,preset);
+  applyGreeceFill(doc,placements,forest,preset,pavement);
   syncFar();syncRoadWidth();
   record(before);
  },

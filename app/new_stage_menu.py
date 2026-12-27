@@ -267,8 +267,25 @@ def _menu_sources(game, explicit, level):
     return sources,payloads,providers
 
 
+def _road_surface(table, row, pavement):
+    """Change all five sections and the tyre set together, in either direction."""
+    for kind, ordinary, paved, count in (('SurfaceTypes', 'Gravel', 'Tarmac', 5),
+                                           ('TireCompoundsSets', 'GravelOnly', 'TarmacSnow', 1)):
+        current = table.handles(row, kind)
+        if current not in ([ordinary] * count, [paved] * count):
+            raise ValueError('The existing road has unsupported surface or tyre settings.')
+        expected = paved if pavement else ordinary
+        if expected == current[0]:
+            continue
+        prefix = b'\x00\x05' + table.fname(kind)
+        old = prefix + table.fname(current[0])
+        if expected not in table.names or row.count(old) != count:
+            raise ValueError('Unsupported menu surface or tyre layout.')
+        row[:] = row.replace(old, prefix + table.fname(expected))
+
+
 def build_menu(game, existing_menu_container, destination, stem, level, title, timing_gates, *, loading=None, reverse=False,
-               community=False):
+               community=False, pavement=False):
     """Write a local menu trio and return its files, sources and verification audit.
 
     existing_menu_container may be None (discover managed providers), a local
@@ -331,6 +348,7 @@ def build_menu(game, existing_menu_container, destination, stem, level, title, t
             (f'STAGEGEN_{level}_FullForward_SHORT',title+suffix),
             (f'STAGEGEN_{level}_FullForward',title+suffix)])
     _set_lengths(variants.row(variant),donor,gates)
+    _road_surface(variants, variants.row(variant), pavement)
 
     # Verify the location changes separately from the edited tracks and variants.
     expected_locations = tables.Table(Package(original[TABLE_PATHS[3]]))
@@ -378,6 +396,8 @@ def build_menu(game, existing_menu_container, destination, stem, level, title, t
             or actual[2].handles(actual[2].row(variant),'Tracks') != [level]
             or [key for key,row in actual[3].rows if level in actual[3].handles(row,'Tracks')] != [location]
             or actual[3].handles(actual[3].row(location),'Tracks').count(level) != 1
+            or actual[2].handles(actual[2].row(variant),'SurfaceTypes') != ['Tarmac' if pavement else 'Gravel']*5
+            or actual[2].handles(actual[2].row(variant),'TireCompoundsSets') != ['TarmacSnow' if pavement else 'GravelOnly']
             or not _check_lengths(actual[2].row(variant),actual[2].row(HOST_FORWARD),gates)):
         raise ValueError('The new track menu failed registration readback.')
     level_path_index, = struct.unpack_from('<i',actual[0].row(level),10)

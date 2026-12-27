@@ -23,7 +23,7 @@ def _driver_layout(row, doc, crowd_plan):
             and scene_hash(doc['added']) == approved.get(row['id']))
 
 
-def plan_dressing(track, doc, placed, base, info, progress, *, crowd_plan=None):
+def plan_dressing(track, doc, placed, base, info, progress, *, crowd_plan=None, reservations=(), rail_boxes=()):
     """Use the same obstacles, authored layouts and final camera checks in both paths."""
     from replay_cameras import plan
     from stage_dressing import adapt_layout, obstacles
@@ -32,7 +32,7 @@ def plan_dressing(track, doc, placed, base, info, progress, *, crowd_plan=None):
     from replay_clearance import authored_shots, spline_views, verify
     row = identify(track)
     edition = None
-    if row and doc['stage_dressing'] == DENSE:
+    if row and not doc.get('pavement') and doc['stage_dressing'] == DENSE:
         recipe = edition_layout(row, track)
         if track.key == row['key']:
             if len(placed) != len(doc['added']) or not (curated(row, doc) or _driver_layout(row, doc, crowd_plan)):
@@ -42,17 +42,23 @@ def plan_dressing(track, doc, placed, base, info, progress, *, crowd_plan=None):
             edition = adapt_layout(track, recipe, layout_edits(row, placed, recipe), placed)
     adapted = edition is not None and 'relocated' in edition
     shots = (authored_shots(edition) if edition else
-             plan(track, placed, timing=info['sector_stations_m']))
+             plan(track, placed, timing=info['sector_stations_m'], rail_boxes=rail_boxes))
     forward_cell = f'acr/Content/Levels/{track.level}/_Generated_/{FORWARD}.umap'
     pk = Package(base.read(forward_cell))
     sampled = spline_views(pk, track, shots)
+    props = obstacles(placed, [])
+    if len(rail_boxes):
+        from forest_rails import rail_index
+        # Protect the full beam between placement pivots.
+        centres = rail_index({'boxes': rail_boxes}).data
+        props = np.vstack((props, np.column_stack((centres, np.full(len(centres), .9)))))
     extras, dressing, volumes, ribbons = generate(
         track, base, info, doc['stage_dressing'],
-        obstacles(placed, []), progress, layout=edition, shots=shots, views=sampled[0],
-        crowd_plan=crowd_plan)
+        props, progress, layout=edition, shots=shots, views=sampled[0],
+        crowd_plan=crowd_plan, reservations=reservations)
     progress('Checking replay views against the final spectators, officials and tape.')
     shots, visibility = verify(pk, track, placed, shots, volumes, ribbons, sampled=sampled,
-                               authored=edition is not None and not adapted)
+                               authored=edition is not None and not adapted, rail_boxes=rail_boxes)
     if edition:
         expected = edition['counts']
         skipped = dressing['skipped']
@@ -241,13 +247,32 @@ def preview(doc):
     if doc.get('stage_dressing') is None:
         raise ValueError('Choose a stage dressing density to preview.')
     _inputs(doc, track)
-    parent = select_parent(doc, lambda _: None, preview=True)
+    parent = None if doc.get('pavement') else select_parent(doc, lambda _: None, preview=True)
     if parent:
         return dict(parent['layout'], source='installed')
-    world = PreviewWorld(track, game())
     library = catalog()
     placed = [p for p in doc['added'] if library[p['asset']]['group'] != 'Terrain']
+    reservations = rail_boxes = ()
+    fixtures = []
+    if doc.get('pavement'):
+        import forest_rails
+        from new_stage_cook import paved_track
+        track = paved_track(track)
+        rails = forest_rails.plan(track)
+        from forest_fill import MARK
+        forest_rails.check_manual([p for p in placed if not p['id'].startswith(MARK)], rails)
+        fixtures = rails['fixtures']
+        reservations, rail_boxes = rails['reservations'], rails['boxes']
+    world = PreviewWorld(track, game())
     course = course_markings.plan(track, world.info['sector_stations_m'], placed)
+    if doc.get('pavement'):
+        import forest_posts
+        posts = forest_posts.plan(track, world.info['sector_stations_m'],
+                                  placed + [f['placement'] for f in course], rails)
+        reservations = reservations + posts['reservations']
+        course.extend(posts['fixtures'])
+    course.extend(fixtures)
     placed.extend(obj['placement'] for obj in course)
-    cells, summary, _, _ = plan_dressing(track, doc, placed, world, world.info, lambda _: None)
+    cells, summary, _, _ = plan_dressing(track, doc, placed, world, world.info, lambda _: None,
+                                        reservations=reservations, rail_boxes=rail_boxes)
     return dict(read_layout(summary, world.info['origin_ue_m'], cells.__getitem__), course=course, source='planned')

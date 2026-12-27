@@ -11,16 +11,20 @@ VERSION = 2
 PERIOD = 16
 
 
-def local_section(section, *, metres_per_tile=3.6):
+def local_section(section, *, metres_per_tile=3.6, shift_last=True, period=PERIOD):
     """Split only render vertices shared across different whole-tile offsets.
 
     A per-vertex modulo would interpolate backwards over a seam. All three
     corners of a face instead lose the same integral number of repeats.
     Preserve index order, winding, bounds, tangents, masks and all four U's.
+    Asphalt uses the fourth V as a lateral distance instead of a repeating
+    layer. Leave it untouched when shift_last is False.
     """
     from cook import arrays
     from elatia_road_shoulder import attrs
 
+    if type(period) is not int or period < 2 or period % 2:
+        raise ValueError('The road texture period must cover whole repeats of both layers.')
     records = attrs(section)
     uv = records['uv']
     if uv.shape[1] != 8 or not np.isfinite(uv).all():
@@ -31,7 +35,7 @@ def local_section(section, *, metres_per_tile=3.6):
     # Group by distance rather than triangle order. The verge and lane may
     # have different triangulations. Even different groups agree modulo one.
     fine = uv[:, 1]
-    groups = np.floor(fine[faces].min(axis=1)/PERIOD + .5 + 1.e-10).astype(np.int64)
+    groups = np.floor(fine[faces].min(axis=1)/period + .5 + 1.e-10).astype(np.int64)
     if not groups.any():
         return section, 0
     # One render vertex per (origin, original vertex). Keep a shared fan
@@ -40,8 +44,9 @@ def local_section(section, *, metres_per_tile=3.6):
     unique, inverse = np.unique(keys, return_inverse=True)
     group, source = np.divmod(unique, len(records))
     local = records[source]
-    coarse = np.rint(group*PERIOD*metres_per_tile/100)
-    shifts = np.column_stack((group*PERIOD, group*(PERIOD//2), coarse, coarse))
+    coarse = np.rint(group*period*metres_per_tile/100)
+    last = coarse if shift_last else np.zeros_like(coarse)
+    shifts = np.column_stack((group*period, group*(period//2), coarse, last))
     local['uv'][:, 1::2] -= shifts
     indices = inverse.reshape(faces.shape).astype('<u4')
     raw = b''.join((section[:start-4], struct.pack('<I', len(local)), local.tobytes(),

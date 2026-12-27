@@ -105,6 +105,14 @@ export class View{
   c.lineWidth=3.5;c.strokeStyle='#fffdf2';c.stroke();
   c.lineWidth=1.8;c.strokeStyle='#c53934';c.stroke();
   for(const {placement:p,axes} of layout.course||[]){
+   if(p.id.startsWith('course-guardrail-')){
+    c.beginPath();
+    c.moveTo(...this.pixel(p.x,p.y));
+    c.lineTo(...this.pixel(p.x+4*p.scale*axes[0][0],p.y+4*p.scale*axes[0][1]));
+    c.strokeStyle='#243336';c.lineWidth=3;c.stroke();
+    c.strokeStyle='#eef3ed';c.lineWidth=1.4;c.stroke();
+    continue;
+   }
    if(!p.asset.endsWith('/SM_RallyGantry7m'))continue;
    c.beginPath();
    for(const side of [-1,1]){
@@ -146,7 +154,7 @@ export class View{
   for(const i of visible){const o=s.doc.added[i],a=s.assets.get(o.asset);if(a?.group==="Terrain")glyph(c,a.group,...P(o.x,o.y),o.radius*z,0,tint(a),true,o.asset===s.highlightedAsset)}
   const road=su.road,roadPad=(s.doc.road_texture_width_m??0)+2/z;
   const ri=su.segments.query(x0-roadPad,y0-roadPad,x1+roadPad,y1+roadPad);
-  c.lineCap="round";for(const [color,extra] of [["#a19478",1.8],["#ede2c7",0]]){c.strokeStyle=color;for(let i of ri){let a=road[i],b=road[i+1];c.lineWidth=Math.max(low?1.7:1,((a[3]+2*(s.doc?.road_texture_width_m??0))*z)+extra);c.beginPath();c.moveTo(...P(a[0],a[1]));c.lineTo(...P(b[0],b[1]));c.stroke()}}
+  c.lineCap="round";for(const [color,extra] of [["#a19478",1.8],[s.doc.pavement?"#535d63":"#ede2c7",0]]){c.strokeStyle=color;for(let i of ri){let a=road[i],b=road[i+1];c.lineWidth=Math.max(low?1.7:1,((a[3]+2*(s.doc?.road_texture_width_m??0))*z)+extra);c.beginPath();c.moveTo(...P(a[0],a[1]));c.lineTo(...P(b[0],b[1]));c.stroke()}}
   const item=(asset,x,y,sz,ang,ed,highlighted=false)=>{let a=s.assets.get(asset);if(!a)return;if(ed)[x,y]=fenceCenter(asset,sz,x,y,ang);let r=(ed&&fenceLength(asset,sz)!==null?fenceLength(asset,sz)/2:s.radiusFor(a)*sz)*z;glyph(c,a.group,...P(x,y),Math.max(highlighted?2.4:1.2,r),ang,tint(a),ed,highlighted)};
   if(s.base&&!low){
    if(su.plantMargin===undefined){

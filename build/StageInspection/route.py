@@ -58,7 +58,7 @@ def reader():
 
 
 def installed(stage, step, views, extra):
-    p = reader().Installed(stage)
+    p = reader().RoadArchive(stage)
     p.verify_install(p.plan_id)
     rows, distances = p.road()
     shots = plan(rows[:, 9], distances, p.gates, step, views, extra)

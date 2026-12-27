@@ -253,7 +253,7 @@ def capture(info, bin_dir, exe, folder, settle):
 
 
 def choose(args):
-    roads = reader().list_roads()
+    roads = reader().list_roads(inspection=True)
     if not roads:
         raise RuntimeError("No supported installations in this Contour workspace.")
     for i, road in enumerate(roads, 1):

@@ -7,7 +7,7 @@ _lock = threading.Lock()
 _job = None
 
 
-def start(stage, revision, *, imperial=False, manual=(), forest=False):
+def start(stage, revision, *, imperial=False, manual=(), forest=False, pavement=False, stage_dressing=None):
     import numpy as np
     from imported_track import is_imported
     from project import track
@@ -24,6 +24,11 @@ def start(stage, revision, *, imperial=False, manual=(), forest=False):
     valid = manual.shape == (0,) or (manual.ndim == 2 and manual.shape[1] == 2 and np.isfinite(manual).all())
     if type(imperial) is not bool or type(forest) is not bool or not valid:
         raise ValueError('Expected an Imperial flag and finite hand-painted XY positions.')
+    if type(pavement) is not bool or (pavement and not forest):
+        raise ValueError('Pavement requires Welsh Forest.')
+    if pavement:
+        from stage_dressing import validate
+        validate(stage_dressing)
     if imperial and forest:
         raise ValueError('Choose either Welsh Forest or Imperial dunes.')
     global _job
@@ -33,7 +38,7 @@ def start(stage, revision, *, imperial=False, manual=(), forest=False):
         job = dict(id=uuid.uuid4().hex, stage=stage, revision=revision, status='running',
                    message='Preparing Autofill…', abandoned=False)
         _job = job
-        worker = threading.Thread(target=_generate, args=(route, job, imperial, manual, forest), daemon=True)
+        worker = threading.Thread(target=_generate, args=(route, job, imperial, manual, forest, pavement, stage_dressing), daemon=True)
         try:
             worker.start()
         except RuntimeError:
@@ -46,7 +51,24 @@ class _Abandoned(Exception):
     pass
 
 
-def _generate(route, job, imperial, manual, forest):
+def paved_clearance(route, generated, stage_dressing):
+    """Called on freshly generated woodland, before merging the user's painting."""
+    import forest_rails
+    from new_stage_cook import paved_track
+    from tape_planner import clear_for_tape
+
+    track = paved_track(route)
+    rails = forest_rails.plan(track)
+    placed = forest_rails.clear(generated, rails)
+    remaining = len(placed)
+    if stage_dressing and stage_dressing['tape']:
+        placed = clear_for_tape(track, placed, stage_dressing['density'], rails['reservations'])
+    stats = dict(rail_runs=len(rails['reservations']), cleared_for_rails=len(generated)-remaining,
+                 cleared_for_tape=remaining-len(placed))
+    return placed, stats
+
+
+def _generate(route, job, imperial, manual, forest, pavement=False, stage_dressing=None):
     def progress(message):
         with _lock:
             if job['abandoned']:
@@ -56,11 +78,17 @@ def _generate(route, job, imperial, manual, forest):
     try:
         if forest:
             from forest_fill import generate
-            result = generate(route, progress=progress, manual=manual)
+            result = generate(route, progress=progress, manual=manual, pavement=pavement)
         else:
             from greece_soft_fill import generate
             result = generate(route, progress=progress, imperial=imperial, manual=manual)
         placements = result['placements']
+        if pavement:
+            from collections import Counter
+            progress('Fitting the forest around guardrails and rally tape.')
+            placements, stats = paved_clearance(route, placements, stage_dressing)
+            result['stats'].update(stats, placed=len(placements),
+                                   asset_counts=dict(Counter(p['asset'] for p in placements)))
         update = dict(status='ready', message='Autofill is ready.', placements=placements,
                       total=len(placements), summary=result['stats'])
     except _Abandoned:

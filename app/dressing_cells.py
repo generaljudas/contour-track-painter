@@ -20,7 +20,7 @@ from scene import Ground
 from sequence_scenery import strip_donor_scenery
 from stage_dressing import SEED, VERSION, banks as viewing_banks, obstacles, reactions, spectator_height, survey_frame, validate
 from stage_dressing import escape_lane, viewing_exclusions
-from tape_planner import bank_profile, plan_tape
+from tape_planner import bank_profile, plan_tape, rail_overlap
 from stagegen.build.rename import rename_package
 from stagegen.build.wp_dup import copy_cell_package, new_cell_id
 from stagegen.build.zen_write import rewrite_package
@@ -55,7 +55,7 @@ def _clear_tape_offsets(stations, side, offsets, xy, origin, clearance):
     return offsets[~(gaps < 0).any(axis=1)]
 
 
-def generate(track, world, info, options, props, progress, *, layout=None, shots=(), views=(), crowd_plan=None):
+def generate(track, world, info, options, props, progress, *, layout=None, shots=(), views=(), crowd_plan=None, reservations=()):
     from replay_clearance import blocks_dressing_view, runner_blocks_view
     validate(options)
     require(info['build'] == BUILD and info['level'] == track.level, 'game or world version')
@@ -626,7 +626,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         # Retain the native five-pole attachment chain and rebuild all four sagging ribbons in pole space.
         ss = s + np.arange(-2, 3) * spacing
         nonlocal tape_metres
-        if min(ss) < 1 or max(ss) > length-1:
+        if min(ss) < 1 or max(ss) > length-1 or rail_overlap(reservations, side, ss[0], ss[-1]):
             return False
         if authored is None:
             if any(abs(r["s"] - s) < 22 and r["side"] == side for r in runs):

@@ -35,6 +35,7 @@ export function candidate(base,{kind,value,radius,seed}){
  if(!spec||!Number.isFinite(value)||value<spec.min||value>spec.max||!Number.isInteger(value/spec.step))
   throw Error('Choose a setting in the experiment panel.');
  if(kind==='gravelWidth'){
+  if(base.pavement)throw Error('Choose a gravel ecosystem to change the gravel width.');
   const width=value<0?null:value;
   if(width===base.width)throw Error('That’s the current width. Choose another value.');
   return {patch:{road_texture_width_m:width},summary:'Visual verge only · '+label(kind,base.width??-.5)+' → '+label(kind,value)+' per side'};

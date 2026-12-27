@@ -26,7 +26,7 @@ from scene import fingerprint
 WRITER_VERSION = 5
 
 
-def writers(*, driver_trial=False, forest=False):
+def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=False):
     # Stored in the build and the pending job. Only the road writer
     # participates in the immutable ground key.
     from replay_cameras import VERSION as replay
@@ -45,6 +45,14 @@ def writers(*, driver_trial=False, forest=False):
                 versions['forest_packing'] = FOREST_PACKING
             versions['forest_shadow'] = 1
             versions['forest_shade'] = 1
+            if wide_survey and not pavement:
+                versions['forest_survey'] = 1
+    if pavement:
+        if not forest or driver_trial:
+            raise ValueError('Pavement requires a full Welsh Forest editor build.')
+        del versions['gravel_uv'], versions['gravel_surface']
+        from forest_pavement import STYLE as pavement_style
+        versions.update(forest_pavement=4, ground=pavement_style)
     return versions
 
 
@@ -137,6 +145,14 @@ def _safe_directory(directory, fs):
     return directory
 
 
+def paved_track(track):
+    """A draft's surface must never mutate the shared imported survey."""
+    from copy import copy
+    clone = copy(track)
+    clone.road = dict(track.road, surface='asphalt')
+    return clone
+
+
 def world_road(track):
     """Use the same timing and approach for a preview and the immutable world."""
     from showcases import identify
@@ -151,12 +167,15 @@ def world_road(track):
     return {**track.road, **overrides, 'contour_long_start': not (row and row.get('practice')), 'contour_ridge': ridge}, row
 
 
-def _base_world(track, fs, progress, *, pace_note_edits=None):
+def _base_world(track, fs, progress, *, pace_note_edits=None, rails=None):
     """Build/verify once, then reuse immutable local ground and gameplay files."""
     from lidar_native import build_world
     road, row = world_road(track)
     inputs = dict(writer=WRITER_VERSION, road=track.road, ridge=road['contour_ridge'], game_build=fs.build,
                   level=track.level, palette=PALETTE, restored_sequences=True, stock_scenery_eligible=False)
+    if rails is not None:
+        inputs['rail_digest'] = rails['digest']
+        road['guardrail_boxes'] = rails['boxes']
     if 'showcase_runout_m' in road:
         inputs['showcase_runout_m'] = road['showcase_runout_m']
     if not road['contour_long_start']:
@@ -376,6 +395,19 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
             raise ValueError('A banked painting requires a complete editor build.')
         track = installed_base.track_for_painting(track)
     window = _inputs(doc, track)
+    pavement = doc.get('pavement', False)
+    rails = None
+    if pavement:
+        if (pavement is not True or window or driver_trial or installed_base is not None
+                or (doc.get('far_away') or {}).get('preset') != 'forest_360'
+                or doc.get('road_texture_width_m') != 0):
+            raise ValueError('Choose Welsh Forest pavement on a full, unbanked survey.')
+        import forest_rails
+        progress('Checking exposed banks and guardrail clearances.')
+        track = paved_track(track)
+        rails = forest_rails.plan(track)
+        from forest_fill import MARK
+        forest_rails.check_manual([p for p in doc['added'] if not p['id'].startswith(MARK)], rails)
     from horizon import apply as apply_horizon, uses_dunes, IMPERIAL_PRESET
     imperial = (doc.get('far_away') or {}).get('preset') == IMPERIAL_PRESET
     if imperial:
@@ -400,7 +432,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     timings['ground_contact'] = round(time.perf_counter()-phase, 2)
 
     if installed_base is None:
-        cache, saved, reused = _base_world(track, fs, progress, pace_note_edits=doc.get('pace_note_edits'))
+        cache, saved, reused = _base_world(track, fs, progress, pace_note_edits=doc.get('pace_note_edits'), rails=rails)
     else:
         cache, saved, reused = installed_base.cache, installed_base.saved, True
     from stagegen.build import container_header as headers
@@ -434,6 +466,11 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     if not (legacy or window or original_test):
         import course_markings
         course = course_markings.plan(track, saved['native_world']['sector_stations_m'], placed)
+    if pavement:
+        import forest_posts
+        posts = forest_posts.plan(track, saved['native_world']['sector_stations_m'],
+                                  placed + [f['placement'] for f in course], rails)
+        course.extend(posts['fixtures'])
     records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress, forest=forest)
     # Generated fixtures have their own inventory. Painted IDs still cover
     # exactly the saved draft and incremental edits can retain these cells.
@@ -443,6 +480,12 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         course_records, course_cells = course_markings.encode(course, fit, track, greece, progress, len(records))
         cells.extend(course_cells)
         placed.extend(item['placement'] for item in course)
+    if pavement:
+        rail_records, rail_cells, markers = forest_rails.encode(
+            rails, fit, track, progress, len(records) + len(course_records))
+        course_records.extend(rail_records)
+        cells.extend(rail_cells)
+        placed.extend(markers)
     timings['encode_cells'] = round(time.perf_counter()-phase, 2)
     outputs = [(path, raw, shaders, chunk_suffix) for path, raw in cells]
     shots = dressing = visibility = None
@@ -453,7 +496,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from dressing_layout import plan_dressing
         phase = time.perf_counter()
         extras, dressing, shots, visibility = plan_dressing(
-            track, doc, placed, base, saved['native_world'], progress, crowd_plan=crowd_plan)
+            track, doc, placed, base, saved['native_world'], progress, crowd_plan=crowd_plan,
+            **({'reservations': rails['reservations'] + posts['reservations'], 'rail_boxes': rails['boxes']} if pavement else {}))
         for row in dressing['cells']:
             source = prefix+row['source']+'.umap'
             pid = headers.package_id(Package(base.read(source)).name)
@@ -490,7 +534,11 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     # Unbanked.original. Never apply the surface twice or alter pinned kits.
     fresh = not driver_trial and not original_test and installed_base is None
     inherited = installed_base is not None and installed_base.parent.audit['ground_style']['style'] == 'continuous-dirt-v1'
-    if fresh or inherited or (greece and not original_test):
+    if pavement:
+        from forest_pavement import apply as pave
+        forward, ground_art, ground_report = pave(base.read(forward_path), fs, track, progress)
+        width_checks.append(ground_report['transition'])
+    elif fresh or inherited or (greece and not original_test):
         from continuous_ground import apply as apply_continuous, BAND_M
         forward, ground_art, ground_report = apply_continuous(
             base.read(forward_path), fs, track, progress, doc.get('road_texture_width_m'),
@@ -504,7 +552,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
             forward, width_checks = _appearance(forward, track, doc['road_texture_width_m'])
     # The standalone driver reconstructs checksum-pinned archives. Only
     # editor builds can change the visible road without a new driver recipe.
-    if not driver_trial:
+    if not driver_trial and not pavement:
         from gravel_uv import apply as local_gravel
         forward = local_gravel(forward, ground_report)
         if fresh:
@@ -541,14 +589,15 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
                                                  on_sand=sand.append if fade or forest else None)
         from replay_native import apply as apply_replay
         forward, replay = apply_replay(forward, track, placed,
-                                       fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots)
+                                       fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots,
+                                       **({'rail_boxes': rails['boxes']} if pavement else {}))
     if forest:
         from forest_grass import materials as grass_materials
         from forest_canopy import materials as canopy_materials
         ground_art.update(grass_materials(fs, track.level))
         ground_art.update(canopy_materials(fs, track.level))
         edge, extra, cliffs = dune_fade.encode(
-            track, sand.pop(), placed, fit, len(records)+len(course_records), progress, forest=True)
+            track, sand.pop(), placed, fit, len(records)+len(course_records), progress, forest=True, pavement=pavement)
         streams.extend(edge)
         course_records.extend(edge)
         outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
@@ -585,7 +634,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         main = isolate_sky(sunlight(main, fs.build, False), fs.build)
         if forest:
             from forest_light import apply as balance_forest
-            main = balance_forest(main, fs.build)
+            main = balance_forest(main, fs.build, pavement=pavement)
         if _sun(Package(main))[-1] or isolate_sky(main, fs.build) != main:
             raise ValueError('Could not isolate the sun and sky settings.')
         lighting = dict(precomputed_sun=False, sky_isolated=True)
@@ -673,8 +722,12 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     timings['package_and_verify'] = round(time.perf_counter()-phase, 2)
     surface = ground_report.get('surface_trial')
     recipe = dict(build_inputs=dict(surface_trial=surface['version'], surface_profile=surface['profile'])) if surface else {}
+    if pavement:
+        recipe.update(guardrails=rails['audit'], delineators=posts['audit'], road_surface='asphalt')
     return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision, **recipe,
-                project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(driver_trial=driver_trial, forest=forest),
+                project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(
+                    driver_trial=driver_trial, forest=forest, pavement=pavement,
+                    wide_survey=forest and not pavement and dune_fade.wide_survey(track)),
                 photo_sha256=fingerprint(doc.get("loading_photo")), lighting=lighting,
                 representation='lidar-world-native-hism', changes=len(doc.get('added', [])),
                 terrain_faces=terrain_faces, painted_instances=len(plants), saved_painted_instances=len(all_ids) + len(omitted),

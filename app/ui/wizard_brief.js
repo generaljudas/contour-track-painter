@@ -4,7 +4,7 @@ export const brief={
  allow:'One useful, immediately testable tool or refinement in the requested mode. Creative ideas welcome. Allow short follow-ups to a prior tool.',
  clarify:'Unclear goal or missing information. Ask what the person was doing and what outcome would help.',
  roughness:'Building or modifying road geometry, bumps, dips or driving physics. Reading sample elevations or flagging grade changes is supported.',
- pavement:'Creating paved or mixed driving surfaces. Contour builds gravel. Measuring or marking possible sections is supported.',
+ pavement:'Welsh Forest · Pavement covers a whole route. The assistant can mark possible transitions but cannot change the surface or mix sections.',
  environment:'Building weather, puddles, new assets or new scenery systems. Tools placing the chosen scenery asset or removing recent matches with review are supported.',
  core:'Requires file access, a new import format, external data, persistent edits, native editor changes, cooking or installation.',
  smaller:'Several independent changes or too large for one preview. Ask for one testable action.',
@@ -35,7 +35,7 @@ export function opportunities({mode,tool},painted){
 export const guidance={
  clarify:['What were you trying to do?','Describe one place you got stuck and what you wanted to see or do.','problem'],
  roughness:['What should feel different?','The Wizard can inspect the elevation profile. Changing how the road feels under the tyres needs work on the stage builder. A profile cannot confirm individual bumps.','section'],
- pavement:['Pavement is still experimental','Contour builds a gravel driving surface. You can plan a transition on the map without changing the surface.','section'],
+ pavement:['Pave the whole stage','Choose Welsh Forest · Pavement under Ecosystem. You can mark possible transitions on the map, but mixing paved and gravel sections is unsupported.','section'],
  environment:['That needs stage development','Weather and new environments are outside this preview. You can inspect the scenery you’ve already placed.','scenery','paint'],
  core:['This needs a change to Contour','Personal tools can analyze roads and preview scenery edits. They cannot write files, cook a stage or rewrite the editor.','problem'],
  smaller:['Pick one thing to try first','What single action would save you the most time? Tell me here.','problem'],

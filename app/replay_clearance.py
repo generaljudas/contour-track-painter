@@ -59,7 +59,7 @@ def runner_blocks_view(track, shots, station, position):
     return False
 
 
-def refit(track, shot, targets, terrain, props, edges, volumes):
+def refit(track, shot, targets, terrain, props, edges, volumes, rails=None):
     # Hold the cut. Search both banks with the actual final crowd in place,
     # so changing the view cannot silently invalidate its exclusion area.
     def sample(s):
@@ -78,6 +78,8 @@ def refit(track, shot, targets, terrain, props, edges, volumes):
             for side in (np.sign(shot.offset), -np.sign(shot.offset)):
                 offset = side * (half+extra)
                 xy = centre[:2] + offset*normal
+                if rails is not None and rails.query(xy)[0] < .8:
+                    continue
                 if len(volumes) and (np.linalg.norm(volumes[:, :2]-xy, axis=1) < 1.55).any():
                     continue
                 if any(any(_scenery(xy, targets[i:i+48], props)) for i in range(0, len(targets), 48)):
@@ -130,12 +132,12 @@ def blocks_dressing_view(views, station, bodies, tape=()):
     return False
 
 
-def verify(pk, track, placements, shots, volumes, ribbons, *, authored=False, sampled=None):
+def verify(pk, track, placements, shots, volumes, ribbons, *, authored=False, sampled=None, rail_boxes=()):
     views, sample_count = sampled or spline_views(pk, track, shots)
     volumes = np.asarray(volumes).reshape(-1, 5)
     edges = sight_edges(volumes, ribbons)
     index = cKDTree(edges[:, :, :2].mean(axis=1))
-    scene = _SightLines(track, placements)
+    scene = _SightLines(track, placements, rail_boxes)
     result = []
     moved = 0
     for shot, targets in views:
@@ -146,7 +148,7 @@ def verify(pk, track, placements, shots, volumes, ribbons, *, authored=False, sa
         try:
             adjusted = adjust(shot, targets, local, volumes)
         except ValueError:
-            alternative = None if authored else refit(track, shot, targets, terrain, props, local, volumes)
+            alternative = None if authored else refit(track, shot, targets, terrain, props, local, volumes, scene.rails)
             if alternative is None:
                 raise
             result.append(alternative)
@@ -155,7 +157,7 @@ def verify(pk, track, placements, shots, volumes, ribbons, *, authored=False, sa
         # A higher view clears additional terrain too. Retain the planner's
         # warnings for estimates where a painted footprint might occlude the car.
         blocked = scenery = 0
-        occupied = False
+        occupied = scene.rails is not None and scene.rails.query(shot.eye[:2])[0] < .8
         for i in range(0, len(targets), 48):
             sample = targets[i:i+48]
             required = _eye_heights(shot.eye[:2], sample, terrain)
@@ -167,7 +169,7 @@ def verify(pk, track, placements, shots, volumes, ribbons, *, authored=False, sa
         if authored and adjusted.eye[2] > shot.eye[2]+.001:
             raise ValueError('A verified showcase camera elevation has changed.')
         if (blocked or scenery) and not authored:
-            alternative = refit(track, shot, targets, terrain, props, local, volumes)
+            alternative = refit(track, shot, targets, terrain, props, local, volumes, scene.rails)
             if alternative is not None:
                 result.append(alternative)
                 moved += 1

@@ -52,9 +52,9 @@ METHODS={
  "project.get":"Return the current saved project and its revision. Required stage.",
  "project.validate":"Validate a project without saving. Required project.",
  "dressing.preview":"Preview the installed or planned stage dressing for a project without saving or building. Required project.",
- "project.patch":"Atomically update a painting. Required stage and expected_revision. Optional add, remove, delete_added, road_texture_width_m, stage_dressing (density, tape and officials, or null to turn off).",
+ "project.patch":"Atomically update a painting. Required stage and expected_revision. Optional add, remove, delete_added, road_texture_width_m, pavement (true for Welsh Forest pavement or false to revert to gravel), stage_dressing (density, tape and officials, or null to turn off).",
  "project.paint":"Generate a deterministic brush stroke. Required stage, asset, points, expected_revision. Optional radius, density, randomness, scale, seed, commit (default false).",
- "greece_fill.start":"Generate Greece Soft Fill or pass forest=true for Welsh Forest on a full LiDAR track. Required stage and surveyed revision. Use a persistent API session.",
+ "greece_fill.start":"Generate Greece Soft Fill or pass forest=true for Welsh Forest on a full LiDAR track. Add pavement=true and the draft's stage_dressing settings for paved forest clearance. Required stage and surveyed revision. Use a persistent API session.",
  "greece_fill.status":"Read progress or the finished placement count. Required id.",
  "greece_fill.page":"Fetch a page of generated placements. Required id and offset. Does not save.",
  "greece_fill.close":"Release an autofill job and its placement data. Required id.",
@@ -190,7 +190,8 @@ def dispatch(method,p=None):
         import greece_fill_jobs
         action=method.split('.',1)[1]
         if action=='start':return greece_fill_jobs.start(
-            p['stage'], p['revision'], imperial=p.get('imperial', False), forest=p.get('forest', False), manual=p.get('manual', []))
+            p['stage'], p['revision'], imperial=p.get('imperial', False), forest=p.get('forest', False),
+            pavement=p.get('pavement', False), stage_dressing=p.get('stage_dressing'), manual=p.get('manual', []))
         if action=='status':return greece_fill_jobs.status(p['id'])
         if action=='page':return greece_fill_jobs.page(p['id'],p['offset'])
         if action=='close':return greece_fill_jobs.close(p['id'])
@@ -385,6 +386,14 @@ def dispatch(method,p=None):
     if method=="project.patch":
         snap=get(p["stage"]);doc=snap["project"]
         if snap["revision"]!=p["expected_revision"]:raise ValueError("REVISION_CONFLICT: read the project again.")
+        if 'pavement' in p:
+            if type(p['pavement']) is not bool:
+                raise ValueError('The pavement option must be a boolean.')
+            if p['pavement']:
+                from horizon import FOREST_PRESET
+                doc.update(pavement=True, far_away={'preset':FOREST_PRESET}, road_texture_width_m=0)
+            elif doc.pop('pavement', None):
+                doc['road_texture_width_m']=1.2
         if 'road_texture_width_m' in p:doc['road_texture_width_m']=p['road_texture_width_m']
         if 'stage_dressing' in p:doc['stage_dressing']=p['stage_dressing']
         delete=set(p.get("delete_added",[]));doc["added"]=[x for x in doc["added"] if x["id"] not in delete]
