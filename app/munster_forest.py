@@ -19,6 +19,7 @@ GRASS, WILLOW, HERBS, CLOVER, LEAVES, STONES, TWIGS, MEADOW = range(9, 17)
 # Append optional assets so older indices keep their meaning.
 CURLS, CHIPS, GRIT, FERN_A, FERN_B = range(17, 22)
 ROOT = '/Game/Foliage/GroundCover/'
+FLOWERS = ROOT+'FlowerPlant01/SM_Flowerplant01'
 ASSETS = tuple(_tree(name) for name in (
     'Blackmaple01', 'Silverbirch01', 'Spruce02', 'Larch02', 'Blackpine01',
     'Silverbirch08', 'Blackmaple04', 'Silverbirch02', 'Larch06')) + (
@@ -48,6 +49,9 @@ DETAIL = {ASSETS[i]: limits for i, limits in (
     (HERBS, (52, 85)), (CLOVER, (42, 70)), (LEAVES, (35, 60)), (MEADOW, (75, 125)),
     (CURLS, (35, 60)), (CHIPS, (22, 40)), (GRIT, (22, 40)),
     (FERN_A, (58, 92)), (FERN_B, (58, 92)))}
+
+
+DETAIL[FLOWERS] = (50, 82)
 
 
 def mixture(xy, rng):
@@ -296,48 +300,102 @@ OFFSET = {ASSETS[i]: z for i, z in (
     (CURLS, .002), (CHIPS, -.006), (GRIT, -.005), (FERN_A, -.03), (FERN_B, -.03))}
 
 
-def _leaf_drift(batch, assets, track, positions, gradient):
-    """Fit some generated leaf meshes to the earth part of the driving mesh."""
+OFFSET[FLOWERS] = -.018
+
+
+def _apex_drift(stations, lane, along, side, xy):
+    """Find the inside verge of a tight turn and a short trail out of it."""
+    from scipy.signal import find_peaks
+
+    # Use a distance grid so closer survey rows do not create more patches.
+    # Positive heading change turns towards the right in the survey frame.
+    grid = np.arange(stations[0], stations[-1], .5)
+
+    def centre(offset):
+        return np.column_stack([np.interp(grid+offset, stations, axis) for axis in lane[:, 3, :2].T])
+
+    mid = centre(0.)
+    a, b = mid-centre(-12.), centre(12.)-mid
+    turn = np.arctan2(a[:, 0]*b[:, 1]-a[:, 1]*b[:, 0], (a*b).sum(axis=1))
+    peaks = find_peaks(abs(turn), height=np.radians(16.), distance=56)[0]
+    peaks = peaks[(grid[peaks] > stations[0]+32.) & (grid[peaks] < stations[-1]-32.)]
+    if not len(peaks):
+        return along, np.zeros_like(along)
+
+    # Use only nearby anchors from the same side and road leg, even where
+    # a hairpin brings an unrelated stretch of road within a few metres.
+    right = np.searchsorted(grid[peaks], along).clip(0, len(peaks)-1)
+    left = np.maximum(right-1, 0)
+    nearest = np.where(along*2 < grid[peaks[left]]+grid[peaks[right]], left, right)
+    apex = peaks[nearest]
+    delta = along-grid[apex]
+    strength = smooth((abs(turn[apex])-np.radians(16.))/np.radians(19.))
+    reach = 7.+6.*strength
+    inside = ((turn[apex] > 0) == side) & (abs(delta) < reach)
+    # Keep the denser part of the spill near the point a tyre clips the
+    # inside edge. A sparse tail follows the car out of the bend.
+    bias = noise(mid[apex], 5., 793)
+    trail = delta*(.065+.22*(delta/reach)**2)+.55*noise(xy, .39, 831)
+    target = grid[apex]+.6+1.4*bias+np.where(trail < 0., .62*trail, trail)
+    return target, inside*(.55+.45*strength)
+
+
+def _litter_drift(batch, assets, track, positions, gradient):
+    """Fit leaf edges and small spills of grit to the actual lane surface."""
     from forest_pavement import _insets
     from project import Ground
 
-    leaves = [i for i, (p, _) in enumerate(batch)
-              if p['id'].startswith(MARK+'litter-munster-')
-              and assets[p['mesh']]['path'] in (ASSETS[LEAVES], ASSETS[CURLS])
-              and .09 <= p['road_clearance_m'] <= .42 and p['scale'] <= 1.13]
-    if not leaves:
+    leaves = (ASSETS[LEAVES], ASSETS[CURLS])
+    # Bound the size of all three pebble meshes to their generated scale.
+    # No branches, boulders or hand-painted objects enter the lane.
+    limits = {ASSETS[STONES]: .58, ASSETS[CHIPS]: .91, ASSETS[GRIT]: 1.04}
+    rows = []
+    for i, (p, _) in enumerate(batch):
+        if not p['id'].startswith(MARK+'litter-munster-'):
+            continue
+        path = assets[p['mesh']]['path']
+        leaf = path in leaves
+        if (.09 <= p['road_clearance_m'] <= (.42 if leaf else .76)
+                and 0. < p['scale'] <= (1.13 if leaf else limits.get(path, 0.))):
+            rows.append((i, leaf, p['station_m'], p['offset_m'] > 0))
+    if not rows:
         return
-    # Work from the saved anchors every time. Painted objects keep their
-    # coordinates. Only the rendered positions of these short drifts move.
-    xy = positions[leaves, :2]
-    patch = noise(xy, 2.7, 418)+.38*noise(xy, 1.2, 932)
-    ids = np.asarray(leaves)[patch > .08]
-    if not len(ids):
-        return
+    ids, leaf, along, side = (np.asarray(col) for col in zip(*rows))
     road = track.road
     stations = track.station
     lane = np.asarray(road['driving_mesh']['vertices']).reshape(len(stations), 7, 3)
+    xy = positions[ids, :2]
+    target_s, apex = _apex_drift(stations, lane, along, side, xy)
+    # Keep the leaf drifts of straights and outside edges. On the inside
+    # of a bend bring a few more groups across the seam with the gravel.
+    drift = apex*smooth(1.-abs(target_s-along)/7.)
+    patch = noise(xy, 2.7, 418)+.38*noise(xy, 1.2, 932)
+    keep = np.where(leaf, patch > .08-.85*drift, (apex > 0.) & (patch > -.64))
+    if not keep.any():
+        return
+    along = np.where(leaf, along, target_s)[keep]
+    ids, leaf, side, drift = ids[keep], leaf[keep], side[keep].astype(int), drift[keep]
     sides = np.stack((lane[:, 0], lane[:, -1]))
     outer = np.stack([np.asarray(road['terrain'][name+'-shoulder']['vertices'])
                       .reshape(-1, 2, 3)[:, i] for i, name in enumerate(('left', 'right'))])
     widths = np.linalg.norm(sides[1, :, :2]-sides[0, :, :2], axis=1)
     columns = np.linalg.norm((sides-np.stack((lane[:, 1], lane[:, -2])))[:, :, :2], axis=2)
     margins = _insets(stations, widths, columns, outer[:, :, 2]-sides[:, :, 2])
-    along = np.array([batch[i][0]['station_m'] for i in ids])
-    side = np.array([int(batch[i][0]['offset_m'] > 0) for i in ids])
-    # Keep pivots on the soil side of the visible seam. A few individual
-    # leaves can overhang the asphalt. Do not add instances or alter grip.
     margin = np.choose(side, [np.interp(along, stations, m) for m in margins])
     scatter = noise(positions[ids, :2], .29, 157)
-    inward = margin-np.clip(.09+.16*scatter, .015, .29)
+    leaf_inset = -.09-.16*scatter+.24*drift
+    grit_inset = .11+.33*scatter+.15*drift
+    inward = margin+np.where(leaf, np.clip(leaf_inset, -.29, -.015+.29*drift),
+                             np.clip(grit_inset, -.12, .44))
     half = np.interp(along, stations, widths)*.5
     row = np.clip(np.searchsorted(stations, along)-1, 0, len(stations)-2)
     t = (along-stations[row])/(stations[row+1]-stations[row])
     edge = sides[side, row]*(1.-t[:, None])+sides[side, row+1]*t[:, None]
     centre = lane[row, 3]*(1.-t[:, None])+lane[row+1, 3]*t[:, None]
     target = edge+(centre-edge)*(inward/half)[:, None]
-    eligible = ((inward > .07) & (half-inward > 1.52)
-                & (np.linalg.norm(target[:, :2]-positions[ids, :2], axis=1) < 1.05))
+    eligible = ((inward > .07) & (half-inward > np.where(leaf, 1.52, 1.40))
+                & (np.linalg.norm(target[:, :2]-positions[ids, :2], axis=1)
+                   < np.where(leaf, 1.05, 14.)))
     # Query the actual lane triangle, including cross slope. Keep the
     # original anchor if the queried height differs by 6 cm or more.
     ground = Ground(dict(road, terrain={'lane': road['driving_mesh']}))
@@ -392,7 +450,7 @@ def seat(plants, assets, track):
         if not np.isfinite(z).all() or np.max(abs(z-positions[:, 2])) > .002:
             raise ValueError('The paved bank no longer matches its placement survey.')
         _bank_cover(batch, assets, positions, gradient)
-        _leaf_drift(batch, assets, track, positions, gradient)
+        _litter_drift(batch, assets, track, positions, gradient)
         forward = np.array([p['axes'][0] for p, _ in batch], dtype=float)
         up = np.column_stack((-gradient, np.ones(len(batch))))
         up /= np.linalg.norm(up, axis=1)[:, None]

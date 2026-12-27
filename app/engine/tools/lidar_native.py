@@ -88,7 +88,59 @@ def fit_world(road,placements):
     return result,instances,origin
 
 
+def _pavement_contacts(road):
+    """Use the visible asphalt seam and the foot of each bank for tyre contact.
+
+    Split the original contact faces in place, including their diagonals.
+    Changes to the profile, camber or relief must reach both sides of a cut.
+    The visual builder uses world centimetres, collision uses local metres.
+    """
+    from forest_pavement import _bank_limit, _clip_triangles, _lane_coordinates
+
+    if road['surface'] != 'asphalt' or road['driving_columns'] != 7:
+        raise ValueError('Forest pavement contact requires seven asphalt columns.')
+    station = np.asarray(road['station'])
+    driving = road['driving_mesh']
+    lane = np.asarray(driving['vertices']).reshape(len(station), 7, 3)
+    shoulders = ('left-shoulder', 'right-shoulder')
+    terrain = road['terrain']
+    banks = np.stack([np.asarray(terrain[key]['vertices']).reshape(len(station), 2, 3)
+                      for key in shoulders])
+    # Use the same centimetre inputs as procmesh.make_sections. Retain the
+    # original metre positions for interpolation and all unsplit vertices.
+    profile = _lane_coordinates(station, (lane+ORIGIN)*100., (banks+ORIGIN)*100.)
+
+    def divide(mesh, field, **options):
+        positions = np.asarray(mesh['vertices'])
+        faces = np.asarray(mesh['triangles'])
+        xyz, _, _, _, inside, outside = _clip_triangles(positions, faces, field.ravel(), **options)
+        for ids in (inside, outside):
+            used, remap = np.unique(ids, return_inverse=True)
+            yield dict(vertices=xyz[used], triangles=remap.reshape(-1, 3))
+
+    gravel = PHYS+PHYS_ROAD['fine_gravel']
+    grass = PHYS+'PM_SurfaceGrass'
+    asphalt, margin = divide(driving, profile.u, lane=True)
+    yield 'road', asphalt, PHYS+PHYS_ROAD['asphalt']
+    yield 'road-margin', margin, gravel
+    for name, mesh in terrain.items():
+        if name not in shoulders:
+            yield name, mesh, grass
+            continue
+        i = shoulders.index(name)
+        field = np.zeros((len(station), 2))
+        field[:, i] = _bank_limit(profile.rise[i])
+        field[[0, -1], i] = 1.
+        if field.max() > 1.:
+            mesh, bank = divide(mesh, field, bank=True)
+            yield name.replace('-shoulder', '-bank'), bank, grass
+        yield name, mesh, gravel
+
+
 def ground_meshes(road):
+    if road.get('forest_pavement_contact'):
+        yield from _pavement_contacts(road)
+        return
     yield 'road',road['driving_mesh'],PHYS+PHYS_ROAD[road['surface']]
     for name,m in road['terrain'].items():
         yield name,m,PHYS+('PM_SurfaceGravelHard' if name.endswith('-shoulder') else 'PM_SurfaceGrassWales')
@@ -322,6 +374,25 @@ def verify_start_approach(road):
                 surveyed_road_behind_spawn_m=spawn, wheel_contact_samples=4 * len(samples))
 
 
+def _contact_error(name, vertices, native, *, pavement):
+    """Compare survey metres with the cooked native XZY tyre-contact buffer."""
+    expected = np.asarray(vertices)+ORIGIN
+    actual = native[:, [0, 2, 1]]
+    if pavement:
+        # Beyond 4096 m even a correctly rounded seam can be 0.244 mm
+        # from the double input. Require the exact nearest native point,
+        # and keep native steps below 1 mm (under 0.5 mm rounding error).
+        rounded = expected.astype('<f4')
+        if not np.array_equal(actual, rounded):
+            raise ValueError('Unexpected native tyre-contact vertex in '+name)
+        if not np.isfinite(rounded).all() or np.spacing(np.max(np.abs(rounded))) >= .001:
+            raise ValueError('Insufficient native tyre-contact precision in '+name)
+    error = float(np.max(np.abs(expected-actual)))
+    if not pavement and error > .0002:
+        raise ValueError(f'Ground readback discrepancy {error} m')
+    return error
+
+
 def verify_world(c,paths,game,road,visual_index,sections,palette,old_count,sequence=None,*,
                  stock_layer_eligibility=False,gameplay_plan=None,extra_visual_sections=0):
     main=Package(c.read(paths[LEVEL]))
@@ -400,15 +471,19 @@ def verify_world(c,paths,game,road,visual_index,sections,palette,old_count,seque
         if not np.array_equal(v,rv) or not np.array_equal(t[:,[0,2,1]],ri) or import_path(cp,ref)!=palette[name]:
             raise ValueError('Wrong visible geometry or material in '+name)
     error=0.
+    contact_triangles = {}
     for (name,m,p),bm in zip(collision_meshes(road),meshes[old_count:],strict=True):
-        error=max(error,float(np.max(np.abs((np.asarray(m['vertices'])+ORIGIN)-bm.vertices[:,[0,2,1]]))))
+        error=max(error, _contact_error(name, m['vertices'], bm.vertices,
+                                        pavement=road.get('forest_pavement_contact', False)))
         if p!=import_path(bp,bm.material_ref) or not np.array_equal(np.asarray(m['triangles'])[:,[0,2,1]].ravel(),bm.indices):
             raise ValueError('Physical indices or surface binding differ for '+name)
         if bp.names[bm.group]!='None': raise ValueError('Authored physics group must be always active')
         xyz=bm.vertices[bm.indices.reshape(-1,3)]
         if np.any(np.cross(xyz[:,1]-xyz[:,0],xyz[:,2]-xyz[:,0])[:,1]<=0):
             raise ValueError('Native float32 contact triangle is degenerate or overturned in '+name)
-    if error>0.0002: raise ValueError(f'Ground readback discrepancy {error} m')
+        if road.get('forest_pavement_contact'):
+            material = p.removeprefix(PHYS)
+            contact_triangles[material] = contact_triangles.get(material, 0) + len(xyz)
     np.testing.assert_allclose(read_spline_points(cp,'CenterSpline')[1]/100,np.asarray(road['centre'])+ORIGIN,atol=1e-7,rtol=0)
     if 'reset_loops_cm' in road:
         np.testing.assert_allclose(read_spline_points(cp,'ContourSpline')[1],road['reset_loops_cm'][0],atol=.0001,rtol=0)
@@ -437,7 +512,8 @@ def verify_world(c,paths,game,road,visual_index,sections,palette,old_count,seque
                 registered_grid_cells=len(registered),physics_surface=import_path(bp,meshes[old_count].material_ref),
                 gameplay_cell_bounds_ue_m=bounds.tolist(),gameplay_cell_loading_range_m=loading_range,
                 ground_max_horizontal_distance_to_cell_m=float(distance.max()),verified_spawn_gates_camera=True,
-                baked_sha256=hashlib.sha256(bp.d).hexdigest())
+                baked_sha256=hashlib.sha256(bp.d).hexdigest(),
+                **({'pavement_contact_triangles': contact_triangles} if contact_triangles else {}))
 
 
 def build_world(game,level_name,road,placements,out,*,archive_name=None,restore_sequence_cells=False,

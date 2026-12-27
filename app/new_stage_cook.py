@@ -59,7 +59,7 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
             raise ValueError('Pavement requires a full Welsh Forest editor build.')
         del versions['gravel_uv'], versions['gravel_surface']
         from forest_pavement import STYLE as pavement_style
-        versions.update(forest_pavement=16, ground=pavement_style)
+        versions.update(forest_pavement=18, ground=pavement_style)
     return versions
 
 
@@ -157,6 +157,25 @@ def paved_track(track):
     from copy import copy
     clone = copy(track)
     clone.road = dict(track.road, surface='asphalt')
+    if 'driving_mesh' in clone.road:
+        from pavement_relief import apply
+        clone.road = apply(clone.road)
+        # On flat surveys a wheel hollow can set the world's new low point.
+        # Avoid regenerating long-route perimeters when the height bounds
+        # did not move. Never replace a stale preview fit with a fresh one.
+        fit = getattr(track, 'fit', None) or {}
+        if ('origin_ue_m' in fit and 'rotation' in fit
+                and {'centre', 'mesh', 'terrain'} <= clone.road.keys()):
+            def elevations(road):
+                z = np.asarray(road['driving_mesh']['vertices'])[:, 2]
+                return z.min(), z.max()
+
+            if elevations(clone.road) != elevations(track.road):
+                from lidar_native import fit_world
+                original = fit_world(track.road, [])[2]
+                if not np.allclose(fit['origin_ue_m'], original, atol=1.e-9, rtol=0):
+                    raise ValueError('The painting preview and original survey use different coordinates.')
+                clone.fit = dict(fit, origin_ue_m=fit_world(clone.road, [])[2].tolist())
     return clone
 
 
@@ -445,7 +464,11 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     plants = list(scene['instances'])
     if pavement:
         from munster_forest import seat
+        from munster_canopy import vary_canopy
+        from munster_groundcover import vary_cover
+        vary_cover(plants, scene['assets'], track.ground)
         seat(plants, scene['assets'], track)
+        vary_canopy(plants, scene['assets'])
     if len(all_ids) != len(plants) or {p['id'] for p in plants} != all_ids:
         raise ValueError('The frozen painting contains missing or duplicate instance IDs.')
     if window:
@@ -618,7 +641,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     if forest:
         from forest_grass import materials as grass_materials
         from forest_canopy import materials as canopy_materials
-        ground_art.update(grass_materials(fs, track.level))
+        ground_art.update(grass_materials(fs, track.level, pavement=pavement))
         ground_art.update(canopy_materials(fs, track.level))
         edge, extra, cliffs = dune_fade.encode(
             track, sand.pop(), placed, fit, len(records)+len(course_records), progress, forest=True, pavement=pavement)
@@ -649,7 +672,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         if not driver_trial:
             from forest_shade import apply as shade_grass
             progress('Balancing ground cover under the local canopy.')
-            horizon_report['canopy_shade'] = shade_grass(fs, track.level, records + course_records, outputs, ground_art)
+            horizon_report['canopy_shade'] = shade_grass(
+                fs, track.level, records + course_records, outputs, ground_art, pavement=pavement)
         horizon_report['distant_tree_groups'] = sum(bool(r.get('distant_tree')) for r in records + course_records)
         if extended_visibility(track):
             horizon_report['route_tree_groups'] = sum(bool(r.get('stream_with_route')) for r in records + course_records)

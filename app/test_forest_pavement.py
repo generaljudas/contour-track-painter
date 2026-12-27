@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 import project  # Load the portable engine paths first.
 from cook import arrays
 from elatia_road_shoulder import attrs
-from forest_pavement import _sections, apply
+from forest_pavement import _racing_line, _sections, apply
 from gravel_uv import local_section
 from lidar_scene import build_scene
 from procmesh import make_sections, ORIGIN, write_section
@@ -41,6 +41,60 @@ def _survey(*, cut=False, dense=False):
 class PavementTests(unittest.TestCase):
     def setUp(self):
         self.track, self.parts = _survey()
+
+    def test_braking_and_apex_follow_the_visible_road(self):
+        s = np.arange(161.)[:, None]
+        for side in (-1., 1.):
+            bend = side*.9*np.exp(-((s-80.)/9.)**2)
+            line, load = _racing_line(s, bend, 4.5, 0.)
+            self.assertLess(side*line[64, 0], -.1)
+            self.assertGreater(side*line[80, 0], .9)
+            self.assertLess(side*line[96, 0], 0.)
+            self.assertGreater(load[80, 0], .95)
+            self.assertGreater(load[64, 0], .45)
+            self.assertLess(load[64, 0], load[80, 0])
+            self.assertLess(load[96, 0], .1)
+            np.testing.assert_array_equal(load[[0, 30, 130, 160]], 0.)
+            # Narrow, asymmetrically inset pavement still fits both tracks.
+            tight, _ = _racing_line(s, bend, 2.9, .18)
+            self.assertLessEqual(abs(tight-.18).max(), .45)
+
+    def test_both_wear_uvs_move_inside_the_measured_turns(self):
+        section = _sections(self.parts, self.track)[0][0]
+        old = attrs(self.parts[0])['position'].reshape(-1, 7, 3)
+        lane = attrs(section)
+        d, ix = cKDTree(lane['position']).query(old[:, 3])
+        np.testing.assert_array_equal(d, 0.)
+        u = lane['uv'][ix]
+        alpha = lane['color'][ix] >> 24
+        # The surveyed sine wave bends towards -Y, then +Y.
+        for i, sign in ((33, -1.), (100, 1.)):
+            self.assertGreater(sign*(u[i, 4]-.5), .03)
+            self.assertGreater(sign*u[i, 6], .05)
+            self.assertLess(sign*u[i, 7], -.05)
+            self.assertGreater(alpha[i], alpha[67]+20)
+
+    def test_pavement_damage_stays_local_and_preserves_the_wet_mapping(self):
+        road = self.track.road
+        original = _sections(self.parts, self.track)[0]
+        mask = np.zeros((len(self.track.station), 7))
+        mask[95, 2] = 1.
+        road['pavement_wear'] = mask.tolist()
+        worn = _sections(self.parts, self.track)[0]
+        self.assertEqual(worn[1:], original[1:])
+        a, b = attrs(original[0]), attrs(worn[0])
+        for key in ('position', 'normal', 'tangent', 'uv'):
+            np.testing.assert_array_equal(a[key], b[key])
+        changed = a['color'] != b['color']
+        target = attrs(self.parts[0])['position'].reshape(-1, 7, 3)[95, 2]
+        np.testing.assert_array_equal(changed, np.all(a['position'] == target, axis=1))
+        self.assertTrue(changed.any())
+        np.testing.assert_array_equal((b['color'][changed] >> 8) & 255, 198)
+        np.testing.assert_array_equal(a['color'] >> 24, b['color'] >> 24)
+        for bad in (mask[:, :-1], mask+np.nan, mask*1.1, -mask):
+            road['pavement_wear'] = bad
+            with self.assertRaisesRegex(ValueError, 'pavement wear'):
+                _sections(self.parts, self.track)
 
     def assert_same_surface(self, original, divided_parts):
         # A T-junction at a cap, diagonal, band or UV seam would leave an

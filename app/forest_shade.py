@@ -119,7 +119,7 @@ def _pivots(raw, record, level):
     return (live[:, 3, :3]+ROOT)/100., np.linalg.norm(live[:, 2, :3], axis=1)
 
 
-def _variant(game, level, source, grade, ground_art):
+def _variant(game, level, source, grade, ground_art, *, pavement=False):
     """Keep the export name and adjust only the grass intensity scalar."""
     import forest_grass
     from forest_material import override, _parameters
@@ -129,7 +129,7 @@ def _variant(game, level, source, grade, ground_art):
     original = forest_grass.destination(level, source)
     target = original.replace('/ForestGrass/', '/GrassShade'+str(grade)+'/')
     template, raw = ground_art[asset_file(original)]
-    values = dict(forest_grass.TUNING[source])
+    values = dict(forest_grass.tuning(source, pavement))
     old, current = values['Color Intensity']
     selected = current*GAINS[grade]
     values['Color Intensity'] = (old, selected)
@@ -186,7 +186,7 @@ def same_cover(previous, current):
     return cover(previous) == cover(current)
 
 
-def apply(game, level, records, outputs, ground_art):
+def apply(game, level, records, outputs, ground_art, *, pavement=False):
     """Full forest builds only. Call after grass fitting and before packaging."""
     import forest_canopy
     import forest_grass
@@ -234,7 +234,7 @@ def apply(game, level, records, outputs, ground_art):
             continue
         key = old, int(grade)
         if key not in variants:
-            target, public_hash, art = _variant(game, level, sources[old], grade, ground_art)
+            target, public_hash, art = _variant(game, level, sources[old], grade, ground_art, pavement=pavement)
             if art.keys() & (ground_art.keys() | additions.keys()):
                 raise ValueError("Duplicate canopy shade material.")
             additions.update(art)
