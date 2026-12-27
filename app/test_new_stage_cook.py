@@ -11,6 +11,82 @@ import new_stage_cook as cooker
 
 
 class ImportedCookTests(unittest.TestCase):
+    def test_forest_keeps_tree_shadows_at_each_switchback_and_separates_far_stems(self):
+        import numpy as np
+        from scipy.spatial import cKDTree
+        route = self.track()
+        # Two parallel legs and a connecting hairpin, sampled every 10 m.
+        route.points = np.array([(x, 0, 0) for x in range(0, 401, 10)] +
+                                [(400, y, 0) for y in range(10, 150, 10)] +
+                                [(x, 150, 0) for x in range(400, -1, -10)])
+        route.index = cKDTree(route.points[:, :2])
+        route.width = np.full(len(route.points), 4.)
+        route.width[-1] = 8.
+        assets = {'tree': {'path': '/Game/Foliage/Trees/SM_Spruce'},
+                  'cover': {'path': '/Game/Foliage/GroundCover/SM_Willow'}}
+        # 65 m clearance + 4 m maximum half-width + 5 m half-step = 74 m.
+        # The first two share a tile. Height must never exclude the return leg.
+        plants = [dict(id='first', mesh='tree', position=[0, 74, 0]),
+                  dict(id='far', mesh='tree', position=[0, 74.1, 0]),
+                  dict(id='return', mesh='tree', position=[0, 76, 200]),
+                  dict(id='turn', mesh='tree', position=[399, 75, -90]),
+                  dict(id='willow', mesh='cover', position=[0, 75, 0])]
+        self.assertEqual(cooker.distant_trees(plants, assets, route), {'far'})
+        fit = dict(rotation=np.eye(3), origin_ue_m=np.zeros(3))
+        for forest in (False, True):
+            with patch('native_foliage.encode', side_effect=lambda *a, **kw: (b'', {'copy_id': str(a[3])})) as enc:
+                records, _ = cooker.encode_cells(plants, assets, fit, route, False, lambda _: None,
+                                                 forest=forest, exterior=forest)
+            for record, call in zip(records, enc.call_args_list, strict=True):
+                far = forest and 'far' in record['placement_ids']
+                self.assertEqual(call.kwargs['distant'], far)
+                self.assertEqual(record.get('distant_tree', False), far)
+                if far:
+                    self.assertEqual(record['placement_ids'], ['far'])
+            self.assertCountEqual([pid for r in records for pid in r['placement_ids']], [p['id'] for p in plants])
+
+    def test_forest_grouping_respects_footprint_and_mesh(self):
+        fit = dict(rotation=[[1,0,0],[0,1,0],[0,0,1]], origin_ue_m=[-150,0,0])
+        assets = {'tree': {'path': '/Game/Foliage/Trees/SM_Tree'},
+                  'cover': {'path': '/Game/Foliage/GroundCover/SM_Grass'}}
+        route = self.track()
+
+        def pack(extent, *, forest=True, exterior=False, enabled=1):
+            plants = [dict(id=str(i), mesh=k, position=[x,1,0]) for i,(x,k) in enumerate(
+                [(1,'tree'), (extent,'tree'), (extent,'cover')])]
+            with patch('new_stage_cook.distant_trees', return_value=set()), patch(
+                    'native_cook.FOREST_PACKING', enabled), patch(
+                    'native_foliage.encode', side_effect=lambda *a, **kw: (b'', {'copy_id': str(a[3])})):
+                records, _ = cooker.encode_cells(plants, assets, fit, route, False, lambda _: None,
+                                                 forest=forest, exterior=exterior)
+            return {r['mesh']: r['placement_ids'] for r in records}, len(records)
+
+        for exterior, width in [(False,100), (True,150)]:
+            grouped, n = pack(width-1, exterior=exterior)
+            self.assertEqual(n, 2)
+            self.assertEqual(grouped[assets['tree']['path']], ['0','1'])
+            self.assertEqual(grouped[assets['cover']['path']], ['2'])
+            self.assertEqual(pack(width+2, exterior=exterior)[1], 3)
+            self.assertEqual(pack(width-1, exterior=exterior, enabled=0)[1], 3)
+        self.assertEqual(pack(99, forest=False)[1], 3)
+
+    def test_dense_forest_subtrees_preserve_every_plant_and_stay_local(self):
+        from native_cook import compact_batches
+        fit = dict(rotation=[[1,0,0],[0,1,0],[0,0,1]], origin_ue_m=[0,0,0])
+        plants = [dict(id=f'{x}-{y}', position=[x/10,y,0])
+                  for x in range(56) for y in (0,12,24,36)]
+        def grouped(items):
+            return list(compact_batches({('mesh',0,0): items}, fit, capacity=224, forest_packing=True))
+        result = grouped(plants)
+        self.assertEqual(result, grouped(list(reversed(plants))))
+        (_, batch), = result
+        self.assertEqual(len(batch), 224)
+        self.assertEqual({id(p) for p in batch}, {id(p) for p in plants})
+        for i in range(0,224,56):
+            self.assertEqual(len({p['position'][1] for p in batch[i:i+56]}), 1)
+        self.assertEqual([len(group) for _,group in grouped(plants + [dict(id='last', position=[7,0,0])])],
+                         [224,1])
+
     def test_structures_use_static_components_and_vegetation_stays_grouped(self):
         house = '/Game/Props/GreeceBuildings/Shed/SM_Shed'
         grass = '/Game/Foliage/GroundCover/Grass/SM_Grass'
@@ -27,7 +103,8 @@ class ImportedCookTests(unittest.TestCase):
         self.assertEqual([record['placement_ids'] for record in records],
                          [['grass-a', 'grass-b'], ['shed-a'], ['shed-b']])
         self.assertEqual([data for _, data in cells], [b'grass', b'shed-a', b'shed-b'])
-        instanced.assert_called_once_with([plants[1], plants[3]], fit, route.level, 7, mesh_path=grass, greece=False, dense=False, forest=False)
+        instanced.assert_called_once_with([plants[1], plants[3]], fit, route.level, 7, mesh_path=grass,
+                                        greece=False, dense=False, forest=False, distant=False)
         self.assertEqual([call.args for call in static.call_args_list],
                          [(plants[0], fit, route.level, 8, house), (plants[2], fit, route.level, 9, house)])
 
