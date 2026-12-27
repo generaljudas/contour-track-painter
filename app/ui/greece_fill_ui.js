@@ -3,6 +3,11 @@ const isLegacyFill=id=>/^elatia-ground-\d+$|^refill-elatia-ground-\d+-\d+$/.test
 export const isGreeceFill=id=>id.startsWith('greece-soft-fill-');
 
 const generated=id=>isGreeceFill(id)||id.startsWith('welsh-forest-');
+export function checkDraftSurface(stage,doc){
+ if(stage?.forest_pavement_available===false&&doc?.pavement)
+  throw Error('This draft uses a preview road surface. Open it in a compatible preview build. Your draft is unchanged.');
+}
+
 export function setBackground(doc,preset,pavement=false){
  const wasForest=doc.far_away?.preset==='forest_360';
  if(pavement&&preset==='forest_360'){
@@ -70,6 +75,14 @@ export class GreeceFillUI {
   };
   this.chooser.addEventListener('close',()=>{this.resume=null;});
  }
+ configure(stage){
+  this.gravelOnly=stage.forest_pavement_available===false;
+  for(const id of ['choosePavement','autofillPavement']){
+   $(id).hidden=this.gravelOnly;
+   $(id).disabled=this.gravelOnly;
+  }
+  $('pavementHint').hidden=this.gravelOnly;
+ }
  choose(warning='',resume=null){
   const {doc,testWindow,loading}=this.current();
   if(!doc?.stage.startsWith('lidar-')||testWindow||loading||this.job||this.chooser.open)return;
@@ -126,6 +139,7 @@ export class GreeceFillUI {
   if(choice?!Object.hasOwn(ecosystems,choice):!fillTypes.includes(this.fillType.value))return;
   const preset=choice?ecosystems[choice]:null;
   const pavement=(choice??this.fillType.value)==='pavement';
+  if(pavement&&this.gravelOnly)return;
   const forest=pavement||(choice??this.fillType.value)==='forest';
   this.finishStroke();
   const {doc,serial}=this.current();

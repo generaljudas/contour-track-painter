@@ -189,6 +189,8 @@ def validate_pavement(doc):
     """Keep the optional surface flag out of older and gravel paintings."""
     if 'pavement' not in doc:
         return
+    from application import require_forest_pavement
+    require_forest_pavement()
     from horizon import FOREST_PRESET
     if (doc['pavement'] is not True or not is_imported(doc.get('stage'))
             or doc.get('far_away') != {'preset': FOREST_PRESET}

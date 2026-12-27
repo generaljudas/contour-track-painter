@@ -71,6 +71,8 @@ def collection(style, catalog):
     if not isinstance(style, str) or style not in REGIONS:
         raise ValueError('Choose forest_pavement, forest_gravel or desert_gravel.')
     if style == 'forest_pavement':
+        from application import require_forest_pavement
+        require_forest_pavement()
         from munster_forest import ASSETS, FLOWERS
         from munster_canopy import BIRCHES
         from munster_banks import ROCKS

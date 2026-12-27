@@ -6,6 +6,42 @@ import automation
 
 
 class EcosystemTests(unittest.TestCase):
+    def test_packaged_gravel_edition_preserves_preview_drafts(self):
+        import application
+        import greece_fill_jobs
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        import project
+        import workflow
+        from ecosystem import collection
+
+        with TemporaryDirectory() as temp, patch.object(application, 'APP', Path(temp)):
+            self.addCleanup(application.forest_pavement_available.cache_clear)
+            application.forest_pavement_available.cache_clear()
+            self.assertTrue(automation.dispatch('api.describe')['forest_pavement_available'])
+            manifest = Path(temp) / 'PACKAGE-MANIFEST.json'
+            manifest.write_text(json.dumps(dict(forest_pavement_available=False)))
+            application.forest_pavement_available.cache_clear()
+            api = automation.dispatch('api.describe')
+            self.assertFalse(api['forest_pavement_available'])
+            self.assertNotIn('pavement', str(api['methods']).lower())
+            self.assertEqual(collection('forest_gravel', {})['assets'], [])
+            project.validate_pavement({'far_away': {'preset': 'forest_360'}})
+            route = 'lidar-1234567890ab'
+            draft = dict(pavement=True, stage=route, far_away={'preset': 'forest_360'}, road_texture_width_m=0)
+            with self.assertRaisesRegex(ValueError, 'compatible preview'):
+                project.validate_pavement(draft)
+            self.assertTrue(draft['pavement'])
+            with self.assertRaisesRegex(ValueError, 'compatible preview'):
+                collection('forest_pavement', {})
+            with patch.object(project, 'track', return_value=SimpleNamespace(info={}, revision='r')):
+                with self.assertRaisesRegex(ValueError, 'compatible preview'):
+                    greece_fill_jobs.start(route, 'r', forest=True, pavement=True)
+            self.assertTrue(workflow.requires_rebuild(dict(stage=route, writers={'forest_pavement': 19})))
+            self.assertIn('forest_pavement', automation.METHODS['asset.ecosystem'])
+
     def test_only_known_fern_meshes_skip_the_standard_name_filter(self):
         import project
         from types import SimpleNamespace

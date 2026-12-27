@@ -1,5 +1,5 @@
 import {checkFeature,checkResult,sample} from './feature_contract.js';
-import {guidance} from './wizard_brief.js';
+import {guidanceFor} from './wizard_brief.js';
 import {drawEdit,previewEdit,unchanged} from './wizard_paint.js';
 import {library,toolApi,exportTool,importTool} from './wizard_library.js';
 
@@ -281,7 +281,7 @@ export function wizard(editor,engine){
  }
  function guide(key){
   if(key==='example'||key==='slopes')return openExample(key==='example'?'Corner Scout':'Slope Changes');
-  return guidance[key]?.[1]||'What should change on this road?';
+  return guidanceFor(key,editor)?.[1]||'What should change on this road?';
  }
  async function manage(text,confirm){
   if(/^(?:list|show|what are)(?: me)? (?:all )?(?:my |saved |my saved )?tools$/.test(text)){

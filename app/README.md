@@ -1,6 +1,6 @@
 # Contour Track Painter
 
-Contour is a Windows app for making gravel and paved rally stages you can drive offline in Assetto Corsa Rally. If you're new, open a ready-to-drive stage from **New Track → Showcase stages**. Choose **Import LiDAR** when you’re ready to build from a ground survey of your own. Use **Ecosystem → Forest Pavement** on a full unbanked sketch or survey for [asphalt and automatic guardrails](../docs/forest-pavement.md). [Get started](../docs/getting-started.md)
+Contour makes gravel stages you can drive offline in Assetto Corsa Rally. Start with **New Track → Showcase stages**, or import a full LiDAR road or Free Draw sketch. Choose **Ecosystem → Forest Gravel** for Welsh woodland or **Desert Gravel** for a dune skyline. Save your draft before building. [Get started](../docs/getting-started.md)
 
 ## For developers
 

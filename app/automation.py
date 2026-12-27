@@ -246,7 +246,19 @@ def dispatch(method,p=None):
             PROFILE.mkdir(parents=True,exist_ok=True)
             marker.touch(exist_ok=True)
         return {"dismissed":marker.is_file()}
-    if method=="api.describe":return {"api_version":1,"methods":METHODS,"coordinates":"Survey-local metres. Asset IDs are /Game/ paths. Writes require expected_revision.","transport":"JSON-RPC 2.0 over stdio or Python dispatch(method, params)"}
+    if method=="api.describe":
+        from application import forest_pavement_available
+        enabled = forest_pavement_available()
+        methods = METHODS.copy()
+        if not enabled:
+            methods.update({
+                'asset.ecosystem': 'List installed assets by style (forest_gravel or desert_gravel). Omit style for the original Wales collection.',
+                'project.patch': 'Update a painting by stage and expected_revision. Optional add, remove, delete_added, road_texture_width_m and stage_dressing.',
+                'greece_fill.start': 'Generate Greece Soft Fill or pass forest=true for Forest Gravel. Requires a full route, stage and surveyed revision. Use a persistent API session.',
+            })
+        return dict(api_version=1, methods=methods, forest_pavement_available=enabled,
+                    coordinates="Survey-local metres. Asset IDs are /Game/ paths. Writes require expected_revision.",
+                    transport="JSON-RPC 2.0 over stdio or Python dispatch(method, params)")
     if method=="stage.browse":
         from painter import project_path
         from stage_protection import policies

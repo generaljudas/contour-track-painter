@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 const code=await readFile(new URL('./ui/greece_fill_ui.js',import.meta.url),'utf8');
-const {GreeceFillUI,applyGreeceFill,ecosystemWarning,setBackground}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {GreeceFillUI,applyGreeceFill,checkDraftSurface,ecosystemWarning,setBackground}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const html=await readFile(new URL('./ui/index.html',import.meta.url),'utf8');
 const chooser=html.split('<dialog id="ecosystemDialog"')[1].split('</dialog>')[0];
 assert.deepEqual([...chooser.matchAll(/<strong>([^<]+)<\/strong>/g)].map(m=>m[1]),['Forest Gravel','Forest Pavement','Desert Gravel']);
 const elements=new Map();
 for(const id of ['ecosystem','ecosystemDialog','chooseForest','choosePavement','chooseDesert','ecosystemManual','ecosystemWarning','ecosystemImperial',
- 'autofillType','greeceFill','greeceFillPanel','greeceFillDialog','greeceFillProgress','cancelGreeceFill']){
+ 'autofillType','autofillPavement','pavementHint','greeceFill','greeceFillPanel','greeceFillDialog','greeceFillProgress','cancelGreeceFill']){
+ assert.ok(html.includes('id="'+id+'"'),id);
  elements.set(id,{open:false,addEventListener(){},showModal(){this.open=true},close(){this.open=false}});
 }
 elements.get('autofillType').value='greece';
@@ -238,6 +239,12 @@ assert.equal(ui.checkBuild(),true);
 assert.match(ecosystemWarning({...state.doc,pavement:false}),/different road surface/);
 assert.match(ecosystemWarning({...state.doc,added:forest}),/different road surface/);
 const saved=structuredClone(state.doc);
+const gravelOnly={forest_pavement_available:false};
+const previewCopy=structuredClone(saved);
+assert.throws(()=>checkDraftSurface(gravelOnly,saved),/compatible preview/);
+assert.deepEqual(saved,previewCopy);
+checkDraftSurface({},saved);
+checkDraftSurface({forest_pavement_available:true},saved);
 state.doc=structuredClone(saved);
 ui.render();
 assert.equal(el('autofillType').value,'pavement');
@@ -254,3 +261,31 @@ setBackground(saved,'imperial_360');
 assert.equal(Object.hasOwn(saved,'pavement'),false);
 assert.equal(saved.road_texture_width_m,5.5);
 console.log('Pavement fill, reopen, tape opt-out and switching to gravel passed.');
+
+const shown=()=>['chooseForest','choosePavement','chooseDesert'].filter(id=>!el(id).hidden);
+ui.configure(gravelOnly);
+checkDraftSurface(gravelOnly,state.doc);
+ui.render();
+assert.deepEqual(shown(),['chooseForest','chooseDesert']);
+assert.ok(el('pavementHint').hidden);
+assert.ok(el('autofillPavement').hidden&&el('autofillPavement').disabled);
+assert.ok(el('choosePavement').disabled);
+let gravelRequests=0;
+const gravelRpc=ui.rpc;
+ui.rpc=(...args)=>{gravelRequests++;return gravelRpc(...args);};
+await el('choosePavement').onclick();
+el('autofillType').value='pavement';
+await ui.start();
+assert.equal(gravelRequests,0);
+assert.equal(Object.hasOwn(state.doc,'pavement'),false);
+el('autofillType').value='forest';
+await el('chooseForest').onclick();
+assert.ok(gravelRequests>0);
+assert.equal(state.doc.road_texture_width_m,1.2);
+for(const stage of [{},{forest_pavement_available:true}]){
+ ui.configure(gravelOnly);
+ ui.configure(stage);
+ assert.deepEqual(shown(),['chooseForest','choosePavement','chooseDesert']);
+ assert.ok(!el('autofillPavement').disabled&&!el('autofillPavement').hidden&&!el('pavementHint').hidden);
+}
+console.log('Public gravel-only chooser, custom fill, draft protection and developer fallback passed.');

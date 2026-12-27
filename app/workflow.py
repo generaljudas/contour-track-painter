@@ -74,6 +74,9 @@ def _showcase_title(stage):
 
 
 def requires_rebuild(job):
+    from application import forest_pavement_available
+    if 'forest_pavement' in (job.get('writers') or {}) and not forest_pavement_available():
+        return True
     from new_stage_cook import writers
     from stage_protection import policies, target
     if target(job['stage']) in policies() and not (job.get('plan') or {}).get('protected_parent'):

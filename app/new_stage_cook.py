@@ -438,6 +438,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     pavement = doc.get('pavement', False)
     rails = None
     if pavement:
+        from application import require_forest_pavement
+        require_forest_pavement()
         if (pavement is not True or window or driver_trial or installed_base is not None
                 or (doc.get('far_away') or {}).get('preset') != 'forest_360'
                 or doc.get('road_texture_width_m') != 0):

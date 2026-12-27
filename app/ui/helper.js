@@ -6,7 +6,7 @@ import {conversation,roadEditRequest} from './wizard_chat.js';
 import {editorLayout} from './wizard_layout.js';
 import {wizard} from './wizard.js';
 import {wizardWelcome} from './wizard_welcome.js';
-import {guidance} from './wizard_brief.js';
+import {guidanceFor} from './wizard_brief.js';
 
 const $=id=>document.getElementById(id);
 const greeting='Ask about your stage, show me a screenshot or try an experiment. You can also ask “Find the sharpest bends” or “Add a halfway button”.';
@@ -223,7 +223,7 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
    tool:tools?.describe?.()||null,personalTools:!!tools,subject};
  }
  async function planned(result,tools,config,current,modern,experiment){
-  if(result.guide)return tools?tools.guide(result.guide):guidance[result.guide]?.[1];
+  if(result.guide)return tools?tools.guide(result.guide):guidanceFor(result.guide,editor)?.[1];
   const {reply,proposal}=result;
   if(typeof reply!=='string'||typeof proposal!=='string'||proposal.length>(modern?2000:480))throw Error('Please try describing your idea again.');
   Object.assign(turn,{reply,proposal});

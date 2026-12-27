@@ -91,7 +91,7 @@ An editable full LiDAR draft can carry `pace_note_edits`. Each edit supplies `st
 
 ## List assets for an ecosystem
 
-Call `asset.ecosystem` with `{"style":"forest_pavement"}` for Munster planting, roadside fixtures and French props. Use `forest_gravel` for Welsh forest assets or `desert_gravel` for Greece planting and props with either desert background. Each style uses the installed catalog and its autofill palette. No draft or stage ID is required.
+Check `api.describe` first. The Windows gravel beta reports `forest_pavement_available: false`. It supports `forest_gravel` and `desert_gravel`. In the developer preview, call `asset.ecosystem` with `{"style":"forest_pavement"}` for Munster planting, roadside fixtures and French props. Use `forest_gravel` for Welsh forest assets or `desert_gravel` for Greece planting and props with either desert background. Each style uses the installed catalog and its autofill palette. No draft or stage ID is required.
 
 The result contains `assets` (available `/Game/` paths) and `basis` (a description). Omitting `style` preserves the original Wales stage reference scan and tested palette. Listing a fixture does not generate its gameplay collision. Use the pavement build for fitted guardrails.
 
@@ -106,6 +106,8 @@ For Desert Dunes set `far_away` to `{"preset":"elatia_360"}` and use Greece Styl
 Pass `forest: true` with `stage`, `revision` and optional `manual` to `greece_fill.start`. Follow the same polling and paging protocol as Greece Style Fill. Replace placements beginning with `welsh-forest-` or `greece-soft-fill-`, retaining manual objects. Set `far_away` to `{"preset":"forest_360"}` and save explicitly. Match the UI by changing the standard `road_texture_width_m` from 5.5 to 1.2 for forest. Leaving forest restores 5.5 if the width is 1.2. Preserve other widths, including null. The surrounding trees are generated during the build and stay outside the editable painting. Do not open a forest draft with older editors.
 
 ### Forest Pavement
+
+Requires `api.describe` to report `forest_pavement_available: true`. The public gravel beta rejects paved projects before changing them.
 
 For a full unbanked route, call `greece_fill.start` as for forest with both `forest` and `pavement` true. Pass the painting's `stage_dressing` settings to reserve space for rally tape. Use the same paging and close sequence. Keep manual placements and replace the existing generated fill. In the document save `"pavement": true`, `"far_away": {"preset": "forest_360"}` and `"road_texture_width_m": 0` together. Omit the pavement field entirely on gravel. A changed fill still needs an explicit save. See the [pavement guide](../docs/forest-pavement.md).
 
@@ -167,7 +169,7 @@ A blocked scenery placement appears as `placement_issue` in the failed job, with
 
 `install.plan`, `install.apply` and `install.restore` provide the lower-level reviewed build-folder and plan-file path. Run `install.restore` with the install-plan file and its original approval ID. A first-install rollback removes its stage registration and launcher entry. Restoring an update requires the earlier records and backup packages. After active-only cleanup the worker refuses rollback before changing any files. If preview 23 already reverted the files, run the same command in preview 24 with the original workspace, plan and build receipts to reconcile the listings. Use an isolated destination for install and rollback tests. Managed stage removal and recovery use a separate process/JSON contract consumed by Quick Drive. [Installation safeguards](../AGENTS.md) · [Stage-management service](../docs/development.md#installed-stage-management-service)
 
-**Source after 0.3.26.** The following cleanup behavior and release operations are on `main`. Check [release status](../docs/status.md) and inspect the running API before using them.
+**Windows beta.** The following cleanup behavior and release operations are in the beta. Check [release status](../docs/status.md) and inspect the running API before using them.
 
 After a successful editor update the returned receipt can include `cleanup` with `builds`, `bytes` and an optional `skipped` count. Only the active editor build is retained. The installer clears temporary rollback packages after successful registration. Protected plans remain available for verification. A `cleanup_error` reports incomplete housekeeping after the stage was installed. Do not repeat an installation to retry cleanup.
 

@@ -57,7 +57,9 @@ def reply(method,url,body):
         if u.path=="/api/catalog":return list(catalog().values())
         if u.path in ("/api/stage","/api/terrain","/api/project"):
             with stage_load_lock:t=track(key)
-            if u.path=="/api/stage":return t.info
+            if u.path=="/api/stage":
+                from application import forest_pavement_available
+                return dict(t.info, forest_pavement_available=forest_pavement_available())
             if u.path=="/api/terrain":return "application/octet-stream",t.geometry
             f=project_path(key)
             with locks:d=read(f) if f.is_file() else blank(key)

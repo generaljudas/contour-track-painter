@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {once} from 'node:events';
 import {createHash,randomBytes} from 'node:crypto';
-import {brief,guidance,ideas,opportunities} from './ui/wizard_brief.js';
+import {brief,guidance,guidanceFor,ideas,opportunities} from './ui/wizard_brief.js';
 import {defaults} from './ui/helper_model.js';
 import {localDecision,decisions} from '../helper/scope.mjs';
 import {guardrails} from '../helper/guardrails.mjs';
@@ -24,6 +24,14 @@ assert.equal(localDecision('Find sudden dips on the road'),null);
 assert.equal(localDecision('Add bumps and dips to the stage'),'roughness');
 assert.equal(localDecision(ideas.grades[1],{mode:'feature'}),'slopes');
 assert.equal(localDecision('Please add some pavement patches in the gravel stage'),'pavement');
+const editorFor=stage=>({read:()=>({survey:{stage}})});
+const gravelGuide=guidanceFor('pavement',editorFor({forest_pavement_available:false}));
+assert.match(gravelGuide[1],/gravel stages/);
+assert.doesNotMatch(gravelGuide.join(' '),/pavement|asphalt|munster/i);
+assert.equal(gravelGuide[2],'section');
+for(const stage of [{},{forest_pavement_available:true}]){
+ assert.match(guidanceFor('pavement',editorFor(stage))[1],/Choose Forest Pavement/);
+}
 
 const db=new DatabaseSync(':memory:');
 const token=randomBytes(32).toString('hex');

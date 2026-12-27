@@ -27,6 +27,8 @@ def start(stage, revision, *, imperial=False, manual=(), forest=False, pavement=
     if type(pavement) is not bool or (pavement and not forest):
         raise ValueError('Pavement requires Welsh Forest.')
     if pavement:
+        from application import require_forest_pavement
+        require_forest_pavement()
         from stage_dressing import validate
         validate(stage_dressing)
     if imperial and forest:
