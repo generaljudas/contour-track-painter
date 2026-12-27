@@ -19,6 +19,15 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def _needs_gravel_shading(audit):
+    """Offer one reviewed camber rebuild on previously banked gravel profiles."""
+    from gravel_surface import PROFILE_ID, FOREST_PROFILE
+    bank = audit.get('camber') or {}
+    profile = (audit['ground_style'].get('surface_trial') or {}).get('profile')
+    return bool(bank.get('edits') and not bank.get('gravel_shading')
+                and profile in (PROFILE_ID, FOREST_PROFILE))
+
+
 def _same_lane(track, parent):
     # A showcase copy has its own stage ID. Compare all seven lane columns in
     # driving order to the unbanked installation, even after a camber rebuild.
@@ -125,6 +134,7 @@ class Installed:
             raise ValueError('Missing collision or timing data.')
         self.installed = audit.get('camber', {}).get('edits', [])
         self.repair = bool(self.installed and not audit['camber'].get('verge_fit'))
+        self.can_refit = self.repair or _needs_gravel_shading(audit)
         self.file = DATA/'camber'/stage/(self.token+'.json')
 
     def archive(self, role):
@@ -165,7 +175,7 @@ class Installed:
         draft = self.draft()
         return dict(stage=self.stage, title=self.audit['title'], parent=self.token, revision=fingerprint(draft),
                     stage_version=describe(self.audit), plan_id=self.plan_id,
-                    edits=draft['edits'], installed=self.installed, repair=self.repair, length=self.gates[-1]-self.gates[0],
+                    edits=draft['edits'], installed=self.installed, repair=self.can_refit, length=self.gates[-1]-self.gates[0],
                     stations=(stations-self.gates[0]).round(4).tolist(), rows=rows.round(5).tolist())
 
     def save(self, revision, edits):
@@ -191,7 +201,7 @@ class Installed:
         with locked('__workflows__'):
             workflow._idle()
             draft = self.draft()
-            if fingerprint(draft) != revision or (draft['edits'] == self.installed and not self.repair):
+            if fingerprint(draft) != revision or (draft['edits'] == self.installed and not self.can_refit):
                 raise ValueError('Save a changed camber draft before building.')
             identity = uuid.uuid4().hex
             workflow.emit(identity, id=identity, stage=self.stage, draft_id='camber', camber=draft,
@@ -269,7 +279,7 @@ def build(record, directory, progress):
     world = parent.stems['world'][:-12] + record['id'][:8] + '_9_P'
     roles = {world:'world', paint:'paint'}
     result = fit_archives(parent, draft['edits'], roles, directory, progress, fit_roots=True)
-    result['camber'].update(draft)
+    result['camber'].update(draft, gravel_shading=1)
     prior = parent.audit
     shutil.copyfile(parent.source/'project.trackpaint.json', directory/'project.trackpaint.json')
     return dict(stage=parent.stage, new_stage=True, level=prior['level'], title=prior['title'], reverse=False,

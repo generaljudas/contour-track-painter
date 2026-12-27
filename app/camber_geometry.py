@@ -259,6 +259,30 @@ def _shading_groups(records, active):
     return group
 
 
+def _match_gravel_frames(inner, outer, banked_inner, banked_outer):
+    """Continue the lane's shading across an originally smooth gravel join."""
+    # Adjacent sections see different triangle fans. As in continuous_ground,
+    # the inner surface owns the frame at the join. A tile split may change
+    # the longitudinal UV by whole repeats but must not break the lighting.
+    if inner['uv'].shape[1] != 8 or outer['uv'].shape[1] != 8:
+        return
+    distance, nearest = cKDTree(inner['position']).query(outer['position'], distance_upper_bound=1e-8)
+    dst = np.flatnonzero(distance == 0)
+    src = nearest[dst]
+    same = (banked_inner['position'][src] == banked_outer['position'][dst]).all(axis=1)
+    same &= inner['color'][src] == outer['color'][dst]
+    delta = inner['uv'][src] - outer['uv'][dst]
+    # The right side of the lane ends at 1. Both shoulder masks start at 0.
+    right = (inner['uv'][src, 0] == 1) & (outer['uv'][dst, 0] == 0)
+    delta[right, 0] = 0
+    delta[:, 1::2] -= np.rint(delta[:, 1::2])
+    same &= (np.abs(delta) < 1e-10).all(axis=1)
+    for field in ('normal', 'tangent'):
+        same &= (np.abs(inner[field][src] - outer[field][dst]) < 1e-10).all(axis=1)
+    for field in ('normal', 'tangent'):
+        banked_outer[field][dst[same]] = banked_inner[field][src[same]]
+
+
 def visual(raw, change, *, paint=False):
     from cook import arrays, component
     from elatia_road_shoulder import attrs
@@ -275,7 +299,8 @@ def visual(raw, change, *, paint=False):
     offset = pk.exports[index].data_offset + len(head) + 4
     covered = np.zeros(len(change.points), bool)
     count = 0
-    for part in parts:
+    gravel = []
+    for section, part in enumerate(parts):
         xyz, faces, _ = arrays(part)
         ids, ix = change.find(xyz/100, tolerance)
         if len(ids):
@@ -315,6 +340,13 @@ def visual(raw, change, *, paint=False):
             out[offset:offset+len(part)] = buf
             if np.any(abs(v[ids]-updated[:3]) > updated[3:6]+1e-5):
                 raise ValueError('Edited vertices exceed the updated mesh bounds.')
+        if paint and section < 3:
+            # A narrow survey can join the lane directly to the outer fade.
+            original = attrs(part)
+            fitted = attrs(memoryview(out)[offset:offset+len(part)])
+            for source, banked in reversed(gravel):
+                _match_gravel_frames(source, original, banked, fitted)
+            gravel.append((original, fitted))
         offset += len(part)
     change.check(covered[:required])
     if paint and change.caps and not covered.all():

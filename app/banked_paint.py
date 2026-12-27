@@ -248,6 +248,9 @@ def finish(parent, folder, audit, doc, directory, identity, progress):
     if _sun(Package(main))[-1] or isolate_sky(main, audit['game_build']) != main:
         raise ValueError('The rebuilt lighting still contains donor sun or sky settings.')
     result['camber']['parent'] = parent.token
+    # A scenery refresh retains the approved shoulders, including their version.
+    if parent.repair or parent.audit['camber'].get('gravel_shading'):
+        result['camber']['gravel_shading'] = 1
     snapshot = dict(doc, stage=parent.stage, revision=target.revision)
     (directory/'project.trackpaint.json').write_bytes(packed(snapshot))
     inputs = dict(source=source.key, source_revision=source.revision, painting=audit['project_sha256'],
