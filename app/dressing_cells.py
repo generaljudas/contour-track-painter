@@ -55,7 +55,13 @@ def _clear_tape_offsets(stations, side, offsets, xy, origin, clearance):
     return offsets[~(gaps < 0).any(axis=1)]
 
 
-def generate(track, world, info, options, props, progress, *, layout=None, shots=(), views=(), crowd_plan=None, reservations=()):
+def _tape_footing(rise, paved):
+    """Mark a roadside bank, never a ribbon stranded high on a rock cut."""
+    return np.min(rise) >= -.7 and (not paved or np.max(rise) <= .8)
+
+
+def generate(track, world, info, options, props, progress, *, layout=None, shots=(), views=(),
+             crowd_plan=None, reservations=(), crowd_tape=None):
     from replay_clearance import blocks_dressing_view, runner_blocks_view
     validate(options)
     require(info['build'] == BUILD and info['level'] == track.level, 'game or world version')
@@ -637,7 +643,11 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             road_z = np.interp(ss, stations, points[:, 2])
             offsets = np.max(edge(ss)) + np.array([1.32, 1.12, 1.63, 2., 2.34])
             offsets = offsets[nearest_person >= offsets + .62]
-            offsets = _clear_tape_offsets(ss, side, offsets, xy, origin, tape_clearance)
+            crowd_site = crowd_tape is not None and np.count_nonzero(nearby) >= 3
+            check_spans = crowd_clearance if crowd_site else tape_clearance
+            offsets = _clear_tape_offsets(ss, side, offsets, xy, origin, check_spans)
+            if crowd_site:
+                offsets = _clear_tape_offsets(ss, side, offsets, xy, origin, foot_clearance)
         for offset in ((authored,) if authored is not None else offsets):
             try:
                 vv = np.array([xyz(st, side * offset) for st in ss])
@@ -647,7 +657,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                 break
             # A valid footing down the bank can still put the ribbon below
             # the road. Prefer the lip of the drop, keeping the lane clear.
-            if np.min(vv[:, 2] - origin[2] - road_z) < -.7:
+            if not _tape_footing(vv[:, 2] - origin[2] - road_z, crowd_tape is not None):
                 continue
             if occupied_index.query(vv[:, :2])[0].min() < .91:
                 continue
@@ -657,7 +667,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                 continue
             samples = np.vstack([np.linspace(a[:2], b[:2], 10) for a, b in zip(vv, vv[1:])])
             gaps, nearest = route.query(samples - origin[:2])
-            if (np.any(gaps < half[nearest]+1.) or np.min(tape_clearance(samples-origin[:2])) < 0
+            if (np.any(gaps < half[nearest]+1.) or np.min(check_spans(samples-origin[:2])) < 0
                     or occupied_index.query(samples)[0].min() < .65):
                 continue
             # Reject a chord through a raised bank between two otherwise
@@ -818,6 +828,10 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             # line() tests their 3D heights against the actual sampled cuts.
             tripods = np.array([[*shot.eye[:2], 1.55] for shot in shots]).reshape(-1, 3)
             tape_clearance = clearance_index(np.vstack((props, tripods)))
+            if crowd_tape is not None:
+                solid, feet = crowd_tape
+                crowd_clearance = clearance_index(np.vstack((solid, tripods)))
+                foot_clearance = clearance_index(feet)
             occupied_index = cKDTree(np.asarray(used).reshape(-1, 3)[:, :2])
             along = np.asarray([v['s'] for v in log])
             lateral = np.asarray([v['offset'] for v in log])

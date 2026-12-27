@@ -105,6 +105,29 @@ class PavedDraftTests(TestCase):
                 self.assertEqual(jobs.paved_clearance('route',rows,options)[0],rows)
             clear.assert_not_called()
 
+    def test_crowd_ribbon_footprints_exclude_only_small_generated_ground_debris(self):
+        from dressing_layout import _crowd_tape
+        from forest_fill import MARK, LITTER_MAX_SCALE
+        branch = dict(id=MARK+'litter0-5', x=1., y=2., scale=LITTER_MAX_SCALE,
+                      asset='/Game/Props/Nature/DeadBranchesqjuwd/SM_DeadBranchesqjuwd01')
+        stone = dict(branch, x=3., asset='/Game/Props/Rocks/SM_Stones_and_Pebbles_Pack_001')
+        rail = np.array([[6., 2., .9]])
+        props, feet = _crowd_tape([branch, stone, dict(stone,id='manual',x=4.),
+            dict(branch,x=5.,scale=LITTER_MAX_SCALE+.01)],rail)
+        np.testing.assert_allclose(feet,[[1.,2.,.46],[3.,2.,.12]])
+        np.testing.assert_allclose(props[:,0],[4.,5.,6.])
+        np.testing.assert_allclose(props[-1],rail[0])
+        self.assertTrue((props[:2,2] >= 1.).all())
+
+    def test_paved_tape_stays_near_lane_height(self):
+        from dressing_cells import _tape_footing
+        self.assertTrue(_tape_footing([.03,.07,.01,.07,0.],True))
+        self.assertTrue(_tape_footing([-.7,-.5,-.4,.15,.8],True))
+        self.assertFalse(_tape_footing([.1,.5,.81,.3,0.],True))
+        for paved in (True,False):
+            self.assertFalse(_tape_footing([-.71,.01,.1,.1,.1],paved))
+        self.assertTrue(_tape_footing([.1,.5,.81,.3,0.],False))
+
     def test_tape_reservations_use_the_whole_chain_and_only_the_same_side(self):
         rails = [[-1,52.,83.],[1,130.,153.]]
         self.assertTrue(rail_overlap(rails,-1,30.,49.))

@@ -23,6 +23,26 @@ def _driver_layout(row, doc, crowd_plan):
             and scene_hash(doc['added']) == approved.get(row['id']))
 
 
+def _crowd_tape(placed, barriers):
+    """Solid props block every span. Low forest litter only blocks pole feet."""
+    from stage_dressing import obstacles
+    from forest_fill import MARK, LITTER_MAX_SCALE, low_branch_litter
+
+    solid, feet = [], []
+    for p in placed:
+        # At maximum generated scale these two debris meshes rise less than
+        # 4 cm. Reserve their measured XY extent plus a pole footing. Manual
+        # copies and oversized edits keep the usual upright prop clearance.
+        if low_branch_litter(p):
+            feet.append((p['x'], p['y'], .46))
+        elif (p['asset'] == '/Game/Props/Rocks/SM_Stones_and_Pebbles_Pack_001'
+              and p.get('id', '').startswith(MARK+'litter') and 0 < p['scale'] <= LITTER_MAX_SCALE):
+            feet.append((p['x'], p['y'], .12))
+        else:
+            solid.append(p)
+    return np.vstack((obstacles(solid, []), barriers)), np.asarray(feet).reshape(-1, 3)
+
+
 def plan_dressing(track, doc, placed, base, info, progress, *, crowd_plan=None, reservations=(), rail_boxes=()):
     """Use the same obstacles, authored layouts and final camera checks in both paths."""
     from replay_cameras import plan
@@ -47,15 +67,18 @@ def plan_dressing(track, doc, placed, base, info, progress, *, crowd_plan=None, 
     pk = Package(base.read(forward_cell))
     sampled = spline_views(pk, track, shots)
     props = obstacles(placed, [])
+    barriers = np.empty((0, 3))
     if len(rail_boxes):
         from forest_rails import rail_index
         # Protect the full beam between placement pivots.
         centres = rail_index({'boxes': rail_boxes}).data
-        props = np.vstack((props, np.column_stack((centres, np.full(len(centres), .9)))))
+        barriers = np.column_stack((centres, np.full(len(centres), .9)))
+        props = np.vstack((props, barriers))
+    crowd_tape = (_crowd_tape(placed, barriers) if doc.get('pavement') and doc['stage_dressing']['tape'] else None)
     extras, dressing, volumes, ribbons = generate(
         track, base, info, doc['stage_dressing'],
         props, progress, layout=edition, shots=shots, views=sampled[0],
-        crowd_plan=crowd_plan, reservations=reservations)
+        crowd_plan=crowd_plan, reservations=reservations, crowd_tape=crowd_tape)
     progress('Checking replay views against the final spectators, officials and tape.')
     shots, visibility = verify(pk, track, placed, shots, volumes, ribbons, sampled=sampled,
                                authored=edition is not None and not adapted, rail_boxes=rail_boxes)
