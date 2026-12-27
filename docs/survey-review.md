@@ -4,7 +4,7 @@ Choose a road you’d like to drive in Assetto Corsa Rally. Bring a LiDAR ground
 
 Choose **New Track → Import LiDAR**. To try the editor before finding a survey, open an editable showcase or choose **Testing Area**. [Walkthrough for a first stage](getting-started.md)
 
-In the [source preview](getting-started.md#choose-your-ecosystem), new surveys start on gravel. Choose **Forest Pavement** to build an asphalt stage. In the 0.3.26 ZIP, choose the plants and background separately.
+New surveys start on gravel. [Contour 0.3.27](getting-started.md#choose-your-ecosystem) offers **Forest Gravel** and **Desert Gravel**. Forest Pavement remains a developer preview.
 
 ## Pick a road
 
@@ -46,7 +46,7 @@ Thanks to Mxwaxx for reporting the mirrored road and suggesting point insertion,
 
 ## Dress the road
 
-1. **Choose the landscape.** In the Windows beta, **Choose your ecosystem** opens after **Open in Contour**. Pick **Forest Gravel** or **Desert Gravel**, then **Keep painting** to review the result. In 0.3.26, choose **Greece Style Fill** under **Autofill** and click **Apply fill**.
+1. **Choose the landscape.** In Contour 0.3.27, **Choose your ecosystem** opens after **Open in Contour**. Pick **Forest Gravel** or **Desert Gravel**, then **Keep painting** to review the result. Press **Ctrl+S** to save a named draft.
 2. **Inspect the road.** Move or erase generated plants and add your own in **Plan** or **Driver view**. For Desert Dunes Fill, use **360° background → Skyline** to compare eight views from the same position. Available survey heights help shape nearby hills. The distant landscape is visual only.
 3. **Check rally dressing.** Leave **Stage dressing** on **Automatic** or pick a density. Turn on **Show dressing** and move the **Driver view** slider to the approach and flying finish. Contour places an arch or a pair of boards when an arch cannot fit. Look for cones and warning or stop signs where there is room. On hillsides, check that spectators have suitable footing and a view of the road. With **Rally tape** enabled, Contour looks for room to separate crowds from the road and mark exposed edges and bends. An uphill crowd can have its own tape.
 4. **Drive it.** Name and save your draft, then choose **Build & Install**. Review the file changes, close Assetto Corsa Rally, and install. Check the whole route offline for pace notes, timing, shoulders, seams, and replay views. Rebuild an earlier draft to pick up the new automatic layout. [Driving checks](beta.md#driving-acceptance)
@@ -58,7 +58,7 @@ Thanks to Mxwaxx for reporting the mirrored road and suggesting point insertion,
 | Ground GeoTIFF | North-up, one elevation band, projected metres, spacing up to 10 m. Choose up to 32 aligned tiles on one grid. The combined bounding rectangle must fit 64 million samples. Missing cells stay empty. |
 | LAS or LAZ | The map shows a shaded height grid. Stage creation uses non-withheld class 2 returns in a known metre projection with a GeoTIFF-compatible EPSG code. Grid spacing starts at 1 m and grows to fit the survey. Above 4 m, unknown or incompatible coordinates, or no ground classification, only an overview is offered. Without class 2, the overview uses the lowest returns. |
 | GPX | One segment or route, 2 to 10,000 points, up to 8 MB, within the loaded projected survey. The guide must be continuous. |
-| Marked road | 40 m to 29 km before fitting, at least 80 m after scaling and trimming. Sharp folds, crossings or missing ground can prevent creation. Full routes support gravel and pavement. |
+| Marked road | 40 m to 29 km before fitting, at least 80 m after scaling and trimming. Sharp folds, crossings or missing ground can prevent creation. Both public ecosystems use gravel. |
 
 Contour processes the survey on your PC. A shared draft carries the terrain it uses, file names, file checksums, credits and the route guide. Keep your own copy of the survey and its credits. Check permission to share the data and location before sending a draft. [Sharing projects](collaboration.md)
 

@@ -8,19 +8,18 @@ Choose the row that matches what you installed. The editor and prebuilt stages h
 
 | Product | Where to get it | What to expect |
 |---|---|---|
-| Windows editor | [Contour 0.3.26](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26) | Extract the complete editor ZIP. New Free Draw and LiDAR gravel roads use Elatia Blend 1.0. Review the build ID, gravel profile and camber count before installing. [Guide at the release tag](https://github.com/generaljudas/contour-track-painter/blob/v0.3.26/docs/getting-started.md) |
-| Windows beta | [Contour 0.3.27-beta.1](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27-beta.1) | Download manually for Forest Gravel and Desert Gravel. Stable installations stay on their current channel. |
+| Windows editor | [Contour 0.3.27](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27) | Choose **Update available** in Contour or extract the full Windows ZIP into a new folder. Full Free Draw and LiDAR routes offer Forest Gravel and Desert Gravel. [Guide at the release tag](https://github.com/generaljudas/contour-track-painter/blob/v0.3.27/docs/getting-started.md) |
 | Prebuilt Forward stages | [Christmas Rally R2](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) | GitHub marks this stage collection as a prerelease. Use the [download page](https://generaljudas.github.io/contour-track-painter/) for El Habal, Pánuco and Free Draw Hairpin Test. The GitHub release also retains the two Kuri Bush files for stage recovery. |
 
 For a stage you already installed, use its original management tool. Close ACR for installation and use offline Free Practice. For the editor, keep named drafts and your existing workspace. A prebuilt stage download cannot recreate an editable draft.
 
-## Forest Gravel beta and source preview
+## Ecosystems in the stable editor
 
-[Choose your ecosystem](getting-started.md#choose-your-ecosystem) pairs planting and a 360° landscape on full LiDAR and Free Draw routes. The Windows beta includes **Forest Gravel** and **Desert Gravel**. [Forest Pavement](forest-pavement.md) is available in developer builds only. The stable 0.3.26 ZIP offers **Autofill** and **360° background** separately and cannot open a Welsh Forest painting. Back up your workspace before trying the beta. The [forest study](welsh-forest.md) records offline replay comparisons.
+[Choose your ecosystem](getting-started.md#choose-your-ecosystem) pairs planting and a 360° landscape on full LiDAR and Free Draw routes. The Windows editor includes **Forest Gravel** and **Desert Gravel**. [Forest Pavement](forest-pavement.md) is available in developer builds only. Back up your workspace before updating. Use **Save As** to keep a separate draft if you also run 0.3.26, which cannot open a Welsh Forest painting. The [forest study](welsh-forest.md) records offline replay comparisons.
 
 ## Changes since 0.3.26
 
-The beta includes editor build retention and published stage recovery. The research tools remain available in source.
+Contour 0.3.27 includes editor build retention and published stage recovery. The research tools remain available in source.
 
 | Change | How to recognize it | Evidence |
 |---|---|---|

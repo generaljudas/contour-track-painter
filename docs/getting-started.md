@@ -2,9 +2,9 @@
 
 **Drive a finished stage.** [Download a Christmas Rally R2 ZIP](https://generaljudas.github.io/contour-track-painter/) for El Habal, Pánuco or Free Draw Hairpin Test. Verify the complete ZIP against the [R2 release checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). Close the game and remove any previous copy of that route through its original manager. In ACR Launcher choose **Install mods**, select the unopened ZIP, choose **Install**, then **Launch**. Look under **Contour Stages** in offline Free Practice.
 
-**For Welsh gravel**, use the [Forest Gravel Windows beta](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27-beta.1) and follow [Choose your ecosystem](#choose-your-ecosystem).
+**Already have Contour?** Save your draft with **Ctrl+S** and back up the workspace, including builds and receipts. Use [Update available](#update-contour) to upgrade. For a manual update, close Contour, extract the complete ZIP into a new folder and open **Contour.exe** with your existing workspace.
 
-**Make or edit a stage using the stable editor.** [Download the complete Contour 0.3.26 Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26). It includes El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey.
+**Make or edit a stage using the stable editor.** [Download the complete Contour 0.3.27 Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27). It includes El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey.
 
 [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md) · [What’s released and what’s on main](https://github.com/generaljudas/contour-track-painter/blob/main/docs/status.md)
 
@@ -37,7 +37,7 @@ Save your draft and finish any active build or installation. When **Update avail
 
 The updater replaces released files in the extracted app folder. Keep that folder writable. Keep your existing workspace to retain projects, drafts, saved camber, foliage layouts and recovery records. Updating the editor leaves installed stages in place.
 
-In **0.3.26**, new Free Draw and LiDAR roads use **Elatia Blend 1.0** automatically. The install review shows the profile and build ID. A full painting build updates ordinary unbanked roads. Repainting a banked road preserves its installed surface and camber. To test different planting, use **Save As**, select the background, apply Greece Style Fill again and save. Both drafts still target the same installation. Use **Open editable copy** on a showcase for a separate stage.
+[Choose your ecosystem](#choose-your-ecosystem) to apply Elatia Blend 1.0 with Desert Gravel or Hafren gravel with Welsh woodland. The install review shows the profile and build ID. A full painting build updates ordinary unbanked roads. Repainting a banked road preserves its installed surface and camber. To test different planting, use **Save As**, select the desired ecosystem and save the new version. Both drafts still target the same installation. Use **Open editable copy** on a showcase for a separate stage.
 
 [Ground and scenery options](#ground-road-width-and-distant-scenery) · [Wizard tools](#contour-wizard) · [Correct a mirrored road by importing a new route](survey-review.md#check-the-direction-of-turns)
 
@@ -107,15 +107,14 @@ Painting needs measured ground beside the road. The editor keeps placements clea
 
 ### Choose your ecosystem
 
-**[Windows beta 0.3.27-beta.1](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27-beta.1)** offers Forest Gravel and Desert Gravel. Extract the entire ZIP into a new folder. Save any open drafts and back up your workspace before switching editors. After you import a new LiDAR road or Free Draw sketch, **Choose your ecosystem** opens automatically. On an existing full route, click **Ecosystem** beside **Build & Install**. Opening a draft leaves its scenery in place. The 0.3.26 download has [separate controls](#autofill) and cannot open a Welsh Forest painting. Keep a compatible copy if you use both editors.
+**Contour 0.3.27** offers Forest Gravel and Desert Gravel. After you import a new LiDAR road or Free Draw sketch, **Choose your ecosystem** opens automatically. On an existing full route, click **Ecosystem** beside **Build & Install**. Opening a draft leaves its scenery in place.
 
 | Choose | What you get |
 | --- | --- |
 | **Forest Gravel** | Trees, willows and grassy verges, worn Hafren gravel, mossy soil and a wooded 360° hillside. The build adds distant planting and adjusts the lighting in this stage. |
-| **Forest Pavement** (developer preview only) | Tarmac, weathered shoulders, wooded hills and guardrails on suitable drops. Leave rally tape enabled under stage dressing for ribbons where there is room. |
 | **Desert Gravel** | Greece foliage, Elatia Blend 1.0 gravel and a 360° dune skyline. For measured terrain, check **Use Imperial dunes for Desert Gravel** before choosing Desert Gravel. The first use downloads and verifies a 390 MB USGS survey. |
 
-In the developer preview, for [forest pavement](forest-pavement.md), start with a full unbanked survey or sketch. The asphalt narrows smoothly to leave an earth shoulder on each side. The measured driving surface stays in place and the gravel extension stays at zero. Leave space for guardrails when adding objects by hand. The separate Camber editor supports gravel roads.
+[Forest Pavement](forest-pavement.md) remains a developer preview. Open existing asphalt drafts in a compatible preview build.
 
 Choose **Keep editing manually** to place your own scenery. If the painting has no generated foliage, lacks a 360° background or mixes incompatible settings, Contour warns you before building. Choose an ecosystem then, or select **Build as is** to keep your arrangement. The ecosystem chooser and Welsh Forest are unavailable in 20-yard painting test windows.
 
@@ -127,13 +126,13 @@ After the fill finishes, **Build & Install** opens. Choose **Keep painting** to 
 
 ### Ground, road width and distant scenery
 
-New imports start on gravel, whatever the real road surface. Select **Forest Pavement** in the ecosystem chooser for asphalt. Use **Autofill** and **360° background** separately to fine-tune the planting and landscape.
+New imports start on gravel, whatever the real road surface. Use **Autofill** and **360° background** separately to fine-tune the planting and landscape.
 
 **360° background → Desert Dunes Fill** blends gravel into roadside soil and continues that soil onto the dunes, even without foliage. The distant landscape has no collision. **No added background** keeps the Wales ground and leaves the surround off.
 
 Choose **Imperial Dunes (LiDAR)** under **360° background** to use measured dunes. Contour downloads and verifies a 390 MB USGS survey in the background on first use. You can keep painting. Driver view previews the shape at lower detail. Save manually and build to see the sand and corrected lighting in game. [Survey and blending details](continuous-ground.md#imperial-dunes)
 
-**Welsh Forest 360°** in the source preview changes the hills, outer vegetation and gravel while keeping your editable foreground. The default visual gravel extension changes from 5.5 m to 1.2 m per side. Leaving forest mode restores 5.5 m when the width is still 1.2 m. Other widths and the disabled setting stay as you left them. The driving width stays the same. Driver view approximates foliage colours. Check the final tree cover, tyre wear and light on the gravel in offline Free Practice. [Forest study and limitations](welsh-forest.md)
+**Welsh Forest 360°** changes the hills, outer vegetation and gravel while keeping your editable foreground. The default visual gravel extension changes from 5.5 m to 1.2 m per side. Leaving forest mode restores 5.5 m when the width is still 1.2 m. Other widths and the disabled setting stay as you left them. The driving width stays the same. Driver view approximates foliage colours. Check the final tree cover, tyre wear and light on the gravel in offline Free Practice. [Forest study and limitations](welsh-forest.md)
 
 For the continuous transition, select **Imperial Dunes** before **Autofill → Greece Style Fill → Apply fill**. Driver view prepares read-only foliage on the sand, extending up to 54 m past the survey. The first preview can take a few minutes. Other backgrounds fade toward the edge inside the survey. Changing backgrounds keeps your existing plants. Apply the fill again to match the new boundary. Old drafts retain their original layout until you choose to replace it.
 
@@ -145,7 +144,7 @@ For **Desert Dunes Fill**, use **Skyline** on an imported survey to compare the 
 
 ## Add camber to an installed road
 
-In the beta, **Build & Install** can also be available for an older banked Elatia Blend or Welsh Forest road with no new edits. Use it inside **Camber in 3D** to refresh the gravel shading without changing your turns. Check the selected road and edit count before installing. A scenery-only rebuild preserves the previously approved edges.
+In 0.3.27, **Build & Install** can also be available for an older banked Elatia Blend or Welsh Forest road with no new edits. Use it inside **Camber in 3D** to refresh the gravel shading without changing your turns. Check the selected road and edit count before installing. A scenery-only rebuild preserves the previously approved edges.
 
 1. Open a Free Draw or LiDAR draft and choose **Camber in 3D** above the map. This opens the installed Forward stage for that road, including its saved turns and passes. If the road is missing, use **Build & Install** on the painting with a full Forward stage and continuous dirt.
 2. Click the route map or type metres from the start. Press **W** to speed up and **S** to slow down or reverse. Release to cruise. Hold **Shift** for 5× speed, even while moving. Press **Space** to stop. Shift-click **±10 m** to jump 100 m. Scroll to zoom. The preview shows road geometry without scenery. The dashed white cross-section shows the original surface.
@@ -262,7 +261,7 @@ Under **Loading photo**, click **Choose photo…** and select a PNG, JPEG or Web
 
 On a full LiDAR or Free Draw route, choose **Greece Style Fill** under **Autofill** and click **Apply fill**. It skips slopes of 45° or more and checks the ground beneath each plant. A flat shelf beside a cliff can still grow grass. Longer tracks and wider surveys can take more time to generate and build.
 
-In the beta, **Forest Gravel** applies forest planting and selects the matching background. Applying **Greece Style Fill** to a forest draft switches the landscape back to Desert Dunes Fill. On other backgrounds Greece Style Fill keeps your landscape and gravel width.
+**Forest Gravel** applies forest planting and selects the matching background. Applying **Greece Style Fill** to a forest draft switches the landscape back to Desert Dunes Fill. On other backgrounds Greece Style Fill keeps your landscape and gravel width.
 
 New fills mix plants across bends and use irregular patches on both banks and around the route ends. If Contour suggests an area to review, check it from above and from the car. A concentration on a narrow hillside can be natural. To compare an existing draft, use **Save As** first. Applying a fill replaces generated rows, including any edits to those rows, and preserves separate hand-placed objects.
 
@@ -301,17 +300,15 @@ For editor-managed stages, [Stage Manager setup and removal](beta.md#upgrade-rem
 
 ### How much build history does Contour keep?
 
-**Released editor 0.3.26** keeps recovery files for the previous build when updating a stage. Keep the workspace and its receipts together. To return to an earlier painting, reopen its named draft, rebuild and review the update. For a managed rollback, see the [0.3.26 automation reference](https://github.com/generaljudas/contour-track-painter/blob/v0.3.26/app/AUTOMATION.md).
+Before updating an installed stage, save the painting as a named draft. To return to it, reopen the draft, rebuild and review the installation plan.
 
-**The beta and newer source builds** keep temporary rollback files through installation. After a successful LiDAR or Free Draw update, automatic cleanup keeps the active build and removes verified older builds of that stage. It preserves required protected plans, local drafts, surveys, current camber inputs, pending builds, other stages and Stage Manager recovery copies. It skips files it cannot verify. A cleanup warning does not mean the installation failed. Avoid reinstalling just to retry cleanup.
+**Contour 0.3.27** keeps temporary rollback files through installation. After a successful LiDAR or Free Draw update, automatic cleanup keeps the active build and removes verified older builds of that stage. It preserves required protected plans, local drafts, surveys, current camber inputs, pending builds, other stages and Stage Manager recovery copies. It skips files it cannot verify. A cleanup warning does not mean the installation failed. Avoid reinstalling just to retry cleanup.
 
-Save a named draft for each unpublished painting you want to rebuild. Once the earlier packages are cleared, the update cannot be rolled back from that plan. Keep a separate workspace backup if you need the exact old build.
+Once cleanup removes earlier packages, the old plan cannot roll back that update. Keep a separate workspace backup if you need the exact old build.
 
 ### Recover a published stage
 
-**In 0.3.26**, use the [R2 download page](https://generaljudas.github.io/contour-track-painter/) to get another copy of a published stage. For Kuri Bush recovery, follow the two-part download instructions in the [R2 release notes](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2).
-
-**In the beta**, choose **Project → Recover published stage**. Pick a Christmas Rally R2 Forward stage and click **Download ZIP**. Contour downloads from [GitHub Releases](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2), joins both Kuri Bush parts when needed and verifies the complete ZIP against the published SHA-256 digest. The ZIP goes into Downloads. An existing matching ZIP is reused. A different file with the same name stays untouched. **All GitHub releases** opens the other releases.
+In Contour 0.3.27, choose **Project → Recover published stage**. Pick a Christmas Rally R2 Forward stage and click **Download ZIP**. Contour downloads from [GitHub Releases](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2), joins both Kuri Bush parts when needed and verifies the complete ZIP against the published SHA-256 digest. The ZIP goes into Downloads. An existing matching ZIP is reused. A different file with the same name stays untouched. **All GitHub releases** opens the other releases.
 
 A download leaves your game and drafts unchanged. Follow that release’s instructions with ACR closed. Remove any previous copy with its original manager before installing. Keep the local workspace for editable projects and unpublished changes. The downloaded ZIP contains the published playable stage only.
 

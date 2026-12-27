@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.27
+
+- The stable Windows update brings Forest Gravel and Desert Gravel to existing installations. Save your draft, back up your workspace and choose **Update available** beside the logo. The same release is available as a full ZIP.
+- The [ecosystem choices](docs/getting-started.md#choose-your-ecosystem), build cleanup and published stage recovery carry over from 0.3.27-beta.1. Forest Pavement remains disabled. Use a separate draft for Welsh Forest if you also work in 0.3.26.
+
 ## 0.3.27-beta.1
 
 - On a full Free Draw or LiDAR route, select **Forest Gravel** or **Desert Gravel**. Each choice sets the surface, planting and landscape. Keep editing manually or save a named draft and build.
