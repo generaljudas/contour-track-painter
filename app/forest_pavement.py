@@ -12,6 +12,9 @@ INNER_PARENT = LANE+'SideFirstChildInner'
 FOREST_INNER = INNER_PARENT+'Forest'
 TRIM_U = .2
 INNER_FRACTION = .387/.9
+# The survey can rise more than a metre across the first 90 cm.
+# A 12 cm vertical budget keeps the inner asphalt lip below 5.2 cm.
+TRIM_HEIGHT = .12
 EDGE_PARENT = LANE+'SideFirstChildOuter'
 FOREST_EDGE = EDGE_PARENT+'Forest'
 OUTER = ROOT+'AsphaltMaterialInstances/MI_MunsterAsphalt1Side1030OuterForest'
@@ -85,7 +88,7 @@ def _edge_parent(game, art, root, lane, trim):
     edge = root+EDGE_PARENT.rsplit('/', 1)[1]
     forest = root+FOREST_EDGE.rsplit('/', 1)[1]
     art.update(override(game, EDGE_PARENT, edge, {
-        'Base_Tint_Exterior': ((.6, .6, .6, 0.), (.36, .41, .4, 0.)),
+        'Base_Tint_Exterior': ((.6, .6, .6, 0.), (.57, .54, .50, 0.)),
     }))
     art.update(override(game, FOREST_EDGE, forest, {
         'Trim_SpecularExteriorNear': (.5, .06),
@@ -105,7 +108,7 @@ def _inner_edge(game, art, root, lane):
 
     local = root+INNER_PARENT.rsplit('/', 1)[1]
     art.update(override(game, INNER_PARENT, local, {
-        'Base_Tint_Exterior': ((.6, .6, .6, 0.), (.36, .41, .4, 0.)),
+        'Base_Tint_Exterior': ((.6, .6, .6, 0.), (.57, .54, .50, 0.)),
         'Trim_SpecularExteriorNear': (.2, .06),
         'Trim_SpecularExteriorFar': (.05, .035),
     }))
@@ -226,11 +229,11 @@ def _project(rows, x, s, span, tangent, bend, *, edge=None):
     rows['color'] = (alpha << 24) | (red << 16) | (green << 8)
 
 
-def _partition(section):
+def _partition(section, *, bank=False):
     """Cut original triangles in their own planes, including each shared diagonal.
 
     Munster 0610 has a 38.7 cm inner strip at U=.195. Retain this distance
-    on a 90 cm surveyed shoulder. Taper the cut to a lane vertex at both
+    on a level 90 cm shoulder. Taper the cut to a lane vertex at both
     ends so no added vertex terminates on an unsplit end cap. Work after
     UV localization so all children inherit the same precision origin.
     """
@@ -240,7 +243,10 @@ def _partition(section):
 
     v, faces = attrs(section), arrays(section)[1]
     u = v['uv'][:, 0]
-    inside = u < TRIM_U
+    # The optional first cut clips the entire pair of trim materials.
+    # Outside U stores the reciprocal of the usable shoulder fraction.
+    limit = 1. if bank else TRIM_U
+    inside = u < limit
     counts = inside[faces].sum(axis=1)
     mixed = (counts == 1) | (counts == 2)
     if not mixed.any() or (counts == 3).any():
@@ -256,24 +262,30 @@ def _partition(section):
     edges = np.where(inside[edges[:, :1]], edges, edges[:, ::-1])
     pairs, inverse = np.unique(edges, axis=0, return_inverse=True)
     i, j = pairs.T
-    cut = u[j] > TRIM_U
+    cut = u[j] > limit
     cross = j.copy()
     cross[cut] = len(v)+np.arange(cut.sum())
     left, right = v[i[cut]], v[j[cut]]
     shared = left.copy()
+    fraction = 1./u[j[cut]] if bank else np.full(len(left), INNER_FRACTION)
     for key in ('position', 'normal', 'tangent', 'uv'):
-        shared[key] += INNER_FRACTION*(right[key]-left[key])
+        shared[key] += fraction[:, None]*(right[key]-left[key])
+    if bank:
+        # End the lane's shading influence at the cut, even on steep
+        # faces. Both the forest floor and the outer strip use this normal.
+        shared['normal'] = right['normal']
     normal, tangent = shared['normal'], shared['tangent']
     normal /= np.linalg.norm(normal, axis=1, keepdims=True)
     tangent -= normal*np.sum(normal*tangent, axis=1, keepdims=True)
     tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
-    shared['uv'][:, 0] = TRIM_U
+    shared['uv'][:, 0] = limit
     colors = shared['color']
     colors[:] = 0
     for shift in (0, 8, 16, 24):
         x = (left['color'] >> shift) & 255
         y = (right['color'] >> shift) & 255
-        colors |= np.rint((1.-INNER_FRACTION)*x+INNER_FRACTION*y).astype('<u4') << shift
+        value = y if bank else np.rint((1.-fraction)*x+fraction*y)
+        colors |= value.astype('<u4') << shift
     vertices = np.concatenate([v, shared])
     p, q = cross[inverse.ravel()].reshape(2, -1)
     apex = np.stack([a, p, q], axis=1)
@@ -297,9 +309,16 @@ def _partition(section):
         if not which:
             idx = np.vstack((idx, faces[~mixed]))
         valid = np.all(idx != np.roll(idx, 1, axis=1), axis=1)
-        return _section(vertices, idx[valid])
+        return _section(vertices, idx[valid]) if valid.any() else None
 
     return band(True), band(False)
+
+
+def _bank_limit(height):
+    """Bound the vertical change as well as the width of the two strips."""
+    u = np.maximum(1., abs(height)/TRIM_HEIGHT)
+    # Avoid slivers where a cut would almost coincide with the outer row.
+    return np.where(u > 1.001, np.maximum(u, 1.025), 1.)
 
 
 def _sections(parts, track):
@@ -347,7 +366,12 @@ def _sections(parts, track):
         if np.any(width < .001):
             raise ValueError('A shoulder has no width.')
         _project(strip, sign*(span/2+distance), s, span, across, bend, edge=distance/width)
+        # Use the same fraction on every edge incident to an outer
+        # corner. On its diagonal this clips the interpolated rise above
+        # the road edge just as on a transverse edge.
+        strip['uv'][:, i, 0] = _bank_limit((strip['position'][:, i, 2]-edge[:, 0, 2])/100)
         # Use existing lane vertices at the start and finish caps.
+        strip['uv'][[0, -1], i, 0] = 1.
         strip['uv'][[0, -1], 1-i, 0] = TRIM_U
     sections = []
     splits = []
@@ -356,21 +380,30 @@ def _sections(parts, track):
         local, count = local_section(original, metres_per_tile=4., shift_last=False, period=ASPHALT_PERIOD)
         sections.append(local)
         splits.append(count)
+    for part, section in zip(parts[:2], sections, strict=True):
+        xyz, tris, _ = arrays(part)
+        p, f, _ = arrays(section)
+        np.testing.assert_array_equal(p[f], xyz[tris])
+    # The soil material takes over above the shortened shoulder. Reuse
+    # original triangles on flat sections, including the two survey caps.
+    if inner['uv'][..., 0].max() > 1.:
+        sections[1], bank = _partition(sections[1], bank=True)
+        wall = attrs(bank)
+        faces = np.vstack((faces, arrays(bank)[1]+len(ground)))
+        normals = np.vstack((normals, wall['normal']))
+        positions = np.vstack((ground['position'], wall['position']))
+    else:
+        positions = ground['position']
     # Unfold the soil on measured banks, retaining the shared edge and rim.
     tangent = np.array([1., 0., 0.])-normals*normals[:, :1]
     steep = np.linalg.norm(tangent, axis=1) < 1.e-6
     tangent[steep] = np.array([0., 1., 0.])-normals[steep]*normals[steep, 1:2]
     tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
-    positions = ground['position']
     sections.append(write_section(positions, faces[:, [0, 2, 1]],
-                                  source_uv=bank_uv(positions, faces, inner['position'].reshape(-1, 3), normals), source_normals=normals,
+                                  source_uv=bank_uv(positions, faces, attrs(sections[1])['position'], normals), source_normals=normals,
                                   source_tangents=tangent,
                                   source_colors=np.full(len(positions), source['color'][0], dtype='<u4')))
-    meshes = [arrays(section)[:2] for section in sections]
-    for part, (p, f) in zip(parts[:2], meshes[:2], strict=True):
-        xyz, tris, _ = arrays(part)
-        np.testing.assert_array_equal(p[f], xyz[tris])
-    p, f = meshes[2]
+    p, f, _ = arrays(sections[2])
     np.testing.assert_array_equal(p[f], positions[faces])
     sections[1:2] = _partition(sections[1])
     # Both resulting strips still have two columns at every UV seam.
@@ -420,6 +453,6 @@ def apply(raw, game, track, progress):
         forest_sources=[LANE, INNER_PARENT, FOREST_INNER, EDGE_PARENT, FOREST_EDGE, OUTER, SOIL],
         asphalt_uv=dict(repeats=ASPHALT_PERIOD, split_vertices=splits, channels=4),
         road_section_sha256=sha256(sections[0]).hexdigest(), terrain_sections=len(sections)-1,
-        transition=dict(extra_width_per_side_m=0., nominal_blend_m=.9,
+        transition=dict(extra_width_per_side_m=0., nominal_blend_m=.9, trim_height_m=TRIM_HEIGHT,
                         shared_road_vertices=welded, triangles=counts, driving_section_unchanged=False,
                         driving_geometry_unchanged=True, terrain_triangles_unchanged=True, shoulder_subdivided=True))

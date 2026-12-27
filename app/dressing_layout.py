@@ -30,13 +30,15 @@ def _crowd_tape(placed, barriers):
 
     solid, feet = [], []
     for p in placed:
-        # At maximum generated scale these two debris meshes rise less than
+        # At maximum generated scale these debris meshes rise less than
         # 4 cm. Reserve their measured XY extent plus a pole footing. Manual
         # copies and oversized edits keep the usual upright prop clearance.
         if low_branch_litter(p):
             feet.append((p['x'], p['y'], .46))
-        elif (p['asset'] == '/Game/Props/Rocks/SM_Stones_and_Pebbles_Pack_001'
-              and p.get('id', '').startswith(MARK+'litter') and 0 < p['scale'] <= LITTER_MAX_SCALE):
+        elif (p.get('id', '').startswith(MARK+'litter') and 0 < p['scale'] <= LITTER_MAX_SCALE
+              and p['asset'] in ('/Game/Props/Rocks/SM_Stones_and_Pebbles_Pack_001',
+                                 '/Game/Props/Rocks/SM_Stones_and_Pebbles_Pack_004',
+                                 '/Game/Props/Rocks/SM_Stones_and_Pebbles_Pack_006')):
             feet.append((p['x'], p['y'], .12))
         else:
             solid.append(p)

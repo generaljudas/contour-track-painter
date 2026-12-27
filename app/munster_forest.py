@@ -16,6 +16,8 @@ def _tree(name):
 
 MAPLE, BIRCH, SPRUCE, LARCH, PINE, YOUNG, SAPLING, DISTANT, RIDGE = range(9)
 GRASS, WILLOW, HERBS, CLOVER, LEAVES, STONES, TWIGS, MEADOW = range(9, 17)
+# Append optional assets so older indices keep their meaning.
+CURLS, CHIPS, GRIT, FERN_A, FERN_B = range(17, 22)
 ROOT = '/Game/Foliage/GroundCover/'
 ASSETS = tuple(_tree(name) for name in (
     'Blackmaple01', 'Silverbirch01', 'Spruce02', 'Larch02', 'Blackpine01',
@@ -28,6 +30,11 @@ ASSETS = tuple(_tree(name) for name in (
     '/Game/Props/Rocks/SM_Stones_and_Pebbles_Pack_001',
     '/Game/Props/Nature/DeadBranchesqjuwd/SM_DeadBranchesqjuwd01',
     ROOT+'GreenGrassLongExtended01/SM_Greengrass_Extended_long_01',
+    ROOT+'DeadLeaves/SM_Dead_Leaves_02',
+    '/Game/Props/Rocks/SM_Stones_and_Pebbles_Pack_004',
+    '/Game/Props/Rocks/SM_Stones_and_Pebbles_Pack_006',
+    ROOT+'Fern/Fern_01',
+    ROOT+'Fern/Fern_02',
 )
 # These albedo/opacity maps use nonstandard suffixes in the local preview.
 GRASS_TEXTURE = '/Game/Materials/General/SharedTextures/T_Wild_Grass_oilpa0_4K_D'
@@ -38,7 +45,9 @@ ATLAS = {ASSETS[GRASS]: GRASS_TEXTURE, ASSETS[MEADOW]: GRASS_TEXTURE,
 # Keep its short-detail draw policy separate from the mature trees.
 DETAIL = {ASSETS[i]: limits for i, limits in (
     (SAPLING, (100, 155)), (GRASS, (68, 100)), (WILLOW, (95, 150)),
-    (HERBS, (52, 85)), (CLOVER, (42, 70)), (LEAVES, (35, 60)), (MEADOW, (75, 125)))}
+    (HERBS, (52, 85)), (CLOVER, (42, 70)), (LEAVES, (35, 60)), (MEADOW, (75, 125)),
+    (CURLS, (35, 60)), (CHIPS, (22, 40)), (GRIT, (22, 40)),
+    (FERN_A, (58, 92)), (FERN_B, (58, 92)))}
 
 
 def mixture(xy, rng):
@@ -74,9 +83,10 @@ def generate(track, progress, manual):
     from project import catalog
 
     library = catalog()
-    missing = [p for p in ASSETS if not library.get(p, {}).get('available')]
+    missing = [p for p in ASSETS[:CURLS] if not library.get(p, {}).get('available')]
     if missing:
         raise ValueError('Missing installed Munster scenery: '+', '.join(missing))
+    optional = {i for i in range(CURLS, len(ASSETS)) if library.get(ASSETS[i], {}).get('available')}
     progress('Surveying the paved shoulders and forest banks.')
     profile = _RoadProfiles(track, measure=False)
     reserved = cKDTree(manual) if len(manual) else None
@@ -96,14 +106,20 @@ def generate(track, progress, manual):
             s, _, _, clearance = profile._project(q, sorted_candidates=True)
             keep = clearance >= np.broadcast_to(margin, len(xy))[batch]
             gate = (s < 48.) | (s > length-32.) | (abs(s-finish) < 14.) | (abs(s-finish+100.) < 6.)
-            keep &= ~gate | (clearance > 5.) | ((j >= GRASS) & (j != WILLOW) & (j != TWIGS))
+            keep &= ~gate | (clearance > 5.) | ((j >= GRASS) & (j < FERN_A) & (j != WILLOW) & (j != TWIGS))
             if reserved is not None:
-                keep &= reserved.query(q)[0] >= np.where(j <= YOUNG, 3., .7)
+                radius = np.where(j <= YOUNG, 3., np.where(j >= FERN_A, 1.5, .7))
+                keep &= reserved.query(q)[0] >= radius
             pick = np.flatnonzero(keep)
             grade = np.empty(len(pick))
             z = sample_heights(track.ground, q[pick], grades=grade)
             cliffs += int(np.sum(grade > limit))
             chance = slope_weight(grade) if cover else smooth((limit-grade)/.29)
+            if layer == 'bank-toe':
+                # Keep a narrow, irregular line of short blades at the foot
+                # of uphill cuts. Leave the flat shoulder open for grit.
+                rise = z - np.interp(s[pick], track.station, track.points[:, 2])
+                chance *= smooth((rise-.06)/.14)*smooth((grade-.20)/.40)
             ids = pick[np.isfinite(z) & (grade <= limit) & (rng.random(len(pick)) < chance)]
             chosen = j[ids]
             if layer == 'canopy':
@@ -130,51 +146,87 @@ def generate(track, progress, manual):
     plant('scrub', xy[keep], species[keep], scale[keep],
           np.where(species[keep] == YOUNG, 1.85, 1.05), 1.6)
 
-    # Small overlapping tufts on banks, wider meadow meshes only on gentle
-    # terrain away from the driving edge. The large patch spans over 6 m.
-    xy = lattice(track, 1.38, 15., rng)
+    # Larger, less frequent clumps away from the verge leave a budget
+    # for the fine layers. Preserve the random sequence of trees above.
+    xy = lattice(track, 1.61, 15., rng)
     wet = noise(xy, 6.7, 237)+.46*noise(xy, 2., 177)
     keep = rng.random(len(xy)) < .34+.57*smooth(wet+.5)
     species = np.where(wet > .7, WILLOW, GRASS)
-    plant('bank', xy[keep], species[keep], rng.uniform(.86, 1.52, keep.sum()), .85, 2.35, cover=True)
+    plant('bank', xy[keep], species[keep], rng.uniform(.96, 1.67, keep.sum()), 1.12, 2.35, cover=True)
     xy = lattice(track, 3.1, 22., rng)
     plant('meadow', xy, np.full(len(xy), MEADOW), rng.uniform(.66, .94, len(xy)), 4., .57)
 
-    # A second broken layer on steep cuts replaces the grass area lost to
-    # foreshortening. Keep the lighter leaf clumps tight to the face.
-    xy = lattice(track, .88, 11., rng)
+    # Thin broad patches on high grades, but carry smaller tufts past
+    # the old 2.35 cutoff so the face does not become an empty green wall.
+    xy = lattice(track, .835, 11., rng)
     grades = np.empty(len(xy))
     heights = sample_heights(track.ground, xy, grades=grades)
     wet = noise(xy, 4., 812)+.43*noise(xy, 1.4, 977)
     chance = smooth((grades-.46)/.62)*(.35+.63*smooth(wet+.5))
     keep = np.isfinite(heights) & (rng.random(len(xy)) < chance)
-    species = np.where(wet[keep] > .05, WILLOW, GRASS)
-    plant('bank-cut', xy[keep], species, rng.uniform(.79, 1.31, len(species)), .76, 2.35, cover=True)
+    species = np.where((wet[keep] > .1) & (grades[keep] < 1.85), WILLOW, GRASS)
+    size = rng.uniform(.84, 1.48, len(species))
+    plant('bank-cut', xy[keep], species, size, .80, 3.85)
 
-    # Use station-space samples for fine verge transitions and leaf drifts.
-    for litter, rate in ((False, 14.), (True, 5.)):
+    # Only use the two verified ferns when supported by the installed
+    # catalog. Their broad fronds need more space than ordinary tufts.
+    if {FERN_A, FERN_B} <= optional:
+        fern_rng = np.random.default_rng(45231)
+        fern = np.isfinite(heights) & (grades < 1.32) & (wet > .36)
+        fern &= fern_rng.random(len(xy)) < .047
+        kinds = fern_rng.choice([FERN_A, FERN_B], fern.sum())
+        plant('fern', xy[fern], kinds, fern_rng.uniform(.53, .92, len(kinds)), 2.25, 1.55)
+
+    # In Munster, separate drifts of leaves touch the asphalt, pebbles
+    # concentrate near 0.43 m and ribwort and sorrel peak around 1.9 m.
+    for layer, rate in (('verge', 8.8), ('bank-toe', 5.4), ('litter', 6.6)):
         s = rng.uniform(0., length, int(length*rate))
         i, t = profile._rows(s)
         def blend(a):
             return a[i]+(a[i+1]-a[i])*t[:, None]
         right = blend(profile.right)
         right /= np.maximum(1e-8, np.linalg.norm(right, axis=1)[:, None])
-        gap = rng.exponential(.92 if litter else 1.38, len(s)) + (.1 if litter else .42)
+        if layer == 'litter':
+            kinds = rng.choice([LEAVES, CURLS, STONES, CHIPS, GRIT, TWIGS], len(s),
+                               p=[.23, .12, .34, .14, .09, .08])
+            for extra, base in ((CURLS, LEAVES), (CHIPS, STONES), (GRIT, STONES)):
+                if extra not in optional:
+                    kinds[kinds == extra] = base
+            leaf = (kinds == LEAVES) | (kinds == CURLS)
+            gap = np.where(leaf, .1+rng.exponential(.18, len(s)),
+                           np.clip(rng.normal(.435, .15, len(s)), .11, 1.))
+            branch = kinds == TWIGS
+            gap[branch] = rng.uniform(2.3, 6.4, branch.sum())
+            size = rng.uniform(.84, 1.13, len(s))
+            for kind, scale in ((LEAVES, .85), (STONES, .51), (CHIPS, .80), (GRIT, .92)):
+                size[kinds == kind] *= scale
+            margin, limit = .09, 1.08
+        elif layer == 'verge':
+            gap = .72 + rng.gamma(3.3, .39, len(s))
+            size = np.minimum(rng.uniform(.80, 1.31, len(s)), (gap-.08)/.62)
+            margin, limit = .70, 3.45
+        else:
+            gap = rng.uniform(.26, .98, len(s))
+            size = np.minimum(rng.uniform(.42, .86, len(s)), (gap-.06)/.57)
+            kinds = np.full(len(s), GRASS)
+            margin, limit = .25, 3.65
         offset = (np.interp(s, track.station, track.width)/2+gap)*rng.choice([-1., 1.], len(s))
         xy = blend(profile.centres) + right*offset[:, None]
         patch = noise(xy, 3., 871)+.52*noise(xy, 1., 513)
         keep = patch > -.68
-        if litter:
-            kinds = np.where(gap > 1.45, TWIGS, np.where(patch > -.1, LEAVES, STONES))
-            plant('litter', xy[keep], kinds[keep], rng.uniform(.7, 1.23, keep.sum()), .09, .95)
-        else:
-            kinds = np.where(gap > 1.55, GRASS, np.where(patch < -.12, CLOVER, HERBS))
-            scale = rng.uniform(.69, 1.27, len(s))*(.64+.36*smooth(gap-.42))
-            plant('verge', xy[keep], kinds[keep], scale[keep], .41, 2.35, cover=True)
+        if layer == 'verge':
+            kinds = np.where(patch < -.12, CLOVER, HERBS)
+        # Also check the nearest other leg of a hairpin. Bound the entire
+        # tuft, including blades that tilt toward the pavement.
+        if layer == 'verge':
+            margin = np.maximum(margin, .62*size[keep]+.06)
+        elif layer == 'bank-toe':
+            margin = np.maximum(margin, .57*size[keep]+.055)
+        plant(layer, xy[keep], kinds[keep], size[keep], margin, limit)
     result.extend(outcrops(track, profile, reserved))
     if not result:
         raise ValueError('No woodland fits this paved survey.')
-    return dict(placements=result, stats=dict(recipe='munster-forest-v1', placed=len(result),
+    return dict(placements=result, stats=dict(recipe='munster-forest-v2', placed=len(result),
                 rejected_cliff=cliffs, asset_counts=dict(Counter(p['asset'] for p in result))))
 
 
@@ -191,7 +243,8 @@ def fringe(track):
 # but let paper-thin leaf meshes follow the local surface.
 OFFSET = {ASSETS[i]: z for i, z in (
     (GRASS, -.018), (WILLOW, -.027), (CLOVER, .002), (LEAVES, .002),
-    (HERBS, -.012), (TWIGS, -.016), (STONES, -.009), (MEADOW, -.095))}
+    (HERBS, -.012), (TWIGS, -.016), (STONES, -.009), (MEADOW, -.095),
+    (CURLS, .002), (CHIPS, -.006), (GRIT, -.005), (FERN_A, -.03), (FERN_B, -.03))}
 
 
 def seat(plants, assets, track):

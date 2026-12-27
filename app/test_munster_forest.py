@@ -48,6 +48,56 @@ class MunsterForest(TestCase):
             self.assertEqual(gravel['stats']['recipe'], forest_fill.MARK)
             self.assertFalse(any('-munster-' in p['id'] for p in gravel['placements']))
 
+    def test_litter_and_verge_follow_distinct_bands_and_optional_catalog(self):
+        track = survey()
+
+        def plant(paths):
+            with patch('project.catalog', return_value={p: dict(available=True) for p in paths}):
+                return forest_fill.generate(track, pavement=True)['placements']
+
+        full = plant(forest.ASSETS)
+        base = plant(forest.ASSETS[:forest.CURLS])
+        self.assertTrue(all(p['asset'] in forest.ASSETS[:forest.CURLS] for p in base))
+        for layer in ('canopy', 'scrub'):
+            prefix = forest_fill.MARK + layer + '-'
+            self.assertEqual([p for p in full if p['id'].startswith(prefix)],
+                             [p for p in base if p['id'].startswith(prefix)])
+
+        for index in range(forest.CURLS, len(forest.ASSETS)):
+            path = forest.ASSETS[index]
+            self.assertIn(path, forest.DETAIL)
+            self.assertIn(path, forest.OFFSET)
+            self.assertTrue(any(p['asset'] == path for p in full))
+
+        def median_gap(index):
+            return np.median([abs(p['y'])-2. for p in full if p['asset'] == forest.ASSETS[index]])
+
+        for index in (forest.LEAVES, forest.CURLS):
+            self.assertAlmostEqual(median_gap(index), .22, delta=.07)
+        for index in (forest.STONES, forest.CHIPS, forest.GRIT):
+            self.assertAlmostEqual(median_gap(index), .43, delta=.08)
+        for index in (forest.HERBS, forest.CLOVER):
+            self.assertAlmostEqual(median_gap(index), 1.87, delta=.20)
+        for p in full:
+            if p['asset'] in (forest.ASSETS[forest.FERN_A], forest.ASSETS[forest.FERN_B]):
+                self.assertGreaterEqual(abs(p['y'])-2., 2.25)
+
+    def test_short_blades_hold_the_uphill_foot_on_steep_cuts(self):
+        track = survey()
+        # A 2.8 rise/run face was entirely bare above the old cover limit.
+        terrain = track.road['terrain']['banks']
+        terrain['vertices'] = [(x, y, 56. if y == -22. else z) for x, y, z in terrain['vertices']]
+        track.ground = Ground(track.road)
+        with patch('project.catalog', return_value={p: dict(available=True) for p in forest.ASSETS}):
+            rows = forest_fill.generate(track, pavement=True)['placements']
+        toe = [p for p in rows if 'bank-toe-' in p['id']]
+        self.assertGreater(len(toe), 50)
+        for p in toe:
+            self.assertEqual(p['asset'], forest.ASSETS[forest.GRASS])
+            self.assertLess(p['y'], -2.)
+            self.assertGreater(-p['y']-2., .57*p['scale']+.05)
+        self.assertTrue(any('bank-cut-' in p['id'] and p['y'] < -3. for p in rows))
+
     def test_maple_downhill_cannot_overhang_at_vehicle_height(self):
         kinds = np.full(3, forest.MAPLE)
         chosen = forest.clear_crowns(kinds, np.ones(3), np.array([-4., 1., -3.]), np.array([4., 3., 8.]))

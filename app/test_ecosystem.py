@@ -6,6 +6,17 @@ import automation
 
 
 class EcosystemTests(unittest.TestCase):
+    def test_only_known_fern_meshes_skip_the_standard_name_filter(self):
+        import project
+        from types import SimpleNamespace
+        index = ['acr/Content/Foliage/GroundCover/Fern/'+name+'.uasset'
+                 for name in ('Fern_01', 'Fern_02', 'FT_Fern_01', 'T_Fern_01', 'Fern_03')]
+        with patch('project.game', return_value=SimpleNamespace(index=index)):
+            rows = project.catalog.__wrapped__()
+        self.assertEqual(set(rows), {'/Game/Foliage/GroundCover/Fern/Fern_01',
+                                     '/Game/Foliage/GroundCover/Fern/Fern_02'})
+        self.assertTrue(all(row['available'] and row['group'] == 'Grass' for row in rows.values()))
+
     def test_recipe_assets_and_legacy_collection(self):
         spruce = '/Game/Foliage/Trees/SpruceWales/SM_SpruceWales05'
         maple = '/Game/Foliage/Trees/Blackmaple/SM_Blackmaple01'

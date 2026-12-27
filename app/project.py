@@ -98,7 +98,9 @@ def catalog():
         if not f.startswith("acr/Content/") or not f.endswith(".uasset"): continue
         path="/Game/"+f[12:-7]; name=path.rsplit("/",1)[-1]; low=path.lower()
         material=name.startswith(("MI_","M_")) and any(k in low for k in ("terrain","ground","gravel","road","rock","field","sand","dirt","asphalt","soil"))
-        if not (name.startswith("SM_") or material): continue
+        # These two verified ground-cover meshes have no SM_ prefix.
+        fern = path in ("/Game/Foliage/GroundCover/Fern/Fern_01", "/Game/Foliage/GroundCover/Fern/Fern_02")
+        if not (name.startswith("SM_") or fern or material): continue
         e=evidence.get(path,{})
         row=dict(path=path,name=LABELS.get(name,label(name)),group=category(path),featured=name in FEATURED and "/DestructibleTrees/" not in path,
                  bounds=e.get("bounds_m"),source=name,rank=FEATURED.index(name) if name in FEATURED else 100)
