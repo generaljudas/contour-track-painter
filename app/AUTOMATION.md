@@ -99,7 +99,7 @@ The result contains `assets` (available `/Game/` paths) and `basis` (a descripti
 
 The editor combines a paged foreground job with the matching background and shoulder settings in a single undoable change. The API keeps these steps explicit. Read `far_away.presets` to discover available backgrounds. Stage creation alone can supply a default skyline without any added plants. Check that the complete placement list loaded before creating or replacing a draft. The desktop warning before building a manual or mismatched layout does not change the headless build contract.
 
-For Desert Dunes set `far_away` to `{"preset":"elatia_360"}` and use Greece Style Fill with both flags false. Keep an existing Elatia skyline variation. For surveyed dunes prepare Imperial first and pair `imperial_360` with `imperial: true`. Do not combine the Imperial and forest flags. Unchanged settings and manual placements survive a fill. Keep an existing backup when testing a new preset. The 0.3.26 download predates Welsh Forest.
+For Desert Dunes set `far_away` to `{"preset":"elatia_360"}` and use Greece Style Fill with both flags false. Keep an existing Elatia skyline variation. For surveyed dunes prepare Imperial first and pair `imperial_360` with `imperial: true`. Do not combine the Imperial and forest flags. Unchanged settings and manual placements survive a fill. Keep an existing backup when testing a new preset. The Windows editor supports Welsh Forest starting with 0.3.27.
 
 ### Welsh Forest
 
@@ -169,7 +169,7 @@ A blocked scenery placement appears as `placement_issue` in the failed job, with
 
 `install.plan`, `install.apply` and `install.restore` provide the lower-level reviewed build-folder and plan-file path. Run `install.restore` with the install-plan file and its original approval ID. A first-install rollback removes its stage registration and launcher entry. Restoring an update requires the earlier records and backup packages. After active-only cleanup the worker refuses rollback before changing any files. If preview 23 already reverted the files, run the same command in preview 24 with the original workspace, plan and build receipts to reconcile the listings. Use an isolated destination for install and rollback tests. Managed stage removal and recovery use a separate process/JSON contract consumed by Quick Drive. [Installation safeguards](../AGENTS.md) · [Stage-management service](../docs/development.md#installed-stage-management-service)
 
-**Windows beta.** The following cleanup behavior and release operations are in the beta. Check [release status](../docs/status.md) and inspect the running API before using them.
+**Windows 0.3.27** includes the following cleanup behavior and release operations. Check [release status](../docs/status.md) and inspect the running API before using them.
 
 After a successful editor update the returned receipt can include `cleanup` with `builds`, `bytes` and an optional `skipped` count. Only the active editor build is retained. The installer clears temporary rollback packages after successful registration. Protected plans remain available for verification. A `cleanup_error` reports incomplete housekeeping after the stage was installed. Do not repeat an installation to retry cleanup.
 

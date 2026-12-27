@@ -3,7 +3,7 @@
 | What you want to do | Start here |
 | --- | --- |
 | Drive a finished stage | [Christmas Rally R2 stage ZIPs](https://generaljudas.github.io/contour-track-painter/) · [Stage checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) |
-| Make or edit a gravel stage | [Stable 0.3.26 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26) · [Forest Gravel beta for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27-beta.1) · [Setup and first track](docs/getting-started.md) |
+| Make or edit a gravel stage | [Contour 0.3.27 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27) · [Setup and first track](docs/getting-started.md) |
 | Check what has shipped | [Release status and changes on main](docs/status.md) |
 | Work on Contour | [Engineering guide](docs/engineering.md) · [Roadmap](docs/roadmap.md) |
 
@@ -22,9 +22,9 @@ Choose **El Habal, Pánuco or Free Draw Hairpin Test** on the [stage download pa
 
 Contour is a Windows app for making rally stages you can drive in **Assetto Corsa Rally**. A stage is a timed drive from one place to another. Open a finished stage, sketch your own corners in Free Draw, or trace a real road on a LiDAR survey. You can make and install the stage in Contour without programming or 3D modeling.
 
-**Contour 0.3.26** uses **Elatia Blend 1.0** gravel by default on new Free Draw and LiDAR roads. The install review identifies the gravel profile and build ID.
+**Already using Contour?** Save your current draft, back up your workspace and reopen the editor. Choose **Update available** beside the logo. [Update instructions](docs/getting-started.md#update-contour)
 
-**[Forest Gravel for Windows · 0.3.27-beta.1](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27-beta.1)** adds the [ecosystem chooser](docs/getting-started.md#choose-your-ecosystem) to full Free Draw and LiDAR routes. **Forest Gravel** combines Hafren gravel, a blended verge, Welsh woodland, local lighting and forested 360° hills. **Desert Gravel** pairs Greece planting with Elatia gravel and dunes. Extract the beta into a separate folder. Keep a backup of your existing workspace. The stable 0.3.26 editor cannot open Welsh Forest drafts.
+**[Contour 0.3.27 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27)** adds the [ecosystem chooser](docs/getting-started.md#choose-your-ecosystem) to full Free Draw and LiDAR routes. **Forest Gravel** combines Hafren gravel, a blended verge, Welsh woodland, local lighting and forested 360° hills. **Desert Gravel** pairs Greece planting with Elatia gravel and dunes. Use **Save As** to keep a separate draft if you also use 0.3.26, which cannot open Welsh Forest paintings. Forest Pavement remains a developer preview.
 
 [Forest Pavement](docs/forest-pavement.md) remains a developer preview. Use its original editor to open pavement drafts.
 
@@ -40,7 +40,7 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 The editor includes three showcase projects. If you already have a playable download of the same stage, choose **Open editable copy** for an independent project before installing your edits.
 
-1. Download the **0.3.26** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26)
+1. Download the **0.3.27** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27)
 2. Open **New Track → Showcase stages**, choose **El Habal – La Noria**, and click **Build & Install**. Contour prepares a 6.20 km gravel stage from your game files. Review the file list, close Assetto Corsa Rally, and click **Install this draft**.
 3. Choose **Free Practice → Wales** for an editor-built stage or **Local stages** in the optional Quick Drive launcher. [Setup and driving guide](docs/getting-started.md)
 
@@ -60,7 +60,7 @@ Choose **Save sketch** to download the JSON file. Back in Contour, open **New Tr
 
 ## Paint in 3D
 
-In 0.3.26, apply **Greece Style Fill** to add editable vegetation and choose **Desert Dunes Fill** for the skyline. In **Driver view**, click **+6 m** to look down on a bend. Pick a plant in the **Asset Library**, press **1** for **Paint** and drag along the verge. The yellow circle shows where the 3 m brush will plant low boxthorn.
+Choose **Ecosystem → Desert Gravel** for editable vegetation and dunes or **Forest Gravel** for Welsh woodland and forested hills. Choose **Keep painting** to fine-tune the result. In **Driver view**, click **+6 m** to look down on a bend. Pick a plant in the **Asset Library**, press **1** for **Paint** and drag along the verge. The yellow circle shows where the 3 m brush will plant low boxthorn.
 
 ![Hairpin Test in Driver view with low boxthorn selected, a yellow brush circle on the inside verge and radius and density controls on the right](docs/images/contour-editor.png)
 
@@ -91,7 +91,7 @@ For a real road, choose **New Track → Import LiDAR** and load a supported grou
 
 ## For developers
 
-The [engineering guide](docs/engineering.md) maps tasks to code, tests and research. Check [release status](docs/status.md) before relying on a feature from `main`. Automatic cleanup of older builds and **Project → Recover published stage** are in the Forest Gravel beta. Keep named drafts for unpublished changes.
+The [engineering guide](docs/engineering.md) maps tasks to code, tests and research. Check [release status](docs/status.md) before relying on a feature from `main`. Automatic cleanup of older builds and **Project → Recover published stage** are in 0.3.27. Keep named drafts for unpublished changes.
 
 Contour has a C# Windows host, a JavaScript editor in WebView2, and a Python worker. The worker fits the road from the survey, prepares scenery and timing, and packs the stage with resources from the user’s game. The build uses a saved copy of the draft. The installer applies the file changes the user reviewed and records them for recovery.
 
