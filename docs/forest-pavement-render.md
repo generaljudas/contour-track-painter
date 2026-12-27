@@ -130,7 +130,7 @@ The first dry comparison used the existing draft to isolate the geometry and sur
 
 ## Let the pavement narrow before the bank
 
-The first height-limited version still relied on finding nearly level space outside the measured lane. On a steep road that can leave almost no dirt between the tarmac and the cutting. Forest Pavement now starts the fade **inside** the measured edge on each side. The centre still follows the original path. The two visual boundaries can move independently, while the original physical road and its material stay in place. The earth-coloured part of the lane retains smooth tarmac contact.
+The first height-limited version still relied on finding nearly level space outside the measured lane. On a steep road that can leave almost no dirt between the tarmac and the cutting. Forest Pavement now starts the fade **inside** the measured edge on each side. The centre still follows the original path. The two visual boundaries can move independently, while the original physical road and its material stay in place. That early visual prototype retained smooth tarmac contact across the earth-coloured margin. The [current contact surface](forest-pavement.md#how-the-tyre-surface-follows-the-road) ends the tarmac at the visible edge.
 
 The [surface writer](../app/forest_pavement.py) uses the available road width and the rise or fall across each shoulder. It filters the target half widths over distance and eases into and out of a restriction at a target rate of 4.5 cm per metre on each side. An abrupt survey change may leave too little space to meet that rate. In that case the cut stays inside the outermost lane column and leaves the centre open. At each survey cap the bands taper to the existing end vertices.
 
@@ -145,6 +145,14 @@ The first US 129 dry and wet passes showed a regular dark border. Leaf drifts st
 Only scattered groups of the two generated leaf meshes can appear further in. The [placement pass](../app/munster_forest.py) uses each leaf's saved anchor, the visible inset and the local lane triangle. It samples height and orientation again, limits the displacement to 1.05 m and leaves narrow clearances alone. The draft and its placement count stay the same. Manual assets, rocks and branches stay on their original side of the measured lane.
 
 The next dry survey showed pale rows of long grass pointing out of the cut at 3.79 km. To preserve soil and herb detail, automatically generated long grass and willow now grow shorter in patches. The adjustment starts above a grade of 0.32 and reaches full strength at 1.04 rise per unit run. In steep areas the long clumps keep 37–83% of their prior size. The low tufts at the foot of the bank, leaf drifts, trees and hand-painted plants retain their sizes. Rebuilding uses the original saved anchors. The local asphalt tint was also brought closer to the installed material's brightness under tree cover. The lighting settings were left alone.
+
+## Inside wheel paths
+
+The [bend planner](../app/munster_cuts.py) measures heading change over 24 m and searches for local peaks at least 16° strong and 27 m apart. It checks the inside shoulder throughout the approach and exit. It avoids narrow strips, steep grades, the ends of the survey and any location without enough flat space before the soil seam. The centre of the scuff follows a shallow arc out of the lane and back. A shared mask steers the tyre marks and removes generated low growth during planting. The planner uses metres along the route, independent of camera positions.
+
+The outer material carries the scuff. Two overlapping wheel passes disturb the same strip at slightly different offsets. Their surface normals shade shallow depressions. Only nearby triangles gain extra samples. Each new vertex lies on the original triangle. Shared edges use a single split pattern. Projection uses adjacent survey segments so that the closest two samples on opposite legs of a hairpin cannot form a shortcut. Leave the contact surface, the bank seam, wet projection boundaries and the other side of the road unchanged.
+
+Check the same bend in dry and fully wet conditions, both at driver height and looking down the inside verge. Check a steep cut, a hairpin and a straight for stray marks. In the enlarged US 129 test, 38 inside verges qualified and planting removed 188 low plants. The centre of the wear reached a median 29 cm beyond the measured edge, which already sits outside the visible asphalt.
 
 ## Render checks
 

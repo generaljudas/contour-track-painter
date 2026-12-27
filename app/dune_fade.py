@@ -158,8 +158,16 @@ def paved_woodland(track, placed, rim):
             species[:] = np.where(ridge > .14, RIDGE, DISTANT)
         scale *= 1. + .24*far + .06*smooth((d-22.)/65.)
         keep = rng.random(len(d)) < density*fade
-        result.extend(rows(xy[keep], species[keep], scale[keep], rng,
-                           'forest-edge-paved-'+str(band)+'-', ASSETS))
+        local = rng
+        xy, species, scale = xy[keep], species[keep], scale[keep]
+        if band == 0:
+            from munster_canopy import apron_groves
+            # Advance past the previous yaw samples so every tree from
+            # 65 m to the horizon retains its original placement and angle.
+            rng.random(len(xy))
+            local = np.random.default_rng(74631)
+            xy, species, scale = apron_groves(track, xy, low, high, local)
+        result.extend(rows(xy, species, scale, local, 'forest-edge-paved-'+str(band)+'-', ASSETS))
     # A narrower measured strip can end before the canopy limit. Retain
     # the original mixed fringe there, clipped to the exterior by fit_band.
     if np.any(track.index.query(rim[:, :2])[0] < PAINTED_CANOPY_M):

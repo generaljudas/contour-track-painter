@@ -14,7 +14,7 @@ from lidar_scene import build_scene
 from procmesh import make_sections, ORIGIN, write_section
 
 
-def _survey(*, cut=False, dense=False):
+def _survey(*, cut=False, dense=False, bends=False):
     x = np.arange(321)*.8
     if dense:
         x = np.r_[x[:220], 176.+np.arange(89)*.4]
@@ -24,6 +24,9 @@ def _survey(*, cut=False, dense=False):
     heights = centre[:, 2, None] + np.maximum(np.abs(offsets)-2, 0.)**1.2*.09
     sample = dict(center=centre, offsets=offsets, heights=heights,
                   widths=4.55+.95*np.sin(.173*x), surface='asphalt')
+    if bends:
+        sample.update(center=np.column_stack((x, 6.*np.sin(.089*x), 0.*x)),
+                      heights=np.zeros_like(heights), widths=5.1)
     if cut:
         # A level lane with a 2:1 cut on the right and 1:1 drop on the left.
         # The banks steepen before the wet UV split and level out after it.
@@ -41,6 +44,85 @@ def _survey(*, cut=False, dense=False):
 class PavementTests(unittest.TestCase):
     def setUp(self):
         self.track, self.parts = _survey()
+
+    def test_shoulder_projection_uses_adjacent_segments_on_both_legs_of_a_hairpin(self):
+        from munster_cuts import _shoulder_projection
+
+        centre = np.array([(0., 0.), (.4, 0.), (1.6, 0.), (4., 0.), (12., 0.),
+                           (12., 8.), (4., 8.), (0., 8.)])
+        s = np.r_[0., np.cumsum(np.linalg.norm(np.diff(centre, axis=0), axis=1))]
+        lane = np.zeros((len(s), 7, 3))
+        lane[:, :, :2] = centre[:, None, :]
+        lane[:, :, 1] += np.where(np.arange(len(s)) < 5, 1., -1.)[:, None]*np.arange(-3, 4)
+        project_xy = _shoulder_projection(lane*100., s)
+        # The first two queries share the nearest pair, one vertex on
+        # each leg. For the last, both nearest vertices are behind it.
+        xy = np.array([(4.6, 3.96), (4.6, 4.04), (.6, -2.)])
+        along, offset = project_xy(xy)
+        np.testing.assert_allclose(along, [4.6, 27.4, .6])
+        np.testing.assert_allclose(offset, [3.96, 3.96, -2.])
+
+    def test_worn_inside_cuts_keep_the_road_watertight(self):
+        from munster_cuts import plan, weight
+
+        track, parts = _survey(bends=True)
+        cuts = plan(track)
+        self.assertGreaterEqual(len(cuts.apex), 3)
+        self.assertEqual(set(cuts.side), {-1, 0, 1})
+        along, offset = cuts.station, cuts.offset
+        np.testing.assert_allclose(weight(cuts, along, offset), cuts.strength)
+        np.testing.assert_array_equal(weight(cuts, along, -offset), 0.)
+        np.testing.assert_array_equal(weight(cuts, along, offset+1.), 0.)
+        self.assertTrue((abs(offset[cuts.strength > .7]) > 2.).all())
+        result, _, _, _ = _sections(parts, track)
+        self.assert_same_surface(parts, result)
+        self.assert_shared_edges(result, len(track.station))
+        outer = result[2]
+        v = attrs(outer)
+        # The inner seam also inherits green from the existing lane.
+        wear = (v['uv'][:, 0] > .2) & (((v['color'] >> 8) & 255) > 0)
+        self.assertGreater(wear.sum(), 100)
+        self.assertGreater(v['uv'][wear, 0].min(), .28)
+        self.assertLess(v['uv'][wear, 0].min(), .55)
+        self.assertLess(v['uv'][wear, 0].max(), 1.)
+        wet = v['uv'][arrays(outer)[1], 1].astype('f2')
+        self.assertGreater(np.ptp(wet, axis=1).min(), 0.)
+
+    def test_repeated_passes_leave_two_grooves_and_unit_surface_frames(self):
+        from munster_cuts import _passes, plan
+
+        track, parts = _survey(bends=True)
+        cuts = plan(track)
+        for sign in (-1, 1):
+            i = np.argmax(cuts.strength*(cuts.side == sign))
+            at = cuts.station[i]
+            x = np.linspace(-.6, .6, 601)
+            mask, slope = _passes(cuts, np.full_like(x, at), cuts.offset[i]+sign*x)
+            peaks = np.flatnonzero((mask[1:-1] > mask[:-2]) & (mask[1:-1] > mask[2:]))+1
+            self.assertEqual(len(peaks), 2)
+            self.assertLess(x[peaks[0]], -.05)
+            self.assertGreater(x[peaks[1]], .05)
+            self.assertGreater(np.ptp(slope), .1)
+            np.testing.assert_array_equal(mask[[0, -1]], 0.)
+        sections, _, _, _ = _sections(parts, track)
+        rows = attrs(sections[2])
+        for name in ('normal', 'tangent'):
+            np.testing.assert_allclose(np.linalg.norm(rows[name], axis=1), 1., atol=1.e-6)
+        np.testing.assert_allclose(np.sum(rows['normal']*rows['tangent'], axis=1), 0., atol=1.e-6)
+
+    def test_no_cuts_on_steep_shoulders_or_missing_survey(self):
+        from munster_cuts import plan, weight
+
+        track, _ = _survey(bends=True)
+        for i, name in enumerate(('left', 'right')):
+            mesh = track.road['terrain'][name+'-shoulder']
+            vertices = np.asarray(mesh['vertices']).reshape(-1, 2, 3)
+            vertices[:, i, 2] += 1.
+            mesh['vertices'] = vertices.reshape(-1, 3).tolist()
+        for fixture in (track, self.track, SimpleNamespace()):
+            cuts = plan(fixture)
+            self.assertFalse(cuts.apex)
+            np.testing.assert_array_equal(weight(cuts, [1., 2.], [1., 2.]), [0., 0.])
 
     def test_braking_and_apex_follow_the_visible_road(self):
         s = np.arange(161.)[:, None]

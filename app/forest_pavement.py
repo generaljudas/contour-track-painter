@@ -446,11 +446,12 @@ def _insets(station, span, edges, rise):
     return result
 
 
-def _verge(lane, shoulder):
+def _verge(lane, shoulder, cuts, survey):
     """Lay both bands on the pavement margin, then fade into the soil."""
     from cook import arrays
     from continuous_ground import _section
     from elatia_road_shoulder import attrs
+    from munster_cuts import scuff
 
     centre, margin = _partition(lane, lane=True)
     inner, outer = _partition(margin)
@@ -466,7 +467,8 @@ def _verge(lane, shoulder):
     keys = np.column_stack((joined['position'], joined['uv'][:, 1]))
     _, first, inverse = np.unique(keys, axis=0, return_index=True, return_inverse=True)
     remap = first[inverse.ravel()]
-    return centre, inner, _section(joined, remap[faces])
+    joined, faces = scuff(joined, remap[faces], cuts, survey, EDGE_U)
+    return centre, inner, _section(joined, faces)
 
 
 
@@ -496,6 +498,7 @@ def _sections(parts, track):
     from elatia_road_shoulder import attrs
     from gravel_surface import _bend_wear
     from gravel_uv import local_section
+    from munster_cuts import plan
 
     s = np.asarray(track.station)[:, None]
     source = attrs(parts[0])
@@ -513,6 +516,10 @@ def _sections(parts, track):
     _, turn = _bend_wear(parts[0], np.repeat(s[:, 0], 7))
     bend = turn[:, None]
     line, load = _racing_line(s, bend, visual, shift)
+    cuts = plan(track)
+    # Lead the inner tyre onto the scuffed line, retaining the ordinary
+    # road-bound trajectory on the approach and on uncuttable bends.
+    line += cuts.strength[:, None]*(cuts.offset[:, None]-.78*cuts.side[:, None]-line)
     _project(lane, x, s, span, across, bend, line, load, damage=track.road.get('pavement_wear'))
     lane['uv'][..., 0] = profile.u
     records = [attrs(p) for p in parts[1:]]
@@ -580,7 +587,7 @@ def _sections(parts, track):
                                   source_colors=np.full(len(positions), source['color'][0], dtype='<u4')))
     p, f, _ = arrays(sections[2])
     np.testing.assert_array_equal(p[f], positions[faces])
-    sections[:2] = _verge(*sections[:2])
+    sections[:2] = _verge(*sections[:2], cuts, pos)
     # Both strips inherit the lane's precision boundaries.
     splits.append(splits[-1])
     return sections, splits, dict(inner=len(arrays(sections[1])[1]),
