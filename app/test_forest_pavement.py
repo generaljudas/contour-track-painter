@@ -14,7 +14,7 @@ from lidar_scene import build_scene
 from procmesh import make_sections, ORIGIN, write_section
 
 
-def _survey():
+def _survey(*, cut=False):
     x = np.arange(321)*.8
     y = 4.*np.sin(x*.058)
     offsets = np.arange(-12., 13.)
@@ -22,6 +22,13 @@ def _survey():
     heights = centre[:, 2, None] + np.maximum(np.abs(offsets)-2, 0.)**1.2*.09
     sample = dict(center=centre, offsets=offsets, heights=heights,
                   widths=4.55+.95*np.sin(.173*x), surface='asphalt')
+    if cut:
+        # A level lane with a 2:1 cut on the right and 1:1 drop on the left.
+        # The banks steepen before the wet UV split and level out after it.
+        strength = np.interp(x, [24., 72., 220., 238.], [0., 1., 1., 0.])
+        profile = 2.*np.maximum(offsets-2., 0.) - np.maximum(-offsets-2., 0.)
+        sample.update(center=np.column_stack((x, np.zeros((len(x), 2)))), widths=4.,
+                      heights=strength[:, None]*profile)
     road, _ = build_scene(sample, decorate=False)
     track = SimpleNamespace(road=road, station=np.asarray(road['station']), fit=dict(origin_ue_m=ORIGIN))
     parts = [write_section(v, f, name == 'road', 7)
@@ -33,15 +40,7 @@ class PavementTests(unittest.TestCase):
     def setUp(self):
         self.track, self.parts = _survey()
 
-    def test_lane_and_ground_unchanged_and_shoulder_partition_watertight(self):
-        sections, splits, counts, welded = _sections(self.parts, self.track)
-        self.assertEqual(len(sections), 4)
-        self.assertEqual(welded, 2*len(self.track.station))
-        self.assertTrue(all(n > 0 for n in splits))
-        self.assertEqual(counts['soil'], sum(len(arrays(p)[1]) for p in self.parts[2:]))
-        old, faces, _ = arrays(self.parts[0])
-        new, tris, _ = arrays(sections[0])
-        np.testing.assert_array_equal(old[faces], new[tris])
+    def assert_same_surface(self, original, divided_parts):
         # A T-junction at a cap, diagonal, band or UV seam would leave an
         # unpaired edge. Compare all oriented boundary segments exactly.
         def topology(parts):
@@ -56,11 +55,22 @@ class PavementTests(unittest.TestCase):
             self.assertEqual(n.max(), 2)
             border = points[edges[selected[n == 1]]]
             return border, areas.sum(), cross.sum(axis=0)
-        before, area, projection = topology(self.parts[1:2])
-        after, divided, total = topology(sections[1:3])
+        before, area, projection = topology(original)
+        after, divided, total = topology(divided_parts)
         np.testing.assert_array_equal(after, before)
         np.testing.assert_allclose(divided, area, rtol=1.e-10)
         np.testing.assert_allclose(total, projection, rtol=1.e-10, atol=1.e-6)
+
+    def test_lane_and_ground_unchanged_and_shoulder_partition_watertight(self):
+        sections, splits, counts, welded = _sections(self.parts, self.track)
+        self.assertEqual(len(sections), 4)
+        self.assertEqual(welded, 2*len(self.track.station))
+        self.assertTrue(all(n > 0 for n in splits))
+        self.assertEqual(counts['soil'], sum(len(arrays(p)[1]) for p in self.parts[2:]))
+        old, faces, _ = arrays(self.parts[0])
+        new, tris, _ = arrays(sections[0])
+        np.testing.assert_array_equal(old[faces], new[tris])
+        self.assert_same_surface(self.parts[1:2], sections[1:3])
         source, lane, soil = map(attrs, (self.parts[0], sections[0], sections[-1]))
         self.assertTrue(np.all(soil['color'] == source['color'][0]))
         self.assertAlmostEqual(np.ptp(lane['uv'][:, 0]), 1.)
@@ -78,7 +88,9 @@ class PavementTests(unittest.TestCase):
         self.assertTrue(np.all(abs(np.linalg.det(delta)) > 1.e-10))
 
     def test_wet_mask_and_trim_phases_at_both_ends_of_a_precision_split(self):
-        sections = _sections(self.parts, self.track)[0]
+        self.assert_wet_phases(_sections(self.parts, self.track)[0])
+
+    def assert_wet_phases(self, sections):
         for section in sections[:3]:
             records = attrs(section)
             xyz = records['position']
@@ -118,8 +130,9 @@ class PavementTests(unittest.TestCase):
             self.assertGreater(abs(b['uv'][..., 1]-a['uv'][..., 1]).max(), .1)
 
     def test_shared_normals_and_phase_at_lane_and_soil(self):
-        sections, _, _, _ = _sections(self.parts, self.track)
-        n = len(self.track.station)
+        self.assert_shared_edges(_sections(self.parts, self.track)[0], len(self.track.station))
+
+    def assert_shared_edges(self, sections, n):
         for index in (0, 1, 2):
             inside, outside = map(attrs, sections[index:index+2])
             d, near = cKDTree(inside['position']).query(outside['position'])
@@ -144,6 +157,42 @@ class PavementTests(unittest.TestCase):
             delta = a['uv'][:, 1:]-b['uv'][:, 1:]
             np.testing.assert_allclose(delta, np.rint(delta), atol=1.e-10)
             np.testing.assert_allclose(delta[:, 6], 0., atol=1.e-10)
+
+    def test_trim_stops_at_the_foot_of_a_cut_and_soil_covers_the_rest(self):
+        track, parts = _survey(cut=True)
+        original = parts.copy()
+        sections, _, counts, _ = _sections(parts, track)
+        # The same cached geometry can still supply a gravel build.
+        self.assertEqual(parts, original)
+        lane, faces, _ = arrays(original[0])
+        asphalt, tris, _ = arrays(sections[0])
+        np.testing.assert_array_equal(lane[faces], asphalt[tris])
+        self.assertGreater(counts['soil'], sum(len(arrays(p)[1]) for p in parts[2:]))
+        self.assert_same_surface(parts[1:], sections[1:])
+        self.assert_wet_phases(sections)
+        self.assert_shared_edges(sections, len(track.station))
+
+        # Test the final mesh in centimetres. The original shoulders
+        # reached 180 cm above and 90 cm below the level lane.
+        for section, height, width in ((sections[1], 5.16, 38.7), (sections[2], 12., 90.)):
+            xyz = attrs(section)['position']-ORIGIN*100
+            self.assertLessEqual(np.max(abs(xyz[:, 2])), height+1.e-7)
+            flat = xyz[(xyz[:, 0] > 500.) & (xyz[:, 0] < 1500.)]
+            self.assertAlmostEqual(np.max(abs(flat[:, 1]))-200., width)
+            bank = xyz[(xyz[:, 0] > 8000.) & (xyz[:, 0] < 21000.)]
+            np.testing.assert_allclose([bank[:, 2].min(), bank[:, 2].max()], [-height, height], atol=1.e-7)
+        soil = attrs(sections[-1])
+        xyz = soil['position']-ORIGIN*100
+        bank = (xyz[:, 0] > 8000.) & (xyz[:, 0] < 21000.)
+        # The soil reaches within 6 cm of the road on the uphill side
+        # and 12 cm on the downhill side, with no strip of bare asphalt.
+        for side, edge, slope in ((1, 206., 2.), (-1, 212., 1.)):
+            here = bank & (xyz[:, 1]*side > 0)
+            self.assertAlmostEqual(np.min(xyz[here, 1]*side), edge)
+            # The bank should reflect light according to its own slope.
+            contact = here & np.isclose(xyz[:, 1]*side, edge)
+            np.testing.assert_allclose(soil['normal'][contact, 2], 1./np.hypot(1., slope))
+        self.assertTrue(np.all(np.isfinite(soil['uv'])))
 
     def test_gravel_default_still_wraps_all_four_periodic_v_coordinates(self):
         part = self.parts[0]

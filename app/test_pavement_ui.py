@@ -118,6 +118,11 @@ class PavedDraftTests(TestCase):
         np.testing.assert_allclose(props[:,0],[4.,5.,6.])
         np.testing.assert_allclose(props[-1],rail[0])
         self.assertTrue((props[:2,2] >= 1.).all())
+        for pack in ('004', '006'):
+            pebble = dict(stone, asset=stone['asset'][:-3]+pack)
+            props, feet = _crowd_tape([pebble, dict(pebble, id='manual', x=4.)], rail)
+            np.testing.assert_allclose(feet, [[3., 2., .12]])
+            np.testing.assert_allclose(props[:, 0], [4., 6.])
 
     def test_paved_tape_stays_near_lane_height(self):
         from dressing_cells import _tape_footing

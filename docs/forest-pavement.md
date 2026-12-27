@@ -45,6 +45,8 @@ Use the [offline checks](development.md) for synthetic geometry and registration
 
 ## Final offline checks
 
+### Original planting and replay sample
+
 The tenth build keeps the two shoulder strips and the 73,013 editable objects. Near the road, the planter checks the width of a mature tree at vehicle height. If low branches would reach the lane, it substitutes a young birch. On steep cuts the builder sinks each rock according to its size and the local slope. These checks reduce overhangs and exposed rock bases. Very steep cuts can still look more uniform than the gentler banks on Munster.
 
 The installed route has 104 spectators, three additional marshals, 19 replay cameras, six white bollards and 18 metal rail runs covering 567.58 m. The cooked barrier cells contain ten runs of narrow ribbon, four orange nets and two blue nets. Their 48 spans use 64 posts and cover 232.43 m. Readback checked the pole components, both anchors on the same side, clearance from the rails and lengths within 1 mm of the recorded spans.
@@ -66,3 +68,22 @@ The slowest part of the climb was the opening 320 m sample. In the eleventh buil
 The two cooked builds matched all 96,711 placement IDs and mesh references, including roadside fittings. The road, rail layout, timing, cameras and lighting settings matched. The number of trees eligible to cast shadows dropped from 8,945 to 4,769. These counts exclude small maple saplings treated as ground cover.
 
 The three sections averaged 55.30, 64.70, 74.58 FPS before the change and 69.90, 72.88, 74.97 FPS after it. These are short replay samples on different routes. The 75 Hz ceiling limits what they can tell us about available GPU capacity. Check cockpit frame times, pop-in, braking on wet pavement and guardrail contact in a full drive.
+
+### Shoulder and ground cover on steep roads
+
+On a full Forest Pavement route, rebuild a saved draft to update the asphalt edge and extend the soil to the base of steep banks. The [bank study](forest-pavement-render.md#keep-asphalt-at-the-foot-of-the-bank) shows how terrain slope limits the two strips. The asphalt surface and the physics still follow the measured road. The boundary is visible in dry weather too.
+
+For the new planting, choose **Save As** to keep a copy, apply **Forest Pavement** again and save manually. This replaces generated plants, including edits to them. It retains hand-placed items. A rebuild alone preserves the existing plants. Two drafts of a route still share one installation.
+
+A survey of the wooded part of Munster (0.30–6.18 km) measured the distance from plant and litter origins to the road edge. The sample included positions from 20 cm inside the edge to 8 m outside. These are typical offsets, not continuous rows or limits on the size of each object.
+
+| Layer | Approximate median in Munster | New Moulinet fill |
+| --- | ---: | ---: |
+| Fallen leaves | 0.20 m | 0.22 m |
+| Pebble clusters | 0.43 m | 0.43 m |
+| Ribwort | 1.87 m | 1.89 m |
+| Sorrel | 1.86 m | 1.89 m |
+
+Local variation matters. Some wooded windows in Munster had no pebbles. The new recipe mixes three pebble packs and two kinds of leaves. It adds small grass tufts at the foot of a cut and ferns farther uphill. The builder uses the installed catalog and falls back to the original leaf and stone variants if the others are unavailable. The existing tape planner keeps the footing of each pole clear of small stones.
+
+On Moulinet, the new preset placed 71,563 editable objects after rail and tape clearances, including 352 ferns and 3,347 small tufts along cut banks. All 2,546 canopy and 10,795 scrub placements stayed the same in the draft comparison. A total of 1,006 new ground cover placements reached slopes steeper than 2.35 metres of rise per horizontal metre, where the old recipe left bare soil. The two roads have different widths, grades and sight lines. The samples do not establish equal density or lighting in every corner.
