@@ -22,7 +22,7 @@ Run `python -B build/OfflineChecks.py` from the repository root. [The runner](..
 ## Create or open a road
 
 - **Survey.** Follow the [import dialog](../app/ui/survey.js) → [source reader](../app/survey_source.py) → [review](../app/survey_review.py) → [route creation](../app/imported_track.py). Check [ground and projection rules](survey-review.md) before adjusting limits. Run [survey review](../app/test_survey_review.py) and [LiDAR import](../app/test_lidar_import.py) tests.
-- **Free Draw.** The [sketch experiment](../experiments/free-draw/README.md) also supplies the bundled editor. Keep [geometry.js](../experiments/free-draw/geometry.js) and [free_draw.py](../app/free_draw.py) compatible. Test [sketch geometry](../experiments/free-draw/test.mjs) and [import](../app/test_free_draw_import.py) together.
+- **Free Draw.** [New Track](../app/ui/index.html) and the Wizard open the [embedded editor](../app/ui/road_editor.js). The [sketch experiment](../experiments/free-draw/README.md) supplies its [3D preview](../experiments/free-draw/drive-view.js). Run the [desktop fixture](../build/TestPersonalTools.ps1) for source selection, local commands and dialog transitions. Keep [geometry.js](../experiments/free-draw/geometry.js) and [free_draw.py](../app/free_draw.py) compatible. Test [sketch geometry](../experiments/free-draw/test.mjs) and [import](../app/test_free_draw_import.py) together.
 - **Showcase or earlier starter.** [showcases.py](../app/showcases.py) checks [catalog inputs](../app/sample-data/showcases/README.md). Keep official definitions immutable and assign editable copies independent IDs. Check [existing drafts](starter-road-workflow.md) and [showcase tests](../app/test_showcases.py).
 
 ## Paint, save or combine drafts

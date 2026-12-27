@@ -175,6 +175,21 @@ Press **Esc** during a stroke to cancel it or **Undo** after releasing to revers
 
 This tool requires a managed full Forward installation with continuous dirt, the original build records and a supported seven-column road in this workspace. Each fixed-length edit covers 40–500 m, at least 5 m inside the timing lines. Overlapping adjustments add together up to 16° in either direction. The limit applies to the added tilt. The survey may already slope in either direction. Start small and check the result in offline Free Practice.
 
+## Start a road in the source preview
+
+**Source preview only.** On Windows 0.3.27, **Open Free Draw** launches a browser. Choose **Save sketch** there and use **New Track → Import sketch** in Contour.
+
+In the preview, choose how to start in **New Track**. Only the selected option shows its next steps.
+
+| Choose | Next step |
+|---|---|
+| **Free Draw** | Choose **Open Free Draw** to draw inside Contour or **Import sketch** to turn a saved JSON file directly into a stage. |
+| **LiDAR survey** | Choose **Import LiDAR** to trace a road on measured terrain. |
+| **Showcase stages** | Pick a stage and choose **Build & Install** to review a build, or **Open editable copy** to work on a separate draft. |
+| **Practice Area** | Choose **Open Testing Area** for a short painting exercise on Gold Hill Road. |
+
+In Free Draw, click to place points or drag to draw at least 80 m. Try **Example** to explore a hairpin. Choose **Bank in 3D** to tilt the sketch. Enter a stage name and choose **Create new stage**. Choose an ecosystem or paint manually, then **Save** a named draft. To keep a sketch file, use **Save sketch** and check the workspace’s `exports` folder. Choose **Open** inside Free Draw to continue editing that file.
+
 ## Edit a Free Draw road
 
 Save your painting. Choose **Edit sketch** above the map to reopen the original Free Draw points and elevation profile. Drag a point, click beyond the finish to extend the route, or choose **Edit elevation · 2D + 3D**. Use **Width** and **Sketch tilt** to shape the base road for a new stage. **Back to painting** lets you cancel.
@@ -184,6 +199,8 @@ To change the installed road instead, choose **Camber in 3D** beside **Back to p
 Give the revised road another name and choose **Create new stage**. Contour validates the drawing and opens a separate road. Add scenery and save a draft. The previous painting, installed stage and its scenery stay on the original. This needs the original sketch. Survey roads have no Free Draw control points.
 
 ## Contour Wizard
+
+**Source preview** · From a painting, say “Open Free Draw” to start a blank sketch. On a saved Free Draw painting, “Open Edit sketch” reopens the drawing and “Open Bank in 3D” opens its tilt controls. “Open Camber in 3D” opens the installed road editor for a Free Draw or LiDAR draft. These local shortcuts leave editing, saving, building and installation to you.
 
 Open a painting and choose **Contour Wizard** in the footer. Write what you want to change. Press **Enter** to send or **Shift+Enter** for a new line. Closing the conversation leaves the tool, map and controls available. Say “new chat” to clear the conversation.
 

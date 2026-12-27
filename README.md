@@ -48,7 +48,7 @@ Try **Pánuco – Copala** for a longer run or **FENCING/CONES TEST** for a quic
 
 ## Draw a stage in Free Draw
 
-Choose **New Track → Open Free Draw** to open the experimental sketch editor in your browser. Try the **Free Draw Hairpin Test** example below. Drag a white point to reshape a bend or move the gold handle to tighten the 24 m hairpin. For a new route, choose **New sketch** and click to place points.
+**Source preview** · Choose **New Track → Free Draw → Open Free Draw** to draw directly in Contour. Click to place points or drag to draw a line. Choose **Example** to try the **Free Draw Hairpin Test** below. Drag a white point to reshape a bend or move the gold handle to tighten the 24 m hairpin.
 
 ![Free Draw route plan with a 24 m right hairpin, a road cross section and a downhill elevation profile](docs/images/free-draw-plan.png)
 
@@ -56,7 +56,9 @@ Use the **Move along the road** slider to find the hairpin. Choose **Bank in 3D*
 
 ![Banking handles across the road at the right-hand bend, with the same position marked on the route map](docs/images/free-draw-banking.png)
 
-Choose **Save sketch** to download the JSON file. Back in Contour, open **New Track**, enter a stage name and choose **Import sketch**. Contour keeps the road shape and adds space before the start and beyond the finish. [Free Draw controls](experiments/free-draw/README.md) · [Edit an imported road](docs/getting-started.md#edit-a-free-draw-road)
+In the source preview, enter a stage name and choose **Create new stage**. Choose an ecosystem or paint manually, then save your draft. **Save sketch** exports an optional JSON copy.
+
+**Windows 0.3.27** opens Free Draw in a browser. Choose **Save sketch**, then use **New Track → Import sketch** in Contour. Contour keeps the road shape and adds space before the start and beyond the finish. [Free Draw controls](experiments/free-draw/README.md) · [Edit an imported road](docs/getting-started.md#edit-a-free-draw-road)
 
 ## Paint in 3D
 
