@@ -52,7 +52,7 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
             raise ValueError('Pavement requires a full Welsh Forest editor build.')
         del versions['gravel_uv'], versions['gravel_surface']
         from forest_pavement import STYLE as pavement_style
-        versions.update(forest_pavement=4, ground=pavement_style)
+        versions.update(forest_pavement=8, ground=pavement_style)
     return versions
 
 
@@ -300,6 +300,7 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
     # foreground batching tight for the verge and high-frequency detail.
     far = distant_trees(plants, assets, track) if forest else set()
     packing = bool(forest and FOREST_PACKING)
+    pavement = forest and getattr(track, 'road', {}).get('surface') == 'asphalt'
     span = (75 if packing else 100) if exterior else 50
     structures = []
     for plant in plants:
@@ -325,7 +326,8 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
                 raw, record = encode_structure(batch[0], fit, track.level, index_start+i, mesh)
             else:
                 raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece,
-                                     dense=dense, forest=forest, distant=distant)
+                                     dense=dense, forest=forest, distant=distant,
+                                     **({'pavement': True} if pavement else {}))
                 if distant:
                     record['distant_tree'] = True
         except (ValueError, KeyError, NotImplementedError) as exc:
@@ -401,7 +403,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         if (pavement is not True or window or driver_trial or installed_base is not None
                 or (doc.get('far_away') or {}).get('preset') != 'forest_360'
                 or doc.get('road_texture_width_m') != 0):
-            raise ValueError('Choose Welsh Forest pavement on a full, unbanked survey.')
+            raise ValueError('Choose Forest Pavement on a full, unbanked survey.')
         import forest_rails
         progress('Checking exposed banks and guardrail clearances.')
         track = paved_track(track)
@@ -422,6 +424,9 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     omitted = scene.get('omitted_placement_ids', [])
     all_ids = {p['id'] for p in doc.get('added', [])} - {p['id'] for p in terrain_marks} - set(omitted)
     plants = list(scene['instances'])
+    if pavement:
+        from munster_forest import seat
+        seat(plants, scene['assets'], track)
     if len(all_ids) != len(plants) or {p['id'] for p in plants} != all_ids:
         raise ValueError('The frozen painting contains missing or duplicate instance IDs.')
     if window:

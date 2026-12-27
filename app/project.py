@@ -192,7 +192,7 @@ def validate_pavement(doc):
             or doc.get('far_away') != {'preset': FOREST_PRESET}
             or type(doc.get('road_texture_width_m')) not in (int, float)
             or doc['road_texture_width_m'] != 0):
-        raise ValueError('Welsh Forest pavement requires a full forest route with zero extra gravel width.')
+        raise ValueError('Forest Pavement requires a full forest route with zero extra gravel width.')
 
 
 def validate(doc):
@@ -204,7 +204,7 @@ def validate(doc):
     validate_pavement(doc)
     t=track(doc["stage"])
     if doc.get('pavement') and (t.info.get('test_window') or doc.get('test_window')):
-        raise ValueError('Welsh Forest pavement requires a full route.')
+        raise ValueError('Forest Pavement requires a full route.')
     if 'pace_note_edits' in doc:
         from pace_note_edits import for_project
         for_project(doc, t)

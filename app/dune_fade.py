@@ -130,16 +130,16 @@ def _clear_paint(track, placed, rows, *, measured_only=False):
 
 def paved_woodland(track, placed, rim):
     """Continue the canopy across the measured banks and onto the skyline."""
-    from forest_fill import lattice, outer_rows, palette, rows, trees
+    from forest_fill import lattice, outer_rows, rows
+    from munster_forest import ASSETS, DISTANT, RIDGE, mixture
     from habitat import noise, smooth
 
-    assets = palette()
     rng = np.random.default_rng(92231)
     result = []
     # Keep mixed-age stands near the editor's last trees. Across the valley,
     # use broader mature crowns and fewer species to limit streaming groups.
-    bands = ((PAINTED_CANOPY_M, 65., 3.75), (65., 180., 6.1),
-             (180., 340., 8.2), (340., WOODLAND_REACH, 11.6))
+    bands = ((PAINTED_CANOPY_M, 65., 4.42), (65., 180., 6.45),
+             (180., 340., 9.35), (340., WOODLAND_REACH, 12.7))
     for band, (low, high, spacing) in enumerate(bands):
         xy = lattice(track, spacing, high, rng)
         distance = track.index.query(xy)[0]
@@ -147,23 +147,23 @@ def paved_woodland(track, placed, rim):
         xy, d = xy[keep], distance[keep]
         if not len(xy):
             continue
-        stand, species, scale = trees(xy, rng, outer=True)
+        stand, species, scale = mixture(xy, rng)
         ridge = noise(xy, 85., 231)
         far = smooth((d-48.)/260.)
         density = stand + (.36+.37*far)*(1.-stand)
         fade = smooth((WOODLAND_REACH-d+60.*ridge)/145.)
         if band >= 2:
-            species[:] = 0
+            species[:] = DISTANT
         elif band == 1:
-            species[:] = np.where(ridge > .17, 1, 0)
-        scale *= 1. + .42*far + .11*smooth((d-22.)/65.)
+            species[:] = np.where(ridge > .14, RIDGE, DISTANT)
+        scale *= 1. + .24*far + .06*smooth((d-22.)/65.)
         keep = rng.random(len(d)) < density*fade
         result.extend(rows(xy[keep], species[keep], scale[keep], rng,
-                           'forest-edge-paved-'+str(band)+'-', assets))
+                           'forest-edge-paved-'+str(band)+'-', ASSETS))
     # A narrower measured strip can end before the canopy limit. Retain
     # the original mixed fringe there, clipped to the exterior by fit_band.
     if np.any(track.index.query(rim[:, :2])[0] < PAINTED_CANOPY_M):
-        fringe = outer_rows(track)
+        fringe = outer_rows(track, pavement=True)
         if fringe:
             xy = np.asarray([(p['x'], p['y']) for p in fringe])
             distance = track.index.query(xy)[0]
@@ -244,7 +244,7 @@ def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False
     if pavement:
         if not forest or track.road.get('surface') != 'asphalt':
             raise ValueError('The paved woodland requires a forest asphalt route.')
-        progress('Extending spruce onto the surveyed banks and distant ridges.')
+        progress('Extending Munster woodland onto the surveyed banks and distant ridges.')
         width = WOODLAND_REACH
         band = paved_woodland(track, placed, mesh[2])
     elif forest:

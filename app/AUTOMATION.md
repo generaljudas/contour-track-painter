@@ -99,7 +99,7 @@ For Desert Dunes set `far_away` to `{"preset":"elatia_360"}` and use Greece Styl
 
 Pass `forest: true` with `stage`, `revision` and optional `manual` to `greece_fill.start`. Follow the same polling and paging protocol as Greece Style Fill. Replace placements beginning with `welsh-forest-` or `greece-soft-fill-`, retaining manual objects. Set `far_away` to `{"preset":"forest_360"}` and save explicitly. Match the UI by changing the standard `road_texture_width_m` from 5.5 to 1.2 for forest. Leaving forest restores 5.5 if the width is 1.2. Preserve other widths, including null. The surrounding trees are generated during the build and stay outside the editable painting. Do not open a forest draft with older editors.
 
-### Welsh Forest pavement
+### Forest Pavement
 
 For a full unbanked route, call `greece_fill.start` as for forest with both `forest` and `pavement` true. Pass the painting's `stage_dressing` settings to reserve space for rally tape. Use the same paging and close sequence. Keep manual placements and replace the existing generated fill. In the document save `"pavement": true`, `"far_away": {"preset": "forest_360"}` and `"road_texture_width_m": 0` together. Omit the pavement field entirely on gravel. A changed fill still needs an explicit save. See the [pavement guide](../docs/forest-pavement.md).
 

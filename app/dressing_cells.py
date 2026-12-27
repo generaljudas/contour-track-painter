@@ -47,7 +47,7 @@ def _clear_tape_offsets(stations, side, offsets, xy, origin, clearance):
     """Reject obstructed runs in plan view before sampling any pole heights."""
     if not len(offsets):
         return offsets
-    # Each offset uses the same five stations. Evaluate their lateral axes
+    # Each offset uses the same stations. Evaluate their lateral axes
     # once and keep the world/local round trip used by the fitted poles.
     lateral = side * offsets[:, None]
     poles = np.stack([xy(s, lateral) for s in stations], axis=1)
@@ -629,24 +629,29 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             rows[-1]['inactive_runners'] = [keyp(p, e) for e in inactive]
 
     def line(s, side, authored=None, *, spacing=5.23):
-        # Retain the native five-pole attachment chain and rebuild all four sagging ribbons in pole space.
-        ss = s + np.arange(-2, 3) * spacing
+        # Both native chains stay intact. Munster uses four supports, and
+        # the authored Welsh route keeps its five original supports.
         nonlocal tape_metres
+        paved = crowd_tape is not None
+        if paved:
+            from dressing_munster import NET, RIBBON, particles, pole_pivots, template, treatment
+            spacing = min(5.85, spacing * 1.1)
+        ss = s + (np.arange(4) - 1.5 if paved else np.arange(-2, 3)) * spacing
         if min(ss) < 1 or max(ss) > length-1 or rail_overlap(reservations, side, ss[0], ss[-1]):
             return False
         if authored is None:
             if any(abs(r["s"] - s) < 22 and r["side"] == side for r in runs):
                 return False
             # A ribbon must separate the whole group from the lane.
-            nearby = (side*lateral > 0) & (abs(along-s) <= 2*spacing+.5)
+            nearby = (side*lateral > 0) & (abs(along-s) <= ss[-1]-s+.5 if paved else abs(along-s) <= 2*spacing+.5)
             nearest_person = np.min(abs(lateral[nearby]), initial=np.inf)
             road_z = np.interp(ss, stations, points[:, 2])
             offsets = np.max(edge(ss)) + np.array([1.32, 1.12, 1.63, 2., 2.34])
             offsets = offsets[nearest_person >= offsets + .62]
-            crowd_site = crowd_tape is not None and np.count_nonzero(nearby) >= 3
-            check_spans = crowd_clearance if crowd_site else tape_clearance
+            check_spans = crowd_clearance if paved else tape_clearance
             offsets = _clear_tape_offsets(ss, side, offsets, xy, origin, check_spans)
-            if crowd_site:
+            if paved:
+                style = treatment(np.count_nonzero(nearby) >= 3, s, side)
                 offsets = _clear_tape_offsets(ss, side, offsets, xy, origin, foot_clearance)
         for offset in ((authored,) if authored is not None else offsets):
             try:
@@ -663,7 +668,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                 continue
             if max(abs(np.diff(vv[:, 2]))) > 1.38:
                 continue
-            if any(not 3.4 < np.linalg.norm(a - b) < 6.1 for a, b in zip(vv, vv[1:])):
+            if any(not 3.4 < np.linalg.norm(a - b) < (6.85 if paved else 6.1) for a, b in zip(vv, vv[1:])):
                 continue
             samples = np.vstack([np.linspace(a[:2], b[:2], 10) for a, b in zip(vv, vv[1:])])
             gaps, nearest = route.query(samples - origin[:2])
@@ -682,43 +687,63 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             break
         else:
             return False
-        p = donor(tape)
+        if paved:
+            p = template(lvl, tape, style)
+            pivots = pole_pivots(vv, style)
+            root_idx = 11 if style == 'ribbon' else 10
+            post_idx, link_idx, actor_idx = 12, 16, 19
+        else:
+            p = donor(tape)
+            pivots = vv
+            root_idx, post_idx, link_idx, actor_idx = 12, 14, 19, 23
         d = Decode(p)
         payload = {}
-        root = p.exports[12]
-        require(root.name == "Root", 'tape root')
-        payload[12] = move(d, root, "SceneComponent", vv[2])
-        for j, v in enumerate(vv):
-            comp = p.exports[14 + j]
+        root = p.exports[root_idx]
+        require(root.name == ("SceneComponent_0" if root_idx == 11 else "Root"), 'tape root')
+        # The Munster net frame is rotated in the stock survey. After
+        # refitting, all child positions and particle rows use world axes.
+        yaw = 0 if paved and style != 'ribbon' else None
+        payload[root_idx] = move(d, root, "SceneComponent", vv[2], yaw)
+        for j, v in enumerate(pivots):
+            comp = p.exports[post_idx + j]
             require(comp.name == "StaticMeshComponent0", 'support')
             pose = d.read(comp, "StaticMeshComponent")
-            require(pose["AttachParent"] == 13 and comp.outer == 23 + j, 'support link')
-            payload[14 + j] = move(d, comp, "StaticMeshComponent", v - vv[2], 0)
-        for j in range(4):
-            e = p.exports[19 + j]
+            require(pose["AttachParent"] == root_idx+1 and comp.outer == actor_idx+j, 'support link')
+            payload[post_idx + j] = move(d, comp, "StaticMeshComponent", v - vv[2], 0)
+        links = len(vv)-1
+        for j in range(links):
+            e = p.exports[link_idx + j]
             data = d.read(e, "TapeComponent")
-            require(data["AttachParent"] == 15 + j and data["AttachEndToActor"] == 25 + j, 'tape link')
+            require(data["AttachParent"] == post_idx+1+j and data["AttachEndToActor"] == actor_idx+2+j, 'tape link')
             curve = np.array(data["InitialParticlesPositions"], dtype="<f4")
-            q = (np.arange(len(curve)) / (len(curve) - 1))[:, None]
             delta = (vv[j + 1] - vv[j]) * 100 + np.subtract(data["EndLocation"], data["RelativeLocation"])
-            new = q * delta
-            new[:, 2] -= 9 * np.sin(q[:, 0] * math.pi)
+            if paved:
+                new = particles(delta, curve)
+            else:
+                q = (np.arange(len(curve)) / (len(curve) - 1))[:, None]
+                new = q * delta
+                new[:, 2] -= 9 * np.sin(q[:, 0] * math.pi)
             raw = p.export_bytes(e)
             require(raw.count(curve.tobytes()) == 1, 'ribbon particles')
             raw = raw.replace(curve.tobytes(), new.astype("<f4").tobytes())
             old = struct.pack("<f", data["TapeLength"])
             require(raw.count(old) == 1, 'tape length')
-            payload[19 + j] = raw.replace(old, struct.pack("<f", np.linalg.norm(delta)))
+            payload[link_idx + j] = raw.replace(old, struct.pack("<f", np.linalg.norm(delta)))
 
         def check(dec):
-            for j in range(4):
-                e = dec.pkg.exports[19 + j]
+            for j in range(links):
+                e = dec.pkg.exports[link_idx + j]
                 link = dec.tape(e)
+                if paved:
+                    top = .926646118 if style == 'ribbon' else 1.026646118
+                    np.testing.assert_allclose([link['a'][2], link['b'][2]], vv[j:j+2, 2] + top, atol=.001, rtol=0)
                 np.testing.assert_allclose(link["a"][:2], vv[j, :2], rtol=0, atol=1e-5)
                 np.testing.assert_allclose(link["b"][:2], vv[j + 1, :2], rtol=0, atol=1e-5)
                 require(abs(link["length"] - link["nominal"]) < 0.001, 'rebuilt ribbon length')
 
         emit(tape, p, payload, list(vv), [check])
+        if paved:
+            rows[-1].update(event_barrier=style, munster_source=RIBBON if style == 'ribbon' else NET)
         tape_metres += float(np.linalg.norm(np.diff(vv, axis=0), axis=1).sum())
         volumes.extend([*(v-origin), .18, 1.25] for v in vv)
         top = vv - origin + np.array([0, 0, 1.13])
@@ -866,10 +891,10 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         relocated_runners=moved_runners, spectator_boxes=len(log), runner_boxes=len(runs),
         escapes=len(runs), runners_by_type=dict(Counter(v['sequence'] for v in runs)),
         added_marshals=sum(3 if r['source'] == right else 2 if r['source'] == slip else 0 for r in rows if not r.get('signs_only')),
-        signs=len(signposts), tapes=len(poles)*4, poles=len(poles)*5, tape_length_m=round(tape_metres, 2),
+        signs=len(signposts), tapes=len(ribbons), poles=len(ribbons)+len(poles), tape_length_m=round(tape_metres, 2),
         added_cells=sum(not r['override'] for r in rows), overrides=sum(r['override'] for r in rows),
         smaller_groups=compact_groups, skipped=dict(skipped), cells=rows)
     if crowd_plan is not None:
         summary['added_spectators'] = len(log) - original
-    progress(f"Checked {len(log):,} spectators, {len(runs)} reactions and {len(poles)*4:,} tape spans.")
+    progress(f"Checked {len(log):,} spectators, {len(runs)} reactions and {len(ribbons):,} tape spans.")
     return cells, summary, volumes, ribbons

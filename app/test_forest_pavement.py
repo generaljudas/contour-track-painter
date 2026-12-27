@@ -33,21 +33,39 @@ class PavementTests(unittest.TestCase):
     def setUp(self):
         self.track, self.parts = _survey()
 
-    def test_lane_and_shoulder_retain_all_original_triangle_corners(self):
+    def test_lane_and_ground_unchanged_and_shoulder_partition_watertight(self):
         sections, splits, counts, welded = _sections(self.parts, self.track)
-        self.assertEqual(len(sections), 3)
+        self.assertEqual(len(sections), 4)
         self.assertEqual(welded, 2*len(self.track.station))
         self.assertTrue(all(n > 0 for n in splits))
-        self.assertEqual(sum(counts.values()), sum(len(arrays(p)[1]) for p in self.parts[1:]))
-        for a, b in zip(self.parts[:2], sections[:2], strict=True):
-            old, faces, _ = arrays(a)
-            new, tris, _ = arrays(b)
-            np.testing.assert_array_equal(old[faces], new[tris])
+        self.assertEqual(counts['soil'], sum(len(arrays(p)[1]) for p in self.parts[2:]))
+        old, faces, _ = arrays(self.parts[0])
+        new, tris, _ = arrays(sections[0])
+        np.testing.assert_array_equal(old[faces], new[tris])
+        # A T-junction at a cap, diagonal, band or UV seam would leave an
+        # unpaired edge. Compare all oriented boundary segments exactly.
+        def topology(parts):
+            xyz = np.vstack([arrays(p)[0][arrays(p)[1]] for p in parts])
+            cross = np.cross(xyz[:, 1]-xyz[:, 0], xyz[:, 2]-xyz[:, 0])
+            areas = np.linalg.norm(cross, axis=1)
+            self.assertGreater(areas.min(), .001)
+            points, group = np.unique(xyz.reshape(-1, 3), axis=0, return_inverse=True)
+            ids = group.reshape(-1, 3)
+            edges = np.stack([ids, np.roll(ids, -1, axis=1)], axis=-1).reshape(-1, 2)
+            _, selected, n = np.unique(np.sort(edges, axis=1), axis=0, return_index=True, return_counts=True)
+            self.assertEqual(n.max(), 2)
+            border = points[edges[selected[n == 1]]]
+            return border, areas.sum(), cross.sum(axis=0)
+        before, area, projection = topology(self.parts[1:2])
+        after, divided, total = topology(sections[1:3])
+        np.testing.assert_array_equal(after, before)
+        np.testing.assert_allclose(divided, area, rtol=1.e-10)
+        np.testing.assert_allclose(total, projection, rtol=1.e-10, atol=1.e-6)
         source, lane, soil = map(attrs, (self.parts[0], sections[0], sections[-1]))
         self.assertTrue(np.all(soil['color'] == source['color'][0]))
         self.assertAlmostEqual(np.ptp(lane['uv'][:, 0]), 1.)
         self.assertAlmostEqual(np.ptp(lane['uv'][:, 2]), .4937)
-        for part in sections[:2]:
+        for part in sections[:3]:
             v, faces, _ = arrays(part)
             uv = attrs(part)['uv']
             self.assertTrue(np.all(np.isfinite(uv)))
@@ -61,7 +79,7 @@ class PavementTests(unittest.TestCase):
 
     def test_wet_mask_and_trim_phases_at_both_ends_of_a_precision_split(self):
         sections = _sections(self.parts, self.track)[0]
-        for section in sections[:2]:
+        for section in sections[:3]:
             records = attrs(section)
             xyz = records['position']
             _, first, group = np.unique(xyz, axis=0, return_index=True, return_inverse=True)
@@ -76,16 +94,39 @@ class PavementTests(unittest.TestCase):
                 np.testing.assert_allclose(turns, np.rint(turns), atol=1.e-8)
             self.assertLessEqual(np.max(abs(uv[:, 0]-records['uv'][:, 1]))*4, .0625)
 
+    def test_longitudinal_drift_leaves_wear_and_measured_bends_untouched(self):
+        from unittest.mock import patch
+        from forest_pavement import _texture_station
+        s = np.arange(0., 40_000., .8)
+        q = _texture_station(s)
+        self.assertLessEqual(abs(q-s).max(), 3.1)
+        self.assertLessEqual(abs(np.diff(q)/np.diff(s)-1.).max(), .0321)
+        # Formerly the same wet pattern returned at all five D2566 splits.
+        comparison = np.arange(200., 2000., 400.)
+        self.assertGreater(abs(np.diff(_texture_station(comparison))-400.).min(), 3.)
+        drift = _sections(self.parts, self.track)[0]
+        with patch('forest_pavement._texture_station', side_effect=lambda station:station):
+            fixed = _sections(self.parts, self.track)[0]
+        for initial, varied in zip(fixed[:3], drift[:3], strict=True):
+            a, b = attrs(initial)[arrays(initial)[1]], attrs(varied)[arrays(varied)[1]]
+            for key in ('position', 'normal', 'tangent', 'color'):
+                np.testing.assert_array_equal(a[key], b[key])
+            np.testing.assert_array_equal(a['uv'][..., [0, 2, 4, 6, 7]], b['uv'][..., [0, 2, 4, 6, 7]])
+            np.testing.assert_array_equal(b['uv'][..., 1], 2*b['uv'][..., 3])
+            delta = b['uv'][..., 5]-a['uv'][..., 5]
+            self.assertLessEqual(abs(delta-np.rint(delta)).max(), 1./512.)
+            self.assertGreater(abs(b['uv'][..., 1]-a['uv'][..., 1]).max(), .1)
+
     def test_shared_normals_and_phase_at_lane_and_soil(self):
         sections, _, _, _ = _sections(self.parts, self.track)
         n = len(self.track.station)
-        for index in (0, 1):
+        for index in (0, 1, 2):
             inside, outside = map(attrs, sections[index:index+2])
             d, near = cKDTree(inside['position']).query(outside['position'])
             mask = d < .001
             self.assertGreaterEqual(mask.sum(), n*2)
             a, b = inside[near[mask]], outside[mask]
-            if index:
+            if index == 2:
                 np.testing.assert_allclose(a['normal'], b['normal'], atol=1.e-10, rtol=0)
                 np.testing.assert_allclose(a['uv'][:, 0], 1., atol=1.e-10)
                 alpha = a['color'] >> 24
@@ -94,10 +135,15 @@ class PavementTests(unittest.TestCase):
                 continue
             for key in ('color', 'normal', 'tangent'):
                 np.testing.assert_allclose(a[key], b[key], atol=1.e-10, rtol=0)
-            np.testing.assert_allclose(b['uv'][:, 0], 0., atol=1.e-10)
-            delta = a['uv']-b['uv']
+            if index == 1:
+                np.testing.assert_allclose(a['uv'][:, 0], .2, atol=1.e-10)
+                np.testing.assert_allclose(b['uv'][:, 0], .2, atol=1.e-10)
+            else:
+                # Only the start and finish taper the strip to the lane.
+                self.assertEqual((b['uv'][:, 0] > 0).sum(), 4)
+            delta = a['uv'][:, 1:]-b['uv'][:, 1:]
             np.testing.assert_allclose(delta, np.rint(delta), atol=1.e-10)
-            np.testing.assert_allclose(delta[:, 7], 0., atol=1.e-10)
+            np.testing.assert_allclose(delta[:, 6], 0., atol=1.e-10)
 
     def test_gravel_default_still_wraps_all_four_periodic_v_coordinates(self):
         part = self.parts[0]
@@ -120,7 +166,7 @@ class PavementTests(unittest.TestCase):
         extended, _, report, _ = _sections([*self.parts, cap], self.track)
         self.assertEqual(report['soil'], counts['soil']+1)
         self.assertEqual(report['shoulder'], counts['shoulder'])
-        for original, updated in zip(sections[:2], extended[:2], strict=True):
+        for original, updated in zip(sections[:3], extended[:3], strict=True):
             pos, faces, _ = arrays(original)
             after, tris, _ = arrays(updated)
             np.testing.assert_array_equal(after[tris], pos[faces])
@@ -139,6 +185,15 @@ class PavementTests(unittest.TestCase):
         from forest_pavement import LANE
         from lidar_native import ASPHALT
         self.assertEqual(LANE, ASPHALT)
+
+    def test_local_materials_reject_stock_names_and_unknown_builds_before_reading_assets(self):
+        from forest_pavement import _materials
+        game = SimpleNamespace(build='26756580')
+        for name in ('AlsaceS2Munster', 'ContourLidar123456789abc/../Other', 'ContourLidar1'):
+            with self.assertRaisesRegex(ValueError, 'local Contour survey'):
+                _materials(game, name)
+        with self.assertRaisesRegex(ValueError, 'supported build'):
+            _materials(SimpleNamespace(build='other'), 'ContourLidar123456789abc')
 
     def test_invalid_stage_and_repeated_station_rejected_before_reading_game(self):
         self.track.road['surface'] = 'fine_gravel'

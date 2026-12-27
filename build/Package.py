@@ -50,6 +50,7 @@ def write_guides(output):
     guides.mkdir()
     for name in GUIDES:
         text = (ROOT/'docs'/name).read_text(encoding='utf-8')
+        text = text.replace('(../app/test_', '('+REPO+'app/test_')
         text = text.replace('(../app/', '(../')
         for prefix in ('../CONTRIBUTING.md', '../driver/', '../build/'):
             text = text.replace('('+prefix, '('+REPO+prefix[3:])

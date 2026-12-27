@@ -3,6 +3,9 @@ import {readFile} from 'node:fs/promises';
 
 const code=await readFile(new URL('./ui/greece_fill_ui.js',import.meta.url),'utf8');
 const {GreeceFillUI,applyGreeceFill,ecosystemWarning,setBackground}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const html=await readFile(new URL('./ui/index.html',import.meta.url),'utf8');
+const chooser=html.split('<dialog id="ecosystemDialog"')[1].split('</dialog>')[0];
+assert.deepEqual([...chooser.matchAll(/<strong>([^<]+)<\/strong>/g)].map(m=>m[1]),['Forest Gravel','Forest Pavement','Desert Gravel']);
 const elements=new Map();
 for(const id of ['ecosystem','ecosystemDialog','chooseForest','choosePavement','chooseDesert','ecosystemManual','ecosystemWarning','ecosystemImperial',
  'autofillType','greeceFill','greeceFillPanel','greeceFillDialog','greeceFillProgress','cancelGreeceFill']){
@@ -209,6 +212,7 @@ console.log('Ecosystem setup, manual bypass, one-edit replacement, failed survey
 state.testWindow=null;
 state.doc=structuredClone(woods);
 state.doc.stage_dressing={density:'sparse',tape:false,officials:true};
+const munster=[{id:'welsh-forest-v2-canopy-munster-0-0'},{id:'welsh-forest-v2-outcrop-1'}];
 let paved=true;
 ui.rpc=async(method,params)=>{
  if(method==='greece_fill.start'){
@@ -219,7 +223,7 @@ ui.rpc=async(method,params)=>{
   if(paved)assert.deepEqual(params.stage_dressing,state.doc.stage_dressing);
   return ready;
  }
- if(method==='greece_fill.page')return {total:2,placements:forest,next_offset:null};
+ if(method==='greece_fill.page')return {total:2,placements:paved?munster:forest,next_offset:null};
 };
 ui.render();
 el('ecosystem').onclick();
@@ -229,8 +233,10 @@ assert.equal(built,5);
 assert.equal(state.doc.pavement,true);
 assert.equal(state.doc.road_texture_width_m,0);
 assert.equal(state.doc.far_away.preset,'forest_360');
-assert.deepEqual(state.doc.added,[manual,...forest]);
+assert.deepEqual(state.doc.added,[manual,...munster]);
 assert.equal(ui.checkBuild(),true);
+assert.match(ecosystemWarning({...state.doc,pavement:false}),/different road surface/);
+assert.match(ecosystemWarning({...state.doc,added:forest}),/different road surface/);
 const saved=structuredClone(state.doc);
 state.doc=structuredClone(saved);
 ui.render();

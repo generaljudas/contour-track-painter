@@ -28,6 +28,9 @@ export function ecosystemWarning(doc){
   :'This road has no painted scenery. A background alone leaves the verges bare.';
  if(!preset)return 'The foliage stops at the survey edge without a 360° background.';
  if(forest&&dry||forest!==(preset==='forest_360'))return 'The foliage and background use different ecosystems.';
+ if(forest&&doc.added.some(p=>p.id.startsWith('welsh-forest-')&&
+    (!!doc.pavement!==(p.id.includes('-munster-')||p.id.startsWith('welsh-forest-v2-outcrop-')))))
+  return 'The woodland belongs to a different road surface. Choose a matching forest ecosystem to refresh it.';
  const other=preset==='imperial_360'?'s':'i';
  if(dry&&doc.added.some(p=>p.id.startsWith('greece-soft-fill-v2-'+other+'-')))
   return 'The plants still use the edge treatment for another desert background.';
@@ -193,7 +196,7 @@ export class GreeceFillUI {
    const review=flags.length?' Review '+flags.slice(0,3).map(w=>
     (w.from_m/1000).toFixed(2)+'–'+((w.from_m+300)/1000).toFixed(2)+' km '+(w.side>0?'right':'left')).join(', ')+
     (flags.length>3?' and '+(flags.length-3)+' more areas.':'.'):'';
-   this.note(`${placements.length.toLocaleString()} ${pavement?'Welsh Forest · Pavement':forest?'Welsh Forest':'Greece'} foliage placements added.${cliffs}${fade}${review} Save to keep the fill, or use Undo.`);
+   this.note(`${placements.length.toLocaleString()} ${pavement?'Forest Pavement':forest?'Forest Gravel':'Desert Gravel'} foliage placements added.${cliffs}${fade}${review} Save to keep the fill, or use Undo.`);
   }catch(error){
    if(!job.cancelled){this.message.textContent=error.message;this.cancelButton.textContent='Close';}
   }finally{

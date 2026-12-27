@@ -24,7 +24,7 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 **Contour 0.3.26** uses **Elatia Blend 1.0** gravel by default on new Free Draw and LiDAR roads. The install review identifies the gravel profile and build ID.
 
-**Source preview.** After importing a sketch or survey, [choose an ecosystem](docs/getting-started.md#choose-your-ecosystem) to add editable plants, a road surface and a 360° landscape together. **Welsh Forest** offers Hafren gravel or [pavement with guardrails](docs/forest-pavement.md). **Desert Dunes** pairs Greece foliage with Elatia gravel. The chooser and Welsh Forest are absent from the 0.3.26 download. Use offline Free Practice to review a built stage.
+**Source preview.** After importing a sketch or survey, [choose an ecosystem](docs/getting-started.md#choose-your-ecosystem) to add editable plants, a road surface and a 360° landscape together. **Forest Gravel** uses Hafren gravel and Welsh woodland. [**Forest Pavement**](docs/forest-pavement.md) pairs Munster asphalt with mixed woods and fitted guardrails. **Desert Gravel** pairs Greece foliage with Elatia gravel. The chooser and Welsh Forest are absent from the 0.3.26 download. Use offline Free Practice to review a built stage.
 
 [Try a showcase](#try-your-first-stage) · [Draw a stage](#draw-a-stage-in-free-draw) · [Import a survey](#make-a-stage-from-your-own-road) · [Paint in 3D](#paint-in-3d)
 

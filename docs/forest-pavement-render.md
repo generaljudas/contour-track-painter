@@ -22,7 +22,7 @@ Use original survey positions, widths and headings. Generate a smooth displaceme
 
 The first D2566 bake continued the asphalt edge material across the first 0.9 m shoulder and a further strip of verge. The Welsh soil maps select different layers in Munster's material. The in-game comparison showed a broad orange bank ending at a sharp green boundary. The asphalt was pale and the straight tyre marks were more prominent than on the Munster reference.
 
-The current writer retains the original seven lane columns. On both sides, the first U restarts at zero and finishes the material transition within the existing shoulder. A typical 0.9 m shoulder reaches a little over half the blend by 0.5 m. The road never extends up the bank. The edge and the entire forest soil now share local control maps for the same Munster material family. Local sampling of several stock Munster texture headers showed a high blue channel on mask A and dominant green with some blue on mask B around tile 1005. The writer generates an original periodic field in those channels. It also adjusts the stage-local asphalt tint, tyre intensity and vertex-colour response. No donor terrain, route coordinates, lighting or game assets are stored in this repository.
+The current writer retains the original seven lane columns. On both sides, the shoulder has its own first U and finishes the material transition inside its existing width. A typical shoulder spans 0.9 m. The road never extends up the bank. The edge and the entire forest soil now share local control maps for the same Munster material family. Local sampling of several stock Munster texture headers showed a high blue channel on mask A and dominant green with some blue on mask B around tile 1005. The writer generates an original periodic field in those channels. It also adjusts the stage-local asphalt tint, tyre intensity and vertex-colour response. No donor terrain, route coordinates, lighting or game assets are stored in this repository.
 
 The next dry comparison showed a continuous green bank and subtler tyre marks. It also exposed a pale stripe at the asphalt edge. In the Munster 0201 split, median alpha was about 48 next to the lane and 240 at the terrain edge. The first local implementation reduced that value across the whole shoulder when softening the tyre marks. The next iteration kept the lane value at the join, restored an outer alpha of 214–250 and reduced the external aggregate tint and specular response on a stage-local parent. The writer checks the parent references, public hashes and unchanged export bytes after relinking. The installed materials remain untouched.
 
@@ -46,9 +46,75 @@ The D2566 survey spans 2.046 km including the start and finish approaches. Check
 | Lane | 30,600 | 0 | 0 |
 | Shoulder and full edge fade | 10,200 | 0 | 0 |
 
-An earlier projection left 24 lane faces with nearly collinear fourth coordinates and 12 cap faces at a single station. Snapping the extrema and keeping caps off the road material resolved those cases. The lane and shoulder agreed modulo whole repeats. All shared normal components agreed within 0.000000000001. The other 67,543 ground triangles, including the end caps, use planar forest soil. The in-memory package pass bound the three new local material instances to the asphalt drawing, edge strip and soil. It verified triangle positions, material references and unchanged nonvisual exports.
+An earlier projection left 24 lane faces with nearly collinear fourth coordinates and 12 cap faces at a single station. Snapping the extrema and keeping caps off the road material resolved those cases. The longitudinal origins on the lane and shoulder agreed modulo whole repeats. The first U acts as the edge mask and intentionally changes at the join. All shared normal components agreed within 0.000000000001. The other 67,543 ground triangles, including the end caps, use planar forest soil. The in-memory package pass bound the three new local material instances to the asphalt drawing, edge strip and soil. It verified triangle positions, material references and unchanged nonvisual exports.
 
 Reading the packaged D2566 painting confirmed that the five precision boundaries added 35 lane vertices and 20 shoulder vertices. No triangle was added. Simulating half-precision input produced exact repeat differences of 100, 50, 4 and 0 at all five shifts. The additional fine V coordinate error was zero at the median and 6.25 cm at worst. Nominal 80 cm steps mapped to 75–87.5 cm in that simulation. These are texture-coordinate differences. Road positions and the contact surface did not move.
+
+## Comparison in ACR
+
+These checks used offline inspection cameras on Moulinet at clear noon and 100% starting wetness. The first wet run used the 16-repeat projection. The second used the 100-repeat projection with updated shoulder, lighting and tree cover. Both cameras at the 818 m mark looked into the same bend. The straight diagonal visible in the first wet run was absent in the second. The natural breakup of the reflection remained visible.
+
+For a quantitative check, project the seven points of each texture split through the recorded camera pose and horizontal field of view. Interpolate the projected line across image columns, dropping the three outer columns on each side. At each pixel offset from −23 to +23 rows, measure the absolute luma change between one pixel above and one pixel below. Use bilinear sampling with RGB weights 0.2126, 0.7152 and 0.0722 on the 0–255 scale. Divide the line into eight equal horizontal spans. Find the offset with the strongest mean change in each span and count the largest set of peaks within any three consecutive rows. A straight discontinuity tends to align the peaks.
+
+| Wet inspection | Station along survey | Aligned spans out of eight |
+| --- | ---: | ---: |
+| 818 m, first run | 863.78 m | 6 |
+| 818 m, second run, same location | 863.78 m | 2 |
+| 150 m, second run, road and low cameras | 199.83 m | 2 on each |
+| 550 m, second run | 599.69 m | 3 |
+| 950 m, second run | 999.39 m | 2 |
+| 1350 m, second run | 1399.58 m | 2 |
+| 1750 m, second run | 1799.94 m | 3 |
+
+At the old 818 m cut, the strongest shared offset was seven rows below the projection. The average two-pixel change there fell from 14.56 to 7.08. Median values across all offsets were 6.71 and 7.55 respectively. None of the five new boundaries showed a comparable straight cut. The water pattern does recur, particularly in the views 400 m apart. This comparison covers a single road and weather setup, with other visual changes between builds. It cannot isolate the shader's internal calculation or establish that every road is free of seams.
+
+The later shoulder experiment (v5) retains the same 100-repeat projection. It adds a stage-local copy of the outer material parent, links that parent to the local asphalt, restores the outer vertex alpha and changes the exterior RGB tint from 0.6 per channel to 0.155, 0.128 and 0.108. The wet comparison above predates this colour adjustment.
+
+## Forest edge and variation trials
+
+The third wet inspection used v5. The five 100-repeat boundaries again gave two or three aligned spans, with one at the old 818 m location. Luma change on the old line was 7.05 against a local median of 7.31. In dry conditions, the pale shoulder became a conspicuous continuous brown strip.
+
+The next trial (v6) varied the first shoulder U around 0.18 to break up the visible strip. It also changed the exterior tint to 0.225, 0.217 and 0.201. For the two fine V channels, the new mapping uses the following position in metres along the measured survey.
+
+```text
+q(s) = s + 2.4 sin(0.0084 s) + 0.7 sin(0.017 s)
+```
+
+The offset is at most 3.1 m. Local scale changes by at most 3.206%. The 2:1 ratio between the two layers stays exact. At the former D2566 boundaries, successive 400 m samples now differ in phase by 3.23–4.97 m. The slow layer still uses physical distance. The writer identifies the shared row at each actual origin change before rounding to the coarser half grid. The fourth pair, physical positions, normals, colours and bend-following wear coordinates stay unchanged by this adjustment.
+
+### Which material Munster uses in the forest
+
+The installed Munster 0610 split binds `MI_MunsterAsphalt1Side1030OuterForest`, the forest inner strip and the standard asphalt lane. Matching the surveyed Munster road-section records to the installed material parents found 28 of 57 sampled outer sections using the forest variant. Many of these instances have names ending in `PhysGrass`, including 1028. The parent binding distinguishes them.
+
+Both the regular and forest outer parents ultimately inherit from the Munster asphalt. The forest child switches the three trim inputs to the Forest1 texture family. It also changes the trim mask and height responses. Both the 1030 terrain and shoulder instances accept the same three local map slots. Their stock physical material is grass. The visual writer leaves the independent tyre surface alone.
+
+The v7 trial links a local copy of the 1030 edge instance through the local forest parent, general outer parent and asphalt. The general parent supplies a 0.36, 0.41, 0.4 tint. The forest child supplies the darker and more varied forest floor. Mean RGB on the installed 64-pixel resident colour mips was about 105, 81, 67 for Forest1 versus 132, 113, 98 for Gravel1. The writer verifies parent references and local-only output paths. An isolated offline archive containing the Forward overlay and 11 local art entries passed byte readback and resolved all package references.
+
+### Matched dry inspection
+
+The same ten clear-noon D2566 views at zero wetness and zero snow provide a brightness check. At each survey row 4.5–20 m ahead, project each shoulder and compare its displayed luma with two points just inside the asphalt on the same side. The table gives the median of those ratios at three positions across the shoulder, from the lane outward. Foliage, perspective and shadows also affect these readings.
+
+| Version | 15% | 55% | 95% |
+| --- | ---: | ---: | ---: |
+| v5, dark gravel trim | 0.99 | 0.84 | 0.82 |
+| v6, variable first U | 1.01 | 1.02 | 0.90 |
+| v7, forest floor trim | 1.01 | 0.90 | 0.83 |
+
+In v7 the dirt looks more varied, yet the asphalt can still meet it abruptly. The steep bank in the 86 m forward view also shows stretched green streaks.
+
+### Matched wet inspection
+
+The third and fourth wet runs (v5 and v7) have the same ten camera poses, clear noon, 100% wetness and zero snow. At camera marks 150, 550, 950, 1350 and 1750 m, compare a 15 m road patch from 42 to 57 m past the mark in survey coordinates. Sample 151 rows with 65 points each across the middle 80% of the lane, project them into each image and subtract mean displayed luma within each row. The median Pearson correlation across the ten pairs of patches dropped from 0.780 to 0.553. The 950 and 1750 m pair still reached 0.797. This suggests less visible repetition at 400 m intervals. Shadows, reflections and persistent wear also affect this measurement.
+
+With drift, the five D2566 precision boundaries moved to survey distances 197.43, 602.10, 998.59, 1401.99 and 1799.14 m. Between one and three of the eight spans aligned at each boundary. The old 818 m view had two aligned spans and a luma change of 6.10 against a local median of 6.42. The fourth wet run did not reproduce the original transverse cut in these samples.
+
+### Matching both stock strips
+
+The Munster 0610 mesh names the regular inner material. Its level supplies the forest override. Across 306 coincident inner and outer vertices, the texture coordinates agree within 0.00013. The inner strip reaches U≈0.195 about 0.387 m from the lane. The full transition to U=1 spans about 2 m in that sample.
+
+The v8 trial adds a stage-local `MI_RoadInner` using the forest inner material and the same underlying asphalt. It places U=0.2 at 43% of the surveyed shoulder, giving the same 0.387 m inner width on D2566. The outer strip uses the remaining 0.513 m to finish the blend before the steep bank. Each original shoulder triangle is split in its own plane. Adjacent faces share a single crossing on each diagonal. At the route ends the new strip tapers to the lane vertex to leave both caps intact.
+
+D2566 offline verification found 15,294 inner and 15,298 outer triangles in place of the original 10,200 shoulder triangles. The 30,600 lane and 67,543 soil triangles keep their original positions. The two strips share exactly matching normals and UV phases across 10,210 vertices, including precision duplicates. All three asphalt sections retained the expected half-precision shifts of 100, 50, 4 and 0. The extra section and 20,392 extra triangles need a runtime cost check.
 
 ## Render checks
 

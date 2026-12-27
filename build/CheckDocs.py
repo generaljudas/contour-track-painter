@@ -65,7 +65,7 @@ def portable_links(root, tracked):
         # directory ships intact. Only the Markdown bodies matter for this test.
         for source in tracked:
             path = PurePosixPath(source)
-            if not source.startswith("app/"):
+            if not source.startswith("app/") or path.match("app/test_*.py"):
                 continue
             if not (source.startswith(("app/sample-data/", "app/ui/", "app/engine/"))
                     or (len(path.parts) == 2 and path.suffix in {".md", ".py", ".cmd", ".txt"})):

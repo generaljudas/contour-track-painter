@@ -109,9 +109,9 @@ Painting needs measured ground beside the road. The editor keeps placements clea
 
 | Choose | What you get |
 | --- | --- |
-| **Welsh Forest · Gravel** | Trees, willows and grassy verges, worn Hafren gravel, mossy soil and a wooded 360° hillside. The build adds distant planting and adjusts the lighting in this stage. |
-| **Welsh Forest · Pavement** | Tarmac, weathered shoulders, wooded hills and guardrails on suitable drops. Leave rally tape enabled under stage dressing for ribbons where there is room. |
-| **Desert Dunes** | Greece foliage, Elatia Blend 1.0 gravel and a 360° dune skyline. For measured terrain, check **Use Imperial dunes for Desert** before choosing Desert Dunes. The first use downloads and verifies a 390 MB USGS survey. |
+| **Forest Gravel** | Trees, willows and grassy verges, worn Hafren gravel, mossy soil and a wooded 360° hillside. The build adds distant planting and adjusts the lighting in this stage. |
+| **Forest Pavement** | Tarmac, weathered shoulders, wooded hills and guardrails on suitable drops. Leave rally tape enabled under stage dressing for ribbons where there is room. |
+| **Desert Gravel** | Greece foliage, Elatia Blend 1.0 gravel and a 360° dune skyline. For measured terrain, check **Use Imperial dunes for Desert Gravel** before choosing Desert Gravel. The first use downloads and verifies a 390 MB USGS survey. |
 
 For [forest pavement](forest-pavement.md), start with a full unbanked survey or sketch. The road follows the measured width. The gravel extension stays at zero. Leave space for guardrails when adding objects by hand. The separate Camber editor supports gravel roads.
 
@@ -260,7 +260,7 @@ Under **Loading photo**, click **Choose photo…** and select a PNG, JPEG or Web
 
 On a full LiDAR or Free Draw route, choose **Greece Style Fill** under **Autofill** and click **Apply fill**. It skips slopes of 45° or more and checks the ground beneath each plant. A flat shelf beside a cliff can still grow grass. Longer tracks and wider surveys can take more time to generate and build.
 
-In the source preview, **Welsh Forest · Gravel** applies forest planting and selects the matching background. Applying **Greece Style Fill** to a forest draft switches the landscape back to Desert Dunes Fill. On other backgrounds Greece Style Fill keeps your landscape and gravel width.
+In the source preview, **Forest Gravel** applies forest planting and selects the matching background. Applying **Greece Style Fill** to a forest draft switches the landscape back to Desert Dunes Fill. On other backgrounds Greece Style Fill keeps your landscape and gravel width.
 
 New fills mix plants across bends and use irregular patches on both banks and around the route ends. If Contour suggests an area to review, check it from above and from the car. A concentration on a narrow hillside can be natural. To compare an existing draft, use **Save As** first. Applying a fill replaces generated rows, including any edits to those rows, and preserves separate hand-placed objects.
 
