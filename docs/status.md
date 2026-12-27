@@ -9,7 +9,7 @@ Choose the row that matches what you installed. The editor and prebuilt stages h
 | Product | Where to get it | What to expect |
 |---|---|---|
 | Windows editor | [Contour 0.3.26](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26) | Extract the complete editor ZIP. New Free Draw and LiDAR gravel roads use Elatia Blend 1.0. Review the build ID, gravel profile and camber count before installing. [Guide at the release tag](https://github.com/generaljudas/contour-track-painter/blob/v0.3.26/docs/getting-started.md) |
-| Prebuilt Forward stages | [Christmas Rally R2](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) | GitHub marks this stage collection as a prerelease. Use the [download page](https://generaljudas.github.io/contour-track-painter/) for El Habal, Pánuco and Free Draw Hairpin Test. The GitHub release also retains the two Kuri Bush files for rally setup and recovery. |
+| Prebuilt Forward stages | [Christmas Rally R2](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) | GitHub marks this stage collection as a prerelease. Use the [download page](https://generaljudas.github.io/contour-track-painter/) for El Habal, Pánuco and Free Draw Hairpin Test. The GitHub release also retains the two Kuri Bush files for stage recovery. |
 
 For a stage you already installed, use its original management tool. Close ACR for installation and use offline Free Practice. For the editor, keep named drafts and your existing workspace. A prebuilt stage download cannot recreate an editable draft.
 
