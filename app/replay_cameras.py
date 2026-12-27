@@ -48,6 +48,25 @@ def _cross(a, b):
     return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
 
 
+def _view_edges(xy, targets, edges):
+    """Cull only edges wholly outside the rectangle enclosing the sight lines."""
+    # Align the rectangle with the longest ray so short groups of car
+    # positions can reject most of the survey strip, even on a diagonal.
+    rays = targets[:, :2] - xy
+    x, y = rays[np.argmax((rays*rays).sum(axis=1))]
+    pad = 1.e-5 * np.hypot(x, y)
+    ax, ay = edges[:, 0, 0] - xy[0], edges[:, 0, 1] - xy[1]
+    bx, by = edges[:, 1, 0] - xy[0], edges[:, 1, 1] - xy[1]
+
+    def overlaps(u, v):
+        values = rays[:, 0]*u + rays[:, 1]*v
+        low, high = min(0., values.min()) - pad, max(0., values.max()) + pad
+        a, b = ax*u + ay*v, bx*u + by*v
+        return (np.maximum(a, b) >= low) & (np.minimum(a, b) <= high)
+
+    return edges[overlaps(x, y) & overlaps(-y, x)]
+
+
 def _eye_heights(xy, targets, edges):
     """Minimum eye elevation per sight line with 25 cm to spare.
 
@@ -55,6 +74,8 @@ def _eye_heights(xy, targets, edges):
     every crossed edge, including those of the driving surface at crests.
     The ray starts at the car, so its height at fraction t is z + t*(eye-z).
     """
+    if len(targets) * len(edges) > 20000:
+        edges = _view_edges(xy, targets, edges)
     a, b = edges[:, 0], edges[:, 1]
     directions = xy - targets[:, None, :2]
     delta = a[:, :2] - targets[:, None, :2]

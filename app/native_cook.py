@@ -17,8 +17,25 @@ from stagegen.extract.iostore import Container
 from stagegen.extract.zen import Package
 from forest_streaming import asset_refs
 
-def compact_batches(tiles, fit, max_span=50, *, capacity=CAPACITY):
-    """Merge neighboring partial components within the original 50 m span limit."""
+# Set to zero for the original Welsh Forest grouping in comparison builds.
+FOREST_PACKING = 1
+
+
+def _subtree_order(batch):
+    """Keep nearby plants together in each 56-slot child of a dense component."""
+    if len(batch) <= CAPACITY:
+        return batch
+    # The native hierarchy has two or four contiguous children. Split on
+    # the longer axis at a child boundary, keeping any spare slots last.
+    span = np.ptp([p['position'][:2] for p in batch], axis=0)
+    axis = int(np.argmax(span))
+    ordered = sorted(batch, key=lambda p: p['position'][axis])
+    cut = CAPACITY if len(batch) <= 2 * CAPACITY else 2 * CAPACITY
+    return _subtree_order(ordered[:cut]) + _subtree_order(ordered[cut:])
+
+
+def compact_batches(tiles, fit, max_span=50, *, capacity=CAPACITY, forest_packing=False):
+    """Combine spare batches of the same mesh within the horizontal span limit."""
     rotation = np.asarray(fit['rotation'])
     origin = np.asarray(fit['origin_ue_m'])
     # Keep full components intact. Combine only spare groups in nearby tiles.
@@ -28,7 +45,7 @@ def compact_batches(tiles, fit, max_span=50, *, capacity=CAPACITY):
         for start in range(0, len(ordered), capacity):
             batch = ordered[start:start + capacity]
             if len(batch) == capacity:
-                yield asset, batch
+                yield asset, _subtree_order(batch) if forest_packing else batch
                 continue
             xy = (np.asarray([p['position'] for p in batch]) @ rotation + origin)[:, :2]
             partial[asset, tx, ty] = batch, xy.min(axis=0), xy.max(axis=0)
@@ -49,13 +66,19 @@ def compact_batches(tiles, fit, max_span=50, *, capacity=CAPACITY):
                     continue
                 span = np.maximum(high, right) - np.minimum(low, left)
                 if max(span) <= max_span:
-                    choices.append((-len(items), sum(span), neighbor))
+                    # With the wider forest allowance, prefer a closer
+                    # neighbour over a fuller but more dispersed group.
+                    if forest_packing:
+                        choices.append((sum(span), -len(items), neighbor))
+                    else:
+                        choices.append((-len(items), sum(span), neighbor))
             if not choices:
                 break
             items, left, right = partial.pop(min(choices)[2])
             batch.extend(items)
             low, high = np.minimum(low, left), np.maximum(high, right)
-        yield asset, sorted(batch, key=lambda p: (p['position'][0], p['position'][1], p['id']))
+        batch.sort(key=lambda p: (p['position'][0], p['position'][1], p['id']))
+        yield asset, _subtree_order(batch) if forest_packing else batch
 
 
 def boundary_placements(doc, track, band_m=2):

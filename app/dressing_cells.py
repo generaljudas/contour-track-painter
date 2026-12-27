@@ -43,6 +43,18 @@ def clearance_index(obs):
     return clearance
 
 
+def _clear_tape_offsets(stations, side, offsets, xy, origin, clearance):
+    """Reject obstructed runs in plan view before sampling any pole heights."""
+    if not len(offsets):
+        return offsets
+    # Each offset uses the same five stations. Evaluate their lateral axes
+    # once and keep the world/local round trip used by the fitted poles.
+    lateral = side * offsets[:, None]
+    poles = np.stack([xy(s, lateral) for s in stations], axis=1)
+    gaps = clearance((poles + origin[:2]) - origin[:2])
+    return offsets[~(gaps < 0).any(axis=1)]
+
+
 def generate(track, world, info, options, props, progress, *, layout=None, shots=(), views=(), crowd_plan=None):
     from replay_clearance import blocks_dressing_view, runner_blocks_view
     validate(options)
@@ -624,10 +636,9 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             nearest_person = np.min(abs(lateral[nearby]), initial=np.inf)
             road_z = np.interp(ss, stations, points[:, 2])
             offsets = np.max(edge(ss)) + np.array([1.32, 1.12, 1.63, 2., 2.34])
+            offsets = offsets[nearest_person >= offsets + .62]
+            offsets = _clear_tape_offsets(ss, side, offsets, xy, origin, tape_clearance)
         for offset in ((authored,) if authored is not None else offsets):
-            if authored is None:
-                if nearest_person < offset + .62:
-                    continue
             try:
                 vv = np.array([xyz(st, side * offset) for st in ss])
             except NoSpace:
@@ -637,8 +648,6 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             # A valid footing down the bank can still put the ribbon below
             # the road. Prefer the lip of the drop, keeping the lane clear.
             if np.min(vv[:, 2] - origin[2] - road_z) < -.7:
-                continue
-            if min(tape_clearance(vv[:, :2] - origin[:2])) < 0:
                 continue
             if occupied_index.query(vv[:, :2])[0].min() < .91:
                 continue

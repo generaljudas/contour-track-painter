@@ -50,6 +50,118 @@ The rebuilt sprint tracked Hafren South within 1 FPS and was about 11 FPS behind
 
 The [placement census method](stage-performance/METHODS.md) counts active transforms against the full centre spline including approach and runout. In the original Kuri Bush Sprint build, 356,316 foreground and 62,973 exterior foliage placements were within 40 m, or 54,648 per km. The reference study found 40,131 on South and 39,045 on North. Tree-folder placements beyond 72 m were 4,376 per km on Kuri, 7,995 on South and 3,284 on North. The exterior has 115,715 plants including 77,479 trees. On this rebuild, 63 exterior placements were replaced as the fitted slope changed. All 417,911 editable placements kept their positions to within a millimetre. Each count refers to placements, some of which depict clumps. Counts do not measure visibility, draw calls or GPU work. The comparison gives a reason to examine near-road rendering before reducing tree density.
 
+### Time spent planning spectators, tape and cameras
+
+On 26 December 2026 the original build report for the 7.51 km sprint recorded 230.80 seconds in the dressing and camera planner. Many candidate tape runs were blocked by existing scenery. The [tape fitter](../app/dressing_cells.py) now checks horizontal clearance for all five poles at each candidate offset before sampling heights. It retains the original offset order and the checks on slope, span length, occupied space, ribbons and sightlines. For large batches the [camera planner](../app/replay_cameras.py) first encloses the eye and all targets in a rectangle aligned with the longest ray. An edge that crosses the rectangle still needs testing even if both ends lie outside.
+
+To repeat the comparison, use the same frozen painting, base world, dressing settings and course fixtures. Time [plan_dressing](../app/dressing_layout.py) after loading the inputs. Compare cell hashes, the complete dressing summary before streaming metadata is added, all shot fields and the visibility report. The revised planner took 41.21 seconds in one standalone run. The two timings come from different runs under different machine loads. They describe one part of the build and say nothing about in-game FPS.
+
+Both planners produced identical results for 417,911 saved placements plus 18 generated fixtures. All 155 dressing cell hashes matched the installation. The 47 cameras retained 20,397 spline samples, five refits and three height adjustments. No tape run passed clearance in either build. Also test a route with room for ribbons before generalizing the timing result. [Pole clearance tests](../app/test_stage_dressing.py) compare both banks with individual fitted poles. [Replay tests](../app/test_replay_cameras.py) compare batched and unfiltered edge intersections.
+
+## Hafren canopy and grouping study
+
+On 26 December 2026 we compared the original Hafren routes with the rebuilt Kuri Bush sprint above on ACR 26756580. The evidence supports a stored contribution to woodland shade alongside moving sunlight. We found no evidence that darkening a stand makes the renderer skip its trees. The study kept the installed lighting and plantings unchanged.
+
+### What changes with the sun?
+
+Repeat the seven Hafren North road views in [Lighting and exposure](#lighting-and-exposure) at noon and 15:45 with identical car, weather, dry surface, automatic exposure and camera order. At 2,160, 3,150 and 9,010 m add a view into the trees. Lower the road camera by 0.9 m, turn it 46° right and set pitch to −3° with a 58° horizontal field of view. Let exposure settle after each move. The offline replay study confirmed nearby instances in all ten poses at both times.
+
+| Median display luma, scale 0–255 | Noon | 15:45 |
+| --- | ---: | ---: |
+| 2,160 m, gap between trees | 12.5 | 13.9 |
+| 2,160 m, road | 98.1 | 112.9 |
+| 3,150 m, gap between trees | 17.4 | 14.8 |
+| 3,150 m, road | 141.3 | 111.1 |
+
+For each view, sample the same rectangle at both times. Use the upper left as the origin and multiply the following bounds by 1,920 horizontally and 1,080 vertically. Round down and exclude the far edges. At 2,160 m use (0.347, 0.470) to (0.381, 0.608) for the gap and (0.350, 0.660) to (0.500, 0.900) for the road. At 3,150 m use (0.480, 0.600) to (0.520, 0.671) and (0.400, 0.650) to (0.520, 0.900) respectively. Take the median of 0.2126 R + 0.7152 G + 0.0722 B across all pixels in each patch. These small samples illustrate the final image after exposure and tone mapping. Each road and tree view has its own exposure.
+
+At 2,160 m the sun moved from about 22° above the horizon to 6° and its yaw changed by 53°. The sun component allowed both precomputed and dynamic shadows in both sessions. It reported four cascades and a 250 m movable-light shadow distance. A global precomputed-shadow value changed from 0 to 1 between sessions. These settings cannot establish how much of an individual pixel came from either source.
+
+### Where does the stored shade fall?
+
+Both Hafren worlds have route-specific shadow maps and a sky lighting grid. The grid layout implies roughly 2 m horizontal spacing along the road and 8 m farther away. Its allocation takes about a tenth of the slots a uniform fine grid would require over the same area. This estimate describes stored samples. It cannot predict GPU memory use or FPS.
+
+To check whether those samples follow the canopy, use distinct fine-grid columns 12–36 m from the centreline in plan view. Count trees within 8 m of each column. Estimate height from the model's maximum vertex height times mean instance scale, exclude harvested variants and retain trees at least 12 m tall. Compare the fourth channel of the first lighting coefficient at the bottom and top of each column. The arrows below compare medians for **no tall trees** with medians for **five or more**.
+
+| Route | Columns | Bottom | Top | Bottom rank correlation with tall-tree count |
+| --- | ---: | ---: | ---: | ---: |
+| Hafren South | 67,364 | 1.087 → 0.256 | 1.632 → 1.641 | −0.832 |
+| Hafren North | 142,524 | 1.186 → 0.235 | 1.756 → 1.743 | −0.862 |
+
+The negative association held in all 71 qualifying 250 m sectors with at least 500 samples and a tall-tree count standard deviation of at least 0.1. Moving the tree lookup 200 m along either axis reduced the absolute route correlations to 0.15 or less. Nearby columns share trees, and the height estimate ignores tilt and crown shape. The shader's interpretation of the channel remains unknown. Its values cannot be converted into percentages of shadow or rendering savings.
+
+### Treelines and instance groups
+
+The nearest known treeline planes on both original stages were more than 83 m from the sampled road. For each plane, subtract its largest horizontal vertex radius from the distance between its centre and the nearest road sample, spaced about 1 m apart. This estimate assumes identity transforms where relative poses were omitted and ignores shader displacement. Those planes are unlikely to explain darkness immediately behind the first few trees.
+
+We also applied the [placement census](stage-performance/METHODS.md) to the sprint's 5,597 foreground and exterior components. Place a 150 m horizontal circle every 100 m along the full spline, starting at 50 m. First count foliage inside the circle, then exclude instances beyond an explicit end-cull distance. Count each scenery group with at least one remaining instance once. The table gives medians across circles. The group counts include all sampled scenery.
+
+| Route | Foliage in circle | Foliage after distance limits | Groups after distance limits |
+| --- | ---: | ---: | ---: |
+| Hafren South | 14,015.5 | 14,015.5 | 116.5 |
+| Hafren North | 13,392 | 13,392 | 116 |
+| Kuri Bush sprint | 17,952 | 11,164 | 166 |
+
+Kuri had fewer candidate plants after distance limits but more groups containing candidates. The estimate omits gaze, occlusion, loaded cells and runtime quality settings. A group count cannot stand in for draw calls. The [moving replay measurements](#moving-replay-comparison-with-kuri-bush) predate any grouping experiment.
+
+### How to test the two effects separately
+
+1. **Grouping.** Keep placement IDs, transforms, meshes, lighting and draw ranges fixed. Compare spatial group sizes with the same moving camera and streaming path. Check component bounds, occupancy and late appearances when entering a bend. Larger groups may keep too many distant plants active.
+2. **Canopy shade.** Hold grouping fixed. Derive a local openness estimate from the generated stage's mature trees. Compare the forest floor, road, clearings and upper crowns at noon, late afternoon, overcast and night. Keep the [original sky and sun isolated](#protecting-the-lighting). The stock lighting grid belongs to a different landscape.
+3. **Performance.** Measure any change in distant shadow cost independently. Follow the [driving protocol](stage-performance/README.md#6-the-test-that-can-decide-the-performance-question) with repeated dry and wet passes. Report frame times, stalls and driver observations separately. Reject missing shade, visible popping or abrupt planting cutoffs even if the median frame time improves.
+
+### Which tree shadows matter on the sprint?
+
+The stock grid gives us a reason to try local shade. The [canopy experiment](../experiments/forest-canopy/README.md) uses only the trees in the generated world. It affects grass colour and makes no change to the sky, sun, exposure or time of day. Test this separately from the cost of shadow casting.
+
+In a dry noon Free Practice replay of the sprint, keep the road camera still and restore the original component flags between variants. First record the original view. Then disable casting on visible tree components with no instances overlapping an 85 m sphere around the camera. Next disable all tree casting, then restore the original view. Reverse the middle two trials at alternating marks. Measure presentation intervals for about 4.25 seconds per state after settling. The 75 Hz ceiling limits the measured gain.
+
+| Mark | Original FPS | Distant off | All off | Restored |
+| --- | ---: | ---: | ---: | ---: |
+| 780 m | 69.53 | 74.97 | 74.97 | 69.29 |
+| 2,040 m | 67.36 | 74.97 | 74.97 | 67.41 |
+| 3,150 m | 52.29 | 67.04 | 74.97 | 52.27 |
+| 6,230 m | 56.04 | 74.97 | 74.97 | 56.13 |
+
+Disabling all tree casting removed the stripes of sun and shade on the road at 3,150 m. Even the camera-relative test lit a patch of road ahead. Both were temporary diagnostic switches. A pickup in these stationary samples does not predict a driving frame rate.
+
+The [forest builder](../app/new_stage_cook.py) instead protects a continuous corridor along the **entire route**. It uses horizontal distance to the nearest sampled road point, less half the longest sample interval and half the maximum road width. It separates trees beyond 65 m of clearance before forming groups. These distant trees stay visible and retain their foliage occlusion property. Only those groups get the no-cast flags used by small ground cover. No runtime camera switch, helper or global game setting is needed. Check low sun and distant valley slopes separately because trees outside that corridor can cast long shadows.
+
+Partial forest groups of the same mesh and shadow class can share up to 100 m per horizontal axis in the surveyed area and 150 m outside. A spatial split keeps the 56-instance subtrees together inside each larger group. Full groups stay in their own tiles. The build signature distinguishes this layout and shadow policy from earlier forest builds. Desert builds retain their previous grouping and tree flags.
+
+### Moving test after grouping and shade
+
+Repeat the [three moving sweeps](#moving-replay-comparison-with-kuri-bush) on the same day and machine. First repeat the older build unchanged to measure drift, then install only the rebuilt sprint painting. Timing, road, 47 cameras, 417,911 editable placements, 115,715 exterior plants and the isolated sky and sun passed the build comparison. The full-length Kuri Bush stage retained its original content identity. The sprint changed three things together, so the comparison cannot apportion savings among them.
+
+| Kuri Bush sprint | 780 m FPS | 2,040 m FPS | 6,230 m FPS | Pooled FPS | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Unchanged baseline, 2,961 intervals | 60.39 | 62.33 | 65.17 | 62.63 | 19.21 | 21.30 |
+| Regrouped, distant casts off, local shade, 3,244 intervals | 68.29 | 67.75 | 69.84 | 68.62 | 16.65 | 17.62 |
+
+The baseline itself varied by 2.07 FPS from the earlier comparison. The new pooled result sits between the earlier South and North runs. Check the same sections from a moving car before drawing conclusions about driving. Wet weather, night headlights and low sun remain separate checks.
+
+The new layout has 2,425 foreground and 1,617 exterior groups, down from 5,597 combined. Of these, 991 carry the distant tree flag. The scenery data file shrank from 951,427,616 to 748,455,824 bytes. Nine local material variants shade 185,304 of 345,121 eligible grass placements in 893 groups. The [understory study](../experiments/forest-canopy/README.md) describes the limits on colour changes. For a visual check, use identical dry noon views at 264, 2,448, 3,888, 5,892 and 6,504 m. Turn 45° right except at 3,888 m, where the camera faces left. Alternate cooked and unshaded grass on nearby components. Inspect the edge of the clearing and the verge for abrupt steps.
+
+## Banked gravel checks
+
+The 26 December 2026 checks on ACR 26756580 separated the [Welsh moss cutoff](#kuri-bush-wet-gravel-and-distant-ridges) from changes in reflected light on banked turns. All ten examined nonforest builds linked their roadside material to the same Elatia gravel as the lane. All five named Elatia Blend builds also matched texture coordinates modulo repeats and vertex colours across the gravel joins. Older unprofiled roads could have other coordinate discontinuities.
+
+The ten matched dry and fully wet Kuri Bush Desert views showed no repeat of the Welsh moss cutoff. The spot at 832.6 m corresponds to 338 m on the shorter forest sprint. In the wet Pánuco forward views near 785 and 4,700 m the lane met the inside verge at a physical crease. These views predate the camber correction. A sharp bank can still be visible after a shading change.
+
+The [camber writer](../app/camber_geometry.py) originally recalculated lighting normals and tangents independently from the triangles in each mesh section. Two copies of the same vertex could then reflect light differently. The revised writer carries the inner shading frame across originally smooth gravel joins, including where a narrow shoulder lets the lane meet the outer gravel directly. It preserves the distinct soil surface.
+
+For the regression, start from each original unbanked painting and apply the same turns in memory with both writers. Compare every coincident pair that originally shared the shading frame, colour and compatible gravel coordinates. Check complete lane, world and collision bytes and permit differences only in eligible shoulder normals and tangents.
+
+| Input | Largest gravel normal mismatch before | After |
+| --- | ---: | ---: |
+| Kuri Bush Desert, 64 saved edits | 10.51° | 0° |
+| Pánuco forward, 81 saved edits | 44.58° | 0° |
+| Welsh sprint, four simulated turns at four bank widths | 9.93° | 0° |
+
+The largest Pánuco difference occurred at a direct lane-to-outer-gravel join near 4,707 m. For the sprint use 100 m turns centred at 338, 872, 2,238 and 5,100 m with added angles of +8°, +4°, −8° and −6°. Repeat with Original, 6, 10 and 18 m bank widths. All six cases passed the byte checks and both shading vectors matched across the tested gravel joins. The separate soil join retained its previous shading.
+
+These results establish continuity in the generated mesh. Repeat the wet camera and driving checks on a rebuilt banked stage to assess the visible result. The [source preview's camber workflow](getting-started.md#add-camber-to-an-installed-road) can refresh eligible older banks. A scenery-only rebuild retains the previously approved edges.
+
 ## First preview on Hafren Ridge
 
 The branch preview regenerated exactly 198,229 saved placements through the paged editor API. The final build took 231 seconds during another review, including 146 seconds on dressing and cameras. The cooked stage had 33,442 additional trees, 5,388 joined survey edges, zero open edges and 803,811,546 bytes in the build audit. Reading the installed Forward section confirmed the Hafren South lane material, two local shoulder bindings and shared local soil. The local shoulder and soil exports match their Welsh material templates and each binds three local control maps. The fresh build isolated the sky and disabled precomputed sun lighting. Only clear noon was checked live.

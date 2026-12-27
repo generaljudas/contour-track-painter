@@ -32,6 +32,25 @@ def route(length=110, *, grade=0., bank=0., verge=12.):
 
 
 class ReplayTests(unittest.TestCase):
+    def test_dense_edges_match_individual_intersections(self):
+        rng = np.random.default_rng(472)
+        eye = np.array([5., -2.])
+        targets = np.column_stack((np.linspace(-70., 60., 48),
+                                   np.linspace(-9., 7., 48), np.ones(48)))
+        edges = rng.uniform(-150, 150, (1400, 2, 3))
+        edges[:, 1] = edges[:, 0] + rng.uniform(-4, 4, (len(edges), 3))
+        # A long edge can cross every sight line with both ends far outside
+        # the view. Include endpoint contacts and a zero-width projection.
+        edges[:3] = [[[-80., -4., 6.], [80., -4., 6.]],
+                     [[-2., 8., 7.], [5., -2., 8.]],
+                     [[-50., -2., 2.], [85., -2., 3.]]]
+        for flat in (False, True):
+            if flat:
+                targets[:, 1] = eye[1]
+            expected = np.maximum.reduce([_eye_heights(eye, targets, block)
+                                          for block in np.array_split(edges, 70)])
+            np.testing.assert_array_equal(_eye_heights(eye, targets, edges), expected)
+
     def test_short_route_has_distinct_views_including_runoff(self):
         track = route()
         shots = plan(track)

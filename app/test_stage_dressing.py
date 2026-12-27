@@ -15,6 +15,36 @@ from stagegen.extract.unversioned import Reader
 
 
 class DressingTests(unittest.TestCase):
+    def test_batched_tape_screen_matches_each_fitted_pole_on_both_banks(self):
+        from dressing_cells import _clear_tape_offsets, clearance_index
+        from stage_dressing import survey_frame
+
+        stations = np.linspace(0., 100., 101)
+        track = SimpleNamespace(station=stations, points=np.column_stack(
+            (stations, 7*np.sin(stations/21.), stations/10)))
+        _, _, xy = survey_frame(track)
+        posts = 43.75 + np.arange(-2, 3)*5.23
+        origin = np.array([2345.678, -8172.125, 19.])
+        offsets = np.array([4.32, 4.12, 4.63, 5., 5.34])
+        for side in (-1, 1):
+            fitted = np.array([[((origin + np.r_[xy(s, side * gap), 1.]) - origin)[:2]
+                                for s in posts] for gap in offsets])
+            # Reject the first and last choices at different poles. Keep
+            # the original preference order, including the closer second run.
+            obstacles = np.array([[*fitted[0, 4], .10], [*fitted[4, 1], .10]])
+            check = clearance_index(obstacles)
+
+            def inspect(points):
+                np.testing.assert_array_equal(points, fitted)
+                return check(points)
+
+            expected = [gap for gap, run in zip(offsets, fitted) if min(check(run)) >= 0]
+            actual = _clear_tape_offsets(posts, side, offsets, xy, origin, inspect)
+            np.testing.assert_array_equal(actual, expected)
+            np.testing.assert_array_equal(actual, offsets[1:-1])
+            empty = _clear_tape_offsets(posts, side, offsets[:0], xy, origin, inspect)
+            self.assertEqual(len(empty), 0)
+
     def test_tape_guides_bends_without_a_crowd_and_retries_the_other_bank(self):
         from tape_planner import plan_tape
         sites = []

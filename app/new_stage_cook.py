@@ -39,7 +39,12 @@ def writers(*, driver_trial=False, forest=False):
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = FOREST_PROFILE if forest else PROFILE_ID
         if forest:
+            from native_cook import FOREST_PACKING
             versions['forest'] = 11
+            if FOREST_PACKING:
+                versions['forest_packing'] = FOREST_PACKING
+            versions['forest_shadow'] = 1
+            versions['forest_shade'] = 1
     return versions
 
 
@@ -251,36 +256,59 @@ def _appearance(raw, track, width):
     return changed, [check]
 
 
+def distant_trees(plants, assets, track):
+    """Keep every stem within 65 m of any road edge casting shadows.
+
+    Project onto the horizontal plane so that cliffs and switchbacks always
+    retain nearby casters. Half a sample step bounds the distance to a segment.
+    """
+    trees = [p for p in plants if '/Foliage/Trees/' in assets[p['mesh']]['path']]
+    if not trees:
+        return set()
+    half_step = np.linalg.norm(np.diff(track.points[:, :2], axis=0), axis=1).max() / 2
+    xy = np.asarray([p['position'][:2] for p in trees])
+    clearance = track.index.query(xy)[0] - half_step - max(track.width) / 2
+    return {p['id'] for p, far in zip(trees, clearance > 65.) if far}
+
+
 def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, forest=False, exterior=False):
-    from native_cook import compact_batches
+    from native_cook import FOREST_PACKING, compact_batches
     from native_foliage import encode, encode_structure, uses_static_mesh
     origin = np.asarray(fit['origin_ue_m'])
     main_path = 'acr/Content/Levels/'+track.level+'.umap'
     tiles = defaultdict(list)
     # The outer pass contains only non-interactive vegetation. Keep
     # foreground batching tight for the verge and high-frequency detail.
-    span = 100 if exterior else 50
+    far = distant_trees(plants, assets, track) if forest else set()
+    packing = bool(forest and FOREST_PACKING)
+    span = (75 if packing else 100) if exterior else 50
     structures = []
     for plant in plants:
         mesh = assets[plant['mesh']]['path']
         if uses_static_mesh(mesh):
-            structures.append((mesh, [plant]))
+            structures.append(((mesh, False), [plant]))
             continue
         world = np.asarray(plant['position']) + origin
-        tiles[(mesh, *(math.floor(v/span) for v in world[:2]))].append(plant)
+        tiles[((mesh, plant['id'] in far), *(math.floor(v/span) for v in world[:2]))].append(plant)
     from showcases import identify
     row = identify(track)
     dense = forest or bool(row and 'hillside' in row)
-    batches = list(compact_batches(tiles, fit, max_span=span, capacity=224 if dense else 56)) + structures
+    # Full tiles retain their own components. Only partial batches may
+    # extend to twice the tile size, 100 m on the survey and 150 m beyond.
+    batches = list(compact_batches(tiles, fit, max_span=2 * span if packing else span,
+                                   capacity=224 if dense else 56, forest_packing=packing)) + structures
     records, outputs = [], []
-    for i, (mesh, batch) in enumerate(batches):
+    for i, ((mesh, distant), batch) in enumerate(batches):
         if i % 25 == 0:
             progress(f'Encoding native scenery groups: {i+1} of {len(batches)}.')
         try:
             if uses_static_mesh(mesh):
                 raw, record = encode_structure(batch[0], fit, track.level, index_start+i, mesh)
             else:
-                raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece, dense=dense, forest=forest)
+                raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece,
+                                     dense=dense, forest=forest, distant=distant)
+                if distant:
+                    record['distant_tree'] = True
         except (ValueError, KeyError, NotImplementedError) as exc:
             raise ValueError('Cannot build this asset: '+mesh+'. Your saved draft is safe. '+str(exc)) from exc
         record['mesh'] = mesh
@@ -544,6 +572,12 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         # A banked refresh performs the same check once its final surface exists.
         from camber_scenery import seat_cells
         contact['final'] = seat_cells(forward, records + course_records, outputs, progress, forest=forest)
+    if forest:
+        if not driver_trial:
+            from forest_shade import apply as shade_grass
+            progress('Balancing ground cover under the local canopy.')
+            horizon_report['canopy_shade'] = shade_grass(fs, track.level, records + course_records, outputs, ground_art)
+        horizon_report['distant_tree_groups'] = sum(bool(r.get('distant_tree')) for r in records + course_records)
     main = stream_cells(prior, records + streams, track)
     lighting = None
     if imperial or not driver_trial:

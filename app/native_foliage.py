@@ -286,7 +286,7 @@ def _cell_package(source, actor, tail, level, ident, component_body, *, static=N
 
 
 @lru_cache(160)
-def _dense_template(mesh, greece, count, forest=False):
+def _dense_template(mesh, greece, count, forest=False, distant=False):
     """Rebuild a stock HISM tree with up to four contiguous child subtrees."""
     pk,actor,tail,mesh_ref=variant_template(mesh,greece,forest)
     body=pk.export_bytes(pk.exports[1])
@@ -354,13 +354,17 @@ def _dense_template(mesh, greece, count, forest=False):
             small = True
             fields = sorted(fields+[18, 20, 21])
             distances = struct.pack('<fii', .85, limits[0]*100, limits[1]*100)
-    saved_header=_hdr_for(fields,zeros+([114,119] if small else []))
+    if distant and (not forest or '/Foliage/Trees/' not in mesh or game().build != '26756580'):
+        raise ValueError('Unsupported distant tree shadow layout.')
+    if small or distant:
+        zeros = sorted(zeros + [114, 119])
+    saved_header=_hdr_for(fields,zeros)
     rebuilt=(saved_header+indexed+size+body[built+4:rendered]+size+body[rendered+4:reorder]+distances+indexed+
              body[reorder+4+4*native:transform-4]+size+body[transform:transform+128*native]*groups+
              between+struct.pack('<i',len(tree))+b''.join(tree))
     result=Package(rewrite_package(pk,{1:rebuilt}))
     actual=result.export_bytes(result.exports[1]);rd=Reader(actual)
-    if not (rd.header_full()==(fields,sorted(zeros+([114,119] if small else [])))):
+    if not (rd.header_full()==(fields,zeros)):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
     if distances:
         at = rd.p+4+count*4+111+8
@@ -371,11 +375,11 @@ def _dense_template(mesh, greece, count, forest=False):
     return result,actor,tail,mesh_ref
 
 
-def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,forest=False):
+def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,forest=False,distant=False):
     if not 1 <= len(plants) <= (224 if dense else CAPACITY):
         raise ValueError("Invalid native batch size.")
     capacity = next(n for n in (56, 112, 224) if n >= len(plants))
-    source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity, forest) if dense
+    source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity, forest, distant) if dense
                                  else variant_template(mesh_path, greece, forest))
     body=source.export_bytes(source.exports[1]);off,count=find_instances(body)
     if count!=capacity:raise ValueError("Instance count changed.")
