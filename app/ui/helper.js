@@ -95,6 +95,15 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
     return 'Okay, I left things as they were.';
    }
   }
+  // Navigation is local. Only a direct request can open a modal, never
+  // a planner reply, a quoted example or a generated tool.
+  const launch=s.match(/^(?:can you |please )?(?:open|launch|start) (?:the )?(free draw|new sketch|edit sketch|bank in 3d|sketch tilt|camber in 3d|3d camber(?: editor)?|3d bank(?: editor)?)$/);
+  if(launch&&editor.openRoadEditor){
+   const target={'free draw':'new','new sketch':'new','edit sketch':'plan','bank in 3d':'tilt','sketch tilt':'tilt'}[launch[1]]||'camber';
+   turn.request=text;
+   turn.outcome=await editor.openRoadEditor(target);
+   return turn.outcome;
+  }
   if(s&&editor.trials&&!tools?.pending){
    const trial=editor.trials.command(s);
    if(trial!==undefined){

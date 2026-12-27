@@ -568,3 +568,55 @@ await click('Build');await click('Install');
 assert.equal(verified,2);
 assert.match(cb('ReviewTitle').textContent,/Could not confirm/);
 assert.match(cb('Progress').textContent,/Tyre surface changed/);
+
+// Creation is also available from the welcome screen, with no current stage.
+{
+ let source,creates=0,attempts=0,ready=0,dirty=false,cancel=true;
+ const payload='{"format":"contour-sketch/1"}';
+ const frameSlot=get('roadFrame');
+ frameSlot.replaceChildren=page=>{
+  frameSlot.page=page;
+  if(!page)return;
+  page.contentWindow={contourDrawing:{
+   open(data){assert.equal(data,undefined)},changed:()=>dirty,serialize:()=>payload
+  }};
+  page.onload();
+ };
+ const editor=roadEditor({
+  current:()=>source,hasChanges:()=>!!source,canOpen:()=>true,note(){},
+  rpc:async(method,params)=>{
+   assert.equal(method,'stage.create_sketch');
+   assert.deepEqual(params,{name:'Ridge',sketch:payload});
+   if(++creates===1)throw Error('Draw at least 80 m of road.');
+   return {stage:'lidar-new'};
+  },
+  refreshStageList:async()=>{},load:async key=>{assert.equal(key,'lidar-new');return ++attempts>1},
+  afterCreate:()=>ready++
+ });
+ get('newTrackDialog').showModal();get('sketchName').value='Ridge';
+ await get('openFreeDraw').click();
+ assert.equal(get('roadCamber').hidden,true);
+ assert.equal(get('roadName').value,'Ridge');
+ dirty=true;
+ globalThis.confirm=()=>!cancel;
+ get('roadBack').click();
+ assert.equal(get('roadEditor').open,true);
+ const original=frameSlot.page;
+ await get('roadCreate').click();
+ assert.equal(frameSlot.page,original);
+ assert.match(get('roadNotice').textContent,/80 m/);
+ await get('roadCreate').click();
+ assert.equal(frameSlot.inert,true);
+ assert.equal(editor.canClose(),true);
+ await get('roadCreate').click();
+ assert.equal(creates,2);assert.equal(attempts,2);assert.equal(ready,1);
+ assert.ok(!get('newTrackDialog').open&&!get('roadEditor').open);
+ source=sketch;
+ await editor.openNew();
+ get('roadName').value='Ridge';
+ await get('roadCreate').click();
+ assert.equal(creates,2);
+ cancel=false;get('roadBack').click();
+ assert.equal(get('roadEditor').open,false);
+ delete globalThis.confirm;
+}

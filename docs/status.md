@@ -27,6 +27,10 @@ Contour 0.3.27 includes editor build retention and published stage recovery. The
 | Published stage recovery | **Project → Recover published stage** downloads a verified R2 ZIP to Downloads. Kuri Bush joins automatically. Installation is a separate action. If the menu is absent, use the download page or the GitHub release above. | [Recovery implementation](../app/stage_releases.py) and [automation API](../app/AUTOMATION.md) |
 | Developer tools and research | The [replay inspection tool](../build/StageInspection/README.md) is experimental. The [stage performance study](stage-performance/README.md) supplies an offline comparison and measurements. Neither changes the editor’s foliage defaults. | [Inspection](https://github.com/generaljudas/contour-track-painter/pull/144) and [performance baseline](https://github.com/generaljudas/contour-track-painter/pull/150) |
 
+## Source preview after 0.3.27
+
+[New Track](getting-started.md#start-a-road-in-the-source-preview) groups the four starting choices and opens Free Draw inside Contour. The [Wizard](getting-started.md#contour-wizard) can open the drawing and installed camber editors. The sketch preview keeps visible roads around sharp bends and anchors the sky disk to the landscape. The 0.3.27 download still uses a browser and JSON import for new drawings.
+
 ## Experiments and open questions
 
 - [El Habal 2×](https://github.com/generaljudas/contour-track-painter/pull/145) improved all 16 matched stationary views with several changes combined. The [4× MAX trial](https://github.com/generaljudas/contour-track-painter/pull/146) was rejected for nearby shrubs popping into view. Both are research references. [Timing evidence](stage-performance/timing/README.md)

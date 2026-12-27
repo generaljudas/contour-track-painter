@@ -38,7 +38,7 @@ async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"
 const json=async(u,d)=>(await api(u,d)).json();
 const camber=camberEditor(rpc,()=>stage?.key);
 const road=roadEditor({
- rpc,refreshStageList,load,openCamber:camber.open,afterCreate:()=>greeceFillUI.choose(),
+ rpc,refreshStageList,load:loadSketch,openCamber:camber.open,afterCreate:()=>greeceFillUI.choose(),
  current:()=>stage,
  canOpen:()=>!loading&&!gesture&&!creatingTrack&&!workUI?.saving&&!workUI?.startingBuild,
  hasChanges:()=>pendingChanges,
@@ -109,6 +109,20 @@ const assistant=helper({
   note('Wizard edit applied · Undo to revert · Save to keep the painting');
  },
  editRoad:road.open,
+ async openRoadEditor(target){
+  if(loading||gesture||creatingTrack||workUI?.saving||workUI?.startingBuild||document.querySelector('dialog[open]'))
+   return 'Finish the current action before opening a road editor.';
+  stopNavigation();
+  if(target==='camber'){
+   if($('openCamber').hidden)return 'Open a Free Draw or LiDAR draft to use Camber in 3D.';
+   await camber.open(stage.key);
+   return 'Camber in 3D uses the installed Forward road. Save camber edits separately.';
+  }
+  if(target==='new')return await road.openNew()?'Free Draw opened. Choose Example to try a hairpin.':'Free Draw did not open.';
+  if($('editRoad').hidden)return 'This road has no Free Draw sketch. Say “Open Free Draw” to start a new one.';
+  if(pendingChanges)return 'Save your painting before opening its original sketch.';
+  return await road.open(target)?'The sketch is open. Creating a stage keeps the original road separate.':'The sketch did not open.';
+ },
  read:()=>({survey:view.survey,station:view.station,mode:view.mode,tool:ctx.tool}),
  placements:()=>doc?.added||[],
  redraw:()=>redraw(),
@@ -760,7 +774,7 @@ function showBuildPlacement(issue){
  ctx.buildIssue=issue;redraw();$("map").focus();
  note(issue.asset_name+' · '+(issue.station_m/1000).toFixed(2)+' km');
 }
-async function load(key,imported=null,drive=null){
+async function load(key,imported=null,drive=null,discardConfirmed=false){
  if(loading)return false;
  stopNavigation();loading=true;syncLoadingPhoto();greeceFillUI.render();
  const token=++loadToken,home=!doc;
@@ -772,7 +786,7 @@ async function load(key,imported=null,drive=null){
  try{
   if(gesture)finish(null,false);
   await saveChain.catch(()=>{});
-  if(pendingChanges&&!confirm('Discard unsaved changes and leave this painting?')){
+  if(pendingChanges&&!discardConfirmed&&!confirm('Discard unsaved changes and leave this painting?')){
    $('stage').value=stage.key;return false;
   }
   $('loading').hidden=false;$('loading').textContent='Reading the survey…';
@@ -1257,6 +1271,7 @@ function showNewTrackNotice(message){
 function setCreatingTrack(busy){
  creatingTrack=busy;
  $('newTrackNotice').dataset.busy=String(busy);
+ $('trackSources').disabled=busy;
  $('openSurvey').disabled=busy;
  $('createSample').disabled=busy;
  $('openFreeDraw').disabled=$('importSketch').disabled=$('sketchName').disabled=busy;
@@ -1283,8 +1298,21 @@ async function openShowcase(editable){
 }
 $('driveShowcase').onclick=()=>openShowcase(false);
 $('editShowcase').onclick=()=>openShowcase(true);
+function chooseTrackSource(input){
+ input.checked=true;
+ for(const panel of $('newTrackDialog').querySelectorAll('.track-detail section'))
+  panel.hidden=panel.id!==input.getAttribute('aria-controls');
+ showNewTrackNotice('');
+}
+$('trackSources').onchange=e=>chooseTrackSource(e.target);
 $('newTrack').onclick=async()=>{
- stopNavigation();if(gesture)finish(null,false);$('newTrackDialog').showModal();guide.event('new-track');showNewTrackNotice('');
+ stopNavigation();if(gesture)finish(null,false);
+ guide.event('new-track');
+ const source=$('trackSources').querySelector(guide.enabled&&guide.step===2?'[value="practice"]':':checked');
+ chooseTrackSource(source);
+ $('newTrackDialog').showModal();
+ source.focus({preventScroll:true});
+ $('showcaseError').hidden=true;
  try{
   const options=await rpc('showcase.list',{});
   const choice=$('showcaseChoice'),previous=choice.value;
@@ -1292,7 +1320,11 @@ $('newTrack').onclick=async()=>{
    row.title+' ('+(row.reverse?'Reverse':'Forward')+') · '+row.distance_km.toFixed(2)+' km',row.id)));
   if(options.some(row=>row.id===previous))choice.value=previous;
   setCreatingTrack(creatingTrack);
- }catch(e){showNewTrackNotice('Showcases unavailable. '+e.message);}
+ }catch(e){
+  $('showcaseChoice').replaceChildren();setCreatingTrack(creatingTrack);
+  $('showcaseError').textContent='Showcases unavailable. '+e.message;
+  $('showcaseError').hidden=false;
+ }
 };
 $('createSample').onclick=async()=>{
  if(creatingTrack)return;
@@ -1309,12 +1341,10 @@ $('createSample').onclick=async()=>{
 };
 $('newTrackDialog').addEventListener('cancel',e=>{if(creatingTrack)e.preventDefault();});
 
-$('openFreeDraw').onclick=()=>{
- const host=window.chrome?.webview;
- if(host)host.postMessage({type:'open-free-draw'});
- else showNewTrackNotice('Open experiments/free-draw/index.html from your checkout.');
-};
-window.contourFreeDrawOpenError=message=>showNewTrackNotice(message);
+// Both sketch entry points confirm leaving a changed painting before creation.
+function loadSketch(key){
+ return load(key,null,null,true);
+}
 $('importSketch').onclick=()=>{if(!creatingTrack)$('sketchFile').click();};
 $('sketchFile').onchange=async e=>{
  const file=e.target.files[0];
@@ -1328,10 +1358,7 @@ $('sketchFile').onchange=async e=>{
  try{
   const result=await rpc('stage.create_sketch',{name,sketch:await file.text()});
   await refreshStageList();
-  const pending=pendingChanges;
-  pendingChanges=false;
-  try{if(!await load(result.stage))throw Error('Finish opening the current painting first.');}
-  catch(error){pendingChanges=pending;throw error;}
+  if(!await loadSketch(result.stage))throw Error('Finish opening the current painting first.');
   $('newTrackDialog').close();
   note('Free Draw road ready. Choose an ecosystem or paint manually.');
   greeceFillUI.choose();
