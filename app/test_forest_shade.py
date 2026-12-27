@@ -1,13 +1,10 @@
 """Offline tests for the canopy estimator and grass material limits."""
 
-from pathlib import Path
-import sys
 import unittest
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import canopy_trial as trial
+import forest_shade as trial
 
 
 class CanopyTests(unittest.TestCase):

@@ -517,6 +517,11 @@ def select_parent(current, progress, *, preview=False):
         if (audit.get('writers') != writers(forest=forest)
                 or audit.get('photo_sha256') != fingerprint(current.get('loading_photo'))):
             return None
+        if forest:
+            from forest_shade import same_cover
+            if not same_cover(previous, current):
+                progress('Refitting grass shade to the edited forest.')
+                return None
         approach = (audit.get('native_world') or {}).get('start_approach') or {}
         if approach.get('drive_to_line_m') != 35.:
             return None

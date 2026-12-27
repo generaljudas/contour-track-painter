@@ -12,10 +12,6 @@ from unittest.mock import patch
 
 import numpy as np
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-if HERE.name != 'app':
-    sys.path.insert(1, str(HERE.parents[1]/'app'))
 if __name__ == '__main__':
     scratch = tempfile.TemporaryDirectory()
     for name in list(os.environ):
@@ -25,7 +21,7 @@ if __name__ == '__main__':
                       CONTOUR_GAME_ROOT=str(Path(scratch.name)/'no-game'))
 
 import project  # Configure the vendored package reader.
-import canopy_trial as trial
+import forest_shade as trial
 import forest_grass
 from goldhill_bend_native import asset_file
 from native import add_materials
@@ -69,7 +65,7 @@ class CanopyMaterialTests(unittest.TestCase):
 
         with patch.object(trial, '_pivots', side_effect=pivots), patch(
                 'native_foliage.mesh_corners', return_value=np.array([[0., 0., 1800.]])):
-            return trial.apply_trial(self.game, self.level, self.rows, self.items, self.art)
+            return trial.apply(self.game, self.level, self.rows, self.items, self.art)
 
     def test_two_groups_share_an_asset_and_open_ground_is_untouched(self):
         before = deepcopy((self.rows, self.items, self.art))
@@ -121,6 +117,17 @@ class CanopyMaterialTests(unittest.TestCase):
         self.art[existing.replace('/ForestGrass/', '/GrassShade3/')] = self.art[existing]
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
             self.apply()
+
+
+class CoverReuseTests(unittest.TestCase):
+    def test_forest_edit_refreshes_shade_even_when_only_removing_a_tree(self):
+        from forest_canopy import SLOTS
+        tree = {'asset': next(iter(SLOTS)), 'x': 5}
+        grass = {'asset': FOREST_STEMS, 'x': 10}
+        previous = dict(added=[tree, grass])
+        self.assertFalse(trial.same_cover(previous, dict(added=[grass])))
+        self.assertFalse(trial.same_cover(previous, dict(added=[tree, dict(grass, x=11)])))
+        self.assertTrue(trial.same_cover(previous, dict(added=[tree, grass, {'asset':'marker'}])))
 
 
 if __name__ == '__main__':

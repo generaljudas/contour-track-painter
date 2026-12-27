@@ -1,6 +1,6 @@
-"""Offline Welsh Forest experiment. Estimate shade from fitted trees at actual grass pivots.
+"""Welsh Forest understory. Estimate shade from fitted trees at actual grass pivots.
 
-The optional cook adapter changes a small set of stage-local grass material references.
+The forest cook changes a small set of stage-local grass material references.
 It never writes game files or alters a sky, sun, texture, route or collision section.
 """
 
@@ -172,20 +172,34 @@ def _bind(raw, original, target, public_hash):
     return changed
 
 
-def apply_trial(game, level, records, outputs, ground_art):
-    """Opt-in full forest cook only. Call after grass fitting and before packaging."""
+def same_cover(previous, current):
+    """A changed tree can affect grass in a different cell, including on deletion."""
+    from forest_canopy import SLOTS
+    from forest_grass import TUNING
+    from native_foliage import overrides
+    assets = set(SLOTS)
+    assets.update(k for k, (_, target) in overrides(False, True).items() if target in TUNING)
+
+    def cover(doc):
+        return [p for p in doc.get('added', ()) if p.get('asset') in assets]
+
+    return cover(previous) == cover(current)
+
+
+def apply(game, level, records, outputs, ground_art):
+    """Full forest builds only. Call after grass fitting and before packaging."""
     import forest_canopy
     import forest_grass
     from native_foliage import mesh_corners, overrides
 
     if game.build != '26756580' or not re.fullmatch(r'ContourLidar[0-9a-f]{12}', level):
-        raise ValueError("Unsupported canopy trial host.")
+        raise ValueError("Unsupported canopy shade host.")
     sources = {forest_grass.destination(level, path): path for path in forest_grass.TUNING}
     expected = {mesh: forest_grass.destination(level, material)
                 for mesh, (_, material) in overrides(False, True).items() if material in forest_grass.TUNING}
     paths = {item[0]: i for i, item in enumerate(outputs)}
     if len(paths) != len(outputs):
-        raise ValueError("Duplicate output path in canopy trial.")
+        raise ValueError("Duplicate output path in canopy shade.")
     grass, trees, batches = [], [], []
     prefix = 'acr/Content/Levels/'+level+'/_Generated_/'
     for record in records:
@@ -222,7 +236,7 @@ def apply_trial(game, level, records, outputs, ground_art):
         if key not in variants:
             target, public_hash, art = _variant(game, level, sources[old], grade, ground_art)
             if art.keys() & (ground_art.keys() | additions.keys()):
-                raise ValueError("Duplicate canopy trial material.")
+                raise ValueError("Duplicate canopy shade material.")
             additions.update(art)
             variants[key] = target, public_hash
         target, public_hash = variants[key]

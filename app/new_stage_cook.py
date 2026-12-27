@@ -44,6 +44,7 @@ def writers(*, driver_trial=False, forest=False):
             if FOREST_PACKING:
                 versions['forest_packing'] = FOREST_PACKING
             versions['forest_shadow'] = 1
+            versions['forest_shade'] = 1
     return versions
 
 
@@ -572,6 +573,10 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from camber_scenery import seat_cells
         contact['final'] = seat_cells(forward, records + course_records, outputs, progress, forest=forest)
     if forest:
+        if not driver_trial:
+            from forest_shade import apply as shade_grass
+            progress('Balancing ground cover under the local canopy.')
+            horizon_report['canopy_shade'] = shade_grass(fs, track.level, records + course_records, outputs, ground_art)
         horizon_report['distant_tree_groups'] = sum(bool(r.get('distant_tree')) for r in records + course_records)
     main = stream_cells(prior, records + streams, track)
     lighting = None

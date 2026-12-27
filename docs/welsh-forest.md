@@ -129,6 +129,19 @@ The [forest builder](../app/new_stage_cook.py) instead protects a continuous cor
 
 Partial forest groups of the same mesh and shadow class can share up to 100 m per horizontal axis in the surveyed area and 150 m outside. A spatial split keeps the 56-instance subtrees together inside each larger group. Full groups stay in their own tiles. The build signature distinguishes this layout and shadow policy from earlier forest builds. Desert builds retain their previous grouping and tree flags.
 
+### Moving test after grouping and shade
+
+Repeat the [three moving sweeps](#moving-replay-comparison-with-kuri-bush) on the same day and machine. First repeat the older build unchanged to measure drift, then install only the rebuilt sprint painting. Timing, road, 47 cameras, 417,911 editable placements, 115,715 exterior plants and the isolated sky and sun passed the build comparison. The full-length Kuri Bush stage retained its original content identity. The sprint changed three things together, so the comparison cannot apportion savings among them.
+
+| Kuri Bush sprint | 780 m FPS | 2,040 m FPS | 6,230 m FPS | Pooled FPS | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Unchanged baseline, 2,961 intervals | 60.39 | 62.33 | 65.17 | 62.63 | 19.21 | 21.30 |
+| Regrouped, distant casts off, local shade, 3,244 intervals | 68.29 | 67.75 | 69.84 | 68.62 | 16.65 | 17.62 |
+
+The baseline itself varied by 2.07 FPS from the earlier comparison. The new pooled result sits between the earlier South and North runs. Check the same sections from a moving car before drawing conclusions about driving. Wet weather, night headlights and low sun remain separate checks.
+
+The new layout has 2,425 foreground and 1,617 exterior groups, down from 5,597 combined. Of these, 991 carry the distant tree flag. The scenery data file shrank from 951,427,616 to 748,455,824 bytes. Nine local material variants shade 185,304 of 345,121 eligible grass placements in 893 groups. The [understory study](../experiments/forest-canopy/README.md) describes the limits on colour changes. For a visual check, use identical dry noon views at 264, 2,448, 3,888, 5,892 and 6,504 m. Turn 45° right except at 3,888 m, where the camera faces left. Alternate cooked and unshaded grass on nearby components. Inspect the edge of the clearing and the verge for abrupt steps.
+
 ## Banked gravel checks
 
 The 26 December 2026 checks on ACR 26756580 separated the [Welsh moss cutoff](#kuri-bush-wet-gravel-and-distant-ridges) from changes in reflected light on banked turns. All ten examined nonforest builds linked their roadside material to the same Elatia gravel as the lane. All five named Elatia Blend builds also matched texture coordinates modulo repeats and vertex colours across the gravel joins. Older unprofiled roads could have other coordinate discontinuities.

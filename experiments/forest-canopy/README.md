@@ -1,10 +1,10 @@
-# Forest understory shade experiment
+# Forest understory shade
 
-This is a developer experiment for a full Welsh Forest cook. The [Welsh Forest study](../../docs/welsh-forest.md) describes previous builds. The downloadable editor does not use this module.
+The source editor applies this during a full Welsh Forest build. The [Welsh Forest study](../../docs/welsh-forest.md) describes previous builds. The downloadable editor does not use this module.
 
-## What the test changes
+## How the shade works
 
-[canopy_trial.py](canopy_trial.py) estimates how enclosed each grass pivot is from the actual fitted tree positions. A tree starts contributing at 8 m tall and reaches full weight at 16 m. Its contribution falls with horizontal distance using a 6 m Gaussian scale and a smooth cutoff at 18 m. Elevation differences reduce the weight when a target is above the canopy or far below the root. The combined estimate saturates as more trees cover the same area. The estimate has no sun direction or time component.
+[forest_shade.py](../../app/forest_shade.py) estimates how enclosed each grass pivot is from the actual fitted tree positions. A tree starts contributing at 8 m tall and reaches full weight at 16 m. Its contribution falls with horizontal distance using a 6 m Gaussian scale and a smooth cutoff at 18 m. Elevation differences reduce the weight when a target is above the canopy or far below the root. The combined estimate saturates as more trees cover the same area. The estimate has no sun direction or time component.
 
 Only the seven known tree meshes in the forest palette contribute to the trial cook. Manual props and unknown tree meshes contribute nothing. The adapter assigns one of four linear colour intensity multipliers to each existing grass component. It uses the least shaded pivot and the median shade, so a mixed component that reaches an opening stays at its original intensity. A component can only move one tier away from its neighbours with pivots within 1 m in 3D. This limits sharp transitions across groups and species. Three local materials already cover wild grass, ribwort and dry grass. The trial can add up to nine local variants. Each keeps the original export name and changes only the existing colour intensity parameter.
 
@@ -15,22 +15,15 @@ The road, sky, precomputed sun flag, ground meshes, trees and dynamic shadow set
 Use the [development environment](../../docs/development.md). Run both checks from the repository root. The first uses only NumPy and SciPy. The second exercises the actual package writer with synthetic exports, an isolated workspace and no game.
 
 ```powershell
-python -B experiments/forest-canopy/test_canopy_trial.py
-python -B experiments/forest-canopy/test_canopy_material.py
+python -B app/test_forest_shade.py
+python -B app/test_canopy_material.py
 ```
 
-For a standalone estimate, put the experiment directory on the Python import path. Call `shade(trees, targets)` with arrays of tree X, Y, root elevation and height and target X, Y and elevation. Use metres in one coordinate system. Each row gets an independent estimate from zero to one. To evaluate existing groups, concatenate the target rows in group order and call `levels(targets, group_sizes, estimates)`. The result indexes `GAINS`.
+For a standalone estimate, put the app directory on the Python import path. Call `shade(trees, targets)` with arrays of tree X, Y, root elevation and height and target X, Y and elevation. Use metres in one coordinate system. Each row gets an independent estimate from zero to one. To evaluate existing groups, concatenate the target rows in group order and call `levels(targets, group_sizes, estimates)`. The result indexes `GAINS`.
 
-For an isolated local cook, make this module importable by the experimental worker. Hook the following call into [new_stage_cook.py](../../app/new_stage_cook.py) immediately after the final grass fit and before constructing the streaming world. Use a fresh, unbanked full forest build. Keep the resulting archive out of incremental reuse and use the normal installation plan review for any in-game test.
+The [builder](../../app/new_stage_cook.py) runs the canopy estimate once per full build. Incremental edits that move, add or remove supported trees or grass trigger a new estimate. Banking the road keeps the material references and refits the plants. Existing installations stay as built until rebuilt.
 
-```python
-if forest and not driver_trial and installed_base is None:
-    from canopy_trial import apply_trial
-    horizon_report['canopy_trial'] = apply_trial(
-        fs, track.level, records + course_records, outputs, ground_art)
-```
-
-The caller supplies its in-memory packaging objects. The trial reads live transforms from the components and skips collapsed padding. It checks the level and source mesh, builds compatible material variants, verifies the modified dependencies, then reverses each change in memory and requires an exact match to the original bytes. It updates the original in-memory output list, material inventory and record overrides only after these checks.
+The caller supplies its in-memory packaging objects. The writer reads live transforms from the components and skips collapsed padding. It checks the level and source mesh, builds compatible material variants, verifies the modified dependencies, then reverses each change in memory and requires an exact match to the original bytes. It updates the original in-memory output list, material inventory and record overrides only after these checks.
 
 ## Offline measurements on ACR 26756580
 
