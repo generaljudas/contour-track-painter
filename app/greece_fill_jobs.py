@@ -59,11 +59,14 @@ def paved_clearance(route, generated, stage_dressing):
 
     track = paved_track(route)
     rails = forest_rails.plan(track)
-    placed = forest_rails.clear(generated, rails)
+    from munster_understory import clear_wheel_path
+    planted = clear_wheel_path(track, generated)
+    placed = forest_rails.clear(planted, rails)
     remaining = len(placed)
     if stage_dressing and stage_dressing['tape']:
         placed = clear_for_tape(track, placed, stage_dressing['density'], rails['reservations'])
-    stats = dict(rail_runs=len(rails['reservations']), cleared_for_rails=len(generated)-remaining,
+    stats = dict(rail_runs=len(rails['reservations']), cleared_for_rails=len(planted)-remaining,
+                 cleared_for_cuts=len(generated)-len(planted),
                  cleared_for_tape=remaining-len(placed))
     return placed, stats
 

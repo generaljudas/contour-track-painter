@@ -2,6 +2,11 @@
 import numpy as np
 
 
+# Amplify only the generated roughness. Survey elevation, camber and the
+# road's visual wear mask are independent of this displacement in metres.
+RELIEF_GAIN = 1.30
+
+
 def _bend(s, xy):
     def look(distance):
         return np.column_stack([np.interp(s+distance, s, axis) for axis in xy.T])
@@ -71,6 +76,6 @@ def apply(road):
         ripple *= .77+.24*np.cos(.19*s)+.69*abs(bend)+.28*sign*bend
         for step, gain in ((1, 1.), (2, .76)):
             j = 3+step*sign
-            lane[:, j, 2] += end*(gain*(heave+ripple)-dip[:, j])
+            lane[:, j, 2] += RELIEF_GAIN*(end*(gain*(heave+ripple)-dip[:, j]))
     return dict(road, driving_mesh=dict(mesh, vertices=xyz.tolist()),
                 pavement_wear=wear.tolist(), forest_pavement_contact=True)

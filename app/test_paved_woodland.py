@@ -97,6 +97,21 @@ class PavedWoodlandTests(TestCase):
         self.assertGreater(np.sum(d>450.),250)
         self.assertEqual(len({p['asset'] for p,r in zip(band,d) if r>345.}),1)
 
+    def test_apron_groves_vary_spacing_and_age_without_moving_the_skyline(self):
+        track, mesh = strip(70.)
+        rim = mesh[2][2:]
+        band = dune_fade.paved_woodland(track, [], rim)
+        near = [p for p in band if p['id'].startswith('forest-edge-paved-0-')]
+        xy = np.array([(p['x'], p['y']) for p in near])
+        distance = track.index.query(xy)[0]
+        self.assertTrue(np.all((distance >= 22.) & (distance < 65.)))
+        spacing = cKDTree(xy).query(xy, k=2)[0][:, 1]
+        self.assertTrue(5. < np.median(spacing) < 7.5)
+        self.assertGreater(np.ptp(np.percentile(spacing, [5, 95])), 4.)
+        self.assertGreater(np.ptp(np.percentile([p['scale'] for p in near], [5, 95])), 1.)
+        with patch('munster_canopy.apron_groves', return_value=([], [], [])):
+            self.assertEqual(band[len(near):], dune_fade.paved_woodland(track, [], rim))
+
     def test_pavement_cannot_be_mixed_with_other_surrounds(self):
         from dune_fade import encode
         for surface, forest in (('asphalt',False),('fine_gravel',True)):

@@ -8,6 +8,7 @@ from forest_fill import MARK, lattice, rows, woodland
 from ground_sampling import sample_heights
 from habitat import noise, smooth
 from munster_banks import outcrops, seat_rocks
+from munster_understory import low_cover, renewal
 
 
 def _tree(name):
@@ -54,11 +55,20 @@ DETAIL = {ASSETS[i]: limits for i, limits in (
 DETAIL[FLOWERS] = (50, 82)
 
 
-def mixture(xy, rng):
+def mixture(xy, rng, *, mature=False):
     """Mixed-age deciduous stands with groups of conifers that span several tiles."""
     stand, age = woodland(xy)
     mosaic = noise(xy, 39., 198) + .4*noise(xy, 12., 347)
     choice = rng.random(len(xy))
+    if mature:
+        # Munster has smaller birches and pines interleaved with markedly
+        # taller spruce and larch. Correlate age within a stand.
+        broad = np.where(age+.48*(choice-.5) < -.06, BIRCH, MAPLE)
+        evergreen = np.where(age > .02, SPRUCE, np.where(mosaic > .24, LARCH, PINE))
+        species = np.where(mosaic+.55*(choice-.5) < -.14, broad, evergreen)
+        centre = np.array([1.37, .81, 1.73, 2.04, 1.28])[species]
+        size = centre*(1.+.21*noise(xy, 18., 442)+rng.uniform(-.19, .19, len(xy)))
+        return stand, species, np.clip(size, .54, 2.28)
     broad = np.where(age + .45*choice < -.16, BIRCH, MAPLE)
     evergreen = np.where(age > .29, SPRUCE, np.where(mosaic > .55, LARCH, PINE))
     species = np.where(mosaic+.46*(choice-.5) < .23, broad, evergreen)
@@ -168,26 +178,29 @@ def generate(track, progress, manual):
             if layer == 'canopy':
                 rise = z[np.searchsorted(pick, ids)]-np.interp(s[ids], track.station, track.points[:, 2])
                 chosen = clear_crowns(chosen, scale[ids], rise, clearance[ids])
-            result.extend(rows(q[ids], chosen, scale[ids], rng, MARK+layer+'-munster-'+str(part)+'-', ASSETS))
+            sizes = scale[ids]
+            live = low_cover(chosen, sizes, q[ids], layer, clearance[ids])
+            result.extend(rows(q[ids][live], chosen[live], sizes[live], rng,
+                               MARK+layer+'-munster-'+str(part)+'-', ASSETS))
 
     # Keep the trunk and low branches off every road leg. Mature maple
     # crowns can overhang the shoulder above the car.
-    xy = lattice(track, 4.52, 22., rng)
-    stand, species, scale = mixture(xy, rng)
-    keep = rng.random(len(xy)) < stand
+    from munster_canopy import canopy_sites
+    xy, species, scale = canopy_sites(track)
     margin = np.array([1.8, 4.5, 2.6, 3.2, 2.4])[species]*scale+.55
-    plant('canopy', xy[keep], species[keep], scale[keep], margin[keep], 1.43)
+    plant('canopy', xy, species, scale, margin, 1.43)
 
     # The low maple and willow layers share damp pockets. Keep taller
     # birch regeneration in broken groups to retain views between trunks.
-    xy = lattice(track, 1.4, 17., rng)
-    scrub = noise(xy, 6.7, 237)+.42*noise(xy, 2.8, 202)
+    xy = lattice(track, 1.25, 18., rng)
     group = noise(xy, 18., 71)+.26*rng.random(len(xy))
-    species = np.where(group > .96, YOUNG, np.where(group > .15, SAPLING, WILLOW))
-    keep = rng.random(len(xy)) < .14+.64*smooth(scrub+.5)
+    species = np.where(group > .96, YOUNG, np.where(group > .02, SAPLING, WILLOW))
+    keep = rng.random(len(xy)) < renewal(xy)
     scale = rng.uniform(.70, 1.25, len(xy))
+    sapling = species == SAPLING
+    scale[sapling] *= 1.30+.11*noise(xy[sapling], 7., 743)
     plant('scrub', xy[keep], species[keep], scale[keep],
-          np.where(species[keep] == YOUNG, 1.85, 1.05), 1.6)
+          np.where(species[keep] == YOUNG, 1.85, np.where(sapling[keep], 2.6, 1.05)), 1.6)
 
     # Larger, less frequent clumps away from the verge leave a budget
     # for the fine layers. Preserve the random sequence of trees above.
@@ -196,7 +209,9 @@ def generate(track, progress, manual):
     keep = rng.random(len(xy)) < .34+.57*smooth(wet+.5)
     species = np.where(wet > .7, WILLOW, GRASS)
     plant('bank', xy[keep], species[keep], rng.uniform(.96, 1.67, keep.sum()), 1.12, 2.35, cover=True)
-    xy = lattice(track, 3.1, 22., rng)
+    xy = lattice(track, 1.98, 22., rng)
+    meadow = noise(xy, 12., 433)+.44*noise(xy, 3.6, 755)
+    xy = xy[meadow > -.24]
     plant('meadow', xy, np.full(len(xy), MEADOW), rng.uniform(.66, .94, len(xy)), 4., .57)
 
     # Thin broad patches on high grades, but carry smaller tufts past
@@ -231,7 +246,7 @@ def generate(track, progress, manual):
 
     # In Munster, separate drifts of leaves touch the asphalt, pebbles
     # concentrate near 0.43 m and ribwort and sorrel peak around 1.9 m.
-    for layer, rate in (('verge', 8.8), ('bank-toe', 5.4), ('litter', 6.6)):
+    for layer, rate in (('verge', 10.9), ('bank-toe', 5.4), ('litter', 6.6)):
         s = rng.uniform(0., length, int(length*rate))
         i, t = profile._rows(s)
         def blend(a):
@@ -254,9 +269,13 @@ def generate(track, progress, manual):
                 size[kinds == kind] *= scale
             margin, limit = .09, 1.08
         elif layer == 'verge':
-            gap = .72 + rng.gamma(3.3, .39, len(s))
+            # The visible asphalt can be well inside the survey. Move the
+            # leaf line inward on broader roads, keeping its whole footprint clear.
+            width = np.interp(s, track.station, track.width)
+            shift = .55*smooth((width-4.)/1.2)
+            gap = np.maximum(.52, .72 + rng.gamma(3.3, .39, len(s))-shift)
             size = np.minimum(rng.uniform(.80, 1.31, len(s)), (gap-.08)/.62)
-            margin, limit = .70, 3.45
+            margin, limit = .51, 3.45
         else:
             gap = rng.uniform(.26, .98, len(s))
             size = np.minimum(rng.uniform(.42, .86, len(s)), (gap-.06)/.57)
@@ -279,17 +298,16 @@ def generate(track, progress, manual):
     result.extend(outcrops(track, profile, reserved))
     if not result:
         raise ValueError('No woodland fits this paved survey.')
-    return dict(placements=result, stats=dict(recipe='munster-forest-v3', placed=len(result),
+    return dict(placements=result, stats=dict(recipe='munster-forest-v4', placed=len(result),
                 rejected_cliff=cliffs, asset_counts=dict(Counter(p['asset'] for p in result))))
 
 
 def fringe(track):
     """Fill only the gap between a narrow survey and the 22 m canopy limit."""
+    from munster_canopy import canopy_sites
     rng = np.random.default_rng(4671)
-    xy = lattice(track, 4.05, 22., rng)
-    density, species, scale = mixture(xy, rng)
-    keep = rng.random(len(xy)) < density
-    return rows(xy[keep], species[keep], scale[keep], rng, 'forest-edge-paved-fringe-', ASSETS)
+    xy, species, scale = canopy_sites(track)
+    return rows(xy, species, scale, rng, 'forest-edge-paved-fringe-', ASSETS)
 
 
 # Height offsets in survey metres at scale 1. Keep the broad clumps embedded,
