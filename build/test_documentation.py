@@ -36,7 +36,7 @@ class ReleaseTests(unittest.TestCase):
                                    "docs/beta.md", "driver/README.md"), text)
 
     def errors(self):
-        return download_links(self.docs, self.page, self.stage, self.assets)[0]
+        return download_links(self.docs, self.page, self.stage, set(self.assets))[0]
 
     def test_independent_channels_and_migration_notes(self):
         self.docs["docs/getting-started.md"] += "\nFrom 0.1.2 onward, save manually."

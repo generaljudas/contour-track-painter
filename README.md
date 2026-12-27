@@ -11,9 +11,9 @@ Both the editor and playable stages require **Assetto Corsa Rally Steam build 26
 
 ## Drive a downloaded stage
 
-Choose **El Habal, Pánuco, Free Draw Hairpin Test or Kuri Bush** on the [stage download page](https://generaljudas.github.io/contour-track-painter/). The R2 downloads contain playable stage files. You can drive them without installing the editor.
+Choose **El Habal, Pánuco or Free Draw Hairpin Test** on the [stage download page](https://generaljudas.github.io/contour-track-painter/). The R2 downloads contain playable stage files. You can drive them without installing the editor.
 
-1. Download the stage ZIP. For **Kuri Bush**, [download and join both parts](https://generaljudas.github.io/contour-track-painter/#join-kuri) first. Check the complete ZIP against the [R2 SHA-256 checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). Kuri Bush still says **Desert R1** in the game.
+1. Download the stage ZIP. Check the complete ZIP against the [R2 SHA-256 checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2).
 2. Close ACR. Check for an earlier copy of the same route, including disabled mods and event packs. Use its original manager to remove it before switching to R2. Keep your projects and receipts.
 3. In **ACR Launcher**, choose **Install mods**, select one unopened ZIP and confirm **Install**. Repeat for each stage, then choose **Launch** to combine the menus. For one stage on a clean game, [manual installation](https://generaljudas.github.io/contour-track-painter/#install) is also available.
 4. Choose **Free Practice → Change Rally Stage → Contour Stages → your stage → Forward**. [Troubleshooting and removal](https://generaljudas.github.io/contour-track-painter/#help) · [Older Setup installations](driver/README.md)

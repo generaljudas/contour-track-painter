@@ -85,7 +85,7 @@ def tags(text, pattern):
     return set(re.findall(re.escape(RELEASES) + r"(?:tag|download)/(" + pattern + r")(?=[/#\s)\"'])", text))
 
 
-def download_links(docs, page, catalog_tag, expected_assets):
+def download_links(docs, page, catalog_tag, page_assets):
     """Read the two published tags independently of any pending editor version."""
     errors = []
     selected = []
@@ -114,23 +114,24 @@ def download_links(docs, page, catalog_tag, expected_assets):
             if catalog_tag != tag:
                 errors.append(f"app/stage_releases.py: recovery tag {catalog_tag} differs from {tag}")
             assets = set(re.findall(re.escape(RELEASES + "download/" + tag + "/") + r'([^"\s<>]+)', page))
-            if assets != set(expected_assets):
-                errors.append(f"docs/index.html: check stage files {sorted(assets ^ set(expected_assets))}")
+            if assets != page_assets:
+                errors.append(f"docs/index.html: check stage files {sorted(assets ^ page_assets)}")
     return errors, selected
 
 
 def stage_assets():
-    # The public site ships Kuri Bush as parts. The editor verifies the joined ZIP.
+    # The release has two Kuri Bush parts for recovery. The public stage page lists three other ZIPs.
     from stage_releases import TAG, PACKAGES
 
     assets = {name: (size, digest) for key, (name, size, digest) in PACKAGES.items() if key != "kuri"}
+    page_assets = set(assets)
     joined, size, _ = PACKAGES["kuri"]
-    parts = json.loads((ROOT / "docs/kuri-r2.json").read_text(encoding="utf-8"))
+    parts = json.loads((ROOT / "build/kuri-r2.json").read_text(encoding="utf-8"))
     if ([r["name"] for r in parts] != [joined + ".001", joined + ".002"]
             or sum(r["size"] for r in parts) != size):
-        raise ValueError("docs/kuri-r2.json: part names or sizes disagree with the joined ZIP")
+        raise ValueError("build/kuri-r2.json: part names or sizes disagree with the joined ZIP")
     assets.update({r["name"]: (r["size"], r["sha256"]) for r in parts})
-    return TAG, assets
+    return TAG, page_assets, assets
 
 
 def published_checks(releases, editor, stages, expected):
@@ -164,9 +165,9 @@ def main():
     errors.extend(navigation(docs))
     errors.extend(portable_links(ROOT, tracked))
     sys.path.insert(1, str(ROOT / "app"))
-    stage_tag, assets = stage_assets()
+    stage_tag, page_assets, assets = stage_assets()
     page = (ROOT / "docs/index.html").read_text(encoding="utf-8")
-    issues, selected = download_links(docs, page, stage_tag, assets)
+    issues, selected = download_links(docs, page, stage_tag, page_assets)
     errors.extend(issues)
     if args.published and not issues:
         with urlopen(f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=100", timeout=20) as response:

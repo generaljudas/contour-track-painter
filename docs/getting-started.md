@@ -1,6 +1,6 @@
 # Setup and first track
 
-**Drive a finished stage.** [Download a Christmas Rally R2 ZIP](https://generaljudas.github.io/contour-track-painter/) for El Habal, Pánuco, Free Draw Hairpin Test or Kuri Bush. For Kuri Bush, [join both parts](https://generaljudas.github.io/contour-track-painter/#join-kuri) first. Verify the complete ZIP against the [R2 release checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). Close the game and remove any previous copy of that route through its original manager. In ACR Launcher choose **Install mods**, select the unopened ZIP, choose **Install**, then **Launch**. Look under **Contour Stages** in offline Free Practice.
+**Drive a finished stage.** [Download a Christmas Rally R2 ZIP](https://generaljudas.github.io/contour-track-painter/) for El Habal, Pánuco or Free Draw Hairpin Test. Verify the complete ZIP against the [R2 release checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). Close the game and remove any previous copy of that route through its original manager. In ACR Launcher choose **Install mods**, select the unopened ZIP, choose **Install**, then **Launch**. Look under **Contour Stages** in offline Free Practice.
 
 **Make or edit a stage.** [Download the complete Contour 0.3.26 Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.26). It includes El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey.
 
@@ -307,7 +307,7 @@ Save a named draft for each unpublished painting you want to rebuild. Once the e
 
 ### Recover a published stage
 
-**In 0.3.26**, use the [R2 download page](https://generaljudas.github.io/contour-track-painter/) to get another copy of a published stage. Use its Kuri Bush join tool for the two-part download.
+**In 0.3.26**, use the [R2 download page](https://generaljudas.github.io/contour-track-painter/) to get another copy of a published stage. For Kuri Bush recovery, follow the two-part download instructions in the [R2 release notes](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2).
 
 **On `main`**, choose **Project → Recover published stage**. Pick a Christmas Rally R2 Forward stage and click **Download ZIP**. Contour downloads from [GitHub Releases](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2), joins both Kuri Bush parts when needed and verifies the complete ZIP against the published SHA-256 digest. The ZIP goes into Downloads. An existing matching ZIP is reused. A different file with the same name stays untouched. **All GitHub releases** opens the other releases.
 
