@@ -1,4 +1,6 @@
 import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 import g from './geometry.js';
 import bank from './banking.js';
@@ -380,4 +382,55 @@ test('a 2 m view preserves a five-centimetre crest within one metre of road',()=
   assert.ok(bank.sample(edited,500).z>.04);
   near(bank.sample(edited,499.5).z,0);
   near(bank.sample(edited,500.5).z,0);
+});
+
+// Exercise the actual canvas renderer, including which surfaces reach the screen.
+const renderer=readFileSync(new URL('./drive-view.js',import.meta.url),'utf8');
+function render(route,station){
+  const road=[],sky=[];
+  let path;
+  const ctx={
+    setTransform(){},setLineDash(){},createLinearGradient:()=>({addColorStop(){}}),fillRect(){},
+    beginPath(){path=[]},lineTo(x,y){assert.ok(Number.isFinite(x+y));path.push([x,y])},
+    closePath(){},fill(){if(this.fillStyle==='#ac896a')road.push(path)},stroke(){}
+  };
+  const view=runInNewContext(renderer+'\n;driveView',{
+    Banking:bank,FreeDraw:g,devicePixelRatio:1,stroke(){},
+    dot(ctx,x,y,r,fill){if(fill==='#fff4c8')sky.push([x,y])}
+  });
+  const canvas={clientWidth:1200,clientHeight:600,getContext:()=>ctx};
+  const {halfSpan}=view(canvas,route,station);
+  assert.ok(halfSpan>0);
+  return {road,sky};
+}
+for(const turn of [-1,1]){
+  test('the visible return leg survives a tight hairpin '+turn,()=>{
+    const route=g.build(sketch([[0,0],[65,0],{turn,radius:9},[5,turn*18]]));
+    const {road}=render(route,8);
+    // A point on the return straight, 40 m ahead and 18 m to the side.
+    const back=672*5.5/(600*.62), x=600+turn*18*672/(back+40), y=162+144*back/(back+40);
+    assert.ok(road.some(face=>{
+      const xs=face.map(p=>p[0]),ys=face.map(p=>p[1]);
+      return Math.min(...xs)<x&&Math.max(...xs)>x&&Math.min(...ys)<y&&Math.max(...ys)>y;
+    }));
+  });
+}
+test('a second bend re-enters after the route goes behind the camera',()=>{
+  const route=g.build(sketch([[0,0],[65,0],{turn:1,radius:8},[0,16],{turn:-1,radius:8},[120,32]]));
+  const {road}=render(route,25);
+  assert.ok(road.some(face=>face.every(([x,y])=>x>900&&x<1100&&y<190)));
+  // No polygon bridges the two legs across the invisible part of the bend.
+  for(const face of road){
+    const depth=face.map(([,y])=>144*(672*5.5/(600*.62))/(y-162));
+    assert.ok(Math.max(...depth)-Math.min(...depth)<10); // 5.5 m wide, at most 2.5 m between rows
+  }
+});
+test('the sky disk stays on one world bearing and leaves the frame behind the camera',()=>{
+  function sky(theta){
+    return render(g.build(sketch([[0,0],[100*Math.cos(theta),100*Math.sin(theta)]])),30).sky;
+  }
+  const [[x,y]]=sky(0),[[u,v]]=sky(.3);
+  near(Math.atan((x-600)/672)-Math.atan((u-600)/672),.3);
+  assert.ok(y>0&&v>0&&x>u);
+  assert.deepEqual(sky(Math.PI),[]);
 });
