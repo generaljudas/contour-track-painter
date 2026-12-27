@@ -285,8 +285,24 @@ def _cell_package(source, actor, tail, level, ident, component_body, *, static=N
     return saved
 
 
+def forest_detail(mesh, pavement=False, extended=False):
+    """LOD scale and fade distances in metres. Keep woody plants on their own materials."""
+    if pavement:
+        from munster_forest import DETAIL
+        if mesh in DETAIL:
+            return .85, *DETAIL[mesh]
+    detail = {'SM_Stones_and_Pebbles_Pack_001': ((22, 40), (70, 105)),
+              'SM_DeadBranchesqjuwd01': ((25, 52), (75, 125)),
+              'SM_WildGrass01': ((42, 76), (100, 170)),
+              'SM_Ribwort_01': ((42, 76), (100, 170)),
+              'SM_Drygrass09': ((60, 95), (120, 195))}
+    pair = detail.get(mesh.rsplit('/', 1)[-1])
+    if pair:
+        return (1., *pair[1]) if extended and not pavement else (.85, *pair[0])
+
+
 @lru_cache(160)
-def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=False):
+def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=False, extended=False):
     """Rebuild a stock HISM tree with up to four contiguous child subtrees."""
     pk,actor,tail,mesh_ref=variant_template(mesh,greece,forest)
     body=pk.export_bytes(pk.exports[1])
@@ -345,19 +361,14 @@ def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=F
     distances = b''
     if forest:
         # Only ground detail. Leave all woody ranges, LOD scales and shadows alone.
-        detail = {'SM_Stones_and_Pebbles_Pack_001': (22, 40), 'SM_DeadBranchesqjuwd01': (25, 52),
-                  'SM_WildGrass01': (42, 76), 'SM_Ribwort_01': (42, 76), 'SM_Drygrass09': (60, 95)}
-        if pavement:
-            from munster_forest import DETAIL
-            if mesh in DETAIL:
-                detail[mesh.rsplit('/', 1)[-1]] = DETAIL[mesh]
-        limits = detail.get(mesh.rsplit('/', 1)[-1])
+        limits = forest_detail(mesh, pavement, extended)
         if limits:
             if game().build != '26756580':
                 raise ValueError('Unexpected forest foliage layout.')
             small = True
             fields = sorted(fields+[18, 20, 21])
-            distances = struct.pack('<fii', .85, limits[0]*100, limits[1]*100)
+            scale, start, end = limits
+            distances = struct.pack('<fii', scale, start*100, end*100)
     if distant and (not forest or '/Foliage/Trees/' not in mesh or game().build != '26756580'):
         raise ValueError('Unsupported distant tree shadow layout.')
     if small or distant:
@@ -379,11 +390,12 @@ def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=F
     return result,actor,tail,mesh_ref
 
 
-def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,forest=False,distant=False,pavement=False):
+def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,forest=False,distant=False,pavement=False,
+           extended=False):
     if not 1 <= len(plants) <= (224 if dense else CAPACITY):
         raise ValueError("Invalid native batch size.")
     capacity = next(n for n in (56, 112, 224) if n >= len(plants))
-    source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity, forest, distant, pavement) if dense
+    source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity, forest, distant, pavement, extended) if dense
                                  else variant_template(mesh_path, greece, forest))
     body=source.export_bytes(source.exports[1]);off,count=find_instances(body)
     if count!=capacity:raise ValueError("Instance count changed.")

@@ -11,6 +11,55 @@ import new_stage_cook as cooker
 
 
 class ImportedCookTests(unittest.TestCase):
+    def test_extended_visibility_is_opt_in_for_gravel_and_only_pins_welsh_trees(self):
+        import forest_canopy
+        import numpy as np
+        route = self.track()
+        fit = dict(rotation=np.eye(3), origin_ue_m=np.zeros(3))
+        meshes = list(forest_canopy.SLOTS) + ['/Game/Foliage/Trees/SM_Other', '/Game/SM_WildGrass01']
+        assets = {m: dict(path=m) for m in meshes}
+        plants = [dict(id=str(i), mesh=m, position=[10., 0., 0.]) for i, m in enumerate(meshes)]
+        for option, surface, forest, expected in (
+                (None, 'fine_gravel', True, False), ('extended', 'fine_gravel', True, True),
+                ('extended', 'asphalt', True, False), ('extended', 'fine_gravel', False, False)):
+            route.metadata['forest_visibility'] = option
+            route.road['surface'] = surface
+            for exterior in (False, True):
+                with patch('new_stage_cook.distant_trees', return_value=set()), patch(
+                        'native_foliage.encode', side_effect=lambda *a, **kw: (b'', {'copy_id': str(a[3])})) as enc:
+                    records, _ = cooker.encode_cells(plants, assets, fit, route, False, lambda _: None,
+                                                     forest=forest, exterior=exterior)
+                self.assertCountEqual([r['mesh'] for r in records], meshes)
+                self.assertTrue(all(c.kwargs.get('extended', False) == expected for c in enc.call_args_list))
+                pins = {r['mesh'] for r in records if r.get('stream_with_route')}
+                self.assertEqual(pins, set(forest_canopy.SLOTS) - {forest_canopy.WILLOW} if expected else set())
+
+    def test_extended_ground_detail_and_reuse(self):
+        from native_foliage import forest_detail
+        import workflow
+        for mesh, original, extended in (
+                ('WildGrass01', (42, 76), (100, 170)), ('Ribwort_01', (42, 76), (100, 170)),
+                ('Drygrass09', (60, 95), (120, 195)), ('DeadBranchesqjuwd01', (25, 52), (75, 125)),
+                ('Stones_and_Pebbles_Pack_001', (22, 40), (70, 105))):
+            self.assertEqual(forest_detail('SM_'+mesh), (.85, *original))
+            self.assertEqual(forest_detail('SM_'+mesh, extended=True), (1., *extended))
+        self.assertIsNone(forest_detail('SM_SpruceWales02', extended=True))
+        self.assertEqual(cooker.writers(), cooker.writers(extended=True))
+        self.assertEqual(cooker.writers(forest=True, pavement=True),
+                         cooker.writers(forest=True, pavement=True, extended=True))
+        self.assertNotEqual(cooker.writers(forest=True), cooker.writers(forest=True, extended=True))
+        for extra in ({}, {'camber': {}}, {'base_content': 'saved'}):
+            for extended in (False, True):
+                signature = cooker.writers(forest=True, extended=extended)
+                version = dict(surround='forest_360', writers=signature.copy())
+                job = dict(stage=self.track().key, writers=signature, plan=dict(stage_version=version), **extra)
+                self.assertFalse(workflow.requires_rebuild(job))
+                version['writers'] = cooker.writers(forest=True, extended=not extended)
+                self.assertTrue(workflow.requires_rebuild(job))
+                version['writers'] = signature
+                signature['forest_visibility'] = 0
+                self.assertTrue(workflow.requires_rebuild(job))
+
     def test_forest_keeps_tree_shadows_at_each_switchback_and_separates_far_stems(self):
         import numpy as np
         from scipy.spatial import cKDTree

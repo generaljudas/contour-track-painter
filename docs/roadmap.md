@@ -14,6 +14,7 @@ The [original ACR and Contour study](stage-performance/README.md) compares ten o
 
 - [ ] Correct and verify the [56-slot instance ordering](stage-performance/hism/README.md) with the same placements and a separate cached-bounds test.
 - [ ] Measure ground-cover settings, hierarchy size, package grouping, distant proxies and terrain detail one at a time. Preserve the [rejected 4× result](stage-performance/timing/README.md) as a warning about nearby shrubs appearing abruptly.
+- [ ] Check the [extended Forest Gravel visibility trial](welsh-forest.md#extended-forest-visibility) in motion. Compare the approach to exposed verges and distant tree lines, loading time, memory use and frame times.
 - [ ] Capture matched stock and Contour drives with the [benchmark protocol](stage-performance/README.md#6-the-test-that-can-decide-the-performance-question). Record frame times, stalls and driver feedback separately.
 
 ## Earlier milestones and outstanding work

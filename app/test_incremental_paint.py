@@ -159,6 +159,17 @@ class IncrementalPaintTests(unittest.TestCase):
                 self.assertIsNone(try_build(new, workspace/'out'))
                 build.assert_not_called()
                 audit['native_world'] = native
+                # Do not reuse a previous draw distance or spatial layout in either direction.
+                old['far_away'] = new['far_away'] = {'preset':'forest_360'}
+                for extended in (False, True):
+                    metadata = {'forest_visibility':'extended'} if extended else {}
+                    route = SimpleNamespace(revision='same', metadata=metadata, road={'surface':'fine_gravel'})
+                    audit['writers'] = writers(forest=True, extended=not extended)
+                    with patch('project.track', return_value=route), patch('forest_shade.same_cover') as cover:
+                        self.assertIsNone(try_build(new, workspace/'out'))
+                        cover.assert_not_called()
+                        build.assert_not_called()
+                audit['writers'] = writers()
                 old['far_away'] = new['far_away'] = {'preset':'elatia_360'}
                 audit['ground_style'] = {'style':'greece-gravel-v1', 'material':'gravel'}
                 audit['horizon'] = {'preset':'elatia_360', 'material':'sand'}

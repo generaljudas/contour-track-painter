@@ -26,7 +26,12 @@ from scene import fingerprint
 WRITER_VERSION = 5
 
 
-def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=False):
+def extended_visibility(track):
+    return (getattr(track, 'metadata', {}).get('forest_visibility') == 'extended'
+            and track.road.get('surface') == 'fine_gravel')
+
+
+def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=False, extended=False):
     # Stored in the build and the pending job. Only the road writer
     # participates in the immutable ground key.
     from replay_cameras import VERSION as replay
@@ -45,6 +50,8 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
                 versions['forest_packing'] = FOREST_PACKING
             versions['forest_shadow'] = 1
             versions['forest_shade'] = 1
+            if extended and not pavement:
+                versions['forest_visibility'] = 1
             if wide_survey and not pavement:
                 versions['forest_survey'] = 1
     if pavement:
@@ -296,6 +303,7 @@ def distant_trees(plants, assets, track, *, paved_exterior=False):
 def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, forest=False, exterior=False):
     from native_cook import FOREST_PACKING, compact_batches
     from native_foliage import encode, encode_structure, uses_static_mesh
+    from forest_canopy import SLOTS, WILLOW
     origin = np.asarray(fit['origin_ue_m'])
     main_path = 'acr/Content/Levels/'+track.level+'.umap'
     tiles = defaultdict(list)
@@ -303,6 +311,12 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
     # foreground batching tight for the verge and high-frequency detail.
     packing = bool(forest and FOREST_PACKING)
     pavement = forest and getattr(track, 'road', {}).get('surface') == 'asphalt'
+    extended = forest and extended_visibility(track)
+    options = {}
+    if pavement:
+        options['pavement'] = True
+    if extended:
+        options['extended'] = True
     far = distant_trees(plants, assets, track, paved_exterior=pavement and exterior) if forest else set()
     span = (75 if packing else 100) if exterior else 50
     structures = []
@@ -330,7 +344,9 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
             else:
                 raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece,
                                      dense=dense, forest=forest, distant=distant,
-                                     **({'pavement': True} if pavement else {}))
+                                     **options)
+                if extended and mesh in SLOTS and mesh != WILLOW:
+                    record['stream_with_route'] = True
                 if distant:
                     record['distant_tree'] = True
         except (ValueError, KeyError, NotImplementedError) as exc:
@@ -635,6 +651,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
             progress('Balancing ground cover under the local canopy.')
             horizon_report['canopy_shade'] = shade_grass(fs, track.level, records + course_records, outputs, ground_art)
         horizon_report['distant_tree_groups'] = sum(bool(r.get('distant_tree')) for r in records + course_records)
+        if extended_visibility(track):
+            horizon_report['route_tree_groups'] = sum(bool(r.get('stream_with_route')) for r in records + course_records)
     main = stream_cells(prior, records + streams, track)
     lighting = None
     if imperial or not driver_trial:
@@ -735,6 +753,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision, **recipe,
                 project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(
                     driver_trial=driver_trial, forest=forest, pavement=pavement,
+                    extended=forest and extended_visibility(track),
                     wide_survey=forest and not pavement and dune_fade.wide_survey(track)),
                 photo_sha256=fingerprint(doc.get("loading_photo")), lighting=lighting,
                 representation='lidar-world-native-hism', changes=len(doc.get('added', [])),
