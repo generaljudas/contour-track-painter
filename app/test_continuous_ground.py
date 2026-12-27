@@ -98,6 +98,30 @@ class GravelUVTests(unittest.TestCase):
         self.assertTrue(active[copies].all())
         self.assertEqual(groups[copies[0]], groups[copies[1]])
 
+    def test_banked_gravel_uses_one_frame_across_tiles_and_materials(self):
+        from camber_geometry import _match_gravel_frames
+        lane = attrs(self.strip(4, 2.)).copy()
+        lane['uv'][6, 0] = 1.
+        edge = lane[[0, 0, 6, 7, 13, 14, 20, 21, 27]].copy()
+        edge['uv'][1, 1::2] += [16, 8, 1, 1]
+        edge['uv'][2, 0] = 0.
+        edge['normal'][3] *= -1
+        edge['tangent'][4] *= -1
+        edge['uv'][5, 0] += 1
+        edge['uv'][6, 1] += .25
+        edge['position'][7, 1] += .01
+        fitted, out = lane.copy(), edge.copy()
+        fitted['normal'] = (0., .6, .8)
+        fitted['tangent'] = (0., .8, -.6)
+        out['position'][8, 2] += 1
+        expected = out.copy()
+        for field in ('normal', 'tangent'):
+            expected[field][:3] = fitted[field][[0, 0, 6]]
+        before = fitted.tobytes()
+        _match_gravel_frames(lane, edge, fitted, out)
+        self.assertEqual(fitted.tobytes(), before)
+        self.assertEqual(out.tobytes(), expected.tobytes())
+
     def test_only_editor_changes_the_pinned_gravel_writer(self):
         from new_stage_cook import writers
         current = writers()

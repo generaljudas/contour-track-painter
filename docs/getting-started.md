@@ -140,6 +140,8 @@ For **Desert Dunes Fill**, use **Skyline** on an imported survey to compare the 
 
 ## Add camber to an installed road
 
+In the source preview, **Build & Install** can also be available for an older banked Elatia Blend or Welsh Forest road with no new edits. Use it inside **Camber in 3D** to refresh the gravel shading without changing your turns. Check the selected road and edit count before installing. A scenery-only rebuild preserves the previously approved edges.
+
 1. Open a Free Draw or LiDAR draft and choose **Camber in 3D** above the map. This opens the installed Forward stage for that road, including its saved turns and passes. If the road is missing, use **Build & Install** on the painting with a full Forward stage and continuous dirt.
 2. Click the route map or type metres from the start. Press **W** to speed up and **S** to slow down or reverse. Release to cruise. Hold **Shift** for 5× speed, even while moving. Press **Space** to stop. Shift-click **±10 m** to jump 100 m. Scroll to zoom. The preview shows road geometry without scenery. The dashed white cross-section shows the original surface.
 3. As you cruise, **Added camber** and **Bank width** follow your position, including where banks overlap. Grab either slider to adjust just the stretch you travel. The other slider keeps following the road. Release to keep cruising. You can also hold the left mouse button on the road preview and drag sideways to change the angle. **Esc** cancels a gesture. **Undo** reverses the entire gesture, even when changing direction takes more than one 16° pass.

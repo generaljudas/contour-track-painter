@@ -5,6 +5,19 @@ from camber_geometry import expanded_bounds, displacements, profile, verify_reli
 
 
 class InstalledRoadTests(unittest.TestCase):
+    def test_gravel_refit_is_only_offered_to_older_banked_profiles(self):
+        from camber import _needs_gravel_shading
+        from gravel_surface import PROFILE_ID, FOREST_PROFILE
+        for profile in (PROFILE_ID, FOREST_PROFILE, None, 'other'):
+            audit = dict(ground_style=dict(surface_trial=dict(profile=profile)))
+            self.assertFalse(_needs_gravel_shading(audit))
+            audit['camber'] = dict(edits=[], verge_fit=True)
+            self.assertFalse(_needs_gravel_shading(audit))
+            audit['camber']['edits'].append(dict(at=800, length=60, degrees=8))
+            self.assertEqual(_needs_gravel_shading(audit), profile in (PROFILE_ID, FOREST_PROFILE))
+            audit['camber']['gravel_shading'] = 1
+            self.assertFalse(_needs_gravel_shading(audit))
+
     def test_legacy_verge_requires_exact_repair_and_same_footprint(self):
         from unittest.mock import Mock, patch
         from banked_paint import verify_verge_repair
