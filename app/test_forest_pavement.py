@@ -203,6 +203,57 @@ class PavementTests(unittest.TestCase):
             np.testing.assert_allclose(soil['normal'][contact, 2], 1./np.hypot(1., slope))
         self.assertTrue(np.all(np.isfinite(soil['uv'])))
 
+    def test_both_edges_drift_gradually_even_on_a_constant_width_survey(self):
+        from forest_pavement import _insets
+        s = np.arange(0., 400., .8)
+        w = np.full_like(s, 5.1)
+        edges = np.full((2, len(s)), .85)
+        margin = _insets(s, w, edges, np.zeros_like(edges))
+        a, b = margin[:, 35:-35]
+        self.assertGreater(np.ptp(a+b), .18)
+        self.assertGreater(np.ptp(a-b), .19)
+        self.assertGreater(min(a.min(), b.min()), .38)
+        self.assertLessEqual(np.max(abs(np.diff(margin))/np.diff(s)), .0450001)
+
+    def test_leaf_drifts_use_lane_height_and_leave_manual_items_and_stones_outside(self):
+        for cross_slope in (0., .08):
+            with self.subTest(cross_slope=cross_slope):
+                self._check_leaf_drift(cross_slope)
+
+    def _check_leaf_drift(self, cross_slope):
+        from copy import deepcopy
+        from forest_fill import MARK
+        from ground_sampling import sample_heights
+        import munster_forest as forest
+
+        track, _ = _survey(cut=True)
+        for surface in [track.road['driving_mesh'], *track.road['terrain'].values()]:
+            surface['vertices'] = [(x, y, z+y*cross_slope) for x, y, z in surface['vertices']]
+        track.ground = project.Ground(track.road)
+        paths = {'leaf': forest.LEAVES, 'stone': forest.STONES, 'curl': forest.CURLS}
+        assets = {key: dict(path=forest.ASSETS[k]) for key, k in paths.items()}
+        xy = np.array([(s, y) for s in np.arange(80., 210., .7) for y in (-2.2, 2.2)])
+        z = sample_heights(track.ground, xy)
+        rows = [dict(id=MARK+'litter-munster-0-'+str(i), mesh=('leaf', 'curl')[i%2],
+                     road_clearance_m=.2, station_m=x, offset_m=y, position=[x, y, h],
+                     axes=np.eye(3).tolist(), scale=1.)
+                for i, ((x, y), h) in enumerate(zip(xy, z, strict=True))]
+        hand = deepcopy(dict(rows[0], id='manual'))
+        stones = [deepcopy(dict(p, mesh='stone')) for p in rows[:30]]
+        before = deepcopy(hand)
+        forest.seat(rows+stones+[hand], assets, track)
+        self.assertEqual(before, hand)
+        self.assertTrue(all(abs(p['position'][1]) == 2.2 for p in stones))
+        for side in (-1, 1):
+            moved = [p for p in rows if p['offset_m']*side > 0 and abs(p['position'][1]) < 2.]
+            self.assertGreater(len(moved), 10)
+            self.assertLess(len(moved), len(rows)//2)
+            for p in moved:
+                self.assertGreater(p['position'][1]*side, 1.52)
+                self.assertAlmostEqual(p['position'][2], .002+cross_slope*p['position'][1])
+                up = np.array([0., -cross_slope, 1.])/np.hypot(1., cross_slope)
+                np.testing.assert_allclose(p['axes'][2], up, atol=1.e-10)
+
     def test_inset_rate_and_width_budget_across_pinches_and_irregular_rows(self):
         from forest_pavement import _insets
         s = np.cumsum(np.resize([.4, .8, 1.8], 165))

@@ -296,6 +296,60 @@ OFFSET = {ASSETS[i]: z for i, z in (
     (CURLS, .002), (CHIPS, -.006), (GRIT, -.005), (FERN_A, -.03), (FERN_B, -.03))}
 
 
+def _leaf_drift(batch, assets, track, positions, gradient):
+    """Fit some generated leaf meshes to the earth part of the driving mesh."""
+    from forest_pavement import _insets
+    from project import Ground
+
+    leaves = [i for i, (p, _) in enumerate(batch)
+              if p['id'].startswith(MARK+'litter-munster-')
+              and assets[p['mesh']]['path'] in (ASSETS[LEAVES], ASSETS[CURLS])
+              and .09 <= p['road_clearance_m'] <= .42 and p['scale'] <= 1.13]
+    if not leaves:
+        return
+    # Work from the saved anchors every time. Painted objects keep their
+    # coordinates. Only the rendered positions of these short drifts move.
+    xy = positions[leaves, :2]
+    patch = noise(xy, 2.7, 418)+.38*noise(xy, 1.2, 932)
+    ids = np.asarray(leaves)[patch > .08]
+    if not len(ids):
+        return
+    road = track.road
+    stations = track.station
+    lane = np.asarray(road['driving_mesh']['vertices']).reshape(len(stations), 7, 3)
+    sides = np.stack((lane[:, 0], lane[:, -1]))
+    outer = np.stack([np.asarray(road['terrain'][name+'-shoulder']['vertices'])
+                      .reshape(-1, 2, 3)[:, i] for i, name in enumerate(('left', 'right'))])
+    widths = np.linalg.norm(sides[1, :, :2]-sides[0, :, :2], axis=1)
+    columns = np.linalg.norm((sides-np.stack((lane[:, 1], lane[:, -2])))[:, :, :2], axis=2)
+    margins = _insets(stations, widths, columns, outer[:, :, 2]-sides[:, :, 2])
+    along = np.array([batch[i][0]['station_m'] for i in ids])
+    side = np.array([int(batch[i][0]['offset_m'] > 0) for i in ids])
+    # Keep pivots on the soil side of the visible seam. A few individual
+    # leaves can overhang the asphalt. Do not add instances or alter grip.
+    margin = np.choose(side, [np.interp(along, stations, m) for m in margins])
+    scatter = noise(positions[ids, :2], .29, 157)
+    inward = margin-np.clip(.09+.16*scatter, .015, .29)
+    half = np.interp(along, stations, widths)*.5
+    row = np.clip(np.searchsorted(stations, along)-1, 0, len(stations)-2)
+    t = (along-stations[row])/(stations[row+1]-stations[row])
+    edge = sides[side, row]*(1.-t[:, None])+sides[side, row+1]*t[:, None]
+    centre = lane[row, 3]*(1.-t[:, None])+lane[row+1, 3]*t[:, None]
+    target = edge+(centre-edge)*(inward/half)[:, None]
+    eligible = ((inward > .07) & (half-inward > 1.52)
+                & (np.linalg.norm(target[:, :2]-positions[ids, :2], axis=1) < 1.05))
+    # Query the actual lane triangle, including cross slope. Keep the
+    # original anchor if the queried height differs by 6 cm or more.
+    ground = Ground(dict(road, terrain={'lane': road['driving_mesh']}))
+    slope = np.empty((len(ids), 2))
+    z = sample_heights(ground, target[:, :2], gradients=slope)
+    valid = eligible & (abs(z-target[:, 2]) < .06) & (np.linalg.norm(slope, axis=1) < .60)
+    target[:, 2] = z
+    gradient[ids[valid]] = slope[valid]
+    for index, point in zip(ids[valid], target[valid], strict=True):
+        batch[index][0]['position'] = point.tolist()
+
+
 def seat(plants, assets, track):
     """Seat just this recipe's floor cover on the triangles used by the survey."""
     seat_rocks(plants, assets, track)
@@ -316,6 +370,7 @@ def seat(plants, assets, track):
         z = sample_heights(track.ground, positions[:, :2], gradients=gradient)
         if not np.isfinite(z).all() or np.max(abs(z-positions[:, 2])) > .002:
             raise ValueError('The paved bank no longer matches its placement survey.')
+        _leaf_drift(batch, assets, track, positions, gradient)
         forward = np.array([p['axes'][0] for p, _ in batch], dtype=float)
         up = np.column_stack((-gradient, np.ones(len(batch))))
         up /= np.linalg.norm(up, axis=1)[:, None]

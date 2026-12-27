@@ -89,10 +89,10 @@ def _edge_parent(game, art, root, lane, trim):
     edge = root+EDGE_PARENT.rsplit('/', 1)[1]
     forest = root+FOREST_EDGE.rsplit('/', 1)[1]
     art.update(override(game, EDGE_PARENT, edge, {
-        'Base_Tint_Exterior': ((.6, .6, .6, 0.), (.57, .54, .50, 0.)),
+        'Base_Tint_Exterior': ((.6, .6, .6, 0.), (.55, .56, .55, 0.)),
     }))
     art.update(override(game, FOREST_EDGE, forest, {
-        'Trim_SpecularExteriorNear': (.5, .06),
+        'Trim_SpecularExteriorNear': (.5, .14),
         'Trim_SpecularExteriorFar': (.05, .035),
     }))
     _link_parent(art, edge, LANE, lane)
@@ -109,8 +109,8 @@ def _inner_edge(game, art, root, lane):
 
     local = root+INNER_PARENT.rsplit('/', 1)[1]
     art.update(override(game, INNER_PARENT, local, {
-        'Base_Tint_Exterior': ((.6, .6, .6, 0.), (.57, .54, .50, 0.)),
-        'Trim_SpecularExteriorNear': (.2, .06),
+        'Base_Tint_Exterior': ((.6, .6, .6, 0.), (.55, .56, .55, 0.)),
+        'Trim_SpecularExteriorNear': (.2, .10),
         'Trim_SpecularExteriorFar': (.05, .035),
     }))
     _link_parent(art, local, LANE, lane)
@@ -142,7 +142,7 @@ def _materials(game, level):
         _material(game, source, target, targets, art, tile=ROOT+'TerrainMasks/T_Munster1030_')
     lane = root+LANE.rsplit('/', 1)[1]
     art.update(override(game, LANE, lane, {
-        'Base_Tint': ((.5, .5, .5, 0.), (.351, .393, .441, 0.)),
+        'Base_Tint': ((.5, .5, .5, 0.), (.411, .433, .457, 0.)),
         'AsphaltTyreMarks_PersistentTyreMarksIntensity': (.2, .055),
         'AsphaltTyreMarks_VertexColorRemapMiddleValue': (1.6, .46),
         'AsphaltTyreMarks_NormalBlendPower': (.6, .28),
@@ -370,7 +370,12 @@ def _insets(station, span, edges, rise):
     room = np.clip((span-3.4)/2., 0., 1.)
     bank = np.clip((np.abs(rise)-.06)/.48, 0., 1.)
     half = span/2
-    desired = half-(.24+.46*room+.24*bank)
+    # Let the two edges breathe independently over several car lengths,
+    # even on constant-width surveys. Retain the full reserve on steep cuts.
+    phase = np.array([[0.], [1.9]])
+    drift = (.093*np.sin(.084*s+phase)+.077*np.sin(.177*s-1.3*phase)
+             +.058*np.cos(.261*s+.74*phase))
+    desired = half-(.24+.46*room+.24*bank+room*(1.-bank)*drift)
     # Filter the visible half width, not the margin. Otherwise a brief
     # narrowing of the survey can put a kink in the edge of the asphalt.
     grid = np.linspace(0., s[-1], max(2, int(np.ceil(s[-1]*2))+1))
@@ -474,7 +479,11 @@ def _sections(parts, track):
         if np.any(width < .001):
             raise ValueError('A shoulder has no width.')
         _project(strip, sign*(span/2+distance), s, span, across, bend, edge=distance/width)
-        fade = np.rint((strip['color'][1:-1, i] >> 24)*EDGE_U).astype('<u4') << 24
+        # Break up the moist soil line over shorter distances than the
+        # road width. Give both copies of this shared row the same mask.
+        along = s[1:-1, 0]
+        coverage = EDGE_U+.078*np.sin(.78*along+sign)+.054*np.cos(1.75*along-2*sign)
+        fade = np.rint((strip['color'][1:-1, i] >> 24)*coverage).astype('<u4') << 24
         strip['color'][1:-1, 1-i] = fade
         lane['color'][1:-1, j] = fade
         # Use the same fraction on every edge incident to an outer
