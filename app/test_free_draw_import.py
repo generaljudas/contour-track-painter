@@ -36,6 +36,20 @@ class FreeDrawImportTests(unittest.TestCase):
         np.testing.assert_allclose(wheels[:, 4, 2]-wheels[:, 2, 2], np.asarray(original['camber'])*.017, atol=2e-6)
         self.assertNotIn('terrain_grid', source)
 
+    def test_generated_stage_survives_native_mesh_preparation(self):
+        import subprocess
+        script = """
+const g=require('./geometry.js'), generate=require('./stage.js');
+let seed=137;
+const random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+process.stdout.write(JSON.stringify(generate(g,4200,'wild','rolling',5.5,random).road.doc));
+"""
+        sketch = subprocess.check_output(['node', '-e', script], cwd=geometry_folder(), text=True)
+        result = prepare(sketch, 'Blind run', 'lidar-123456789abc')
+        self.assertEqual(result['road']['authored_runout_m'], 120)
+        self.assertEqual(result['sample']['sketch'], json.loads(sketch))
+        self.assertGreater(np.ptp(np.asarray(result['road']['centre'])[:, 2]), 5)
+
     def test_create_assigns_independent_keys(self):
         sketch = self.example()
         with patch('imported_track._store', side_effect=lambda key, name, mode, result: key):

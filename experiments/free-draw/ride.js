@@ -64,7 +64,13 @@ $('level').onclick=()=>{
   edit({...doc,[tool]:pass.finish(doc[tool])});
 };
 
+function setMini(visible) {
+  $('mini').hidden=!visible;
+  $('toggleMini').setAttribute('aria-pressed',String(visible));
+}
+$('toggleMini').onclick=()=>{setMini($('mini').hidden);drawRide()};
 function drawMini(p) {
+  if ($('mini').hidden) return;
   const {ctx,w,h}=surface('mini');
   const line=route.line;
   let l=Infinity,r=-Infinity,top=Infinity,bottom=-Infinity;

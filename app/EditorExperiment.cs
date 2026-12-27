@@ -35,7 +35,7 @@ sealed class EditorExperiment : UserControl {
             if(name=="feature_engine.js"||!(name.EndsWith(".js")||name.EndsWith(".css")||name=="index.html"))continue;
             content["/"+name]=files.ContainsKey(name)?(string)files[name]:File.ReadAllText(path);
         }
-        foreach(var name in new[]{"index.html","sketch.css","geometry.js","banking.js","drive-view.js","sketch.js","side-view.js","ride.js"})
+        foreach(var name in new[]{"index.html","sketch.css","geometry.js","stage.js","banking.js","drive-view.js","sketch.js","side-view.js","ride.js"})
             content["/api/free-draw/"+name]=File.ReadAllText(Path.Combine(root,"free-draw",name));
     }
     // Keep the normal editor layout usable even with the conversation docked.

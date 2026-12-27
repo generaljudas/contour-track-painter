@@ -75,3 +75,22 @@ const old=await roadReply(async method=>{
 },snapshot,text,[]);
 assert.match(old.reply,/local road commands/);
 console.log('Road Wizard quick edits, request boundaries, stale editor checks and planner passed.');
+
+const fresh={state:{mode:'plan',stageGenerator:1,length:0,points:0},current:()=>true};
+const wild=road('stage','4200,wild,rolling,5.5');
+const offline=async()=>{throw Error('offline')};
+const challenge='draw me up a wild stage, turn after turn after turn, i dont want to know whats coming when im driving this';
+assert.deepEqual((await roadReply(offline,fresh,challenge,[])).operation,wild);
+assert.deepEqual((await roadReply(offline,fresh,'Create a 2.5 km fast downhill stage 6 m wide',[])).operation,
+ road('stage','2500,fast,descent,6'));
+assert.deepEqual(checkRoadAction('plan',wild),['stage',4200,'wild','rolling',5.5]);
+for(const mode of ['installed','survey'])assert.throws(()=>checkRoadAction(mode,wild));
+for(const detail of ['0,wild,rolling,5','10001,fast,climb,6','500,fast,climb,16','800,flowing,?,5','500,fast,flat,5,2'])
+ assert.throws(()=>checkRoadAction('plan',road('stage',detail)));
+for(const message of ['Do not draw a wild stage','Make the road wider','Give the road 3 degrees of camber'])
+ assert.equal((await roadReply(offline,fresh,message,[])).operation,undefined);
+assert.equal((await roadReply(offline,snapshot,challenge,[])).operation,undefined);
+await assert.rejects(plan({state:{roadEditor:{mode:'plan'}},turns:[]},[wild]));
+const stageContext={state:{roadEditor:fresh.state},turns:[]};
+const hosted=async method=>method==='status'?{chat:true,workspace:2,roadEditor:1,stageGenerator:1}:plan(stageContext,[wild]);
+assert.deepEqual((await roadReply(hosted,fresh,'Make me a real rollercoaster',[])).operation,wild);

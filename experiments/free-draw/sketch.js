@@ -510,10 +510,28 @@ function wizardSketch(){
   const current=()=>ready()&&route===before&&position()===station&&mode===($('ride').hidden?'plan':tool);
   const {length,line}=route;
   const sample=length?Banking.sample(route,station):null;
-  const state={mode,length:Math.round(length),station:Math.round(station),points:doc.path.length,
+  const state={mode,stageGenerator:1,length:Math.round(length),station:Math.round(station),points:doc.path.length,
     width:sample?.width,bank:sample?-Math.atan(sample.camber/100)*180/Math.PI:0,
     grade:sample?.grade,warning:route.warning};
-  function propose(kind,value,span){
+  function propose(kind,value,span,terrain,width){
+    if(kind==='stage'){
+      const {road,bends,hairpins}=generateStage(FreeDraw,value,span,terrain,width);
+      const {line}=road;
+      const samples=line.filter((p,i)=>i%4===0||p===line.at(-1)).map(p=>[p.x,p.y,p.z]);
+      const heights=samples.map(p=>p[2]);
+      const relief=Math.round(Math.max(...heights)-Math.min(...heights));
+      const summary=(road.length/1000).toFixed(2)+' km · '+width+' m wide · '+relief+' m of relief\n'+
+        bends+' linked bends'+(hairpins?' including '+hairpins+' hairpin'+(hairpins===1?'':'s'):'')+
+        '. Banked corners and a '+(terrain==='flat'?'flat road':terrain==='rolling'?'rolling profile':terrain)+'.'+
+        (doc.path.length?' Replaces this sketch, including all profiles. Undo restores it.':'');
+      return {summary,samples,apply(blind){
+        if(!current())throw Error('The sketch or position changed. Ask again here.');
+        edit(road.doc,true);
+        $('seek').value=0;
+        if(blind){setMini(false);enterRide('camber')}
+        else paint();
+      }};
+    }
     let next,summary,fit=false;
     if(kind==='straight'){
       const last=line.at(-1)??{x:0,y:0},heading=last.heading||0;
