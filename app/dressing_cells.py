@@ -632,7 +632,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         # Both native chains stay intact. Munster uses four supports, and
         # the authored Welsh route keeps its five original supports.
         nonlocal tape_metres
-        paved = crowd_tape is not None
+        paved = crowd_tape is not None and authored is None
         if paved:
             from dressing_munster import NET, RIBBON, particles, pole_pivots, template, treatment
             spacing = min(5.85, spacing * 1.1)
@@ -643,15 +643,22 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             if any(abs(r["s"] - s) < 22 and r["side"] == side for r in runs):
                 return False
             # A ribbon must separate the whole group from the lane.
-            nearby = (side*lateral > 0) & (abs(along-s) <= ss[-1]-s+.5 if paved else abs(along-s) <= 2*spacing+.5)
+            reach = (1.5 if paved else 2.) * spacing + .5
+            nearby = (side*lateral > 0) & (abs(along-s) <= reach)
             nearest_person = np.min(abs(lateral[nearby]), initial=np.inf)
             road_z = np.interp(ss, stations, points[:, 2])
-            offsets = np.max(edge(ss)) + np.array([1.32, 1.12, 1.63, 2., 2.34])
+            crowd_site = paved and np.count_nonzero(nearby) >= 3
+            setbacks = [1.32, 1.12, 1.63, 2., 2.34]
+            if crowd_site:
+                # Narrow shelves often have only a few usable centimetres
+                # between the crowd and the protected one-metre lane margin.
+                setbacks.extend([1.01, 1.22, 1.42, 1.52, 1.78, 1.87, 2.15, 2.55])
+            offsets = np.max(edge(ss)) + np.array(setbacks)
             offsets = offsets[nearest_person >= offsets + .62]
             check_spans = crowd_clearance if paved else tape_clearance
             offsets = _clear_tape_offsets(ss, side, offsets, xy, origin, check_spans)
             if paved:
-                style = treatment(np.count_nonzero(nearby) >= 3, s, side)
+                style = treatment(crowd_site, s, side)
                 offsets = _clear_tape_offsets(ss, side, offsets, xy, origin, foot_clearance)
         for offset in ((authored,) if authored is not None else offsets):
             try:
@@ -866,7 +873,8 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                 site = len(poles) + 1
                 return line(s, side, spacing=spacing)
 
-            missed = plan_tape(green, finish, turn, density, viewing_groups, fit, profile)
+            missed = plan_tape(green, finish, turn, density, viewing_groups, fit, profile,
+                               paved=crowd_tape is not None)
             if missed:
                 skipped['tape_sites'] = missed
 

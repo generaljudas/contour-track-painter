@@ -53,6 +53,17 @@ def mixture(xy, rng):
     return .38+.62*stand, species, size
 
 
+def clear_crowns(species, scale, height, clearance):
+    """Use slender birch where mature branches reach down into the drive."""
+    # Rounded-out radii for the five mature meshes up to 3, 4, 5 m
+    # and over the full crown. Include the 16 cm trunk seating offset.
+    widths = np.array([[.4, 5.33, 6.43, 7.27], [4.55, 5.30, 5.61, 5.81],
+                       [1.99, 2.29, 2.67, 3.21], [3.13, 3.77, 4.12, 4.12],
+                       [1.46, 2.03, 2.03, 4.52]])
+    band = np.searchsorted([3., 4., 5.], (3.25-height)/scale+.16)
+    return np.where(clearance < widths[species, band]*scale+.28, YOUNG, species)
+
+
 def slope_weight(grade):
     """Keep the full understory to 1.35 rise/run, then give way to the rock face."""
     return np.where(grade > 2.35, 0., 1.-.75*smooth(grade-1.35))
@@ -94,7 +105,11 @@ def generate(track, progress, manual):
             cliffs += int(np.sum(grade > limit))
             chance = slope_weight(grade) if cover else smooth((limit-grade)/.29)
             ids = pick[np.isfinite(z) & (grade <= limit) & (rng.random(len(pick)) < chance)]
-            result.extend(rows(q[ids], j[ids], scale[ids], rng, MARK+layer+'-munster-'+str(part)+'-', ASSETS))
+            chosen = j[ids]
+            if layer == 'canopy':
+                rise = z[np.searchsorted(pick, ids)]-np.interp(s[ids], track.station, track.points[:, 2])
+                chosen = clear_crowns(chosen, scale[ids], rise, clearance[ids])
+            result.extend(rows(q[ids], chosen, scale[ids], rng, MARK+layer+'-munster-'+str(part)+'-', ASSETS))
 
     # Keep the trunk and low branches off every road leg. Mature maple
     # crowns can overhang the shoulder above the car.
@@ -181,7 +196,7 @@ OFFSET = {ASSETS[i]: z for i, z in (
 
 def seat(plants, assets, track):
     """Seat just this recipe's floor cover on the triangles used by the survey."""
-    seat_rocks(plants, assets)
+    seat_rocks(plants, assets, track)
     floor = []
     for item in plants:
         if not item['id'].startswith(MARK) or '-munster-' not in item['id']:

@@ -45,12 +45,21 @@ def outcrops(track, profile, reserved):
     return rows(xy[keep], species[keep], scale[keep], rng, PREFIX, ROCKS)
 
 
-def seat_rocks(plants, assets):
+def seat_rocks(plants, assets, track):
     """Sink only generated rocks into the uphill bank to hide the flat bases."""
-    for plant in plants:
-        if (plant['id'].startswith(PREFIX) and assets[plant['mesh']]['path'] in ROCKS
-                and plant['road_clearance_m'] >= 1.05+.81*plant['scale']):
-            plant['position'][2] -= .19 * plant['scale']
+    rocks = [p for p in plants if p['id'].startswith(PREFIX) and assets[p['mesh']]['path'] in ROCKS]
+    if not rocks:
+        return
+    grade = np.empty(len(rocks))
+    z = sample_heights(track.ground, np.array([p['position'][:2] for p in rocks]), grades=grade)
+    if not np.isfinite(z).all() or not np.isfinite(grade).all():
+        raise ValueError('A forest rock is outside the surveyed bank.')
+    for p, rise in zip(rocks, grade, strict=True):
+        # Place the centre inside the face. Sink farther on the steeper
+        # cuts so the downslope half does not sit proud of the hillside.
+        i = ROCKS.index(assets[p['mesh']]['path'])
+        height = (.57, .51, .83)[i]
+        p['position'][2] -= (.53*height+.42*RADII[i]*min(2.6, rise))*p['scale']
 
 
 def bank_uv(world, faces, seam, normals):

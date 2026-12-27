@@ -97,7 +97,7 @@ def clear_for_tape(track, placements, density, reservations):
     return [p for p in placements if (p['x'], p['y']) not in blocked]
 
 
-def plan_tape(start, finish, turn, density, groups, fit, profile=None):
+def plan_tape(start, finish, turn, density, groups, fit, profile=None, *, paved=False):
     """Fit barriers to real groups, then mark exposed edges and bend approaches."""
     if profile is None:
         profile = ([start, finish], np.zeros((2, 2)))
@@ -108,12 +108,15 @@ def plan_tape(start, finish, turn, density, groups, fit, profile=None):
         return tuple(np.interp(s, stations, h) for h in heights.T)
 
     def try_run(goal, side, size=0):
-        # Vary run length with the crowd and curvature while retaining the
-        # native five-pole chain. Shorten it again if the verge narrows.
+        # Keep the native chain intact. Try narrower gaps on a paved
+        # viewing bank before abandoning an otherwise suitable crowd.
         bend = abs(turn(goal))
         span = min(5.55, 4.45 + .08*size) if size else max(4., 5.55-.035*bend)
+        shifts = (0, 3, -3, 6, -6)
+        if paved and size:
+            shifts += (1, -1, 2, -2, 4, -4, 5, -5, 7, -7, 8, -8, 9, -9)
         for spacing in (span, min(4.1, span-.25)):
-            for shift in (0, 3, -3, 6, -6):
+            for shift in shifts:
                 s = goal + shift
                 if not start + 2*spacing + 2 <= s <= finish - 2*spacing - 2:
                     continue
@@ -121,7 +124,9 @@ def plan_tape(start, finish, turn, density, groups, fit, profile=None):
                 if size:
                     # Never move a barrier away from its spectators. Leave
                     # small clusters on the high bank out of a cliff section.
-                    if drop == -side and size < 6:
+                    # Paved routes also test every pole against lane
+                    # height. A short group on a low shelf is eligible.
+                    if drop == -side and size < (3 if paved else 6):
                         continue
                     sides = (side,)
                 elif drop:

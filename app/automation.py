@@ -48,7 +48,7 @@ METHODS={
  "project.summary":"Return saved edit counts and station coverage without the full document. Required stage.",
  "performance.inspect":"Read-only inventory of baseline scenery, painted assets, and native versus baked build paths. Required stage, or project for a fixed snapshot. Counts are not measured FPS.",
  "asset.search":"Search local assets by query, group, featured, offset and limit.",
- "asset.ecosystem":"List asset paths referenced by the installed Wales stage and the tested imported palette.",
+ "asset.ecosystem":"List installed assets by optional style (forest_pavement, forest_gravel or desert_gravel). Omit style for the original Wales collection.",
  "project.get":"Return the current saved project and its revision. Required stage.",
  "project.validate":"Validate a project without saving. Required project.",
  "dressing.preview":"Preview the installed or planned stage dressing for a project without saving or building. Required project.",
@@ -323,8 +323,8 @@ def dispatch(method,p=None):
             "removed":len(doc["removed"]),"assets":dict(Counter(x["asset"] for x in doc["added"])),
             "station_range_m":[min(stations),max(stations)] if stations else None}
     if method=="asset.ecosystem":
-        from ecosystem import wales_assets
-        return {'assets':[path for path in wales_assets() if catalog()[path].get('available', True)],'basis':'Wales stage references and the tested imported palette'}
+        from ecosystem import collection
+        return collection(p.get('style'), catalog())
     if method=="asset.search":
         query=p.get("query","").lower();group=p.get("group");limit=min(200,max(1,int(p.get("limit",30))));offset=max(0,int(p.get("offset",0)))
         rows=[a for a in catalog().values() if a.get('available', True) and (not query or query in (a["name"]+" "+a["path"]).lower()) and (not group or a["group"]==group) and (not p.get("featured") or a["featured"])]

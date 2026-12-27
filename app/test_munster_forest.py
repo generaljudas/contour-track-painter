@@ -48,6 +48,11 @@ class MunsterForest(TestCase):
             self.assertEqual(gravel['stats']['recipe'], forest_fill.MARK)
             self.assertFalse(any('-munster-' in p['id'] for p in gravel['placements']))
 
+    def test_maple_downhill_cannot_overhang_at_vehicle_height(self):
+        kinds = np.full(3, forest.MAPLE)
+        chosen = forest.clear_crowns(kinds, np.ones(3), np.array([-4., 1., -3.]), np.array([4., 3., 8.]))
+        np.testing.assert_array_equal(chosen, [forest.YOUNG, forest.MAPLE, forest.MAPLE])
+
     def test_broadleaf_canopy_and_maple_seedlings_have_distinct_roles(self):
         xy = np.indices((90, 90)).reshape(2, -1).T*9.
         density, species, scale = forest.mixture(xy, np.random.default_rng(14))

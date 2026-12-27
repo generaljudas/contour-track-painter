@@ -35,6 +35,26 @@ class MunsterTests(TestCase):
             np.testing.assert_allclose(placed[:, :2], feet[:, :2])
             np.testing.assert_allclose(placed[:, 2]-origin, feet[:, 2]-.03)
 
+    def test_only_paving_retries_narrow_gaps_on_the_spectator_bank(self):
+        from tape_planner import plan_tape
+
+        def trial(paved, size, target):
+            found = []
+
+            def fit(station, side, spacing):
+                if station != target or side != -1:
+                    return False
+                found.append(station)
+                return True
+
+            plan_tape(0., 150., lambda s: 0., 'auto', [(70., -1, size)], fit, paved=paved)
+            return found
+
+        self.assertEqual(trial(False, 14, 62.), [])
+        self.assertEqual(trial(True, 14, 62.), [62.])
+        self.assertEqual(trial(False, 4, 70.), [70.])
+        self.assertEqual(trial(True, 4, 70.), [70.])
+
     def test_sag_and_width_on_a_steep_descending_span(self):
         delta = np.array([345., -413., -111.])
         for rows in (1, 3):

@@ -4,6 +4,7 @@ import unittest
 import numpy as np
 
 import project
+from unittest.mock import patch
 from continuous_ground import terrain_uv, TILE_M
 from munster_banks import bank_uv, seat_rocks, PREFIX, ROCKS
 
@@ -43,5 +44,12 @@ class BankTests(unittest.TestCase):
     def test_do_not_bury_manual_rocks_or_nonrock_meshes(self):
         items = [dict(id=identity, mesh=mesh, scale=1., position=[0., 0., 5.], road_clearance_m=3.)
                  for identity, mesh in ((PREFIX+'2', 'b'), ('manual', 'b'), (PREFIX+'4', 'tree'))]
-        seat_rocks(items, {'b': {'path': ROCKS[1]}, 'tree': {'path': '/other'}})
-        self.assertEqual([p['position'][2] for p in items], [4.81, 5., 5.])
+        def sample(ground, xy, *, grades):
+            grades[:] = 1.7
+            return np.full(len(xy), 5.)
+        with patch('munster_banks.sample_heights', side_effect=sample):
+            from types import SimpleNamespace
+            seat_rocks(items, {'b': {'path': ROCKS[1]}, 'tree': {'path': '/other'}},
+                       SimpleNamespace(ground=None))
+        self.assertLess(items[0]['position'][2], 4.4)
+        self.assertEqual([p['position'][2] for p in items[1:]], [5., 5.])

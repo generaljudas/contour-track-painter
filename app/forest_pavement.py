@@ -138,7 +138,7 @@ def _materials(game, level):
         _material(game, source, target, targets, art, tile=ROOT+'TerrainMasks/T_Munster1030_')
     lane = root+LANE.rsplit('/', 1)[1]
     art.update(override(game, LANE, lane, {
-        'Base_Tint': ((.5, .5, .5, 0.), (.365, .383, .4, 0.)),
+        'Base_Tint': ((.5, .5, .5, 0.), (.385, .404, .422, 0.)),
         'AsphaltTyreMarks_PersistentTyreMarksIntensity': (.2, .055),
         'AsphaltTyreMarks_VertexColorRemapMiddleValue': (1.6, .46),
         'AsphaltTyreMarks_NormalBlendPower': (.6, .28),

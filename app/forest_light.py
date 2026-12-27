@@ -27,7 +27,7 @@ def _graded(body, pavement=False):
         raise ValueError('Unexpected forest post process component.')
     start = r.p
     fields, zeros = r.header_full()
-    contrast, gain = (1.05, (.867, .868, .852)) if pavement else (CONTRAST, GAIN)
+    contrast, gain = (1.0, (.89, .893, .886)) if pavement else (CONTRAST, GAIN)
     settings = struct.pack('<8d', 1., 1., 1., contrast, *gain, 1.)
     if zeros != _ZERO or fields not in (_FLAGS+_VALUES, _FIELDS):
         raise ValueError('Unexpected forest post process settings.')
