@@ -514,7 +514,7 @@ def select_parent(current, progress, *, preview=False):
         # Refit generated roadside fixtures and their exclusion zones together.
         return None
     from scene import fingerprint
-    from new_stage_cook import writers
+    from new_stage_cook import writers, extended_visibility
     if not audit.get('experimental_notice'):
         forest = (current.get('far_away') or {}).get('preset') == 'forest_360'
         from dune_fade import wide_survey
@@ -522,7 +522,8 @@ def select_parent(current, progress, *, preview=False):
         if wide and previous.get('added') != current.get('added'):
             # Reapply manual exclusions to the trees on the measured apron.
             return None
-        if (audit.get('writers') != writers(forest=forest, wide_survey=wide)
+        if (audit.get('writers') != writers(forest=forest, wide_survey=wide,
+                                            extended=forest and extended_visibility(track(current['stage'])))
                 or audit.get('photo_sha256') != fingerprint(current.get('loading_photo'))):
             return None
         if forest:

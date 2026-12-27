@@ -12,6 +12,23 @@ The survey ends around 16 m from the centreline. Generate an editable foreground
 
 Keep the stock woody draw ranges. The previous bush pop-in failure rules out judging these changes from stationary frame times alone. Use the dense native encoder with its corrected hierarchy and a maximum of 224 slots per component. Preserve the legacy presets and individual edits. Keep the active scratch build on SSD, logs and review gallery separate, and all other installs intact.
 
+## Extended forest visibility
+
+During a drive on a 7.51 km gravel sprint, the driver saw a band of detail appear close to the car and groups of trees appear on distant hills. The build had two independent limits. Wild grass and ribwort had a 76 m end distance. The trees shared a 640 m streaming radius with the ground cover, even when a hill was visible across a valley.
+
+The source preview supports an opt-in experiment for prepared Forest Gravel routes. Authors preparing a new baseline can set `forest_visibility` to `extended` in the route metadata before creating a painting. Metadata is part of the survey revision. Editing an existing metadata file alone invalidates its saved paintings. This option has no editor switch. Routes without the setting, Forest Pavement and Desert Gravel keep their existing behavior.
+
+| Ground detail | Standard start / end | Extended start / end |
+|---|---:|---:|
+| Stones and pebbles | 22 / 40 m | 70 / 105 m |
+| Branch litter | 25 / 52 m | 75 / 125 m |
+| Wild grass and ribwort | 42 / 76 m | 100 / 170 m |
+| Dry grass | 60 / 95 m | 120 / 195 m |
+
+These are authored component distances. The extended groups use an LOD distance scale of 1.0. Materials and game quality settings affect the visible transition. The seven Welsh tree meshes load with the Forward route and retain their own detail levels, material transitions and shadow rules. Willow, small plants, course markers and spectators still use the local grid. More tree groups stay resident, which may increase loading time and memory use.
+
+The writer records `forest_visibility: 1` and counts the tree groups in `horizon.route_tree_groups`. A mismatched writer forces a full painting build. Camber edits reuse the installed streaming layout. Check every tree group for exactly one registration alongside Forward and verify local groups against their original coordinates. Run the [moving comparison](stage-performance/README.md#6-the-test-that-can-decide-the-performance-question) at driver height before assessing frame times or accepting the visual change.
+
 ## Trials
 
 1. Baseline generated 199,250 editable placements in 16.4 seconds. The first build rejected an obstructed finish gate at 5,238 m. Small branches were treated as obstacles. Reserve clear space at both gates, the advance board and the stop control.

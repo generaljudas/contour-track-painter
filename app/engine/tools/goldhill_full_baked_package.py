@@ -58,8 +58,12 @@ def spatial_main(data,records):
         export_by_name.setdefault(entry.name, []).append(idx)
         if entry.name.startswith('WorldPartitionRuntimeCellDataSpatialHash_'):
             children_by_outer.setdefault(entry.outer, []).append(idx)
-    new_refs={x+1 for rec in records for x in export_by_name.get(rec['copy_id'], [])}
-    if len(new_refs)!=len(records):raise ValueError('Duplicate or missing generated cell identities')
+    # duplicate_cells places each copy alongside Forward. Keep selected trees
+    # there with the route, moving only local detail to the level-zero grid.
+    by_id={r['copy_id']:export_by_name.get(r['copy_id'], []) for r in records}
+    if len(by_id)!=len(records) or any(len(ids)!=1 for ids in by_id.values()):
+        raise ValueError('Duplicate or missing generated cell identities')
+    new_refs={by_id[r['copy_id']][0]+1 for r in records if not r.get('stream_with_route')}
     for level in levels:
         for group in level.layer_cells:
             seen=set(); kept=[]
@@ -69,6 +73,8 @@ def spatial_main(data,records):
             group[:]=kept
     mapping=dict(levels[0].mapping)
     for rec in records:
+        if rec.get('stream_with_route'):
+            continue
         cell,=export_by_name.get(rec['copy_id'], [])
         meta,=children_by_outer.get(cell, [])
         lo,hi=rec['bounds_cm']
@@ -101,11 +107,15 @@ def spatial_main(data,records):
     memberships={}
     for n,l in enumerate(verified):
         for k,j in l.mapping:
-            for ref in set(l.layer_cells[j]):memberships.setdefault(ref, []).append((n,k))
+            for ref in l.layer_cells[j]:memberships.setdefault(ref, []).append((n,k))
     for rec in records:
         ref,=export_by_name.get(rec['copy_id'], [])
         places=memberships.get(ref+1, [])
-        if places!=[(0,rec['grid_coordinate'])]:raise ValueError('Cell grid readback failed')
+        if rec.get('stream_with_route'):
+            forward,=export_by_name[FORWARD]
+            if len(places)!=1 or places[0][0]!=len(verified)-1 or places!=memberships.get(forward+1):
+                raise ValueError('Route tree streaming membership failed readback')
+        elif places!=[(0,rec['grid_coordinate'])]:raise ValueError('Cell grid readback failed')
     if any(dict(verified[0].mapping).get(k)!=v for k,v in original_mappings.items()):
         raise ValueError('Stock level-zero mappings changed')
     return result
