@@ -157,24 +157,109 @@ def shade(grid, spacing):
     return 'data:image/png;base64,'+base64.b64encode(out.getvalue()).decode('ascii')
 
 
-def guide(terrain, path):
+def _segments(terrain, path):
     from pyproj import Transformer
     path = Path(path)
     if path.suffix.lower() != '.gpx' or path.stat().st_size > 8_000_000:
-        raise ValueError('Choose a GPX under 8 MB with a single track segment or route.')
-    xml = ElementTree.parse(path)
+        raise ValueError('Choose a GPX under 8 MB. Export a shorter track if the file is larger.')
+    if terrain.epsg in (0, 32767):
+        raise ValueError('This survey has no known projection. Open georeferenced ground or trace by hand.')
+    try:
+        xml = ElementTree.parse(path)
+    except (ElementTree.ParseError, LookupError) as error:
+        raise ValueError('The GPX is not readable XML. Export the original track again in GPX format.') from error
     segments = xml.findall('.//{*}trkseg') + xml.findall('.//{*}rte')
+    if not segments:
+        raise ValueError('No track segments or routes found. Export a track or route instead of individual waypoints.')
+    return segments, Transformer.from_crs(4326, terrain.epsg, always_xy=True)
+
+
+def _coordinates(segment):
+    for point in segment:
+        if point.tag.split('}')[-1] not in ('trkpt', 'rtept'):
+            continue
+        try:
+            lon, lat = float(point.attrib['lon']), float(point.attrib['lat'])
+            if -180 <= lon <= 180 and -90 <= lat <= 90:
+                yield lon, lat
+                continue
+        except (KeyError, ValueError):
+            pass
+        yield None
+
+
+def guide(terrain, path):
+    segments, transform = _segments(terrain, path)
     if len(segments) != 1:
         raise ValueError('Choose a single continuous GPX segment. Gaps cannot be joined automatically.')
-    points = [(float(p.attrib['lon']), float(p.attrib['lat'])) for p in segments[0]
-              if p.tag.split('}')[-1] in ('trkpt', 'rtept')]
-    if not 2 <= len(points) <= 10000 or terrain.epsg in (0, 32767):
+    points = list(_coordinates(segments[0]))
+    if not 2 <= len(points) <= 10000:
         raise ValueError('Use 2 to 10,000 GPX points and a survey with a known projection.')
-    transform = Transformer.from_crs(4326, terrain.epsg, always_xy=True)
+    if None in points:
+        raise ValueError('Check the GPX for missing or invalid latitude and longitude values.')
     pixels = terrain.pixels(np.column_stack(transform.transform(*zip(*points), errcheck=True)))
-    if np.any(pixels < 0) or np.any(pixels > [terrain.width-1, terrain.height-1]):
+    if not np.isfinite(pixels).all() or np.any(pixels < 0) or np.any(pixels > [terrain.width-1, terrain.height-1]):
         raise ValueError('Part of the GPX lies outside the survey. Add neighbouring tiles or mark the road by hand.')
     return pixels.tolist()
+
+
+def inspect_guide(terrain, path):
+    """Keep separate recordings and missing coordinates separate. Only return guide proposals."""
+    segments, transform = _segments(terrain, path)
+    counts = dict(segments=len(segments), duplicates=0, invalid=0, outside=0, missing=0, short=0, split=0)
+    choices = []
+    total = 0
+    for index, segment in enumerate(segments, 1):
+        points = list(_coordinates(segment))
+        total += len(points)
+        if total > 100_000:
+            raise ValueError('Export a shorter recording. Use at most 10,000 points for each guide.')
+        if not points:
+            continue
+        coords = np.array([p or (np.nan, np.nan) for p in points])
+        xy = np.column_stack(transform.transform(coords[:, 0], coords[:, 1]))
+        pixels = terrain.pixels(xy)
+        inside = (np.isfinite(pixels).all(axis=1) & (pixels >= 0).all(axis=1)
+                  & (pixels <= [terrain.width-1, terrain.height-1]).all(axis=1))
+        covered = inside.copy()
+        covered[inside] = np.isfinite(probe(terrain, xy[inside]))
+        run, length = [], 0.
+
+        def finish():
+            if len(run) >= 2 and length >= 40:
+                choices.append(dict(segment=index, first=run[0]+1, last=run[-1]+1,
+                                    length=round(length, 1), points=pixels[run].tolist()))
+            elif run:
+                counts['short'] += 1
+
+        for i, point in enumerate(points):
+            if not covered[i]:
+                counts['invalid' if point is None else 'missing' if inside[i] else 'outside'] += 1
+                finish()
+                run, length = [], 0.
+                continue
+            if run:
+                gap = math.dist(xy[run[-1]], xy[i])
+                if gap < .05:
+                    counts['duplicates'] += 1
+                    continue
+                if gap > 29000:
+                    finish()
+                    counts['split'] += 1
+                    run, length = [], 0.
+                else:
+                    if len(run) == 10000 or length+gap > 29000:
+                        finish()
+                        counts['split'] += 1
+                        run, length = [run[-1]], 0.
+                    length += gap
+            run.append(i)
+        finish()
+    if not total:
+        raise ValueError('The segments have no track or route points. Export a recorded GPX track.')
+    choices.sort(key=lambda item: -item['length'])
+    clean = len(choices) == 1 and len(segments) == 1 and len(choices[0]['points']) == total
+    return dict(counts=counts, total=total, clean=clean, available=len(choices), choices=choices[:20])
 
 
 def probe(terrain, xy):

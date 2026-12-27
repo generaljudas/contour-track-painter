@@ -10,7 +10,7 @@ from scipy.signal import find_peaks
 from scipy.spatial import cKDTree
 
 import imported_track
-from survey_source import guide, probe, read, shade
+from survey_source import guide, inspect_guide, probe, read, shade
 
 _lock = threading.Lock()
 _session = {}
@@ -34,6 +34,44 @@ def normals(xy):
     if np.min(length) < .05:
         raise ValueError('The guide doubles back. Move the points farther apart around the bend.')
     return n/length[:, None]
+
+
+def guide_report(terrain, path):
+    """Spot holes between GPS fixes, including ground needed by the shoulders."""
+    report = inspect_guide(terrain, path)
+    options = []
+    for section in report['choices']:
+        try:
+            line = resample(terrain.world(np.asarray(section['points'])))
+            sides = normals(line)
+        except ValueError as error:
+            section['warning'] = str(error)
+        else:
+            heights = probe(terrain, line[:, None, :] + sides[:, None, :]*np.arange(-16, 17)[:, None])
+            covered = np.isfinite(heights).all(axis=1)
+            if not covered.all():
+                station = distances(line)
+                first_gap = station[np.flatnonzero(~covered)[0]]
+                section['warning'] = (f'Missing ground near {first_gap:.0f} m. '
+                                      'Move the guide or add tiles to leave 16 m on both sides.')
+                # Keep the original for manual adjustment. Offer individual
+                # covered portions without bridging an unsurveyed stretch.
+                edges = np.flatnonzero(np.diff(np.r_[False, covered, False]))
+                for a, b in edges.reshape(-1, 2):
+                    length = station[b-1]-station[a]
+                    if length < 80 or length > 29000:
+                        continue
+                    keep = np.linspace(a, b-1, min(b-a, 10000), dtype=int)
+                    options.append(dict(segment=section['segment'], start_m=round(station[a]),
+                                        length=round(length, 1), points=terrain.pixels(line[keep]).tolist()))
+        options.append(section)
+    options.sort(key=lambda c: (bool(c.get('warning')), -c['length']))
+    report['available'] += len(options)-len(report['choices'])
+    report['choices'] = options[:20]
+    report['counts']['warnings'] = sum(bool(c.get('warning')) for c in options)
+    if report['counts']['warnings']:
+        report['clean'] = False
+    return report
 
 
 def follow_bench(terrain, xy, width):
@@ -290,6 +328,8 @@ def dispatch(method, p):
             _session.clear()
             return {}
         terrain = _session['terrain']
+        if method == 'survey.inspect_guide' and terrain:
+            return guide_report(terrain, p['path'])
         if method == 'survey.guide' and terrain:
             return guide(terrain, p['path'])
         if method == 'survey.fit' and terrain:

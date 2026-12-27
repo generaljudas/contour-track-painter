@@ -1,3 +1,4 @@
+import {proposal,localRoadAction} from './ui/road_wizard.js';
 import assert from 'node:assert/strict';
 import {roadEditor} from './ui/road_editor.js';
 import {createRequire} from 'node:module';
@@ -75,6 +76,27 @@ const key=code=>listeners.keydown({code,key:code,preventDefault(){},stopPropagat
 const sketch={key:'lidar-drawing',name:'Drawing',source:{kind:'contour-sketch/1'}};
 const road=roadEditor({current:()=>current,openCamber:camber.open,canOpen:()=>true,hasChanges:()=>false,
  rpc:async method=>{assert.equal(method,'stage.get_sketch');return {}}});
+await get('openCamber').click();
+const propose=text=>proposal(camber.wizard(),localRoadAction(text,'installed'));
+go(240);
+const previous=propose('Bank right 4 degrees over 80 m');
+go(245);
+assert.throws(()=>previous.apply(),/changed/);
+assert.throws(()=>propose('Set grade to 5%'),/unavailable/);
+const addTurn=propose('Bank right 4 degrees over 80 m');
+assert.equal(cb('Count').textContent,'3 edits');
+addTurn.apply();
+assert.equal(cb('Count').textContent,'4 edits');
+assert.throws(()=>addTurn.apply(),/changed/);
+propose('Set bank width to 11 m').apply();
+assert.equal(camber.wizard().state.width,11);
+click('Undo');click('Undo');
+go(150);
+assert.throws(()=>propose('Bank left 3 degrees'),/recorded pass/);
+assert.equal(cb('Count').textContent,'3 edits');
+assert.equal(writes,0);
+click('Close');opened.length=0;
+
 for(const stage of [sketch,{key:'lidar-survey'}]){
  current=stage;road.stageLoaded(stage);
  assert.equal(get('openCamber').hidden,false);

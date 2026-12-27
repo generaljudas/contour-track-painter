@@ -180,4 +180,25 @@ assert.equal(key('d'),false);
 assert.equal(key('z',{ctrlKey:true}),false);
 click(260,220);
 assert.equal(editor.points.length,2);
+editor.source.view_only='';
+editor.dialog.open=true;
+editor.fitView=()=>{};
+const beforeGPX=editor.guide;
+editor.report={counts:{segments:2,invalid:1},total:5,choices:[
+ {first:1,last:2,segment:1,length:100,points:[[20,20],[120,20]]}
+]};
+const snapshot=editor.wizard();
+assert.match(snapshot.description,/invalid/);
+assert.ok(!('choices' in snapshot.state));
+const preview=snapshot.propose('section',1);
+assert.ok(editor.ghost.length);
+assert.equal(editor.guide,beforeGPX);
+preview.discard();
+assert.equal(editor.ghost,null);
+const replace=snapshot.propose('section',1);
+replace.apply();
+assert.equal(editor.guide,editor.report.choices[0].points);
+assert.throws(()=>replace.apply(),/changed/);
+editor.undo();
+assert.equal(editor.guide,beforeGPX);
 console.log('Trace and GPX tools, deletion, shortcuts, dragging, undo and preview-only guards passed.');

@@ -75,7 +75,18 @@ window.fetch=async(url,options)=>{
  if(url==='/api/v1/rpc'){
   const {method}=JSON.parse(options.body);
   if(method==='showcase.list')return Response.json({result:[{id:'preview',title:'El Habal - La Noria',distance_km:6.2}]});
-  if(method==='camber.list')return Response.json({result:[]});
+  const result=data=>Response.json({result:data});
+  if(method==='camber.list')return result([{stage:'training',title:'Test road',length:300}]);
+  if(method==='camber.open'){
+   const stations=Array.from({length:151},(_,i)=>2*i);
+   const rows=stations.map(s=>Array.from({length:19},(_,i)=>[s,i-9,0]));
+   return result({stage:'training',title:'Test road',length:300,stations,rows,edits:[],installed:[]});
+  }
+  if(method==='survey.open')return result({token:'test',source:{filename:'Survey.tif',width:500,height:300,
+   resolution_m:[1,1]},preview:document.createElement('canvas').toDataURL()});
+  if(method==='survey.inspect_guide')return result({counts:{segments:1,duplicates:1,outside:1},total:5,
+   choices:[{first:2,last:5,length:370,segment:1,points:[[50,50],[230,210],[345,225]]}]});
+  if(method==='survey.close')return result({});
  }
  if(url.startsWith('/api/driver/surface')){
   const json=JSON.stringify({vertices:4,ground:4,indices:6}).padEnd(64);
@@ -238,6 +249,36 @@ addEventListener('DOMContentLoaded',async()=>{
   const child=id=>drawing().document.getElementById(id);
   check(!JSON.parse(drawing().contourDrawing.serialize()).path.length&&el('roadName').value==='A new road','Blank sketch');
   check(el('roadCamber').hidden&&el('roadBack').textContent==='Back to New Track','Wrong new road actions');
+  const runWizard=async(id,text)=>{
+   const panel=el(id+'Panel'),box=panel.querySelector('textarea');
+   box.value=text;panel.querySelector('form').requestSubmit();
+   await wait(()=>!panel.querySelector('form button').disabled,'road edit');
+   const apply=panel.querySelector('.rw-plan .primary');
+   check(apply,panel.textContent);
+   return apply;
+  };
+  const sketchDoc=()=>JSON.parse(drawing().contourDrawing.serialize());
+  el('sketchWizard').click();
+  const firstStraight=await runWizard('sketchWizard','Add a 200 m straight');
+  check(!sketchDoc().path.length,'Wizard applied before review');
+  firstStraight.click();
+  check(sketchDoc().path[1][0]===200,'Wizard straight');
+  (await runWizard('sketchWizard','Add a 24 m right hairpin')).click();
+  check(sketchDoc().path.at(-1).turn===1,'Wizard hairpin');
+  (await runWizard('sketchWizard','Make the road 6 m wide')).click();
+  check(sketchDoc().width[0][1]===6,'Wizard width');
+  child('enterRide').click();
+  const stale=await runWizard('sketchWizard','Bank left 2 degrees');
+  child('rideSeek').value=100;child('rideSeek').dispatchEvent(new Event('input'));
+  const beforeBank=JSON.stringify(sketchDoc().camber);
+  stale.click();
+  check(JSON.stringify(sketchDoc().camber)===beforeBank,'Moved since preview');
+  (await runWizard('sketchWizard','Bank right 4 degrees over 80 m')).click();
+  check(sketchDoc().camber.some(point=>point[1]<-6),'Wizard sketch bank');
+  child('rideUndo').click();
+  check(JSON.stringify(sketchDoc().camber)===beforeBank,'Wizard undo');
+  el('sketchWizardPanel').querySelector('.rw-title button').click();
+  child('exitRide').click();
   child('demo').click();child('enterRide').click();
   check(!child('ride').hidden&&child('drive').width>0,'Bank in 3D');
   const confirmBefore=window.confirm;
@@ -245,6 +286,17 @@ addEventListener('DOMContentLoaded',async()=>{
   check(drawing()&&!child('ride').hidden,'Lost sketch on cancel');
   window.confirm=()=>true;el('roadBack').click();window.confirm=confirmBefore;
   check(el('newTrackDialog').open&&!el('roadEditor').open,'Return to New Track');
+  window.contourLidarPicked(['Survey.tif']);
+  await wait(()=>el('surveyDialog').getAttribute('aria-busy')==='false','open survey');
+  await window.contourGuidePicked('test.gpx');
+  check(!el('surveyWizardPanel').hidden,'GPX diagnosis');
+  const replaceGuide=await runWizard('surveyWizard','Preview section 1');
+  check(el('surveyLength').textContent==='0 points','GPX changed before review');
+  replaceGuide.click();
+  check(el('surveyLength').textContent==='3 points','GPX replacement');
+  el('surveyUndo').click();
+  check(el('surveyLength').textContent==='0 points','Undo GPX');
+  el('exitSurvey').click();
   el('newTrackDialog').close();
   await ask('Open Free Draw');
   check(drawing()&&el('roadName').value===''&&el('roadBack').textContent==='Back to painting','Wizard new sketch');
@@ -254,6 +306,15 @@ addEventListener('DOMContentLoaded',async()=>{
   el('roadBack').click();
   await ask('Open Camber in 3D');
   check(el('camber').open&&!el('cbPicker').hidden,'Wizard installed camber');
+  await wait(()=>el('cbChoices').firstChild,'installed roads');
+  el('cbChoices').firstChild.click();
+  await wait(()=>el('cbPicker').hidden,'camber road');
+  el('cbWizard').click();
+  const addBank=await runWizard('cbWizard','Bank left 4 degrees over 100 m');
+  addBank.click();
+  check(!el('cbSave').disabled,'Applied camber');
+  el('cbUndo').click();
+  check(el('cbSave').disabled,'Undo camber');
   el('cbClose').click();
   await ask('new chat');
   const checkPair=async corner=>{

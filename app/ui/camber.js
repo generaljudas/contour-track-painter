@@ -371,10 +371,12 @@ export function camberEditor(rpc,current){
  }
  function issue(){
   if(!pending()||selectedPass()||drag?.pass)return '';
-  const turn=proposed(),start=turn.at-turn.length/2,end=turn.at+turn.length/2;
+  return turnIssue(proposed(),edits());
+ }
+ function turnIssue(turn,all){
+  const start=turn.at-turn.length/2,end=turn.at+turn.length/2;
   if(!turn.degrees)return 'Choose an angle or use Remove to delete this turn.';
-  if(start<5||end>road.length-5)return 'Keep the section 5 m inside the start and finish.';
-  const all=edits();
+  if(start<5||end>Math.min(road.length,road.stations.at(-1))-5)return 'Keep the section 5 m inside the start and finish.';
   for(let j=nearest(road.stations,start);j<=nearest(road.stations,end);j++){
    if(Math.abs(manualAngle(road.stations[j],all))>16.000001)return 'Overlapping changes exceed 16°. Reduce the angle or section length.';
   }
@@ -527,7 +529,10 @@ export function camberEditor(rpc,current){
   }catch(e){
    if(verifyPlan)throw e;
    tell(e.message,true);
-  }finally{$('Choices').inert=false;lock(false);draw()}
+  }finally{
+   $('Choices').inert=false;lock(false);draw();
+   dialog.dispatchEvent?.(new Event('roadchange'));
+  }
  }
  async function open(key){
   if(dialog.open)return;
@@ -824,7 +829,7 @@ export function camberEditor(rpc,current){
  // The stage-picker button loses focus when its panel hides. Receive
  // navigation even when the browser has returned focus to the document.
  window.addEventListener('keydown',e=>{
-  if(!dialog.open||!road||busy||review.open||e.isComposing)return;
+  if(!dialog.open||!road||busy||review.open||e.isComposing||e.target?.closest?.('.road-wizard'))return;
   const k=e.key.toLowerCase();
   if(e.ctrlKey&&['s','z','y'].includes(k)){
    e.preventDefault();e.stopPropagation();finishSmoothing();stop();
@@ -878,5 +883,52 @@ export function camberEditor(rpc,current){
  window.addEventListener('blur',pause);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
  new ResizeObserver(draw).observe(scene);
- return {open,canClose};
+ function wizard(){
+  if(!road)throw Error('Choose an installed Forward road first. A new stage needs a reviewed installation.');
+  const ready=()=>dialog.open&&!busy&&!review.open&&!drag&&!smoothingDrag&&!moving()&&!paintWidth&&!pending();
+  if(!ready())throw Error('Stop cruising, turn off Paint width and finish or cancel the current adjustment first.');
+  const before=road,edits=draft,index=selection,station=at,selected=draft[index];
+  const settings=()=>[width(),length(),newSmoothing].join(',');
+  const initialSettings=settings();
+  const current=()=>settings()===initialSettings&&road===before&&draft===edits&&index===selection&&at===station&&ready();
+  const state={mode:'installed',station:Math.round(at),length:Math.round(road.length),
+   selection:selected?.samples?'pass':selected?'turn':'new',centre:selected?.at,
+   angle:selected?.degrees,span:selected?.length??length(),width:selected?.width,variableWidth:!!selected?.widths};
+  function propose(kind,value,span){
+   let next,summary;
+   if(kind==='bank'){
+    if(selectedPass())throw Error('This is a recorded pass. Select a fixed turn or choose + New turn to layer an angle.');
+    if(!value)throw Error('Use Remove on the selected turn to clear its added angle.');
+    if(!selected&&draft.length>=256)throw Error('This draft already has 256 edits.');
+    const size=span??selected?.length??length();
+    if(size<40||size>500)throw Error('Use a section of 40 to 500 m.');
+    if(selected?.widths&&size!==selected.length)throw Error('Resize the variable-width turn with Section length first.');
+    next=selected?{...selected,length:size,degrees:value}:withSmoothing(withWidth({at,length:size,degrees:value}),newSmoothing);
+    const error=turnIssue(next,[...draft.filter((_,i)=>i!==index),next]);
+    if(error)throw Error(error);
+    summary=(selected?'Change the selected turn':'Add a turn')+' at '+Math.round(next.at)+' m to '+
+     angleLabel(value)+' added camber over '+size+' m.'+
+     (!selected?' Bank width '+widthLabel()+'.':'')+' Other edits still contribute.';
+   }else{
+    if(!selected)throw Error('Select the bank or pass to adjust first.');
+    if(kind==='bankWidth'){
+     next={...selected,width:value};delete next.widths;delete next.source_widths;
+     summary='Set the entire selected '+(selected.samples?'pass':'turn')+' to '+value+' m bank width.'+
+      (selected.widths?' This replaces painted width samples.':'');
+    }else if(kind==='smoothing'){
+     if(!selected.widths)throw Error('Select a bank with painted width samples to smooth it.');
+     next=smoothBank(selected,value);
+     summary='Smooth the selected width profile over '+value+' m each way.';
+    }else throw Error('Choose a camber edit.');
+   }
+   if(same(next,selected))throw Error('This bank already has that setting.');
+   return {summary,apply(){
+    if(!current())throw Error('The road changed. Ask again at the current position.');
+    const result=selected?draft.with(index,next):[...draft,next].sort((a,b)=>a.at-b.at);
+    update(result,result.indexOf(next));
+   }};
+  }
+  return {state,current,propose};
+ }
+ return {open,canClose,wizard,pause:stop};
 }

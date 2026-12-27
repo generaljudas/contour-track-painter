@@ -106,7 +106,7 @@ body[data-road-switch]:not(.at-start) :is(#editRoad,#roadBack):hover{background:
 body[data-road-switch^="top"]:not(.at-start) :is(#editRoad,#roadBack){top:10px}
 body[data-road-switch^="bottom"]:not(.at-start) :is(#editRoad,#roadBack){bottom:8px}
 body[data-road-switch$="left"]:not(.at-start) :is(#editRoad,#roadBack){left:14px}
-body[data-road-switch$="right"]:not(.at-start) :is(#editRoad,#roadBack){right:14px}
+body[data-road-switch$="right"]:not(.at-start) :is(#editRoad,#roadBack){right:calc(14px + var(--wizard-space,0px))}
 body[data-road-switch^="top"]:not(.at-start) #roadEditor[open]{grid-template-rows:auto minmax(0,1fr)}
 body[data-road-switch^="top"] #roadEditor[open] .road-actions{grid-row:1}
 body[data-road-switch^="bottom"]:not(.at-start) #roadEditor[open]{grid-template-rows:minmax(0,1fr) auto}
@@ -153,3 +153,39 @@ body[data-road-switch="bottom-left"] #helper{bottom:60px}
 #wizardTrials [aria-pressed=true],#wizardTrials #trialStart{background:#194636;color:white}
 #wizardTrials #trialApply:enabled{background:#ffcd63;border-color:#edb446}
 #wizardTrials #trialApply:disabled{opacity:.45}
+
+/* Each road dialog owns its Wizard so the native modal focus boundary still works. */
+#roadEditor .road-wizard-open,#surveyDialog #surveyWizard,#camber #cbWizard{
+ font:600 13px "Segoe UI",sans-serif;background:#ffda79;color:#163728;white-space:nowrap;
+ padding:8px 12px;border:0;border-radius:6px
+}
+#surveyWizard{margin-left:auto}
+#surveyDialog header>div{min-width:0}
+#surveyDialog header small{max-width:100%}
+dialog:has(>.road-wizard:not([hidden])){--wizard-space:320px}
+#roadEditor[open],#camber[open],#surveyDialog[open]{padding-right:var(--wizard-space,0)}
+#surveyDialog[open]:has(>.road-wizard:not([hidden])){width:1470px}
+#camber[open] #cbPicker{right:var(--wizard-space,0)}
+.road-wizard{position:absolute;inset:0 0 0 auto;width:min(320px,95%);z-index:12;background:#fcfbf5;
+ border-left:1px solid #c2cdbd;display:flex;flex-direction:column;color:#203b32;font:14px/1.45 "Segoe UI",sans-serif}
+.rw-title{display:flex;justify-content:space-between;align-items:center;background:#e2ecde;padding:12px 14px;font-size:16px}
+.road-wizard .rw-title button,#camber .rw-title button{border:0;background:transparent;padding:1px 7px;font-size:22px}
+.rw-log{flex:1;min-height:0;overflow:auto;overflow-wrap:anywhere;padding:16px;white-space:pre-wrap}
+.rw-log>div{margin-bottom:14px}
+.rw-caption{color:#526758;font-size:13px;font-weight:600}
+.rw-mine{background:#e6ede1;padding:10px 12px;border-radius:10px 10px 0 10px;margin-left:24px}
+.rw-options{display:flex;align-items:flex-start;flex-direction:column;gap:6px}
+.road-wizard button,#camber .road-wizard button{font-size:13px;white-space:normal;text-align:left;padding:8px 10px}
+.rw-options button{background:#fffef9;color:#235540;border-color:#b9cbb9}
+.rw-plan{padding:13px;border-radius:8px;background:#fcf0cc;color:#3f371e}
+.rw-plan>div{display:flex;gap:6px;margin-top:12px}
+.road-wizard form{display:flex;gap:6px;align-items:end;padding:12px 12px 6px;border-top:1px solid var(--line)}
+.road-wizard textarea{resize:none;flex:1;min-width:0;border-radius:6px;padding:9px;background:#fff;border:1px solid #b5c4b5;color:inherit;font:inherit}
+.rw-privacy{color:#526758;font-size:11px;line-height:1.4;padding:3px 13px 13px}
+#camber:has(>.road-wizard:not([hidden])) .cb-top{flex-wrap:wrap}
+#camber:has(>.road-wizard:not([hidden])) #cbPicker{top:90px}
+@media(max-width:1199px){
+ #roadEditor[open],#camber[open],#surveyDialog[open]{--wizard-space:0px}
+ .road-wizard{inset:0 0 auto auto;z-index:17;height:min(520px,80%);box-shadow:0 4px 24px #10291e44;border-bottom-left-radius:10px}
+ #surveyDialog .road-wizard{inset:0 auto auto 0}
+}

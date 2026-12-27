@@ -7,7 +7,12 @@ export const toolIds=['paint','dropper','erase','pan','stamp','select'];
 export const shortcuts=['newTrack','paint','saveDraft','build','driverMode','drafts','collaborate'];
 export const examples=['Roadside Rows','Nearby Cleanup','Hillside Groves','Corner Scout','Slope Changes'];
 const navigation=['editRoad','roadBack',...shortcuts];
+export const roadOperations={
+ plan:['straight','leftHairpin','rightHairpin','roadWidth','grade','bank'],
+ installed:['bank','bankWidth','smoothing'],survey:['section']
+};
 export const vocabulary={
+ roadEdit:[...new Set(Object.values(roadOperations).flat())],
  roadSwitch:corners,
  toolbar:['top-left','top-right','bottom-left','bottom-right','original'],
  before:toolIds,after:toolIds,
@@ -18,7 +23,7 @@ export const vocabulary={
  workflow:['top','bottom','remove'],locate:navigation,
  autofill:['scatter','thin'],gravelWidth:'off or 0 to 12 metres per side in steps of 0.5',example:examples,adjust:'exact ID of one numeric control of the open tool',editRoute:['open']
 };
-const single=['autofill','gravelWidth','workflow','locate','example','adjust','editRoute'];
+const single=['roadEdit','autofill','gravelWidth','workflow','locate','example','adjust','editRoute'];
 export function checkActions(actions){
  if(!Array.isArray(actions)||actions.length>12)throw Error('Invalid workspace actions.');
  const keys=new Set();
@@ -31,7 +36,15 @@ export function checkActions(actions){
   if(keys.has(key))bad();
   keys.add(key);
   if(Array.isArray(vocabulary[op])&&!vocabulary[op].includes(value))bad();
-  if(op==='before'||op==='after'){
+  if(op==='roadEdit'){
+   const parts=detail.split(',');
+   if(parts.length>(value==='bank'?2:1)||!parts.every(numeric))bad();
+   const [n,span]=parts.map(Number);
+   const [lo,hi]={straight:[1,29000],leftHairpin:[8,100],rightHairpin:[8,100],
+    roadWidth:[3,12],grade:[-50,50],bank:[-16,16],bankWidth:[6,18],smoothing:[0,100],section:[1,20]}[value];
+   if(n<lo||n>hi||(['section','smoothing'].includes(value)&&!Number.isInteger(n))||
+      (span!==undefined&&(span<1||span>500)))bad();
+  }else if(op==='before'||op==='after'){
    if(!toolIds.includes(detail)||detail===value)bad();
   }else if(op==='workflow'&&value!=='remove'){
    const list=detail.split(',');
@@ -69,4 +82,12 @@ export function projectLayout(current,operations){
   else layout[op]=value;
  }
  return {layout,buttons};
+}
+
+export function checkRoadAction(mode,action){
+ const [checked]=checkActions([action]);
+ const group=['plan','camber','elevation'].includes(mode)?'plan':mode;
+ if(checked.op!=='roadEdit'||!Object.hasOwn(roadOperations,group)||!roadOperations[group].includes(checked.value))
+  throw Error('That action is unavailable in this editor.');
+ return [checked.value,...checked.detail.split(',').map(Number)];
 }

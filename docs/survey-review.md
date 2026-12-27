@@ -17,6 +17,14 @@ New surveys start on gravel. [Contour 0.3.27](getting-started.md#choose-your-eco
 
 The curved guide previews the road before terrain fitting. Zoom in to see the driving width and separate closely spaced points.
 
+**Source preview after 0.3.27** · Choose **Contour Wizard → Choose GPX** to check a recording. A clean guide loads directly onto an empty map. If a guide already exists or the file needs attention, the Wizard offers a review first.
+
+- Check the report for invalid coordinates, repeated points, separate recordings, missing heights or points beyond your survey. If the file contains only waypoints or cannot be read, export the original as a GPX track or route.
+- Pick a section to see it in gold. Trimmed options use stretches where the initial guide has ground for 16 m on both sides. Separate segments stay separate. Choose **Apply** to use the preview or **Discard** to keep the guide. **Undo GPX** restores the previous guide. The source file stays untouched.
+- Keep at least 80 m for a stage. Check **Review road** even if the initial guide looks clear. Fitting the road to the ground can shift it. If there’s a gap, adjust the guide or load neighbouring tiles.
+
+The inspector can check up to 100,000 input points within 8 MB and show up to 20 alternatives. Each applied section still needs to meet the guide limits below.
+
 **In 0.3.1 and later**, choose a tool above the map or use its shortcut. The tool stays active for repeated clicks. These tools work on both traced roads and GPX guides during **Choose a road**. From the review screen, choose **Adjust guide** to edit the points again.
 
 | Tool | Shortcut | What to do |

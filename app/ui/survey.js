@@ -74,9 +74,7 @@ export class SurveyReview {
   $('openSurvey').onclick=()=>this.pick('lidar');
   $('readGuide').onclick=()=>this.pick('guide');
   window.contourLidarPicked=paths=>this.start(paths);
-  window.contourGuidePicked=path=>this.run('Reading the GPS track…',async()=>{
-   this.resetGuide(await this.call('guide',{path}));this.fitView(this.points);
-  });
+  window.contourGuidePicked=path=>this.inspectGuide(path);
   $('exitSurvey').onclick=()=>this.dialog.close();
   this.dialog.oncancel=e=>{
    if(this.busy||this.editable){
@@ -87,11 +85,11 @@ export class SurveyReview {
   this.dialog.onclose=()=>{
    if(this.token)this.call('close').catch(()=>{});
    this.token=this.image=this.route=this.source=this.points=this.drag=null;
-   this.guide=this.curve=this.edits=this.analysis=null;
+   this.guide=this.curve=this.edits=this.analysis=this.report=this.ghost=null;
    $('surveyRepairs').replaceChildren();
   };
   this.dialog.onkeydown=e=>{
-   if(!this.editable||e.isComposing||e.altKey||e.metaKey||e.shiftKey)return;
+   if(e.target?.closest?.('.road-wizard')||!this.editable||e.isComposing||e.altKey||e.metaKey||e.shiftKey)return;
    const key=e.key.toLowerCase();
    if(key==='escape'){e.preventDefault();this.chooseTool('create');return}
    if(e.target.isContentEditable||/^(SELECT|TEXTAREA)$/.test(e.target.tagName)||
@@ -114,6 +112,75 @@ export class SurveyReview {
   for(const id of ['surveyScale','surveyReverse','surveyGround','surveyName'])$(id).oninput=()=>this.render();
   this.events();
   new ResizeObserver(()=>{if(this.dialog.open&&this.token)this.render()}).observe(this.map);
+ }
+ async inspectGuide(path){
+  if(!this.editable||this.drag)return;
+  this.report=this.ghost=null;
+  await this.run('Checking the GPS track…',async()=>{
+   try{
+    const report=await this.call('inspect_guide',{path});
+    this.report=report;
+    if(report.clean&&!this.guide.length){
+     this.resetGuide(report.choices[0].points);this.fitView(this.points);
+    }
+   }catch(error){
+    this.report={error:error.message,choices:[]};throw error;
+   }
+  });
+  if(this.editable&&this.report&&(!this.report.clean||this.report.choices[0].points!==this.guide||$('surveyWizard').getAttribute('aria-expanded')==='true'))
+   this.showWizard?.();
+ }
+ wizard(){
+  if(!this.editable||this.drag)throw Error(this.route?'Choose Adjust guide to work on the GPX.':'Open an editable terrain survey first.');
+  const {token,report,guide}=this;
+  const current=()=>this.dialog.open&&this.editable&&!this.drag&&token===this.token&&report===this.report&&guide===this.guide;
+  const choices=report?.choices??[];
+  const state={mode:'survey',options:choices.map(c=>({length:c.length,trimmed:c.start_m!=null,warning:!!c.warning})),
+   points:this.points.length,issue:this.curve.issue||'',
+   counts:report?.counts,sections:choices.length,failed:!!report?.error};
+  const problem=$('surveyStatus').textContent;
+  const sections=choices.map(c=>'Segment '+c.segment+' · '+
+    (c.start_m!=null?'trimmed from '+c.start_m+' m':'points '+c.first+'–'+c.last)+' · '+c.length+' m'+
+    (c.warning?' · needs adjustment':c.length<80?' · extend to 80 m':''));
+  const count=(n,label)=>n+' '+label+(n===1?'':'s');
+  function describe(){
+   if(report?.error)return report.error;
+   if(!report)return problem||state.issue||'Choose a GPX to check it against this survey. The original file stays untouched.';
+   const c=report.counts;
+   const parts=[count(report.total,'point')+' in '+count(c.segments,'segment')+'.'];
+   if(problem)parts.unshift(problem);
+   if(c.duplicates)parts.push('Removed '+count(c.duplicates,'repeat point')+' within 5 cm in the preview.');
+   if(c.invalid)parts.push(count(c.invalid,'invalid coordinate')+'. Check latitude and longitude.');
+   if(c.outside)parts.push(count(c.outside,'point')+' outside the survey. Check the region or add adjacent tiles.');
+   if(c.missing)parts.push(count(c.missing,'point')+' without ground heights. Add coverage or trace around the gap.');
+   if(c.short)parts.push(count(c.short,'section')+' shorter than 40 m excluded.');
+   if(c.warnings)parts.push(choices.find(c=>c.warning)?.warning||'Some sections need adjusting.');
+   if(choices.some(c=>c.start_m!=null))parts.push('Trimmed options keep the stretches with ground on both sides.');
+   if(c.split)parts.push('Long stretches split to stay within 29 km and 10,000 points.');
+   if(!choices.length)parts.push('No continuous section can be fitted. Export a longer covered track or trace by hand.');
+   else if(report.clean&&guide===choices[0].points&&!problem)parts.push('Guide loaded. Confirm LiDAR ground and choose Review road.');
+   else if(choices.some(choice=>choice.points!==guide))parts.push('Choose one section to preview in gold. Gaps stay separate.'+
+     (report.available>choices.length?' Showing 20 options.':''));
+
+   return parts.join(' ');
+  }
+  const propose=(kind,value)=>{
+   if(kind!=='section'||!choices[value-1])throw Error('Choose one of the available GPX sections.');
+   const {points}=choices[value-1];
+   if(points===guide)throw Error('This section is already loaded.');
+   const ghost=this.ghost=guideCurve(points,this.units).line;
+   this.fitView(ghost);
+   return {summary:sections[value-1]+'. '+points.length+' guide points.'+
+     (choices[value-1].warning?' '+choices[value-1].warning:'')+
+     (guide.length?' This replaces the guide in the editor.':'')+' Check the fitted road before creating a stage.',
+    discard:()=>{if(this.ghost===ghost){this.ghost=null;if(this.token)this.draw()}},
+    apply:()=>{
+     if(!current())throw Error('The survey changed. Check the guide again.');
+     this.ghost=null;this.edits.push({before:guide,gpx:true});
+     this.tool='create';this.setGuide(points);this.fitView(this.points);
+    }};
+  };
+  return {state,current,propose,sections,description:describe(),pick:()=>this.pick('guide')};
  }
  pick(what){
   if(window.chrome?.webview)window.chrome.webview.postMessage({type:'pick-'+what});
@@ -150,7 +217,7 @@ export class SurveyReview {
   this.edits=[];this.tool='create';this.cursor=null;this.setGuide(points);
  }
  setGuide(guide){
-  this.guide=guide;
+  this.ghost=null;this.guide=guide;
   this.curve=guideCurve(guide,this.units);
   this.points=this.curve.points;
  }
@@ -178,6 +245,7 @@ export class SurveyReview {
   });
  }
  review(route){
+  if($('surveyWizard').getAttribute('aria-expanded')==='true')$('surveyWizard').click();
   this.tool='create';this.cursor=null;
   this.route=route;this.first=0;this.last=route.line.length-1;
   this.selected=new Set();
@@ -205,10 +273,12 @@ export class SurveyReview {
  }
  async next(){
   if(!this.route){
-   return this.run('Checking the road and measuring slopes…',async()=>{
+   await this.run('Checking the road and measuring slopes…',async()=>{
     this.review(await this.call('fit',{route_pixels:this.curve.controls,width_m:Number($('surveyWidth').value),
      credit:$('surveyCredit').value,follow:$('surveyFollow').checked,lidar_confirmed:$('surveyGround').checked}));
    });
+   if(!this.route&&this.report&&this.editable)this.showWizard?.();
+   return;
   }
   if(!this.canLeave())return;
   await this.run('Preparing your new route…',async()=>{
@@ -292,10 +362,11 @@ export class SurveyReview {
   $('traceOptions').hidden=!!r||blocked;
   $('reviewOptions').hidden=$('surveyStrip').hidden=!r;
   $('surveyBack').hidden=!s||!r;
+  $('surveyWizard').hidden=blocked||!!r;
   $('surveyNext').hidden=blocked;
   const lastEdit=this.edits.at(-1);
   $('surveyUndo').hidden=!!r||blocked||(!this.points.length&&!lastEdit);
-  $('surveyUndo').textContent=lastEdit?.removed?'Undo delete':lastEdit?.before?'Undo move':'Undo point';
+  $('surveyUndo').textContent=lastEdit?.gpx?'Undo GPX':lastEdit?.removed?'Undo delete':lastEdit?.before?'Undo move':'Undo point';
   $('surveyInsert').disabled=this.points.length<2||this.points.length>=10000;
   $('surveyDelete').disabled=!this.points.length;
   if($(tools[this.tool]).disabled)this.tool='create';
@@ -392,6 +463,10 @@ export class SurveyReview {
   this.checkBends();
   this.highlight=this.tool==='delete'&&this.cursor&&!this.drag?this.nearestPin(this.cursor):-1;
   const line=this.analysis.line.map(screen);
+  if(this.ghost&&!r){
+   const preview=this.ghost.map(screen);
+   path(c,preview,'#453011',9);path(c,preview,'#ffd569',6);
+  }
   if(!line.length)return;
   const selected=r?line.slice(a,b+1):line;
   if(r){

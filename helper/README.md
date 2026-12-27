@@ -1,5 +1,9 @@
 # Contour Wizard
 
+## Road editor support in the source preview
+
+Update the host alongside the shared workspace action validator to advertise `roadEditor: 1` in chat status. A request with `state.roadEditor` allows discussion or one checked `roadEdit` preview. The desktop supplies a summary and validates the active editor again before Apply. Earlier hosts leave quick commands and GPX checks available locally. Rolling out the host is separate from shipping the desktop.
+
 ## Sponsored access from a Windows PC
 
 The dedicated launcher serves the editor only. Nobody needs a GitHub account, an invitation, a personal API key or a local Codex installation. Public generation and GitHub publishing are separate. The sponsored launcher leaves publishing off.

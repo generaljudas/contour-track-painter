@@ -72,7 +72,7 @@ export function pilot(config,db,providers={publish,suggest}){
    const data=JSON.parse(raw.toString());
    const planning=data.action==='plan'||(experimental&&data.action==='design');
    if(!planning&&size>(data.action==='createTool'?65536:4096))return reject(413,'Too large.');
-   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true,personalTools:1}:{}),...(chat?{chat:true,workspace:2,images:1}:{}),...(experimental?{experimental:true,editorRequests:true}:{})});
+   if(data.action==='status')return reply(200,{ai,submit,...(coding?{coding:true,personalTools:1}:{}),...(chat?{chat:true,workspace:2,images:1,roadEditor:1}:{}),...(experimental?{experimental:true,editorRequests:true}:{})});
    // Earlier clients can query status without collecting names or notes.
    if(['quota','requestAllowance'].includes(data.action)&&(ai||coding))
     return reply(200,{unlimited:true,suspended:!!guard.blocked(member)});
