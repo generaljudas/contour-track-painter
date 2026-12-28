@@ -191,7 +191,7 @@ def main():
         'open New Track > Showcase stages, select El Habal - La Noria, Pánuco - Copala or FENCING/CONES TEST, then choose Build & Install. '
         'Review the install plan and close ACR before installing.\n\n'
         'To draw an original stage, choose New Track > Free Draw > Open Free Draw. '
-        'Name the road and choose Create new stage, or choose Import sketch for a saved JSON file. '
+        'Choose Save sketch to resume later or Continue to painting to create a stage. Export JSON saves a separate file. '
         'For a real location, choose New Track > LiDAR survey > Import LiDAR. LiDAR supplies the terrain. '
         'Trace the road yourself or use a GPX file as an optional route guide. Shape the route, add scenery, '
         'choose Ecosystem > Forest Gravel or Desert Gravel, save your draft and choose Build & Install. '
