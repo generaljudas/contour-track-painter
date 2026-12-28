@@ -1,6 +1,6 @@
 # Setup and first track
 
-**Drive a finished stage.** [Download a Christmas Rally R2 ZIP](https://generaljudas.github.io/contour-track-painter/) for El Habal, Pánuco or Free Draw Hairpin Test. Verify the complete ZIP against the [R2 release checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). Close the game and remove any previous copy of that route through its original manager. In ACR Launcher choose **Install mods**, select the unopened ZIP, choose **Install**, then **Launch**. Look under **Contour Stages** in offline Free Practice.
+**Drive a finished stage.** [Download a stage ZIP](https://generaljudas.github.io/contour-track-painter/) for El Habal, Pánuco or Switchback School. Verify the complete ZIP against [Switchback School R3](https://github.com/generaljudas/contour-track-painter/releases/tag/switchback-school-r3) or the [El Habal and Pánuco R2 checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). Close the game and remove any previous copy of that route through its original manager. In ACR Launcher choose **Install mods**, select the unopened ZIP, choose **Install**, then **Launch**. Look under **Contour Stages** in offline Free Practice.
 
 **Already have Contour?** Save your draft with **Ctrl+S** and back up the workspace, including builds and receipts. Use [Update available](#update-contour) to upgrade. For a manual update, close Contour, extract the complete ZIP into a new folder and open **Contour.exe** with your existing workspace.
 
@@ -340,7 +340,7 @@ Once cleanup removes earlier packages, the old plan cannot roll back that update
 
 ### Recover a published stage
 
-In Contour 0.3.27, choose **Project → Recover published stage**. Pick a Christmas Rally R2 Forward stage and click **Download ZIP**. Contour downloads from [GitHub Releases](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2), joins both Kuri Bush parts when needed and verifies the complete ZIP against the published SHA-256 digest. The ZIP goes into Downloads. An existing matching ZIP is reused. A different file with the same name stays untouched. **All GitHub releases** opens the other releases.
+For Switchback School R3, use the [stage download page](https://generaljudas.github.io/contour-track-painter/). In Contour 0.3.27, choose **Project → Recover published stage**. Pick a Christmas Rally R2 Forward stage and click **Download ZIP**. Contour downloads from [GitHub Releases](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2), joins both Kuri Bush parts when needed and verifies the complete ZIP against the published SHA-256 digest. The ZIP goes into Downloads. An existing matching ZIP is reused. A different file with the same name stays untouched. **All GitHub releases** opens the other releases.
 
 A download leaves your game and drafts unchanged. Follow that release’s instructions with ACR closed. Remove any previous copy with its original manager before installing. Keep the local workspace for editable projects and unpublished changes. The downloaded ZIP contains the published playable stage only.
 

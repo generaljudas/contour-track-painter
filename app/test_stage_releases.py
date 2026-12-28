@@ -19,6 +19,13 @@ class RecoveryTests(unittest.TestCase):
         self.enterContext(patch.dict(releases.PACKAGES, {
             k: (k+'.zip', 4, hashlib.sha256(b'1234').hexdigest()) for k in ('kuri', 'habal')}))
 
+    def test_practice_stage_uses_its_own_release(self):
+        with patch.dict(releases.PACKAGES, {'hairpin': ('Switchback-School-R3.zip', 4, hashlib.sha256(b'1234').hexdigest())}):
+            self.opener.open.return_value = BytesIO(b'1234')
+            releases.download('hairpin')
+            self.assertEqual(self.opener.open.call_args.args[0],
+                             releases.RELEASES+'/download/switchback-school-r3/Switchback-School-R3.zip')
+
     def test_join_directly_and_reuse_verified_file(self):
         self.opener.open.side_effect = [BytesIO(b'12'), BytesIO(b'34')]
         result = releases.download('kuri')

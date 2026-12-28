@@ -2,7 +2,7 @@
 
 | What you want to do | Start here |
 | --- | --- |
-| Drive a finished stage | [Christmas Rally R2 stage ZIPs](https://generaljudas.github.io/contour-track-painter/) · [Stage checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) |
+| Drive a finished stage | [Stage ZIPs](https://generaljudas.github.io/contour-track-painter/) · [El Habal and Pánuco checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) · [Switchback School R3](https://github.com/generaljudas/contour-track-painter/releases/tag/switchback-school-r3) |
 | Make or edit a gravel stage | [Contour 0.3.27 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27) · [Setup and first track](docs/getting-started.md) |
 | Check what has shipped | [Release status and changes on main](docs/status.md) |
 | Work on Contour | [Engineering guide](docs/engineering.md) · [Roadmap](docs/roadmap.md) |
@@ -11,10 +11,10 @@ Both the editor and playable stages require **Assetto Corsa Rally Steam build 26
 
 ## Drive a downloaded stage
 
-Choose **El Habal, Pánuco or Free Draw Hairpin Test** on the [stage download page](https://generaljudas.github.io/contour-track-painter/). The R2 downloads contain playable stage files. You can drive them without installing the editor.
+Choose **El Habal, Pánuco or Switchback School** on the [stage download page](https://generaljudas.github.io/contour-track-painter/). Switchback School is a 1.31 km gravel practice stage with a banked hairpin. You can drive them without installing the editor.
 
-1. Download the stage ZIP. Check the complete ZIP against the [R2 SHA-256 checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2).
-2. Close ACR. Check for an earlier copy of the same route, including disabled mods and event packs. Use its original manager to remove it before switching to R2. Keep your projects and receipts.
+1. Download the stage ZIP. Check the complete ZIP against [Switchback School R3](https://github.com/generaljudas/contour-track-painter/releases/tag/switchback-school-r3) or the [El Habal and Pánuco R2 checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2).
+2. Close ACR. Check for an earlier copy of the same route, including disabled mods and event packs. Use its original manager to remove it before installing the new ZIP. Keep your projects and receipts.
 3. In **ACR Launcher**, choose **Install mods**, select one unopened ZIP and confirm **Install**. Repeat for each stage, then choose **Launch** to combine the menus. For one stage on a clean game, [manual installation](https://generaljudas.github.io/contour-track-painter/#install) is also available.
 4. Choose **Free Practice → Change Rally Stage → Contour Stages → your stage → Forward**. [Troubleshooting and removal](https://generaljudas.github.io/contour-track-painter/#help) · [Older Setup installations](driver/README.md)
 
@@ -30,7 +30,7 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 [Try a showcase](#try-your-first-stage) · [Draw a stage](#draw-a-stage-in-free-draw) · [Import a survey](#make-a-stage-from-your-own-road) · [Paint in 3D](#paint-in-3d)
 
-![Contour welcome screen with New Track, Drafts, Browse assets and Free Draw Hairpin Test under Your tracks](docs/images/contour-welcome.png)
+![Contour welcome screen with New Track, Drafts, Browse assets and Switchback School under Your tracks](docs/images/contour-welcome.png)
 
 **Camber in 3D** above the map opens the same bank and width controls on supported installed Forward stages from Free Draw and LiDAR. The angle and width sliders follow your position. Drag **Width smoothing** to see the selected turn or pass change live in 3D. Drag the angle or width slider as you cruise. Choose **Paint width** to widen a bank at the apex and narrow it again at the exit. Save manually and review the build before installing. [Camber guide](docs/getting-started.md#add-camber-to-an-installed-road)
 
@@ -48,7 +48,7 @@ Try **Pánuco – Copala** for a longer run or **FENCING/CONES TEST** for a quic
 
 ## Draw a stage in Free Draw
 
-**Source preview** · Choose **New Track → Free Draw → Open Free Draw** to draw directly in Contour. Click to place points or drag to draw a line. Choose **Example** to try the **Free Draw Hairpin Test** below. Drag a white point to reshape a bend or move the gold handle to tighten the 24 m hairpin.
+**Source preview** · Choose **New Track → Free Draw → Open Free Draw** to draw directly in Contour. Click to place points or drag to draw a line. Choose **Example** to try the **Switchback School** layout below. Drag a white point to reshape a bend or move the gold handle to tighten the 24 m hairpin.
 
 ![Free Draw route plan with a 24 m right hairpin, a road cross section and a downhill elevation profile](docs/images/free-draw-plan.png)
 
@@ -64,11 +64,11 @@ In the source preview, enter a stage name and choose **Create new stage**. Choos
 
 Choose **Ecosystem → Desert Gravel** for editable vegetation and dunes or **Forest Gravel** for Welsh woodland and forested hills. Choose **Keep painting** to fine-tune the result. In **Driver view**, click **+6 m** to look down on a bend. Pick a plant in the **Asset Library**, press **1** for **Paint** and drag along the verge. The yellow circle shows where the 3 m brush will plant low boxthorn.
 
-![Hairpin Test in Driver view with low boxthorn selected, a yellow brush circle on the inside verge and radius and density controls on the right](docs/images/contour-editor.png)
+![Switchback School in Driver view with low boxthorn selected, a yellow brush circle on the inside verge and radius and density controls on the right](docs/images/contour-editor.png)
 
 Click **Road level** and drag the **Route position** slider to check the view from the car. Turn on **Show dressing** to preview the start gantry, signs, tape and spectators. The blue figures mark planned spectator positions. [Driver view controls](docs/driver-view.md)
 
-![Road-level preview of the Hairpin Test start gantry, cones and blue spectator markers with Show dressing enabled](docs/images/driver-view-start.png)
+![Road-level preview of the Switchback School start gantry, cones and blue spectator markers with Show dressing enabled](docs/images/driver-view-start.png)
 
 ## Save, build and drive
 
