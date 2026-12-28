@@ -174,7 +174,7 @@ A blocked scenery placement appears as `placement_issue` in the failed job, with
 
 After a successful editor update the returned receipt can include `cleanup` with `builds`, `bytes` and an optional `skipped` count. Only the active editor build is retained. The installer clears temporary rollback packages after successful registration. Protected plans remain available for verification. A `cleanup_error` reports incomplete housekeeping after the stage was installed. Do not repeat an installation to retry cleanup.
 
-`releases.open` opens the fixed public GitHub Releases page. On explicit request, `releases.download` accepts `key` (`habal`, `panuco`, `hairpin` or `kuri`) and returns the verified R2 ZIP's `path` and `sha256`. Kuri Bush parts are joined while streaming. No caller-provided URL or destination is used. The package stays in Downloads until removed by the user. Neither operation installs files. Use saved drafts for unpublished edits.
+`releases.open` opens the fixed public GitHub Releases page. On explicit request, `releases.download` accepts `key` (`habal`, `panuco`, or `hairpin`) and returns the verified ZIP's `path` and `sha256`. No caller-provided URL or destination is used. The package stays in Downloads until removed by the user. Neither operation installs files. Use saved drafts for unpublished edits.
 
 ## Diagnostics and legacy tools
 
