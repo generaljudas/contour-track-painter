@@ -86,7 +86,7 @@ export function editorLayout(editor,workflow){
     throw Error('Edit sketch is available on a Free Draw stage. Open one to try the paired buttons.');
    if(JSON.stringify(next)===JSON.stringify({layout,buttons}))return 'Those controls are already in that position.';
    const location=paired?.value.replace('-',' ');
-   const message=paired&&location!=='original'?'Edit sketch and Back to painting now share the '+location+' corner.':'I updated the editor.';
+   const message=paired&&location!=='original'?'Edit sketch and Return to original now share the '+location+' corner.':'I updated the editor.';
    return change(next,message);
   },
   tryText,refresh:strip.refresh,zoom:delta=>zoomFactor(delta,layout.zoom),

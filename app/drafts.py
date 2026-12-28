@@ -25,6 +25,48 @@ def _checkpoint(doc,name):
     write_atomic(path(doc['stage'],identity),packed(dict(meta,project=doc)))
     return meta
 
+def seed_copy(key, name, painting):
+    """Bind a painting to a fresh survey. Original placement IDs remain stable."""
+    import project
+    blank = project.blank(key)
+    doc = dict(painting, stage=key, revision=blank['revision'])
+    validate(doc)
+    with locked(key) as file:
+        if file.exists():
+            raise ValueError('The new project already has a painting.')
+        write_atomic(file, packed(doc))
+        try:
+            return _checkpoint(doc, name)
+        except Exception:
+            file.unlink()
+            raise
+
+
+def copy_original(stage, identity, expected):
+    """Start an independent route from a verified working draft, without restoring over it."""
+    from imported_track import root, _store
+    from stage_protection import original_title, policies
+    from free_draw import saved_sketch
+    import project
+    if not any((stage, identity) == (pin['editor_stage'], pin['draft_id']) for pin in policies().values()):
+        raise ValueError('Choose a maintained stage.')
+    entry = get(stage, identity)
+    if entry['revision'] != expected:
+        raise ValueError('The original changed. Reopen Drafts to get the latest version.')
+    original = project.track(stage)
+    source = original.metadata['source']
+    sample = read(root()/stage/'sample.json')
+    if source.get('kind') == 'contour-sketch/1':
+        sample['sketch'] = saved_sketch(stage)
+    key = 'lidar-' + uuid.uuid4().hex[:12]
+    sample['id'] = key
+    title = original_title(entry['name'])[:63] + ' – copy'
+    def initialize(key):
+        return dict(draft=seed_copy(key, title, entry['project']))
+    return _store(key, title, 'full', dict(sample=sample, road=original.road,
+                  source_metadata=source, test_window=None), initialize=initialize)
+
+
 def create(doc,expected,name=None):
     validate(doc)
     with locked(doc['stage']) as file:
@@ -97,11 +139,12 @@ def browse(*, include_official=False):
     refresh_stages(STAGES)
     official = {row['key']: row['id'] for row in catalog()}
     installed = installation_status() if include_official else None
-    from stage_protection import policies
+    from stage_protection import archived_routes, original_title, policies
+    archived = archived_routes()
     pins = {(p['editor_stage'], p['draft_id']):p for p in policies().values()}
     rows = []
     for key, stage in STAGES.copy().items():
-        if key == RETIRED_REVERSE_KEY or (key in official and not include_official):
+        if key in archived or key == RETIRED_REVERSE_KEY or (key in official and not include_official):
             continue
         labels = dict(route=stage[0])
         if key in official:
@@ -111,6 +154,7 @@ def browse(*, include_official=False):
     for row in rows:
         pin = pins.get((row['stage'], row['id']))
         if pin:
+            row['name'] = original_title(row['name'])
             row['drive_baseline'] = pin['content'][:12]
             row['baseline_edits'] = pin['edit_count']
     return rows

@@ -5,6 +5,7 @@ project uses Contour's existing independent-route storage and build workflow.
 """
 import hashlib
 import json
+import re
 import subprocess
 import uuid
 from pathlib import Path
@@ -42,6 +43,73 @@ def saved_sketch(key):
     if not isinstance(sketch, dict) or sketch.get('format') != 'contour-sketch/1':
         raise ValueError('Original drawing unavailable. Open your saved sketch in New Track → Open Free Draw.')
     return sketch
+
+
+def _sketch_file(identity):
+    from painter import DATA
+    if not isinstance(identity, str) or not re.fullmatch('[0-9a-f]{32}', identity):
+        raise ValueError('Invalid sketch ID.')
+    return DATA/'sketches'/(identity+'.json')
+
+
+def read_drawing(identity):
+    path = _sketch_file(identity)
+    raw = path.read_bytes()
+    entry = json.loads(raw)
+    if entry['id'] != identity or entry['sketch']['format'] != 'contour-sketch/1':
+        raise ValueError('Invalid saved sketch.')
+    return dict(entry, revision=hashlib.sha256(raw).hexdigest())
+
+
+def drawings():
+    from painter import DATA
+    rows = []
+    for file in (DATA/'sketches').glob('*.json'):
+        if not re.fullmatch('[0-9a-f]{32}', file.stem):
+            continue
+        try:
+            entry = read_drawing(file.stem)
+            rows.append(dict(id=file.stem, name=entry['name'], modified=file.stat().st_mtime))
+        except (ValueError, TypeError, KeyError, OSError):
+            continue
+    return sorted(rows, key=lambda item: item['modified'], reverse=True)
+
+
+def save_drawing(params):
+    # Unfinished roads may be short or contain a bend that needs repairing.
+    # Only promotion to a playable road requires full geometry checks.
+    from painter import packed, write_atomic
+    from project_store import locked
+    name = params['name'].strip()
+    text = params['sketch']
+    if not 1 <= len(name) <= 70 or any(ord(c) < 32 for c in name):
+        raise ValueError('Give this sketch a name of 1 to 70 characters.')
+    if not isinstance(text, str) or len(text.encode()) > MAX_SKETCH_BYTES:
+        raise ValueError('Keep sketches below 2 MB.')
+    sketch = json.loads(text)
+    if (not isinstance(sketch, dict) or sketch.get('format') != 'contour-sketch/1'
+            or not isinstance(sketch.get('path'), list)):
+        raise ValueError('Expected a Free Draw sketch.')
+    identity = params.get('id', uuid.uuid4().hex)
+    path = _sketch_file(identity)
+    entry = dict(id=identity, name=name, sketch=sketch)
+    if params.get('painting'):
+        from imported_track import is_imported
+        ref = params['painting']
+        if (not is_imported(ref['stage']) or not re.fullmatch('[0-9a-f]{64}', ref['revision'])
+                or ('id' in ref and not re.fullmatch('[0-9a-f]{32}', ref['id']))):
+            raise ValueError('Invalid source painting.')
+        entry['painting'] = {k: ref[k] for k in ('stage', 'revision', 'id') if k in ref}
+    data = packed(entry)
+    with locked('__sketches__'):
+        if 'id' in params:
+            if not path.exists() or read_drawing(identity)['revision'] != params.get('expected_revision'):
+                raise ValueError('This sketch changed. Use Save As to keep both versions.')
+            write_atomic(path.with_suffix('.previous.json'), path.read_bytes())
+        elif path.exists():
+            raise ValueError('Sketch already exists. Try saving again.')
+        write_atomic(path, data)
+    return dict(name=name, id=identity, revision=hashlib.sha256(data).hexdigest())
 
 
 def evaluate(sketch):
@@ -137,6 +205,48 @@ def prepare(sketch, name, key):
     return dict(sample=sample, road=road, source_metadata=provenance, test_window=None)
 
 
+def usable_ground(track, points):
+    # Match Track.anchor's eight nearest samples and both incident segments.
+    from ground_sampling import sample_heights
+    _, nearest = track.index.query(points, k=8)
+    i = np.clip(np.column_stack((nearest, nearest-1)), 0, len(track.points)-2)
+    starts = track.points[i, :2]
+    delta = track.points[i+1, :2] - starts
+    q = points[:, None, :] - starts
+    fraction = np.clip((q*delta).sum(axis=2) / (delta*delta).sum(axis=2), 0, 1)
+    width = track.width[i] + fraction * (track.width[i+1] - track.width[i])
+    distance = np.linalg.norm(q - fraction[:, :, None]*delta, axis=2)
+    return (distance >= width/2).all(axis=1) & np.isfinite(sample_heights(track.ground, points))
+
+
+def transfer_scenery(previous, original, key, name):
+    """Reproject paint from the old road frame into the revised drawing."""
+    import project
+    from drafts import seed_copy
+    new = project.track(key)
+    def basis(road):
+        x, y = road['survey_forward']
+        return np.array([[x, y], [-y, x]])
+    target = basis(new.road)
+    transform = basis(original.road) @ target.T
+    shift = (np.array(original.road['survey_origin'][:2]) - new.road['survey_origin'][:2]) @ target.T
+    angle = float(np.arctan2(transform[0, 1], transform[0, 0]))
+    doc = project.blank(key)
+    for field in ('far_away', 'road_texture_width_m', 'stage_dressing', 'pavement', 'loading_photo'):
+        if field in previous:
+            doc[field] = previous[field]
+    for start in range(0, len(previous['added']), 8192):
+        items = previous['added'][start:start+8192]
+        points = np.array([[item['x'], item['y']] for item in items]) @ transform + shift
+        for i in np.flatnonzero(usable_ground(new, points)):
+            x, y = points[i]
+            item = items[i]
+            doc['added'].append(dict(item, x=float(x), y=float(y), angle=item['angle']+angle))
+    kept = len(doc['added'])
+    return dict(draft=seed_copy(key, name, doc),
+                transfer=dict(kept=kept, skipped=len(previous['added'])-kept))
+
+
 def create(params):
     from imported_track import _store
     name = params.get('name', '').strip()
@@ -144,4 +254,20 @@ def create(params):
         raise ValueError('Give the new stage a name of 1 to 70 characters.')
     key = 'lidar-' + uuid.uuid4().hex[:12]
     result = prepare(params.get('sketch'), name, key)
+    if 'painting' in params:
+        import project
+        import project_store
+        request = params['painting']
+        source = project.track(request['stage'])
+        if source.info.get('source', {}).get('kind') != 'contour-sketch/1':
+            raise ValueError('Only a Free Draw painting can follow a sketch.')
+        if request.get('id'):
+            import drafts
+            saved = drafts.get(source.key, request['id'])
+        else:
+            saved = project_store.get(source.key)
+        if saved['revision'] != request['revision']:
+            raise ValueError('Source painting changed. Reopen the painting or turn off scenery transfer.')
+        return _store(key, name, 'full', result, initialize=lambda k:
+                      transfer_scenery(saved['project'], source, k, name))
     return _store(key, name, 'full', result)

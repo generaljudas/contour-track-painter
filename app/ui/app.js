@@ -39,6 +39,7 @@ async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"
 const json=async(u,d)=>(await api(u,d)).json();
 const camber=camberEditor(rpc,()=>stage?.key);
 const road=roadEditor({
+ painting:()=>doc?.added.length?{stage:doc.stage,revision:savedRevision,id:workUI.editingDraft()?.id}:null,
  rpc,refreshStageList,load:loadSketch,openCamber:camber.open,afterCreate:()=>greeceFillUI.choose(),
  current:()=>stage,
  canOpen:()=>!loading&&!gesture&&!creatingTrack&&!workUI?.saving&&!workUI?.startingBuild,
@@ -763,7 +764,7 @@ function mode(m){
   catch(error){driver.fail(error.message)}
  }else{
   if(ctx.tool==='select'||ctx.tool==='stamp')tool(lastEditTool);
-  $('mapHint').textContent=m==='plan'?'Drag to paint · Scroll to zoom · Space-drag to pan':'Driver schematic · Scrub the route slider';
+  $('mapHint').textContent=m==='plan'?'Drag to paint · Scroll to zoom · Space-drag to pan · [ ] brush size · Ctrl+0 fit':'Driver schematic · Scrub the route slider';
  }
  canvas.focus();redraw();
 }
@@ -776,6 +777,7 @@ function showBuildPlacement(issue){
  ctx.buildIssue=issue;redraw();$("map").focus();
  note(issue.asset_name+' · '+(issue.station_m/1000).toFixed(2)+' km');
 }
+let originals=new Map();
 async function load(key,imported=null,drive=null,discardConfirmed=false){
  if(loading)return false;
  stopNavigation();loading=true;syncLoadingPhoto();greeceFillUI.render();
@@ -792,6 +794,13 @@ async function load(key,imported=null,drive=null,discardConfirmed=false){
    $('stage').value=stage.key;return false;
   }
   $('loading').hidden=false;$('loading').textContent='Reading the survey…';
+  const copying=drive&&!drive.maintain;
+  if(copying){
+   $('loading').textContent='Opening an editable copy…';
+   const copy=await rpc('draft.copy_original',{stage:key,id:drive.id,expected_revision:drive.revision});
+   key=copy.stage;drive=null;
+   await refreshStageList();
+  }
   const [s,b,current]=await Promise.all([
    json('/api/stage?key='+key),api('/api/terrain?key='+key).then(r=>r.arrayBuffer()),
    json('/api/project-state?key='+key),ensureCatalog()
@@ -800,9 +809,10 @@ async function load(key,imported=null,drive=null,discardConfirmed=false){
   const survey=new Survey(s,b);
   let d=current;
   if(drive){
-   $('loading').textContent='Opening protected working draft…';
+   $('loading').textContent='Opening the original for maintenance…';
    const draft=(await rpc('draft.list',{stage:key,limit:200})).find(row=>row.id===drive.id);
-   if(!draft)throw Error('The protected draft is missing. Check the workspace before continuing.');
+   if(!draft)throw Error('The original draft is missing. Check the workspace before continuing.');
+   if(draft.revision!==drive.revision)throw Error('The original changed. Reopen Drafts before continuing.');
    d=draft.revision===current.revision?{...current,draft}:
     await rpc('draft.restore',{stage:key,id:drive.id,expected_revision:current.revision});
    s.name=d.draft.name;
@@ -821,7 +831,7 @@ async function load(key,imported=null,drive=null,discardConfirmed=false){
   if(view.mode==='driver'){
    view.mode='plan';setLive(false);tool(lastEditTool);
    $('planMode').classList.add('on');$('driverMode').classList.remove('on');
-   $('mapHint').textContent='Drag to paint · Scroll to zoom · Space-drag to pan';
+   $('mapHint').textContent='Drag to paint · Scroll to zoom · Space-drag to pan · [ ] brush size · Ctrl+0 fit';
   }
   parked=null;stampPose={angle:0,scale:settings.size/100};driver.resetScene();
   stage=s;view.survey=survey;savedRevision=d.revision;doc=imported||d.project;ctx.doc=doc;
@@ -841,7 +851,9 @@ async function load(key,imported=null,drive=null,discardConfirmed=false){
   await workUI.stageLoaded(key);
   if(drive){
    workUI.lastDraft=d.draft;workUI.rememberDraft();workUI.render();
-   note('Protected working draft · Baseline '+drive.baseline+' · Saving leaves the installed drive unchanged.');
+   note('Maintaining the original · Review the build before replacing the installed stage.');
+  }else if(copying){
+   note('Editing your copy. Saving or installing it leaves the original unchanged.');
   }
   guideReady.then(assistant.welcome);
   return true;
@@ -1067,7 +1079,7 @@ canvas.onwheel=e=>{
 };
 $("plus").onclick=()=>zoom(1.3);$("minus").onclick=()=>zoom(1/1.3);$("fit").onclick=()=>{mode("plan");view.fit();redraw()};$("station").oninput=e=>jump(+e.target.value);$("undo").onclick=()=>hist(true);$("redo").onclick=()=>hist(false);
 $("routeStart").onclick=()=>{if(stage)jump(0)};$("routeFinish").onclick=()=>{if(stage)jump(stage.length)};
-$("stage").onchange=e=>load(e.target.value).catch(()=>{});$("planMode").onclick=()=>mode("plan");$("driverMode").onclick=()=>mode("driver");
+$("stage").onchange=e=>load(e.target.value,null,originals.get(e.target.value)).catch(()=>{});$("planMode").onclick=()=>mode("plan");$("driverMode").onclick=()=>mode("driver");
 for(let [id,key] of [["showPlants","base"],["showEdits","edits"],["showContour","contour"]])$(id).onchange=e=>{ctx[key]=e.target.checked;if(!ctx.edits)selectObject(null);hint();redraw()};
 for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>tool(b.dataset.tool);
 for(let id of ["search","group","collection"])$(id).oninput=()=>{limit=36;$("assetList").scrollTop=0;library()};
@@ -1086,6 +1098,17 @@ document.onkeydown=e=>{
   return;
  }
  if(e.target.tagName==='INPUT')return;
+ if(!live&&!gesture&&view.mode==='plan'){
+  if((e.ctrlKey||e.metaKey)&&k==='0'){e.preventDefault();$('fit').click();return}
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&['BracketLeft','BracketRight'].includes(e.code)&&['paint','erase'].includes(ctx.tool)){
+   const slider=$('ctl-radius');
+   if(slider){
+    e.preventDefault();slider.stepUp(e.code==='BracketLeft'?-1:1);
+    slider.dispatchEvent(new Event('input'));
+   }
+   return;
+  }
+ }
  if((e.ctrlKey||e.metaKey)&&['z','y'].includes(k)){e.preventDefault();hist(k==='z'&&!e.shiftKey);return}
  if(live&&(e.ctrlKey||e.metaKey)&&k==='d'){
   e.preventDefault();if(!e.repeat)duplicateObject();return;
@@ -1113,7 +1136,7 @@ document.onkeydown=e=>{
   }
  }
  if(live&&gesture&&k!=='escape')return;
- if(k===' '){space=true;e.preventDefault();}
+ if(k===' '&&!e.ctrlKey&&!e.metaKey&&!e.altKey){space=true;e.preventDefault();}
  if(k==='escape'&&gesture)finish(null,true);
 };
 document.onkeyup=e=>{if(e.code==="Space")space=false};window.onblur=()=>{stopNavigation();space=false;if(gesture)finish(null,true)};window.onbeforeunload=e=>{if(pendingChanges&&!installingAppUpdate){e.preventDefault();e.returnValue=""}};
@@ -1156,7 +1179,8 @@ $("exportScene").onclick=async()=>{try{let r=await api("/api/scene",doc);downloa
 new ResizeObserver(()=>{view.resize();redraw()}).observe($("viewport"));
 async function refreshStageList(){
  const rows=await rpc('stage.browse',{}),previous=$('stage').value;
- $('stage').replaceChildren(...rows.map(row=>new Option(row.name,row.id)));
+ originals=new Map(rows.filter(row=>row.drive).map(row=>[row.id,row.drive]));
+ $('stage').replaceChildren(...rows.map(row=>new Option(row.drive?row.name+' · Edit a copy':row.name,row.id)));
  if(rows.some(row=>row.id===previous))$('stage').value=previous;
  return rows;
 }
@@ -1189,7 +1213,18 @@ $('assetBrowser').addEventListener('close',()=>{
  $('paintLayersPanel').before($('assetLibraryPanel'));
 });
 workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,beforeBuild:resume=>greeceFillUI.checkBuild(resume),showShowcase:async id=>{
- $('draftDialog').close();await $('newTrack').onclick();$('showcaseChoice').value=id;setCreatingTrack(creatingTrack);
+ if(loading||creatingTrack)return;
+ if(pendingChanges&&!confirm('Discard unsaved changes and edit a showcase copy?'))return;
+ creatingTrack=true;
+ const before=serial;
+ try{
+  $('draftNotice').textContent='Preparing your editable copy…';
+  const result=await rpc('showcase.open',{id,editable:true});
+  await refreshStageList();
+  if(await load(result.stage,null,null,serial===before)){
+   $('draftDialog').close();note('Editing your copy. The showcase stays unchanged.');
+  }
+ }finally{creatingTrack=false;}
 },current:()=>({doc,name:stage?.name||'Track painting',revision:savedRevision,pending:pendingChanges}),note,guide,showPlacement:showBuildPlacement});
 const greeceFillUI=new GreeceFillUI({
  rpc,current:()=>({doc,serial,loading:loading||workUI.saving,testWindow:stage?.test_window}),note,
@@ -1291,8 +1326,8 @@ async function openShowcase(editable){
  try{
   const result=await rpc('showcase.open',{id:$('showcaseChoice').value,editable});
   if(editable){
-   await refreshStageList();pendingChanges=false;
-   await load(result.stage);
+   await refreshStageList();
+   if(!await load(result.stage,null,null,true))throw Error('Finish opening the current painting first.');
    note('Independent copy opened. Save your changes before building.');
   }else{
    await workUI.buildShowcase(result.draft);
@@ -1318,6 +1353,7 @@ $('newTrack').onclick=async()=>{
  $('newTrackDialog').showModal();
  source.focus({preventScroll:true});
  $('showcaseError').hidden=true;
+ road.listSketches().catch(error=>showNewTrackNotice(error.message));
  try{
   const options=await rpc('showcase.list',{});
   const choice=$('showcaseChoice'),previous=choice.value;

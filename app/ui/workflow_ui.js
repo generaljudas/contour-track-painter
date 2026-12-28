@@ -171,9 +171,9 @@ export class WorkflowUI {
    item.className='draft-card';name.textContent=row.name;
    if(row.official){
     item.className='draft-card showcase-draft';
-    meta.textContent='Official showcase · '+(row.installed===true?'Installed · ':row.installed===false?'Not installed · ':'')+'Protected original';
-    const detail=document.createElement('small');detail.textContent='To paint, open an independent copy. Building the copy creates a separate stage.';
-    copy.append(name,meta,detail);open.textContent='Open editable copy…';
+    meta.textContent='Official showcase · '+(row.installed===true?'Installed · ':row.installed===false?'Not installed · ':'')+'Edit a copy';
+    const detail=document.createElement('small');detail.textContent='Your changes and installation belong to a separate stage.';
+    copy.append(name,meta,detail);open.textContent='Edit';open.className='primary';
     open.onclick=async()=>{open.disabled=true;try{await this.showShowcase(row.showcase);}catch(e){this.fail(e);}finally{open.disabled=false;}};
     item.append(copy,open);frag.append(item);continue;
    }
@@ -203,9 +203,25 @@ export class WorkflowUI {
    };
    overwrite.textContent='Overwrite';overwrite.hidden=row.stage!==key;overwrite.onclick=async()=>{if(!confirm('Overwrite “'+row.name+'” with the painting currently on screen? Its previous version will be recoverable in Deleted drafts.'))return;overwrite.disabled=true;try{await this.updateDraft(row);}catch(e){this.fail(e);}finally{overwrite.disabled=false;}};
    if(row.drive_baseline){
-    name.textContent='★ '+row.name;
-    meta.textContent='Protected working draft · Baseline '+row.drive_baseline+' · '+row.baseline_edits+' camber edits';
-    item.append(copy,open);
+    meta.textContent='Original · Edit opens a separate stage';
+    const maintain=document.createElement('button');
+    maintain.textContent='Maintain original';
+    maintain.title='Edit this working draft to update the existing installation';
+    const start=async original=>{
+     if(original&&!confirm('Edit the original working draft? Saving updates it. Installation still requires a separate review.'))return;
+     open.disabled=maintain.disabled=true;
+     $('draftNotice').textContent=original?'Opening original…':'Preparing your editable copy…';
+     try{
+      if(await this.openStage(row.stage,null,{id:row.id,revision:row.revision,baseline:row.drive_baseline,maintain:original}))
+       $('draftDialog').close();
+      else $('draftNotice').textContent='Opening cancelled.';
+     }catch(e){this.fail(e);}
+     finally{open.disabled=maintain.disabled=false;}
+    };
+    open.textContent='Edit';open.className='primary';
+    open.onclick=()=>start(false);
+    maintain.onclick=()=>start(true);
+    item.append(copy,maintain,open);
    }else item.append(copy,rename,open,overwrite,remove);
    frag.append(item);
   }
@@ -417,7 +433,7 @@ export class WorkflowUI {
   if(plan.protected_parent&&job.status==='ready'){
    if(!matches||job.draft_id!==this.editingDraft()?.id){
     $('installBuild').disabled=true;
-    $('installConsent').textContent='Open the starred draft and build its latest save before installing.';
+    $('installConsent').textContent='Choose Maintain original in Drafts and build its latest save before installing.';
    }else $('installConsent').textContent='Close ACR. Review the replacement and type the current build ID to install.';
   }
   if(job.status==='ready'&&plan.previous_metadata?.registration?.state==='installed'&&!$('installBuild').disabled)

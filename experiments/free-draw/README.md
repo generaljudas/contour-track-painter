@@ -6,15 +6,15 @@ Can someone invent a sequence of corners, change how it feels on a descent and g
 
 Open [index.html](index.html) in a desktop browser from a local checkout. Keep the CSS and JavaScript files beside it. No server, game or survey is required.
 
-In the [Contour source preview](../../docs/getting-started.md#start-a-road-in-the-source-preview), **New Track → Free Draw → Open Free Draw** starts blank inside the app. Choose **Example** for the steps below. Name the stage and choose **Create new stage** to continue directly to painting. The standalone page and Windows 0.3.27 use **Save sketch** and **Import sketch**. The import adds 40 m of approach and 25 m of braking road for short stages or 120 m for longer stages.
+In the [Contour source preview](../../docs/getting-started.md#start-a-road-in-the-source-preview), **New Track → Free Draw → Open Free Draw** starts blank inside the app. Choose **Example** for the steps below. Name the stage and choose **Continue to painting**. Ctrl+S saves a workspace sketch, Ctrl+Shift+S saves a copy and **Export JSON** downloads a file. The standalone page and Windows 0.3.27 use **Save sketch** and **Import sketch**. The import adds 40 m of approach and 25 m of braking road for short stages or 120 m for longer stages.
 
 1. Start with the example. Drag the gold dot at the hairpin exit toward the entry. The radius shrinks and the slope stays at −12%. Undo restores the bend.
-2. Choose **New sketch**. Click points for a smooth series of bends or draw a stroke. Drag white points to move them. Right-click a point to remove it. Zoom with the wheel, pan with Shift and drag, or use **Fit**.
+2. Choose **New sketch**. Click points for a smooth series of bends or draw a stroke. Drag white points to move them. Right-click a point to remove it. Zoom with the wheel, pan with Space + drag, Shift + drag or middle drag, or use **Fit** (Ctrl+0). Undo and redo keep the same map view.
 3. After at least two points, set a radius and append a **Left** or **Right** hairpin. It turns 180° from the incoming direction. Continue from the exit by clicking the next point. Leave room for both lanes, shoulders and the run out of the corner.
 4. In **Elevation**, type the **Start** and **Finish** heights in metres and choose **Set heights**. Click to add a crest or draw over part of the line. Drag a dot to change it. Right-click an interior dot to remove it.
 5. Use **Left bank** and **Right bank** to cut into a hill or create a drop. In **Width**, give the apex 8 m of gravel and narrow the exit to 5 m. Choose **Bank in 3D** above the map to lean the driving surface itself.
 6. Move the slider along the route. The arrow, profile cursor and section show the same location. Red on the map suggests an overlap or a tight inside edge. The section illustrates the requested slopes. The actual terrain generator can shorten the inside verge.
-7. **Save sketch** or Ctrl+S requests a JSON download. Check that it finished before closing. **Open** reads that file locally. Undo and redo include changing sketches during this session. No autosave, Contour draft, installation or game assets are involved.
+7. On the standalone page, **Save sketch** or Ctrl+S requests a JSON download. Check that it finished before closing. **Open** reads that file locally. Undo and redo include changing sketches during this session. No autosave, Contour draft, installation or game assets are involved.
 
 ## Choose start and finish heights
 

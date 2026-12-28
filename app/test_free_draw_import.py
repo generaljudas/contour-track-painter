@@ -18,6 +18,74 @@ class FreeDrawImportTests(unittest.TestCase):
             ['node', '-e', "process.stdout.write(JSON.stringify(require('./geometry.js').example()))"],
             cwd=geometry_folder(), text=True)
 
+    def test_workspace_sketch_save_as_conflict_and_resume(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import painter
+        with TemporaryDirectory() as temp, patch.object(painter, 'DATA', Path(temp)):
+            text = self.example()
+            source = dict(stage='lidar-123456789abc', revision='b'*64, id='a'*32)
+            first = dispatch('sketch.save', dict(name='Road', sketch=text, painting=source))
+            opened = dispatch('sketch.get', dict(id=first['id']))
+            self.assertEqual(opened['sketch'], json.loads(text))
+            self.assertEqual(opened['painting'], source)
+            changed = dict(name='Updated', sketch=text, id=first['id'], expected_revision=first['revision'])
+            dispatch('sketch.save', changed)
+            with self.assertRaisesRegex(ValueError, 'changed'):
+                dispatch('sketch.save', changed)
+            dispatch('sketch.save', dict(name='Copy', sketch=text))
+            self.assertEqual({r['name'] for r in dispatch('sketch.list')}, {'Updated', 'Copy'})
+            with self.assertRaises(ValueError):
+                dispatch('sketch.get', dict(id='../bad'))
+
+    def test_copy_original_then_extend_and_check_ground(self):
+        import drafts, os, painter, project_store
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with (TemporaryDirectory() as temp,
+              patch.dict(os.environ, CONTOUR_DATA=temp),
+              patch.object(painter, 'DATA', Path(temp)),
+              patch.object(drafts, 'DATA', Path(temp)),
+              patch.dict(project.STAGES, clear=True)):
+            self.addCleanup(project.track.cache_clear)
+            text = self.example()
+            stage = dispatch('stage.create_sketch', dict(name='Road', sketch=text))['stage']
+            snap = project_store.get(stage)
+            row = drafts.create(snap['project'], snap['revision'], 'Road · Protected edit')['draft']
+            args = dict(stage=stage, id=row['id'], expected_revision=row['revision'])
+            with patch('stage_protection.policies', return_value={stage:dict(
+                    editor_stage=stage, draft_id=row['id'], content='0'*64, edit_count=1)}):
+                with self.assertRaisesRegex(ValueError, 'changed'):
+                    dispatch('draft.copy_original', dict(args, expected_revision='0'*64))
+                result = dispatch('draft.copy_original', args)
+            copy = result['stage']
+            self.assertNotEqual(copy, stage)
+            self.assertEqual(dispatch('stage.get_sketch',dict(stage=copy)), json.loads(text))
+            self.assertEqual(project_store.get(stage), snap)
+            (Path(temp)/'archived-stages.json').write_text(json.dumps([stage]))
+            self.assertNotIn(stage, [r['id'] for r in dispatch('stage.browse')])
+            self.assertNotIn(stage, [r['stage'] for r in dispatch('draft.browse')])
+            self.assertEqual(dispatch('draft.get', dict(stage=stage, id=row['id']))['project'], snap['project'])
+            self.assertEqual(result['draft']['name'], 'Road – copy')
+            sketch = json.loads(text)
+            sketch['path'].append([-150,180])
+            params = dict(name='Extension', sketch=json.dumps(sketch),
+                          painting=dict(stage=copy, revision='0'*64))
+            with self.assertRaisesRegex(ValueError, 'changed'):
+                dispatch('stage.create_sketch', params)
+            params['painting'].update(revision=result['draft']['revision'], id=result['draft']['id'])
+            extension = dispatch('stage.create_sketch', params)
+            self.assertNotIn(extension['stage'], (copy,stage))
+            self.assertEqual(extension['transfer'],dict(kept=0,skipped=0))
+            from free_draw import usable_ground
+            route = project.track(extension['stage'])
+            points = route.points[::11,:2] + np.random.default_rng(10).normal(0,12,(len(route.points[::11]),2))
+            expected = [hit is not None and distance >= 0 for _,_,distance,hit in
+                        (route.anchor(x,y) for x,y in points)]
+            self.assertIn(True,expected)
+            self.assertIn(False,expected)
+            np.testing.assert_array_equal(usable_ground(route,points),expected)
+
     def test_native_road_preserves_authored_banking_and_distance(self):
         sketch = self.example()
         _, raw, original = evaluate(sketch)

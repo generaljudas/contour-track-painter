@@ -34,7 +34,7 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 **Camber in 3D** above the map opens the same bank and width controls on supported installed Forward stages from Free Draw and LiDAR. The angle and width sliders follow your position. Drag **Width smoothing** to see the selected turn or pass change live in 3D. Drag the angle or width slider as you cruise. Choose **Paint width** to widen a bank at the apex and narrow it again at the exit. Save manually and review the build before installing. [Camber guide](docs/getting-started.md#add-camber-to-an-installed-road)
 
-**Contour Wizard** can rearrange controls in your editor. On a Free Draw stage, ask “Put Edit sketch and Back to painting in the same place”. Follow up with “Move them to the bottom right”. Select a tree in Plan and ask “Place trees every 15 m on both sides”. Check the preview on the open road. Apply or discard it in the inspector and save the draft manually. Say “keep it” to add the tool to your map toolbar for future stages. [Wizard guide](docs/getting-started.md#contour-wizard) · [Update instructions](docs/getting-started.md#update-contour)
+**Contour Wizard** can rearrange controls in your editor. On a Free Draw stage, ask “Put Edit sketch and Return to original in the same place”. Follow up with “Move them to the bottom right”. Select a tree in Plan and ask “Place trees every 15 m on both sides”. Check the preview on the open road. Apply or discard it in the inspector and save the draft manually. Say “keep it” to add the tool to your map toolbar for future stages. [Wizard guide](docs/getting-started.md#contour-wizard) · [Update instructions](docs/getting-started.md#update-contour)
 
 ## Try your first stage
 
@@ -56,7 +56,7 @@ Use the **Move along the road** slider to find the hairpin. Choose **Bank in 3D*
 
 ![Banking handles across the road at the right-hand bend, with the same position marked on the route map](docs/images/free-draw-banking.png)
 
-In the source preview, enter a stage name and choose **Create new stage**. Choose an ecosystem or paint manually, then save your draft. **Save sketch** exports an optional JSON copy.
+In the source preview, enter a stage name and choose **Continue to painting**. Choose an ecosystem or paint manually, then save your draft. **Save sketch** keeps a drawing in the workspace. Use **Export JSON** for a portable file.
 
 **Windows 0.3.27** opens Free Draw in a browser. Choose **Save sketch**, then use **New Track → Import sketch** in Contour. Contour keeps the road shape and adds space before the start and beyond the finish. [Free Draw controls](experiments/free-draw/README.md) · [Edit an imported road](docs/getting-started.md#edit-a-free-draw-road)
 

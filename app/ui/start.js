@@ -30,11 +30,11 @@ export async function startScreen({list,open,requested}){
   for(const row of matches){
    const button=document.createElement('button'),title=document.createElement('strong');
    button.className='track-row';
-   title.textContent=(row.drive?'★ ':'')+row.name;
+   title.textContent=row.name;
    button.append(title);
    if(row.drive||row.id===last){
     const recent=document.createElement('small');
-    recent.textContent=row.drive?'Baseline '+row.drive.baseline:'Last opened';
+    recent.textContent=row.drive?'Edit a copy':'Last opened';
     button.append(recent);
    }
    if(row.modified){

@@ -27,6 +27,9 @@ For machine clients, use `--stdio` and send one JSON-RPC 2.0 request per line. T
 | `stage.starters` → `stage.create_starter` | List the four prepared roads, then pass a catalog `id` to create a fresh full-route project. Its new stage key is distinct from the catalog ID |
 | `stage.create_sample` | Create the independent short Gold Hill project |
 | `source.inspect` → `stage.create` | Inspect a ground GeoTIFF, then supply `path`, `name`, `route_pixels` and `lidar_confirmed: true`. Choose `mode: "full"` or `"test"` and optionally `width_m`. Route pixels use full-resolution image coordinates |
+| `sketch.list` | List saved workspace drawings by modification time. |
+| `sketch.get` | Read a saved drawing by `id` with its revision. |
+| `sketch.save` | Pass `name` and `sketch` JSON text. To update, include `id` and `expected_revision`. An optional `painting` reference stores the source stage, revision and optional draft ID. |
 | `stage.get_sketch` | Pass `stage` to read its original Free Draw sketch, including control points, elevation, width and banking. |
 | `stage.create_sketch` | Pass `sketch` as the saved Free Draw JSON text and `name` for a fresh authored gravel route. Preserves the source recipe and adds start and finish space. |
 | `stage.browse` | List editable tracks without opening any survey or painting. Returns `id`, `name` and `modified` (painting file modification time in Unix seconds, or null if unavailable). |
@@ -35,7 +38,7 @@ For machine clients, use `--stdio` and send one JSON-RPC 2.0 request per line. T
 
 `stage.create_starter`, `stage.create_sample` and `stage.create` create authoring projects. An install runs separately after cooking. [Supported input and limits](LIDAR-ALPHA.md)
 
-`stage.create_sketch` accepts `contour-sketch/1` input. Use the same project, foliage, draft and reviewed install calls as for an imported route. The source kind identifies the authored geometry. An unbuildable curve or crossing is reported before registration.
+`stage.create_sketch` accepts `contour-sketch/1` input. Use the same project, foliage, draft and reviewed install calls as for an imported route. The source kind identifies the authored geometry. An unbuildable curve or crossing is reported before registration. To keep compatible scenery pass `painting` with `stage`, `revision` and optional saved draft `id`. The result includes the starting draft and `transfer.kept` and `transfer.skipped` counts.
 
 If you resized a GeoTIFF uniformly before import, pass the multiplier as `survey_scale` to `stage.create`, for example `1.15`. The importer records the scale for Greece Style Fill and uses the dimensions already in the file. Shared projects carry the declaration with the terrain.
 
@@ -140,9 +143,9 @@ number or proof of visual quality. Keep a reviewed pin for any event.
 ### Locally protected drives
 
 When a workspace has opted into [drive protection](../docs/development.md), `stage.browse`
-marks each tracked editor route with `drive.id` (the editable draft) and `drive.baseline`
+marks each active tracked editor route with `drive.id`, `drive.revision` and `drive.baseline`
 (the original content prefix). `draft.browse` marks the same draft with `drive_baseline`
-and `baseline_edits`. Use that draft for `workflow.start`. The installed route may have a
+and `baseline_edits`. Use `draft.copy_original` with `stage`, `id` and `expected_revision` to open a separate editable route. To maintain the original, use the tracked draft for `workflow.start`. The installed route may have a
 different ID. Use the returned `target_stage` for version checks and the route indicated by
 `camber.list` for camber work. Do not substitute a showcase or infer identity from a title.
 

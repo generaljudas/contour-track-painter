@@ -52,7 +52,7 @@ class PersonalTools {
 // Exercise the sponsored path through the desktop request boundary without a
 // provider or private stage. A checked fixture stands in for the generated tool.
 const localFetch=window.fetch;
-let builds=0,workspace=false,plans=0;
+let builds=0,workspace=false,plans=0,savedRoad;
 const messages=["what can u do?","can you help re organize buttons? the edit road button takes me back one step and is located on the top right but then to return to this page the buttons is on the bottom left, it is really hard to find","but you didnt asnwer the question","can you help re organize buttons? the edit road button takes me back one step and is located on the top right but then to return to this page the buttons is on the bottom left, it is really hard to find"];
 async function workspacePlan(data){
  const context=JSON.parse(data.context.split('\n').slice(1).join('\n'));
@@ -76,6 +76,13 @@ window.fetch=async(url,options)=>{
   const {method}=JSON.parse(options.body);
   if(method==='showcase.list')return Response.json({result:[{id:'preview',title:'El Habal - La Noria',distance_km:6.2}]});
   const result=data=>Response.json({result:data});
+  if(method==='sketch.save'){
+   const {params}=JSON.parse(options.body);
+   savedRoad={name:params.name,id:'saved',revision:'rev',sketch:JSON.parse(params.sketch)};
+   return result(savedRoad);
+  }
+  if(method==='sketch.list')return result(savedRoad?[{...savedRoad,modified:1}]:[]);
+  if(method==='sketch.get')return result(savedRoad);
   if(method==='camber.list')return result([{stage:'training',title:'Test road',length:300}]);
   if(method==='camber.open'){
    const stations=Array.from({length:151},(_,i)=>2*i);
@@ -184,6 +191,11 @@ addEventListener('DOMContentLoaded',async()=>{
    check(count()===0,'A tool ran an edit without review');
    sessionStorage.tryPlants='yes';window.onbeforeunload=null;location.reload();return;
   }
+  const planKey=(key,code)=>el('map').dispatchEvent(new KeyboardEvent('keydown',{key,code,bubbles:true,cancelable:true}));
+  el('map').focus();
+  const radius=el('ctl-radius'), initialRadius=radius.valueAsNumber;
+  planKey(']','BracketRight');check(radius.valueAsNumber===initialRadius+1,'Increase brush');
+  planKey('[','BracketLeft');check(radius.valueAsNumber===initialRadius,'Decrease brush');
   const project=el('projectMenu'),menu=el('menu');
   const rect=id=>el(id).getBoundingClientRect();
   const header=project.closest('header');
@@ -237,6 +249,7 @@ addEventListener('DOMContentLoaded',async()=>{
    const panels=document.querySelectorAll('.track-detail section:not([hidden])');
    check(panels.length===1&&panels[0].id===radio.getAttribute('aria-controls'),'Track source selection');
    for(const button of panels[0].querySelectorAll('button')){
+    if(button.closest('[hidden]'))continue;
     const r=button.getBoundingClientRect();
     check(!button.disabled&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===button,'Track action '+button.id);
    }
@@ -258,6 +271,58 @@ addEventListener('DOMContentLoaded',async()=>{
    return apply;
   };
   const sketchDoc=()=>JSON.parse(drawing().contourDrawing.serialize());
+  {
+  const map=child('map'), win=drawing();
+  const key=(code,key,options={})=>map.dispatchEvent(new win.KeyboardEvent('keydown',{code,key,bubbles:true,cancelable:true,...options}));
+  const pixel=()=>map.toDataURL();
+  child('demo').click();
+  map.dispatchEvent(new win.WheelEvent('wheel',{deltaY:-600,clientX:320,clientY:240,cancelable:true}));
+  const zoomed=pixel();
+  child('left').click();
+  key('KeyZ','z',{ctrlKey:true});
+  check(pixel()===zoomed,'Undo changed the map view');
+  key('KeyZ','z',{ctrlKey:true,shiftKey:true});
+  check(sketchDoc().path.length===17,'Shift redo failed');
+  key('KeyZ','z',{ctrlKey:true});
+  check(!key('Space',' '),'Space was not captured by the map');
+  check(map.style.cursor==='grab','Missing pan cursor');
+  const beforePan=sketchDoc();
+  map.setPointerCapture=()=>{};
+  map.hasPointerCapture=()=>true;
+  const pointer=(type,x,y)=>map.dispatchEvent(new win.PointerEvent(type,{clientX:x,clientY:y,button:0,pointerId:1}));
+  pointer('pointerdown',320,240);pointer('pointermove',390,284);pointer('lostpointercapture',390,284);
+  check(pixel()!==zoomed&&JSON.stringify(beforePan)===JSON.stringify(sketchDoc()),'Space pan edited the road');
+  check(!el('roadBack').dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' ',bubbles:true,cancelable:true})),'Space activated Back');
+  map.dispatchEvent(new win.KeyboardEvent('keyup',{code:'Space',bubbles:true}));
+  key('Digit0','0',{ctrlKey:true});
+  check(pixel()!==zoomed,'Fit shortcut did not reset zoom');
+  const box=map.getBoundingClientRect();
+  const x=box.x+15, y=box.y+18;
+  pointer('pointerdown',x,y);pointer('pointermove',x+42,y+17);
+  key('Escape','Escape');pointer('lostpointercapture',x+42,y+17);
+  check(JSON.stringify(sketchDoc())===JSON.stringify(beforePan),'Escape lost a point');
+  pointer('pointerdown',x,y);pointer('lostpointercapture',x,y);
+  check(sketchDoc().path.length===17,'Place a test road handle');
+  pointer('pointerdown',x,y);pointer('lostpointercapture',x,y);
+  key('Delete','Delete');check(sketchDoc().path.length===16,'Delete a road handle');
+  key('KeyZ','z',{ctrlKey:true});key('KeyY','y',{ctrlKey:true});
+  check(sketchDoc().path.length===16,'Ctrl+Y failed');
+  delete map.setPointerCapture;delete map.hasPointerCapture;
+  const originalClick=win.HTMLAnchorElement.prototype.click;
+  win.HTMLAnchorElement.prototype.click=()=>{};
+  child('exportSketch').click();
+  win.HTMLAnchorElement.prototype.click=originalClick;
+  check(win.contourDrawing.changed(),'Export cleared the draft warning');
+  key('KeyS','s',{ctrlKey:true});
+  await wait(()=>savedRoad&&!win.contourDrawing.changed(),'Save sketch');
+  el('roadBack').click();
+  check(el('leaveRoad').open&&el('roadDiscard').textContent==='Leave sketch','Saved sketch review');
+  el('roadDiscard').click();
+  await wait(()=>!el('savedSketches').hidden,'Saved sketches');
+  el('resumeSketch').click();await wait(drawing,'Reopen sketch');
+  check(sketchDoc().path.length===16,'Sketch did not survive');
+  child('new').click();
+  }
   el('sketchWizard').click();
   const challenge='draw me up a wild stage, turn after turn after turn, i dont want to know whats coming when im driving this';
   const wild=await runWizard('sketchWizard',challenge);
@@ -296,12 +361,13 @@ addEventListener('DOMContentLoaded',async()=>{
   check(JSON.stringify(sketchDoc().camber)===beforeBank,'Wizard undo');
   el('sketchWizardPanel').querySelector('.rw-title button').click();
   child('exitRide').click();
-  child('demo').click();child('enterRide').click();
+  child('demo').click();child('left').click();child('enterRide').click();
   check(!child('ride').hidden&&child('drive').width>0,'Bank in 3D');
-  const confirmBefore=window.confirm;
-  window.confirm=()=>false;el('roadBack').click();
+  el('roadBack').click();
+  check(el('leaveRoad').open,'Leave review missing');
+  el('roadKeep').click();
   check(drawing()&&!child('ride').hidden,'Lost sketch on cancel');
-  window.confirm=()=>true;el('roadBack').click();window.confirm=confirmBefore;
+  el('roadBack').click();el('roadDiscard').click();
   check(el('newTrackDialog').open&&!el('roadEditor').open,'Return to New Track');
   window.contourLidarPicked(['Survey.tif']);
   await wait(()=>el('surveyDialog').getAttribute('aria-busy')==='false','open survey');

@@ -243,10 +243,25 @@ await openDrafts();
 const officialCard=elements.get('draftList').children[0].children[0];
 assert.equal(officialCard.className,'draft-card showcase-draft');
 assert.equal(officialCard.children[0].children[0].textContent,official.name);
-assert.match(officialCard.children[0].children[1].textContent,/Official showcase · Installed · Protected original/);
+assert.match(officialCard.children[0].children[1].textContent,/Official showcase · Installed · Edit a copy/);
 assert.match(officialCard.children[0].children[2].textContent,/separate stage/);
 assert.equal(officialCard.children.length,2);
 await officialCard.children[1].onclick();assert.equal(chosenShowcase,'hafren');
+{
+ const oldOpen=ui.openStage,requests=[];
+ ui.openStage=async (...args)=>{requests.push(args);return false};
+ ui.renderDraftList([{...target,drive_baseline:'original'}],target.stage);
+ const card=elements.get('draftList').children[0].children[0];
+ assert.equal(card.children[2].textContent,'Edit');
+ await card.children[2].onclick();
+ assert.equal(requests[0][2].maintain,false);
+ assert.equal(requests[0][2].revision,target.revision);
+ const oldConfirm=globalThis.confirm;
+ globalThis.confirm=()=>true;
+ await card.children[1].onclick();
+ assert.equal(requests[1][2].maintain,true);
+ globalThis.confirm=oldConfirm;ui.openStage=oldOpen;
+}
 ui.renderDraftList([{...official,installed:false}],target.stage);
 assert.match(elements.get('draftList').children[0].children[0].children[0].children[1].textContent,/Not installed/);
 ui.renderDraftList([{...official,installed:null}],target.stage);

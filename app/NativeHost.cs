@@ -242,7 +242,7 @@ class ContourWindow : Form {
                         if((File.Exists(pins) || File.Exists(pins+".sha256")) &&
                            !updater.Includes(updateTicket,"stage_protection.py") &&
                            MessageBox.Show(this,
-                               "This update lacks the checks that protect your starred drafts and stage installs.\n\n"+
+                               "This update lacks the checks that protect your original drafts and stage installs.\n\n"+
                                "Your workspace files will stay in place, but the new editor may let you overwrite a protected stage.\n\n"+
                                "Install the update anyway?",
                                "Stage protection unavailable",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
