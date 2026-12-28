@@ -7,7 +7,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 import forest_fill as forest
-from dune_surround import prepare_terrain
+from dune_surround import FOREST_VERSION, prepare_terrain
 from far_away import validate_config
 from horizon import FOREST_PRESET
 from project import Ground
@@ -58,6 +58,36 @@ class ForestTests(TestCase):
             self.assertTrue(np.all((indexes >= 0) & (indexes < len(forest.TREES))))
             self.assertTrue(np.all(sizes > 0))
 
+    def test_outer_stands_drop_stragglers_without_moving_neighbours(self):
+        # The line disappears from both ends, including its initially
+        # well-supported middle. A small stand survives at the far end.
+        xy = [(10*i, 0) for i in range(6)] + [(100, 0), (110, 0), (105, 10)]
+        rows = [dict(x=x, y=y, id=f'forest-edge-2-{i}') for i, (x, y) in enumerate(xy)]
+        rows.extend(dict(x=-100, y=0, id=prefix+'-0')
+                    for prefix in ('forest-edge-1', 'forest-edge-scrub', 'paint', 'dune-edge'))
+        before = [dict(row) for row in rows]
+        keep = forest.supported_spruces(rows)
+        np.testing.assert_array_equal(keep, [False]*6 + [True]*7)
+        np.testing.assert_array_equal(keep, forest.supported_spruces(rows[::-1])[::-1])
+        self.assertEqual(rows, before)
+
+    def test_fringe_pruned_after_rejection_keeps_locations_in_sync(self):
+        import dune_fade
+        # The third member would complete the group, but fails placement.
+        rows = [dict(x=x, y=y, id=f'forest-edge-2-{i}', asset='fixture', scale=1.)
+                for i, (x, y) in enumerate([(0, 0), (10, 0), (0, 10)])]
+        rows.append(dict(rows[0], id='forest-edge-grass-0'))
+        locations = [(i, 0., clear) for i, clear in enumerate((200., 210., 0., 175.))]
+        t = SimpleNamespace(key='fixture')
+        with patch('dune_fade.fit_band', return_value=(t, rows, 2)), \
+             patch('project._locate_placements', return_value=locations), \
+             patch('project.blank', return_value={}), \
+             patch('project.scene_export', side_effect=lambda doc, locate: locate()), \
+             patch('ground_contact.apply_ground_contact'):
+            accepted, scene, _ = dune_fade.fit_scene(t, (None,)*4, rows, None)
+        self.assertEqual(accepted, rows[3:])
+        self.assertEqual(scene, locations[3:])
+
     def test_writer_rejects_pending_legacy_forest_but_keeps_other_roads(self):
         from new_stage_cook import writers
         from workflow import requires_rebuild
@@ -67,7 +97,7 @@ class ForestTests(TestCase):
             self.assertTrue(requires_rebuild(job))
             job['writers'] = writers(forest=True)
             self.assertFalse(requires_rebuild(job))
-            for old in (3, 4, 8):
+            for old in (3, 4, 8, 11):
                 self.assertTrue(requires_rebuild(dict(job, writers=dict(job['writers'], forest=old))))
             self.assertEqual(job['writers']['gravel_surface'], 'hafren-gravel-v4')
             self.assertNotIn('forest', writers())
@@ -141,6 +171,8 @@ class ForestTests(TestCase):
         audit['ground_style']['surface_trial']['profile'] = 'hafren-gravel-v4'
         self.assertFalse(_has_continuous_dunes(audit))
         audit['horizon']['forest_version'] = 6
+        self.assertFalse(_has_continuous_dunes(audit))
+        audit['horizon']['forest_version'] = FOREST_VERSION
         self.assertTrue(_has_continuous_dunes(audit))
         audit['horizon']['open_survey_edges'] = 1
         self.assertFalse(_has_continuous_dunes(audit))

@@ -1,5 +1,5 @@
 """Survey-bound Welsh woodland, with a matching visual-only outer stand."""
-from collections import Counter
+from collections import Counter, deque
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -10,6 +10,7 @@ from habitat import noise, smooth
 MARK = 'welsh-forest-v2-'
 LITTER_MAX_SCALE = 1.58
 REACH = 345.
+OUTER_STEP = 10.4
 TREES = ('SpruceWales05', 'SpruceWales02', 'SpruceWales06', 'SpruceWales08',
          'SpruceWales07', 'BeechBare03', 'SilverbirchWales07')
 COVER = ('Willow_04a', 'WildGrass01', 'Ribwort_01', 'Drygrass09',
@@ -173,6 +174,34 @@ def generate(track, progress=lambda *_: None, *, manual=(), pavement=False):
                 asset_counts=dict(Counter(p['asset'] for p in result))))
 
 
+def supported_spruces(rows):
+    """Keep the outer spruce fringe in stands, after slope and clearance tests.
+
+    A final thinning pass can strand a tree that originally had neighbours.
+    Peel those leaves until each survivor has at least two other live crowns
+    within one diagonal lattice step. The denser middle band anchors the edge.
+    """
+    keep = np.ones(len(rows), dtype=bool)
+    ids = np.array([i for i, p in enumerate(rows) if p['id'].startswith(('forest-edge-1-', 'forest-edge-2-'))],
+                   dtype=int)
+    if not len(ids):
+        return keep
+    xy = [(rows[i]['x'], rows[i]['y']) for i in ids]
+    outer = np.array([rows[i]['id'].startswith('forest-edge-2-') for i in ids])
+    links = cKDTree(xy).query_ball_point(xy, OUTER_STEP*np.sqrt(2.), workers=1)
+    degree = np.array([len(neighbours)-1 for neighbours in links])
+    pending = deque(np.flatnonzero(outer & (degree < 2)))
+    while pending:
+        i = pending.popleft()
+        keep[ids[i]] = False
+        for j in links[i]:
+            if outer[j] and keep[ids[j]]:
+                degree[j] -= 1
+                if degree[j] == 1:
+                    pending.append(j)
+    return keep
+
+
 def outer_rows(track, *, pavement=False):
     if pavement:
         from munster_forest import fringe
@@ -180,16 +209,17 @@ def outer_rows(track, *, pavement=False):
     rng = np.random.default_rng(8043)
     chunks = []
     assets = palette()
-    for band, (low, high, step) in enumerate(((0., 48., 3.55), (48., 120., 5.9), (120., REACH, 10.4))):
+    for band, (low, high, step) in enumerate(((0., 48., 3.55), (48., 120., 5.9), (120., REACH, OUTER_STEP))):
         xy = lattice(track, step, high, rng)
         d = track.index.query(xy)[0]
         density, species, scale = trees(xy, rng, outer=True)
         # Recede into open moor in irregular fingers instead of a fixed radius.
         edge = smooth((REACH-d+68*noise(xy, 87., 231))/145.)
-        # Fill the skyline with mature crowns while retaining young stands
-        # near the road. Keep placement density low at the outer boundary.
+        # Retain mature stands at middle distance. Let exposed treetops
+        # taper naturally into the moor instead of magnifying the last row.
         far = smooth((d-48.)/140.)
-        scale *= 1. + .32*far
+        fringe = smooth((d-180.)/(REACH-180.))
+        scale *= 1. + .32*far - .54*fringe
         density += .24*far*(1.-density)
         keep = (d >= low) & (rng.random(len(d)) < density*edge)
         chunks.extend(rows(xy[keep], species[keep], scale[keep], rng, 'forest-edge-'+str(band)+'-', assets))

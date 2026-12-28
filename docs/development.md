@@ -286,9 +286,11 @@ Use the [beta checklist](beta.md) for clean-PC setup, driving and performance ch
 
 ## Automatic stage dressing
 
-World writer 5 and dressing writer 10 require a fresh world and painting. The immutable key includes the edition’s finish runoff. Keep approved installer recipes pinned to their release sources. The editor’s updated cooks have different checksums.
+World writer 5 keeps the edition’s finish runoff in the immutable key. Dressing writer 11 and forest writer 12 require a fresh painting and can reuse an unchanged world. Rebuild stale plans before review. Keep approved installer recipes pinned to their release sources. The editor’s updated cooks have different checksums.
 
 The viewing mask uses heading change as a speed proxy. After 60 m within a 14° heading range, a change of at least 24° over 35 m excludes the outside bank from 12 m before turn-in through 65 m beyond it. A measured drop of at least 1.15 m also excludes a bank. Inspect both turn directions and check the final actor positions after slot retries.
+
+The additional exit check follows the whole bend, including approaches through kinks. It estimates the approach speed from curvature, acceleration and braking along the road. Sharp bends reserve the outside bank through the exit and an extra second of travel plus braking distance. The reservation can extend into the next bend. These are placement heuristics. Test linked turns and recheck each group at its fitted positions, including any offset along the road.
 
 For a runner, sample the lane and bank every 40 cm or less across a strip 84 cm wide, allowing for the five-degree yaw. Cover at least 5 m of travel and at least 3.6 m past the road edge. Reject missing ground, slopes over 28% or elevation changes over 20 cm relative to the start. The strip estimates the path of the native animation. Inspect actual root travel in replay.
 

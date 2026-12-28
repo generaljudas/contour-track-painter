@@ -11,9 +11,14 @@ from horizon import _adjacency, _inside, _internal_seam, _normals, _rim, _triang
 
 RIM_BLEND_M = 1080.
 NORMAL_BLEND_START_M = 650.
-# Leave a further 20 m beyond the 345 m outer stand before rounding crests.
-FOREST_KEEP_M = 365.
-FOREST_BLEND_M = 450.
+FOREST_VERSION = 7
+# The first skyline can be inside the outer stand. Round this band before
+# fitting its trees, without changing the survey or its immediate apron.
+FOREST_KEEP_M = 90.
+FOREST_BLEND_M = 175.
+FOREST_INNER_FILTER_M = 35.
+FOREST_FAR_START_M = 220.
+FOREST_FAR_END_M = 540.
 FOREST_FILTER_M = 88.
 SKIRT_POINTS = 256
 LATTICE_SEED = 20261212
@@ -60,7 +65,7 @@ def _forest_ridges(points, top, distance):
     area = np.abs(a[:, 0]*b[:, 1]-a[:, 1]*b[:, 0])
     weights = np.bincount(top.ravel(), weights=np.repeat(area, 3), minlength=len(points))
     xy = points[:, :2]
-    step = max(32., np.ptp(xy, axis=0).max()/768)
+    step = max(16., np.ptp(xy, axis=0).max()/1024)
     grid = (xy-xy.min(axis=0))/step + 2
     shape = tuple(np.ceil(grid.max(axis=0)).astype(int)+3)
     height, mass = np.zeros(shape), np.zeros(shape)
@@ -71,16 +76,29 @@ def _forest_ridges(points, top, distance):
             weight = weights*dx*dy
             np.add.at(height, (i+x, j+y), weight*points[:, 2])
             np.add.at(mass, (i+x, j+y), weight)
-    # Normalized convolution avoids dragging the circular boundary down to zero.
-    sigma = FOREST_FILTER_M/step
-    field = gaussian_filter(height, sigma)/np.maximum(gaussian_filter(mass, sigma), 1.e-9)
-    surface = RectBivariateSpline(np.arange(shape[0]), np.arange(shape[1]), field)
-    # Keep the surveyed heights and a buffer beyond the planted band.
+
+    def surface(radius):
+        # Normalize by sampled area so neither the rim nor the outer skirt
+        # pulls the surface down to an implicit zero outside the mesh.
+        sigma = radius/step
+        field = gaussian_filter(height, sigma)/np.maximum(gaussian_filter(mass, sigma), 1.e-9)
+        return RectBivariateSpline(np.arange(shape[0]), np.arange(shape[1]), field)
+
     far = (distance > FOREST_KEEP_M) & (weights > 0)
     x, y = grid[far].T
-    blend = _smoothstep((distance[far]-FOREST_KEEP_M)/(FOREST_BLEND_M-FOREST_KEEP_M))
-    points[far, 2] += blend * (surface.ev(x, y) - points[far, 2])
-    analytic = np.column_stack((-surface.ev(x, y, dx=1), -surface.ev(x, y, dy=1), np.full(len(x), step)))
+    d = distance[far]
+    distant = surface(FOREST_FILTER_M)
+    target = distant.ev(x, y)
+    inner = d < FOREST_FAR_END_M
+    if np.any(inner):
+        local = surface(FOREST_INNER_FILTER_M).ev(x[inner], y[inner])
+        weight = _smoothstep((d[inner]-FOREST_FAR_START_M)/(FOREST_FAR_END_M-FOREST_FAR_START_M))
+        target[inner] = local + weight*(target[inner]-local)
+    blend = _smoothstep((d-FOREST_KEEP_M)/(FOREST_BLEND_M-FOREST_KEEP_M))
+    points[far, 2] += blend * (target - points[far, 2])
+    # The blend has its own slope. Use triangle normals throughout it and
+    # only introduce analytic normals once the distant field has full weight.
+    analytic = np.column_stack((-distant.ev(x, y, dx=1), -distant.ev(x, y, dy=1), np.full(len(x), step)))
     analytic /= np.linalg.norm(analytic, axis=1)[:, None]
     return far, analytic
 
@@ -116,9 +134,9 @@ def _exterior(track, rim, edges, ridge, forest=False):
         # distant lattice alone drops measured ridges near the forest.
         bands = [(13., 0., 130.), (27., 130., 420.)]
         if forest:
-            # The first exposed crests can fill the view. Keep their silhouette
-            # finer than the distant lattice without changing the planted bands.
-            bands.append((27., 420., 900.))
+            # Sample the curved transition rather than just shading long
+            # straight edges. Leave the distant 54 m lattice alone.
+            bands[1:] = [(16., 130., 420.), (27., 420., 900.)]
         chunks = [xy[tree.query(xy)[0] > bands[-1][2]]]
         low, high = rim[:, :2].min(axis=0), rim[:, :2].max(axis=0)
         rng = np.random.default_rng(13466)
@@ -242,7 +260,7 @@ def prepare_terrain(track, *, rim_normals=None, forest=False):
         # Rim vertices used solely by a redundant internal edge can be unreferenced.
         normals[np.linalg.norm(normals, axis=1) < 1.e-8] = (0., 0., 1.)
         if forest:
-            alpha = _smoothstep((position_distance[far]-FOREST_BLEND_M)/130.)[:, None]
+            alpha = _smoothstep((position_distance[far]-FOREST_FAR_END_M)/130.)[:, None]
             normals[far] = normals[far]*(1-alpha) + ridge_normals*alpha
         else:
             local_xy = points[:, :2]-centre+_phase(variation)
@@ -272,8 +290,10 @@ def prepare_terrain(track, *, rim_normals=None, forest=False):
         if rim_normals is not None:
             report['shared_normal_vertices'] = len(seam)
         if forest:
-            report.update(relief_m=round(float(np.ptp(heights)), 2), forest_version=6,
-                          ridge_filter_m=FOREST_FILTER_M, ridge_blend_m=[FOREST_KEEP_M, FOREST_BLEND_M])
+            report.update(relief_m=round(float(np.ptp(heights)), 2), forest_version=FOREST_VERSION,
+                          ridge_filter_m=FOREST_FILTER_M, ridge_blend_m=[FOREST_KEEP_M, FOREST_BLEND_M],
+                          inner_ridge_filter_m=FOREST_INNER_FILTER_M,
+                          distant_ridge_blend_m=[FOREST_FAR_START_M, FOREST_FAR_END_M])
         else:
             report.update(analytical_normals_from_survey_edge_m=RIM_BLEND_M,
                           dune_relief_p95_minus_p05_m=round(float(np.ptp(np.percentile(_dune_relief(local_xy[position_distance > RIM_BLEND_M]), [5, 95]))), 2),

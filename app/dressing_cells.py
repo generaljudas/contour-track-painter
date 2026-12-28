@@ -19,7 +19,7 @@ from native import import_path
 from scene import Ground
 from sequence_scenery import strip_donor_scenery
 from stage_dressing import SEED, VERSION, banks as viewing_banks, obstacles, reactions, spectator_height, survey_frame, validate
-from stage_dressing import escape_lane, viewing_exclusions, paved_banks, group_barrier
+from stage_dressing import escape_lane, viewing_exclusions, paved_banks, group_barrier, group_excluded
 from tape_planner import bank_profile, plan_tape, rail_overlap
 from stagegen.build.rename import rename_package
 from stagegen.build.wp_dup import copy_cell_package, new_cell_id
@@ -313,7 +313,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                 foothold = banks.sample(*v[i])
                 if foothold is None or foothold[1] > .34:
                     continue
-            height = spectator_height(track, v[i])
+            height = spectator_height(track, v[i], excluded=excluded)
             if height is None:
                 continue
             if blocks_dressing_view(views, ss[i], [[*v[i], height, .8, 2.48]]):
@@ -836,7 +836,8 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             runners = [next(all_reactions) for _ in escape(p)]
             signs = [next(all_signs) for e in p.exports if e.name == 'StaticMeshComponent0' and src == slip]
             people_data, reaction_data, sign_data = map(iter, (people, runners, signs))
-            if (any(excluded(s, x) for s, x, _ in people)
+            positions = ((s, x, xy(s, x)) for s, x, _ in people)
+            if (group_excluded(track, excluded, positions)
                     or not attempt(src, 0, 0, 5.2, 68, None, officials)):
                 skipped['unsafe_cells'] += 1
                 skipped['spectators'] += count
@@ -951,6 +952,9 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         additions = crowd_plan(track, green, finish, sizes, log, runs, poles, volumes, ribbons,
                                views, clearance, excluded, pavement)
         for site, (index, group) in enumerate(additions, 1000000):
+            if group_excluded(track, excluded, ((s, x, pt) for s, x, pt, _ in group)):
+                skipped['supplementary_groups'] += 1
+                continue
             create(ordinary[index], 0, 0, extra=group)
 
     summary = dict(

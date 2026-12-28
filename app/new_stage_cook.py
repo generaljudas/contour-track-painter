@@ -45,7 +45,7 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         versions['gravel_surface'] = FOREST_PROFILE if forest else PROFILE_ID
         if forest:
             from native_cook import FOREST_PACKING
-            versions['forest'] = 11
+            versions['forest'] = 12
             if FOREST_PACKING:
                 versions['forest_packing'] = FOREST_PACKING
             versions['forest_shadow'] = 1

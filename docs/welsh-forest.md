@@ -58,6 +58,12 @@ The [ground writer](../app/ground_masks.py) now links the shoulder to the same l
 
 The original outer terrain combined small creases with a coarse lattice. This made distant slopes look angular in silhouette and in direct light. Forest surround 6 [smooths the actual ridge heights](../app/dune_surround.py) after the planted zone, increases coverage of the first visible crest with 27 m sampling out to 900 m and derives the distant shading normals from that same surface. The green material is unchanged. Keep the original vertex heights through 365 m from the survey rim. Refit exterior vegetation to the resulting triangles. Additional points farther away can change which diagonal divides a square of measured samples. On Kuri Bush the surround went from 202,678 to 221,738 triangles. The lighting remains isolated. Rebuild a saved forest draft to pick up forest writer 11 and gravel profile 4. Replanting is unnecessary.
 
+### Exposed ridges in the source preview after 0.3.27
+
+Forest writer 12 uses surround 7. The earlier filter began beyond some of the ridges visible from the road. The new surface keeps the first 90 m beyond the survey rim unchanged and blends in local smoothing by 175 m. From 220 to 540 m it gradually shifts from a 35 m filter to the 88 m distant filter. Denser samples follow the first skyline. Measured ground and the driving surface stay in place.
+
+On gravel the automatic outer forest also reduces the height of exposed fringe trees and checks the final fitted spruce groups. An isolated pair loses support when its neighbours fail the terrain fit. Painted foreground trees are left alone. Rebuild the painting to regenerate the surround. Inspect the skyline in motion from multiple angles, since even a group can look sparse through a gap. Check frame time as well as the shape of the ridge.
+
 ### Moving replay comparison with Kuri Bush
 
 On 26 December 2026 the same PC ran all stages in offline Free Practice with the Fabia Rally2, clear noon, dry road, no snow, 1920 × 1080 and a 75 Hz display with VSync. Each sample followed the local road centreline for 320 m at 20 m/s using the same 82° road camera, moving streaming source and replay settings. Three runs cover 960 m per stage. Kuri Bush starts at 780, 2,040 and 6,230 m, Hafren South at 1,000, 2,450 and 3,020 m and Hafren North at 2,160, 4,520 and 9,010 m. Include all three sweeps. Trim 120 ms at each end and pool the PresentMon primary swap chain intervals. These numbers are application frame intervals.

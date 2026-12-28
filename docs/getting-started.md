@@ -285,6 +285,8 @@ On imported routes with standard timing, Contour automatically marks the timed s
 
 Rebuild a saved stage to pick up the new start guide and crowd placements. Contour keeps spectators away from steep drops and the outside of sharp bends after straights. Runners need a nearly level escape route. Some banks will have fewer people. Check the result with **Show dressing** and drive the stage offline to verify the animations and contact penalties.
 
+In the source preview after 0.3.27, crowd placement also allows room to run wide through linked bends and beyond sharp exits. A fresh build with Welsh Forest 360° smooths exposed ridges and groups distant spruces on gravel stages. You can keep your existing painting. Installed stages change only when you update them.
+
 On a new full LiDAR route with standard timing, leave **Stage dressing** on **Automatic**. Contour fits spectators and sound to the roadside and adds reactions, rally tape, extra marshals and distance signs where they fit.
 
 1. In the Inspector, turn on **Show dressing**. You can keep painting while Contour checks the layout. The preview includes unsaved edits and leaves the draft and installation alone.
