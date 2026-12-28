@@ -26,7 +26,7 @@
  new Float32Array(terrain,8,12).set([-300,-450,0,1500,-450,0,1500,450,0,-300,450,0]);
  new Uint32Array(terrain,56).set([0,1,2,0,2,3]);
  const replies={'stage.browse':[{id:stage.key,name:stage.name}],'guide.status':{dismissed:true},'asset.ecosystem':{assets:catalog.map(a=>a.path)},
-  'workflow.list':[],'draft.list':[],'workflow.active':null,'stage.get_sketch':sketch};
+  'sketch.list':[],'workflow.list':[],'draft.list':[],'workflow.active':null,'stage.get_sketch':sketch};
  window.fetch=async(url,options={})=>{
   const path=new URL(url,location.href).pathname;
   if(path==='/api/terrain')return new Response(terrain);

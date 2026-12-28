@@ -11,6 +11,7 @@ def locked(key, allow_new=False):
     from painter import DATA
     from imported_track import is_imported
     if key=='__workflows__':file=DATA/'workflows'/'.workflow-lock'
+    elif key=='__sketches__':file=DATA/'sketches'/'.sketch-lock'
     elif allow_new and is_imported(key):file=DATA/'projects'/(key+'.trackpaint.json')
     else:file=project_path(key)
     file.parent.mkdir(parents=True,exist_ok=True)

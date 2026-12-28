@@ -91,7 +91,7 @@ authoring snapshot. An opt-in workspace file `stage-protection.json` has format
 extends the pin above with `recipe`, `edit_count`, `editor_stage`, `draft_id` and `baseline`
 (the original working draft revision). Use only a verified editable source with the same
 resolved road and complete placement snapshot. Keep official definitions immutable.
-The starred entry opens that named draft. Save preserves its previous revision. Save As
+Choose **Maintain original** in Drafts to open that named draft. Ordinary Edit creates a separate route. Save preserves its previous revision. Save As
 creates a separate experiment that cannot replace the protected drive.
 
 Store drive pins only in the workspace. For a reviewed set, save the lowercase SHA-256

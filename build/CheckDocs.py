@@ -120,17 +120,10 @@ def download_links(docs, page, catalog_tag, page_assets):
 
 
 def stage_assets():
-    # The release has two Kuri Bush parts for recovery. The public stage page lists three other ZIPs.
     from stage_releases import TAG, PACKAGES, STAGE_TAGS
 
-    assets = {name: (size, digest) for key, (name, size, digest) in PACKAGES.items() if key != "kuri" and key not in STAGE_TAGS}
+    assets = {name: (size, digest) for key, (name, size, digest) in PACKAGES.items() if key not in STAGE_TAGS}
     page_assets = set(assets)
-    joined, size, _ = PACKAGES["kuri"]
-    parts = json.loads((ROOT / "build/kuri-r2.json").read_text(encoding="utf-8"))
-    if ([r["name"] for r in parts] != [joined + ".001", joined + ".002"]
-            or sum(r["size"] for r in parts) != size):
-        raise ValueError("build/kuri-r2.json: part names or sizes disagree with the joined ZIP")
-    assets.update({r["name"]: (r["size"], r["sha256"]) for r in parts})
     separate = {tag: {PACKAGES[k][0]: PACKAGES[k][1:] for k, t in STAGE_TAGS.items() if t == tag}
                 for tag in set(STAGE_TAGS.values())}
     return TAG, page_assets, assets, separate

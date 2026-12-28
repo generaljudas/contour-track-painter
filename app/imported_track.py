@@ -148,7 +148,7 @@ def create_starter(identity):
     return result
 
 
-def _store(key, name, mode, result):
+def _store(key, name, mode, result, *, initialize=None):
     from painter import packed, write_atomic
     from project import STAGES, track
     directory = root()/key
@@ -164,7 +164,10 @@ def _store(key, name, mode, result):
             write_atomic(directory/filename, packed(data))
         refresh(STAGES)
         info = track(key).info
-        return dict(stage=key, info=info)
+        response = dict(stage=key, info=info)
+        if initialize:
+            response.update(initialize(key))
+        return response
     except Exception:
         STAGES.pop(key, None)
         if directory.parent == root() and directory.name == key:

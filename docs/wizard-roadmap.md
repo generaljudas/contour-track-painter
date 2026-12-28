@@ -13,7 +13,7 @@ A creator should be able to describe a missing tool, try it on their own stage, 
 ## Workspace changes in 0.3.11
 
 - [x] Send free-form requests to a context-aware planner before trying local shortcuts. Carry forward prior actions and let a stronger model reconsider difficult requests or retry a failed tool.
-- [x] Pair Edit road and Back to painting in any corner, move the map toolbar and combine supported layout changes into one undoable preview.
+- [x] Pair Edit sketch and Return to original in any corner, move the map toolbar and combine supported layout changes into one undoable preview.
 - [x] Replay the navigation complaint in the desktop window and check both controls against the same pointer location with Free Draw loaded.
 - The conversational planner requires the matching online sponsor. Personal tools and the earlier practice experiments remain separate.
 

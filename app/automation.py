@@ -36,6 +36,9 @@ METHODS={
  "stage.starters":"List the bundled, ready-to-paint starter tracks.",
  "stage.create_starter":"Create an independent project from a bundled starter track. Required id.",
  "stage.create":"Create an independent LiDAR stage. Required path, name, route_pixels, lidar_confirmed true. Optional width_m, mode (test/full). Does not build or install.",
+ "sketch.list":"List manually saved Free Draw drawings in this workspace.",
+ "sketch.get":"Read a saved sketch by id.",
+ "sketch.save":"Save sketch JSON text and name. Supply both id and expected_revision to update.",
  "stage.get_sketch":"Read the original Free Draw control points and profiles. Required stage. No edits.",
  "stage.create_sketch":"Create an independent authored Free Draw stage. Required sketch (JSON text) and name. Does not build or install.",
  "guide.status":"Check whether the first-track guide was permanently dismissed for this user.",
@@ -60,6 +63,7 @@ METHODS={
  "greece_fill.page":"Fetch a page of generated placements. Required id and offset. Does not save.",
  "greece_fill.close":"Release an autofill job and its placement data. Required id.",
  "scene.export":"Return the complete builder scene. Supply stage or project.",
+ "draft.copy_original":"Open a maintained draft on a separate stage. Required stage, id, expected_revision.",
  "draft.create":"Save current painting and an immutable named draft. Required project, expected_revision. Optional name. Does not build or install.",
  "draft.replace":"Update an existing named draft and archive its previous version for recovery. Required project, expected_revision, id, expected_draft_revision.",
  "draft.list":"List named saved drafts. Required stage. Optional limit.",
@@ -234,6 +238,15 @@ def dispatch(method,p=None):
     if method=='stage.create':
         from imported_track import create
         return create(p)
+    if method=='sketch.list':
+        from free_draw import drawings
+        return drawings()
+    if method=='sketch.get':
+        from free_draw import read_drawing
+        return read_drawing(p['id'])
+    if method=='sketch.save':
+        from free_draw import save_drawing
+        return save_drawing(p)
     if method=='stage.get_sketch':
         from free_draw import saved_sketch
         return saved_sketch(p.get('stage'))
@@ -262,13 +275,13 @@ def dispatch(method,p=None):
                     transport="JSON-RPC 2.0 over stdio or Python dispatch(method, params)")
     if method=="stage.browse":
         from painter import project_path
-        from stage_protection import policies
+        from stage_protection import archived_routes, original_title, policies
         from drafts import _summary, path
         pins = {p['editor_stage']:p for p in policies().values()}
         from project import refresh_stages
         from showcases import RETIRED_REVERSE_KEY, catalog as showcase_catalog
         refresh_stages(STAGES)
-        hidden = {RETIRED_REVERSE_KEY, *(row['key'] for row in showcase_catalog())}
+        hidden = archived_routes() | {RETIRED_REVERSE_KEY, *(row['key'] for row in showcase_catalog())}
         rows = []
         for key, stage in STAGES.copy().items():
             if key in hidden:
@@ -283,8 +296,8 @@ def dispatch(method,p=None):
                 draft = _summary(file)
                 if (draft['stage'],draft['id']) != (key,pin['draft_id']):
                     raise ValueError('Unexpected protected working draft.')
-                rows.append(dict(id=key, name=draft['name'], modified=file.stat().st_mtime,
-                                 drive=dict(id=draft['id'], baseline=pin['content'][:12])))
+                rows.append(dict(id=key, name=original_title(draft['name']), modified=file.stat().st_mtime,
+                                 drive=dict(id=draft['id'], revision=draft['revision'], baseline=pin['content'][:12])))
             else:
                 rows.append(dict(id=key, name=stage[0], modified=modified))
         return rows
@@ -348,6 +361,8 @@ def dispatch(method,p=None):
         return inspect(p['project'] if 'project' in p else get(p['stage'])['project'])
     if method.startswith('draft.'):
         import drafts
+        if method=='draft.copy_original':
+            return drafts.copy_original(p['stage'],p['id'],p['expected_revision'])
         if method=='draft.create':return drafts.create(p['project'],p['expected_revision'],p.get('name'))
         if method=='draft.replace':return drafts.replace(p['project'],p['expected_revision'],p['id'],p['expected_draft_revision'])
         if method=='draft.list':return drafts.listing(p['stage'],p.get('limit',50))

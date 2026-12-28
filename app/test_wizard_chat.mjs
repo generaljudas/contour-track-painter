@@ -13,6 +13,7 @@ const feedback='Edit road and back to apinting buttons are at opposite ends. The
 assert.equal(roadEditRequest(feedback),false);
 assert.deepEqual(workflowRequest(feedback),{target:'editRoad',back:false,flow:true});
 assert.equal(workflowRequest('Where is Edit sketch?').target,'editRoad');
+assert.equal(workflowRequest('Where is Return to original?').back,true);
 assert.equal(workflowRequest('Where is Driver view?').target,'driverMode');
 assert.equal(workflowRequest('Show me where to save').target,'saveDraft');
 assert.equal(workflowRequest('How can I go back to painting?').back,true);

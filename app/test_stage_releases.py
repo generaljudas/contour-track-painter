@@ -17,7 +17,7 @@ class RecoveryTests(unittest.TestCase):
         self.enterContext(patch.object(Path, 'home', return_value=self.dest.parent))
         self.opener = self.enterContext(patch.object(releases, 'build_opener')).return_value
         self.enterContext(patch.dict(releases.PACKAGES, {
-            k: (k+'.zip', 4, hashlib.sha256(b'1234').hexdigest()) for k in ('kuri', 'habal')}))
+            k: (k+'.zip', 4, hashlib.sha256(b'1234').hexdigest()) for k in ('panuco', 'habal')}))
 
     def test_practice_stage_uses_its_own_release(self):
         with patch.dict(releases.PACKAGES, {'hairpin': ('Switchback-School-R3.zip', 4, hashlib.sha256(b'1234').hexdigest())}):
@@ -26,14 +26,14 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(self.opener.open.call_args.args[0],
                              releases.RELEASES+'/download/switchback-school-r3/Switchback-School-R3.zip')
 
-    def test_join_directly_and_reuse_verified_file(self):
-        self.opener.open.side_effect = [BytesIO(b'12'), BytesIO(b'34')]
-        result = releases.download('kuri')
+    def test_download_and_reuse_verified_file(self):
+        self.opener.open.side_effect = [BytesIO(b'1234')]
+        result = releases.download('panuco')
         self.assertEqual(Path(result['path']).read_bytes(), b'1234')
-        self.assertEqual(releases.download('kuri'), result)
+        self.assertEqual(releases.download('panuco'), result)
         self.assertEqual([call.args[0].split('/')[-1] for call in self.opener.open.call_args_list],
-                         ['kuri.zip.001', 'kuri.zip.002'])
-        self.assertEqual(list(self.dest.iterdir()), [self.dest/'kuri.zip'])
+                         ['panuco.zip'])
+        self.assertEqual(list(self.dest.iterdir()), [self.dest/'panuco.zip'])
 
     def test_reject_unknown_stage_redirect_and_existing_conflict(self):
         with self.assertRaises(ValueError):
@@ -53,7 +53,7 @@ class RecoveryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 releases.download('habal')
             self.assertEqual(list(self.dest.iterdir()), [])
-        self.opener.open.side_effect = [BytesIO(b'12'), TimeoutError()]
+        self.opener.open.side_effect = TimeoutError()
         with self.assertRaises(TimeoutError):
-            releases.download('kuri')
+            releases.download('panuco')
         self.assertEqual(list(self.dest.iterdir()), [])

@@ -28,11 +28,11 @@ export const scopeInstructions=[
 // getting-started guide, docs/roadmap.md and docs/collaboration.md.
 export const product=[
  'Contour is a Windows editor for creating, painting and driving rally stages offline in Assetto Corsa Rally (ACR). An author can use a showcase copy, trace a road on imported LiDAR ground with an optional GPX guide, or sketch an invented route with Free Draw.',
- 'Edit road reopens Free Draw turns and elevation. Back to painting returns to the original. Creating a changed road makes a separate stage, with scenery staying on the original. Measured roads cannot reopen as Free Draw sketches.',
+ 'Edit sketch reopens Free Draw turns and elevation. In the workspace sketch editor, Save sketch keeps a drawing for Resume sketch. Export JSON writes a portable file. Return to original leaves the painting unchanged. Continue to painting creates a separate stage and can keep compatible scenery. In older builds Save sketch downloads JSON and Create new stage starts a separate painting. Measured roads cannot reopen as Free Draw sketches.',
  'Save is manual. Drafts have recovery history. Share & Combine adds missing scenery from a common baseline, keeping target edits. Build freezes a particular draft revision. Installation requires a separate review. A successful build cannot prove how it drives.',
  'Tested styles include desert and Greece-style gravel. Priorities include easier build and install feedback, shorter build cycles, testing scenery on slopes and improving collaboration. Pavement driving surfaces and forest environments need development and driving tests. Never promise dates, measured performance or unverified features.',
  'There is no personal daily generation quota. Build confirmation asks permission to create a tool. Never invent a balance, allowance or reset. The shared service can be busy or offline.',
- 'The personal workflow bar can reorder selected shortcuts and put Edit road and Back to painting in one corner. A personal layout does not change the default app for other creators. Do not assume a version, stage, active screen, installation or user experience you were not given.'
+ 'The personal workflow bar can reorder selected shortcuts and put Edit sketch and Return to original in one corner. A personal layout does not change the default app for other creators. Do not assume a version, stage, active screen, installation or user experience you were not given.'
 ];
 
 // Planning can only return short, unprivileged text. A build goes through a

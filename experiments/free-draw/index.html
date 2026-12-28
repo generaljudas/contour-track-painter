@@ -19,7 +19,8 @@
   <span>Free Draw <em>Prototype</em></span>
   <nav><button id="demo">Example</button><button id="new">New sketch</button>
     <button id="load">Open…</button><input hidden id="file" type="file" accept=".json">
-    <button id="save">Save sketch</button></nav>
+    <button id="save" title="Ctrl+S">Save sketch</button>
+    <button id="exportSketch" hidden>Export JSON</button></nav>
 </header>
 <main>
   <section id="plan">
@@ -29,11 +30,11 @@
       <div class="spacer"></div>
       <label>Add hairpin <input type="number" id="radius" min="8" max="100" value="24"> m</label>
       <button id="left" title="Append a left hairpin">↶ Left</button><button id="right" title="Append a right hairpin">↷ Right</button>
-      <button id="fit">Fit</button>
+      <button id="fit" title="Fit road (Ctrl+0)">Fit</button>
       <button id="enterRide">Bank in 3D</button>
     </div>
-    <div class="viewport"><canvas id="map" aria-label="Plan view. Click or draw to extend the route."></canvas>
-      <span id="tip">Click or draw to extend · Drag dots to reshape or change radius · Right-click to remove · Shift-drag to pan · Scroll to zoom</span>
+    <div class="viewport"><canvas tabindex="0" id="map" aria-label="Plan view. Click or draw to extend the route."></canvas>
+      <span id="tip">Click or draw to extend · Drag dots to reshape or change radius · Right-click to remove · Space + drag to pan · Scroll to zoom</span>
     </div>
   </section>
   <aside>
@@ -70,7 +71,7 @@
       <output for="startHeight finishHeight" id="heightChange"></output>
       <span id="heightHint">Keeps your hills and dips</span>
     </form>
-    <canvas id="graph" aria-label="Draw a profile along the route"></canvas>
+    <canvas tabindex="0" id="graph" aria-label="Draw a profile along the route"></canvas>
     <div id="hint"></div>
   </section>
 </main>

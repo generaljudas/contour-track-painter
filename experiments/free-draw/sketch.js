@@ -6,7 +6,13 @@ const signed = n => (n>0?'+':'')+n.toFixed(1);
 let doc=example(), route=build(doc), saved=JSON.stringify(doc), layer='elevation';
 let view, graph, action, message='';
 const past=[], future=[];
-let profileStart=null;
+let profileStart=null, spaceHeld=false, selectedPoint=-1;
+function panCursor(){
+  $('map').style.cursor=action?.type==='pan'?'grabbing':spaceHeld?'grab':'';
+}
+function releaseSpace(){spaceHeld=false;panCursor();}
+window.addEventListener('keyup',e=>{if(e.code==='Space')releaseSpace();});
+window.addEventListener('blur',releaseSpace);
 
 function elevationWindow(length,station) {
   const span=Math.min(Number($('profileSpan').value)||length,length);
@@ -54,6 +60,7 @@ function edit(next,fit=false) {
   if (!$('ride').hidden && fit) leaveRide();
   const before=doc;
   if (change(next)) {
+    selectedPoint=-1;
     remember(before);
     if (fit) {fitView();profileStart=null;}
   }
@@ -64,11 +71,15 @@ function historyStep(from,to) {
   to.push(doc);
   change(from.pop());
   if (!$('ride').hidden) {chart=null;hover=null;}
-  fitView(); paint();
+  selectedPoint=-1;
+  paint();
 }
 $('undo').onclick=()=>historyStep(past,future);
 $('redo').onclick=()=>historyStep(future,past);
-$('new').onclick=()=>edit(blank(),true);
+$('new').onclick=()=>{
+  window.contourDrawing?.reset?.();
+  edit(blank(),true);
+};
 $('demo').onclick=()=>edit(example(),true);
 $('reset').onclick=()=>{
   const next={...doc,[layer]:blank()[layer]};
@@ -136,7 +147,7 @@ heights.onsubmit=e=>{
 for (const [side,turn] of [['left',-1],['right',1]]) {
   $(side).onclick=()=>{
     if ($('radius').reportValidity() && $('radius').value!=='')
-      edit({...doc,path:[...doc.path,{turn,radius:Number($('radius').value)}]},true);
+      edit({...doc,path:[...doc.path,{turn,radius:Number($('radius').value)}]});
   };
 }
 $('fit').onclick=()=>{fitView(); paint();};
@@ -208,6 +219,7 @@ function drawMap(at) {
   });
   handles.forEach((p,i)=>{
     const [x,y]=xy(p);
+    if (selectedPoint===i) dot(ctx,x,y,9,'#ffcf68');
     if (doc.path[i].turn) {
       dot(ctx,x,y,5,'#ffcf68');
       ctx.fillStyle='#804617';ctx.fillText('R'+doc.path[i].radius,x+7,y+19);
@@ -363,14 +375,15 @@ function mapInput(e, first) {
       const [u,v]=xy(p);
       return Math.hypot(u-x,v-y)<10;
     });
-    if (e.shiftKey || e.button===1) {
-      action={type:'pan', x,y,view};
+    if (e.shiftKey || e.button===1 || (spaceHeld && e.button===0)) {
+      action={type:'pan', x,y,view};panCursor();
       return;
     }
     if (e.button===2) {
       if (index!==-1) edit({...doc,path:doc.path.filter((_,i)=>i!==index)});
       return;
     }
+    selectedPoint=index;
     action={type:'map', before:doc,index};
     if (index>=0 && doc.path[index].turn) {
       const entry=route.handles[index-1], exit=route.handles[index];
@@ -380,7 +393,7 @@ function mapInput(e, first) {
       $('seek').value=Math.round(500*(entry.t+exit.t));
       paint();return;
     }
-    if (index>=0) return;
+    if (index>=0) {paint();return;}
   }
   if (action.type==='pan') {
     view={...view,x:action.view.x+x-action.x,y:action.view.y+y-action.y};
@@ -414,6 +427,7 @@ function graphInput(e,first) {
       if (index>0 && index<keys.length-1) edit({...doc,[layer]:keys.filter((_,i)=>i!==index)});
       return;
     }
+    selectedPoint=-1;
     action={type:'graph',before:doc,index,graph};
     if (layer==='elevation') profileStart=graph.begin*route.length;
     if (index>=0) {
@@ -454,6 +468,7 @@ for (const [id,input] of [['map',mapInput],['graph',graphInput]]) {
   canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointerdown=e=>{
     if (action) return;
+    canvas.focus({preventScroll:true});
     input(e,true);
     if (action) canvas.setPointerCapture(e.pointerId);
   };
@@ -462,7 +477,7 @@ for (const [id,input] of [['map',mapInput],['graph',graphInput]]) {
   };
   canvas.onlostpointercapture=()=>{
     if (action?.before) remember(action.before);
-    action=null;paint();
+    action=null;panCursor();paint();
   };
 }
 $('map').onwheel=e=>{
@@ -481,7 +496,8 @@ $('file').onchange=async e=>{
     if (file.size>2000000) throw Error('Open a sketch under 2 MB.');
     const next=JSON.parse(await file.text());
     build(next);
-    saved=JSON.stringify(next);
+    if(window.parent===window)saved=JSON.stringify(next);
+    else window.contourDrawing?.detach?.();
     edit(next,true);
   } catch (err) {
     message='Could not open sketch. '+err.message;
@@ -577,7 +593,9 @@ function wizardSketch(){
 // route name, confirmation and creation of the independent stage.
 if (window.parent!==window) {
   document.querySelector('header em').hidden=true;
-  $('saved').nextElementSibling.textContent='Save sketch exports a JSON copy';
+  $('saved').nextElementSibling.textContent='Continue to painting creates a separate stage';
+  $('exportSketch').hidden=false;
+  $('save').title='Save sketch to this workspace (Ctrl+S). Save As with Ctrl+Shift+S.';
   // Existing stages have separate controls for the installed road.
   $('enterRide').title='Tilt the road in this sketch only';
   window.contourDrawing={
@@ -586,39 +604,66 @@ if (window.parent!==window) {
       if(sketch)$('enterRide').textContent=$('bankMode').textContent=$('bankShortcut').textContent='Sketch tilt';
       if(!change(sketch===undefined?blank():sketch))throw Error(message);
       past.length=future.length=0;
+      selectedPoint=-1;
       saved=JSON.stringify(doc);
       profileStart=null;
       fitView();paint();
       if(mode==='tilt')enterRide('camber');
     },
     changed:()=>!!action||pendingHeights()||JSON.stringify(doc)!==saved,
+    focus:()=>$('map').focus({preventScroll:true}),
+    markSaved(data){saved=data;paint();},
     serialize:serializeSketch
   };
 }
-$('save').onclick=()=>{
+$('exportSketch').onclick=()=>{
   const data=serializeSketch();
   if(!data)return;
   const a=document.createElement('a');
   a.download='Contour-sketch.json';
   a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-  saved=data;paint();
+  if(window.parent===window)saved=data;
+  paint();
   $('saved').textContent=window.parent===window?'Download requested · Check your downloads':'Export requested · Check your workspace exports folder';
 };
+$('save').onclick=()=>window.contourDrawing?.save?window.contourDrawing.save(false):$('exportSketch').click();
 if(window.parent===window)window.onbeforeunload=e=>{
   if (pendingHeights() || JSON.stringify(doc)!==saved) {e.preventDefault();e.returnValue=true;}
 };
 window.onkeydown=e=>{
-  if (!(e.ctrlKey || e.metaKey)) return;
-  const key=e.key.toLowerCase();
+  if (e.isComposing || e.altKey) return;
+  const key=e.key.toLowerCase(), ctrl=e.ctrlKey||e.metaKey;
+  const field=e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+  if ($('ride').hidden && !field) {
+    if (!ctrl && e.code==='Space') {
+      e.preventDefault();spaceHeld=true;panCursor();return;
+    }
+    if (ctrl && key==='0') {
+      e.preventDefault();if (!action) $('fit').click();return;
+    }
+    if (key==='escape') {
+      e.preventDefault();
+      if (action?.before) change(action.before);
+      if (action?.type==='pan') view=action.view;
+      action=null;selectedPoint=-1;releaseSpace();paint();return;
+    }
+    if (!ctrl && key==='delete' && !action && selectedPoint>=0) {
+      e.preventDefault();
+      edit({...doc,path:doc.path.filter((_,i)=>i!==selectedPoint)});
+      return;
+    }
+  }
+  if (!ctrl) return;
   if (!['z','y','s'].includes(key)) return;
-  if (key!=='s' && e.target.type==='number') return;
+  if (key!=='s' && field && e.target.type!=='range') return;
   e.preventDefault();
   if (!$('ride').hidden) {
     stopRide();
     if (key==='s') finishGrab();
   }
-  if (action) return;
+  if (action || (key==='s' && e.repeat)) return;
+  if (key==='s' && window.contourDrawing?.save) return window.contourDrawing.save(e.shiftKey);
   $(key==='s'?'save':key==='y'||e.shiftKey?'redo':'undo').click();
 };
 new ResizeObserver(()=>{fitView();paint();}).observe($('map'));

@@ -9,6 +9,23 @@ from scene import fingerprint
 NAME = 'stage-protection.json'
 
 
+def archived_routes():
+    """Hide local archive entries from the editor without changing install ownership."""
+    from painter import DATA
+    path = DATA/'archived-stages.json'
+    if not path.exists():
+        return set()
+    entries = json.loads(path.read_bytes())
+    if not isinstance(entries, list) or not all(
+            isinstance(key, str) and re.fullmatch('lidar-[0-9a-f]{12}', key) for key in entries):
+        raise ValueError('Check the workspace archived-stages.json list of stage IDs.')
+    return set(entries)
+
+
+def original_title(name):
+    return name.removesuffix(' · Protected edit')
+
+
 def policies():
     from painter import DATA
     local, checksum = DATA/NAME, DATA/(NAME+'.sha256')
@@ -41,7 +58,7 @@ def target(stage, draft_id=None):
     for key, pin in policies().items():
         if stage in (key, pin['editor_stage']):
             if draft_id is not None and (stage != pin['editor_stage'] or draft_id != pin['draft_id']):
-                raise ValueError('This route is protected. Open the starred working draft in Drafts before building.')
+                raise ValueError('This route is protected. Choose Maintain original in Drafts before building.')
             return key
     return stage
 
@@ -122,7 +139,7 @@ def review(audit):
     from camber import Installed
     key = audit['stage']
     if target(key) != key:
-        raise ValueError('This authoring copy cannot replace a protected route. Build its starred draft.')
+        raise ValueError('This authoring copy cannot replace a protected route. Choose Maintain original in Drafts.')
     pin = policies().get(key)
     if not pin:
         return None

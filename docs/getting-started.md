@@ -188,15 +188,30 @@ In the preview, choose how to start in **New Track**. Only the selected option s
 | **Showcase stages** | Pick a stage and choose **Build & Install** to review a build, or **Open editable copy** to work on a separate draft. |
 | **Practice Area** | Choose **Open Testing Area** for a short painting exercise on Gold Hill Road. |
 
-In Free Draw, click to place points or drag to draw at least 80 m. Try **Example** to explore a hairpin. Choose **Bank in 3D** to tilt the sketch. Enter a stage name and choose **Create new stage**. Choose an ecosystem or paint manually, then **Save** a named draft. To keep a sketch file, use **Save sketch** and check the workspace’s `exports` folder. Choose **Open** inside Free Draw to continue editing that file.
+In Free Draw, click to place points or drag to draw. Try **Example** to explore a hairpin. Choose **Bank in 3D** to tilt the sketch. You can save an unfinished drawing. To start painting, draw at least 80 m, enter a stage name and choose **Continue to painting**. Choose an ecosystem or paint manually, then **Save** a named draft.
+
+**Source preview** · **Save sketch** (Ctrl+S) keeps the drawing in this workspace. Ctrl+Shift+S saves another named sketch. Reopen one through **New Track → Free Draw → Saved sketches → Resume sketch**. **Export JSON** requests a file in the workspace’s `exports` folder. Export leaves unsaved edits marked. To repair a sketch file before importing, use **Open…** inside Free Draw.
+
+| Action | Shortcut |
+|---|---|
+| Pan the drawing or painting map | Space + drag or middle drag. Shift + drag also works in Free Draw. |
+| Zoom or fit the route | Wheel at the pointer or Ctrl+0 to fit |
+| Undo or redo in place | Ctrl+Z, then Ctrl+Shift+Z or Ctrl+Y |
+| Cancel the current drawing gesture | Esc |
+| Remove a road point | Click the point and press Delete, or right-click it |
+| Adjust brush or eraser radius in Plan | [ and ] |
+
+In the 3D road preview, Space stops travel. Driver object rotation still uses the bracket keys.
 
 ## Edit a Free Draw road
 
-Save your painting. Choose **Edit sketch** above the map to reopen the original Free Draw points and elevation profile. Drag a point, click beyond the finish to extend the route, or choose **Edit elevation · 2D + 3D**. Use **Width** and **Sketch tilt** to shape the base road for a new stage. **Back to painting** lets you cancel.
+Save your painting. Choose **Edit sketch** above the map to reopen the original Free Draw points and elevation profile. Drag a point, click beyond the finish to extend the route, or choose **Edit elevation · 2D + 3D**. Use **Width** and **Sketch tilt** to shape the base road for a new stage. **Return to original** takes you back to the original painting. If you have edits, choose whether to continue to painting, keep editing or leave.
 
-To change the installed road instead, choose **Camber in 3D** beside **Back to painting**. This opens the same angle, bank width and smoothing controls as the map button. Close camber to resume your sketch. Changes to the sketch stay separate from the installed road.
+To change the installed road instead, choose **Camber in 3D** beside **Return to original**. This opens the same angle, bank width and smoothing controls as the map button. Close camber to resume your sketch. Changes to the sketch stay separate from the installed road.
 
-Give the revised road another name and choose **Create new stage**. Contour validates the drawing and opens a separate road. Add scenery and save a draft. The previous painting, installed stage and its scenery stay on the original. This needs the original sketch. Survey roads have no Free Draw control points.
+Name your version and choose **Continue to painting**. Contour checks the drawing before opening a separate road. **Keep compatible scenery** transfers the saved painting’s placements where they still have ground and clear the revised lane. Review the number skipped and check the new section before saving. Uncheck it for a fresh ecosystem. Installed camber edits and pace notes stay with the old route. If the source painting changes after you save a sketch, reopen the latest painting or clear the transfer option.
+
+**Editing an original in the source preview** · Choose **Edit** in Drafts or open a maintained stage on Home. Contour creates a separate route and starting draft. Reopen your own draft to continue working on that copy. In an author workspace, **Drafts → Maintain original** opens the working draft used to update an existing installation. Save manually and review the installation separately. Changing the route in Free Draw still creates a new stage. Publication uses the existing release process.
 
 ## Contour Wizard
 
@@ -204,7 +219,7 @@ Give the revised road another name and choose **Create new stage**. Contour vali
 
 **Draw a complete stage** · In Free Draw, try “Surprise me with a wild stage” or “Draw a fast 3 km downhill stage.” Pick a length from 0.5 to 10 km. The Wizard draws linked bends, sets the banking and shapes the elevation. Choose **Shuffle** for another layout. You can also ask for a flowing route, flatter terrain, an uphill run or a road width from 3 to 12 m. Review the proposed dimensions before accepting. A whole stage replaces the sketch and its profiles in one undoable step.
 
-**Drive it blind** · Check **Start in 3D with the map hidden** before you apply. Surprise requests check it for you. Hold **W** to move in the 3D editor and use **Space** to stop. Choose **Map** to see the route. To keep editing, return to **Plan**. Name the road and choose **Create new stage** when ready. You still need to build and install to drive it in ACR.
+**Drive it blind** · Check **Start in 3D with the map hidden** before you apply. Surprise requests check it for you. Hold **W** to move in the 3D editor and use **Space** to stop. Choose **Map** to see the route. To keep editing, return to **Plan**. Name the road and choose **Continue to painting** when ready. You still need to build and install to drive it in ACR.
 
 | Inside | Try asking | What changes |
 |---|---|---|
@@ -309,7 +324,7 @@ Before building a texture test, use **Copy asset list** to capture the current p
 
 - **Save** or Ctrl+S updates the **Current draft** shown above the route. The button reads **Saving…** while the update is in progress. Your first save asks for a name. Save before closing or switching if you want to keep your edits.
 - **Save As.** or Ctrl+Shift+S creates a named copy of the painting on screen and makes it current. Use it before trying a new variation you want to keep separately.
-- **Drafts** lists painting summaries across editable routes. Protected showcases appear first with their installation status when available. Choose **Open editable copy** to create a separate stage. **Open draft** loads and checks the full painting. **Rename** changes its label, and **Overwrite** replaces a draft on the current route with the painting on screen.
+- **Drafts** lists painting summaries across editable routes. Showcases appear with their installation status when available. Choose **Edit** in the source preview or **Open editable copy** in Windows 0.3.27 to create a separate stage. **Open draft** loads and checks the full painting. **Rename** changes its label, and **Overwrite** replaces a draft on the current route with the painting on screen.
 - **Delete** moves the saved file to **Deleted drafts** without changing your current painting or installed stage. You can delete and restore an older draft even if its background settings prevent it from opening.
 - Expand **Deleted drafts for current route** to load recovery copies. These include the painting saved before you opened another draft, earlier versions of updated drafts and drafts moved with **Delete**. Click **Restore** to return a draft to the saved list, then open it there. Use **Delete permanently** only to discard a recovery copy you no longer need. This cannot be undone.
 
@@ -340,7 +355,7 @@ Once cleanup removes earlier packages, the old plan cannot roll back that update
 
 ### Recover a published stage
 
-For Switchback School R3, use the [stage download page](https://generaljudas.github.io/contour-track-painter/). In Contour 0.3.27, choose **Project → Recover published stage**. Pick a Christmas Rally R2 Forward stage and click **Download ZIP**. Contour downloads from [GitHub Releases](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2), joins both Kuri Bush parts when needed and verifies the complete ZIP against the published SHA-256 digest. The ZIP goes into Downloads. An existing matching ZIP is reused. A different file with the same name stays untouched. **All GitHub releases** opens the other releases.
+For Switchback School R3, use the [stage download page](https://generaljudas.github.io/contour-track-painter/). In Contour 0.3.27, choose **Project → Recover published stage**. Pick a Christmas Rally R2 Forward stage and click **Download ZIP**. Contour downloads from [GitHub Releases](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) and verifies the complete ZIP against the published SHA-256 digest. The ZIP goes into Downloads. An existing matching ZIP is reused. A different file with the same name stays untouched. **All GitHub releases** opens the other releases.
 
 A download leaves your game and drafts unchanged. Follow that release’s instructions with ACR closed. Remove any previous copy with its original manager before installing. Keep the local workspace for editable projects and unpublished changes. The downloaded ZIP contains the published playable stage only.
 
