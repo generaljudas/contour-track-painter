@@ -27,7 +27,7 @@ The compact kit uses the published Castle Creek 1.0.14.8 runtime and writers wit
 
 An isolated Windows test reproduced all six files from build 26756580, recovered from Windows error 145 during cleanup, rejected a wrong plan ID, verified the installed hashes and Forward menu, and removed the stage. Driving and independent tester acceptance remain open.
 
-## Free Draw Hairpin Test Edition 1
+## Switchback School Edition 1
 
 The original Free Draw example is a 1,308.46 m authored road with 155.90 m of descent and a 24 m hairpin. The native stage adds a 40 m approach and 25 m runoff. The recipe contains the road geometry, 92,406 placed scenery records and an original loading card traced from the road. Its authoring source is identified as `contour-sketch/1`. Build code retains the ordinary automatic crowd layout and verifies 342 spectators, 14 pace notes, 11 replay cameras and a complete desert surround with 1,990 joined edges. The isolated driver reconstruction pins the six world and painting files and its independent Forward menu. A local editor-managed install was verified. Full driving acceptance remains open.
 

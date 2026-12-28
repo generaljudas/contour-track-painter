@@ -121,9 +121,9 @@ def download_links(docs, page, catalog_tag, page_assets):
 
 def stage_assets():
     # The release has two Kuri Bush parts for recovery. The public stage page lists three other ZIPs.
-    from stage_releases import TAG, PACKAGES
+    from stage_releases import TAG, PACKAGES, STAGE_TAGS
 
-    assets = {name: (size, digest) for key, (name, size, digest) in PACKAGES.items() if key != "kuri"}
+    assets = {name: (size, digest) for key, (name, size, digest) in PACKAGES.items() if key != "kuri" and key not in STAGE_TAGS}
     page_assets = set(assets)
     joined, size, _ = PACKAGES["kuri"]
     parts = json.loads((ROOT / "build/kuri-r2.json").read_text(encoding="utf-8"))
@@ -131,7 +131,9 @@ def stage_assets():
             or sum(r["size"] for r in parts) != size):
         raise ValueError("build/kuri-r2.json: part names or sizes disagree with the joined ZIP")
     assets.update({r["name"]: (r["size"], r["sha256"]) for r in parts})
-    return TAG, page_assets, assets
+    separate = {tag: {PACKAGES[k][0]: PACKAGES[k][1:] for k, t in STAGE_TAGS.items() if t == tag}
+                for tag in set(STAGE_TAGS.values())}
+    return TAG, page_assets, assets, separate
 
 
 def published_checks(releases, editor, stages, expected):
@@ -146,6 +148,11 @@ def published_checks(releases, editor, stages, expected):
     editor_files = {a["name"] for a in public.get(editor, {}).get("assets", [])}
     if not {name, name + ".sha256"} <= editor_files:
         errors.append(f"{editor}: missing Windows ZIP or matching checksum sidecar")
+    return errors + check_assets(public, stages, expected)
+
+
+def check_assets(public, stages, expected):
+    errors = []
     files = {a["name"]: (a["size"], a.get("digest")) for a in public.get(stages, {}).get("assets", [])}
     for name, (size, digest) in expected.items():
         if files.get(name) != (size, "sha256:" + digest):
@@ -165,18 +172,29 @@ def main():
     errors.extend(navigation(docs))
     errors.extend(portable_links(ROOT, tracked))
     sys.path.insert(1, str(ROOT / "app"))
-    stage_tag, page_assets, assets = stage_assets()
+    stage_tag, page_assets, assets, separate = stage_assets()
     page = (ROOT / "docs/index.html").read_text(encoding="utf-8")
     issues, selected = download_links(docs, page, stage_tag, page_assets)
     errors.extend(issues)
-    if args.published and not issues:
+    for tag, entries in separate.items():
+        for name in entries:
+            if RELEASES + "download/" + tag + "/" + name not in page or RELEASES + "tag/" + tag not in page:
+                errors.append(f"docs/index.html: check download and checksum links for {name}")
+        for guide in ("README.md", STATUS, "docs/getting-started.md", "docs/beta.md", "driver/README.md"):
+            if RELEASES + "tag/" + tag not in docs[guide]:
+                errors.append(f"{guide}: add the {tag} checksum link")
+    if args.published and not errors:
         with urlopen(f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=100", timeout=20) as response:
-            errors.extend(published_checks(json.load(response), *selected, assets))
+            releases = json.load(response)
+        errors.extend(published_checks(releases, *selected, assets))
+        public = {r["tag_name"]: r for r in releases if not r["draft"]}
+        for tag, entries in separate.items():
+            errors.extend(check_assets(public, tag, entries))
     if errors:
         raise SystemExit("\n".join(errors))
     mode = "including GitHub metadata" if args.published else "offline"
     print(f"Verified {len(docs)} Markdown files, navigation, Windows guide links and "
-          f"{' / '.join(selected)} downloads ({mode}).")
+          f"{' / '.join(selected + sorted(separate))} downloads ({mode}).")
 
 
 if __name__ == "__main__":

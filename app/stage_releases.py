@@ -11,6 +11,7 @@ from urllib.request import HTTPRedirectHandler, build_opener
 
 RELEASES = 'https://github.com/generaljudas/contour-track-painter/releases'
 TAG = 'christmas-rally-r2'
+STAGE_TAGS = {'hairpin': 'switchback-school-r3'}
 # Published ZIP name, size and final digest. The two Kuri Bush parts form
 # one byte stream, so no separate parts or second copy are needed on disk.
 PACKAGES = {
@@ -18,8 +19,8 @@ PACKAGES = {
               'bcedd07d57c5d5a2161c417d9e9a40c1a67c684dd929b542ebe162715484021c'),
     'panuco': ('Panuco-Forward-R2.zip', 1684962200,
                'fda0ca96a19e8d069c82a432879aafb232975f96000abcfd2ae45fb0ef838194'),
-    'hairpin': ('Free-Draw-Hairpin-R2.zip', 417236929,
-                'd24e5aa10b4397fc379cb2e31dd02dafdc1dd3d25accc12ff8e17b6d8d6d834a'),
+    'hairpin': ('Switchback-School-R3.zip', 422266866,
+                '037505bb345e3ab51668f7275ae96272bff293c411ebd160c0be1e9278486579'),
     'kuri': ('Kuri-Bush-R2.zip', 2662178225,
              '5e7a338fbf2459ed798bbe6b27aff9c5aa591136cf90d61641cc13d4fc19243b'),
 }
@@ -53,7 +54,7 @@ def _download(key, folder):
         path = Path(scratch)/name
         with path.open('xb') as output:
             for suffix in parts:
-                url = RELEASES+'/download/'+TAG+'/'+name+suffix
+                url = RELEASES+'/download/'+STAGE_TAGS.get(key, TAG)+'/'+name+suffix
                 with opener.open(url, timeout=60) as stream:
                     while chunk := stream.read(1024*1024):
                         if output.tell() + len(chunk) > size:

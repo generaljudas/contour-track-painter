@@ -2,12 +2,12 @@
 
 [Release status](../docs/status.md) · [Editor showcases](../docs/beta.md) · [Engineering guide](../docs/engineering.md)
 
-## Christmas Rally R2
+## Playable stage ZIPs
 
-[Download El Habal, Pánuco or Free Draw Hairpin Test](https://generaljudas.github.io/contour-track-painter/). The R2 release supplies playable stage files for **Assetto Corsa Rally Steam build 26756580** on Windows. No installer EXE or editor is required.
+[Download El Habal, Pánuco or Switchback School](https://generaljudas.github.io/contour-track-painter/). These ZIPs supply playable stage files for **Assetto Corsa Rally Steam build 26756580** on Windows. No installer EXE or editor is required.
 
 1. **Get one complete ZIP per stage.**
-2. **Verify the complete ZIP.** Compare its hash with the exact filename in the [R2 release notes and SHA-256 list](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). For example, open PowerShell in the download folder and run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\Free-Draw-Hairpin-R2.zip'`. If the values differ, stop and check the download.
+2. **Verify the complete ZIP.** Compare its hash with the exact filename in [Switchback School R3](https://github.com/generaljudas/contour-track-painter/releases/tag/switchback-school-r3) or [El Habal and Pánuco R2](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2). For example, open PowerShell in the download folder and run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\Switchback-School-R3.zip'`. If the values differ, stop and check the download.
 3. **Check ownership.** Close ACR. Look for copies of the same stage, including disabled mods, editor installations and event packs. Use the original tool to remove the previous copy before switching. Keep projects and receipts.
 4. **Install and drive.** In ACR Launcher, choose **Install mods**, select the unopened ZIP, confirm the stage and choose **Install**. Repeat for each stage. Choose **Launch** to merge the menus, then **offline Free Practice → Change Rally Stage → Contour Stages → your stage → Forward**. For a single stage on a clean game, use the [manual installation guide](https://generaljudas.github.io/contour-track-painter/#install).
 
@@ -15,9 +15,9 @@ To remove a launcher import, close ACR, remove the mod in ACR Launcher and refre
 
 ## Older Windows installers
 
-The rest of this guide covers earlier **Contour Setup** and **ACRLauncher Edition** executables. Use it to maintain existing installations and reproduce historical builds. The R2 ZIPs work directly in ACR Launcher. Setup’s **Update stage**, **Verify and repair** and **Stage Doctor** belong to the older tools.
+The rest of this guide covers earlier **Contour Setup** and **ACRLauncher Edition** executables. Use it to maintain existing installations and reproduce historical builds. The stage ZIPs work directly in ACR Launcher. Setup’s **Update stage**, **Verify and repair** and **Stage Doctor** belong to the older tools.
 
-[Archived Pánuco 1.0.20.9](https://github.com/generaljudas/contour-track-painter/releases/tag/panuco-forward-v1.0.20.9) · [Archived El Habal 1.0.20.8 and Hairpin 1.0.20.2](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.22) · [Original Hairpin sketch and project](https://github.com/generaljudas/contour-track-painter/releases/tag/free-draw-hairpin-v1)
+[Archived Pánuco 1.0.20.9](https://github.com/generaljudas/contour-track-painter/releases/tag/panuco-forward-v1.0.20.9) · [Archived El Habal 1.0.20.8 and Switchback School 1.0.20.2](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.22) · [Original Switchback School sketch and project](https://github.com/generaljudas/contour-track-painter/releases/tag/free-draw-hairpin-v1)
 
 ### Gold Hill short installer test
 
@@ -51,7 +51,7 @@ Use the public installers only. Earlier trials, binary differences, cooked game 
 | --- | ---: | ---: | ---: | ---: |
 | El Habal – La Noria | 6.20 km | 80.1 MB | 196.6 MB | 2.79 GB |
 | Pánuco – Copala | 13.35 km | 118.2 MB | 233.6 MB | 2.92 GB |
-| Free Draw Hairpin Test | 1.31 km | 44.6 MB | 159.6 MB | 0.86 GB |
+| Switchback School | 1.31 km | 44.6 MB | 159.6 MB | 0.86 GB |
 
 Sizes are decimal. Allow several minutes for local reconstruction. Build time depends on the processor, memory and storage. Verification, copying, menu work, caching and backups take additional time and space.
 

@@ -53,17 +53,11 @@ h1 { font-size: clamp(2.35rem, 4vw, 3.55rem); letter-spacing: -.05em; margin: 5p
 .rally-links a:last-child:hover { background: #ffcf68 }
 .cards, .paths { display: grid; gap: 20px }
 .cards { grid-template-columns: repeat(3, minmax(0, 1fr)) }
-.sketch { overflow: hidden; border-radius: 15px 15px 0 0; background: #1d493c }
-.sketch .photo {
-  padding: 5%;
-  object-fit: contain;
-  background: repeating-radial-gradient(ellipse at 25% 130%, #0000 0 15px, #99c4a522 16px 17px, #0000 18px 22px);
-}
-.sketch::after { display: none }
 article { display: flex; flex-direction: column; border-radius: 15px; background: white; box-shadow: 0 4px 16px #10281a0b, 0 0 0 1px #123c311a }
 figure { position: relative }
 .photo { width: 100%; height: auto; display: block; aspect-ratio: 16/9; object-fit: cover; border-radius: 15px 15px 0 0 }
 figure::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at right bottom, #06170fb8, transparent 57%) }
+#free-draw-hairpin .route { left: 4%; right: auto }
 .route { position: absolute; width: 36%; height: auto; bottom: 6%; right: 4%; filter: drop-shadow(0 1px 2px #0009); z-index: 1 }
 .number { position: absolute; top: 14px; left: 15px; background: #102e26eb; color: white; padding: 4px 9px; border-radius: 5px; font-variant-numeric: tabular-nums }
 .info { padding: 20px; display: flex; flex-direction: column; flex: 1 }
