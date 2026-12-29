@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 const ids=['releaseStage','releaseNotice','releaseDialog','recoverPublished','getRelease','browseReleases',
  'saveDraft','quickSave','saveAs','saveAsDraft','drafts','saveNamedDraft','draftName','build','keepPainting','workflowStatus','runBuild',
  'installBuild','findBuildIssue','buildWithoutIssues','buildAlternativeNote','reveal','draftNotice','saveAsNotice','buildLog','draftDialog','saveAsDialog','buildDialog','draftList','updateDraft',
- 'buildInfo','buildHeadline','installReview','currentDraftName','currentDraftState','draftDialogCurrent','deletedDrafts','deletedDraftList'];
+ 'buildInfo','buildHeadline','reviewCameras','installReview','currentDraftName','currentDraftState','draftDialogCurrent','deletedDrafts','deletedDraftList'];
 const elements=new Map(ids.map(id=>[id,{value:'',open:false,disabled:false,textContent:'',hidden:false,dataset:{},
  addEventListener(){},focus(){},select(){},showModal(){this.open=true},close(){this.open=false},replaceChildren(){}}]));
 globalThis.document={getElementById:id=>elements.get(id),createDocumentFragment:()=>({append(){}}),createElement:()=>({})};
@@ -458,6 +458,14 @@ await ui.buildShowcase(showcase);
 assert.equal(elements.get('installBuild').disabled,false);
 assert.equal(elements.get('runBuild').hidden,true);
 assert.equal(elements.get('buildHeadline').textContent,'Showcase ready to install');
+const reviewJob={...ready,plan:{...ready.plan,kind:'contour-lidar-stage/1',reverse:false},writers:{replay:5},replay_count:28};
+for(const patch of [{},{status:'installed'},{requires_rebuild:true}]){
+ ui.job={...reviewJob,...patch};ui.render();assert.equal(elements.get('reviewCameras').hidden,false);
+ assert.match(elements.get('reviewCameras').textContent,/28$/);
+}
+for(const patch of [{plan:{...reviewJob.plan,reverse:true}},{status:'installing'},{camber:true},{base_content:'pin'},{writers:{}}]){
+ ui.job={...reviewJob,...patch};ui.render();assert.equal(elements.get('reviewCameras').hidden,true);
+}
 ui.job={...ready,requires_rebuild:true};ui.render();
 assert.equal(elements.get('installBuild').disabled,true);
 ui.job={...ready,status:'installed'};ui.render();

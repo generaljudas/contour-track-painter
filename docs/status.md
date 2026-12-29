@@ -23,6 +23,8 @@ The [camera and spectator planner](stage-performance/camera-planning.md) in sour
 
 New full builds in source can [fit automatic cameras to the finished painting](stage-performance/camera-coverage.md). The published editor and existing stage downloads keep their earlier camera layouts.
 
+The source editor can [review cameras before installation](getting-started.md#review-replay-cameras-in-the-source-preview). Scrub a completed Forward build, check possible obstructions or landmark views and copy starred distances for filming. The reference car and clock are estimates. The recording still comes from the game.
+
 [Replay Studio](../build/ReplayStudio/README.md) is a separate Windows preview for filming offline Free Practice, checking sync, planning pickups and rendering selections. The current download includes automatic replay cameras. The new recorder still needs a live driving check.
 
 ## Ecosystems in the stable editor

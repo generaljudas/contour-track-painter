@@ -381,6 +381,11 @@ export class WorkflowUI {
    }
   }
   $('installReview').hidden=!job?.plan;
+  $('reviewCameras').hidden=!(job?.plan?.kind==='contour-lidar-stage/1' &&
+    ['ready','installed'].includes(job.status) && job.writers?.replay && !job.plan.reverse &&
+    !job.camber && !job.base_content && !job.target_stage);
+  if(!$('reviewCameras').hidden)$('reviewCameras').textContent=job.replay_count ?
+   'Review replay cameras · '+job.replay_count:'Review replay cameras';
   if(!job?.plan)return;
   const plan=job.plan;
   $('builtDraft').textContent=job.draft_name;

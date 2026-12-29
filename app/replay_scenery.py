@@ -84,9 +84,9 @@ def _line(package, paths, origin):
     return supports, (points / 100.0 - origin, faces)
 
 
-def read_scene(rows, read, origin, *, greece, forest):
+def read_instances(rows, read, origin, *, incremental=False):
     """Use the written, seated matrices. Hidden HISM slots have no geometry."""
-    from native_foliage import ROOT, STATIC_COMPONENT, find_instances, mesh_corners
+    from native_foliage import ROOT, STATIC_COMPONENT, find_instances
     from native_lines import COMPONENT
     from stagegen.extract.zen import Package
 
@@ -119,6 +119,11 @@ def read_scene(rows, read, origin, *, greece, forest):
             body = payload.export_bytes(payload.exports[1])
             offset, capacity = find_instances(body)
             slots = np.frombuffer(body, "<f8", capacity * 16, offset).reshape(-1, 4, 4)
+            if incremental:
+                # A deletion can retire a slot in the middle of a cell.
+                slots = slots[np.linalg.norm(slots[:, :3, :3], axis=(1, 2)) > 1.0e-8]
+                if len(slots) != count:
+                    raise ValueError("Retained scenery no longer matches the visible instances.")
             if count > capacity or slots[count:, :3, :3].any():
                 raise ValueError("Unexpected visible slot count in the replay check.")
             positions[area] = (slots[:count, 3, :3] + ROOT) / 100.0 - origin
@@ -130,9 +135,20 @@ def read_scene(rows, read, origin, *, greece, forest):
     if start != total or not np.isfinite(matrices).all() or not np.isfinite(positions).all():
         raise ValueError("Incomplete scenery transforms in the replay check.")
 
-    paths = tuple(names)
-    bounds = np.empty((len(names), 2, 3))
-    for path, index in names.items():
+    return positions, matrices, models, tuple(names), wires
+
+
+def read_scene(rows, read, origin, *, greece, forest):
+    """Build the visibility index from the same poses used by the replay viewer."""
+    return obstacles(*read_instances(rows, read, origin), greece=greece, forest=forest)
+
+
+def obstacles(positions, matrices, models, paths, wires, *, greece, forest):
+    from native_foliage import mesh_corners
+
+    total = len(positions)
+    bounds = np.empty((len(paths), 2, 3))
+    for index, path in enumerate(paths):
         points = wires[path][0] if path in wires else mesh_corners(path) / 100.0
         bounds[index] = points.min(axis=0), points.max(axis=0)
     boxes, solid = set(), set()

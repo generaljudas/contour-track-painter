@@ -330,6 +330,9 @@ def request(method, path, query, body, get_track):
         return poses(body)
     if method != 'GET':
         raise ValueError('Unknown preview request.')
+    if path in ('replay-line', 'replay-scene'):
+        from replay_review import packet_for
+        return 'application/octet-stream', packet_for(path, query)
     greece = query.get('greece') == ['1']
     if path in ('surface', 'surround', 'habitat'):
         t = get_track(query['key'][0])
