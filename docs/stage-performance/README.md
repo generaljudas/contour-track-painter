@@ -2,6 +2,8 @@
 
 **Research snapshot · 26 December 2026 · ACR Steam build 26756580**
 
+[29 December follow-up](landscape/README.md) measures landmark clusters, open grass, Monte Carlo tree sizes and the cost of wider groups. Its offline comparison uses the same dated builds.
+
 [Scenery counts](#1-are-there-really-more-assets) · [Rendering choices](#2-where-the-original-stages-spend-their-detail) · [Hierarchy and streaming](#3-how-a-similar-population-becomes-more-work) · [Replay measurements](#4-what-improved-frame-time-in-a-real-replay) · [Experiments](#5-what-to-change-in-contour) · [Driving protocol](#6-the-test-that-can-decide-the-performance-question) · [Methods and data](METHODS.md)
 
 **Keep Contour’s roadside planting. Change how it is grouped, how far each layer is drawn and how the distant landscape is represented.** The strongest comparison is El Habal against Elatia, the source of Contour’s Greece fill. Their foliage counts per kilometre within 40 m of the centreline differ by just 0.24%. Elatia has almost 50 times as many tree-folder placements per kilometre beyond 72 m. It also has a dedicated representation for distant trees and puts its local detail into far fewer components.

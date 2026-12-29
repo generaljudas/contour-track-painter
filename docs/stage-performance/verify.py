@@ -153,7 +153,7 @@ def main():
 
     plan = rows("benchmark")
     check(len(plan) == 20 and all(r["status"] == "planned" for r in plan), "Test plan")
-    for folder in ("hism", "geometry", "timing"):
+    for folder in ("hism", "geometry", "timing", "landscape"):
         runpy.run_path(str(HERE / folder / "verify.py"), run_name="__main__")
     gains = [float(r["interval_gain_pct"]) for r in rows("timing/pairs")]
     check(len(gains) == 16 and min(gains) > 0 and round(median(gains), 2) == 9.66, "Replay gain")
