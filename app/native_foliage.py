@@ -392,7 +392,7 @@ def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=F
 
 
 def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,forest=False,distant=False,pavement=False,
-           extended=False,legacy_order=False):
+           extended=False,legacy_order=False,mesh_cache=False):
     if not 1 <= len(plants) <= (224 if dense else CAPACITY):
         raise ValueError("Invalid native batch size.")
     capacity = next(n for n in (56, 112, 224) if n >= len(plants))
@@ -406,9 +406,13 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
         matrices[i,:3,:3]=np.asarray(p["axes"])@rotation*p["scale"]
         matrices[i,3,:3]=(np.asarray(p["position"])@rotation+origin)*100-ROOT
     matrices[len(plants):,3,:3]=matrices[0,3,:3]
-    # Bounds need only the checked LOD positions. Decoding material slot layouts
-    # here needlessly rejects native meshes whose stock material can be reused.
-    corners=mesh_corners(mesh_path)
+    # Only new editor groups opt into the checked mesh cache. Include any
+    # declared padding in culling boxes without changing placement footprints.
+    envelope = None
+    if mesh_cache and not legacy_order:
+        from mesh_bounds import envelope as read_envelope
+        envelope = read_envelope(mesh_path)
+    corners = envelope.corners if envelope is not None else mesh_corners(mesh_path)
     transformed=corners@matrices[:,:3,:3]+matrices[:,None,3,:3]
     bounds=np.stack([transformed.min(axis=1),transformed.max(axis=1)],axis=1)
     old=np.frombuffer(body,"<f8",count*16,off).reshape(count,4,4)
@@ -433,6 +437,9 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
             if _bsb_ok(body,at):
                 struct.pack_into("<7d",output,at,*(centre+shift),*extent,float(np.linalg.norm(extent)));patched+=1
     if not patched:raise ValueError("No native component bounds rewritten.")
+    cache = envelope.payload if envelope is not None else None
+    if cache is not None:
+        output[instance_bounds.mesh_cache(output, count)] = cache
     ident=new_cell_id("ContourElatiaNative" if mesh_path==MESH else "ContourNative/"+mesh_path,index)
     material = overrides(greece, forest).get(mesh_path, (None, None))[1]
     local = None
@@ -461,10 +468,13 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
     if actual_tree!=tree:
         raise ValueError('Native hierarchy changed during encoding.')
     instance_bounds.verify(reread,actual_tree,bounds,offset,legacy=legacy_order)
+    if cache is not None and reread[instance_bounds.mesh_cache(reread, n)] != cache:
+        raise ValueError("Native group did not retain its source mesh bounds.")
     world_bounds=[(low+ROOT).tolist(),(high+ROOT).tolist()]
     return result,{"copy_id":ident,"bounds_cm":world_bounds,"instances":len(plants),
                    "hidden_slots":count-len(plants),"bytes":len(result),"cluster_nodes":tree[1],
                    "position_error_cm":0,"actor_class":"Actor","component":"HierarchicalInstancedStaticMeshComponent",
+                   **({'mesh_bounds_cache': envelope.source} if envelope is not None else {}),
                    **({'material_override': material} if material else {}),
                    **({'canopy_overrides': list(local.values())} if local and not material else {}),
                    "runtime":"Unverified. Source PCG exports remain detached and require runtime lifecycle validation."}

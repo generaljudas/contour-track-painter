@@ -337,6 +337,8 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
     options = {}
     if legacy_order:
         options['legacy_order'] = True
+    else:
+        options['mesh_cache'] = True
     if pavement:
         options['pavement'] = True
     if extended:

@@ -99,6 +99,44 @@ class Bank:
         return .03*np.sin(np.asarray(xyz)[:,0])+.018
 
 
+def check_cache(args, options, poses, stats):
+    """Check source bounds through a delete and a camber copy, with a forced root rotation."""
+    from unittest.mock import patch
+
+    from camber_scenery import dress, foliage
+    from incremental_paint import patch_cell
+    from mesh_bounds import envelope
+    from native_foliage import encode
+    from stagegen.extract.zen import Package
+
+    n, mesh = len(args[0]), args[-1]
+    shape = envelope(mesh)
+    require(shape.payload is not None, 'Unrecognised sample mesh')
+    raw, rec = encode(*args, mesh_cache=True, **options)
+    rec.update(mesh=mesh, placement_ids=[str(i) for i in range(n)])
+    remove, _ = patch_cell(raw, rec, [str(n//2)])
+    checks = Counter()
+    for sample, expected in ((raw, n), (remove, n-1), (dress(remove, Bank(), Counter()), n-1)):
+        actual, saved = inspect(sample, shape.corners, expected, checks)
+        require(saved == shape.payload, 'Changed source cache after edit')
+        if sample is raw:
+            require(np.array_equal(poses, actual), 'Changed poses for mesh cache')
+
+    def rotate(ground, shape, matrices, positions, active, dz, counts):
+        matrices[active, :3, :3] = matrices[active, :3, :3] @ np.array([[1,0,0],[0,0,-1],[0,1,0]])
+
+    pk = Package(raw)
+    entry = pk.exports[1]
+    with patch('camber_scenery.fit_roots', rotate):
+        body = foliage(pk.export_bytes(entry), Bank(), Counter(), object(), mesh)
+    changed = bytearray(raw)
+    changed[entry.data_offset:entry.data_offset+len(body)] = body
+    _, saved = inspect(bytes(changed), shape.corners, n, checks)
+    require(saved == shape.payload, 'Changed source cache on root rotation')
+    stats['cache_cases'] += 1
+    stats['cache_corner_checks'] += checks['corner_checks']
+
+
 def probe(root,pak):
     import project
     import native_foliage as nf
@@ -132,6 +170,7 @@ def probe(root,pak):
             actual,cache=inspect(raw,corners,n,stats)
             require(template==cache,'Changed the independent mesh cache')
             require(np.array_equal(frozen,actual),'Matrix order changed')
+            check_cache(args, {'dense': dense, **opts}, actual, stats)
             rec.update(mesh=path,placement_ids=[str(i) for i in range(n)])
             delete=[str(n//2)]
             patch,updated=patch_cell(raw,rec,delete)

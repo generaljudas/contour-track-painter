@@ -81,6 +81,19 @@ class Bounds(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'underbounds'):
                     ib.verify(body,tree,b,shift)
 
+    def test_mesh_cache_stops_before_the_render_count(self):
+        for n in ib.CAPACITIES:
+            for detail in (False, True):
+                body, tree, order = fixture(n, True, detail)
+                _, start, _ = ib.layout(body, n)
+                at = start + n*4 + 4 + 48 + 1 + len(_hdr_for([0, 1, 2]))
+                self.assertEqual(ib.mesh_cache(body, n), slice(at, at + 56))
+                body[at:at+56] = struct.pack('<7d', *range(7))
+                np.testing.assert_array_equal(ib.layout(body, n)[0], order)
+                struct.pack_into('<i', body, at+56, n-1)
+                with self.assertRaisesRegex(ValueError, 'rendered'):
+                    ib.mesh_cache(body, n)
+
     def test_reject_broken_orders_and_cluster_topology(self):
         for value in (-1,56,4000):
             body,tree,order = fixture()
@@ -144,6 +157,10 @@ class Bounds(unittest.TestCase):
                 self.assertTrue(requires_rebuild(dict(job,base_content='repaint')))
                 self.assertFalse(requires_rebuild(dict(job,camber={})))
                 self.assertTrue(requires_rebuild(dict(job,camber={},writers=dict(old,instance_bounds=-1))))
+                prior = dict(job, writers=dict(old, instance_bounds=2))
+                self.assertTrue(requires_rebuild(prior))
+                self.assertTrue(requires_rebuild(dict(prior, base_content='repaint')))
+                self.assertFalse(requires_rebuild(dict(prior, camber={})))
                 self.assertFalse(requires_rebuild(dict(job,writers=writers(forest=forest))))
 
 

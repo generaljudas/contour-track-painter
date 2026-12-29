@@ -15,6 +15,7 @@ This comparison covers ten original rally worlds, the Livigno ice school as a se
 | Evidence | What a developer can act on |
 |---|---|
 | [Hierarchy readback](hism/README.md) | In three builds 92.45% of active origins missed their saved leaf bounds. Correcting just the ordering tables in memory cleared the misses. Test this change independently before attributing any FPS gain to it. |
+| [Mesh bounds](hism/mesh-cache.md) | The source now reads each verified model’s own cached bounds. Two complete paintings on the same route passed the offline comparison. Check in-motion visibility and frame times separately. |
 | [Geometry and streaming model](geometry/README.md) | A moving 640 m disk intersects a median 5,092 candidate package references on El Habal and 47 on Elatia. Measure load and registration costs in motion. |
 | [Matched replay timings](timing/README.md) | With identical planting, the 2× changes improved interval FPS at all 16 stationary views. The median paired gain was 9.66%. Grouping, ordering and shadow settings changed together. |
 | Driver feedback | The driver rejected El Habal 4× MAX v2 because nearby bushes popped into view. Keep this as a failure case. Its high stationary FPS does not justify making those settings the defaults. |
@@ -125,7 +126,7 @@ The standard writer at the study revision computes cluster boxes over raw instan
 
 Across **El Habal, Kuri Bush and Hairpin**, **1,929,490 of 2,086,979 active origins (92.45%)** lie outside their assigned leaf under the saved remap. Another check shows 1,002,119 of the same origins miss the 14-slot parent as well. A readback experiment changed only the two mapping tables to identity in memory. Every tested origin then fit both its leaf and parent. Pánuco already passes, as do the dense foliage groups in 2× and 4×. Their ordinary prop groups still exhibit the mismatch. The engine might rebuild or bypass this data at runtime. The measured defect warrants a fix even though the FPS effect remains unknown.
 
-A second issue is the cached mesh extent. All 46 El Habal meshes carry the same Boxthorn 03 cache with a 4.43 m radius. A native Starwort example uses about 0.57 m. Verify these fields against the actual mesh, including extensions. Keep cache correction independent of the ordering experiment. Validate full transformed corners and ancestor containment, because a correct pivot alone is insufficient.
+A second issue is the cached mesh extent. All 46 El Habal meshes carry the same Boxthorn 03 cache with a 4.43 m radius. A native Starwort example uses about 0.57 m. The [second writer check](hism/mesh-cache.md) compares these fields with the actual mesh, including saved extensions, independently of the ordering change. It checks transformed corners up through every ancestor.
 
 [Independent readback and stock controls](hism/README.md) · [Per-build results](hism/audit.csv) · [Epic’s HISM definition](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/Components/UHierarchicalInstancedStaticMesh-?application_version=5.5)
 

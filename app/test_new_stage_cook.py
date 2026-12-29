@@ -179,7 +179,7 @@ class ImportedCookTests(unittest.TestCase):
                          [['grass-a', 'grass-b'], ['shed-a'], ['shed-b']])
         self.assertEqual([data for _, data in cells], [b'grass', b'shed-a', b'shed-b'])
         instanced.assert_called_once_with([plants[1], plants[3]], fit, route.level, 7, mesh_path=grass,
-                                        greece=False, dense=False, forest=False, distant=False)
+                                        greece=False, dense=False, forest=False, distant=False, mesh_cache=True)
         self.assertEqual([call.args for call in static.call_args_list],
                          [(plants[0], fit, route.level, 8, house), (plants[2], fit, route.level, 9, house)])
 
