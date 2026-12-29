@@ -181,6 +181,9 @@ class IncrementalPaintTests(unittest.TestCase):
                 audit['horizon']['material'] = 'soil'
                 self.assertEqual(try_build(new, workspace/'out'), {'ok':True})
                 self.assertEqual(require.call_count, len(files))
+                audit['writers'].pop('instance_bounds')
+                self.assertIsNone(try_build(new, workspace/'out'))
+                audit['writers'] = writers()
                 audit['writers']['world'] -= 1
                 self.assertIsNone(try_build(new, workspace/'out'))
                 audit['writers'] = writers()

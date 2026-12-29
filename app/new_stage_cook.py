@@ -40,6 +40,8 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
     versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4)
     if not driver_trial:
         from gravel_uv import VERSION
+        from instance_bounds import VERSION as instance_version
+        versions['instance_bounds'] = instance_version
         from gravel_surface import PROFILE_ID, FOREST_PROFILE
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = FOREST_PROFILE if forest else PROFILE_ID
@@ -319,7 +321,8 @@ def distant_trees(plants, assets, track, *, paved_exterior=False):
     return {p['id'] for p, far in zip(trees, clearance > radius) if far}
 
 
-def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, forest=False, exterior=False):
+def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, forest=False, exterior=False,
+                 legacy_order=False):
     from native_cook import FOREST_PACKING, compact_batches
     from native_foliage import encode, encode_structure, uses_static_mesh
     from forest_canopy import SLOTS, WILLOW
@@ -332,6 +335,8 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
     pavement = forest and getattr(track, 'road', {}).get('surface') == 'asphalt'
     extended = forest and extended_visibility(track)
     options = {}
+    if legacy_order:
+        options['legacy_order'] = True
     if pavement:
         options['pavement'] = True
     if extended:
@@ -520,13 +525,15 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         posts = forest_posts.plan(track, saved['native_world']['sector_stations_m'],
                                   placed + [f['placement'] for f in course], rails)
         course.extend(posts['fixtures'])
-    records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress, forest=forest)
+    # Only the pinned trial reproduces the donor's original, mismatched instance map.
+    order_options = {'legacy_order': True} if driver_trial else {}
+    records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress, forest=forest, **order_options)
     # Generated fixtures have their own inventory. Painted IDs still cover
     # exactly the saved draft and incremental edits can retain these cells.
     course_records = []
     if course:
         progress('Checking the start and flying finish against the timing lines.')
-        course_records, course_cells = course_markings.encode(course, fit, track, greece, progress, len(records))
+        course_records, course_cells = course_markings.encode(course, fit, track, greece, progress, len(records), **order_options)
         cells.extend(course_cells)
         placed.extend(item['placement'] for item in course)
     if pavement:
@@ -646,7 +653,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         ground_art.update(grass_materials(fs, track.level, pavement=pavement))
         ground_art.update(canopy_materials(fs, track.level))
         edge, extra, cliffs = dune_fade.encode(
-            track, sand.pop(), placed, fit, len(records)+len(course_records), progress, forest=True, pavement=pavement)
+            track, sand.pop(), placed, fit, len(records)+len(course_records), progress, forest=True, pavement=pavement, **order_options)
         streams.extend(edge)
         course_records.extend(edge)
         outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
@@ -658,7 +665,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
             from painter import DATA
             dune_band = dune_fade.workspace_band(DATA, track, placed)
         edge, extra, cliffs = dune_fade.encode(
-            track, mesh, placed, fit, len(records)+len(course_records), progress, band=dune_band)
+            track, mesh, placed, fit, len(records)+len(course_records), progress, band=dune_band, **order_options)
         streams.extend(edge)
         course_records.extend(edge)
         outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)

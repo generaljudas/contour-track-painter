@@ -234,16 +234,8 @@ def foliage(body, ground, counts, shape=None, mesh=None):
     high = changes.copy()
     low[:, 2] += dz
     high[:, 2] += dz
-    # Keep conservative culling bounds for every original mesh and cluster.
-    for n in range(tree[1]):
-        at = tree[0]+64*n
-        first, last = struct.unpack_from('<ii', body, at+32)
-        rows = slice(first, last+1)
-        for offset, delta in ((at, low[rows].min(axis=0)), (at+16, high[rows].max(axis=0))):
-            struct.pack_into('<3f', buf, offset, *(struct.unpack_from('<3f', body, offset)+delta))
-        if changes[rows].any():
-            scales = np.linalg.norm(matrices[rows, :3, :3], axis=2)
-            struct.pack_into('<6f', buf, at+40, *scales.min(axis=0), *scales.max(axis=0))
+    from instance_bounds import move
+    move(buf, tree, matrices, low, high, mesh, cached)
     lo, hi = cached
     shift = (low.min(axis=0)+high.max(axis=0))/2
     growth = (high.max(axis=0)-low.min(axis=0))/2
@@ -278,18 +270,16 @@ def dress(raw, ground, counts, *, roots=False, forest=False):
 
     if len(pk.exports) == 48 and pk.exports[1].name.startswith('HISM_'):
         e = pk.exports[1]
+        from native_foliage import groups
+        from native import import_path
+        refs = groups(pk.d, pk.dep_hdr_off, pk.dep_entries_off, 1)[2]
+        paths = [import_path(pk, r) for r in refs if r < 0 and pk.imports[-r-1] >> 62 == 2]
+        meshes = [p for p in paths if p.rsplit('/',1)[-1].startswith(('SM_', 'Fern_'))]
+        mesh = meshes[0] if len(meshes)==1 else None
         shape = None
-        mesh = None
-        if roots:
-            from native_foliage import groups
-            from native import import_path
+        if roots and mesh and ground_cover(mesh, forest=forest):
             from ground_contact import footprint
-            refs = groups(pk.d, pk.dep_hdr_off, pk.dep_entries_off, 1)[2]
-            meshes = [import_path(pk, r) for r in refs if r < 0 and pk.imports[-r-1] >> 62 == 2]
-            for mesh in meshes:
-                if ground_cover(mesh, forest=forest):
-                    shape = footprint(mesh)
-                    break
+            shape = footprint(mesh)
         write(e, foliage(pk.export_bytes(e), ground, counts, shape, mesh))
         return bytes(out)
 

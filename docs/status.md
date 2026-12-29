@@ -38,7 +38,7 @@ Contour 0.3.27 includes editor build retention and published stage recovery. The
 ## Experiments and open questions
 
 - [El Habal 2×](https://github.com/generaljudas/contour-track-painter/pull/145) improved all 16 matched stationary views with several changes combined. The [4× MAX trial](https://github.com/generaljudas/contour-track-painter/pull/146) was rejected for nearby shrubs popping into view. Both are research references. [Timing evidence](stage-performance/timing/README.md)
-- The [hierarchy audit](stage-performance/hism/README.md) identifies a reproducible ordering issue. The effect of correcting it on frame times is unknown. Use [the driving protocol](stage-performance/README.md#6-the-test-that-can-decide-the-performance-question) before claiming an improvement.
+- The [hierarchy audit](stage-performance/hism/README.md) found an ordering issue in earlier builds. New groups in source pass the [mapped-corner checks](stage-performance/hism/writer-check.md). The effect on frame times is unknown. Use [the driving protocol](stage-performance/README.md#6-the-test-that-can-decide-the-performance-question) before claiming an improvement.
 - The [roadmap](roadmap.md) records open work and earlier milestones. A checked item can refer to an implementation, test or drive. Only a published release with the appropriate artifact establishes download availability.
 
 ## Keeping this page current

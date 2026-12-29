@@ -7,6 +7,7 @@ from functools import lru_cache
 import numpy as np
 from project import category, game
 import forest_grass
+import instance_bounds
 import forest_canopy
 from assets import mesh as source_mesh, native_mesh
 from host import LEVEL
@@ -328,7 +329,7 @@ def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=F
             raise ValueError('Unsupported dense foliage template or cluster layout.')
     def permutation(at):return np.frombuffer(body,'<i4',native,at+4)
     arr=permutation(sort0);rev=permutation(reorder)
-    if not (np.array_equal(rev[arr],np.arange(native))):
+    if not (arr.min()>=0 and arr.max()<native and np.array_equal(rev[arr],np.arange(native))):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
     leaf_order=np.arange(count,dtype='<i4').tobytes()
     size=struct.pack('<i',count)
@@ -391,7 +392,7 @@ def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=F
 
 
 def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,forest=False,distant=False,pavement=False,
-           extended=False):
+           extended=False,legacy_order=False):
     if not 1 <= len(plants) <= (224 if dense else CAPACITY):
         raise ValueError("Invalid native batch size.")
     capacity = next(n for n in (56, 112, 224) if n >= len(plants))
@@ -408,7 +409,7 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
     # Bounds need only the checked LOD positions. Decoding material slot layouts
     # here needlessly rejects native meshes whose stock material can be reused.
     corners=mesh_corners(mesh_path)
-    transformed=np.array([corners@m[:3,:3]+m[3,:3] for m in matrices])
+    transformed=corners@matrices[:,:3,:3]+matrices[:,None,3,:3]
     bounds=np.stack([transformed.min(axis=1),transformed.max(axis=1)],axis=1)
     old=np.frombuffer(body,"<f8",count*16,off).reshape(count,4,4)
     cached=_instance_box(body,off-8,old[:,3,:3])
@@ -420,15 +421,7 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
     if np.linalg.norm(offset)<50:offset[:]=0
     output=bytearray(body);output[off:off+128*count]=matrices.tobytes()
     low=bounds[:,0].min(axis=0);high=bounds[:,1].max(axis=0)
-    for i in range(tree[1]):
-        at=tree[0]+64*i;first,last=struct.unpack_from("<ii",body,at+32)
-        if not 0<=first<=last<count:raise ValueError("Invalid native cluster range.")
-        bmin=bounds[first:last+1,0].min(axis=0)-offset
-        bmax=bounds[first:last+1,1].max(axis=0)-offset
-        scales=np.linalg.norm(matrices[first:last+1,:3,:3],axis=2)
-        struct.pack_into("<3f",output,at,*bmin)
-        struct.pack_into("<3f",output,at+16,*bmax)
-        struct.pack_into("<6f",output,at+40,*scales.min(axis=0),*scales.max(axis=0))
+    instance_bounds.write(output,tree,matrices,bounds,offset,legacy=legacy_order)
     patched=0
     for at in _box_offsets(body,off-8,cached[0],cached[1],1.):
         if _fbox_ok(body,at):
@@ -460,15 +453,14 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
         raise ValueError("Native foliage lost its live owner.")
     reread=saved.export_bytes(saved.exports[1]);where,n=find_instances(reread)
     actual=np.frombuffer(reread,"<f8",n*16,where).reshape(n,4,4)
-    np.testing.assert_array_equal(actual,matrices)
+    if not np.array_equal(actual,matrices):
+        raise ValueError('Native transforms changed during encoding.')
     from native import import_path
     if import_path(saved,mesh_ref)!=mesh_path:raise ValueError('Native mesh import lost.')
-    for i in range(tree[1]):
-        at=tree[0]+64*i;first,last=struct.unpack_from("<ii",reread,at+32)
-        blo=np.array(struct.unpack_from("<3f",reread,at))+offset
-        bhi=np.array(struct.unpack_from("<3f",reread,at+16))+offset
-        if np.any(blo>bounds[first:last+1,0].min(axis=0)+.1) or np.any(bhi<bounds[first:last+1,1].max(axis=0)-.1):
-            raise ValueError("A native culling node underbounds its instances.")
+    actual_tree=_cluster_tree(reread,where+128*n,n)
+    if actual_tree!=tree:
+        raise ValueError('Native hierarchy changed during encoding.')
+    instance_bounds.verify(reread,actual_tree,bounds,offset,legacy=legacy_order)
     world_bounds=[(low+ROOT).tolist(),(high+ROOT).tolist()]
     return result,{"copy_id":ident,"bounds_cm":world_bounds,"instances":len(plants),
                    "hidden_slots":count-len(plants),"bytes":len(result),"cluster_nodes":tree[1],

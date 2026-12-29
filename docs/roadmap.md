@@ -16,7 +16,8 @@ The [29 December scenery study](stage-performance/landscape/README.md) measures 
 
 The [original ACR and Contour study](stage-performance/README.md) compares ten original worlds and six Contour builds. El Habal already matches Elatia’s near-road foliage density closely. Start with these [independent experiments](stage-performance/README.md#5-what-to-change-in-contour) before reducing planting.
 
-- [ ] Correct and verify the [56-slot instance ordering](stage-performance/hism/README.md) with the same placements and a separate cached-bounds test.
+- [x] Correct [56-slot instance ordering](stage-performance/hism/writer-check.md) with the same transforms. Check all node levels, deletion, camber and a temporary container offline.
+- [ ] Test per-mesh cached bounds independently and compare the corrected writer in motion.
 - [ ] Measure ground-cover settings, hierarchy size, package grouping, distant proxies and terrain detail one at a time. Preserve the [rejected 4× result](stage-performance/timing/README.md) as a warning about nearby shrubs appearing abruptly.
 - [ ] Check the [extended Forest Gravel visibility trial](welsh-forest.md#extended-forest-visibility) in motion. Compare the approach to exposed verges and distant tree lines, loading time, memory use and frame times.
 - [ ] Capture matched stock and Contour drives with the [benchmark protocol](stage-performance/README.md#6-the-test-that-can-decide-the-performance-question). Record frame times, stalls and driver feedback separately.

@@ -403,6 +403,8 @@ For compatible installed stages, edits affecting up to 1,024 placement IDs can a
 
 Incremental builds still copy and verify the painting archive and prepare temporary rollback files. On `main`, successful registration triggers [build cleanup](architecture.md#workspace-and-identities). Keep named drafts for unpublished edits. Retired slots have conservative bounds. The native binary and isolated installer checks cover slot mapping, package retention, streaming references and stale parents. Driving checks are tracked separately.
 
+The [group writer and archive check](stage-performance/hism/writer-check.md) cover the two instance index maps, partial groups, component boxes, deletion and camber. Keep the writer signature on normal full builds. A camber-only change inherits the parent signature. The compatibility switch is reserved for the pinned driver trial.
+
 The full LiDAR cook caches mesh bounds for the duration of the worker. Larger paintings can distribute terrain sampling and placement transforms across up to four processes, based on the size of the painting, CPU count and available RAM. The worker consumes results in draft order. The build audit records the worker count and timings for placement calculation, scenery encoding, terrain and streaming work, and packaging.
 
 ## Collection checks
