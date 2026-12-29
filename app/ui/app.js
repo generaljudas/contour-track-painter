@@ -7,6 +7,7 @@ import {mountRoadWizard} from './road_wizard.js';
 import {roadEditor} from './road_editor.js';
 import {applyEdit} from './wizard_paint.js';
 import {helper} from "./helper.js";
+import {workbench,noticeLog} from "./workbench.js";
 import {assetAdvisory} from "./asset_advisory.js";
 import {matchesTestingFilter,testingDescription} from "./asset_testing.js";
 import {fineDetailSize,matchesSizeFilter} from "./asset_size.js";
@@ -28,11 +29,14 @@ installToolTips();
 const $=id=>document.getElementById(id), view=new View($("map")),ctx={assets:new Map(),tool:"paint",radius:9,base:true,edits:true,contour:true,removed:new Set(),cursor:null};
 const settings={radius:9,density:6,randomness:65,size:100},groups=Object.keys(ink);
 let savedRevision,chosen,doc,stage,gesture,space=false,history=[],future=[],serial=0,saveChain=Promise.resolve(),loadToken=0,loading=false,limit=36,raf=0,brushCount=0,pendingChanges=false,buildJob;
-const note=t=>{$("status").textContent=t};
+const note=noticeLog();
+const desk=workbench({
+ chosen:()=>chosen,preview:()=>previewAsset,notice:note,refresh:refreshLibrary,expand:expandCamera
+});
 const layersUI=new LayersUI({
  current:()=>({placements:doc?.added,assets:ctx.assets,chosen:chosen?.path}),
  onTabChange:()=>{syncEraseScope();syncLayerHighlight();},
- select:asset=>{if(loading)return;if(gesture)finish(null,false);pick(asset);tool(lastEditTool);},
+ select:asset=>{if(loading)return;if(gesture)finish(null,false);pick(asset);desk.section(true);tool(lastEditTool);},
  remove:removeLayerPlacements,
  note,
 });
@@ -197,7 +201,7 @@ const driver=new Driver($('perspective'),()=>{if(live)redraw()},(message,detail=
 });
 function setLive(value){
  live=value;
- if(!live)expandCamera(false);
+ expandCamera(live&&document.querySelector('main').classList.contains('wide-camera'));
  $('viewport').classList.toggle('live',live);
  const erase=document.querySelector('[data-tool="erase"]');
  erase.setAttribute('aria-keyshortcuts',live?'3 X':'3 E');
@@ -206,13 +210,20 @@ function setLive(value){
 }
 function expandCamera(wide){
  document.querySelector('main').classList.toggle('wide-camera',wide);
+ const dock=$(wide?'driverHUD':'objectDock');
+ if($('objectBar').parentElement!==dock)dock.append($('objectBar'));
  $('wideCamera').setAttribute('aria-pressed',String(wide));
  $('wideCamera').textContent=wide?'Show panels':'Expand';
+ const focus=$('focusMap');
+ focus.setAttribute('aria-pressed',String(wide));
+ const label=wide?'Show side panels':'Hide side panels';
+ focus.setAttribute('aria-label',label);focus.title=label+' (F)';
 }
 $('wideCamera').onclick=()=>{
  expandCamera($('wideCamera').getAttribute('aria-pressed')!=='true');
  canvas.focus();
 };
+$('focusMap').onclick=()=>$('wideCamera').click();
 function placing(){
  return live&&ctx.tool==='stamp'&&chosen&&chosen.group!=='Terrain';
 }
@@ -227,9 +238,11 @@ function editable(){
 }
 function showTransform(skip){
  const pose=transient||currentTransform();
+ const revealing=$('objectBar').hidden;
  const state=live&&ctx.edits&&pose&&(selectionLocked()?'Fixed':
   moving||gesture?.transform==='move'?'Moving':selected?'Selected':'Placing');
  objectBar.show(state,selected?ctx.assets.get(selected.asset):chosen,pose,skip,selection.size||copies?.length||1);
+ if(state&&revealing)desk.section(true);
 }
 function selectObject(p,extend=false){
  if(!extend)selection.clear();
@@ -427,6 +440,7 @@ $('navigationSpeed').oninput=e=>{
  try{localStorage.setItem('contour.navigationSpeed',navigationSpeed);}catch{}
 };
 document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.isComposing)return;
  const key=e.key.toLowerCase();
  if(live)boost=e.shiftKey;
  if(!['w','a','s','d',...(live?['q','e']:[])].includes(key)||e.ctrlKey||e.metaKey||e.altKey||navigationBlocked()||loading||!doc)return;
@@ -458,7 +472,7 @@ const syncDressingPreview=dressingPreview(
  project=>rpc('dressing.preview',{stage:project.stage,project},draftUpdateBody),
  layout=>{ctx.dressing=layout;redraw()}
 );
-function refresh(){if(selected&&!doc.added.includes(selected)){selectObject(null);hint()}ctx.buildIssue=null;ctx.doc=doc;ctx.removed=new Set(doc.removed);$("changes").textContent=doc.added.length+" painted  ·  "+doc.removed.length+" removed";$("undo").disabled=!history.length;$("redo").disabled=!future.length;layersUI.refresh();if(resetEcosystem())library();syncDressingPreview();redraw()}
+function refresh(){if(selected&&!doc.added.includes(selected)){selectObject(null);hint()}ctx.buildIssue=null;ctx.doc=doc;ctx.removed=new Set(doc.removed);$("changes").textContent=doc.added.length.toLocaleString()+" painted  ·  "+doc.removed.length.toLocaleString()+" removed";$("undo").disabled=!history.length;$("redo").disabled=!future.length;layersUI.refresh();if(resetEcosystem())library();syncDressingPreview();redraw()}
 function clone(x){return JSON.parse(JSON.stringify(x))}
 function snapshot(replacing=false){
  const saved={pavement:doc.pavement,stage_dressing:doc.stage_dressing,loading_photo:doc.loading_photo,added:replacing?doc.added:[...doc.added],removed:[...doc.removed],far_away:doc.far_away?{...doc.far_away}:null,road_texture_width_m:doc.road_texture_width_m??null};
@@ -634,7 +648,7 @@ function hist(undo){if(undo&&assistant.trials.active){assistant.trials.discard()
   copies=copyPose=null;
   selection=new Set(doc.added.filter(p=>saved.selection?.ids.has(p.id)));
   selected=[...selection].at(-1)||null;groupPose=saved.selection?.pose||null;moving=transient=null;
-  if(selected)chosen=ctx.assets.get(selected.asset);
+  if(selected)syncAsset(ctx.assets.get(selected.asset));
   hint();
  }
  syncFar();syncRoadWidth();syncLoadingPhoto();changed()}
@@ -696,27 +710,88 @@ async function loadEcosystem(){
   }
  }
 }
+function refreshLibrary(reset=true){
+ if(reset){limit=36;$('assetList').scrollTop=0}
+ library();
+}
 function library(){
- const text=$("search").value.toLowerCase(),group=$("group").value,collection=$("collection").value,kit=collection==="featured";
+ const text=$("search").value.trim().toLowerCase(),group=$("group").value,collection=$("collection").value;
+ const kit=collection==="featured",saved=collection==='pinned',eco=collection==='ecosystem';
  resetEcosystem();
- $('alphaPalette').hidden=collection!=='ecosystem'||!stage?.new_stage;
- if(collection==='ecosystem')loadEcosystem();
+ $('alphaPalette').hidden=!eco||!stage?.new_stage;
+ if(eco)loadEcosystem();
  else ecosystemPending=null;
- const list=[...ctx.assets.values()].filter(a=>a.available!==false&&matchesSizeFilter(a.path,$('sizeFilter').value)&&matchesTestingFilter(a.path,$('testingFilter').value)&&(collection!=='ecosystem'||(ecosystemAssets&&ecosystemAssets.has(a.path)))&&(!kit||a.featured)&&(!group||a.group===group)&&(!text||(a.name+" "+a.path).toLowerCase().includes(text)));
- $("catalogLabel").textContent=kit?"FIELD KIT":collection==='ecosystem'?"THIS ECOSYSTEM":"INSTALLED ASSETS";$("assetCount").textContent=list.length.toLocaleString();
- let frag=document.createDocumentFragment();for(const a of list.slice(0,limit)){let b=document.createElement("button");b.dataset.path=a.path;b.className="card"+(chosen?.path===a.path?" selected":"");b.setAttribute("aria-pressed",String(chosen?.path===a.path));b.append(assetArt(a));let title=document.createElement("strong");title.textContent=a.name;b.append(title);if(fineDetailSize(a.path)!==null){let tag=document.createElement('span');tag.className='detail-badge';tag.textContent='Fine detail';b.append(tag)}b.onclick=()=>{if($('assetBrowser').open)return openPreview(a);pick(a);if(live&&ctx.tool==="select")tool("stamp")};frag.append(b)}
- if(list.length>limit){let b=document.createElement("button");b.className="more";b.textContent="Show more assets";b.onclick=()=>{limit+=48;library()};frag.append(b)}
- if(!list.length){let b=document.createElement(kit?"button":"p");b.className="more";b.textContent=collection==='ecosystem'&&!ecosystemAssets?'Finding '+(ecosystemChoices[ecosystemStyle]?.[0]||'Wales')+' assets…':kit?"Search all installed assets":$('sizeFilter').value==='standard'?"No matching assets. Choose All sizes to include fine details.":"No matching assets";if(kit)b.onclick=()=>{$("collection").value="local";library()};frag.append(b)}
- $("assetList").replaceChildren(frag)
+ const size=$('sizeFilter').value,testing=$('testingFilter').value;
+ const list=[...ctx.assets.values()].filter(a=>a.available!==false&&
+  (!kit||a.featured)&&(!saved||desk.pinned(a.path))&&(!eco||ecosystemAssets?.has(a.path))&&
+  (!group||a.group===group)&&matchesSizeFilter(a.path,size)&&matchesTestingFilter(a.path,testing)&&
+  (!text||(a.name+" "+a.path).toLowerCase().includes(text)));
+ $("catalogLabel").textContent=kit?'FIELD KIT':saved?'FAVOURITES':eco?'THIS ECOSYSTEM':'INSTALLED ASSETS';
+ $("assetCount").textContent=list.length.toLocaleString();
+ desk.results(list.length);
+ const frag=document.createDocumentFragment();
+ for(const a of list.slice(0,limit)){
+  const b=document.createElement("button");
+  b.dataset.path=a.path;b.className="card"+(chosen?.path===a.path?" selected":"");
+  b.title=a.name+' · '+(a.source||a.path);
+  b.setAttribute('aria-label',b.title);
+  b.setAttribute("aria-pressed",String(chosen?.path===a.path));b.append(assetArt(a));
+  const title=document.createElement("strong");title.textContent=a.name;b.append(title);
+  if(fineDetailSize(a.path)!==null){
+   const tag=document.createElement('span');tag.className='detail-badge';tag.textContent='Fine detail';b.append(tag);
+   b.setAttribute('aria-label',b.title+' · Fine detail');
+  }
+  b.onclick=()=>{
+   if($('assetBrowser').open)return openPreview(a);
+   pick(a);desk.section(true);
+   if(live&&ctx.tool==="select")tool("stamp");
+  };
+  frag.append(b);
+ }
+ if(list.length>limit){
+  const more=document.createElement('button');more.className='more';more.textContent='Show more assets';
+  more.onclick=()=>{
+   const first=limit;
+   limit+=48;library();$('assetList').querySelectorAll('.card')[first]?.focus({preventScroll:true});
+  };
+  frag.append(more);
+ }
+ if(!list.length){
+  const empty=document.createElement('div');empty.className='empty-assets';
+  const waiting=eco&&!ecosystemAssets;
+  const info=document.createElement('p');
+  info.textContent=waiting?'Finding '+(ecosystemChoices[ecosystemStyle]?.[0]||'Wales')+' assets…':
+   saved?'No matching favourites. Star an asset in Brush or in its preview to keep it here.':
+   size==='standard'?'No matches. Try All sizes to include fine details.':'No matches with these filters.';
+  empty.append(info);
+  if(!waiting){
+   const action=document.createElement('button');
+   action.textContent=collection==='local'?'Reset search and filters':'Search all installed assets';
+   action.onclick=()=>{
+    if(collection==='local')$('clearFilters').click();
+    else{$('collection').value='local';refreshLibrary()}
+    $('search').focus();
+   };
+   empty.append(action);
+  }
+  frag.append(empty);
+ }
+ $("assetList").replaceChildren(frag);
 }
 function pick(a){
  if(a!==chosen){
   stampPose={angle:0,scale:settings.size/100};
   if(live)selectObject(null);
  }
- chosen=a;
+ syncAsset(a);
  if(live)hint();
- $("bigIcon").replaceChildren(...assetArt(a).children);$("bigIcon").title="Open textured asset preview";$("bigIcon").onclick=()=>openPreview(a);$("assetName").textContent=a.name;$("assetGroup").textContent=a.group.toUpperCase();$("assetPath").textContent=a.source;$("assetPath").title=a.path;const size=fineDetailSize(a.path);$('assetSizeNotice').hidden=size===null;$('assetSizeNotice').textContent=size===null?'':`Fine detail · about ${size} cm at original scale`;const advisory=assetAdvisory(a.path);$("assetAdvisory").textContent=advisory;$("assetAdvisory").hidden=!advisory;controls();
+}
+function syncAsset(a){
+ chosen=a;
+ desk.syncPin(a);
+ $("bigIcon").replaceChildren(...assetArt(a).children);$("bigIcon").title="Open asset preview";
+ $('bigIcon').setAttribute('aria-label','Preview '+a.name);$("bigIcon").onclick=()=>openPreview(a);$("assetName").textContent=a.name;$("assetGroup").textContent=a.group.toUpperCase();$("assetPath").textContent=a.source;$("assetPath").title=a.path;
+ $('assetName').title=a.name;const size=fineDetailSize(a.path);$('assetSizeNotice').hidden=size===null;$('assetSizeNotice').textContent=size===null?'':`Fine detail · about ${size} cm at original scale`;const advisory=assetAdvisory(a.path);$("assetAdvisory").textContent=advisory;$("assetAdvisory").hidden=!advisory;controls();
  for(const card of $("assetList").querySelectorAll(".card")){const selected=card.dataset.path===a.path;card.classList.toggle("selected",selected);card.setAttribute("aria-pressed",String(selected));}
  layersUI.syncSelection();syncLayerHighlight();redraw(false)}
 function syncLayerHighlight(){
@@ -744,7 +819,10 @@ function tool(t){
  copies=copyPose=null;
  if(t!=='select'||moving)selectObject(null);
  if(t!==ctx.tool)ctx.cursor=null;
- if(t==="paint"||t==="erase")lastEditTool=t;ctx.tool=t;hint();for(const b of document.querySelectorAll("[data-tool]"))b.classList.toggle("on",b.dataset.tool===t);$("map").style.cursor=t==="pan"?"grab":t==="dropper"?"copy":"crosshair";controls();redraw(false)}
+ if(t==="paint"||t==="erase")lastEditTool=t;ctx.tool=t;hint();for(const b of document.querySelectorAll("[data-tool]")){
+  b.classList.toggle("on",b.dataset.tool===t);
+  b.setAttribute('aria-pressed',String(b.dataset.tool===t));
+ }$("map").style.cursor=t==="pan"?"grab":t==="dropper"?"copy":"crosshair";controls();redraw(false)}
 function mode(m){
  if(!doc||loading||view.mode===m)return;
  if(gesture)finish(null,false);
@@ -753,6 +831,8 @@ function mode(m){
  view.mode=m;ctx.cursor=null;
  $('planMode').classList.toggle('on',m==='plan');
  $('driverMode').classList.toggle('on',m==='driver');
+ $('planMode').setAttribute('aria-pressed',String(m==='plan'));
+ $('driverMode').setAttribute('aria-pressed',String(m==='driver'));
  setLive(m==='driver'&&stage.new_stage);
  if(live){
   view.station=nearestStation(view.x,view.y);
@@ -833,6 +913,7 @@ async function load(key,imported=null,drive=null,discardConfirmed=false){
   if(view.mode==='driver'){
    view.mode='plan';setLive(false);tool(lastEditTool);
    $('planMode').classList.add('on');$('driverMode').classList.remove('on');
+   $('planMode').setAttribute('aria-pressed','true');$('driverMode').setAttribute('aria-pressed','false');
    $('mapHint').textContent='Drag to paint · Scroll to zoom · Space-drag to pan · [ ] brush size · Ctrl+0 fit';
   }
   parked=null;stampPose={angle:0,scale:settings.size/100};driver.resetScene();
@@ -844,13 +925,14 @@ async function load(key,imported=null,drive=null,discardConfirmed=false){
   $('station').max=s.length;$('total').textContent=(s.length/1000).toFixed(2)+' km';
   view.z=Math.min(6,Math.max(2.4,view.w/135));
   jump(s.test_window?(s.test_window.from_m+s.test_window.to_m)/2:Math.min(740,s.length*.3));
-  $('saveStatus').textContent='Saved';
+  $('saveStatus').textContent='Track open';
   note(s.plants.length.toLocaleString()+' baseline placements · surveyed ground in green');
   refresh();syncFar();syncRoadWidth();
   if(s.test_window)note('20-yard painting test - dashed markers show your painting area. Approach and runoff stay clear.');
   window.chrome?.webview?.postMessage({type:'stage-title',name:s.name || key});
   if(imported)changed();
   await workUI.stageLoaded(key);
+  if(!pendingChanges)$('saveStatus').textContent=workUI.editingDraft()?'Saved':'Manual save';
   if(drive){
    workUI.lastDraft=d.draft;workUI.rememberDraft();workUI.render();
    note('Maintaining the original · Review the build before replacing the installed stage.');
@@ -953,7 +1035,7 @@ function sampleAsset(xy){
  if(ctx.edits)for(const i of view.painted(ctx).query(x-reach,y-reach,x+reach,y+reach)){const item=doc.added[i];consider(item.asset,item.x,item.y,item.scale,true);}
  if(ctx.base)for(const i of view.survey.plants.query(x-reach,y-reach,x+reach,y+reach)){const item=stage.plants[i];if(!ctx.removed.has(item[0]))consider(item[1],item[2],item[3]);}
  if(!best){note("No visible asset under the dropper. Click nearer its center.");return}
- pick(best);tool(lastEditTool);note("Selected "+best.name+" for "+(lastEditTool==="erase"?"erasing.":"painting."));
+ pick(best);desk.section(true);tool(lastEditTool);note("Selected "+best.name+" for "+(lastEditTool==="erase"?"erasing.":"painting."));
 }
 function coords(e){let r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 canvas.onpointerdown=e=>{
@@ -1083,23 +1165,58 @@ $("plus").onclick=()=>zoom(1.3);$("minus").onclick=()=>zoom(1/1.3);$("fit").oncl
 $("routeStart").onclick=()=>{if(stage)jump(0)};$("routeFinish").onclick=()=>{if(stage)jump(stage.length)};
 $("stage").onchange=e=>load(e.target.value,null,originals.get(e.target.value)).catch(()=>{});$("planMode").onclick=()=>mode("plan");$("driverMode").onclick=()=>mode("driver");
 for(let [id,key] of [["showPlants","base"],["showEdits","edits"],["showContour","contour"]])$(id).onchange=e=>{ctx[key]=e.target.checked;if(!ctx.edits)selectObject(null);hint();redraw()};
-for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>tool(b.dataset.tool);
-for(let id of ["search","group","collection"])$(id).oninput=()=>{limit=36;$("assetList").scrollTop=0;library()};
-$('testingFilter').onchange=()=>{const filter=$('testingFilter').value;$('testingHint').textContent=testingDescription(filter);if(filter!=='all')$('collection').value='local';limit=36;$('assetList').scrollTop=0;library()};
-$('sizeFilter').onchange=()=>{if($('sizeFilter').value==='details')$('collection').value='local';limit=36;$('assetList').scrollTop=0;library()};
+for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>{
+ if(['paint','erase','stamp'].includes(b.dataset.tool))desk.section(true);
+ tool(b.dataset.tool);
+};
+for(let id of ["search","group","collection"])$(id).oninput=()=>refreshLibrary();
+$('testingFilter').onchange=()=>{
+ const filter=$('testingFilter').value;
+ $('testingHint').textContent=testingDescription(filter);
+ if(filter!=='all'&&$('collection').value!=='pinned')$('collection').value='local';
+ refreshLibrary();
+};
+$('sizeFilter').onchange=()=>{
+ if($('sizeFilter').value==='details'&&$('collection').value!=='pinned')$('collection').value='local';
+ refreshLibrary();
+};
 document.onkeydown=e=>{
  const k=e.key.toLowerCase();
- if(e.isComposing||$('camber').open||$('roadEditor').open||$('appUpdateDialog').open||$('assetBrowser').open||$('newTrackDialog').open||
-    $('collabDialog').open||$('previewDialog').open||$('ecosystemDialog').open||$('greeceFillDialog').open)return;
+ if(e.defaultPrevented||e.isComposing)return;
+ const command=(e.ctrlKey||e.metaKey)&&!e.altKey;
+ const dialog=document.querySelector('dialog[open]');
+ // Respect all modal editors, including dynamically created dialogs. A Save As
+ // prompt still owns Ctrl+S even when a draft/build review is underneath it.
+ if(dialog){
+  if(command&&k==='s'){
+   e.preventDefault();
+   if($('saveAsDialog').open&&!e.repeat)workUI?.handleSaveShortcut(e);
+  }
+  return;
+ }
+ if(doc&&!gesture&&!loading&&
+    (command&&!e.shiftKey&&(k==='k'||k==='f')||k==='?'&&!e.altKey&&!command&&!navigationBlocked())){
+  e.preventDefault();showProjectMenu(false);
+  if(!e.repeat)(k==='f'?desk.search:desk.finder)();
+  return;
+ }
+ if(command&&k==='s'&&(e.repeat||loading||!doc)){e.preventDefault();return}
  if(workUI?.handleSaveShortcut(e)){showProjectMenu(false);return}
  if(!doc||navigationBlocked())return;
+ if(k===' '&&e.target.closest?.('button,summary,a,input,[role="button"]'))return;
+ if(!gesture&&!loading&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&k==='f'){
+  e.preventDefault();if(!e.repeat) $('focusMap').click();return;
+ }
  const nextTool=paintingTool(e,live);
  if(nextTool){
   e.preventDefault();
-  if(!gesture&&!loading&&!e.repeat)tool(nextTool);
+  if(!gesture&&!loading&&!e.repeat){
+   if(['paint','erase','stamp'].includes(nextTool)&&$('brushPanel').hidden)desk.section(true);
+   tool(nextTool);
+  }
   return;
  }
- if(e.target.tagName==='INPUT')return;
+ if(e.target.tagName==='INPUT'||e.target.isContentEditable)return;
  if(!live&&!gesture&&view.mode==='plan'){
   if((e.ctrlKey||e.metaKey)&&k==='0'){e.preventDefault();$('fit').click();return}
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&['BracketLeft','BracketRight'].includes(e.code)&&['paint','erase'].includes(ctx.tool)){
@@ -1134,7 +1251,6 @@ document.onkeydown=e=>{
     }
    }
    if(k==='r')jump(view.station);
-   if(k==='f'&&!e.repeat)$('wideCamera').click();
   }
  }
  if(live&&gesture&&k!=='escape')return;
@@ -1205,14 +1321,14 @@ $('browseAssets').onclick=async()=>{
  try{
   await ensureCatalog();
   if(!dialog.open)return;
-  dialog.append($('assetLibraryPanel'));
+  dialog.append($('assetLibraryPanel'));desk.options(true);
   notice.textContent='Choose an asset to preview and rotate it.';
   library();
   $('search').focus();
  }catch(error){notice.textContent='Could not open the asset library. '+error.message;}
 };
 $('assetBrowser').addEventListener('close',()=>{
- $('paintLayersPanel').before($('assetLibraryPanel'));
+ $('paintLayersPanel').before($('assetLibraryPanel'));desk.options(false);
 });
 workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,beforeBuild:resume=>greeceFillUI.checkBuild(resume),showShowcase:async id=>{
  if(loading||creatingTrack)return;
@@ -1249,7 +1365,7 @@ function visitLandmark(group,action){
   tool('select');
   if(action==='Select'){
    selection=new Set(group.rows);selected=group.rows.at(-1);
-   groupPose=selectionPose(group.rows);hint();
+   groupPose=selectionPose(group.rows);syncAsset(ctx.assets.get(selected.asset));hint();
   }
  }
  redraw();canvas.focus();
@@ -1275,9 +1391,33 @@ startScreen({list:refreshStageList,open:(key,drive)=>load(key,null,drive),reques
 
 
 let previewAsset,previewTimer;
-function openPreview(a){previewAsset=a;$("previewTitle").textContent=a.name;$("previewAngle").value=0;$("previewDialog").showModal();updatePreview();}
-function updatePreview(){if(!previewAsset)return;$("assetPreview").src="/api/thumb?asset="+encodeURIComponent(previewAsset.path)+"&angle="+$("previewAngle").value;}
-$("previewAngle").oninput=()=>{clearTimeout(previewTimer);previewTimer=setTimeout(updatePreview,160)};
+function openPreview(a){
+ previewAsset=a;desk.syncPreview(a);
+ $('previewTitle').textContent=a.name;$('previewAngle').value=0;
+ $('previewAngle').parentElement.hidden=a.group==='Terrain';
+ $('previewNote').textContent=a.group==='Terrain'?'Material swatch · colour may vary in ACR.':
+  'Source mesh and colour textures with simplified lighting.';
+ $('assetPreview').alt=a.name+' preview';
+ $('previewDialog').showModal();updatePreview();
+}
+function updatePreview(){
+ if(!previewAsset)return;
+ const picture=$('assetPreview'),message=$('previewNotice'),asset=previewAsset;
+ picture.hidden=true;message.hidden=false;message.textContent='Loading preview…';
+ picture.onload=()=>{
+  picture.hidden=false;message.hidden=true;$('previewNote').hidden=false;
+ };
+ picture.onerror=()=>{
+  picture.hidden=true;message.hidden=false;$('previewNote').hidden=true;
+  message.textContent=(asset.group==='Terrain'?'Material swatch unavailable. ':'Preview unavailable. ')+
+   'The local catalog still lists this asset. Check its appearance in ACR. '+asset.path;
+ };
+ picture.src='/api/thumb?asset='+encodeURIComponent(asset.path)+'&angle='+$('previewAngle').value;
+}
+$('previewAngle').oninput=()=>{clearTimeout(previewTimer);previewTimer=setTimeout(updatePreview,160)};
+$('previewDialog').addEventListener('close',()=>{
+ clearTimeout(previewTimer);previewAsset=null;
+});
 
 function syncPalette(){
  const imported=!!stage?.new_stage;

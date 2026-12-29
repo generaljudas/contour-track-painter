@@ -19,6 +19,8 @@ Run `python -B build/OfflineChecks.py` from the repository root. [The runner](..
 - **Window fails to open.** Trace [NativeHost.cs](../app/NativeHost.cs) → [bootstrap.py](../app/bootstrap.py) for Steam discovery and workspace validation, then [application.py](../app/application.py) for runtime selection. Check [redirected folders](../app/test_bootstrap.py) and [portable startup](../app/test_application.py) without developer configuration.
 - **A command fails.** Start with the [editor controls](../app/ui/index.html). Follow the request from [app.js](../app/ui/app.js) through [bridge.py](../app/bridge.py). Reproduce supported operations via [Automation API v1](../app/AUTOMATION.md) and [automation.dispatch](../app/automation.py). Run `python -B app/automation.py api.describe` to inspect the contract. Set an isolated workspace and profile before scripting writes.
 
+- **Controls, focus or layout.** Check the [workflow audit](editor-workflows.md), [workbench](../app/ui/workbench.js), [panel sizing](../app/ui/panel_widths.js), [finder](../app/ui/tool_finder.js) and [styles](../app/ui/workbench.css). Run [the state tests](../app/test_workbench.mjs) and [headless layout check](../build/CheckEditorLayout.cjs). Keep actual save ownership in [WorkflowUI](../app/ui/workflow_ui.js).
+
 ## Create or open a road
 
 - **Survey.** Follow the [import dialog](../app/ui/survey.js) → [source reader](../app/survey_source.py) → [review](../app/survey_review.py) → [route creation](../app/imported_track.py). Check [ground and projection rules](survey-review.md) before adjusting limits. Run [survey review](../app/test_survey_review.py) and [LiDAR import](../app/test_lidar_import.py) tests.

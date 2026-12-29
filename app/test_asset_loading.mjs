@@ -44,6 +44,7 @@ const context={
  ctx:{assets:new Map([shrub,spruce,maple].map(path=>[path,{name:path,path}]))},
  doc:draft(),stage:{new_stage:true},chosen:null,selected:null,gesture:null,limit:36,
  history:[],future:[],live:false,selection:new Set(),groupPose:null,
+ desk:{pinned:()=>false,results(){}},
  assistant:{trials:{active:false}},layersUI:{active:false,refresh(){}},workUI:null,
  syncFar(){},syncRoadWidth(){},syncLoadingPhoto(){},redraw(){},syncDressingPreview(){},
  $:el,serial:0,pendingChanges:false,note:text=>notices.push(text),

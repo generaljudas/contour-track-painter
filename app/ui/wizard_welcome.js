@@ -25,6 +25,11 @@ export function wizardWelcome(open,tryVersion){
   if(!guide.hidden){
    document.getElementById('guideExtra').after(card);
    for(const id of ['guideBack','guideNext'])document.getElementById(id).addEventListener('click',hide,{once:true});
+  }else{
+   // Reserve a place in the footer, clear of the route controls.
+   open.before(card);
+   action.title=card.querySelector('p').textContent;
+   action.textContent='✦ Meet Contour Wizard';
   }
   card.hidden=false;
   remember();
@@ -33,7 +38,7 @@ export function wizardWelcome(open,tryVersion){
  if(tryVersion){
   document.getElementById('wizardTitle').textContent='✦  Meet Contour Wizard';
   card.querySelector('p').textContent='Tell me what would make this stage easier to paint. Try “Add a halfway button” or “Find the sharpest bends.”';
-  action.textContent='Open chat →';
+  action.textContent='Open Wizard →';
  }
  action.onclick=tryVersion||(()=>open.click());
  document.getElementById('wizardDismiss').onclick=()=>{

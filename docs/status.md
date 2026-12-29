@@ -13,6 +13,10 @@ Choose the row that matches what you installed. The editor and prebuilt stages h
 
 For a stage you already installed, use its original management tool. Close ACR for installation and use offline Free Practice. For the editor, keep named drafts and your existing workspace. A prebuilt stage download cannot recreate an editable draft.
 
+## Editor changes in source
+
+The [new workspace controls](getting-started.md#source-preview-controls) include separate Brush and Stage panels, adjustable widths, favourites, a tool finder and a direct manual Save button. [Layout checks and coverage](editor-workflows.md) describe the source preview. The published 0.3.27 package still uses the previous layout.
+
 ## Recording tools in source
 
 [Replay Studio](../build/ReplayStudio/README.md) is a separate Windows preview for filming offline Free Practice, checking sync, planning pickups and rendering selections. The current download includes automatic replay cameras. The new recorder still needs a live driving check.

@@ -309,8 +309,9 @@ function drawGraph(at) {
   graph={x,y,lo,hi,begin,end,handles,t:px=>begin+(end-begin)*clamp((px-66)/(w-98),0,1),
          value:py=>clamp(hi-(py-13)*(hi-lo)/(h-42),lo,hi)};
   ctx.fillStyle='#506859';ctx.textAlign='right';
-  for (let i=0;i<=4;i++) {
-    const v=lo+(hi-lo)*i/4;
+  const divisions=h<104?2:4;
+  for (let i=0;i<=divisions;i++) {
+    const v=lo+(hi-lo)*i/divisions;
     stroke(ctx,[[x(begin),y(v)],[x(end),y(v)]],'#d8ddcf');
     const decimals=layer==='width'||(layer==='elevation' && (hi-lo)*scale<10)?1:0;
     ctx.fillText((v*scale).toFixed(layer==='elevation' && (hi-lo)*scale<1?2:decimals)+unit,60,y(v)+4);

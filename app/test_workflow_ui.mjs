@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const ids=['releaseStage','releaseNotice','releaseDialog','recoverPublished','getRelease','browseReleases',
- 'saveDraft','saveAs','saveAsDraft','drafts','saveNamedDraft','draftName','build','keepPainting','workflowStatus','runBuild',
+ 'saveDraft','quickSave','saveAs','saveAsDraft','drafts','saveNamedDraft','draftName','build','keepPainting','workflowStatus','runBuild',
  'installBuild','findBuildIssue','buildWithoutIssues','buildAlternativeNote','reveal','draftNotice','saveAsNotice','buildLog','draftDialog','saveAsDialog','buildDialog','draftList','updateDraft',
  'buildInfo','buildHeadline','installReview','currentDraftName','currentDraftState','draftDialogCurrent','deletedDrafts','deletedDraftList'];
 const elements=new Map(ids.map(id=>[id,{value:'',open:false,disabled:false,textContent:'',hidden:false,dataset:{},
@@ -88,6 +88,8 @@ ui.rpc=async(method,params)=>{
 };
 state={...state,pending:true};
 const button=elements.get('saveDraft');
+assert.equal(elements.get('quickSave').disabled,button.disabled);
+assert.equal(elements.get('quickSave').title,button.title);
 let releaseSave;
 saveGate=new Promise(resolve=>{releaseSave=resolve;});
 const saving=button.onclick();
@@ -126,7 +128,9 @@ failSave=true;state={...state,pending:true};const selected=ui.lastDraft.id;
 await assert.rejects(ui.saveCurrent(),/REVISION_CONFLICT/);
 assert.equal(ui.lastDraft.id,selected);assert.equal(state.pending,true);
 assert.equal(elements.get('currentDraftState').textContent,'Unsaved changes');
-assert.equal(elements.get('saveDraft').disabled,false);failSave=false;
+assert.equal(elements.get('saveDraft').disabled,false);
+assert.equal(elements.get('quickSave').disabled,false);
+assert.equal(elements.get('quickSave').dataset.unsaved,'true');failSave=false;
 assert.equal(button.textContent,'Save');assert.equal(button.dataset.busy,'false');
 await ui.startBuild();assert.equal(buildCount,1);assert.equal(createdCount,1);
 assert.equal(ui.lastDraft.id,selected);
