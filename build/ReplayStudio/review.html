@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Contour • Take review</title>
+<style>
+:root{color-scheme:dark;--muted:#b0bfb9;--gold:#ffce75;--ink:#0a1110;--panel:#14211e;--line:#30413b;--good:#8fdfbc}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:#f5f6ef;font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+header,.row,.tools,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:17px 3vw;border-bottom:1px solid var(--line);background:#10201c}header strong{letter-spacing:.16em;font-size:14px;color:var(--gold)}
+h1,h2,h3,p{margin:0}h1{font-size:18px;font-weight:550}h2{font-size:clamp(22px,2.5vw,32px);overflow-wrap:anywhere;letter-spacing:-.025em}
+h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}a{color:var(--good)}
+button,select,input{font:inherit;color:inherit;border-radius:7px;background:#20302b;border:1px solid #3f534b;min-height:37px;padding:6px 12px}
+button{cursor:pointer}button:hover{background:#344a41}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button[aria-pressed=true],.on{background:#384133;border-color:var(--gold);color:var(--gold)}.end{margin-left:auto}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,26%);gap:2vw;max-width:1630px;margin:22px auto;padding:0 3vw 32px}
+section,aside{min-width:0}.muted,small{color:var(--muted)}.gold{color:var(--gold)}.num,output{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+#picture{background:#050908;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:15px 0 10px}
+#picture>*{min-width:0;width:100%;max-height:60vh;object-fit:contain}#picture.dual>*{width:50%}
+#meter{position:relative;margin:13px 0;height:24px;background:#1c3029;border-radius:4px;overflow:hidden;cursor:pointer}
+#meter span{position:absolute;top:0;bottom:0;min-width:3px;background:#f4ab64}
+#meter i{position:absolute;background:white;width:2px;height:100%;pointer-events:none}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:17px 0}
+#stats div{padding:10px 13px;background:var(--panel);border-radius:7px}#stats strong{display:block;font-size:19px}
+#issues,#gaps{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}#issues span{padding:4px 9px;border-radius:5px;color:var(--gold);background:#362d1f}
+nav{padding:9px 0 14px}nav input{width:100%}#list{display:grid;align-content:start;gap:10px;max-height:74vh;overflow:auto;padding:3px}
+#list button{padding:9px;display:grid;gap:7px;text-align:left;background:var(--panel);overflow-wrap:anywhere}#list button.on{border:2px solid var(--gold);padding:8px}
+#list img{width:100%;border-radius:3px}#list b{font-size:16px}#list small{display:block}details{margin:13px 0;overflow-wrap:anywhere}summary{cursor:pointer;color:var(--muted)}
+#note{width:100%}.tip{margin-top:12px;font-size:13px;color:var(--muted)}.tools{margin:12px 0}.tools button{font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:900px){main{grid-template-columns:1fr}#list{grid-template-columns:repeat(auto-fit,minmax(235px,1fr));max-height:none}#picture>*{max-height:54vh}}
+@media(max-width:550px){#stats{grid-template-columns:1fr 1fr}header{gap:8px}.end{margin:0}}
+</style>
+<header><strong>◩ CONTOUR</strong><h1>Take review</h1><span class="muted" id="count"></span><button class="end" id="load">Open notes</button><input type="file" id="read" hidden accept=".json"><button id="save">Save selects</button></header>
+<main><section>
+<div class="row"><h2 id="name"></h2><button class="end" id="prev" title="Previous take [">←</button><button id="next" title="Next take ]">→</button></div>
+<p class="muted" id="sub"></p>
+<div id="picture"><video id="player" controls playsinline preload="metadata"></video><img id="still" alt="Six frames sampled across the shot" hidden><video id="other" muted playsinline hidden></video></div>
+<div class="row"><output id="clock"></output><label class="end">Compare <select id="compare"></select></label></div>
+<div id="meter" title="Source time, with long video intervals in amber"><i></i></div>
+<div class="tools"><button id="back">−1 frame</button><button id="ahead">+1 frame</button><button id="setIn">Set in</button><button id="setOut">Set out</button><output id="trim"></output><button class="end" id="pick">★ Select</button><button id="retake">Retake</button></div>
+<input id="note" placeholder="Add a note for the edit" aria-label="Notes for this take" maxlength="350">
+<div id="stats"></div><h3>Source checks</h3><div id="issues"></div><div id="gaps"></div>
+<p class="tip" id="explain"></p>
+<details><summary>Original and timing files</summary><div id="source"></div><a id="frames">Frame timestamps (CSV)</a> · <a href="takes.csv">Take list (CSV)</a></details>
+</section><aside><h3>Camera roll</h3><nav><input id="find" type="search" placeholder="Find a take" aria-label="Find a take"><select aria-label="Filter" id="filter"><option value="all">All takes</option><option value="flag">Check footage</option><option value="pick">Selected</option><option value="retake">Retakes</option></select><small id="total"></small></nav><div id="list"></div>
+<p class="tip">[ and ] change take. Space plays the preview. I and O set the edit range. S selects a take. Save selects before closing.</p></aside></main>
+<script>
+const rows=/*REEL_DATA*/[];
+const $=id=>document.getElementById(id),v=$('player'),b=$('other'),f=n=>Number(n).toFixed(3);
+const node=(tag,text,cls='')=>{let e=document.createElement(tag);e.textContent=text;e.className=cls;return e};
+let idx=0, selections=rows.map(r=>({source:r.source,head:r.head,tail:r.tail,note:'',status:''})),changed=false;
+const row=()=>rows[idx],sel=()=>selections[idx],sourceTime=(r,video)=>r.head+video.currentTime/r.speed;
+const replay=(r,s)=>r.clock&&r.clock.first-.24<=s&&s<=r.clock.last+.24?r.clock.phase+s*r.clock.rate:null;
+const bounds=r=>[Math.max(r.head,r.clock.first-.24),Math.min(r.tail,r.clock.last+.24)].map(s=>r.clock.phase+s*r.clock.rate);
+const media=(r,t)=>(t-r.clock.phase)/r.clock.rate;
+function list(){
+ let group=$('filter').value, match=$('find').value.toLowerCase(), n=0;
+ $('list').replaceChildren();
+ rows.forEach((r,i)=>{
+  let s=selections[i];
+  if(![r.name,r.camera,s.note].join(' ').toLowerCase().includes(match)||!(group==='all'||group==='flag'&&r.warnings.length||s.status===group))return;
+  n++;
+  let btn=node('button','',i===idx?'on':''),pic=document.createElement('img');pic.src=r.folder+'/contact.jpg';pic.alt='';pic.loading='lazy';
+  btn.append(node('b',(s.status==='pick'?'★ ':s.status==='retake'?'↻ ':'')+r.name),pic,node('small',r.folder+'   ·   '+f(r.seconds)+' s   ·   '+(r.warnings.length?r.warnings.length+' checks':'No flags')));
+  btn.onclick=()=>show(i);$('list').append(btn)
+ });
+ $('total').textContent=n+' shown';
+ $('count').textContent=rows.length+' takes   /   '+selections.filter(s=>s.status==='pick').length+' selected';
+}
+function move(t){v.pause();v.currentTime=Math.max(0,(t-row().head)*row().speed);tick(true)}
+function tick(force=false){
+ const r=row(),t=sourceTime(r,v),rt=replay(r,t);
+ $('clock').textContent='Source '+f(t)+' s'+(rt===null?'':'   /   Replay ≈ '+f(rt)+' s');
+ $('meter').querySelector('i').style.left=100*(t-r.head)/(r.tail-r.head)+'%';
+ if(!b.hidden){
+  const q=rows[+$('compare').value];
+  if(rt===null||rt<bounds(q)[0]||rt>bounds(q)[1]){b.pause();b.style.opacity=.2;return}
+  if(b.paused&&!v.paused&&b.readyState>=2)b.play().catch(()=>{});
+  const to=(media(q,rt)-q.head)*q.speed;
+  b.style.opacity=to<0||to>(q.tail-q.head)*q.speed?.2:1;
+  if(force||Math.abs(b.currentTime-to)>.07)b.currentTime=Math.max(0,Math.min(to,(q.tail-q.head)*q.speed));
+  b.playbackRate=Math.min(4,Math.max(.25,(r.clock.rate/r.speed)*(q.speed/q.clock.rate)));
+ }
+}
+function marks(){
+ let s=sel();$('trim').textContent=f(s.head)+' – '+f(s.tail)+' s';
+ for(const id of ['pick','retake'])$(id).setAttribute('aria-pressed',s.status===id);
+}
+function compare(){
+ b.pause();b.hidden=$('compare').value==='';
+ $('picture').classList.toggle('dual',!b.hidden);
+ if(!b.hidden){b.src=rows[+$('compare').value].folder+'/preview.mp4';b.onloadedmetadata=()=>{tick(true);if(!v.paused)b.play().catch(()=>{})}}
+}
+function show(i){
+ v.pause();idx=(i+rows.length)%rows.length;
+ const r=row(),s=sel(),c=r.clock;
+ $('name').textContent=r.name;$('sub').textContent=[r.camera,r.size,f(r.seconds)+' s',c?c.rate+'× replay':'Media clock only',r.audio&&'offset'in r.audio&&r.speed===1?'Game audio':'Video only'].filter(Boolean).join('   ·   ');
+ $('source').textContent=r.source;$('frames').href=r.folder+'/frames.csv';
+ v.hidden=!r.proxy;$('still').hidden=!!r.proxy;$('still').src=r.folder+'/contact.jpg';
+ if(r.proxy){v.poster=$('still').src;v.src=r.folder+'/preview.mp4'}else{v.removeAttribute('src');v.load()}
+ for(let id of ['back','ahead','setIn','setOut'])$(id).disabled=!r.proxy;
+ $('compare').replaceChildren(new Option('Single view',''));
+ rows.forEach((q,j)=>{if(j!==i&&r.proxy&&q.proxy&&q.clock&&c&&(!r.world||!q.world||r.world===q.world)&&Math.abs(c.length-q.clock.length)<.04&&Math.max(bounds(r)[0],bounds(q)[0])<Math.min(bounds(r)[1],bounds(q)[1]))$('compare').add(new Option(q.name,j))});
+ $('compare').disabled=$('compare').options.length===1;
+ compare();
+ $('meter').replaceChildren(node('i',''));$('issues').replaceChildren();$('gaps').replaceChildren();$('stats').replaceChildren();
+ $('note').value=s.note;
+ for(let [value,label] of [[r.fps,'Encoded fps'],[r.changes_per_second,'Changes / s'],[r.p99_ms+' ms','99th percentile'],[r.max_gap_ms+' ms','Largest gap']]){
+  let div=node('div','');div.append(node('strong',value,'num'),node('small',label));$('stats').append(div)
+ }
+ for(const msg of r.warnings)$('issues').append(node('span',msg));
+ if(!r.warnings.length)$('issues').append(node('small','No automatic flags. Check the shot in motion.'));
+ for(let item of r.intervals){
+  let el=node('span','');el.style.left=100*(item.at-r.head)/(r.tail-r.head)+'%';el.style.width=100*item.ms/1000/(r.tail-r.head)+'%';$('meter').append(el);
+ }
+ for(let item of r.intervals.slice(0,5)){
+  let btn=node('button',item.ms+' ms · '+f(item.at)+' s');btn.disabled=!r.proxy;
+  btn.title=item.replay?'Replay ≈ '+f(item.replay)+' s · '+item.realtime_ms+' ms at real speed':'Video interval';
+  btn.onclick=()=>move(item.at-.25);$('gaps').append(btn)
+ }
+ $('explain').textContent='Amber marks show gaps ≥50 ms between source frames. Longest low-motion stretch '+r.longest_ms+' ms. Still framing can also trigger this check. '+(c?'Clock fit error at p95 '+c.p95_ms+' ms. Replay time is estimated. ':'')+(r.proxy?'Step controls move one 60p preview frame.':'Generate proxies for playback and trimming.');
+ marks();tick();list();
+}
+$('meter').onclick=e=>{if(row().proxy)move(row().head+(row().tail-row().head)*(e.clientX-$('meter').getBoundingClientRect().left)/$('meter').offsetWidth)};
+$('prev').onclick=()=>show(idx-1);$('next').onclick=()=>show(idx+1);
+$('compare').onchange=compare;
+v.ontimeupdate=()=>tick();v.onseeked=()=>tick(true);v.onpause=()=>b.pause();v.onplay=()=>{if(!b.hidden)b.play().catch(()=>{})};
+$('back').onclick=()=>move(sourceTime(row(),v)-1/(60*row().speed));$('ahead').onclick=()=>move(sourceTime(row(),v)+1/(60*row().speed));
+for(let k of ['pick','retake'])$(k).onclick=()=>{sel().status=sel().status===k?'':k;changed=true;marks();list()};
+for(let k of ['setIn','setOut'])$(k).onclick=()=>{
+ let s=sel(),t=Math.max(row().head,Math.min(row().tail,sourceTime(row(),v)));
+ if(k==='setIn'&&t<s.tail)s.head=t;if(k==='setOut'&&t>s.head)s.tail=t;
+ changed=true;marks()
+};
+$('note').oninput=e=>{sel().note=e.target.value;changed=true};
+$('filter').onchange=list;$('find').oninput=list;
+$('save').onclick=()=>{
+ const data=selections.map((s,i)=>({...s,shot:rows[i].name,replayIn:replay(rows[i],s.head),replayOut:replay(rows[i],s.tail)}));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'contour-selects/1',takes:data},null,2)],{type:'application/json'}));
+ a.download='selects.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);changed=false;
+};
+$('load').onclick=()=>$('read').click();
+$('read').onchange=async e=>{
+ try{let data=JSON.parse(await e.target.files[0].text());
+ if(data.format!=='contour-selects/1'||data.takes.length!==rows.length||!data.takes.every((s,i)=>s.source===rows[i].source&&Number.isFinite(s.head)&&Number.isFinite(s.tail)&&rows[i].head<=s.head&&s.head<s.tail&&s.tail<=rows[i].tail&&['','pick','retake'].includes(s.status)&&typeof s.note==='string'))throw Error();
+ if(!changed||confirm('Replace unsaved notes?')){selections=data.takes;changed=false;show(idx)}
+ }catch{alert('Open a selects file from this camera roll.')}e.target.value='';
+};
+addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey||e.target.closest('input,select,textarea')||e.key===' '&&e.target.closest('button'))return;
+ let id=({'[':'prev',']':'next','i':'setIn','o':'setOut','s':'pick'})[e.key.toLowerCase()];
+ if(id){e.preventDefault();$(id).click()}else if(e.key===' '&&row().proxy){e.preventDefault();v.paused?v.play():v.pause()}
+});
+addEventListener('beforeunload',e=>{if(changed){e.preventDefault();e.returnValue=''}});
+if(rows.length)show(0);
+</script></html>

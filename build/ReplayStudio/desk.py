@@ -1,0 +1,99 @@
+"""One local request from the WebView2 host. No web server or external services."""
+import json
+import os
+from pathlib import Path
+import sys
+import threading
+import time
+import uuid
+
+HERE = Path(__file__).resolve().parent
+if os.environ.get('CONTOUR_STUDIO_MEDIA'):
+    sys.path.insert(0, os.environ['CONTOUR_STUDIO_MEDIA'])
+sys.path.insert(0, str(HERE))
+from studio import do, parser, report, game_root, DEFAULT_FF, DEFAULT_SOUND
+from reel import parse, sync_rows, highlights
+from session import connected, prepare, remove
+from capture import roll, completed
+
+
+def main(request):
+    action = request['action']
+    root = Path(os.environ.get('CONTOUR_RUSHES', Path.home() / 'Videos' / 'Contour'))
+    game = lambda: game_root(parser().parse_args(['doctor']))
+    if action == 'doctor':
+        do(parser().parse_args(['doctor']))
+    elif action == 'roads':
+        from stage_management import registry, KEY
+        from application import settings
+        workspace = settings().get('workspace')
+        roads = [dict(title=r['title'], world=r['level']) for key, r in registry()['stages'].items()
+                 if KEY.fullmatch(key) and r.get('state') == 'installed' and r.get('level') and
+                 workspace and Path(r.get('workspace','')).resolve() == Path(workspace).resolve()]
+        roads.sort(key=lambda r:r['title'].casefold())
+        report(roads=roads, root=str(root))
+    elif action == 'review':
+        from media import review
+        paths = [Path(p) for p in request['clips']]
+        dest = root / ('Review-' + time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:5])
+        paths = list(dict.fromkeys(paths))
+        review(paths, dest, ffmpeg=DEFAULT_FF, proxy=True, realtime=request.get('realtime') is True,
+               progress=lambda r:report(reviewed=r['name'], warnings=r['warnings']))
+        report(gallery=str(dest / 'index.html'))
+    elif action == 'export':
+        from media import export
+        dest = root / ('Cuts-' + time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:5])
+        files = export(Path(request['index']),Path(request['selects']),dest,DEFAULT_FF,
+                       realtime=request.get('realtime') is True)
+        report(cuts=str(dest),count=len(files))
+    elif action == 'pickups':
+        from pickups import suggest
+        summary,plan = suggest(json.loads(Path(request['index']).read_bytes()),request['world'])
+        report(pickups=plan,**summary)
+    elif action == 'marks':
+        rows = sync_rows(Path(request['sync']))
+        report(marks=highlights(rows, count=8), length=rows[-1][6] if rows else None)
+    elif action == 'check':
+        shots = parse(request['plan'])
+        report(checked=len(shots), seconds=sum(s.duration for s in shots))
+    elif action == 'preview':
+        name = 'Replay-' + time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:5]
+        report(preview=prepare(root / name, game(), request['world']))
+    else:
+        folder = Path(request['folder']).resolve()
+        if action == 'prepare':
+            if folder.parent != root.resolve() or not folder.name.startswith('Replay-'):
+                raise ValueError('Choose a new helper preview.')
+            report(ready=prepare(folder, game(), request['world'], apply=True))
+        elif action == 'remove':
+            report(**remove(folder, game()))
+        elif action == 'status':
+            with connected(folder, game(), request['world']) as session:
+                row = session.check()
+                if not row:
+                    raise RuntimeError('No fresh replay clock. Retry in offline playback.')
+                report(length=session.expected, paused=bool(row[5]), time=row[2], camera=row[12])
+        elif action == 'roll':
+            data = request['plan']
+            shots = parse(data)
+            world, length = data['world'], data['length']
+            if request.get('resume') is True:
+                done = completed(folder, world, length, request['profile'], request['height'])
+                shots = [s for s in shots if s.digest not in done]
+            cancel = threading.Event()
+            def watch():
+                os.read(sys.stdin.fileno(), 1)
+                cancel.set()
+            threading.Thread(target=watch, daemon=True).start()
+            roll(data,shots,folder,game(),request['profile'],request['height'],DEFAULT_FF,
+                 DEFAULT_SOUND,report,cancel.is_set)
+        else:
+            raise ValueError('Unknown Studio request.')
+
+
+if __name__ == '__main__':
+    try:
+        main(json.loads(sys.stdin.readline()))
+    except Exception as exc:
+        report(error=str(exc) or type(exc).__name__)
+        sys.exit(1)

@@ -84,6 +84,22 @@ class ReviewTests(unittest.TestCase):
             review.capture(self.info, self.folder, None, self.folder, 1)
         self.assertTrue(helper.is_dir())
 
+    def test_preserve_changed_helper(self):
+        scripts = self.folder / "Scripts"
+        scripts.mkdir()
+        entry = scripts / "main.lua"
+        entry.write_bytes(b"expected")
+        check = {entry: b"expected"}
+        review.check_helper(self.folder, check)
+        entry.write_bytes(b"changed")
+        with self.assertRaisesRegex(RuntimeError, "changed"):
+            review.check_helper(self.folder, check)
+        self.assertEqual(entry.read_bytes(), b"changed")
+        entry.write_bytes(b"expected")
+        (scripts / "other").touch()
+        with self.assertRaisesRegex(RuntimeError, "Unexpected"):
+            review.check_helper(self.folder, check)
+
     def test_cleanup_failed_launch(self):
         mods = self.folder / "ue4ss" / "Mods"
         adapter = mods / "CreatorRallySession" / "Scripts"

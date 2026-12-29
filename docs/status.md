@@ -13,6 +13,10 @@ Choose the row that matches what you installed. The editor and prebuilt stages h
 
 For a stage you already installed, use its original management tool. Close ACR for installation and use offline Free Practice. For the editor, keep named drafts and your existing workspace. A prebuilt stage download cannot recreate an editable draft.
 
+## Recording tools in source
+
+[Replay Studio](../build/ReplayStudio/README.md) is a separate Windows preview for filming offline Free Practice, checking sync, planning pickups and rendering selections. The current download includes automatic replay cameras. The new recorder still needs a live driving check.
+
 ## Ecosystems in the stable editor
 
 [Choose your ecosystem](getting-started.md#choose-your-ecosystem) pairs planting and a 360° landscape on full LiDAR and Free Draw routes. The Windows editor includes **Forest Gravel** and **Desert Gravel**. [Forest Pavement](forest-pavement.md) is available in developer builds only. Back up your workspace before updating. Use **Save As** to keep a separate draft if you also run 0.3.26, which cannot open a Welsh Forest painting. The [forest study](welsh-forest.md) records offline replay comparisons.

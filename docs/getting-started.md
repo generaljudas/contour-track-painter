@@ -334,6 +334,8 @@ Use **Share & Combine** to share your route and painting. Blending is additive. 
 
 Contour generates pace notes and places replay cameras beside the surveyed road. Cameras hold longer views on open sections and switch sooner on tight bends or where the view is blocked. The car’s speed determines how long each view lasts. To pick up new camera placement on an existing stage, rebuild the saved draft and install that new build. The first update from an older editor can take a full build.
 
+For manual filming in the current download, open the automatic replay and use your usual recording software. The separate [Replay Studio source preview](../build/ReplayStudio/README.md) can plan camera moves, compare takes and render selected ranges on Windows.
+
 After a local Free Practice run, start a fresh automatic replay. Check the start, bends, crests and finish. If a view loses the car, note the stage, direction and replay time. The build checks sampled views against the terrain and estimates clearance around scenery. Camera switching, tracking and focus still need an in-game check.
 
 On LiDAR stages, Build automatically fits supported roadside grass and pebble patches to the ground. Tall grass stays upright and is lowered to close gaps beneath the roots. Steep slopes can bury more of an upright patch. The fit is saved in the built stage and uses the existing scenery meshes while you drive.

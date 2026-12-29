@@ -177,7 +177,25 @@ def resume(info, folder):
             raise FileExistsError(path)
 
 
-def capture(info, bin_dir, exe, folder, settle):
+def check_helper(folder, expected):
+    """Leave altered scripts, extra files and redirected directories for their owner."""
+    scripts = folder / "Scripts"
+    for path, names in ((folder, {"enabled.txt", "Scripts"}),
+                        (scripts, {"run.lua", "main.lua", "next.txt", "next.tmp", "progress.txt"})):
+        if not os.path.lexists(path):
+            continue
+        if not path.is_dir() or path.is_symlink() or path.is_junction() or path.resolve() != path.absolute():
+            raise RuntimeError(f"Unexpected helper path. Check {folder}.")
+        for p in path.iterdir():
+            if p.name not in names:
+                raise RuntimeError(f"Unexpected file. Check {folder}.")
+            if p != scripts:
+                if (not p.is_file() or p.is_symlink() or p.stat().st_nlink != 1 or
+                        (p in expected and p.read_bytes() != expected[p])):
+                    raise RuntimeError(f"Helper changed. Check {folder}.")
+
+
+def capture(info, bin_dir, exe, folder, settle, *, motion=None):
     pending = [(n, shot) for n, shot in enumerate(info["shots"], 1) if "file" not in shot]
     if not pending:
         return
@@ -195,13 +213,22 @@ def capture(info, bin_dir, exe, folder, settle):
     owned = None
     if running():
         raise RuntimeError("ACR started during the preview.")
+    if mods.resolve() != mods.absolute():
+        raise ValueError("Check the helper folder. Redirects are unsupported.")
     helper.mkdir()
+    expected = {helper / "enabled.txt": b""}
     try:
         scripts.mkdir()
-        (scripts / "run.lua").write_text(config(info, settle), encoding="ascii")
-        (scripts / "main.lua").write_bytes((HERE / "main.lua").read_bytes())
+        script = config(info, settle)
+        if motion:
+            script = motion.configure(script, info)
+        expected[scripts / "run.lua"] = script.encode("ascii")
+        expected[scripts / "main.lua"] = (HERE / "main.lua").read_bytes()
+        for path in (scripts / "run.lua", scripts / "main.lua"):
+            with path.open("xb") as stream:
+                stream.write(expected[path])
         command(scripts, -1)  # Stay disarmed until Quick Drive confirms the session.
-        (helper / "enabled.txt").touch()
+        (helper / "enabled.txt").touch(exist_ok=False)
         print("Opening offline Free Practice", flush=True)
         quick_drive(exe, info["level"], "Start", wetness=wetness)
         owned = window(bin_dir)
@@ -217,6 +244,12 @@ def capture(info, bin_dir, exe, folder, settle):
                 command(scripts, n)
             shot["instances"] = wait_ready(scripts, n, 150 if n == first else 47 + settle)
             check_window(pid, hwnd)
+            if motion:
+                if shot["instances"] == "incomplete":
+                    raise RuntimeError("Streaming incomplete. Retry this move after checking the stage.")
+                motion.take(n, shot, scripts, pid, hwnd, folder)
+                publish(info, folder)
+                continue
             image = game_frame(pid, hwnd)
             if image.width < 640:
                 raise RuntimeError("Game window is too small.")
@@ -228,8 +261,9 @@ def capture(info, bin_dir, exe, folder, settle):
     finally:
         if (scripts / "next.txt").exists():
             try:
+                check_helper(helper, expected)
                 command(scripts, 0)
-            except OSError as err:
+            except (RuntimeError, OSError) as err:
                 print(f"Could not request camera restoration. {err}")
         if owned:
             time.sleep(0.35)
@@ -243,6 +277,7 @@ def capture(info, bin_dir, exe, folder, settle):
                 time.sleep(0.6)
         if running():
             raise RuntimeError(f"Close ACR before removing the temporary helper in {helper}.")
+        check_helper(helper, expected)
         (helper / "enabled.txt").unlink(missing_ok=True)
         if (scripts / "progress.txt").exists():
             try:
