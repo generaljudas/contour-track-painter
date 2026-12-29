@@ -1,6 +1,8 @@
 """Optional terrain-aware landmark pass for a fresh Autofill, before manual save."""
 from collections import Counter
+from hashlib import sha256
 from itertools import chain
+import json
 import math
 
 import numpy as np
@@ -209,6 +211,13 @@ def blend(rows, groups, tag, pinned=None):
     return keep+added,notes
 
 
+def placement_digest(rows):
+    """Compare generated site IDs and poses across a survey preview and a real fill."""
+    keys = ('id','asset','x','y','angle','scale','radius')
+    serial = [[p[k] for k in keys] for p in rows]
+    return sha256(json.dumps(serial,separators=(',',':'),allow_nan=False).encode()).hexdigest()
+
+
 def enrich(track, result, settings, *, forest=False, pavement=False, imperial=False, manual_items=(),
            verge=None, progress=lambda *_:None, kept=None, proposals=None):
     """Public composition hook for a complete, fresh foliage pass. No save or game writes."""
@@ -241,7 +250,9 @@ def enrich(track, result, settings, *, forest=False, pavement=False, imperial=Fa
     planted,notes = blend(rows,groups,tag,pinned)
     if proposals is not None:
         proposals.update((note['group'],group) for note,group in zip(notes,groups,strict=True))
-    report.update(settings=settings,sites=notes,added=sum(n['planted']+n['pieces'] for n in notes),
+    count = sum(n['planted']+n['pieces'] for n in notes)
+    report.update(settings=settings,sites=notes,added=count,
+                  placement_digest=placement_digest(planted[-count:] if count else []),
                   cleared=sum(n['cleared'] for n in notes),missing=sorted(assets.available(forest)-library))
     stats = dict(result['stats'],landmarks=report,placed=len(planted),
                  asset_counts=dict(Counter(p['asset'] for p in planted)))

@@ -73,8 +73,8 @@ class Landscape(unittest.TestCase):
         stack.enter_context(patch.object(project,'catalog',return_value=self.catalog))
         stack.enter_context(patch.object(project,'track',return_value=self.route))
         stack.enter_context(patch.object(jobs,'_job',None))
-        a.radius.cache_clear()
-        self.addCleanup(a.radius.cache_clear)
+        a._native_radius.cache_clear()
+        self.addCleanup(a._native_radius.cache_clear)
 
     def test_only_selected_families_and_valid_settings(self):
         self.assertIsNone(lm.options(None,False))

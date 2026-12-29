@@ -1,4 +1,6 @@
 """Supported single-mesh landmark pieces. Survey, footprint and pose units are metres."""
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 import math
 import re
@@ -51,8 +53,28 @@ def available(forest):
     return {CLUMP,FIELD_GRASS,STRAW,WIDE_GRASS,RESIDENCE,*YARDS,PANEL,BALE}
 
 
-@lru_cache(512)
+_offline = ContextVar('landmark_footprints',default=None)
+
+
+@contextmanager
+def measured(shapes):
+    """Use previously validated survey dimensions on this task only. Never fall back to the game."""
+    data = {path:(pair,float(np.linalg.norm(np.maximum(abs(pair[0][:2]),abs(pair[1][:2])))))
+            for path,pair in shapes.items()}
+    marker = _offline.set(data)
+    try:
+        yield
+    finally:
+        _offline.reset(marker)
+
+
 def bounds(path):
+    data = _offline.get()
+    return data[path][0] if data is not None else _native_bounds(path)
+
+
+@lru_cache(512)
+def _native_bounds(path):
     from native_foliage import mesh_corners
     xyz = mesh_corners(path)/100.
     if not np.isfinite(xyz).all():
@@ -60,8 +82,13 @@ def bounds(path):
     return xyz.min(axis=0), xyz.max(axis=0)
 
 
-@lru_cache(512)
 def radius(path):
+    data = _offline.get()
+    return data[path][1] if data is not None else _native_radius(path)
+
+
+@lru_cache(512)
+def _native_radius(path):
     low,high = bounds(path)
     return float(np.linalg.norm(np.maximum(abs(low[:2]),abs(high[:2]))))
 

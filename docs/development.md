@@ -367,6 +367,8 @@ The `greece_fill.*` API methods share one temporary job per running worker. Keep
 
 See the [landmark guide and evidence](landmarks.md) for the optional installed-mesh study. The normal offline check runs [geometry and worker tests](../app/test_landmarks.py) and the [editor review tests](../app/test_landmarks_ui.mjs) without ACR. Preserve placement IDs and check fitting, preview and cook together when adding a rigid prop.
 
+Run [LandmarkStudy](landmarks.md#compare-layouts-before-planting) to verify the same seed in several ecosystems. Keep the measured profile out of source control and run [probe tests](../app/test_landmark_probe.py) alongside the worker tests. Survey comparison should work without access to game files after measurement.
+
 ## Automatic replay cameras
 
 The supported Wales template stores the active replay actor and its 37 TV components in the Forward gameplay cell. The 38 cameras in the separate Reverse layer stay inactive for Contour stages, including reversed roads built on Forward. The post-race camera belongs to the finish sequence.
