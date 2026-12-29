@@ -222,7 +222,12 @@ def foliage(body, ground, counts, shape=None, mesh=None):
         fit_roots(ground, shape, matrices, positions, active, dz, counts)
         if not np.array_equal(prior, matrices[:, :3, :3]):
             from native_foliage import mesh_corners
-            changes = np.max(np.abs(mesh_corners(mesh) @ (matrices[:, :3, :3]-prior)), axis=1)
+            from instance_bounds import mesh_cache
+            from mesh_bounds import envelope
+            shape_bounds = envelope(mesh)
+            corners = (shape_bounds.corners if shape_bounds.payload == body[mesh_cache(body, count)]
+                       else mesh_corners(mesh))
+            changes = np.max(np.abs(corners @ (matrices[:, :3, :3]-prior)), axis=1)
     dz *= 100
     if not dz.any() and not changes.any():
         return body

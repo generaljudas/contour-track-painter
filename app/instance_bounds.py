@@ -4,12 +4,21 @@ import struct
 
 import numpy as np
 
-VERSION = 2
+VERSION = 3
 CAPACITIES = (56,112,224)
 
 
 def layout(body, count):
     """Read both directions of the supported tree order without searching for byte patterns."""
+    return _checked(body, count)[:3]
+
+
+def mesh_cache(body, count):
+    """Return the span of field 9, after validating the surrounding property layout."""
+    return _checked(body, count)[3]
+
+
+def _checked(body, count):
     try:
         return _layout(body,count)
     except (IndexError,struct.error) as error:
@@ -37,6 +46,7 @@ def _layout(body, count):
     r.raw(48)
     if r.u8()!=1 or r.header()!=[0,1,2]:
         raise ValueError('Unexpected cached mesh bounds.')
+    cached = slice(r.p, r.p + 56)
     r.raw(56)
     if r.u32()!=count:
         raise ValueError('Unexpected rendered instance count.')
@@ -51,7 +61,7 @@ def _layout(body, count):
     if (order.min()<0 or order.max()>=count or
             not np.array_equal(inverse[order],np.arange(count))):
         raise ValueError('Native instance maps are not inverse permutations.')
-    return order, start, reverse
+    return order, start, reverse, cached
 
 
 def align(buf, count):
