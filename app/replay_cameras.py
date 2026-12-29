@@ -67,23 +67,37 @@ def _view_edges(xy, targets, edges):
     return edges[overlaps(x, y) & overlaps(-y, x)]
 
 
-def _eye_heights(xy, targets, edges):
+def _eye_heights(xy, targets, edges, *, floor=None):
     """Minimum eye elevation per sight line with 25 cm to spare.
 
     Along a straight ray, clearance over each triangle varies linearly. Test
     every crossed edge, including those of the driving surface at crests.
     The ray starts at the car, so its height at fraction t is z + t*(eye-z).
+    Pass floor only when lower results will be clamped to that elevation.
     """
     if len(targets) * len(edges) > 20000:
         edges = _view_edges(xy, targets, edges)
+    if floor is not None:
+        # Put a grade-aligned plane below the eye and every target.
+        # An edge with both ends 25 cm below the plane cannot obstruct
+        # any ray. Keep a rounding margin near contact.
+        slope = targets[-1] - targets[0]
+        gradient = slope[:2] * (slope[2] / max(1., slope[:2] @ slope[:2]))
+        residual = targets[:, 2] - (targets[:, :2] - xy) @ gradient
+        bottom = min(floor, float(residual.min())) - .250001
+        height = edges[:, :, 2] - (edges[:, :, :2] - xy) @ gradient
+        edges = edges[np.maximum(height[:, 0], height[:, 1]) >= bottom]
     a, b = edges[:, 0], edges[:, 1]
-    directions = xy - targets[:, None, :2]
-    delta = a[:, :2] - targets[:, None, :2]
+    # Use separate arrays for the x and y differences over all ray/edge pairs.
+    dx, dy = (xy - targets[:, :2]).T[:, :, None]
+    px = a[:, 0] - targets[:, None, 0]
+    py = a[:, 1] - targets[:, None, 1]
     spans = b - a
-    det = _cross(directions, spans)
+    sx, sy = spans[:, :2].T
+    det = dx*sy - dy*sx
     with np.errstate(divide='ignore', invalid='ignore'):
-        t = _cross(delta, spans) / det
-        u = _cross(delta, directions) / det
+        t = (px*sy - py*sx) / det
+        u = (px*dy - py*dx) / det
     i, j = np.nonzero((t > 1e-7) & (t <= 1) & (u >= 0) & (u <= 1))
     z = a[j, 2] + spans[j, 2] * u[i, j]
     needed = np.full(len(targets), -np.inf)
@@ -272,21 +286,21 @@ def plan(track, placements=(), *, timing=None, rail_boxes=()):
                     xy = centre[:2] + normal * offset
                     if views.rails is not None and views.rails.query(xy)[0] < .8:
                         continue
+                    # All remaining score terms are non-negative. Reject an
+                    # uncompetitive footprint before fitting the ground.
+                    scenery, occupied = _scenery(xy, targets, props)
+                    penalty = 30 * occupied + 10. * scenery
+                    if best and penalty >= best[0]:
+                        continue
                     _, _, clearance, hit = track.anchor(*xy)
                     if not hit or clearance < .04:
                         continue
                     ground = hit[0]
-                    scenery, occupied = _scenery(xy, targets, props)
-                    # Skip the expensive triangle tests when the scenery
-                    # penalty alone already rules this position out.
-                    penalty = 30 * occupied + 10. * scenery
-                    if best and penalty >= best[0]:
-                        continue
-                    required = _eye_heights(xy, targets, edges)
                     # A narrow verge needs a higher view so the passing car
                     # still fits the widest lens and the pan stays manageable.
                     rise = math.sqrt(max(0., 36. - offset**2))
                     base = max(ground + 2.4, centre[2] + max(2.1, TARGET_HEIGHT + rise))
+                    required = _eye_heights(xy, targets, edges, floor=base)
                     z = max(base, min(float(required.max()), base + 4.))
                     blocked = int((required > z + .001).sum())
                     score = (100 * blocked + penalty + (z - base)

@@ -82,6 +82,10 @@ def refit(track, shot, targets, terrain, props, edges, volumes, rails=None):
                     continue
                 if len(volumes) and (np.linalg.norm(volumes[:, :2]-xy, axis=1) < 1.55).any():
                     continue
+                # Try a subset spanning the whole cut before checking
+                # every target. Only the full pass can accept a view.
+                if len(targets) > 48 and any(_scenery(xy, targets[::math.ceil(len(targets)/32)], props)):
+                    continue
                 if any(any(_scenery(xy, targets[i:i+48], props)) for i in range(0, len(targets), 48)):
                     continue
                 _, _, clearance, hit = track.anchor(*xy)

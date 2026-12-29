@@ -15,6 +15,38 @@ from stagegen.extract.unversioned import Reader
 
 
 class DressingTests(unittest.TestCase):
+    def test_whole_survey_rows_match_individual_offsets_including_clipped_ends(self):
+        from stage_dressing import survey_frame
+        rng = np.random.default_rng(309)
+        grid = np.linspace(0., 6000., 3001)
+        points = np.column_stack([grid, np.sin(grid/24.)*33., grid*.2])
+        _, _, xy = survey_frame(SimpleNamespace(station=grid, points=points))
+        stations = np.r_[rng.uniform(0., 6000., 540), -4., 0., .1, 6000., 6002.]
+        setbacks = rng.uniform(-7.8, 8., len(stations))
+        expected = np.array([xy(s, x) for s, x in zip(stations, setbacks)])
+        np.testing.assert_array_equal(xy(stations, setbacks), expected)
+        np.testing.assert_array_equal(xy(stations, np.vstack((setbacks, setbacks))), [expected, expected])
+        _, _, broken = survey_frame(SimpleNamespace(station=grid, points=points*0.))
+        with self.assertRaisesRegex(ValueError, 'tangent'):
+            broken(stations, setbacks)
+
+    def test_escape_path_rejects_props_before_ground_and_preserves_sample_order(self):
+        from stage_dressing import escape_lane
+        from test_replay_cameras import route
+        from unittest.mock import Mock
+        track = route()
+        lane = SimpleNamespace(sample=Mock(return_value=(0., 0.)))
+        captured = []
+        def fence(points):
+            captured.append(points.copy())
+            return np.where(np.arange(len(points)) == 13, -.001, 1.)
+        self.assertIsNone(escape_lane(track, lane, 40., 1.5, clearance=fence))
+        lane.sample.assert_not_called()
+        path = escape_lane(track, lane, 40., 1.5, clearance=lambda q: np.ones(len(q)))
+        np.testing.assert_array_equal(captured[0], path)
+        self.assertLess(path[0, 1], path[-1, 1])
+        self.assertEqual(lane.sample.call_count, 1 + len(path))
+
     def test_batched_tape_screen_matches_each_fitted_pole_on_both_banks(self):
         from dressing_cells import _clear_tape_offsets, clearance_index
         from stage_dressing import survey_frame

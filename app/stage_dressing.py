@@ -70,10 +70,12 @@ def obstacles(placements, cameras):
 
 def survey_frame(track):
     """Use the same station and signed setback for fitting and native output."""
-    stations, points = np.asarray(track.station), np.asarray(track.points)
+    stations = np.ascontiguousarray(track.station, dtype=float)
+    # np.interp otherwise copies the full strided survey column per point.
+    axes = np.ascontiguousarray(np.asarray(track.points, dtype=float).T)
 
     def pos(s):
-        return np.array([np.interp(s, stations, a) for a in points.T])
+        return np.array([np.interp(s, stations, a) for a in axes])
 
     def tangent(s):
         s = min(stations[-1], max(s, 0))
@@ -84,6 +86,16 @@ def survey_frame(track):
         return v / size
 
     def xy(s, x):
+        if np.ndim(s):
+            # One frame per station, shared by all candidate setbacks.
+            # Match the two-element dot used by the scalar vector norm.
+            at = np.clip(s, 0., stations[-1])
+            v = (pos(at + 2)[:2] - pos(at - 2)[:2]).T.copy()
+            size = np.sqrt((v[:, None, :] @ v[:, :, None])[:, 0, 0])
+            if np.any(size <= 1.e-6):
+                raise ValueError('Collapsed road tangent at a dressing site.')
+            dx, dy = v.T / size
+            return pos(s)[:2].T + np.column_stack((-dy, dx)) * np.asarray(x)[..., None]
         dx, dy = tangent(s)
         return pos(s)[:2] + np.array([-dy, dx]) * x
 
@@ -227,26 +239,31 @@ def viewing_exclusions(track, profile):
     return excluded
 
 
-def escape_lane(track, pavement, station, offset):
+def escape_lane(track, pavement, station, offset, *, clearance=None):
     """Sample a strip for horizontal root motion, not just the destination."""
     _, tangent, xy = survey_frame(track)
     forward = tangent(station)
     across = np.array([-forward[1], forward[0]]) * np.sign(offset)
     begin = xy(station, offset)
-    start = pavement.sample(*begin)
-    if start is None:
-        return None
     half = np.interp(station, track.station, track.width) / 2
     distance = max(5., half + 3.6 - abs(offset))
     depths = np.linspace(0., distance, int(np.ceil(distance / .4)) + 1)
     # Cover the five-degree skew in the body yaw and a foot on either side.
     path = begin + depths[:, None] * (across + forward * np.tan(np.radians(5)))
     strip = path[:, None, :] + np.array([-.42, 0., .42])[:, None] * forward
-    for point in strip.reshape(-1, 2):
+    lane = strip.reshape(-1, 2)
+    if clearance is not None and np.any(clearance(lane) < 0):
+        return None
+    start = pavement.sample(*begin)
+    if start is None:
+        return None
+    # A runner usually loses ground on the bank. Test the far feet
+    # first, preserving the complete grid and the returned order.
+    for point in lane[::-1]:
         hit = pavement.sample(*point) or track.ground.sample(*point)
         if hit is None or abs(hit[0] - start[0]) > .20 or hit[1] > .28:
             return None
-    return strip.reshape(-1, 2)
+    return lane
 
 
 def banks(start, finish, length, turn, rng, density):
