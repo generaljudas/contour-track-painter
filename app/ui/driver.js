@@ -1,5 +1,6 @@
 import {Camera, dot, hitSurface, parsePacket, surfaceVertices, poseOf, paintedFaces} from './driver_math.js';
 import {Renderer} from './driver_gl.js';
+import {PowerDriver} from './power_view.js';
 import {DressingDriver} from './dressing_driver.js';
 
 import {Distance,InstanceBatch,SceneryCells,distanceFor,modelBounds} from './driver_distance.js';
@@ -34,6 +35,8 @@ export class Driver {
  }
  get ready(){return !!this.ground}
  resetScene() {
+  this.power?.dispose();
+  this.power=null;
   this.dressing?.dispose();
   this.dressing=null;
   this.apron=null;
@@ -447,6 +450,10 @@ export class Driver {
   const ground=[this.road,this.ground,...this.paint];
   if(this.surround)ground.push(this.surround);
   const objects=[...groups.keys()];
+  if(state.edits){
+   this.power??=new PowerDriver(this.renderer,this.redraw);
+   objects.push(...this.power.draw(state.doc,x,y,distanceFor('Props',factor),preview?selection:null));
+  }
   if(state.dressing){
    this.dressing??=new DressingDriver(this.renderer);
    objects.push(...this.dressing.draw(state.dressing,x,y,distanceFor('Spectators',factor)));
@@ -462,7 +469,13 @@ export class Driver {
   if(events)messages.push('Standard landscape');
   if(blocked+omitted)messages.push((blocked+omitted)+' off ground or blocked');
   if(this.preparingApron)messages.push('Preparing dune foliage');
+  const warnings=[...this.warnings];
+  if(state.edits&&this.power?.controller)messages.push('Checking lines');
+  if(state.edits&&this.power?.error){
+   messages.push('Check power line');
+   warnings.push(this.power.error);
+  }
   if(this.warnings.size)messages.push(this.warnings.size+' preview warnings');
-  this.status(messages.join('  ·  '),[...this.warnings].join('\n'));
+  this.status(messages.join('  ·  '),warnings.join('\n'));
  }
 }

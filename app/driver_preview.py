@@ -270,6 +270,44 @@ def poses(doc):
             for p in result]
 
 
+def power(doc):
+    """Return wire sections in the exact survey pose, with local issues for edited sites."""
+    import power_lines as lines
+    from landmark_sites import road_index
+    rows = doc.get('added') if isinstance(doc, dict) else None
+    if (not isinstance(rows, list) or not 1 <= len(rows) <= 512
+            or any(not isinstance(r, dict) or not lines.split_id(r.get('id'))
+                   or r.get('asset') not in lines.POLES for r in rows)):
+        raise ValueError('Expected up to 512 saved power-line supports.')
+    t = validate(doc)
+    if not t.info.get('new_stage'):
+        raise ValueError('Use a surveyed LiDAR road for power lines.')
+    road, edge = road_index(t)
+    lane = lines.lane_surface(t)
+    poses = dict(zip((p['id'] for p in rows), locate_placements(t.key, rows), strict=True))
+    arrays, sections, issues = [], [], []
+    for _, group in lines.connected(rows):
+        run = []
+        try:
+            for p in group:
+                location = poses[p['id']]
+                if isinstance(location, PlacementError):
+                    raise location
+                s, _, _, z, axes = location
+                run.append(dict(p, position=[p['x'],p['y'],z], axes=axes, station_m=s))
+            spans, _ = lines.checked_run(run, t, road, edge, doc.get('road_texture_width_m') or 0., lane)
+            for a, b, wire in zip(run[:-1],run[1:],spans,strict=True):
+                xyz, indices, normals, _, uv = lines.section_geometry([wire])
+                data = np.column_stack((xyz,normals,uv[:,0]))
+                arrays.extend((data.astype('<f4'), indices.astype('<u4')))
+                sections.append(dict(a=a['position'][:2], b=b['position'][:2], ids=[a['id'], b['id']],
+                                     vertices=len(data), count=int(indices.size)))
+        except (ValueError, KeyError) as exc:
+            where = f" near {run[0]['station_m']/1000:.2f} km" if run else ''
+            issues.append(f'Power line{where} · {exc}')
+    return packet(dict(sections=sections,issues=issues), *arrays)
+
+
 def request(method, path, query, body, get_track):
     if method=='POST' and path=='habitat':
         from landmark_assets import HARD, generated
@@ -286,6 +324,8 @@ def request(method, path, query, body, get_track):
         retained = clear_apron(body,[r['placement'] for r in cached])
         ids = {p['id'] for p in retained}
         return [r for r in cached if r['placement']['id'] in ids]
+    if method == 'POST' and path == 'power':
+        return 'application/octet-stream', power(body)
     if method == 'POST' and path == 'poses':
         return poses(body)
     if method != 'GET':

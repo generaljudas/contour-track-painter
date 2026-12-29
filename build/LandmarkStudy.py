@@ -27,7 +27,7 @@ def run(args):
             root = Path(scratch)
             os.environ.update(LOCALAPPDATA=str(root/'profile'),CONTOUR_DATA=str(root/'work'),
                               ACR_STAGE_LAB=str(APP/'engine'),CONTOUR_BUNDLED_ENGINE='1')
-            profile = landmark_probe.measure()
+            profile = landmark_probe.measure(power=args.power)
             write(args.output,profile)
             return f"Measured {len(profile['boxes'])} available meshes for build {profile['build']}."
     if len(args.seed)>256 or len(set(args.seed))!=len(args.seed):
@@ -50,6 +50,7 @@ def main():
     actions = parser.add_subparsers(dest='action',required=True)
     measure = actions.add_parser('measure',help='Read the prepared local ACR mesh catalog')
     measure.add_argument('output',type=Path)
+    measure.add_argument('--power',action='store_true',help='Also measure optional power-line support sockets')
     compare = actions.add_parser('compare',help='Use a full road JSON and a previously measured profile')
     compare.add_argument('road',type=Path)
     compare.add_argument('profile',type=Path)

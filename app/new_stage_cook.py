@@ -31,7 +31,8 @@ def extended_visibility(track):
             and track.road.get('surface') == 'fine_gravel')
 
 
-def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=False, extended=False):
+def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=False, extended=False,
+            power_lines=False):
     # Stored in the build and the pending job. Only the road writer
     # participates in the immutable ground key.
     from replay_cameras import VERSION as replay
@@ -62,6 +63,9 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         del versions['gravel_uv'], versions['gravel_surface']
         from forest_pavement import STYLE as pavement_style
         versions.update(forest_pavement=19, ground=pavement_style)
+    if power_lines:
+        from native_lines import VERSION as line_version
+        versions['power_lines'] = line_version
     return versions
 
 
@@ -322,7 +326,7 @@ def distant_trees(plants, assets, track, *, paved_exterior=False):
 
 
 def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, forest=False, exterior=False,
-                 legacy_order=False):
+                 legacy_order=False, line_verge=0.):
     from native_cook import FOREST_PACKING, compact_batches
     from native_foliage import encode, encode_structure, uses_static_mesh
     from forest_canopy import SLOTS, WILLOW
@@ -346,8 +350,14 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
     far = distant_trees(plants, assets, track, paved_exterior=pavement and exterior) if forest else set()
     span = (75 if packing else 100) if exterior else 50
     structures = []
+    tagged = []
     for plant in plants:
         mesh = assets[plant['mesh']]['path']
+        if '-power-' in plant['id']:
+            from power_lines import split_id
+            if split_id(plant['id']):
+                tagged.append(dict(plant,asset=mesh))
+                continue
         if uses_static_mesh(mesh):
             structures.append(((mesh, False), [plant]))
             continue
@@ -381,6 +391,12 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
         record['placement_ids'] = [p['id'] for p in batch]
         records.append(record)
         outputs.append((main_path[:-5]+'/_Generated_/'+record['copy_id']+'.umap', raw))
+    if tagged:
+        from native_lines import build_runs
+        progress('Checking overhead lines, support sockets and road clearance.')
+        for raw, record in build_runs(tagged, fit, track, index_start+len(records), line_verge):
+            records.append(record)
+            outputs.append((main_path[:-5]+'/_Generated_/'+record['copy_id']+'.umap', raw))
     return records, outputs
 
 
@@ -529,7 +545,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         course.extend(posts['fixtures'])
     # Only the pinned trial reproduces the donor's original, mismatched instance map.
     order_options = {'legacy_order': True} if driver_trial else {}
-    records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress, forest=forest, **order_options)
+    records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress, forest=forest,
+                                  line_verge=doc.get('road_texture_width_m') or 0., **order_options)
     # Generated fixtures have their own inventory. Painted IDs still cover
     # exactly the saved draft and incremental edits can retain these cells.
     course_records = []
@@ -789,6 +806,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
                 project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(
                     driver_trial=driver_trial, forest=forest, pavement=pavement,
                     extended=forest and extended_visibility(track),
+                    power_lines=any(r.get('wire_version') or r.get('isolated_support') for r in records),
                     wide_survey=forest and not pavement and dune_fade.wide_survey(track)),
                 photo_sha256=fingerprint(doc.get("loading_photo")), lighting=lighting,
                 representation='lidar-world-native-hism', changes=len(doc.get('added', [])),
@@ -797,7 +815,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
                 native_instances=len(plants), native_cells=len(records), records=records,
                 compact_cells=True, baked_additions=0, baseline_total_instances=0,
                 baseline_native_instances=0, baseline_baked_instances_remaining=0,
-                baseline_removals=0, native_meshes=sorted({record['mesh'] for record in records}),
+                baseline_removals=0, native_meshes=sorted({mesh for record in records for mesh in record.get('meshes', [record['mesh']])}),
                 shared_mesh_reference=True, protected_existing_world_exports_unchanged=True,
                 providers=[], chunks={**saved['chunks'], **hashes},
                 container_chunks={saved['stem']:saved['chunks'], stem:hashes},

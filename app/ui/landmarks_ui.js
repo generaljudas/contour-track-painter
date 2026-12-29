@@ -1,12 +1,14 @@
+import {supports,powerID,spanCount} from './power_view.js';
+
 const $=id=>document.getElementById(id);
-const filters=['siteField','siteHay','siteYard','siteHome','siteWork'];
+const filters=['siteField','siteHay','siteYard','siteHome','siteWork','sitePower'];
 const modes={q:'quiet',v:'varied',f:'fields'};
-const labels={field:'Open field',hay:'Hay field',timber:'Timber landing',farm:'Farmyard',house:'House',solar:'Solar row',cabin:'Cabin'};
+const labels={field:'Open field',hay:'Hay field',timber:'Timber landing',farm:'Farmyard',house:'House',solar:'Solar row',cabin:'Cabin',power:'Power line'};
 const pattern=/^((?:welsh-forest-v2-(?:munster-)?|greece-soft-fill-v2-[is]-)site1-([qvf])([0-9a-f]{8})-(field|hay|timber|farm|house|solar|cabin)-[0-9a-f]{16}-)\d+$/;
 
 export function readSite(id){
  if(!id?.includes('-site1-'))return;
- const m=pattern.exec(id);
+ const m=id.includes('-power-')?powerID.exec(id):pattern.exec(id);
  return m&&{key:m[1],mode:modes[m[2]],seed:parseInt(m[3],16),kind:m[4]};
 }
 
@@ -39,6 +41,15 @@ function list(select,texts){
  if(texts.length)select.selectedIndex=0;
 }
 const km=s=>(s/1000).toFixed(2)+' km';
+
+function siteDescription(site){
+ const line=site.power;
+ if(!line)return site.area_m2?Math.round(site.area_m2).toLocaleString()+' m²':site.pieces+' pcs';
+ const detail=site.pieces+' poles · '+line.conductors+' wire'+(line.conductors===1?'':'s');
+ if(line.lane_gap_m!=null)return detail+' · road '+line.lane_gap_m.toFixed(1)+' m';
+ if(line.road_gap_m!=null)return detail+' · verge '+line.road_gap_m.toFixed(1)+' m';
+ return detail;
+}
 
 export class LandmarksUI {
  constructor({current,station,visit,note,redraw}){
@@ -80,7 +91,7 @@ export class LandmarksUI {
   $('siteFilter').hidden=!active||this.mode.value==='fields';
   $('siteHint').textContent=!active?'Optional fields, buildings and clearings on suitable ground.':
    this.mode.value==='fields'?'Open the canopy on gentle ground. No buildings or props.':
-   'Choose a landscape to preview suitable fields, yards and structures. Shuffle to vary the sites.';
+   'Choose features for fields, buildings and power lines. Shuffle to vary the sites.';
  }
  render(doc,busy){
   if(!doc||this.document!==doc||busy)this.stop();
@@ -95,7 +106,7 @@ export class LandmarksUI {
     }
    }
    if(this.document!==doc){
-    for(const id of filters)$(id).checked=true;
+    for(const id of filters)$(id).checked=id!=='sitePower'||!!supports(doc.added).length;
     $('siteFilter').open=false;
    }
    if(this.document!==doc||choice){
@@ -120,12 +131,13 @@ export class LandmarksUI {
   if(options.mode!=='fields'){
    const all=['field','hay',forest?'cabin':'farm','house',forest?'timber':'solar'];
    const families=all.filter((kind,i)=>$(filters[i]).checked);
+   if($('sitePower').checked)families.push('power');
    if(!families.length){
     $('siteFilter').open=true;
     $('siteField').focus();
     throw Error('Choose at least one feature or turn landmarks off.');
    }
-   if(families.length!==all.length)options.families=families;
+   if($('sitePower').checked||families.length!==all.length)options.families=families;
   }
   return options;
  }
@@ -137,8 +149,8 @@ export class LandmarksUI {
  }
  proposal(selected){
   const el=$('siteProposal');
-  list(el,this.sites.map(s=>(this.keep.has(s.group)?'✓ ':'')+km(s.station_m)+' · '+(s.side>0?'Right':'Left')+' · '+labels[s.kind]+
-   (s.area_m2?' · '+Math.round(s.area_m2).toLocaleString()+' m²':' · '+s.pieces+' pcs')));
+  list(el,this.sites.map(s=>(this.keep.has(s.group)?'✓ ':'')+km(s.station_m)+' · '+
+   (s.side>0?'Right':'Left')+' · '+labels[s.kind]+' · '+siteDescription(s)));
   const i=this.sites.findIndex(s=>s.group===selected);
   if(i>=0)el.selectedIndex=i;
   this.showPin();
@@ -188,7 +200,8 @@ export class LandmarksUI {
   }
   this.serial=serial;
   $('siteBrowserInfo').textContent='Visit the current placements or select a whole group in Driver view. Selection leaves the painting unchanged.';
-  list($('siteVisits'),this.groups.map(g=>km(g.station)+' · '+labels[g.kind]+' · '+g.rows.length.toLocaleString()+' items'));
+  list($('siteVisits'),this.groups.map(g=>km(g.station)+' · '+labels[g.kind]+' · '+g.rows.length.toLocaleString()+
+    (g.kind==='power'?' poles · '+spanCount(g.rows)+' spans':' items')));
   const index=this.groups.findIndex(g=>g.key===this.focused?.key);
   if(index>=0)$('siteVisits').selectedIndex=index;
   $('siteBrowser').showModal();

@@ -343,7 +343,7 @@ Review the result in **Plan** or **Driver** view. **Undo** restores the previous
 
 To break up the drive with an open field, a small yard or a line of solar panels, open **Ecosystem** or **Custom autofill** on a full route.
 
-1. Under **Landmarks**, choose **Occasional landmarks**, **Varied landmarks** or **Fields and glades only**. The default is **Off**. Expand **Choose features** to narrow the mix. A farm or solar row needs Desert Gravel. A cabin or timber landing needs forest. Both can have hay fields and houses.
+1. Under **Landmarks**, choose **Occasional landmarks**, **Varied landmarks** or **Fields and glades only**. The default is **Off**. Expand **Choose features** to narrow the mix. A farm or solar row needs Desert Gravel. A cabin or timber landing needs forest. Both can have hay fields and houses. Turn on **Power lines (preview)** for connected poles. [See how to inspect and edit a line](landmarks.md#follow-a-power-line).
 2. Pick the ecosystem or click **Apply fill**. Look through the proposed sites by distance and side. A large building needs a broad, gentle shelf. On steep or narrow ground you may see only small clearings, or no sites at all.
 3. Select a favourite and tick **Keep this site when shuffling**. Repeat for any others. **Try another layout** keeps those sites and reuses the original vegetation. Cancel leaves the painting untouched.
 4. Choose a site and click **Apply and visit**. Use the arrows on the map to move between sites. **Driver view** turns the camera towards the group. **Visit landmarks** also works after reopening your draft. **Select group** lets you adjust or remove the pieces together.

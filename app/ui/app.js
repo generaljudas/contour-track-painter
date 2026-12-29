@@ -1361,7 +1361,7 @@ function visitLandmark(group,action){
   const [ex,ey,ez]=driver.camera.eye;
   const ground=view.survey.height(x,y)??ez-1.55;
   driver.camera.yaw=Math.atan2(y-ey,x-ex);
-  driver.camera.pitch=Math.atan2(ground+1.-ez,Math.hypot(x-ex,y-ey));
+  driver.camera.pitch=Math.atan2(ground+(group.kind==='power'?5:1)-ez,Math.hypot(x-ex,y-ey));
   tool('select');
   if(action==='Select'){
    selection=new Set(group.rows);selected=group.rows.at(-1);

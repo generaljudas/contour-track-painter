@@ -10,6 +10,8 @@ from scipy.spatial import cKDTree
 
 from habitat import smooth, noise
 import landmark_assets as assets
+import power_lines
+from power_layout import palettes
 from landmark_layout import Box, compose
 from landmark_sites import Survey
 
@@ -29,6 +31,8 @@ def options(spec, forest):
         raise ValueError('Use quiet, varied or fields and a whole seed from 0 to 4294967295.')
     choices = ('field',) if mode=='fields' else TYPES[forest]
     kinds = spec.get('families',list(choices))
+    if mode!='fields':
+        choices += ('power',)  # Opt in. Existing seed-only requests keep the original families.
     if (not isinstance(kinds,list) or not kinds or not all(isinstance(k,str) and k in choices for k in kinds)
             or len(set(kinds))!=len(kinds)):
         raise ValueError('Choose distinct landmark families for this landscape from '+', '.join(choices)+'.')
@@ -52,6 +56,7 @@ def manual_inputs(rows):
 def supported(forest, library):
     grass = (assets.WILD if forest else assets.FIELD_GRASS) in library
     return {'field': grass,
+            'power':bool(palettes(forest,library)),
             'hay': grass and (assets.HAY if forest else assets.BALE) in library,
             'farm': bool(library.intersection(assets.YARDS)),
             'solar': assets.PANEL in library,
@@ -72,6 +77,9 @@ def ranked(sites, kind, forest):
         if kind=='hay':
             good &= (depth>=17.) & (offset>13.)
         score = (.18-grade)*3.+np.minimum(depth,54.)/28.-abs(offset-.62*depth)/14.
+    elif kind=='power':
+        good = (grade<.28) & (offset>=11.) & (offset<=35.)
+        score = -.85*grade-abs(offset-(16. if forest else 19.))/16.
     else:
         limit = dict(timber=.16,cabin=.125,farm=.13,solar=.15,house=.055)[kind]
         minimum = dict(timber=9.,cabin=10.,farm=9.,solar=10.,house=21. if forest else 32.)[kind]
@@ -80,7 +88,7 @@ def ranked(sites, kind, forest):
     ids = np.flatnonzero(good)
     # Do not always exhaust the flattest station first.
     # Per-site priorities stay stable if an unrelated candidate or family is absent.
-    shift = ('house','cabin','farm','solar','field','hay','timber').index(kind)*7
+    shift = ('house','cabin','farm','solar','field','hay','timber','power').index(kind)*7
     draw = np.fromiter(((sites[j].key>>shift)&0xffff for j in ids),float,len(ids))
     weight = score[ids]+(draw/65535.-.5)*1.52
     return [sites[j] for j in ids[np.argsort(weight,kind='stable')[::-1]]]
@@ -108,8 +116,9 @@ def plan(survey, settings, forest, library, progress, kept=()):
     taken = [(g.site,g.extent()) for g in groups]
     attempts = Counter()
     counts = Counter(g.kind for g in groups)
-    limits = {'house':math.ceil(survey.length/6000), 'solar':math.ceil(survey.length/3900)}
-    weights = {'house':.42,'field':2.7,'hay':.98,'farm':1.42,'cabin':1.23,'timber':1.68,'solar':.76}
+    limits = {'house':math.ceil(survey.length/6000), 'solar':math.ceil(survey.length/3900),
+              'power':math.ceil(survey.length/(3000 if len(kinds)>1 else 1450))}
+    weights = {'house':.42,'field':2.7,'hay':.98,'farm':1.42,'cabin':1.23,'timber':1.68,'solar':.76,'power':1.08}
     caps = {k:min(len(pools[k]),max(32,min(210,number*11))) for k in kinds}
     active = [k for k in kinds if caps[k] and counts[k]<limits.get(k,49)]
     while active and len(groups)<number:
@@ -134,8 +143,15 @@ def plan(survey, settings, forest, library, progress, kept=()):
             if not group:
                 rejected[kind] += 1
                 continue
+            reach = group.extent()
+            # Long lines can reach beyond an ordinary site's reservation. Check
+            # the actual span before clearing anything around an existing site.
+            if group.line is not None and any(
+                    np.linalg.norm(s.xy-site.xy)<other+reach+3. for s,other in taken):
+                rejected['spacing'] += 1
+                continue
             groups.append(group)
-            taken.append((site,group.extent()))
+            taken.append((site,reach))
             counts[kind] += 1
             if counts[kind]>=limits.get(kind,49):
                 active.remove(kind)
@@ -159,6 +175,11 @@ def thin(group, q, paths, scale):
         # Keep a glimpse from the road through waist-high dry grass.
         tall = np.array([p==assets.FIELD_GRASS or 'HighGrass' in p for p in paths])
         remove |= tall & (mouth < .55)
+    if group.line is not None:
+        corridor = group.line.query(q)[0]-reach
+        heights = np.array([assets.bounds(path)[1][2] for path in paths])*scale
+        # Leave low cover in place. Use full crown radius under each span.
+        remove |= (heights > 3.5) & (corridor < 1.)
     seed = group.site.key%104729
     rng = np.random.default_rng(seed+11)
     irregular = noise(q,6.4,seed)+.36*noise(q,2.5,seed+1)
@@ -207,6 +228,8 @@ def blend(rows, groups, tag, pinned=None):
                           x=float(site.xy[0]),y=float(site.xy[1]),area_m2=round(group.area,1),
                           reach_m=round(group.extent(),2),pieces=len(group.pieces),
                           planted=len(group.plants),cleared=count))
+        if group.wires:
+            notes[-1]['power'] = group.wires
     keep = [rows[i] for i in np.flatnonzero(~cleared)]
     return keep+added,notes
 
@@ -240,7 +263,8 @@ def enrich(track, result, settings, *, forest=False, pavement=False, imperial=Fa
     validate_width(verge)
     progress('Measuring clear ground, road returns and hand-placed objects.')
     installed = catalog()
-    library = {p for p in assets.available(forest) if installed.get(p,{}).get('available',False)}
+    palette = assets.available(forest,power='power' in settings['families'])
+    library = {p for p in palette if installed.get(p,{}).get('available',False)}
     discs = assets.manual_discs(manual_inputs(manual_items),installed)
     survey = Survey(track,discs,settings['seed'],verge)
     saved = kept or {}
@@ -253,7 +277,7 @@ def enrich(track, result, settings, *, forest=False, pavement=False, imperial=Fa
     count = sum(n['planted']+n['pieces'] for n in notes)
     report.update(settings=settings,sites=notes,added=count,
                   placement_digest=placement_digest(planted[-count:] if count else []),
-                  cleared=sum(n['cleared'] for n in notes),missing=sorted(assets.available(forest)-library))
+                  cleared=sum(n['cleared'] for n in notes),missing=sorted(palette-library))
     stats = dict(result['stats'],landmarks=report,placed=len(planted),
                  asset_counts=dict(Counter(p['asset'] for p in planted)))
     return dict(result,placements=planted,stats=stats)
@@ -271,4 +295,12 @@ def clear_apron(placed, band):
         if len(ids):
             radius = [assets.radius(band[j]['asset'])*band[j]['scale'] for j in ids]
             keep[ids] &= box.distance(tree.data[ids])>np.asarray(radius)+.4
+    if any(p.get('asset') in assets.POLES for p in placed):
+        for _, poles in power_lines.connected(placed):
+            for a,b in zip(poles,poles[1:]):
+                line = np.linspace([a['x'],a['y']],[b['x'],b['y']],101)
+                ids = np.asarray(tree.query_ball_point(line[50],np.linalg.norm(line[50]-line[0])+45.),dtype=int)
+                if len(ids):
+                    radii = np.array([assets.radius(band[j]['asset'])*band[j]['scale'] for j in ids])
+                    keep[ids] &= cKDTree(line).query(tree.data[ids])[0] > radii + 3.
     return [band[i] for i in np.flatnonzero(keep)]

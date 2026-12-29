@@ -56,3 +56,56 @@ python -B docs/stage-performance/landscape/network_probe.py "$env:TEMP/ContourOv
 ```
 
 Use `--world GreeceS3Elatia MonteCarloS2Sisteron` for a smaller sample. The probe checks actor counts, component populations and each strip's topology. Its support candidates cover the surveyed pylon, wooden beam and street lamp families. It rejects unknown layouts. The [spatial measurements](measure.py) require an updated local census marked `world-v2`. Recompute the positions before setting this field. The marker alone cannot fix old input.
+
+## Testing generated lines
+
+**Source preview, 29 December 2026.** [Turn on Power lines in Autofill](../../landmarks.md#follow-a-power-line) for a sparse mixture or to isolate the feature. The [line planner](../../../app/power_layout.py) uses new geometry on the author's survey. It can follow a bank, change sides along a shallow bend, or cross directly. Eleven pole models supply 30 named socket positions from the installed game. A terminal pole with only incoming points can end a run. The [wire builder](../../../app/power_lines.py) derives varying sag from the site key, reads the full pose at both ends and builds four-sided tubes with a texture seam. It rejects mismatched sockets, crossed conductors, unsuitable scales and unsupported edits. No stock path, stock actor layout, socket table or game mesh ships with this study.
+
+### What changed during testing
+
+1. A first implementation found 25 sites near the road in 128 trials. A closer comparison found zero near the centre. The planting surface deliberately has a hole at the driving lane. On North Wales Ridge, 523 of 523 sampled centreline points missed the vegetation surface. All 523 hit the separate driving mesh.
+2. Adding that mesh enabled crossings. Then 564 of 1,036 spans approached the centreline because a two-pole crossing was much easier to fit than a chain of several posts. The final search gives bank-following runs more chances and permits an oblique change of bank within a longer run. It has no minimum quota.
+3. Checking every half metre missed four layouts with gaps in the surveyed terrain. On another layout, closer spacing found a 6.327 m gap over the buffered road, under the chosen 6.35 m threshold. The [current check](../../../app/power_clearance.py) clips every straight segment to overlapping triangles and checks both ends of each interval. A union sweep rejects uncovered portions. The highest overlapping surface governs. On the same seeds, seven layouts changed.
+
+### Four Welsh surveys
+
+For each of North Wales Run, North Wales Ridge, Hafren Ridge and Hafren Long, request only `power` in Varied mode for seeds 0 to 31, once per style. Each nonempty proposal has a distinct hash of the sorted models, coordinates, yaw and scale rounded to four decimals. Ignore all IDs. The hash measures geometric differences. Visual repetition still needs human review.
+
+| Result | Desert | Forest |
+| --- | ---: | ---: |
+| Nonempty layouts out of 128 | 128 | 127 |
+| Runs | 788 | 565 |
+| Poles | 2,087 | 1,570 |
+| Spans | 1,299 | 1,005 |
+| Median span | 40.55 m | 30.71 m |
+| Spans with three wires | 738 | 371 |
+| Spans changing pole model | 635 | 680 |
+| Wires | 2,775 | 1,747 |
+| Spans crossing the centreline | 222 | 76 |
+| Crossings within runs of three or more poles | 14 | 13 |
+| Independent vertical samples | 1,174,675 | 551,777 |
+| Minimum measured terrain gap | 5.007 m | 5.096 m |
+| Minimum measured road corridor gap | 6.378 m | 6.490 m |
+| Minimum measured centreline crossing gap | 6.408 m | 6.621 m |
+
+The [independent study](check_lines.py) relocates the poles with scalar ground rays. It intersects each wire segment with the original survey centreline using the [stock study method](networks.py) and samples the actual wire axes at intervals up to 10 cm against the lane and terrain. Gaps here subtract the tube radius. The road corridor includes the verge and a conservative allowance for the widths and index spacing. The 298 crossing spans out of 2,304 are a comparison with the 70 crossing pairs out of 626 in stock scenes. The route populations, available models and search areas differ.
+
+### Build and inspect locally
+
+First measure the installed meshes into a private file. Then provide four separate Contour `road.json` files. The study stage below needs only the recorded profile, roads and the usual Python dependencies. The final command uses installed assets for a separate native encoding test. Choose new output paths.
+
+```powershell
+python -I -B build/LandmarkStudy.py measure local-lines.json --power
+python -B docs/stage-performance/landscape/check_lines.py local-lines.json results.json $run $ridge $hafren $long --seeds 32
+python -B build/VerifyLandmarks.py --starter north-wales-run hafren-ridge north-wales-ridge hafren-long shelf --power only --encode --seed 0 2 3 5 8 11 15 22
+```
+
+The 80 native checks above encoded 1,041 supports and 1,372 wires across 668 spans. Each of 373 runs had one [native cell](../../../app/native_lines.py) with a plain actor, individual static supports and a procedural section using the installed cable material. The reader checks attachment, transforms, component types, dependencies, body identity, material, vertices, indices and the bounds needed to cover the whole line. Isolated survivors become independent static supports. A draft containing connected lines uses a full scenery pass to prevent obsolete links after edits.
+
+Repeat the last check with `--power mix --encode --seed 4 12 13` to include the original families. The 30 mixed layouts produced 432 sites and 16,392 placements, encoded in 905 groups. Twenty-five layouts combined power lines with other features. Five had no line. The 44 line sites carried 132 wires on 72 spans.
+
+Two full offline builds used North Wales Ridge and only this optional family on top of ordinary planting. Desert seed 4 contained 408,915 placements, 17 poles and 33 wires. Forest seed 12 contained 442,928 placements, 16 poles and 29 wires. Each had 11 spans. Both passed the six-file package and dependency audit with zero omitted placements. An independent check decoded the cable sections from the packaged archives. All 5,152 triangles matched the Driver packets after converting winding, with a largest position difference of 0.122 mm over 3,530 vertices. The two Driver sessions applied the proposed sites and restored the original placement counts with Undo and Redo.
+
+Every nonempty subset of each of the eleven runs was then encoded again, reversing the input order within each run. All 97 edited cases preserved exactly the consecutive pairs that survived, including 76 isolated supports across the variants. No wire bridged a removed support.
+
+In-game material appearance, collision behaviour, distant visibility, streaming, shadow cost, driving and replay views still need testing. Follow the [controlled performance protocol](../README.md#6-the-test-that-can-decide-the-performance-question).
