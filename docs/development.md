@@ -210,6 +210,18 @@ Set environment overrides before launching the host or importing worker modules.
 
 The host resolves its packaged worker at `runtime/python/python.exe`. User setup lives outside the application under Local AppData. Projects, logs, WebView2 profile, exports and builds use the selected workspace. Preserve manual Save and Save As, and resolve unsaved work before changing a live runtime.
 
+### Check the stock reader
+
+For source previews, point `CONTOUR_GAME_ROOT` at a supported local installation. From a checkout, use the Python environment for the matching package or source tree. Supply the folder containing `project.py`, the bundled engine and the runtime. The tool creates temporary editor state, reads only the stock catalog and prints aggregate results.
+
+```powershell
+python -B build/CheckStockReader.py --app '<prepared app>'
+```
+
+[CheckStockReader.py](../build/CheckStockReader.py) compares lengths and SHA-256 digests for a stable sample of featured assets, other catalog items, bulk files and prefixes. It exercises the one-shot reader and repeats with the shared process using one and four callers. Add `--catalog` to render every available thumbnail in memory and count the result types. No previews are written. A short or wrong reply, timeout or worker failure invalidates the active transfer. [Synthetic tests](../app/test_stock_reader.py) exercise limits, overlapping calls, recovery and Setup isolation without game data.
+
+A local run on 29 December 2026 matched all 137 reads (136,745,815 bytes). Wall times were 10.46 s for the one-shot reader, 0.62 s for the shared reader and 0.41 s with four callers. In the [first 36 asset test](editor-workflows.md#asset-previews), adding reuse brought empty-cache times to 1.25 s for Desert Gravel and 0.91 s for Forest Gravel on this machine. The OS cache and other work affect the timings. Measure the editor separately from in-game performance.
+
 ## Contour logo
 
 The Windows stage installer and its maintenance window draw the same mark in [Setup.cs](../driver/Setup.cs). Check both when changing the header. The [packager](../driver/package_trial.py) reads each stage outline from the download page's checked-in SVG at build time. Keep the 136 × 74 view box and single absolute polyline path, or update the parser and driver tests together.

@@ -64,6 +64,10 @@ def game():
     g.build,g.paks,g.max_read_bytes=build,paks,192*1024**2
     g.fs=GameFS(str(paks),include_mods=False)
     g.index=g.fs.index
+    if LAB == APP / 'engine':
+        import stock_reader
+        if stock_reader.available():
+            g.block_decoder = stock_reader.decode_blocks
     return g
 
 def category(path):
