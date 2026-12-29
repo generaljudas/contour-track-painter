@@ -176,10 +176,7 @@ def scan(game, key):
                 and pk.exports[e.outer].name.startswith("BC_BakedStaticCableActor_C_")
             ):
                 wires.append(read_wire(pk, e, cell))
-        # Candidate layouts can contain signalling NaNs. The reader rejects
-        # non-finite transforms before returning a component.
-        with np.errstate(invalid="ignore"):
-            components = {c.export: c for c in decode_components(pk, rules)}
+        components = {c.export: c for c in decode_components(pk, rules)}
         selected = {
             c.owner: c for c in components.values() if c.loc is not None and 0 <= c.owner < len(pk.exports)
         }

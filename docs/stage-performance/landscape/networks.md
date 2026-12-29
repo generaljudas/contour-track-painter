@@ -39,6 +39,12 @@ We re-read every selected component from the ten worlds. Of 20,017 single-mesh p
 
 Twelve of 58 family rows changed, affecting nine pylon rows, one lighting row and two electrical cabinet rows. Elatia now has 54 of 72 pylons within 40 m, up from the erroneous eight. Sisteron has 369 of 400, and 259 of 389 eligible neighbour triplets form an angle of at least 150°. The first edition reported 105 of 371. All population totals stand. No instance root used by the foliage sample had this attachment. The distance bands, fields, inventory and view tables reproduced without a changed value. No earlier stage build was rewritten.
 
+### Editor reader check
+
+Both the exact layout reader and the inferred layout reader now use `AttachParent` in the source preview. A zero-masked parent has no reference. The tape-hiding option in the vendored World Partition path still selects attached tape poles. They stay out of the ordinary world-space move list.
+
+The reader audit decoded 38,084 components in the ten levels and their generated cells. Of those with locations, 29,384 kept their root classification. Exactly 7,800 tape poles and 885 static actors changed from standalone to attached. The 439 components decoded in the Hafren South host level, forward cell and two marshal cells retained their classifications, including the eight race roles. Run `build/OfflineChecks.py` to exercise the header fixtures without a game install.
+
 ## Repeat the checks
 
 The [table verifier](verify.py) uses standard Python. The synthetic tests also use NumPy and SciPy. Run the probe only in a [configured checkout](../../development.md) with the supported game, packaged decoder and a disposable authoring workspace. Use a new destination. The probe reads stock packages through the editor's normal reader and writes only aggregate CSV.

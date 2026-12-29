@@ -8,11 +8,11 @@ Unversioned property indices are counted most-derived-class first, so the
 index of RelativeLocation differs per component class (StaticMeshComponent
 163, BoxComponent 125, SceneComponent 5, ...). In every class the three
 SceneComponent properties are consecutive: L = RelativeLocation,
-L+1 = RelativeRotation, L+2 = RelativeScale3D, and AttachParent is L-5.
+L+1 = RelativeRotation, L+2 = RelativeScale3D, and AttachParent is L-4.
 
 For each class we infer L by consensus: scan payloads for a location-like
 double triple and see which header index lines up with it. A component is a
-root (world-space transform) when AttachParent (L-5) is absent from its header.
+root (world-space transform) when AttachParent (L-4) is absent from its header.
 """
 
 from __future__ import annotations
@@ -27,6 +27,15 @@ from .unversioned import Reader
 from .zen import Package
 
 WORLD = 6.0e5  # |coordinate| bound in cm for this kind of level
+
+
+def is_world_root(location_index, present):
+    """UE 5.6 SceneComponent field 1 is AttachParent, 5 is RelativeLocation.
+
+    Field 0 is PhysicsVolume. An actor root can be attached to another
+    actor. Only value-bearing fields count, so a zero-masked parent is null.
+    """
+    return (location_index - 4) not in present
 
 
 @dataclass
@@ -171,6 +180,6 @@ def scene_transforms(pk: Package) -> list[SceneTransform]:
             rot = np.array(_triple(d, rot_off))
         if scale_off is not None:
             sc = np.array(_triple(d, scale_off))
-        root = (L - 5) not in hs
+        root = is_world_root(L, hs)
         out.append(SceneTransform(i, e.outer, loc_off, rot_off, scale_off, root, loc, rot, sc))
     return out, class_L
