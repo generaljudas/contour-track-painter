@@ -13,6 +13,11 @@ const origin='https://workspace.invalid';
 const practice=fs.readFileSync(path.join(ui,'editor_practice.js'),'utf8')
  .replace("key:'practice'","key:'"+stage+"',supports_dressing:true")
  .replace("project:{stage:stage.key","project:{stage:stage.key,stage_dressing:{density:'auto'}")
+ .replace('const terrain=new ArrayBuffer',`for(let i=0;i<105;i++){
+  const n=String(i).padStart(3,'0');
+  catalog.push({name:'Transmission tower '+n,source:'SM_Tower'+n,group:'Props',path:'/Game/Props/Valley/SM_Tower'+n});
+ }
+ const terrain=new ArrayBuffer`)
  .replace("addEventListener('DOMContentLoaded',()=>{","return;addEventListener('DOMContentLoaded',()=>{")
  .replace("localStorage.setItem('contour.wizardWelcome.v2','seen');",'');
 // The browser-only practice page has no driver backend. Supply one strip
@@ -111,9 +116,52 @@ async function run(){
   await click('stageTab');
   await sweep('Stage',[...base,'dressingDensity','showDressing','chooseLoadingPhoto']);
   await click('brushTab');await click('assetFilters');
-  await sweep('Filters',['assetFilters','clearFilters','testingFilter','sizeFilter']);
+  await sweep('Filters',['assetFilters','clearFilters','assetOrigin','testingFilter','sizeFilter','filterDone']);
   await key('Escape');assert.equal(await focus(),'assetFilters');
   await key('Control+f');assert.equal(await focus(),'search');
+  const cards=page.locator('#assetList .card');
+  const currentCard=()=>page.evaluate(()=>document.activeElement.dataset.path);
+  await get('collection').selectOption('local');
+  await get('search').fill('valley tower');
+  assert.equal(await cards.count(),36);
+  await click('assetLayout');
+  await sweep('Asset list',['assetLayout','assetCount','.asset-details .card','.asset-details .asset-caption']);
+  const first=await cards.first().elementHandle();
+  const right=await cards.nth(1).getAttribute('data-path');
+  await get('search').focus();await key('ArrowDown');await key('Shift+Enter');
+  assert.equal(await cards.first().getAttribute('data-pinned'),'true');
+  await key('Space');await visible('previewNotice');
+  await sweep('Asset preview',['pinPreview','previewTitle','previewPath','previewNext','previewIndex','usePreview']);
+  await key('ArrowRight');
+  assert.equal(await get('previewPath').textContent(),right);
+  await key('Escape');await page.waitForFunction(value=>document.activeElement.dataset.path===value,right);
+  await cards.nth(35).press('Space');await click('previewNext');await key('Escape');
+  await cards.nth(36).waitFor();
+  assert.equal(await currentCard(),await cards.nth(36).getAttribute('data-path'));
+  assert.equal(await cards.count(),84);
+  await page.locator('#assetList .more').click();
+  assert(await first.evaluate(e=>e.isConnected));
+  assert.equal(await currentCard(),await cards.nth(84).getAttribute('data-path'));
+  // Close is queued. A search before delivery must not expand the previous
+  // asset's page or pull focus back into the card grid.
+  await get('search').fill('Tower104');
+  assert.equal(await cards.count(),1);
+  await cards.first().press('Space');await visible('previewNotice');
+  await page.evaluate(async()=>{
+   const dialog=document.getElementById('previewDialog'),search=document.getElementById('search');
+   const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
+   dialog.close();search.focus();search.value='';search.dispatchEvent(new Event('input'));
+   await closed;
+  });
+  assert.equal(await cards.count(),36);assert.equal(await focus(),'search');
+  await get('search').fill('tower 001');await cards.first().press('Shift+Enter');
+  await get('search').fill('');await get('collection').selectOption('pinned');
+  assert.equal(await cards.count(),2);
+  await cards.first().click({button:'right'});await click('pinPreview');
+  await click('previewNext');await key('Escape');
+  await page.waitForFunction(value=>document.activeElement.dataset.path===value,right);
+  await key('Shift+Enter');assert.equal(await focus(),'search');
+  await get('collection').selectOption('ecosystem');await click('assetLayout');
   await get('search').fill('Olive');await key('ArrowDown');await key('Enter');
   await get('pinAsset').focus();await key('Space');
   assert.equal(await get('pinAsset').getAttribute('aria-pressed'),'true');

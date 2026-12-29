@@ -3,7 +3,8 @@
 const entries=[
  ['Library','Find an asset','Ctrl F','search'],
  ['Library','Browse favourites and collections','','collection'],
- ['Library','Filter by size or in-game check','','assetFilters'],
+ ['Library','Filter by source folder, size or in-game check','','assetFilters'],
+ ['Library','Grid or list with full asset names','','assetLayout'],
  ['Library','Preview and rotate the selected asset','','bigIcon'],
  ['Library','Star or unstar the selected asset','','pinAsset'],
  ['Library','Layers and placement counts','','paintLayersTab'],

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {assetIndex,findAssets,cardContent} from './ui/asset_finder.js';
 
 class Element {
  constructor(tag){this.tag=tag;this.children=[];this.parent=null;}
@@ -41,6 +42,7 @@ const spruce='/Game/Foliage/Trees/SpruceWales/SM_SpruceWales05';
 const maple='/Game/Foliage/Trees/Blackmaple/SM_Blackmaple01';
 const draft=(preset='elatia_360')=>({stage:'lidar-123456789abc',added:[],removed:[],far_away:{preset}});
 const context={
+ assetIndex,findAssets,cardContent,
  ctx:{assets:new Map([shrub,spruce,maple].map(path=>[path,{name:path,path}]))},
  doc:draft(),stage:{new_stage:true},chosen:null,selected:null,gesture:null,limit:36,
  history:[],future:[],live:false,selection:new Set(),groupPose:null,
@@ -50,7 +52,7 @@ const context={
  $:el,serial:0,pendingChanges:false,note:text=>notices.push(text),
  matchesSizeFilter:()=>true,matchesTestingFilter:()=>true,fineDetailSize:()=>null,
  assetArt:()=>new Element('span'),pick:a=>{context.chosen=a;},
- document:{createElement:tag=>Object.assign(new Element(tag),{dataset:{}}),
+ document:{createElement:tag=>Object.assign(new Element(tag),{dataset:{},ownerDocument:context.document}),
            createDocumentFragment:()=>new Element('fragment')},
  rpc(method,params){
   assert.equal(method,'asset.ecosystem');
@@ -152,7 +154,7 @@ function inspector(id){
  return previewElements.get(id);
 }
 const viewer={
- $:inspector,desk:{syncPreview(){}},encodeURIComponent,setTimeout,clearTimeout,
+ doc:{},libraryResults:[],libraryRevision:0,document:{},$:inspector,desk:{syncPreview(){}},encodeURIComponent,setTimeout,clearTimeout,
  json:url=>new Promise((resolve,reject)=>detail.push({url,resolve,reject}))
 };
 vm.runInNewContext(block('let previewAsset,previewTimer','function syncPalette()'),viewer);
@@ -166,10 +168,12 @@ await new Promise(resolve=>setImmediate(resolve));
 assert.equal(inspector('assetPreview').src,'data:image/png;base64,second');
 assert.match(inspector('previewNote').textContent,/Grey parts/);
 assert.match(inspector('previewNote').textContent,/Preview only/);
+assert.equal(inspector('usePreview').disabled,true);
 viewer.openPreview(asset);
 detail[2].resolve({mode:'no-mesh',png:'third'});
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(inspector('previewAngle').parentElement.hidden,true);
+assert.equal(inspector('usePreview').disabled,true);
 viewer.openPreview(asset);
 detail[3].resolve({mode:'edge-on',png:'rotate'});
 await new Promise(resolve=>setImmediate(resolve));
@@ -191,3 +195,26 @@ detail[6].resolve({mode:'textured',png:'upper'});
 detail[5].resolve({mode:'textured',png:'older'});
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(inspector('assetPreview').src,'data:image/png;base64,upper');
+assert.equal(inspector('usePreview').disabled,false);
+
+// Holding an arrow must not ask the thumbnail worker to render every model
+// passed during the repeat. Moving past the end keeps the current result.
+const lineup=['A','B','C','D'].map(name=>({asset:{name,path:'/'+name}}));
+viewer.libraryResults=lineup;
+viewer.openPreview(lineup[0].asset);
+let deferred;
+viewer.setTimeout=fn=>{deferred=fn;return 999};
+const move=()=>events.keydown({target:{closest:()=>false},key:'ArrowRight',repeat:true,preventDefault(){}});
+const queued=detail.length;
+move();move();move();move();
+assert.equal(inspector('previewPath').textContent,'/D');
+assert.equal(inspector('previewNext').disabled,true);
+assert.equal(inspector('usePreview').disabled,true);
+assert.equal(detail.length,queued);
+deferred();
+assert.equal(detail.length,queued+1);
+assert.match(detail.at(-1).url,/asset=%2FD&angle=0/);
+detail.at(-1).resolve({mode:'textured',png:'last'});
+detail[queued-1].resolve({mode:'textured',png:'obsolete'});
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(inspector('assetPreview').src,'data:image/png;base64,last');

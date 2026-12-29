@@ -1,6 +1,7 @@
 // Editor-only preferences never participate in a painting or a draft revision.
 import {testingDescription} from './asset_testing.js';
 import {toolFinder} from './tool_finder.js';
+import {bindAssetLayout,markFavourite} from './asset_finder.js';
 import {resizePanels} from './panel_widths.js';
 
 const $=id=>document.getElementById(id);
@@ -14,8 +15,9 @@ export function readFavourites(raw){
  return new Set();
 }
 
-export function filtersLabel(test,size){
+export function filtersLabel(test,size,origin=''){
  const parts=[];
+ if(origin)parts.push(origin);
  if(test==='tested')parts.push('Tested');
  if(test==='untested')parts.push('Untested');
  if(size==='details')parts.push('Fine only');
@@ -35,6 +37,7 @@ export function nextCard(index,count,columns,key){
 
 export function workbench({chosen,preview,refresh,notice,expand}){
  resizePanels();
+ bindAssetLayout($('assetList'),$('assetLayout'));
  const inspector=document.querySelector('.inspector');
  // Saved tools, larger labels and individual buttons can change the row count.
  const toolbar=document.querySelector('.viewport .tools');
@@ -67,6 +70,9 @@ export function workbench({chosen,preview,refresh,notice,expand}){
   try{localStorage.setItem(savedKey,JSON.stringify([...favourites]))}
   catch{notice('Favourites are available for this session only.')}
   if($('collection').value==='pinned')refresh(false);
+  else for(const card of $('assetList').querySelectorAll('.card')){
+   if(card.dataset.path===path)markFavourite(card,pinned(path));
+  }
  };
  function section(brush,reset=true){
   const selected=brush?'brush':'stage';
@@ -81,7 +87,7 @@ export function workbench({chosen,preview,refresh,notice,expand}){
 
  function options(open,focus=false){
   panel.hidden=!open;filter.setAttribute('aria-expanded',String(open));
-  if(focus)(open?$('testingFilter'):filter).focus({preventScroll:true});
+  if(focus)(open?$('assetOrigin'):filter).focus({preventScroll:true});
  }
  filter.onclick=()=>options(panel.hidden,true);
  $('filterDone').onclick=()=>options(false,true);
@@ -95,13 +101,15 @@ export function workbench({chosen,preview,refresh,notice,expand}){
   }
  });
  $('clearFilters').onclick=()=>{
-  $('group').value=$('search').value='';
+  $('assetOrigin').value=$('group').value=$('search').value='';
   $('sizeFilter').value='standard';$('testingFilter').value='all';
   $('testingHint').textContent=testingDescription('all');
   refresh(true);
  };
  function results(count){
-  const {label,description}=filtersLabel($('testingFilter').value,$('sizeFilter').value);
+  const origin=$('assetOrigin');
+  const {label,description}=filtersLabel($('testingFilter').value,$('sizeFilter').value,
+   origin.value?origin.selectedOptions[0].textContent:'');
   filter.textContent=label;filter.title=description;
   filter.setAttribute('aria-label',label+' · '+description);
   filter.classList.toggle('filtered',label!=='Filters');
@@ -144,7 +152,7 @@ export function workbench({chosen,preview,refresh,notice,expand}){
   target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
  }
  const finder=toolFinder({search,show});
- return {pinned,syncPin,syncPreview,section,results,options,search,finder};
+ return {pinned,toggle,syncPin,syncPreview,section,results,options,search,finder};
 }
 
 

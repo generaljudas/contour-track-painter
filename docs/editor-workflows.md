@@ -24,6 +24,14 @@ The comparison used the same 1.24 km synthetic survey, desert palette and local 
 
 The larger side panels cost horizontal map space at several sizes. Drag the edges to set a split. The editor remembers both widths in the local profile and temporarily constrains them as the window shrinks. With keyboard focus on an edge, left or right moves it 12 px. Shift reduces the step to 1 px. Home or a double-click restores both defaults. F expands the map. Personal layouts, Favourites and recent messages do not change a shared draft.
 
+## Finding similar assets
+
+On one local installation, 738 of 6,196 available catalog entries shared a display name with another entry. Comparing only the first 14 characters grouped 5,277 entries with at least one other item. The test counts prefixes. The actual number of visible letters depends on the panel width. Every name and source caption pair in the new list was distinct. The original source path remains available above the larger preview.
+
+In **All installed** at the default size setting, the old search returned 243 matches for `Hafren North` and none for `North Hafren`. Both queries now produce 313 matches on this installation. Folder names can match even when the title uses an abbreviation. Searching `Wales embankment 0103` returned two results, one mesh and one material. The group, folder, size, test and favourite filters still apply. Folder and asset names are clues to identity. Neither proves that the object can be built or driven past safely.
+
+The [layout check](../build/CheckEditorLayout.cjs) exercises the full-name list, the preview, quick favourites, keyboard focus, page boundaries and a search while the old preview closes. The local catalog check also compared same-name shrubs from four folders, checked a recovered landscape on a short screen and moved through assets with the rotation held at 15 degrees. Closing a preview restores the current result unless another search has already taken focus.
+
 ## Asset previews
 
 The library previously discarded an entire model when one material could not be read. The source preview retains readable sections, shades missing parts in grey and labels the result. If only the vertex and index data are readable, the inspector can still rotate a shape. Material tiles can also sample a referenced or streamed colour. A colour sample cannot reproduce the full layered material. The native writer still requires the original streams and sections.

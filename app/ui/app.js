@@ -8,6 +8,7 @@ import {roadEditor} from './road_editor.js';
 import {applyEdit} from './wizard_paint.js';
 import {helper} from "./helper.js";
 import {workbench,noticeLog} from "./workbench.js";
+import {assetIndex,findAssets,cardContent} from './asset_finder.js';
 import {assetAdvisory} from "./asset_advisory.js";
 import {matchesTestingFilter,testingDescription} from "./asset_testing.js";
 import {fineDetailSize,matchesSizeFilter} from "./asset_size.js";
@@ -710,52 +711,75 @@ async function loadEcosystem(){
   }
  }
 }
+let libraryResults=[],libraryRevision=0;
+function chooseAsset(asset){
+ pick(asset);desk.section(true);
+ if(live&&ctx.tool==='select')tool('stamp');
+}
+function populateResults(frag,start){
+ for(const row of libraryResults.slice(start,limit)){
+  const a=row.asset,b=document.createElement('button'),on=chosen?.path===a.path;
+  b.dataset.path=a.path;b.className='card'+(on?' selected':'');
+  b.setAttribute('aria-pressed',String(on));
+  cardContent(b,row,desk.pinned(a.path),assetArt(a),fineDetailSize(a.path)!==null);
+  b.onclick=()=>$('assetBrowser').open?openPreview(a,true):chooseAsset(a);
+  b.oncontextmenu=event=>{event.preventDefault();b.focus({preventScroll:true});openPreview(a,true)};
+  b.onkeydown=event=>{
+   if(event.altKey||event.ctrlKey||event.metaKey)return;
+   const star=event.key==='Enter'&&event.shiftKey;
+   if(!star&&event.key!==' ')return;
+   event.preventDefault();event.stopPropagation();
+   if(event.repeat)return;
+   if(!star)return openPreview(a,true);
+   const index=libraryResults.indexOf(row);
+   desk.toggle(a);
+   if(!b.isConnected)focusResult(index);
+  };
+  frag.append(b);
+ }
+ if(libraryResults.length>limit){
+  const more=document.createElement('button');more.className='more';more.textContent='Show more assets';
+  more.onclick=()=>{
+   const first=limit,fragment=document.createDocumentFragment();
+   limit+=48;populateResults(fragment,first);more.replaceWith(fragment);
+   focusResult(first);
+  };
+  frag.append(more);
+ }
+}
+function focusResult(index){
+ const grid=$('assetList');
+ if(index>=limit&&index<libraryResults.length){
+  const start=limit;
+  limit+=Math.ceil((index+1-limit)/48)*48;
+  const fragment=document.createDocumentFragment();
+  populateResults(fragment,start);grid.querySelector('.more')?.replaceWith(fragment);
+ }
+ const cards=grid.querySelectorAll('.card');
+ const target=cards[Math.min(index,cards.length-1)]||$('search');
+ target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
+}
 function refreshLibrary(reset=true){
- if(reset){limit=36;$('assetList').scrollTop=0}
+ if(reset){++libraryRevision;limit=36;$('assetList').scrollTop=0}
  library();
 }
 function library(){
- const text=$("search").value.trim().toLowerCase(),group=$("group").value,collection=$("collection").value;
+ const text=$("search").value,group=$("group").value,collection=$("collection").value;
  const kit=collection==="featured",saved=collection==='pinned',eco=collection==='ecosystem';
  resetEcosystem();
  $('alphaPalette').hidden=!eco||!stage?.new_stage;
  if(eco)loadEcosystem();
  else ecosystemPending=null;
  const size=$('sizeFilter').value,testing=$('testingFilter').value;
- const list=[...ctx.assets.values()].filter(a=>a.available!==false&&
+ const list=findAssets(assetIndex(ctx.assets),text,$('assetOrigin').value,a=>
   (!kit||a.featured)&&(!saved||desk.pinned(a.path))&&(!eco||ecosystemAssets?.has(a.path))&&
-  (!group||a.group===group)&&matchesSizeFilter(a.path,size)&&matchesTestingFilter(a.path,testing)&&
-  (!text||(a.name+" "+a.path).toLowerCase().includes(text)));
- $("catalogLabel").textContent=kit?'FIELD KIT':saved?'FAVOURITES':eco?'THIS ECOSYSTEM':'INSTALLED ASSETS';
+  (!group||a.group===group)&&matchesSizeFilter(a.path,size)&&matchesTestingFilter(a.path,testing));
+ libraryResults=list;
+ $("catalogLabel").textContent=kit?'FIELD KIT':saved?'FAVOURITES':eco?'ECOSYSTEM':'INSTALLED';
  $("assetCount").textContent=list.length.toLocaleString();
  desk.results(list.length);
  const frag=document.createDocumentFragment();
- for(const a of list.slice(0,limit)){
-  const b=document.createElement("button");
-  b.dataset.path=a.path;b.className="card"+(chosen?.path===a.path?" selected":"");
-  b.title=a.name+' · '+(a.source||a.path);
-  b.setAttribute('aria-label',b.title);
-  b.setAttribute("aria-pressed",String(chosen?.path===a.path));b.append(assetArt(a));
-  const title=document.createElement("strong");title.textContent=a.name;b.append(title);
-  if(fineDetailSize(a.path)!==null){
-   const tag=document.createElement('span');tag.className='detail-badge';tag.textContent='Fine detail';b.append(tag);
-   b.setAttribute('aria-label',b.title+' · Fine detail');
-  }
-  b.onclick=()=>{
-   if($('assetBrowser').open)return openPreview(a);
-   pick(a);desk.section(true);
-   if(live&&ctx.tool==="select")tool("stamp");
-  };
-  frag.append(b);
- }
- if(list.length>limit){
-  const more=document.createElement('button');more.className='more';more.textContent='Show more assets';
-  more.onclick=()=>{
-   const first=limit;
-   limit+=48;library();$('assetList').querySelectorAll('.card')[first]?.focus({preventScroll:true});
-  };
-  frag.append(more);
- }
+ populateResults(frag,0);
  if(!list.length){
   const empty=document.createElement('div');empty.className='empty-assets';
   const waiting=eco&&!ecosystemAssets;
@@ -1169,7 +1193,7 @@ for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>{
  if(['paint','erase','stamp'].includes(b.dataset.tool))desk.section(true);
  tool(b.dataset.tool);
 };
-for(let id of ["search","group","collection"])$(id).oninput=()=>refreshLibrary();
+for(let id of ["search","group","collection","assetOrigin"])$(id).oninput=()=>refreshLibrary();
 $('testingFilter').onchange=()=>{
  const filter=$('testingFilter').value;
  $('testingHint').textContent=testingDescription(filter);
@@ -1188,6 +1212,9 @@ document.onkeydown=e=>{
  // Respect all modal editors, including dynamically created dialogs. A Save As
  // prompt still owns Ctrl+S even when a draft/build review is underneath it.
  if(dialog){
+  if(command&&k==='f'&&$('assetBrowser').open&&!$('previewDialog').open){
+   e.preventDefault();$('search').focus();$('search').select();
+  }
   if(command&&k==='s'){
    e.preventDefault();
    if($('saveAsDialog').open&&!e.repeat)workUI?.handleSaveShortcut(e);
@@ -1322,7 +1349,7 @@ $('browseAssets').onclick=async()=>{
   await ensureCatalog();
   if(!dialog.open)return;
   dialog.append($('assetLibraryPanel'));desk.options(true);
-  notice.textContent='Choose an asset to preview and rotate it.';
+  notice.textContent='Choose an asset to preview it. Press Shift+Enter on a result to star it.';
   library();
   $('search').focus();
  }catch(error){notice.textContent='Could not open the asset library. '+error.message;}
@@ -1412,18 +1439,63 @@ const previewCaptions={
  'edge-on':'No visible face from this angle. Rotate the preview or change the view.',
  'no-mesh':'No readable mesh. Check the source asset and its support before painting.'
 };
-function openPreview(a){
+// Freeze the order while previewing. Removing a favourite immediately
+// updates the library but must not skip or repeat the next preview.
+let previewRows=[],previewPosition=-1,fromResults=false,previewRevision;
+function openPreview(a,fromCard=false){
+ previewRows=libraryResults;previewRevision=libraryRevision;
+ previewPosition=previewRows.findIndex(row=>row.asset.path===a.path);
+ fromResults=fromCard;
+ $('previewAngle').value=0;$('previewElevation').value='standard';
+ showPreview(a);
+ if(!$('previewDialog').open)$('previewDialog').showModal();
+}
+function showPreview(a,defer=false){
+ clearTimeout(previewTimer);
  previewAsset=a;desk.syncPreview(a);
- $('previewTitle').textContent=a.name;$('previewAngle').value=0;$('previewElevation').value='standard';
+ $('previewTitle').textContent=a.name;
+ $('previewPath').textContent=a.path;
+ $('previewStep').hidden=previewPosition<0||previewRows.length<2;
+ $('previewPrevious').disabled=previewPosition<=0;
+ $('previewNext').disabled=previewPosition>=previewRows.length-1;
+ $('previewIndex').textContent=(previewPosition+1).toLocaleString()+' of '+previewRows.length.toLocaleString();
+ $('usePreview').hidden=!doc||$('assetBrowser').open;
  $('previewAngle').parentElement.hidden=a.group==='Terrain';
  $('assetPreview').alt=a.name+' preview';
- $('previewDialog').showModal();updatePreview();
+ if(defer){
+  ++previewRequest;loadingPreview();
+  previewTimer=setTimeout(updatePreview,110);
+ }else updatePreview();
+}
+function stepPreview(delta,defer=false){
+ const next=previewPosition+delta;
+ if(!previewAsset||previewPosition<0||!previewRows[next])return;
+ const button=document.activeElement;
+ previewPosition=next;
+ showPreview(previewRows[next].asset,defer);
+ if(button?.disabled)$(delta===1?'previewPrevious':'previewNext').focus({preventScroll:true});
+}
+$('previewPrevious').onclick=()=>stepPreview(-1);
+$('previewNext').onclick=()=>stepPreview(1);
+$('previewDialog').addEventListener('keydown',event=>{
+ if(event.ctrlKey||event.shiftKey||event.metaKey||event.altKey||
+    event.target.closest('input,select')||!['ArrowLeft','ArrowRight'].includes(event.key))return;
+ event.preventDefault();stepPreview(event.key==='ArrowRight'?1:-1,event.repeat);
+});
+$('usePreview').onclick=()=>{
+ if(!previewAsset||!doc||loading||gesture||$('assetBrowser').open||$('usePreview').disabled)return;
+ chooseAsset(previewAsset);$('previewDialog').close();
+};
+function loadingPreview(){
+ $('assetPreview').hidden=$('previewNote').hidden=true;
+ $('previewNotice').hidden=false;$('previewNotice').textContent='Loading preview…';
+ $('usePreview').disabled=true;
 }
 async function updatePreview(){
  if(!previewAsset)return;
  const ticket=++previewRequest,picture=$('assetPreview'),message=$('previewNotice'),asset=previewAsset;
  const note=$('previewNote'),current=()=>ticket===previewRequest&&asset===previewAsset;
- picture.hidden=true;note.hidden=true;message.hidden=false;message.textContent='Loading preview…';
+ loadingPreview();
  try{
   const detail=await json('/api/thumb?detail=1&asset='+encodeURIComponent(asset.path)+'&angle='+$('previewAngle').value+
    '&elevation='+encodeURIComponent($('previewElevation').value));
@@ -1435,6 +1507,7 @@ async function updatePreview(){
   note.textContent=previewCaptions[detail.mode]||'Local preview. Check its appearance in ACR.';
   if(detail.preview_only)note.textContent+=' Preview only. This asset failed the native mesh check.';
   picture.hidden=false;message.hidden=true;note.hidden=false;
+  $('usePreview').disabled=!!detail.preview_only||detail.mode==='no-mesh';
  }catch{
   if(!current())return;
   message.textContent=(asset.group==='Terrain'?'Material swatch unavailable. ':'Preview unavailable. ')+
@@ -1446,7 +1519,16 @@ $('previewAngle').oninput=()=>{
  ++previewRequest;clearTimeout(previewTimer);previewTimer=setTimeout(updatePreview,160);
 };
 $('previewDialog').addEventListener('close',()=>{
- ++previewRequest;clearTimeout(previewTimer);previewAsset=null;
+ if($('previewDialog').open)return;
+ ++previewRequest;clearTimeout(previewTimer);
+ // The close event runs later. A new search owns its own focus and page.
+ const focused=document.activeElement;
+ if(fromResults&&previewRevision===libraryRevision&&
+    (focused===document.body||focused===$('assetBrowser')||focused?.closest('.card,#previewDialog'))){
+  const current=libraryResults.findIndex(row=>row.asset.path===previewAsset?.path);
+  focusResult(current>=0?current:previewPosition);
+ }
+ previewAsset=null;previewRows=[];previewPosition=-1;fromResults=false;
 });
 
 function syncPalette(){
