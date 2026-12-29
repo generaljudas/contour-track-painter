@@ -94,7 +94,7 @@ class PipelineTests(unittest.TestCase):
         with av.open(cuts[0]) as video:
             frames = list(video.decode(video=0))
             self.assertEqual(frames[0].width,480)
-            self.assertAlmostEqual(len(frames),42,delta=2)
+            self.assertEqual(len(frames),42)
 
     def test_scenery_encoder_and_progress(self):
         scripts = self.root/'Scripts'

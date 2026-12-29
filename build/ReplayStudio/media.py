@@ -212,6 +212,7 @@ def proxy_command(ffmpeg, row, dest, realtime=False, *, full=False):
     """Remap only the selected source span. Keep the full-resolution, VFR master intact."""
     a,b = row['head'],row['tail']
     rate = row['clock']['rate'] if realtime and row['clock'] else 1.
+    frame_count = max(1,round((b-a)*rate*60))
     args = [str(ffmpeg), '-v', 'error', '-n', '-nostdin', '-threads', '3', '-i', row['source']]
     audio = row.get('audio') or {}
     if 'offset' in audio and rate == 1:
@@ -222,9 +223,11 @@ def proxy_command(ffmpeg, row, dest, realtime=False, *, full=False):
     else:
         args += ['-map', '0:v:0', '-an']
     size = "" if full else "scale='min(iw,1280)':-2,"
-    filt = (f'setpts=PTS-STARTPTS,trim=start={a:.6f}:end={b:.6f},setpts=(PTS-STARTPTS)*{rate:.7f},'
-            + size + "fps=60,format=yuv420p")
-    return args + ['-t', f'{(b-a)*rate:.6f}', '-vf', filt, '-c:v', 'libx264', '-preset', 'veryfast',
+    # Anchor to the requested in point, not the first VFR timestamp after it. Use one interval
+    # of lead-in for nearest-frame selection. Extend only the last real frame to the edit grid.
+    filt = (f'setpts=PTS-STARTPTS,trim=start={max(0,a-.25):.7f}:end={b:.7f},setpts=(PTS-{a:.7f}/TB)*{rate:.7f},'
+            + size + f'fps=60:start_time=0,tpad=stop_mode=clone:stop=-1,trim=end_frame={frame_count},format=yuv420p')
+    return args + ['-t', f'{frame_count/60:.6f}', '-vf', filt, '-c:v', 'libx264', '-preset', 'veryfast',
                    '-threads', '4', '-crf', '13' if full else '18', '-movflags', '+faststart', str(dest)]
 
 
