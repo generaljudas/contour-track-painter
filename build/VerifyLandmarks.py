@@ -27,7 +27,8 @@ def encode(track, rows, forest):
                               axes=axes,station_m=station,road_clearance_m=gap))
     scene = dict(instances=instances,assets={r['asset']:dict(path=r['asset']) for r in rows})
     apply_ground_contact(scene,track)
-    groups,cells = encode_cells(instances,scene['assets'],track.fit,track,True,lambda *_:None,forest=forest)
+    groups,cells = encode_cells(instances,scene['assets'],track.fit,track,True,lambda *_:None,forest=forest,
+                                line_verge=1.2 if forest else 5.5)
     if (len(groups)!=len(cells) or
             sorted(i for group in groups for i in group['placement_ids'])!=sorted(p['id'] for p in rows)):
         raise ValueError('Native readback differs from the proposed sites.')
@@ -40,7 +41,7 @@ def check(name, track, forest, seed, mode, kinds, bake):
     import landmarks
     import project
     installed = project.catalog()
-    library = {p for p in assets.available(forest) if installed.get(p,{}).get('available',False)}
+    library = {p for p in assets.available(forest,power='power' in kinds) if installed.get(p,{}).get('available',False)}
     options = landmarks.options(dict(mode=mode,seed=seed,families=kinds),forest)
     survey = Survey(track,np.empty((0,3)),seed,1.2 if forest else 5.5)
     groups,stats = landmarks.plan(survey,options,forest,library,lambda *_:None)
@@ -71,6 +72,11 @@ def check(name, track, forest, seed, mode, kinds, bake):
                   models=len(Counter(p['asset'] for g in groups for p in g.pieces)),
                   field_m2=round(sum(g.area for g in groups),1),layout=digest,
                   unavailable=stats['unavailable'])
+    if 'power' in kinds:
+        wires = [g.wires for g in groups if g.wires]
+        result.update(spans=sum(w['spans'] for w in wires), wires=sum(w['spans']*w['conductors'] for w in wires),
+                      min_gap_m=min((w['gap_m'] for w in wires),default=None),
+                      lane_gap_m=min((w['lane_gap_m'] for w in wires if w['lane_gap_m'] is not None),default=None))
     if bake:
         result['cells'] = encode(track,rows,forest) if rows else 0
     print(json.dumps(result,allow_nan=False),flush=True)
@@ -92,6 +98,8 @@ def run(args):
         for forest in (False,True):
             for mode in args.mode:
                 kinds = ['field'] if mode=='fields' else list(landmarks.TYPES[forest])
+                if mode!='fields' and args.power:
+                    kinds = [*kinds, 'power'] if args.power=='mix' else ['power']
                 for seed in args.seed:
                     for group in ([[k] for k in kinds] if args.by_family else [kinds]):
                         check(name,t,forest,seed,mode,group,args.encode)
@@ -104,6 +112,7 @@ def main():
     parser.add_argument('--seed',type=int,nargs='+',default=[1])
     parser.add_argument('--mode',choices=['quiet','varied','fields'],nargs='+',default=['varied'])
     parser.add_argument('--by-family',action='store_true',help='Request a single family in each pass')
+    parser.add_argument('--power',choices=['mix','only'],help='Include connected power lines in quiet or varied layouts')
     parser.add_argument('--encode',action='store_true',help='Fit and encode only the new groups in memory')
     args = parser.parse_args()
     if not os.environ.get('CONTOUR_GAME_ROOT'):

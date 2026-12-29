@@ -1,6 +1,7 @@
 export const ink={Bushes:"#608448",Trees:"#365c40",Grass:"#a99e64",Terrain:"#c4a67d",Fences:"#98673e",Spectators:"#c46d46",Rocks:"#8b9288",Structures:"#926e5b",Props:"#68848a"};
 import {fenceCenter,fenceLength} from './fence_spacing.js';
 import {PlacementIndex,PlanTiles} from './plan_cache.js';
+import {drawPower} from './power_view.js';
 import {SmallMarkers} from './small_markers.js';
 export function tint(asset){if(asset.group!=="Terrain")return ink[asset.group];let h=0;for(const c of asset.path)h=(h*31+c.charCodeAt(0))>>>0;return ["#c5a47e","#aa976f","#b3a58b","#a7aa78","#bba594","#c5b379"][h%6]}
 // Direction follows increasing survey station, the same order used by Driver view and the forward cook.
@@ -89,6 +90,7 @@ export class View{
   const index=s.edits?this.painted(s):null;
   this.planTiles.draw(c,this,s,(painter,x,y,size)=>this.planTile(painter,s,index,x,y,size));
   this.routeOverlay(c);
+  if(s.edits)drawPower(this,c,s.doc.added);
   if(s.dressing)this.dressingOverlay(c,s.dressing);
  }
  dressingOverlay(c,layout){

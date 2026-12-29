@@ -50,6 +50,8 @@ class Group:
     patch: object = None
     area: float = 0.
     access: object = None
+    line: object = None
+    wires: dict | None = None
 
     def put(self, survey, asset, xy, angle, *, gap=.38, level=None, scale=1.):
         item = placement(asset,xy,angle,scale)
@@ -68,7 +70,7 @@ class Group:
 
     def extent(self):
         radii = [np.linalg.norm(b.centre-self.site.xy)+np.linalg.norm(b.half) for b in self.boxes]
-        for tree in (self.patch,self.access):
+        for tree in (self.patch,self.access,self.line):
             if tree is not None:
                 radii.append(np.linalg.norm(tree.data-self.site.xy,axis=1).max())
         return float(max(radii,default=0.))
@@ -294,6 +296,9 @@ def compose(survey, site, kind, library, forest):
     rng = np.random.default_rng(site.key)
     if kind in ('field','hay'):
         return field_site(survey,site,kind,library,forest,rng)
+    if kind=='power':
+        from power_layout import compose as power
+        return power(survey,site,library,forest,rng)
     if kind=='timber':
         return timber(survey,site,library,rng)
     if kind=='solar':

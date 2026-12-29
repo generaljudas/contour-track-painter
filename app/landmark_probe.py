@@ -9,6 +9,7 @@ import numpy as np
 
 import landmark_assets as assets
 import landmarks
+import power_lines
 from landmark_sites import Survey, route_key
 
 FORMAT = 'contour-landmark-footprints/1'
@@ -19,28 +20,36 @@ def fingerprint(data):
     return sha256(json.dumps(data,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
 
 
-def measure():
+def measure(*, power=False):
     """Local pivot-relative extents in metres, without vertices, materials or donor layouts."""
     from project import catalog, game
     installed = catalog()
     shapes = {}
-    for path in sorted(assets.available(False)|assets.available(True)):
+    for path in sorted(assets.available(False,power=power)|assets.available(True,power=power)):
         if installed.get(path,{}).get('available',False):
             shapes[path] = [a.tolist() for a in assets.bounds(path)]
     result = dict(format=FORMAT,build=str(game().build),boxes=shapes)
+    if power:
+        result['sockets'] = {p:{n:v.tolist() for n,v in power_lines.local_sockets(p).items()}
+                             for p in sorted(shapes.keys() & power_lines.POLES)}
     result['sha256'] = fingerprint(result)
     validate(result)
     return result
 
 
 def validate(profile):
-    if (not isinstance(profile,dict) or set(profile)!={'format','build','boxes','sha256'}
+    if (not isinstance(profile,dict) or set(profile)-{'sockets'}!={'format','build','boxes','sha256'}
             or profile['format']!=FORMAT or not isinstance(profile['build'],str) or not profile['build']
             or not isinstance(profile['boxes'],dict) or not profile['boxes']
-            or not profile['boxes'].keys()<=assets.available(False)|assets.available(True)):
+            or not profile['boxes'].keys()<=assets.available(False,power=True)|assets.available(True,power=True)):
         raise ValueError('Expected a measured Contour landmark profile.')
     if profile['sha256']!=fingerprint({k:v for k,v in profile.items() if k!='sha256'}):
         raise ValueError('Footprint data changed. Measure the local catalog again.')
+    sockets = profile.get('sockets',{})
+    if not isinstance(sockets,dict) or sockets.keys() != profile['boxes'].keys() & power_lines.POLES:
+        raise ValueError('Expected socket positions for each power-line model.')
+    for path,rows in sockets.items():
+        power_lines.checked_sockets(path,rows)
     boxes = {}
     for key,values in profile['boxes'].items():
         box = np.asarray(values)
@@ -97,7 +106,8 @@ class Study:
                 or (style=='pavement' and verge!=0)):
             raise ValueError('Invalid road extension for this landscape.')
         self.boxes = validate(profile)
-        self.library = assets.available(self.forest)&self.boxes.keys()
+        self.sockets = {p:power_lines.checked_sockets(p,s) for p,s in profile.get('sockets',{}).items()}
+        self.library = assets.available(self.forest,power=True)&self.boxes.keys()
         track = track_from_road(road)
         self.survey = Survey(track,np.empty((0,3)),0,verge)
         self.survey_hash = fingerprint(road)
@@ -112,7 +122,13 @@ class Study:
         survey = copy(self.survey)
         survey.key = route_key(survey.track,spec['seed'])
         prefix = landmarks.prefix(self.forest,self.style=='pavement',self.style=='imperial',spec)
-        with assets.measured(self.boxes):
+        requested = assets.available(self.forest,power='power' in spec['families'])
+        if 'power' in spec['families']:
+            if not self.sockets:
+                raise ValueError('Measure this profile with --power to include support sockets.')
+            # The driving surface and its index do not depend on the seed.
+            survey.lane = self.survey.lane
+        with assets.measured(self.boxes), power_lines.measured(self.sockets):
             groups,report = landmarks.plan(survey,spec,self.forest,self.library,lambda *_:None)
             rows,notes = landmarks.blend([],groups,prefix)
         for group,note in zip(groups,notes,strict=True):
@@ -123,4 +139,4 @@ class Study:
                     settings=spec,sites=notes,added=len(rows),
                     placement_digest=landmarks.placement_digest(rows),survey=self.survey_hash,
                     measured_build=self.build,profile=self.profile_hash,
-                    missing=sorted(assets.available(self.forest)-self.library))
+                    missing=sorted(requested-self.library))

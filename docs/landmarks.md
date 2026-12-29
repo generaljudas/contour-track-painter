@@ -18,14 +18,26 @@ The default keeps the ordinary fill. Switching on landmarks adds one pass over a
 | Solar row | A level desert shelf supporting at least three aligned modules | A 5.025–5.08 m pitch, an open foreground and room around the full row |
 | Timber landing | Woodland with a locally smooth support plane | Parallel logs with their actual end pivots, variable spacing and occasional stumps |
 | House | A broad, gentle shelf | A rare building with clear ground and a break in the undergrowth |
+| Power line (opt in) | Two to five poles following the bank or crossing to the other side | A narrow clearance through tree crowns with low cover retained under the wires |
 
-A light pole is a static prop. Its lights have no new logic. The [cable survey](stage-performance/landscape/networks.md) traces 1,696 wires to unique endpoint sockets. A pole mesh alone cannot reproduce their connections, sag or road crossing height. Overhead lines and live lighting remain separate work.
+A freestanding lamp remains a static prop. The **Power lines (preview)** option adds actual spans between compatible poles. These are scenery. They have no lighting, electrical behaviour or intended collision. The [stock wire study](stage-performance/landscape/networks.md) explains how the sockets and connections were identified. [Compare the generated lines](stage-performance/landscape/networks.md#testing-generated-lines) for the measured limits.
 
 ## How to inspect a result
 
 1. Generate the vegetation once. Choose an ecosystem, seed and optional families. Each shuffle evaluates the original planting so failed trials leave no accumulating holes. Pin a promising site to preserve its pieces, angles and IDs through later shuffles.
 2. In Plan, use the arrows to compare sites. In Driver view, check the road-facing edge, whether the object reads against the skyline and how the opening ends as you pass it. Use **Select group** to adjust the surviving pieces together. Check that manual changes still leave the road clear.
 3. Check the same section in ACR before accepting a stage. Review the approach and departure, ground contact under every corner, spectator and tape clearance, material appearance, shadows, collision, replay cuts and any pop-in. Compare frame times on the same route with matching camera, weather and settings. Archive readback cannot verify these.
+
+## Follow a power line
+
+1. In **Ecosystem**, choose **Occasional landmarks** or **Varied landmarks**, expand **Choose features** and turn on **Power lines (preview)**. Leave other options enabled for a mixture. For a line study, clear all five other boxes. The default, including previous seed-only requests, still excludes power lines.
+2. The proposal shows the number of poles and the wires per span. **Road** gives the lowest vertical gap over the driving surface. **Verge** appears when only the wider road margin is involved. A blank gap means the line stays farther from the road. A successful proposal can have zero lines.
+3. Choose **Apply and visit**. Purple lines on the map link consecutive poles. In **Driver view**, look up at the attachments, then check both approaches. **Select group** moves the surviving poles. Deleting a middle pole cuts both adjacent spans. A lone survivor stands alone. A duplicate with a new placement ID does not acquire connections. Undo restores the group.
+4. A move can take a support outside the original opening, over a return bend or too close to the road. Inspect **Check power line** in the preview status and adjust the support or remove the site. Moving a group does not replant or clear the new area. **Save** manually. Use a matching editor and builder. Older versions may display only the poles.
+
+The planner limits the number of runs to one per 3 km rounded up in a mix, or one per 1.45 km rounded up with only this family selected. These are ceilings. For new placements, each post must fit the measured bank outside the road, verge, timing and hand-paint reserves. Only compatible sockets connect. The planner rejects sharp bends, unsuitable heights and steep or unsupported ground. It protects hand placements while planning and keeps low ground cover. Recheck the scenery after hand edits.
+
+The [clearance checker](../app/power_clearance.py) clips each straight wire section to the underlying terrain triangles **and** the driving mesh. It tests both endpoints of every clipped interval, covers seams and rejects holes. The smallest vertical difference minus tube radius must reach 5 m above surveyed ground and 6.35 m over the wider road corridor. These are planning choices for the visual preview. They are not engineering standards, a vehicle envelope or a guarantee about an installed stage. The check cannot see later decoration or an altered road surface.
 
 ## Placement and editing rules
 
@@ -46,7 +58,8 @@ python -I -B build/LandmarkStudy.py compare road.json footprints.json layouts.js
 ```
 
 - Use the road JSON from a full authoring survey. Choose `forest`, `desert`, `imperial` or preview `pavement`. Pass `--verge` to match a custom road extension and `--families` to limit the mix. Each comparison accepts 1–256 distinct seeds and writes a new file. Existing output is protected.
-- The footprint file records the local build, mesh names and minimum and maximum corners in metres. It holds no geometry buffers or donor positions. Keep it local and remeasure after changing builds. The road and proposal files contain locations. Treat them as private work in progress.
+- For connected lines, add `--power` to `measure` and include `power` in `--families` on `compare`. Previously measured profiles still work with their original features.
+- The footprint file records the local build, mesh names and minimum and maximum corners in metres. With `--power` it also records named pole attachment points. It holds no geometry buffers or donor positions. Keep it local and remeasure after changing builds. The road and proposal files contain locations. Treat them as private work in progress.
 - Each proposal includes the supplied settings, survey and profile fingerprints, available sites, estimated area, slope, side, models and a digest of the ordered site placements. That digest includes IDs, meshes, coordinates, yaw, scale and radius. The probe does not run the underlying vegetation pass or predict how many plants will be cleared.
 - To use a proposal, match the survey, ecosystem, road extension and installed build. Pass its `settings` as `landmarks` to [the normal worker](../app/AUTOMATION.md#optional-survey-landmarks-in-the-source-preview). On an empty route, compare `summary.landmarks.placement_digest` with the proposal before accepting any pages. A different profile, code change, manual items or pinned sites may change the result. Stop for review on mismatch. Saving remains explicit.
 

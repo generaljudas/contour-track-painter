@@ -1,5 +1,6 @@
 """Survey tests shared by fields, clearings and individual rigid structures."""
 from dataclasses import dataclass
+from functools import cached_property
 from hashlib import blake2b
 import math
 
@@ -64,6 +65,11 @@ class Survey:
         self.end = self.length-float(track.road.get('event_timing_runout_m',runoff))-150.
         protected = (track.station<=self.start) | (track.station>=self.end)
         self.gates = cKDTree(track.points[protected,:2])
+
+    @cached_property
+    def lane(self):
+        from power_lines import lane_surface
+        return lane_surface(self.track)
 
     def clear(self, xy, pad, *, hard=False, reserve=True):
         gap = max(6. if hard else 3.5,self.verge+.35)
@@ -145,7 +151,10 @@ class Survey:
             grade,above,below = (.16,.075,.06) if path in pieces.LOGS else (.18,.08,.06)
         else:
             dz = z-z[0]
-            if path==pieces.PANEL:
+            if path in pieces.POLES:
+                # The upright post has a narrow base. The crossarm can overhang uneven ground.
+                grade,above,below = .32,.38,.38
+            elif path==pieces.PANEL:
                 grade,above,below = .16,.34,.34
             elif path in (pieces.STORE,pieces.BARN,pieces.HUT):
                 grade,above,below = .12,.14,.14

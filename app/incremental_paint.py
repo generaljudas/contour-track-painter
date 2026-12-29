@@ -510,6 +510,12 @@ def select_parent(current, progress, *, preview=False):
         raise ValueError('The surveyed route changed since this stage was installed.')
     if audit.get('native_crowds') or audit.get('crowd_manifest_sha256'):
         raise ValueError('This showcase has a separate crowd recipe. Use its original builder or start a new route.')
+    from power_lines import split_id
+    if any(split_id(p['id']) for doc in (previous,current) for p in doc.get('added',())
+           if '-power-' in p['id']):
+        # A conductor and several supports share one cell. Never delete one
+        # as an independent foliage slot or retain an obsolete connection.
+        return None
     if current.get('pavement') or previous.get('pavement'):
         # Refit generated roadside fixtures and their exclusion zones together.
         return None

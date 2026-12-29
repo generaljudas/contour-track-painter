@@ -9,6 +9,7 @@ import numpy as np
 
 from greece_soft_fill import WIDE_GRASS, STRAW, CLUMP
 from ground_contact import FIELD_GRASS
+from power_lines import DRY, WOODS, POLES
 
 GREEK = '/Game/Props/GreeceBuildings/'
 CABIN = '/Game/Props/AlsaceBuildings/FraSouBldCabinD/SM_FraSouBldCabinD'
@@ -33,7 +34,7 @@ WILD = '/Game/Foliage/GroundCover/WildGrass/SM_WildGrass01'
 WIDE = '/Game/Foliage/GroundCover/WildGrass/SM_WildGrass01Wide'
 COVER = frozenset({WILD,WIDE,WIDE_GRASS,CLUMP,FIELD_GRASS,STRAW})
 TIMBER = frozenset((*LOGS,STUMP))
-HARD = frozenset({*BUILDINGS,PANEL,LAMP,BALE,HAY,*TIMBER})
+HARD = frozenset({*BUILDINGS,PANEL,LAMP,BALE,HAY,*TIMBER,*POLES})
 # Generated logs have an end pivot near the axis. Set them slightly into their support
 # plane. Other placements of these same meshes keep their historical authoring pose.
 LIFT = {**{log: .186 for log in LOGS[:3]}, **{log: .203 for log in LOGS[3:]},
@@ -47,10 +48,11 @@ def generated(row):
     return isinstance(key,str) and TAG in key and bool(PREFIX.match(key))
 
 
-def available(forest):
+def available(forest, *, power=False):
+    extra = (WOODS if forest else DRY) if power else ()
     if forest:
-        return {WILD,WIDE,CABIN,HUT,HOUSE,LAMP,HAY,*TIMBER}
-    return {CLUMP,FIELD_GRASS,STRAW,WIDE_GRASS,RESIDENCE,*YARDS,PANEL,BALE}
+        return {WILD,WIDE,CABIN,HUT,HOUSE,LAMP,HAY,*TIMBER,*extra}
+    return {CLUMP,FIELD_GRASS,STRAW,WIDE_GRASS,RESIDENCE,*YARDS,PANEL,BALE,*extra}
 
 
 _offline = ContextVar('landmark_footprints',default=None)

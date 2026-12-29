@@ -275,6 +275,7 @@ def dispatch(method,p=None):
                 'greece_fill.start': 'Generate Greece Soft Fill or pass forest=true for Forest Gravel. Requires a full route, stage and surveyed revision. Optional landmarks (mode, seed, families) with manual_items and road_texture_width_m. Use a persistent API session.',
             })
         return dict(api_version=1, methods=methods, forest_pavement_available=enabled,
+                    optional_landmark_families=['power'],
                     coordinates="Survey-local metres. Asset IDs are /Game/ paths. Writes require expected_revision.",
                     transport="JSON-RPC 2.0 over stdio or Python dispatch(method, params)")
     if method=="stage.browse":

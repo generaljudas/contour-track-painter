@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {LandmarksUI,groupsFor,readSite} from './ui/landmarks_ui.js';
 import {GreeceFillUI,applyGreeceFill,ecosystemWarning} from './ui/greece_fill_ui.js';
 
+import {PowerDriver,supports,spanCount,drawPower} from './ui/power_view.js';
 const html=await readFile(new URL('./ui/index.html', import.meta.url),'utf8');
 class Control {
  constructor(){this.value='';this.open=false;this.hidden=false;}
@@ -60,6 +61,13 @@ get('siteSeed').value='72';
 const filters=['siteField','siteHay','siteYard','siteHome','siteWork'];
 for(const k of filters)get(k).checked=false;
 assert.throws(()=>sites.settings(true),/at least one/);
+assert(!get('sitePower').checked);
+get('sitePower').checked=true;
+assert.deepEqual(sites.settings(true).families,['power']);
+for(const k of filters)get(k).checked=true;
+assert.deepEqual(sites.settings(false).families,['field','hay','farm','house','solar','power']);
+for(const k of filters)get(k).checked=false;
+get('sitePower').checked=false;
 get('siteWork').checked=true;
 assert.deepEqual(sites.settings(true).families,['timber']);
 assert.deepEqual(sites.settings(false).families,['solar']);
@@ -139,3 +147,61 @@ release(propose('late',42));await racing;
 assert.equal(applied,1);
 assert.deepEqual(calls.at(-1),['greece_fill.close',{id:'late'}]);
 console.log('Landmark review, visit, selection, remix, stale response and late cancellation passed.');
+
+const baseID='welsh-forest-v2-site1-v00000002-power-0123456789abcdef-';
+const posts=Array.from({length:5},(_,i)=>({...control,id:baseID+i,x:100+30*i}));
+assert.equal(readSite(posts[4].id).kind,'power');
+for(const key of [baseID+'5',baseID+'10',baseID.replace('v0','f0')+'0','copy-'+baseID+'0'])
+ assert(!readSite(key));
+const added=[control,posts[4],posts[3],posts[1],posts[0]];
+assert.equal(spanCount(supports(added)),2);
+const segments=[];
+drawPower({pixel:(x,y)=>[x,y],z:4},new Proxy({lineTo:(x,y)=>segments.push(x)},
+ {get:(ob,k)=>ob[k]||(()=>{})}),added);
+assert.deepEqual(segments,[220,130]);
+added.push(posts[2]);
+assert.equal(spanCount(supports(added)),4);
+state.doc={...saved,added};
+fill.render();
+assert(get('sitePower').checked);
+assert.equal(sites.settings(true).families.at(-1),'power');
+
+let waiting=[],draws=0,disposed=0;
+globalThis.fetch=(url,req)=>new Promise(resolve=>{
+ assert.equal(url,'/api/driver/power');
+ const rows=JSON.parse(req.body).added;
+ assert(rows.every(p=>p.id.includes('-power-')));
+ waiting.push({req,resolve});
+});
+const meshes=new PowerDriver({geometry(v,f){
+ assert.equal(v.length,24);assert.equal(f.length,3);
+ return {dispose(){disposed++},upload(items){assert.equal(items.length,14)}};
+}},()=>draws++);
+const response=()=>{
+ const header=Buffer.from(JSON.stringify({sections:[{a:[20,0],b:[60,0],ids:[posts[0].id,posts[1].id],vertices:3,count:3}],issues:[]}));
+ const size=Math.ceil(header.byteLength/4)*4;
+ const buffer=new ArrayBuffer(4+size+24*4+3*4);
+ new DataView(buffer).setUint32(0,size,true);
+ const bytes=new Uint8Array(buffer,4,size);
+ bytes.fill(32);bytes.set(header);
+ return {ok:true,arrayBuffer:async()=>buffer};
+};
+assert.deepEqual(meshes.draw(state.doc,0,0,100),[]);
+meshes.draw(state.doc,0,0,100);
+assert.equal(waiting.length,1);
+state.doc={...state.doc,added:added.slice(0,-1)};
+meshes.draw(state.doc,0,0,100);
+assert(waiting[0].req.signal.aborted);
+waiting[1].resolve(response());await tick();
+waiting[0].resolve(response());await tick();
+assert.equal(draws,1);
+assert.equal(meshes.draw(state.doc,0,0,100)[0].reference,true);
+assert.equal(meshes.draw(state.doc,0,0,40).length,0);
+assert.equal(meshes.draw(state.doc,0,0,100,new Set([posts[0]])).length,0);
+assert.equal(meshes.draw(state.doc,0,0,100,new Set([posts[3]])).length,1);
+meshes.draw({...state.doc,added:[]},0,0,100);
+assert.equal(disposed,1);
+state.doc=saved;
+fill.render();
+assert(!get('sitePower').checked);
+console.log('Power line opt-in, broken runs, visibility and stale Driver packets passed.');
