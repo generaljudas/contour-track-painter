@@ -1398,12 +1398,12 @@ const previewCaptions={
  swatch:'Base colour sample. The painted surface may vary in ACR.',
  reference:'Sample from a referenced colour texture. The material can blend other layers in ACR.',
  'no-swatch':'No supported colour sample. This symbol only identifies a catalog material.',
- 'edge-on':'No visible face from this angle. Rotate the preview to check the shape.',
+ 'edge-on':'No visible face from this angle. Rotate the preview or change the view.',
  'no-mesh':'No readable mesh. Check the source asset and its support before painting.'
 };
 function openPreview(a){
  previewAsset=a;desk.syncPreview(a);
- $('previewTitle').textContent=a.name;$('previewAngle').value=0;
+ $('previewTitle').textContent=a.name;$('previewAngle').value=0;$('previewElevation').value='standard';
  $('previewAngle').parentElement.hidden=a.group==='Terrain';
  $('assetPreview').alt=a.name+' preview';
  $('previewDialog').showModal();updatePreview();
@@ -1414,13 +1414,15 @@ async function updatePreview(){
  const note=$('previewNote'),current=()=>ticket===previewRequest&&asset===previewAsset;
  picture.hidden=true;note.hidden=true;message.hidden=false;message.textContent='Loading preview…';
  try{
-  const detail=await json('/api/thumb?detail=1&asset='+encodeURIComponent(asset.path)+'&angle='+$('previewAngle').value);
+  const detail=await json('/api/thumb?detail=1&asset='+encodeURIComponent(asset.path)+'&angle='+$('previewAngle').value+
+   '&elevation='+encodeURIComponent($('previewElevation').value));
   if(!current())return;
   picture.src='data:image/png;base64,'+detail.png;
   await picture.decode();
   if(!current())return;
   $('previewAngle').parentElement.hidden=asset.group==='Terrain'||detail.mode==='no-mesh';
   note.textContent=previewCaptions[detail.mode]||'Local preview. Check its appearance in ACR.';
+  if(detail.preview_only)note.textContent+=' Preview only. This asset failed the native mesh check.';
   picture.hidden=false;message.hidden=true;note.hidden=false;
  }catch{
   if(!current())return;
@@ -1428,6 +1430,7 @@ async function updatePreview(){
    'The local catalog still lists this asset. Check its appearance in ACR. '+asset.path;
  }
 }
+$('previewElevation').onchange=()=>{clearTimeout(previewTimer);updatePreview()};
 $('previewAngle').oninput=()=>{
  ++previewRequest;clearTimeout(previewTimer);previewTimer=setTimeout(updatePreview,160);
 };

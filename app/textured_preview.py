@@ -138,9 +138,11 @@ def _section(buffers, faces, xy, depth, uv, lighting, tex):
         image[pixel[take], :3] = np.clip(colours[take, :3] * light[:, None], 0, 255)
         image[pixel[take], 3] = 255
 
-def png(image, mode):
+def png(image, mode, *, preview_only=False):
     info = PngImagePlugin.PngInfo()
     info.add_text("ContourPreview", mode)
+    if preview_only:
+        info.add_text("ContourSource", "recovered")
     out = io.BytesIO()
     image.save(out, "PNG", pnginfo=info, compress_level=3)
     return out.getvalue()
@@ -195,11 +197,20 @@ def _material(path):
     return tex if np.any(tex[:, :, 3] >= 90) else None
 
 
-def render(model, angle=0):
+# Preserve the original field kit projection. Above and Top expose the outline
+# of flat ground pieces whose profile is hard to judge from the side.
+ELEVATIONS = {"standard": (.22, .9755), "level": (0., 1.),
+              "above": (2 ** -.5, 2 ** -.5), "top": (1., 0.)}
+
+
+def render(model, angle=0, *, elevation="standard"):
+    if elevation not in ELEVATIONS:
+        raise ValueError("Unknown preview angle.")
+    vertical, horizontal = ELEVATIONS[elevation]
     vertices = model["vertices"]
     yaw = .62 + angle
     right = np.array([np.cos(yaw), -np.sin(yaw), 0])
-    up = np.array([np.sin(yaw) * .22, np.cos(yaw) * .22, -.9755])
+    up = np.array([np.sin(yaw) * vertical, np.cos(yaw) * vertical, -horizontal])
     depth = vertices @ np.cross(right, up)
     xy = np.column_stack((vertices @ right, vertices @ up))
     lo, hi = xy.min(axis=0), xy.max(axis=0)
@@ -223,7 +234,7 @@ def render(model, angle=0):
         # A texture can have an opaque corner without covering any face.
         if True in kinds:
             sections = [dict(part, material=None) for part in model["sections"]]
-            return render(dict(model, sections=sections), angle)
+            return render(dict(model, sections=sections), angle, elevation=elevation)
         return missing(False, edge_on=True)
     image = Image.fromarray(pixels)
     if False in kinds:
@@ -235,4 +246,4 @@ def render(model, angle=0):
         image = labelled
     else:
         mode = "textured"
-    return png(image, mode)
+    return png(image, mode, preview_only=model.get("preview_only", False))

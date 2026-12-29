@@ -41,6 +41,14 @@ To include stock reads, request the first 36 available catalog entries in each e
 
 The browser pass exercised a town, a shrine, an olive tree, two ground materials, a material without a swatch and an unreadable mesh. It also changed rotation rapidly and checked that the explanation, controls and image fit at 834 × 561. Repeat with a different game build when updating the catalog.
 
+### Landscape pieces
+
+The inspector and Driver view now share the same surface checks. A loose index match inside the vertex data can represent a few triangles from a much larger mesh. When the native reader rejects the model and the first list misses vertices, the preview can use the index list directly after a verified native colour stream. It requires the expected index width and length, complete coverage of all vertices, contiguous material sections, matching vertex bounds per section and a valid UV stream. A recovered view carries a **Preview only** notice. The writer still uses the ordinary native reader.
+
+The local check found 106 such pieces across 174 sections. The first lists covered 1,675 triangles. The verified surfaces covered 2,379,602. The corresponding Driver packets matched all section bounds and vertex counts, and the regular native reader continued to reject the same 106 inputs. Of 6,196 default thumbnails, exactly those 106 changed. All 47 that had shown an empty projection now had visible geometry. The [read-only catalog check](development.md#check-the-stock-reader) counted 2,609 textured models, 598 partial models, 1,704 shapes, 1,131 colour samples, 33 unreadable meshes and 121 materials without a sample.
+
+The short-window check included a long Monte Carlo piece name, all four views, rapid rotation, an unavailable model and the recovery warning. Use **Top down** for a footprint. A flat patch can all but disappear in **Side view**.
+
 ## Workflow matrix
 
 The inventory on opening the survey found 261 distinct control IDs among 347 elements, including hidden dialog controls, compound details, map canvases and repeated asset cards. Counts vary with stage capabilities and results. This inventory identifies the paths to exercise. It does not count every combination as tested.

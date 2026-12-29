@@ -404,8 +404,19 @@ body>header:has(#projectMenu[aria-expanded=true]){z-index:30}
 #siteFilter[open]+#siteHint{display:none}
 
 /* Keep the preview, its explanation and rotation within a short window. */
-#assetPreview{height:clamp(132px,calc(100dvh - 246px),440px)}
+#assetPreview{height:clamp(100px,calc(100dvh - 297px),440px)}
 #previewDialog .section-title{gap:8px;padding-right:40px}
 #previewTitle{min-width:0;overflow-wrap:anywhere}
 #previewDialog #pinPreview{flex:none}
 #previewNotice{overflow-wrap:anywhere}
+
+#previewDialog .preview-controls{margin:8px 0 0;display:grid;align-items:center;gap:10px;grid-template-columns:auto minmax(40px,1fr) minmax(0,138px)}
+#previewDialog .preview-controls[hidden]{display:none}
+.preview-controls input{min-width:0;width:100%;margin:0}
+#previewDialog .preview-controls select{width:100%;min-width:0;height:32px;margin:0}
+#previewNote{line-height:1.4;margin:10px 0 0}
+@media(max-height:640px){
+ #previewDialog{padding:16px 20px}
+ #previewTitle{font-size:18px;line-height:1.2}
+ #previewDialog .section-title{padding-right:55px}
+}

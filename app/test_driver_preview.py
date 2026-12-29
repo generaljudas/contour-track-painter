@@ -29,7 +29,7 @@ class PreviewTests(unittest.TestCase):
                     sections=[dict(material='first', faces=np.array([[2, 0, 1]])),
                               dict(material='second', faces=np.array([[1, 2, 0]]))])
         with patch.object(driver, 'catalog', return_value={path: dict(group='Fences')}), \
-             patch.object(driver, 'native_mesh', return_value=mesh):
+             patch.object(driver, 'display_model', return_value=mesh):
             info, data = unpack(driver.model(path, False))
         self.assertTrue(info['quarterTurn'])
         self.assertEqual(info['parts'], [dict(material='first', count=3), dict(material='second', count=3)])
@@ -94,7 +94,7 @@ class PreviewTests(unittest.TestCase):
         stage = SimpleNamespace(info={'new_stage':True}, revision='new')
         with self.assertRaisesRegex(ValueError, 'Reopen'):
             driver.request('GET', 'surface', {'key':['k'], 'revision':['old']}, None, lambda key:stage)
-        with patch.object(driver, 'catalog', return_value={}), patch.object(driver, 'native_mesh') as reader:
+        with patch.object(driver, 'catalog', return_value={}), patch.object(driver, 'display_model') as reader:
             with self.assertRaises(KeyError):
                 driver.colour('unlisted', 0, False)
             reader.assert_not_called()

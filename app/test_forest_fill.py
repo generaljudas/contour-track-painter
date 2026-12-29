@@ -181,7 +181,7 @@ class ForestTests(TestCase):
         preview._png.cache_clear()
         self.addCleanup(preview._png.cache_clear)
         with patch.object(preview, 'catalog', return_value={path: dict(group='Grass')}), \
-                patch.object(preview, 'native_mesh', return_value=dict(sections=sections)), \
+                patch.object(preview, 'display_model', return_value=dict(sections=sections)), \
                 patch.object(preview, 'texture', return_value=atlas) as read:
             data = preview.colour(path, 0, True, True)
         read.assert_called_once_with('/Game/Foliage/GroundCover/Ribwort/T_Ribwort_A')
