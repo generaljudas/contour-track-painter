@@ -7,7 +7,7 @@ from verify import HERE, read, run
 
 def build(destination):
     run()
-    data={k:read(k) for k in ('bands','views','inventory','packing','fields','sites','footprints')}
+    data={k:read(k) for k in ('bands','views','inventory','packing','fields','sites','footprints','networks')}
     data['worlds']=[dict(key=r['key'],name=r['world'],source=r['source'],km=r['km'])
                     for r in read('../worlds')]
     source=json.dumps(data,ensure_ascii=True,allow_nan=False).replace('<',r'\u003c')

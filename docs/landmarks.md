@@ -19,7 +19,7 @@ The default keeps the ordinary fill. Switching on landmarks adds one pass over a
 | Timber landing | Woodland with a locally smooth support plane | Parallel logs with their actual end pivots, variable spacing and occasional stumps |
 | House | A broad, gentle shelf | A rare building with clear ground and a break in the undergrowth |
 
-A light pole is a static prop. Its lights have no new logic. The original [cable survey](stage-performance/landscape/README.md) found separate baked actors. A pole mesh alone cannot reproduce their connections, sag or road crossing height. Overhead lines and live lighting remain separate work.
+A light pole is a static prop. Its lights have no new logic. The [cable survey](stage-performance/landscape/networks.md) traces 1,696 wires to unique endpoint sockets. A pole mesh alone cannot reproduce their connections, sag or road crossing height. Overhead lines and live lighting remain separate work.
 
 ## How to inspect a result
 
