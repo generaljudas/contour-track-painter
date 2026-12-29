@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Contour · Scenery study</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.52 "Segoe UI",sans-serif;background:#f7f5ed;color:#142e28;margin:0}
+.wrap{max-width:1170px;margin:auto;padding:0 4vw}
+header{background:#102d28;color:#f7f8ee;padding:30px 0 0}h1,h2,h3,p{margin:0}h1{font-size:clamp(31px,5vw,57px);font-weight:550;letter-spacing:-.045em;line-height:1.14;margin:14px 0}
+h2{font-weight:550;font-size:24px;letter-spacing:-.03em}h3{font-size:17px;font-weight:600}
+.eyebrow{font:600 12px/1.45 'Segoe UI',sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#bad8b2}
+.sub{color:#c9d9d1;max-width:725px;font-size:16px}
+nav{display:flex;gap:5px;flex-wrap:wrap;margin-top:28px}button,select{font:inherit;border:1px solid #c4cec6;border-radius:6px;color:inherit;background:white;padding:9px 13px;cursor:pointer}
+nav button{background:transparent;border:0;border-radius:6px 6px 0 0;padding:11px 18px}nav button[aria-pressed=true]{background:#f7f5ed;color:#142e28;font-weight:600}
+button:hover{background:#e0e9d8;color:#142e28}:focus-visible{outline:3px solid #df831c;outline-offset:2px}
+section{padding:25px 0 30px}.filters{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 22px;align-items:flex-end}
+label{display:grid;gap:6px;color:#40564f;font-weight:550;font-size:13px}
+select{font-size:15px;color:#153029;max-width:100%;min-width:155px}
+small,.muted{color:#50635a}small{font-size:13px}
+.note{border-left:3px solid #df9b38;padding:4px 18px;max-width:850px;color:#40564f;margin-top:22px}
+#bars{background:#fffef9;border-radius:12px;border:1px solid #d6dbd2;padding:19px 23px;margin:18px 0 26px}
+.metric{padding:13px 0;display:grid;grid-template-columns:minmax(155px,1fr) 2.8fr;gap:15px;align-items:center}
+.metric+.metric{border-top:1px solid #e5e6db}.metric strong{font-weight:550}
+.measure{display:flex;align-items:center;gap:7px;margin:4px 0;font:14px Consolas,monospace}
+.measure i{display:block;min-width:0;border-radius:1px 4px 4px 1px;height:14px}
+.a{background:#287361}.b{background:#bb6131}.chip{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px}
+.row{display:flex;gap:9px 22px;flex-wrap:wrap;align-items:baseline}.legend{margin:10px 0 0}
+.board{width:100%;overflow-x:auto;margin:15px 0 12px}
+table{width:100%;font-variant-numeric:tabular-nums;white-space:nowrap;border-collapse:collapse}
+th,td{text-align:right;font-weight:400;padding:9px 12px;border-bottom:1px solid #dadfd3}
+th{font-weight:600;font-size:13px;color:#48605a;background:#e9eddf}td:first-child,th:first-child{text-align:left}
+tbody tr:hover{background:#f0ead6}footer{padding:18px 0 34px;border-top:1px solid #c8d3c7}
+@media(max-width:680px){.metric{grid-template-columns:1fr;gap:4px}nav button{padding:9px 11px;font-size:14px}.filters{gap:12px}label{max-width:100%}#bars{padding:14px}.filters label{flex:1 0 150px}}
+</style>
+<header><div class="wrap"><p class="eyebrow">Contour &nbsp; / &nbsp; Research notes &nbsp; / &nbsp; 29 Dec 2026</p>
+<h1>Where the trees go</h1>
+<p class="sub">Compare 10 original rally worlds and 6 Contour builds. Examine what surrounds a road, how landmarks gather and what changes when the same placements share larger groups.</p>
+<nav aria-label="Study"><button data-page="views">Road views</button><button data-page="sites">Landmarks</button><button data-page="fields">Grass</button><button data-page="packing">Grouping</button><button data-page="shapes">Footprints</button></nav>
+</div></header>
+<main class="wrap"><section><div class="filters" id="filters"></div><div id="result" aria-live="polite"></div></section>
+<footer><small>ACR build 26756580 · 14,306,576 located instances · Mesh origins and bounds are proxies. There are no game frame times in this comparison. All calculations and data stay in this file.</small></footer></main>
+<script>
+'use strict';
+const d=/*DATA*/{},get=id=>document.getElementById(id),out=get('result'),opts=get('filters');
+const fmt=n=>n===''?'—':Number(n).toLocaleString('en-US',{maximumFractionDigits:3});
+const node=(tag,text,cl='')=>{let a=document.createElement(tag);a.className=cl;if(text!=null)a.textContent=text;return a};
+const world=k=>d.worlds.find(x=>x.key===k).name;
+const options=(src=d.worlds)=>src.map(w=>[w.key,w.name]);
+function filter(name,values,selected,render){
+ const l=node('label',name),s=node('select');for(const [v,t] of values)s.add(new Option(t,v));s.value=selected;s.onchange=render;l.append(s);opts.append(l);return s
+}
+function table(head,rows){
+ const el=node('div',null,'board'),tab=node('table'),body=node('tbody'),first=node('tr');
+ for(let title of head)first.append(node('th',title));
+ tab.createTHead().append(first);
+ for(let values of rows){let tr=node('tr');for(let v of values)tr.append(node('td',v));body.append(tr)}
+ tab.append(body);el.append(tab);out.append(el)
+}
+function copy(title,paragraph){out.append(node('h2',title),node('p',paragraph,'muted'))}
+function note(text){out.append(node('p',text,'note'))}
+function bars(names,rows){
+ let el=node('div'),legend=node('div',null,'row legend');el.id='bars';
+ names.forEach((name,i)=>{let l=node('span');l.append(node('i',null,'chip '+(i?'b':'a')),document.createTextNode(name));legend.append(l)});out.append(legend);
+ for(let [metric,...values] of rows){
+  let row=node('div',null,'metric'),chart=node('div');row.append(node('strong',metric),chart);el.append(row);
+  values.forEach((value,i)=>{let line=node('div',null,'measure'),bar=node('i',null,i?'b':'a');
+   bar.style.width=(80*value/Math.max(1,...values))+'%';line.title=names[i];line.append(bar,document.createTextNode(fmt(value)));chart.append(line)})
+ }out.append(el)
+}
+function views(){
+ let a=filter('First route',options(),'MonteCarloS1Bollene',render),b=filter('Compare with',options(),'Habal',render);
+ let r=filter('Radius',[[100,'100 m'],[360,'360 m']],100,render),q=filter('Statistic',[['p50','Median'],['p95','95th percentile']],'p50',render);
+ function render(){
+  out.replaceChildren();
+  let pair=[a.value,b.value],views=pair.map(k=>d.views.find(x=>x.key===k&&x.radius_m===r.value));
+  copy('Along the route','Each bar pair has its own linear scale. Sampling starts 50 m along the full centreline and repeats every 100 m.');
+  bars(pair.map(world),[['raw','Placed origins'],['raw_groups','Instance groups'],['remaining','After written end distances'],['groups','Groups after distance check'],['tall','Tall woody origins remaining'],['sectors','Occupied 10° sectors of 36']].map(([k,t])=>[t,...views.map(v=>+v[k+'_'+q.value])]));
+  copy('How far from the nearest road?','Tall woody counts use the tree folder and a scaled local height of at least 6 m. The bands below cover the whole world.');
+  table(['Distance',...pair.flatMap(k=>[world(k)+' · all','Tall','At least 15 m'])],['0–40 m','40–100 m','100–360 m','360 m–1 km','1 km and beyond'].map((t,i)=>[t,...pair.flatMap(k=>{
+   let row=d.bands.filter(x=>x.key===k)[i];return [row.origins,row.tall,row.over15].map(fmt)
+  })]));
+  note('Distance filtering applies positive end distances only. Sectors count tall origins in the outer ring, from 40 to 100 m or 100 to 360 m. Hills, streaming, shadows, view direction and occlusion can all change the rendered result.');
+ }render()
+}
+function sites(){
+ let families=[...new Set(d.sites.map(x=>x.family))].sort(),fam=filter('Landmark family',families.map(x=>[x,x[0].toUpperCase()+x.slice(1)]),'power',render);
+ function render(){
+  out.replaceChildren();let rows=d.sites.filter(x=>x.family===fam.value);
+  copy('Patterns in the original worlds','Only roots with one resolved static mesh are counted. Missing rows indicate no match in the sample.');
+  table(['World','Objects','Within 40 m','Within 150 m','Road offset¹','Neighbour¹','Types','Clusters','Largest'],rows.map(v=>[world(v.key),...[v.total,v.within40,v.within150,v.offset50,v.nn50,v.types,v.islands,v.largest].map(fmt)]));
+  note('¹ Median horizontal metres from a pivot. Clusters join neighbours within '+rows[0].links_m+' m. A stack may have several objects above one footprint. The method cannot determine utility connections.');
+  copy('What grows nearby?','Mean number of tall woody origins inside 8 m and in the 8–24 m ring, normalized to the same area.');
+  table(['World','Near','Ring','Baked cable actors in world','Most common mesh'],rows.map(r=>[world(r.key),fmt(r.tall_8),fmt(r.tall_ring8),fmt(d.inventory.find(x=>x.key===r.key).baked_cable_actors),r.most_common]));
+ }render()
+}
+function fields(){
+ let grass=[...new Set(d.fields.map(x=>x.asset))],choice=filter('Grass mesh',grass.map(n=>[n,n.slice(3)]),'SM_FieldGrass_02',render);
+ function render(){
+  out.replaceChildren();const rows=d.fields.filter(x=>x.asset===choice.value);
+  copy('The same plant can grow in different settings','Core tiles contain at least 12 origins in 10 × 10 m. A tile is open here if its centre is at least 10 m from a tall woody origin.');
+  table(['World','Origins','Offset¹','Height¹','Core tiles','Open','Open share','Plants per core¹'],rows.map(r=>[world(r.key),...[r.instances,r.offset50,r.height50,r.core,r.open_tiles].map(fmt),r.core>0?(100*r.open_tiles/r.core).toFixed(1)+'%':'—',fmt(r.density50)]));
+  copy('Companion planting','Mean origins per 100 m². Each border tile touches the core along a side or a corner.');
+  table(['World','Other grass in core','Other grass on border','Woody in core','Woody on border'],rows.map(r=>[world(r.key),...[r.other_grass_per_tile,r.other_grass_border,r.woody_per_tile,r.woody_border].map(fmt)]));
+  note('¹ Medians. Road offset and local scaled height are in metres. The sample includes meshes with at least 1,000 placements. A connected patch can follow a long narrow verge.');
+ }render()
+}
+function packing(){
+ let projects=options(d.worlds.filter(w=>w.source!=='ACR')),pick=filter('Build',projects,'Habal',render),caseId=filter('Compare to archive',[[1,'50 m · 56'],[2,'50 m · 224'],[3,'80 m · 224'],[4,'128 m · 224']],4,render);
+ function render(){
+  out.replaceChildren();let rows=d.packing.filter(x=>x.key===pick.value),r=rows[+caseId.value];
+  copy('Same positions, different grouping','Every trial keeps all '+fmt(r.origins)+' placements. A group counts when the box around its origins touches a 100 m circle.');
+  bars(['Archive',caseId.selectedOptions[0].text],[['groups','Groups in full build'],['slots','Slots including padding'],['groups50','Groups per view · median'],['potential50','Potential origins · median'],['potential95','Potential origins · p95']].map(([k,t])=>[t,+rows[0][k],+r[k]]));
+  table(['Case','Widest side¹','Groups in view¹','Origins in view¹','Slots in view¹'],rows.map(v=>[+v.tile_m?v.tile_m+' m · '+v.capacity:'Archive',fmt(v.span95_m)+' m',...[v.groups95,v.potential95,v.slots95].map(fmt)]));
+  note('¹ 95th percentile. The model counts whole groups once a box intersects. It ignores end distance, mesh extent and leaf rejection. Wider groups can reduce group count while retaining more candidates. Use a separate driving test for frame times.');
+ }render()
+}
+function shapes(){
+ let box=node('label','Find a mesh'),s=node('input');s.type='search';s.placeholder='Try shed, log or grass';s.style.cssText='padding:11px;font:inherit;border:1px solid #9aaaa0;border-radius:6px';box.append(s);opts.append(box);
+ function render(){out.replaceChildren();copy('Native placement checks','Local extents and lowest vertex in metres, before scaling or rotation. Each mesh was encoded once in memory.');
+  table(['Mesh','Writer','Width X','Depth Y','Height','Min X','Min Y','Min Z','Triangles'],d.footprints.filter(x=>x.asset.toLowerCase().includes(s.value.toLowerCase())).map(x=>[x.asset,x.writer,...[x.x_span,x.y_span,x.z_span,x.x_min,x.y_min,x.z_min,x.triangles].map(fmt)]));
+  note('Minima are relative to the local pivot. A negative minimum can be a foundation intended to extend into the ground. Check support, collisions and materials in an offline build.')}
+ s.oninput=render;render()
+}
+const pages={views,sites,fields,packing,shapes};
+for(let btn of document.querySelectorAll('nav button'))btn.onclick=()=>{for(let b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b===btn);opts.replaceChildren();pages[btn.dataset.page]()};
+document.querySelector('nav button').click();
+</script></html>

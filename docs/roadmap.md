@@ -12,6 +12,8 @@ The editor supports three showcase choices, independent editable copies, a short
 
 ## Stage performance research
 
+The [29 December scenery study](stage-performance/landscape/README.md) measures open-field transitions, concentrations of structures, utilities, timber and Monte Carlo tree extent. Its constant-population grouping trials suggest testing both 80 and 128 m on a return bend. These are offline models. Use matched drive traces before changing defaults.
+
 The [original ACR and Contour study](stage-performance/README.md) compares ten original worlds and six Contour builds. El Habal already matches Elatia’s near-road foliage density closely. Start with these [independent experiments](stage-performance/README.md#5-what-to-change-in-contour) before reducing planting.
 
 - [ ] Correct and verify the [56-slot instance ordering](stage-performance/hism/README.md) with the same placements and a separate cached-bounds test.
