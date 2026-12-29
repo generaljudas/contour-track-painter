@@ -195,7 +195,7 @@ def check_helper(folder, expected):
                     raise RuntimeError(f"Helper changed. Check {folder}.")
 
 
-def capture(info, bin_dir, exe, folder, settle, *, motion=None):
+def capture(info, bin_dir, exe, folder, settle):
     pending = [(n, shot) for n, shot in enumerate(info["shots"], 1) if "file" not in shot]
     if not pending:
         return
@@ -220,8 +220,6 @@ def capture(info, bin_dir, exe, folder, settle, *, motion=None):
     try:
         scripts.mkdir()
         script = config(info, settle)
-        if motion:
-            script = motion.configure(script, info)
         expected[scripts / "run.lua"] = script.encode("ascii")
         expected[scripts / "main.lua"] = (HERE / "main.lua").read_bytes()
         for path in (scripts / "run.lua", scripts / "main.lua"):
@@ -244,12 +242,6 @@ def capture(info, bin_dir, exe, folder, settle, *, motion=None):
                 command(scripts, n)
             shot["instances"] = wait_ready(scripts, n, 150 if n == first else 47 + settle)
             check_window(pid, hwnd)
-            if motion:
-                if shot["instances"] == "incomplete":
-                    raise RuntimeError("Streaming incomplete. Retry this move after checking the stage.")
-                motion.take(n, shot, scripts, pid, hwnd, folder)
-                publish(info, folder)
-                continue
             image = game_frame(pid, hwnd)
             if image.width < 640:
                 raise RuntimeError("Game window is too small.")

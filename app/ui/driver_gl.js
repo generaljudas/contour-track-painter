@@ -372,7 +372,7 @@ export class Renderer {
   gl.uniform1f(u.shoulder,frame.width);gl.uniform1f(u.blendRadius,frame.continuous&&!frame.pavement?1.:.08);
   gl.uniform4fv(u.brush,frame.brush || [0,0,0,0]);
   gl.uniform1i(u.eraser,frame.eraser);
-  gl.uniform3fv(u.lightCentre,frame.shadowTarget||camera.eye.map((v,i)=>v+camera.forward[i]*15));
+  gl.uniform3fv(u.lightCentre,camera.eye.map((v,i)=>v+camera.forward[i]*15));
   const draw=(list,shadow=false,single=false)=>{
    gl.activeTexture(gl.TEXTURE0);
    for(const item of list) {

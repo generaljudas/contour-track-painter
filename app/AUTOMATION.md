@@ -203,17 +203,6 @@ After a successful editor update the returned receipt can include `cleanup` with
 
 ### Automatic replay review in the source preview
 
-Call `workflow.list` for the route, then `replay.review` with a completed workflow `id`. Read-only, no file paths or installation approval needed. The workflow must still have the matching build folder, installation plan, audit and painting containers. Use a ready or installed full Forward build with automatic cameras. Banked, camber, short-window and reverse builds fall outside this review.
-
-```json
-{"jsonrpc":"2.0","id":1,"method":"replay.review","params":{"id":"<workflow id>","at_m":220.5,"check_sites":true}}
-```
-
-- Both options are independent. Omit `at_m` for the whole list alone. Use `0` through `length_m` inclusive for an additional `frame` with shot number, eye and target in survey metres, lens, horizontal angle of view and aiming angles in degrees. At an internal cut the new shot owns the boundary. The last shot owns the final point.
-- Match `plan_id`, `stage` and `painting_revision` before comparing two reads. `contour-replay/1` includes a one-based `shots` array in playback order, `timing_m` when available, `approximate_timing`, `coverage.state` and the archived lens keys. The shot number starts at 1. `rise_m` follows the road between cuts, positive `turn_deg` is rightward and `sweep_deg` is the full heading range across a shot.
-- `nearby` lists generated families by nearest road section. Use `sites` for framing. Each suggestion includes `kind`, `at_m`, estimated screen `side`, survey `target_m` and distance to the camera in metres. `site_check: "projection"` is quick. Pass `check_sites: true` for a slower `"sightlines"` pass over local survey and scenery. It can move or drop suggestions and leaves the original camera settings intact. This check needs the matching survey and local meshes. An empty list is valid. [Method and limitations](../docs/stage-performance/camera-coverage.md#find-a-landmark-shot)
-- Keep starred `contour-replay-cues/1` exports local. They include the draft name, identifying revisions, source shot details and preferred `cue_m`. The coordinate system is metres along the built approach and stage, independent of the clock in a recorded run. [Recording handoff](../build/ReplayStudio/OPERATOR.md#choose-shots-before-a-drive)
-
 For a ready full build, read `replay_cameras.coverage` from the build’s `audit.json`. With coverage version 1, `before.timed` and `after.timed` summarize the competitive section. `shots` follows cut order. Each shot has five `keys_m` and `lens_mm` entries, survey-local `eye_m` and a signed `offset_m`. Distances follow the cooked centre spline from the start of the approach. `review_m` lists up to eight problem ranges. Keep individual samples with equal endpoints. [Field meanings, limits and verification](../docs/stage-performance/camera-coverage.md#review-a-shot)
 
 An absent report means this path did not measure the view. With `retained: true` an incremental or camber build kept its parent’s cameras. Only positions and lens settings carry forward in the report. Use a new full build to get fresh scores. These estimates give no verdict on playback or driving.

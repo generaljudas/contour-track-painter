@@ -62,7 +62,6 @@ def write_guides(output):
         text = path.read_text(encoding='utf-8')
         for guide in ONLINE_GUIDES:
             text = text.replace('(../docs/'+guide, '('+REPO+'docs/'+guide)
-        text = text.replace('(../build/', '('+REPO+'build/')
         text = text.replace('(../AGENTS.md', '('+REPO+'AGENTS.md')
         path.write_text(text.replace('../docs/', 'docs/'), encoding='utf-8')
 

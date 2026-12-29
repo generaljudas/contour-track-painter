@@ -371,23 +371,11 @@ Before building a texture test, use **Copy asset list** to capture the current p
 
 Use **Share & Combine** to share your route and painting. Blending is additive. Choose a target to keep its existing placements and track settings, then add missing placements from the source in one action. The review counts different versions and keeps the target's version automatically. Make final removals after blending and save the result. The **Project** menu's **Export painting file** and **Import painting file** work with painting data for a route already available on the machine. **Export builder scene** saves a scene description for the build tools. [Team files and blending](collaboration.md)
 
-## Review replay cameras in the source preview
-
-1. Open **Build & Install**. On a completed Forward build, check the **Built draft** name and choose **Review replay cameras**. You can review before installing. The monitor reads that build, even if you have unsaved changes in the editor.
-2. Click the route or enter a distance in metres, including the approach. **Pass** jumps to the middle zoom key. Use **Space** to play, **↑** and **↓** to step through the filtered list and **←** and **→** to move 2 m. Hold **Shift** for 25 cm steps. Use **F** for a larger picture and **C** to hide the car.
-3. Use **To check** for possible obstructions. **Next check** visits the amber marks. Use **Left**, **Centre** and **Right** to try a slightly different driving line. **Map** shows the camera, framing angle and road even if 3D is unavailable.
-4. Choose **Landmarks** for possible views of generated sites. The mint marks show suggested distances. **Check sight lines** checks terrain and painted scenery and can take several seconds. Click a shot to jump to its suggestion. **Landmark** cycles through sites in the same shot.
-5. Press **S** to star a camera at the current distance. Unstar and star again to move the mark. Stars stay in this local profile for this build. Choose **Starred → Copy stars** for a [recording shortlist](../build/ReplayStudio/OPERATOR.md#choose-shots-before-a-drive). **Done** returns to the build. No installation, saving or camera changes occur here.
-
-The car, constant speed, crowd, materials and lighting are illustrative. The view uses the archived camera keys, the saved placements and the matching survey. Terrain paint, missing materials, movement, actual tracking and focus can differ. Check the real automatic replay before recording. Older builds may show **Car view unmeasured**. Use a full Forward draft with automatic cameras, before a camber or banked refresh, to see all the checks.
-
 ## Build, install and drive
 
 Contour generates pace notes and places replay cameras beside the surveyed road. Cameras hold longer views on open sections and switch sooner on tight bends or where the view is blocked. The car’s speed determines how long each view lasts. To pick up new camera placement on an existing stage, rebuild the saved draft and install that new build. The first update from an older editor can take a full build.
 
 **In the source preview**, a full build with automatic cameras also checks the view through the painted meshes. It can shift a tripod or a cut to keep the car in view. It leaves your trees, buildings and spectators in place. The build log gives counts for the timed section. A single leaf can affect a sample. Use the [camera review distances](stage-performance/camera-coverage.md#review-a-shot) to decide where to look in a replay.
-
-For manual filming in the current download, open the automatic replay and use your usual recording software. The separate [Replay Studio source preview](../build/ReplayStudio/README.md) can plan camera moves, compare takes and render selected ranges on Windows.
 
 After a local Free Practice run, start a fresh automatic replay. Check the start, bends, crests and finish. If a view loses the car, note the stage, direction and replay time. The build checks sampled views against the terrain and estimates clearance around scenery. Camera switching, tracking and focus still need an in-game check.
 

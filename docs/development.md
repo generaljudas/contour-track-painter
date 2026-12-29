@@ -441,6 +441,4 @@ The North Wales visual surround must retain the additional LiDAR hillside. Compa
 
 ## Inspect a stage in replay
 
-Use [Replay Studio](../build/ReplayStudio/README.md) for an open replay, a moving scenery shot or a local recording review. Run its offline tests with Lupa for the synthetic camera. The optional FFmpeg and PyAV integration checks use a generated test pattern. Permission to record an already open replay does not cover starting a new game.
-
 The [experimental photo review](../build/StageInspection/README.md) plans distance-based road, wide and gravel views on installed Forward roads. Its optional Windows capture path uses a temporary offline replay helper and a separate World Partition streaming source at the camera. Review the live validation and recovery steps before use.
