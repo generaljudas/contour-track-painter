@@ -6,6 +6,8 @@ Contour is a Windows desktop authoring app for LiDAR rally stages. The app keeps
 
 ## Read the code by task
 
+[Replay Studio](../build/ReplayStudio/README.md) runs apart from the editor. It owns a temporary replay helper and a session directory outside the game. Its worker reads the configured registry and stage records. Recording a driver's completed replay requires a handoff. The optional empty-road mode uses a separate [inspection launch](../build/StageInspection/README.md).
+
 Start with the [workflow map and regression tests](engineering.md). Follow the data from survey or sketch to a named draft, then a frozen build, an approved install plan and an ownership receipt. Each transition has a different recovery boundary.
 
 The WebView loads UI through the host's private `https://contour.local/` resource handler. The host forwards API requests to Python over stdio. Asset previews have a separate executor. Use the automation CLI or Python API for scripted work. [Automation API](../app/AUTOMATION.md)

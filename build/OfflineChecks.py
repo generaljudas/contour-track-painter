@@ -75,8 +75,9 @@ def main():
         editor_tests()
         if args.ui_only:
             return
-        subprocess.run([sys.executable, '-B', '-m', 'unittest', 'discover', '-s',
-                        str(APP.parent/'build/StageInspection')], check=True)
+        for suite in ('StageInspection', 'ReplayStudio'):
+            subprocess.run([sys.executable, '-B', '-m', 'unittest', 'discover', '-s',
+                            str(APP.parent / 'build' / suite)], check=True)
         subprocess.run([sys.executable, '-I', '-B', str(APP.parent/'driver/test_driver.py')], check=True)
         if os.name == 'nt':
             subprocess.run([sys.executable, '-I', '-B', str(APP.parent/'driver/preview_doctor.py'),

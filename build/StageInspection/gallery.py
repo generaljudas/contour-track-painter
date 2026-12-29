@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def publish(info, folder):
-    ready = [s for s in info["shots"] if "file" in s]
+    ready = [s for s in info["shots"] if "file" in s and "move" not in s]
     data = json.dumps(info, indent=2, allow_nan=False)
     (folder / "route.json").write_text(data, encoding="utf8")
     if not ready:

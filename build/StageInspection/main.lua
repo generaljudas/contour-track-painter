@@ -95,6 +95,20 @@ local function acquire(cam,car)
     b:SetAbsolute(true,true,b.bAbsoluteScale)
 end
 
+-- A film request follows a normal settled view. Keep still inspection unchanged.
+local began, wrapped, streamingLost
+local function sample(path, phase)
+    local u = phase*(#path-1)
+    local i = math.min(#path-1, math.floor(u)+1)
+    local a,b,p = path[i],path[i+1],{}
+    for j=1,7 do
+        local d = b[j]-a[j]
+        if j==5 then d=(d+180)%360-180 end
+        p[j] = a[j]+(u-i+1)*d
+    end
+    return p
+end
+
 local logAt, start, request, loop, pause, index, moved, stable, announced
 local function tick()
     if os.time() > cfg.expires then error("Expired inspection") end
@@ -106,6 +120,8 @@ local function tick()
     file:close()
     if not n or n == -1 then return end
     if n == 0 then return true end
+    local film = cfg.paths and n>100000
+    if film then n=n-100000 end
     local shot = assert(cfg.shots[n],"Bad station")
     local w,car,cam,m,c = practice()
     if not w then assert(not request,"Left offline practice") return end
@@ -114,7 +130,7 @@ local function tick()
     start = start or now
     if not request then
         -- The optional lighting review spends real replay time at each station.
-        local record = cfg.lighting and 52 or 7
+        local record = cfg.paths and 36 or cfg.lighting and 52 or 7
         if now-start<record or m:GetMaxTime()<record or m:IsPlaying(true) or c:IsPlaying() then return end
         request,session = now,w
         report("recorded")
@@ -144,12 +160,32 @@ local function tick()
         acquire(cam,car)
     end
     assert(same(car,saved.car) and same(cam:GetCurrentCamera(),saved.b),"Replay camera changed")
+    if film then
+        assert(index==n and announced,"Move was not settled")
+        if not began then
+            began=now
+            m:SetTimeMultiplier(.04)
+            report("begin "..n)
+        end
+        local phase = math.min(1,(now-began)/cfg.seconds)
+        shot = sample(cfg.paths[n],phase)
+        if phase>=1 and not wrapped then
+            wrapped=true
+            m:SetTimeMultiplier(.005)
+            report((streamingLost and "incomplete " or "end ")..n)
+        end
+    end
     local pos = {X=shot[1],Y=shot[2],Z=shot[3]}
-    local rot = {Pitch=shot[4],Yaw=shot[5],Roll=0}
+    local rot = {Pitch=shot[4],Yaw=shot[5],Roll=shot[7] or 0}
+    if film and not wrapped then
+        actor:K2_SetActorLocationAndRotation(pos,rot,false,{},true)
+        if not source:IsStreamingCompleted() then streamingLost=true end
+    end
     if n ~= index then
         streaming(w,pos,rot)
         local a = actor:K2_GetActorLocation()
         assert((a.X-pos.X)^2+(a.Y-pos.Y)^2+(a.Z-pos.Z)^2 < 100,"Streaming anchor did not move")
+        began,wrapped,streamingLost=nil,nil,nil
         moved,index,stable,announced = now,n,nil,false
         report("moving "..n)
     end
@@ -183,7 +219,7 @@ local function tick()
 end
 
 local stopped = false
-LoopInGameThreadWithDelay(40,function()
+local function run()
     if stopped then return true end
     local ok,done = pcall(tick)
     if not ok or done then
@@ -195,5 +231,8 @@ LoopInGameThreadWithDelay(40,function()
         return true
     end
     return false
-end)
+end
+if not cfg.paths or not pcall(LoopInGameThreadAfterFrames,1,run) then
+    LoopInGameThreadWithDelay(cfg.paths and 0 or 40,run)
+end
 report("waiting")
