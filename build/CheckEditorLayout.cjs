@@ -192,7 +192,6 @@ async function run(){
    'driverMode','.tools [data-tool=paint]','undo','redo','fit']);
   await key('Control+f');await visible('search');
   await click('quickSave');await visible('saveAsDialog');await key('Escape');
-  await require('./CheckReplayLayout.cjs')(page,sweep);
   await click('projectMenu');
   await sweep('Project',['drafts','saveDraft','saveAs','collaborate','open','download','exportScene','recoverPublished']);
   await click('newTrack');await click('openFreeDraw');

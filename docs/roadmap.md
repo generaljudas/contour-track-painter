@@ -4,9 +4,6 @@
 
 ## Current scope
 
-[Replay Studio](../build/ReplayStudio/README.md#verification-boundary) has offline coverage for camera moves, [software and AMD recording](../build/ReplayStudio/README.md#choose-a-recording-mode), clock alignment, review and [multicamera editing](../build/ReplayStudio/README.md#multicam). [Linked edits](../build/ReplayStudio/README.md#plan-one-edit) support staggered coverage, turn selection and resumable assembly. Verify in-game behavior and performance in a separate offline session before considering distribution.
-
-- [ ] Compare the [source monitor](getting-started.md#review-replay-cameras-in-the-source-preview) with a fresh recording on the same build. Match visible gates, check lens changes, compare the two reference lines and time the cuts against actual playback. Check sight-line suggestions for false positives behind trees, crowds or other buildings.
 - [ ] Drive the [automatic camera revision](stage-performance/camera-coverage.md) in offline Free Practice. Review the start gantry, both sides of changed cuts, roadside foliage, nearby passes, focus and shake. Check the same recording against each predicted obstruction.
 
 The [camera planning benchmark](stage-performance/camera-planning.md) covers two offline rebuilds with identical output. Keep this timing comparison separate from experiments that change cut positions and lens settings.

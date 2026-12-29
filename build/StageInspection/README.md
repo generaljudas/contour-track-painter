@@ -2,8 +2,6 @@
 
 Experimental Windows developer tool. Tested in offline Free Practice on ACR build 26756580. This source tool is separate from the packaged editor.
 
-For moving footage, see the separate [Replay Studio preview](../ReplayStudio/README.md#empty-road). The still-photo tests below predate that camera mode.
-
 ## Choose a route
 
 The read-only corridor reader accepts Forest Pavement as well as continuous gravel. The close road camera keeps the historical name `gravel` on both surfaces. The camera uses the verified original road inside the installed world, including its timing offset. This does not enable camber editing on pavement.

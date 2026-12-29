@@ -83,7 +83,6 @@ METHODS={
  "camber.build":"Freeze a saved camber revision for workflow.install. Required stage, parent, revision.",
  "workflow.start":"Build one immutable draft and prepare its installation plan. Required stage, draft_id. Optional omit_from reuses a placement error from the same draft revision and omits unplaceable scenery from this build. Does not install.",
  "workflow.status":"Read durable build/install status and exact plan. Required id.",
- "replay.review":"Read the camera track, framing, landmarks and warnings of a ready or installed Forward build. Required workflow id. Optional at_m for a specific view, check_sites to test landmark sight lines.",
  "workflow.list":"List recent draft build/install jobs. Optional stage, limit.",
  "workflow.active":"Check whether a build or installation is running in this workspace.",
  "workflow.reveal":"Open built files in File Explorer. Required id.",
@@ -393,9 +392,6 @@ def dispatch(method,p=None):
     if method.startswith('camber.'):
         import camber
         return camber.dispatch(method, p)
-    if method=='replay.review':
-        from replay_review import review
-        return review(p['id'], at_m=p.get('at_m'), check_sites=p.get('check_sites',False))
     if method.startswith('workflow.'):
         import workflow
         if method=='workflow.start':return workflow.start(p['stage'],p['draft_id'],omit_from=p.get('omit_from'))

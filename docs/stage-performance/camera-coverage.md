@@ -1,6 +1,6 @@
 # Keeping the car in view
 
-29 December 2026 · [Source preview](../status.md#recording-tools-in-source) · [Reproduce the comparison](#reproduce-the-comparison)
+29 December 2026 · [Source preview](../status.md#automatic-cameras-in-source) · [Reproduce the comparison](#reproduce-the-comparison)
 
 **The automatic camera planner can now move a tripod when the finished scenery would hide the car.** On the timed section of two 8.42 km paintings, the forest went from 236 likely centre obstructions to two and the desert went from 549 to zero. These are sampled lines of sight in local builds. Check the actual replay in offline Free Practice before relying on a shot for a film.
 
@@ -55,22 +55,6 @@ The [comparison tool](visibility_probe.py) reads both sets of camera positions a
 The last small adjustments helped the centre of the frame more than its edges. In the desert they raised the second test’s obstructed ray count from 967 to 992 and kept the five majority hits. In the forest they reduced those counts from 1,331 to 1,181 and 19 to 10. The comparison changes target points and driving lines but shares the mesh intersection code. It tests two paintings on one road. A separate [synthetic test](../../app/test_replay_visibility.py) compares the accelerated intersections with fully expanded triangles.
 
 The scene check included 561,188 forest instances and five line sections, and 408,934 desert instances and six line sections. Neither comparison needed fallback boxes or opaque material substitutions. Engine materials, wind, distance-dependent geometry, tracking delays, exposure, car dimensions and the actual driving line can all change the result. People and tape use separate clearance checks. Verify the real replay, including views with no warnings.
-
-## Find a landmark shot
-
-The [source viewer](../getting-started.md#review-replay-cameras-in-the-source-preview) checks the build against its saved workflow, reads the Forward camera components and samples its centre spline every half metre. It retrieves scenery around each tripod from the archived cells. It never needs to import current unsaved strokes. The reference car uses a constant preview speed, with a choice of centre or 55 cm to either side. Its wheel positions use the matching survey. Compare the five zoom keys, sight lines and transitions with the actual driving replay.
-
-The [landmark finder](../../app/replay_sites.py) associates placements with generated sites by ID. A support, cabin or patch compares against many camera directions as the lens follows the car. A point directly behind the camera, a single blade of grass or a fleeting view at the frame edge is a poor cue. The quick projection favours a cluster to one side of the car and away from the cut. **Check sight lines** also tests the current survey and archived scenery along rays from the tripod. It can move a cue, drop it entirely or keep another view of the same site.
-
-| North Wales Ridge test | Shots | Shots with a projected landmark | Shots after sight lines |
-| --- | ---: | ---: | ---: |
-| Forest, power lines | 67 | 8 | 3 |
-| Desert, power lines | 58 | 7 | 2 |
-| Desert, fields and farm sites | 57 | 20 | 7 |
-
-The desert mix had 22 suggestions across its 20 shots. The second pass removed both solar-panel suggestions and kept a view of a farm shed at 409.61 m. The first forest result showed the car cresting beside a power line at 1,533.96 m. Both were inspected in the editor monitor. These are examples of shortlisting, with no claim about accuracy across other roads. Single-point checks can miss part of a building. Other site props, the crowd and the car can hide the target. The pass excludes the target site meshes to avoid rejecting a building behind its own wall.
-
-Offline checks read 372 cameras across six local archives, including earlier cameras and a build without spectators. The tests followed every cut, checked the five stored focal lengths, decoded the shot packets and validated instance transforms and wire indices. On this machine the first camera-list query on the two power builds took about 1.2–1.7 s. The median subsequent scenery packet took 10–16 ms to prepare after scene loading. This excludes transfer, decoding of textures and drawing. It does not measure frame rate in the editor or the game.
 
 ## Reproduce the comparison
 
