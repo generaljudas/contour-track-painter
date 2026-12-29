@@ -6,6 +6,8 @@
 
 [Replay Studio](../build/ReplayStudio/README.md#verification-boundary) has offline coverage for camera moves, recording, clock alignment and review. Verify in-game behavior and performance in a separate offline session before considering distribution.
 
+The [editor workflow review](editor-workflows.md) compares the original layout with the adjustable panels, including small windows and saved personal layouts. Check real Windows display scaling, keyboard-only assistive workflows and a long editing session before release.
+
 Use the [download and source comparison](status.md) for version-specific instructions. This roadmap tracks work and evidence. A checked item records the milestone described on that line. Release, setup on an independent PC, recovery, driver acceptance and measured performance each require their own evidence.
 
 The editor supports three showcase choices, independent editable copies, a short practice area, Free Draw and [guided LiDAR import](survey-review.md). The [source preview](getting-started.md#choose-your-ecosystem) offers Forest Gravel, Forest Pavement and Desert Gravel for full routes. A tester accepted Castle Creek, Arizona, in an earlier packaged preview. [Driving checklist](beta.md#driving-acceptance) · [Contribution workflow](../CONTRIBUTING.md)

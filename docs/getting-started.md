@@ -74,6 +74,25 @@ An editable showcase copy, a new survey route or a new Testing Area creates a se
 
 ## Move around and paint
 
+### Source preview controls
+
+The current download keeps its combined inspector, always-visible filters and **Project → Save**. In a build from the latest source, these controls shorten common editing tasks.
+
+| Goal | Where to go |
+| --- | --- |
+| Find a seldom-used button | Press **Ctrl+K** or **?**. Search **Tools & keys** for a name or shortcut. Arrow down and press Enter to navigate. Save, export and build commands take you to the existing control for review. |
+| Arrange your workspace | Drag either map divider. With the divider focused, use the arrow keys, or hold Shift for one pixel at a time. Double-click a divider or press **Home** to restore both defaults. **F** expands and restores the map in Plan or Driver view. |
+| Select an asset | Press **Ctrl+F**. Type a name or source, press Down and move between cards with the arrow keys. Enter selects the asset. Open its picture to inspect or rotate it. |
+| Keep a shortlist | Use the star in **Brush** or the **Favourite** button in a preview. Choose **Favourites** in the collection list. If a result is missing, check **Filters** and try **All sizes**. **Reset** clears the search, category, size and testing filters while keeping the collection. |
+| Paint or edit an object | **Brush** shows the selected asset, placement controls, erase scope and map layers. In Driver view, rotation and scale sit above the inspector. Expand the view to move these controls onto the map. |
+| Change the whole stage | **Stage** holds dressing, loading photo, custom autofill, road texture width and background where supported. **Ecosystem** remains in the main toolbar. |
+| Name or update a draft | Choose **Save** in the header or press **Ctrl+S**. The first save asks for a name. Use **Ctrl+Shift+S** for a separate draft. A build still uses a frozen revision. |
+| Read a missed warning | Select the message at the bottom left. This window remembers up to 24 recent messages. Closing it clears the list. |
+
+Panel widths and favourites stay in this editor profile. Sharing a painting leaves them on this computer. On a narrow screen, Wizard chat temporarily takes the library's place. Close chat or press **Ctrl+F** to return to the library.
+
+### Plan and Driver view
+
 Use **Plan** to paint. Scroll to zoom, hold Space and drag to pan, or pan with WASD. Adjust the **WASD speed** slider to change keyboard movement. Arrows on the road point in the forward driving direction. **Start side** and **Finish side** mark the ends of the surveyed route and the buttons jump to them; the actual ACR timing gates sit inside those ends. The **Route position** slider increases toward the finish, and **Fit whole stage** shows the whole route.
 
 **[Driver view](driver-view.md)** opens a 3D preview on LiDAR routes. Right-drag to look, fly with WASD, descend with Q and climb with E. Choose **Place** to preview an object or **Select** to highlight one in amber. **Shift-click** adds or removes objects from the selection. Drag a selected object to move the group. Before placement, or on an existing selection, **Shift-drag** horizontally to rotate or **Ctrl-drag** vertically to resize. Use **Auto** for adaptive scenery distance. In this view **X** erases. Check final lighting, materials and driving in ACR.
@@ -82,11 +101,11 @@ The plan and driver views use the same left and right as the car in ACR. Earlier
 
 On dense paintings, Plan keeps nearby map tiles in memory as you move. Zoom in to inspect individual placements. Changing the zoom, visible layers or painting can take a moment to draw the new view.
 
-Search or filter the asset library by category. **Field kit** is a short list for getting started, **This ecosystem** shows assets referenced by the Wales stage plus the two previously tested plants, and **All installed** opens the wider ACR catalog. Click the image in the inspector to open a textured asset preview and rotate it. The editor uses simplified lighting. Check additional assets in game, especially materials and meshes whose collision or animation matters.
+Search or filter the asset library by category. **Field kit** is a short list for getting started, **This ecosystem** shows plants and props for the selected environment in current source builds, and **All installed** opens the wider ACR catalog. Click the image in the inspector to open a textured asset preview and rotate it. The editor uses simplified lighting. Check additional assets in game, especially materials and meshes whose collision or animation matters.
 
 The first time you view an asset or a new angle, Contour renders its thumbnail from your installed game. It keeps successful previews in the workspace under `engine-state/asset-previews` for later launches. Updated game archives or a new preview renderer can require a fresh render.
 
-The **In-game check** filter offers **All assets**, **Tested assets**, and **Untested assets**. Tested assets have had their appearance checked on a test stage; conditions such as lighting, slopes, collision and performance may still differ. Untested means the appearance has not yet been confirmed, not that the asset is broken. Selecting Tested or Untested switches the collection to All installed so the full matching catalog is available; category and search filters still apply. Asset-specific notices appear in the inspector when relevant.
+The **In-game check** filter offers **All assets**, **Tested assets**, and **Untested assets**. Tested assets have had their appearance checked on a test stage; conditions such as lighting, slopes, collision and performance may still differ. Untested means the appearance has not yet been confirmed, not that the asset is broken. Selecting Tested or Untested normally switches to All installed. In the source preview, Favourites stays selected. Category and search filters still apply. Asset-specific notices appear in the inspector when relevant.
 
 The **Asset size** filter hides measured **Fine details** by default. These meshes have a longest dimension of 50 cm or less at their original scale. Choose **Fine details only** to browse them, or **All sizes** to include them alongside other assets. Detail cards and the inspector show the classification; the inspector also shows approximate original size. Assets whose geometry could not be measured remain available in the normal view. Your brush scale can make any placement larger or smaller.
 

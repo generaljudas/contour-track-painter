@@ -41,7 +41,7 @@ GUIDES = (
 )
 REPO = 'https://github.com/generaljudas/contour-track-painter/blob/main/'
 ONLINE_GUIDES = ('architecture.md', 'development.md', 'engineering.md', 'status.md',
-                 'stage-performance/', 'surveyed-sand-study.md', 'welsh-forest.md')
+                 'stage-performance/', 'surveyed-sand-study.md', 'welsh-forest.md', 'editor-workflows.md')
 
 
 def write_guides(output):

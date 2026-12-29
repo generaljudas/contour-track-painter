@@ -20,7 +20,7 @@ function start(guideVisible,tryVersion){
  for(const id of ['guideNext','guideBack','wizardDismiss','wizardTry']){
   elements[id]={addEventListener:(type,fn)=>{elements[id][type]=fn}};
  }
- const intro=wizardWelcome({click(){opened=true;intro.hide()},focus(){focused=true}},tryVersion);
+ const intro=wizardWelcome({before(element){element.inFooter=true},click(){opened=true;intro.hide()},focus(){focused=true}},tryVersion);
  intro.show();
  return {card,intro,opened:()=>opened,focused:()=>focused};
 }
@@ -29,7 +29,8 @@ saved.set('contour.wizardWelcome.v1','seen');
 let personal=false;
 const updated=start(false,()=>{personal=true});
 assert.ok(!updated.card.hidden);
-assert.match(elements.wizardTry.textContent,/Open chat/);
+assert.ok(updated.card.inFooter);
+assert.match(elements.wizardTry.textContent,/Meet Contour Wizard/);
 elements.wizardTry.onclick();
 assert.ok(personal&&start(false).card.hidden);
 saved.delete('contour.wizardWelcome.v2');

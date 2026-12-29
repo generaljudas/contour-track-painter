@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contour Track Painter</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/survey.css"><link rel="stylesheet" href="/helper.css"><link rel="stylesheet" href="/camber.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contour Track Painter</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/survey.css"><link rel="stylesheet" href="/helper.css"><link rel="stylesheet" href="/camber.css"><link rel="stylesheet" href="/workbench.css"></head>
 <body class="at-start">
 <header><div class="header-brand"><div class="brand"><svg class="mark" viewBox="0 0 42 38" width="36" height="33" fill="none" aria-hidden="true"><path d="M3 31 16 8c3-5 8-5 11 0l12 23M10 31l10-17q1.5-3 3 0l10 17m-16 0 4.5-8 4.5 8" stroke="#ffc340" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/></svg>Contour<span class="brand-sub">Track Painter</span></div><button id="appUpdate" hidden>Update available</button></div>
 <div class="head-actions">
  <span id="saveStatus" aria-live="polite">No track open</span>
+ <button type="button" id="quickSave" aria-keyshortcuts="Control+s" title="Name your first draft (Ctrl+S)" disabled>Save</button>
  <div class="project-actions">
   <button id="projectMenu" aria-expanded="false" aria-controls="menu">Project</button>
   <div id="menu" role="group" aria-labelledby="projectMenu" hidden>
@@ -154,35 +155,54 @@
  <p id="browserNotice" role="status"></p>
 </dialog>
 <main>
-<aside class="library" aria-label="Painting assets"><div class="panel-head"><small>WORKSPACE</small><div class="asset-tabs" role="group" aria-label="Asset workspace">
+<aside class="library" id="libraryPane" aria-label="Painting assets"><div class="panel-head"><small>WORKSPACE</small><div class="asset-tabs" role="group" aria-label="Asset workspace">
 <button type="button" id="assetLibraryTab" aria-pressed="true" aria-controls="assetLibraryPanel">Asset Library</button><button type="button" id="paintLayersTab" aria-pressed="false" aria-controls="paintLayersPanel">Layers</button></div></div>
 <div class="asset-panel" id="assetLibraryPanel">
-<label class="search"><span>⌕</span><input id="search" type="search" placeholder="Find an asset…" aria-label="Find an asset"></label>
-<div class="filters"><select id="group" aria-label="Asset category"></select><select id="collection" aria-label="Asset collection"><option value="featured">Field kit</option><option value="ecosystem">This ecosystem</option><option value="local">All installed</option></select></div>
+<label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Find an asset…" aria-label="Find an asset" aria-keyshortcuts="Control+f" title="Find by name or source (Ctrl+F)"><kbd>Ctrl F</kbd></label>
+<div class="filters">
+ <select id="collection" aria-label="Asset collection">
+  <option value="featured">Field kit</option><option value="ecosystem">This ecosystem</option>
+  <option value="local">All installed</option><option value="pinned">Favourites</option>
+ </select>
+ <div class="filter-row">
+  <select id="group" aria-label="Asset category"></select>
+  <button type="button" id="assetFilters" aria-controls="filterPanel" aria-expanded="false">Filters</button>
+ </div>
+</div>
+<section id="filterPanel" aria-labelledby="filterTitle" hidden>
+<div class="section-title"><h4 id="filterTitle">Asset filters</h4><button type="button" id="clearFilters">Reset</button></div>
 <label class="testing-filter" for="testingFilter"><span>In-game check</span><select id="testingFilter"><option value="all">All assets</option><option value="tested">Tested assets</option><option value="untested">Untested assets</option></select></label>
 <p id="testingHint" class="testing-hint" aria-live="polite">Tested and untested assets will be available for usage.</p>
 <label class="testing-filter" for="sizeFilter"><span>Asset size</span><select id="sizeFilter"><option value="standard">Hide fine details</option><option value="details">Fine details only</option><option value="all">All sizes</option></select></label>
-<p class="testing-hint">Fine details are small at their original scale; some assets have unknown sizes.</p>
-<p id="alphaPalette" class="alpha-palette" hidden></p><div class="list-head"><span id="catalogLabel">FIELD KIT</span><span id="assetCount"></span></div>
-<div id="assetList"></div><div class="library-foot"><i class="dot"></i> Local ACR catalog</div></div>
+<p class="testing-hint">Fine details are small at their original scale. Some sizes are unknown.</p>
+<button id="filterDone" type="button">Show results</button>
+</section>
+<p id="alphaPalette" class="alpha-palette" hidden></p><div class="list-head"><span id="catalogLabel">FIELD KIT</span><span id="assetCount" aria-live="polite"></span></div>
+<div id="assetList" aria-label="Assets" role="group"></div></div>
 <div class="asset-panel" id="paintLayersPanel" hidden>
 <div class="paint-layers-summary"><p id="paintLayersCount"></p><button type="button" id="copyPaintLayers">Copy asset list</button></div>
 <p id="paintLayersEmpty" class="paint-layers-empty">Assets you paint will appear here.</p>
 <ul id="paintLayersList" aria-label="Painted assets"></ul>
 <div class="paint-layers-actions"><button type="button" id="removePaintLayer" disabled>Remove all placements</button><p>Select an asset to highlight it in Plan view and edit its placements.</p></div>
 </div></aside>
-<section id="mapPanel"><div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">No draft open</strong><span id="currentDraftState" role="status"></span><select id="stage" hidden aria-label="Road"></select></div><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on">Plan</button><button id="driverMode">Driver view</button></div></div>
+<section id="mapPanel">
+ <div id="libraryEdge" class="panel-edge" role="separator" tabindex="0" aria-controls="libraryPane" aria-orientation="vertical" aria-label="Library width" title="Drag or use ← and → to resize. Double-click or press Home to reset both panels."></div>
+ <div id="inspectorEdge" class="panel-edge" role="separator" tabindex="0" aria-controls="inspectorPane" aria-orientation="vertical" aria-label="Inspector width" title="Drag or use ← and → to resize. Double-click or press Home to reset both panels."></div>
+ <div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">No draft open</strong><span id="currentDraftState" role="status"></span><select id="stage" hidden aria-label="Road"></select></div><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on" aria-pressed="true">Plan</button><button id="driverMode" aria-pressed="false">Driver view</button></div>
+<button type="button" id="focusMap" aria-pressed="false" title="Hide side panels (F)" aria-label="Hide side panels" aria-keyshortcuts="F">
+ <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/></svg>
+</button></div>
 <div class="viewport" id="viewport">
 <canvas id="perspective" aria-hidden="true" hidden></canvas>
 <canvas id="map" tabindex="0" aria-label="Track painting canvas"></canvas><div class="floating tools">
-<button data-tool="paint" aria-label="Paint" aria-keyshortcuts="1 B">Paint (1)</button>
-<button data-tool="dropper" aria-label="Dropper" aria-keyshortcuts="2 I">Dropper (2)</button>
-<button data-tool="erase" aria-label="Erase" aria-keyshortcuts="3 E">Erase (3)</button>
-<button data-tool="pan" title="Pan (4 or hold Space)" aria-label="Pan" aria-keyshortcuts="4 H Space">Pan (4)</button>
-<button id="stamp" data-tool="stamp" title="Place one object (C)" aria-keyshortcuts="C P" hidden>Place (C)</button>
-<button id="selectObject" data-tool="select" title="Select an object (V). Shift-click to add or remove objects." aria-keyshortcuts="V" hidden>Select (V)</button>
-<b></b><button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" aria-keyshortcuts="Control+Z">↶ (Ctrl+Z)</button>
-<button id="redo" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Control+Y">↷ (Ctrl+Shift+Z)</button></div>
+<button data-tool="paint" aria-label="Paint" aria-keyshortcuts="1 B">Paint<kbd>1</kbd></button>
+<button data-tool="dropper" aria-label="Dropper" aria-keyshortcuts="2 I">Dropper<kbd>2</kbd></button>
+<button data-tool="erase" aria-label="Erase" aria-keyshortcuts="3 E">Erase<kbd>3</kbd></button>
+<button data-tool="pan" title="Pan (4 or hold Space)" aria-label="Pan" aria-keyshortcuts="4 H Space">Pan<kbd>4</kbd></button>
+<button id="stamp" data-tool="stamp" title="Place one object (C)" aria-keyshortcuts="C P" hidden>Place<kbd>C</kbd></button>
+<button id="selectObject" data-tool="select" title="Select an object (V). Shift-click to add or remove objects." aria-keyshortcuts="V" hidden>Select<kbd>V</kbd></button>
+<b></b><button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" aria-keyshortcuts="Control+Z">↶<kbd>Ctrl+Z</kbd></button>
+<button id="redo" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Control+Y">↷<kbd>Ctrl+Shift+Z</kbd></button></div>
 <div class="floating zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit" title="Fit whole stage (Ctrl+0)" aria-keyshortcuts="Control+0" aria-label="Fit whole stage">⛶</button></div>
 <div class="driver-hud" hidden id="driverHUD">
  <div class="camera-bar">
@@ -238,7 +258,16 @@
 <div class="scale" id="scale"></div><div id="mapHint">Drag to paint · Scroll to zoom · Space-drag to pan</div>
 <div id="loading">Reading the survey…</div></div>
 <div class="station"><div class="station-label"><small>ROUTE POSITION</small><output id="stationValue">0.00 km</output></div><button id="routeStart" type="button" title="Go to the beginning of the surveyed route">Start side</button><input id="station" type="range" min="0" max="100" step="1" aria-label="Route position, increasing from start side to finish side"><button id="routeFinish" type="button" title="Go to the end of the surveyed route">Finish side</button><span id="total"></span></div></section>
-<aside class="inspector"><div class="panel-head"><small>INSPECTOR</small><h2>Stage settings</h2></div>
+<aside class="inspector" id="inspectorPane" aria-label="Inspector">
+<div class="panel-head"><small>INSPECTOR</small>
+ <div class="asset-tabs" role="group" aria-label="Inspector sections">
+  <button type="button" id="brushTab" aria-pressed="true" aria-controls="brushPanel">Brush</button>
+  <button type="button" id="stageTab" aria-pressed="false" aria-controls="stagePanel">Stage</button>
+ </div>
+ <button id="browseSites" type="button" hidden>Visit landmarks…</button>
+</div>
+<div id="objectDock" class="driver-hud"></div>
+<div id="stagePanel" hidden>
 <section class="layers" id="dressingPanel" aria-labelledby="dressingTitle" hidden>
 <h4 id="dressingTitle">Stage dressing</h4>
 <select id="dressingDensity" aria-label="Stage dressing" aria-describedby="dressingNote">
@@ -300,18 +329,43 @@
   <span id="siteHint">Optional fields, buildings and clearings on suitable ground.</span>
  </div>
 </div>
-<button id="browseSites" type="button" hidden>Visit landmarks…</button>
 <div class="autofill-controls"><select id="autofillType" aria-label="Autofill type" disabled><option value="greece">Greece Style Fill</option><option value="forest">Forest Gravel</option><option id="autofillPavement" value="pavement" hidden disabled>Forest Pavement</option></select><button type="button" id="greeceFill" disabled>Apply fill</button></div>
 </section>
-<div class="selection"><div id="bigIcon"></div><div id="assetGroup"></div><h3 id="assetName">Select an asset</h3><div id="assetPath"></div><p id="assetSizeNotice" class="asset-size-notice" hidden></p><p id="assetAdvisory" class="asset-advisory" role="status" hidden></p></div>
+<div class="layers" id="roadWidthPanel"><h4>Road texture width</h4><label><input type="checkbox" id="roadWidthEnabled"> Custom width</label><label for="roadWidth">Extra gravel beyond each road edge</label><output id="roadWidthOut">Current appearance</output><input id="roadWidth" aria-label="Extra road texture width per side" type="range" min="0" max="12" step="0.1" value="5.5" disabled><p>Visual extension into the verge. The driving road stays the same width.</p></div>
+<div class="far-panel" id="backgroundPanel"><h4>360° background <span>PREVIEW</span></h4><p id="farDescription">Fit a distant landscape around the surveyed terrain.</p><label>Background<select id="farPreset"><option value="">No added background</option><option value="elatia_360">Desert Dunes Fill</option></select></label><label id="duneViews" hidden>Skyline<select id="duneView" aria-label="Dune skyline"></select></label><span id="imperialStatus" role="status" hidden></span><p id="farSurroundNote">Compare skylines in Driver view. Save the one you like before building.</p><div id="farControls" hidden><img id="farPreview" alt="Actual source mountain mesh preview"><label>Side<select id="farSide"><option value="right">Right of track</option><option value="left">Left of track</option></select></label><label>Distance from road <output id="farDistanceOut"></output><input id="farDistance" type="range" min="400" max="2500" step="50"></label><label>Size <output id="farSizeOut"></output><input id="farSize" type="range" min="10" max="100" step="5"></label><label>Route position <output id="farStationOut"></output><input id="farStation" type="range" min="0" max="100" step="5"></label><label>Height offset <output id="farHeightOut"></output><input id="farHeight" type="range" min="-300" max="300" step="10"></label><p>One visual-only model. Terrain alignment, seams, streaming and FPS require a drive.</p></div></div>
+</div>
+<div id="brushPanel">
+<div class="selection">
+ <button type="button" id="bigIcon" aria-label="Preview selected asset" disabled></button>
+ <div class="asset-description">
+  <div class="section-title"><span id="assetGroup"></span>
+   <button type="button" id="pinAsset" title="Add to favourites" aria-label="Add to favourites" aria-pressed="false" disabled>☆</button>
+  </div>
+  <h3 id="assetName">Select an asset</h3><div id="assetPath"></div>
+ </div><p id="assetSizeNotice" class="asset-size-notice" hidden></p><p id="assetAdvisory" class="asset-advisory" role="status" hidden></p></div>
 <div class="settings"><div class="setting-title"><h4>Placement</h4><span id="brushType">Scatter</span></div>
 <div id="controls"></div><label class="seed">Seed<input id="seed" type="number" min="0" max="99999999" value="731905"></label>
 <label id="eraseLabel" hidden>Erase scope<select id="eraseScope"><option value="asset">Selected asset</option><option value="added">All painted items</option><option value="all">All scenery</option></select></label><p id="paintLayerEraseHint" hidden>Erase scope: selected asset’s painted placements</p></div>
-<div class="layers"><h4>Map layers</h4><label><input type="checkbox" id="showPlants" checked> Existing scenery</label><label><input type="checkbox" id="showEdits" checked> Painted edits</label><label><input type="checkbox" id="showContour" checked> Elevation contours</label></div>
-<div class="layers" id="roadWidthPanel"><h4>Road texture width</h4><label><input type="checkbox" id="roadWidthEnabled"> Custom width</label><label for="roadWidth">Extra gravel beyond each road edge</label><output id="roadWidthOut">Current appearance</output><input id="roadWidth" aria-label="Extra road texture width per side" type="range" min="0" max="12" step="0.1" value="5.5" disabled><p>Visual extension into the verge. The driving road stays the same width.</p></div>
-<div class="far-panel"><h4>360° background <span>PREVIEW</span></h4><p id="farDescription">Fit a distant landscape around the surveyed terrain.</p><label>Background<select id="farPreset"><option value="">No added background</option><option value="elatia_360">Desert Dunes Fill</option></select></label><label id="duneViews" hidden>Skyline<select id="duneView" aria-label="Dune skyline"></select></label><span id="imperialStatus" role="status" hidden></span><p id="farSurroundNote">Compare skylines in Driver view. Save the one you like before building.</p><div id="farControls" hidden><img id="farPreview" alt="Actual source mountain mesh preview"><label>Side<select id="farSide"><option value="right">Right of track</option><option value="left">Left of track</option></select></label><label>Distance from road <output id="farDistanceOut"></output><input id="farDistance" type="range" min="400" max="2500" step="50"></label><label>Size <output id="farSizeOut"></output><input id="farSize" type="range" min="10" max="100" step="5"></label><label>Route position <output id="farStationOut"></output><input id="farStation" type="range" min="0" max="100" step="5"></label><label>Height offset <output id="farHeightOut"></output><input id="farHeight" type="range" min="-300" max="300" step="10"></label><p>One visual-only model. Terrain alignment, seams, streaming and FPS require a drive.</p></div></div>
+<div class="layers" id="mapLayers"><h4>Map layers</h4><label><input type="checkbox" id="showPlants" checked> Existing scenery</label><label><input type="checkbox" id="showEdits" checked> Painted edits</label><label><input type="checkbox" id="showContour" checked> Elevation contours</label></div>
+</div>
 </aside></main>
-<footer><span><i class="dot"></i><span id="status" role="status">No track open</span></span><button id="workflowStatus" hidden></button><span id="changes"></span></footer>
+<footer><span role="status"><button type="button" id="recentNotes" title="Read recent messages" aria-haspopup="dialog"><i class="dot"></i><span id="status">No track open</span></button></span><button id="workflowStatus" hidden></button><span id="changes"></span><button type="button" id="findTools" aria-keyshortcuts="Control+k ?" title="Find tools and shortcuts (Ctrl+K or ?)">Tools &amp; keys</button></footer>
+<dialog id="noteDialog" aria-labelledby="noteHeading">
+ <form method="dialog"><button class="close" aria-label="Close recent messages">×</button></form>
+ <small>THIS WINDOW</small>
+ <h2 id="noteHeading">Recent messages</h2>
+ <ol id="noteList"></ol>
+</dialog>
+<dialog id="toolFinder" aria-labelledby="finderTitle">
+ <form method="dialog"><button class="close" aria-label="Close tool finder">×</button></form>
+ <small>EDITOR GUIDE</small>
+ <h2 id="finderTitle">Tools &amp; shortcuts</h2>
+ <label class="search"><span aria-hidden="true">⌕</span>
+  <input id="findToolQuery" type="search" aria-label="Find a tool or shortcut" placeholder="Try “background”, “save” or “brush”…">
+ </label>
+ <p id="finderHint" role="status"></p>
+ <div id="finderResults"></div>
+</dialog>
 <dialog id="ecosystemDialog" aria-labelledby="ecosystemTitle" aria-describedby="ecosystemIntro">
  <form method="dialog"><button class="close" aria-label="Return to editor">×</button></form>
  <small>STAGE SETUP</small>
@@ -570,7 +624,7 @@
  </div>
  <p id="newTrackNotice" role="status" hidden></p>
 </dialog>
-<dialog id="previewDialog"><form method="dialog"><button class="close" aria-label="Close preview">×</button></form><h2 id="previewTitle"></h2><img id="assetPreview" alt="Textured source asset"><label>Rotate asset<input id="previewAngle" type="range" min="0" max="345" step="15" value="0"></label><p>Source mesh, UVs and colour textures. Preview lighting is simplified.</p></dialog>
+<dialog id="previewDialog" aria-labelledby="previewTitle"><form method="dialog"><button class="close" aria-label="Close preview">×</button></form><div class="section-title"><h2 id="previewTitle"></h2><button type="button" id="pinPreview" aria-pressed="false">☆ Favourite</button></div><div class="asset-stage"><img id="assetPreview" alt="Source asset"><p id="previewNotice" role="status" hidden></p></div><label>Rotate asset<input id="previewAngle" type="range" min="0" max="345" step="15" value="0"></label><p id="previewNote">Source mesh and colour textures with simplified lighting.</p></dialog>
 <dialog id="collabDialog"><form method="dialog"><button class="close" aria-label="Close collaboration">×</button></form><small>WORK TOGETHER</small><h2>Blend drafts</h2><p>Choose the target draft whose scenery edits and track settings you want to keep. The source adds only missing placements. If the same item differs, Contour keeps the target version automatically. A shrub erased in one draft survives if the other still contains it. Make final removals after blending.</p><div class="draft-name-row"><button id="chooseTarget">1. Target draft…</button><span id="targetName">No target selected</span></div><div class="draft-name-row"><button id="chooseSource">2. Source draft…</button><span id="sourceName">No source selected</span></div><input id="targetFile" type="file" accept=".json,.contour.json" hidden><input id="sourceFile" type="file" accept=".json,.contour.json" hidden><p id="collabNotice" role="status"></p><div class="draft-name-row"><button id="combineShared" class="primary" disabled>Blend into target &amp; save</button></div><details><summary>Export or open one draft</summary><label>Your contributor name<input id="contributorName" maxlength="80" placeholder="Optional name for your draft"></label><div class="draft-name-row"><button id="shareProject">Export current draft file</button><button id="chooseShared">Open a draft file…</button></div><input id="sharedFile" type="file" accept=".json,.contour.json" hidden><button id="openShared" hidden>Open this shared track</button></details><p>Blending keeps a recovery draft and checks the survey, road and starting track. It does not build or install the stage.</p></dialog>
 <section id="firstTrackGuide" class="first-track-guide" aria-label="First track guide" hidden>
 <div class="guide-top"><small id="guideProgress"></small><button id="guideDismiss" type="button">Turn off guide</button></div>

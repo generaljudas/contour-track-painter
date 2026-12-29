@@ -1,0 +1,409 @@
+/* The host can open with an 834 × 561 CSS pixel client area. Size map
+   controls against their panel so docked personal tools also fit. */
+body{--edge:14px;--accent:#226347;--quiet:#516657}
+main{grid-template-columns:var(--library-width,clamp(212px,18vw,300px)) minmax(0,1fr) var(--inspector-width,clamp(236px,18.5vw,286px))}
+body>header{min-height:54px;gap:12px}
+.head-actions{min-width:0;gap:7px}
+.head-actions>button,.head-actions #projectMenu{white-space:nowrap}
+#saveStatus{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#deecdf}
+#quickSave[data-unsaved=true]{background:#f9f7e9;color:#173f32;border-color:#f9f7e9}
+.at-start #quickSave{display:none}
+.head-actions #quickSave[data-unsaved=true]:hover{background:#fff;color:#173f32}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,.search:focus-within{
+ outline:2px solid #ae5324;outline-offset:2px
+}
+.head-actions>button:focus-visible,#projectMenu:focus-visible,.driver-hud button:focus-visible{outline-color:#ffcd6c}
+.search input:focus{outline:0}
+.library,.inspector{min-width:0}
+.library .panel-head,.inspector .panel-head{
+ padding:14px var(--edge) 11px;flex:none;background:var(--paper)
+}
+.inspector>.panel-head{position:sticky;top:0;z-index:2}
+.inspector{scroll-padding-top:86px}
+.asset-tabs{margin-top:6px}
+.asset-tabs button{min-height:30px;color:#43594b;font-weight:600}
+.asset-tabs button[aria-pressed=true]{background:#21563f;border:1px solid #21563f;box-shadow:none;color:#fff}
+.library small,.inspector small,.list-head,.selection #assetGroup{color:var(--quiet)}
+#browseSites{width:100%;margin-top:9px;min-height:30px;font-weight:600}
+#stagePanel,#brushPanel{flex:none;min-width:0}
+#stagePanel>.layers:first-child{padding-top:3px}
+#stagePanel .layers,#brushPanel .settings,#mapLayers{padding-inline:var(--edge)}
+.selection{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
+ padding:0 var(--edge) 12px;align-items:center
+}
+.selection .asset-description{min-width:0}
+.selection #bigIcon{height:118px;padding:0;border:1px solid #d0d6c8}
+.selection #bigIcon img{height:100%}
+.selection #bigIcon:hover{border-color:var(--accent)}
+.section-title{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.selection #assetGroup{margin:0;letter-spacing:.9px;overflow-wrap:anywhere}
+#pinAsset{border:0;background:transparent;color:#3c664e;padding:0;width:28px;height:28px;font-size:21px;line-height:1}
+#pinAsset[aria-pressed="true"]{color:#a45518}
+#pinAsset:hover{background:#e4e9d9}
+#assetName{font-size:17px;line-height:1.13;overflow-wrap:anywhere}
+#assetPath{color:#526357;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.selection :is(#assetSizeNotice,#assetAdvisory){grid-column:1/-1;margin:0}
+#brushPanel .control{margin-top:11px}
+#brushPanel .control input{height:18px;margin:2px 0 0}
+#brushPanel .control output{font-size:12px}
+#brushPanel .seed input{width:92px;font-size:12px;padding:5px}
+#brushType{font-size:11px;text-align:right}
+#eraseLabel{gap:5px}
+#eraseLabel select{min-width:0}
+#mapLayers label{min-height:19px;display:flex;align-items:center;gap:4px}
+#brushPanel .settings:has(#controls:empty) .seed,
+main:has(#objectBar:not([hidden])) #brushPanel .settings:has(#controls:empty){display:none}
+
+/* Library and standalone browser share the actual search and filter controls. */
+#assetLibraryPanel{position:relative}
+#assetLibraryPanel .search{margin-inline:var(--edge);min-height:33px;flex:none}
+.search kbd,#finderResults kbd{font:11px var(--mono);white-space:nowrap;color:#506759}
+.search:focus-within kbd,.search:has(input:not(:placeholder-shown)) kbd{display:none}
+#assetLibraryPanel .filters{margin-inline:var(--edge);display:grid;gap:6px;flex:none}
+#collection{width:100%;font-weight:600}
+.filter-row{display:flex;gap:6px;min-width:0}
+.filter-row #group{min-width:0;flex:1}
+#assetFilters,#clearFilters{padding:4px 8px;font-size:12px;white-space:nowrap}
+#assetFilters::after{content:"";display:inline-block;width:5px;height:5px;border:solid;border-width:0 1px 1px 0;transform:rotate(45deg);margin:0 1px 3px 8px}
+#assetFilters[aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:0}
+#assetFilters.filtered,#assetFilters[aria-expanded=true]{border-color:#65886a;color:#1a573b;background:#e3efd8}
+#filterPanel{
+ position:absolute;left:var(--edge);right:var(--edge);top:113px;
+ background:#fffef7;border:1px solid #b4c4b4;box-shadow:0 8px 22px #172a1e27;
+ border-radius:8px;z-index:4;max-height:calc(100% - 114px);
+ padding:10px;overflow:auto;overscroll-behavior:contain
+}
+#filterPanel .testing-filter{display:grid;gap:5px;margin:10px 0 0;justify-content:stretch;font-size:12px;color:var(--ink)}
+#filterPanel .testing-filter select{max-width:none;width:100%;padding-block:4px}
+#filterPanel .testing-hint{margin:5px 0 0;color:#566655;font-size:11px}
+#filterDone{width:100%;margin-top:12px;background:#21563f;color:white}
+#alphaPalette{background:transparent;border:0;padding:0;margin:8px var(--edge) 0;color:#4c644e;line-height:1.35}
+#alphaPalette:empty{display:none}
+.library .list-head{margin:12px var(--edge) 7px;letter-spacing:.9px;align-items:center;gap:4px}
+#assetCount{font:600 12px var(--mono);letter-spacing:0}
+.library #assetList{padding:4px calc(var(--edge) - 3px) 14px;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overscroll-behavior:contain}
+#assetList .card:hover{border-color:#66906a}
+#assetList .card.selected{box-shadow:inset 0 0 0 1px #27674c}
+#assetList .card strong{font-size:12px;padding-block:6px}
+#assetList .card.selected strong{padding-block:5px;background:#e5f0dc}
+#assetList .card:focus-visible{outline-offset:1px}
+#assetList .empty-assets{grid-column:1/-1;padding:4px;line-height:1.5}
+.empty-assets p{margin:4px 0 10px;font-size:12px}
+#assetBrowser #assetLibraryPanel{grid-template-rows:auto auto minmax(0,1fr)}
+#assetBrowser #assetLibraryPanel :is(.search,.filters){margin:0}
+#assetBrowser #assetFilters,#assetBrowser #filterDone{display:none}
+#assetBrowser #filterPanel{position:static;max-height:none;grid-column:1;grid-row:3;padding:6px 5px;box-shadow:none;border:0;background:transparent}
+#assetBrowser .list-head{align-items:center;margin-inline:4px}
+#assetBrowser #assetList{grid-row:2/4;min-width:0}
+#assetBrowser #assetList .card strong{font-size:12px}
+#assetBrowser #assetLibraryPanel .filters{margin-top:0}
+#assetBrowser #alphaPalette{display:none}
+#assetBrowser #group{width:100%}
+#assetBrowser #assetList .empty-assets{max-width:400px}
+#assetBrowser #filterPanel .testing-filter{margin-top:6px}
+#previewNotice{background:#efeee1;padding:14px;border-radius:6px}
+
+/* In the normal workspace the inspector owns the transform bar. Expanding
+   the view puts those same controls back inside the camera overlay. */
+#objectDock{position:static;flex:none;margin:0 var(--edge) 12px;pointer-events:auto}
+#objectDock:has(#objectBar[hidden]),#objectDock:empty{display:none}
+#objectDock #objectBar{position:static;display:grid;width:100%;gap:9px;padding:10px;box-shadow:none;inset:auto}
+#objectDock .object-head{display:flex;flex-wrap:wrap;gap:6px}
+#objectDock .object-head strong{min-width:64px;text-align:right}
+#objectDock #repeatLabel,#objectDock #objectActions{flex-basis:100%}
+#objectDock #objectActions button,#objectDock .object-head>button{flex:1}
+#objectDock .object-values{display:grid;gap:10px}
+#objectDock .transform-field{display:grid;grid-template-columns:1fr auto auto auto;gap:4px}
+#objectDock .transform-field label{width:auto}
+#objectDock .transform-field input[type=range]{grid-row:2;grid-column:1/-1;height:18px}
+#objectDock .transform-field button{width:25px}
+#objectDock .transform-field input[type=number]{width:46px}
+#objectDock:has(#objectBar:not([hidden]))~#brushPanel .selection #bigIcon{height:74px}
+#mapPanel{container:map / inline-size;min-width:0}
+.stagebar{min-height:59px;padding:7px 12px;gap:8px}
+.stagebar .map-modes button{min-height:26px;font-size:12px;padding:3px 9px}
+.stagebar .map-modes button.on{font-weight:600;color:#1c563b}
+.stage-identity #currentDraftState{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#focusMap{width:31px;height:31px;padding:6px;border-radius:5px;flex:none}
+#focusMap svg{display:block;width:100%;height:100%}
+#focusMap[aria-pressed=true]{background:#234936;color:#f9fded}
+#focusMap[aria-pressed=true] svg{transform:scale(.8)}
+#mapPanel:has(.live) #focusMap{display:none}
+.navigation-speed{margin-right:4px}
+.viewport .tools{top:10px;left:10px;max-width:calc(100% - 66px);background:#fafbf3f5}
+.viewport .zoom{top:10px;right:10px}
+.viewport .tools button{display:flex;gap:6px;align-items:center;justify-content:center}
+.viewport .tools button:hover:enabled:not(.on){background:#e4ebdc}
+.viewport .tools kbd{font:11px var(--mono);padding:1px 4px;border-radius:3px;border:1px solid #c8d1c2;color:#48624e}
+.viewport .tools .on kbd{color:#f3f7ed;border-color:#79a089}
+.viewport .tools button:is(#undo,#redo){font-size:18px;line-height:1}
+.viewport .tools :is(#undo,#redo) kbd{display:none}
+#mapHint{max-width:calc(100% - 102px);text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.station{padding:7px 12px;gap:9px}
+.station button{min-height:27px;overflow:hidden;text-overflow:ellipsis}
+.station-label{flex:none}
+.station input{flex:1 1 0}
+@container map (max-width:730px){
+ .stagebar{padding-inline:9px}
+ .stagebar .map-modes button{padding-inline:6px}
+ .viewport .tools kbd{display:none}
+ .viewport .tools button[data-tool],.viewport.live .tools button:is(#selectObject,#stamp){padding:0 6px}
+ .station{gap:6px;padding-inline:9px}
+ .navigation-speed{margin-right:0;gap:4px}
+ .navigation-speed input{width:60px}
+ .navigation-speed output{width:27px}
+}
+@container map (max-width:550px){
+ .stagebar{gap:5px;min-height:52px;flex-wrap:nowrap}
+ .stage-identity small{display:none}
+ .stage-identity strong{font-size:13px}
+ .navigation-speed{display:grid;grid-template-columns:auto auto;gap:2px;font-size:10px}
+ .navigation-speed input{grid-column:1/-1;grid-row:2;width:87px;height:15px;margin:0}
+ .navigation-speed output{text-align:right}
+ .stagebar .map-modes button{padding-inline:5px;font-size:11px}
+ .station{padding-block:6px}
+ .station-label small,.station #total{display:none}
+ .station-label output{font-size:11px}
+ .viewport .tools kbd,.viewport .tools b{display:none}
+ .viewport .tools button[data-tool],.viewport.live .tools button:is(#selectObject,#stamp),
+ .viewport .tools button:is(#undo,#redo){padding:0 5px;min-width:25px}
+ .viewport .tools button[data-tool],.viewport.live .tools button:is(#selectObject,#stamp){font-size:11px}
+}
+@container map (max-width:400px){
+ .stagebar{flex-wrap:wrap}
+ .stage-identity{flex-basis:80px}
+ .station{flex-wrap:wrap}
+ .station input{order:8;flex-basis:100%;height:14px;margin:0}
+}
+@container (max-width:650px){
+ #driverHUD .scene-info{max-width:calc(100% - 215px);padding:5px 8px;gap:7px}
+ #driverHUD .scene-info strong{display:none}
+ #driverHUD .scene-info span{max-width:90px}
+}
+@container (max-width:485px){
+ #driverHUD .scene-info span{display:none}
+ #driverHUD .camera-bar button{padding-inline:6px;font-size:11px}
+ #driverHUD .scene-info{max-width:calc(100% - 188px);gap:4px}
+}
+@container (max-width:370px){
+ #driverHUD .scene-info label{font-size:0}
+}
+
+/* Keep first-run help away from the map and the road position controls. */
+footer{min-height:38px;gap:8px;padding:4px 12px}
+footer>span:first-child{min-width:0}
+#changes{white-space:nowrap}
+#findTools{background:#fbfaf1;font-size:12px;white-space:nowrap;padding:5px 10px}
+footer #wizardWelcome{margin:0;padding:0;position:static;display:flex;align-items:center;white-space:nowrap;border-radius:6px}
+footer #wizardWelcome :is(h3,h2,strong,p),footer #wizardTitle,
+footer #wizardWelcome:not([hidden])~#contourWizard{display:none}
+footer #wizardWelcome #wizardTry,footer #wizardWelcome #wizardDismiss{position:static;color:#ffdb81;background:none;padding:5px 9px;font-size:13px}
+footer #wizardWelcome #wizardTry:hover,footer #wizardWelcome #wizardDismiss:hover{background:#ffdb81;color:#183d2d}
+footer #wizardWelcome #wizardDismiss{order:1;color:white;padding-inline:6px}
+#toolFinder{width:min(530px,92vw);padding:20px}
+#toolFinder[open]{display:flex;flex-direction:column;max-height:min(660px,92vh);overflow:hidden}
+#toolFinder .close{position:absolute;right:15px;top:15px}
+#toolFinder .search{margin:16px 0 0;min-height:36px;flex:none}
+#toolFinder .search input{font-size:14px}
+#finderHint{margin:10px 0;color:#57675a;font-size:12px;min-height:18px}
+#finderResults{overflow:auto;border-top:1px solid var(--line);padding:2px 8px 8px 3px}
+#finderResults h3{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#4a6956;margin:14px 6px 6px}
+#finderResults button,#finderResults p{display:flex;align-items:center;justify-content:space-between;gap:15px;width:100%;margin:0;padding:8px 6px;border:0;background:none;text-align:left;font-size:13px;color:var(--ink)}
+#finderResults :is(button:hover,button:focus){background:#e5eedc}
+#finderResults kbd{padding:3px 6px;background:#e8e9dc;border-radius:4px}
+@media(max-width:1120px){
+ body{--edge:10px}
+ main{grid-template-columns:var(--library-width,200px) minmax(0,1fr) var(--inspector-width,222px)}
+ body>header,.head-actions,.header-brand{gap:5px}
+ body>header{padding-inline:10px}
+ .head-actions{margin-left:0}
+ .head-actions>button,.head-actions #projectMenu{padding-inline:7px}
+ #assetList .card strong{font-size:11px}
+ .library .search kbd{display:none}
+ #objectDock #objectBar{padding:8px}
+ #objectDock .transform-field{gap:3px}
+ #objectDock .transform-field label{font-size:11px}
+}
+@media(max-height:830px),(max-width:1100px){
+ .library .panel-head,.inspector .panel-head{padding-top:10px;padding-bottom:9px}
+ .panel-head small{display:none}
+ .panel-head .asset-tabs{margin-top:0}
+ .selection{grid-template-columns:minmax(62px,34%) minmax(0,1fr);gap:7px}
+ .selection #bigIcon{height:79px}
+ .selection #assetName{font-size:14px;-webkit-line-clamp:2;-webkit-box-orient:vertical;display:-webkit-box;overflow:hidden}
+ .selection #assetGroup{font-size:9px;letter-spacing:.3px}
+ #assetPath{font-size:10px}
+ #alphaPalette{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+ .library .list-head{margin-block:9px 3px}
+ #brushPanel .control{margin-top:8px}
+ #brushPanel .control input{margin-top:1px}
+}
+@media(max-width:910px){
+ body{--edge:8px}
+ main{grid-template-columns:var(--library-width,188px) minmax(0,1fr) var(--inspector-width,210px)}
+ .brand{font-size:18px;gap:6px}
+ .header-brand .mark{width:28px}
+ body>header{min-height:46px}
+ .head-actions{font-size:11px}
+ .head-actions>button,.head-actions #projectMenu{padding-inline:6px;font-size:11px}
+ .library .list-head{font-size:9px}
+ .library #assetList{gap:6px}
+ .filters #assetFilters{padding-inline:6px}
+ footer{gap:5px;padding-inline:8px}
+ #findTools,footer #wizardWelcome #wizardTry,#contourWizard{font-size:11px;padding-inline:7px}
+}
+@media(max-height:650px){
+ body>header{min-height:46px}
+ .stagebar{min-height:48px}
+ .library .panel-head,.inspector .panel-head{padding-block:7px}
+ .panel-head .asset-tabs button{min-height:26px}
+ #assetLibraryPanel .search{margin-bottom:6px}
+ #assetLibraryPanel .filters{gap:5px}
+ #filterPanel{top:109px;max-height:calc(100% - 111px)}
+ .library #assetList .card .art{height:49px}
+ .library #assetList .card.selected .art{height:48px}
+ .selection{padding-bottom:8px}
+ #brushPanel .settings,#mapLayers{padding-block:10px}
+ #brushPanel .control{margin-top:5px}
+ #brushPanel .seed{margin-top:7px}
+ .station-label small{display:none}
+ footer{min-height:34px}
+}
+@container library (min-width:294px){
+ .library #assetList{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .library #assetList .card strong{font-size:11px}
+}
+@media(min-width:1580px){.selection #bigIcon{height:135px}}
+
+/* Guided and short-window workflows. */
+#saveStatus{padding-left:12px;border-left:1px solid #719287}
+.at-start #saveStatus{display:none}
+body:has(>#firstTrackGuide:not([hidden]))>footer{order:2}
+body>#firstTrackGuide{
+ order:1;position:static;flex:none;display:grid;align-items:center;gap:4px 16px;
+ grid-template-columns:minmax(170px,auto) minmax(0,1fr) auto;
+ width:100%;max-width:none;max-height:27vh;overflow:auto;border-radius:0;box-shadow:none;
+ padding:10px var(--edge);border:solid #b9cab4;border-width:1px 0 0
+}
+body>#firstTrackGuide .guide-top{grid-row:1;grid-column:1}
+body>#firstTrackGuide #guideTitle{grid-row:2;grid-column:1;margin:0;font-size:16px}
+body>#firstTrackGuide #guideText{grid-column:2;grid-row:1/3;margin:0}
+body>#firstTrackGuide #guideExtra{grid-column:2;grid-row:3;margin:0}
+body>#firstTrackGuide .guide-actions{grid-column:3;grid-row:1/3;margin:0}
+body>#firstTrackGuide:has(#wizardWelcome:not([hidden])) .guide-actions{grid-row:2}
+body>#firstTrackGuide #wizardWelcome{grid-column:3;grid-row:1;margin:0;padding:0;display:flex;align-items:center;border-radius:5px}
+body>#firstTrackGuide #wizardWelcome p,body>#firstTrackGuide #wizardTitle{display:none}
+body>#firstTrackGuide #wizardWelcome #wizardTry,
+body>#firstTrackGuide #wizardWelcome #wizardDismiss{background:none;color:#ffdb81;padding:4px 7px;font-size:12px;position:static}
+body>#firstTrackGuide #wizardWelcome #wizardDismiss{order:1;color:white}
+body:has(>#firstTrackGuide:not([hidden]) #wizardWelcome:not([hidden])) #contourWizard{display:none}
+#assetPreview{height:min(440px,57vh)}
+#previewNotice{overflow-wrap:anywhere}
+.asset-stage{display:grid;place-items:center;height:min(440px,57vh);background:#e6e8de;overflow:auto}
+.asset-stage #previewNotice{max-width:92%}
+#toolFinder .first-track-guide,#siteBrowser .first-track-guide{display:none}
+@media(min-width:761px) and (max-width:1020px){
+ .start-workspace{flex-wrap:nowrap;gap:16px}
+ .start-workspace>section{flex:1 1 0}
+ #startGuide{flex:0 0 40%;min-width:0}
+ #startGuide .first-track-guide{width:100%}
+ .start-workspace .tracks-header{flex-wrap:wrap}
+ .start-workspace #trackSearch{max-width:100%}
+}
+@media(max-height:740px){
+ .start-content{margin-block:20px}
+ .start-intro{padding-block:26px}
+ .start-intro p{margin:8px 0 16px}
+ .start-workspace{margin-top:20px}
+ #startGuide .first-track-guide{padding:12px}
+ #startGuide .first-track-guide h2{margin-top:4px}
+ #newTrackDialog{padding:12px 22px}
+ #newTrackDialog .track-landscape{height:55px}
+ #newTrackDialog .track-detail{min-height:0}
+ #newTrackDialog:has(.first-track-guide:not([hidden])) .track-landscape{display:none}
+ #newTrackDialog .track-detail section{padding:12px 16px}
+ #newTrackDialog #trackSources label{padding-block:9px}
+ #newTrackDialog .first-track-guide{padding:10px 12px;margin-top:12px}
+ #newTrackDialog .first-track-guide .guide-top{float:right;margin-left:12px}
+ #newTrackDialog .first-track-guide h2{margin:0}
+ #newTrackDialog .guide-actions{margin-top:6px}
+ #newTrackDialog :is(.track-actions,#trackQuestion){margin-bottom:0;padding-block:8px}
+ body>#firstTrackGuide{padding-block:6px;column-gap:9px}
+ body>#firstTrackGuide #guideText{font-size:12px}
+ .surveySide{padding:10px 12px;scroll-padding-bottom:48px}
+ .surveySide label{margin-bottom:9px}
+ #readGuide{margin-bottom:8px}
+ .surveySide #surveyNext{position:sticky;bottom:0;box-shadow:0 10px 0 4px var(--paper);padding:8px}
+ .surveySide #surveyBack{padding:7px}
+ #mapLayers{padding-block:6px}
+ #mapLayers label{margin-top:4px}
+}
+@media(max-width:1100px),(max-height:720px){
+ .road-actions{gap:6px;padding:6px 10px}
+ .road-actions button,.road-actions #sketchWizard{font-size:12px;padding:6px 9px}
+ .road-actions #roadName{width:clamp(145px,18vw,230px)}
+ .road-actions #roadNotice{font-size:12px;flex-basis:135px}
+}
+
+#previewDialog .section-title{padding-right:40px;margin:0 0 12px}
+#previewDialog #previewTitle{min-width:0;overflow-wrap:anywhere}
+#previewDialog #pinPreview{white-space:nowrap;font-size:13px}
+#pinPreview[aria-pressed=true]{color:#8a4b0f;background:#fff2c6;border-color:#e9bd71}
+
+#driverHUD .camera-bar,#driverHUD .scene-info{top:calc(var(--toolbar-height,39px) + 5px)}
+/* With a narrow editor, give chat a real column until it is closed.
+   Asset search restores the library and leaves the conversation intact. */
+@media(max-width:1259px){
+ main:not(.wide-camera):has(#helper:not([hidden],.pointing)){
+  grid-template-columns:clamp(270px,31vw,335px) minmax(0,1fr) clamp(200px,21vw,235px)
+ }
+ main:not(.wide-camera):has(#helper:not([hidden],.pointing))>.library{display:none}
+ main:not(.wide-camera) #helper{
+  position:static;grid-column:1;grid-row:1;
+  z-index:auto;box-shadow:none;border:0;border-right:1px solid #c9d3c7;
+  border-radius:0;max-height:none;width:auto;min-width:0;height:auto
+ }
+ main:not(.wide-camera):has(#helper:not([hidden],.pointing))>#mapPanel{grid-column:2;grid-row:1}
+ main:not(.wide-camera):has(#helper:not([hidden],.pointing))>.inspector{grid-column:3;grid-row:1}
+ #helper .helper-head{padding:8px;gap:4px;font-size:13px}
+ #helper #helperMedia{padding-inline:8px;gap:4px;flex-wrap:wrap}
+ #helper #helperMedia button{padding-inline:5px;font-size:12px}
+}
+@container map (max-width:500px){
+ body[data-helpertools=large] .viewport .tools button:is([data-tool],#undo,#redo){padding-inline:6px}
+ #helperStrip{padding:5px;gap:5px}
+ #helperStrip button{padding:4px 6px;font-size:12px}
+ #helperPlot{min-width:75px}
+ #helperHeight{font-size:11px}
+}
+
+#recentNotes{display:block;max-width:100%;padding:5px 2px;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;border:0;background:none;color:#405343;font:11px var(--mono)}
+#recentNotes:hover{text-decoration:underline}
+#recentNotes:focus-visible{outline-offset:-2px}
+#noteDialog{width:min(620px,90vw)}
+#noteDialog .first-track-guide{display:none}
+#noteList{list-style:none;padding:0;margin:14px 0 0}
+#noteList li{border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:15px;padding-block:10px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+#noteList time{font:12px var(--mono);color:var(--quiet)}
+#noteList li:first-child{font-weight:600}
+@media(max-width:1080px){#workflowStatus{max-width:140px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}}
+
+/* Both edges stay in the fixed map frame as the side panels scroll. */
+.library{container:library / inline-size}
+#mapPanel{position:relative}
+.panel-edge{position:absolute;width:7px;top:0;bottom:0;z-index:3;cursor:col-resize;touch-action:none}
+#libraryEdge{left:0}
+#inspectorEdge{right:0}
+.panel-edge:before{content:"";position:absolute;top:calc(50% - 16px);height:32px;width:3px;left:2px;background:#a9baa9;border-radius:2px}
+.panel-edge:hover:before,.panel-edge:active:before,.panel-edge:focus-visible:before{inset-block:0;height:auto;background:#226347}
+.panel-edge:focus-visible{outline:0}
+main.wide-camera .panel-edge,main:has(#helper:not([hidden],.pointing)) .panel-edge{display:none}
+@container library (max-width:215px){
+ .library .search kbd{display:none}
+ .library #assetList .card strong{font-size:11px}
+}
+@media(max-width:790px){
+ main:not(.wide-camera):not(:has(#helper:not([hidden],.pointing))){grid-template-columns:180px minmax(0,1fr) 194px}
+ .panel-edge{display:none}
+}

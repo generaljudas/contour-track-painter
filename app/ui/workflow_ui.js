@@ -14,6 +14,7 @@ export class WorkflowUI {
  constructor({rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement,beforeBuild}){
   Object.assign(this,{rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement,beforeBuild,pollToken:0,draftListToken:0,deletedToken:0,job:null});
   $('saveDraft').onclick=()=>this.saveCurrent().catch(e=>this.fail(e));
+  $('quickSave').onclick=()=>$('saveDraft').click();
   $('saveAs').onclick=()=>this.openSaveAs();
   $('drafts').onclick=()=>this.openDrafts();
   $('deletedDrafts').ontoggle=()=>this.loadDeletedDrafts();
@@ -332,19 +333,22 @@ export class WorkflowUI {
   const currentDraft=!pending&&this.lastDraft?.stage===doc?.stage&&this.lastDraft?.revision===revision?this.lastDraft:null;
   const editingDraft=this.editingDraft();
   $('currentDraftName').textContent=editingDraft?editingDraft.name:'Unnamed draft';
-  $('currentDraftName').title=editingDraft?.name||'Choose Save As to name this painting';
-  $('currentDraftState').textContent=pending?'Unsaved changes':editingDraft?'Saved':'Choose Save As to name this painting';
+  $('currentDraftName').title=editingDraft?.name||'Save to name this draft';
+  $('currentDraftState').textContent=pending?'Unsaved changes':editingDraft?'Saved':'Save to name this draft';
   $('currentDraftState').dataset.unsaved=String(!!pending);
   $('draftDialogCurrent').textContent=!doc?'No track open':editingDraft?'Current draft: '+editingDraft.name:'Current painting: unnamed draft';
   $('saveAsDraft').hidden=$('deletedDrafts').hidden=!doc;
   $('build').disabled=!doc;
   $('updateDraft').hidden=!editingDraft;$('updateDraft').textContent='Save current draft';
   $('updateDraft').disabled=!!this.saving;
-  for(const id of ['saveDraft','saveAs','saveAsDraft','saveNamedDraft'])$(id).disabled=!!this.saving||!doc;
+  for(const id of ['saveDraft','quickSave','saveAs','saveAsDraft','saveNamedDraft'])$(id).disabled=!!this.saving||!doc;
   const savingCurrent=this.saving==='current';
   $('saveDraft').dataset.busy=String(savingCurrent);
   $('saveDraft').textContent=savingCurrent?'Saving…':'Save';
   $('saveDraft').title=savingCurrent?'Saving the current draft':editingDraft?'Update “'+editingDraft.name+'” (Ctrl+S)':'Name your first draft (Ctrl+S)';
+  $('quickSave').textContent=savingCurrent?'Saving…':editingDraft?'Save':'Save…';
+  $('quickSave').title=$('saveDraft').title;
+  $('quickSave').dataset.unsaved=String(!!pending);
   const previousGround=doc?.stage.startsWith('lidar-')&&job&&['ready','installed'].includes(job.status)&&
    (job.ground_style==='greece-gravel-v1'||(!job.incremental_paint&&!['wales-fresh-v2','continuous-dirt-v1'].includes(job.ground_style)));
   const matches=!!job&&!previousGround&&!job.requires_rebuild&&(showing||(!pending&&!!revision&&job.revision===revision));

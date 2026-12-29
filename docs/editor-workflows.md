@@ -1,0 +1,56 @@
+# Editor workflow review
+
+Source preview · 29 December 2026 · [Using the new controls](getting-started.md#source-preview-controls) · [Current download](status.md)
+
+On the smallest desktop window, the original library left 17 pixels for assets. The route finish button could sit behind the Wizard invitation. Reaching the brush radius required scrolling past stage settings even at 1400 × 900. In the embedded Free Draw editor, changing height meant scrolling the road out of view.
+
+The revised workspace separates **Brush** from **Stage**. The library keeps search, collection and category visible. **Filters** holds size and test status, with a count for non-default choices. Object transforms move into the right panel until the author expands the map. Chat takes the library column in narrow windows. The first-track guide has its own row in the editor.
+
+## What changed on screen
+
+The comparison used the same 1.24 km synthetic survey, desert palette and local catalog, first at [the previous source revision](https://github.com/generaljudas/contour-track-painter/commit/f2f9f3412ad5a4ae76c5f555dcae5f10da211487) and then with the new controls. Measurements are CSS pixels in headless Edge with the guide and chat closed and the default panel split. Cards count when a hit test at their centre reaches the card. Radius is the top of the slider relative to the top of the client area. A value greater than the window height puts it off screen. The map rectangle includes its floating tools.
+
+| Client area | Grid height | Card centres | Radius position | Map size |
+| --- | --- | --- | --- | --- |
+| 834 × 561 | 17 → 278 | 0 → 6 | 1069 → 235 | 428 × 326 → 436 × 389 |
+| 960 × 600 | 56 → 315 | 2 → 8 | 1069 → 235 | 554 × 379 → 538 × 426 |
+| 1024 × 640 | 96 → 355 | 2 → 8 | 1069 → 235 | 618 × 419 → 602 × 454 |
+| 1152 × 648 | 117 → 363 | 2 → 8 | 999 → 235 | 653 × 427 → 704 × 462 |
+| 1280 × 680 | 149 → 375 | 4 → 8 | 999 → 257 | 781 × 459 → 813 × 475 |
+| 1366 × 768 | 237 → 463 | 6 → 10 | 999 → 257 | 867 × 547 → 867 × 563 |
+| 1400 × 900 | 356 → 555 | 8 → 12 | 1056 → 409 | 901 × 679 → 889 × 695 |
+| 1536 × 864 | 320 → 519 | 6 → 10 | 1056 → 409 | 1037 × 643 → 975 × 659 |
+| 1920 × 1050 | 506 → 705 | 10 → 21 | 1056 → 426 | 1421 × 829 → 1334 × 845 |
+
+The larger side panels cost horizontal map space at several sizes. Drag the edges to set a split. The editor remembers both widths in the local profile and temporarily constrains them as the window shrinks. With keyboard focus on an edge, left or right moves it 12 px. Shift reduces the step to 1 px. Home or a double-click restores both defaults. F expands the map. Personal layouts, Favourites and recent messages do not change a shared draft.
+
+## Workflow matrix
+
+The inventory on opening the survey found 261 distinct control IDs among 347 elements, including hidden dialog controls, compound details, map canvases and repeated asset cards. Counts vary with stage capabilities and results. This inventory identifies the paths to exercise. It does not count every combination as tested.
+
+| Author's task | What to check | Evidence and boundary |
+| --- | --- | --- |
+| Start for the first time | Guide visible, next step in reach, dismissal and project shortcuts | Guide-on and returning fixtures. Guide and Wizard introductions no longer cover the finish or brush controls. |
+| Reopen a project | Search tracks, Drafts, long names, deleted drafts, conflicts and recovery | Browser round trip on a disposable track. State tests cover conflicts, recovery and changing tracks. |
+| Choose a starting route | Free Draw, survey, showcase and Practice Area with and without guidance | All four panels opened. Installation and switching a live managed stage are separate checks. |
+| Draw or resume a road | Example, profile zoom, endpoint heights, sculpt, banking, undo, save, continue or leave | Browser exercised the real embedded frame. At 834 × 561, the frame measured 494 px high, with a 209 px plan and an 86 px elevation canvas. Save, dirty warning and resume passed. |
+| Import a measured route | Trace, insert, delete, undo, GPX fit, review, scale, reverse, credit, trim and return | Synthetic projected GeoTIFF and GPX reached fit, reverse, scale and guide adjustment via the picker callbacks. Unit tests cover invalid tiles, gaps, sections, trimming and source limits. No system picker or real-world survey approval was exercised here. |
+| Choose and identify scenery | Search from home or editor, rotate a preview, filter, reset, star, return, keyboard selection, missing artwork | Browser tests covered both entry points, profile persistence, empty lists and filter reset. Unsupported materials need an explicit preview notice. A preview cannot certify how ACR renders the asset. |
+| Paint and remove | Scatter, single placement, fence, terrain, erase scope, sampling, layers and map visibility | Disposable painting, layer selection, erase scope and undo checked in browser. Related editor tests cover fences, fine details, highlighting and placement math. |
+| Navigate | Fit, WASD, start and finish, profile, large tools, custom labels, half-way, expanded view and panel resize | Hit tests at multiple sizes, real mouse drag, keyboard movement, shrink and restore, reload and reset. Camera controls follow the rendered toolbar height. |
+| Visit or edit an object | Place, Select, multi-select, transform, duplicate, fixed event items and blocked ground | Place, typed controls, expand and generated group selection checked in browser. [Driver view](driver-view.md) and the geometry tests cover transforms and restrictions. |
+| Fill the route | Ecosystem, custom fill, cancellation, site filters, keep a site, shuffle, apply, visit, undo and redo | A survey run reviewed three sites, kept one, shuffled, applied, selected a 319-object group and reversed the fill. [Landmark verification](landmarks.md) covers offline cooking. |
+| Finish the stage | Dressing density and options, loading photo, road width, background, active stage capabilities | Inspector and keyboard routing exercised. The real photo picker, final driving surface and display in ACR require separate checks. |
+| Use personal tools | Chat, prompt, local layout, draft tool, preview, undo, discard, keep, saved spacing and a chart | Hidden WebView2 host with a simulated provider and the bundled worker. No remote assistant conversation. Two disposable surveys each retained 16 placements after a draft round trip. |
+| Save or collaborate | Name a first draft, update, Save As, Share & Combine, file import and export | Browser exercised two creations, one update, reopen, menu navigation and dialog focus. State and backend tests cover revision guards and compatible bundles. |
+| Build, install or recover | Review the selected revision, omissions, replacement confirmation, progress, error, cancel, release recovery | Browser opened review and recovery panels. Installation actions were blocked in the layout harness. Offline tests use isolated receipts and fixtures. |
+| Change camber | Installed road picker, unavailable stage, preview, review and leave | Browser verified the missing-installation path. The separate camber tests cover geometry and state. A drive is still needed for grip, surface and appearance. |
+| Troubleshoot a warning | Read the full status, recent messages, help and shortcuts | Long save messages and the recent list checked. The list keeps up to 24 messages in the current window, in memory. |
+| Restart or update | Save before closing, discard, cancel, busy build and failed save | [Update tests](../app/test_app_update_ui.mjs) and the desktop update fixture. No live editor update or replacement. |
+
+## Recheck a change
+
+1. Run the [offline suite](development.md) including [workspace unit tests](../app/test_workbench.mjs). For a quick editor run use `python -B build/OfflineChecks.py --ui-only`.
+2. With Node.js 24, Playwright available to Node and Edge installed, run `node build/CheckEditorLayout.cjs`. The [optional layout test](../build/CheckEditorLayout.cjs) uses local files and a synthetic survey. It checks Plan, Stage, filters, placement, large tools, expanded view, chat and Project at eight sizes, then the embedded sketch. The practice palette has four items and no ecosystem description. Its exact grid heights differ from the catalog measurements above. The test checks minimum usable room and accessible targets. Playwright is a development dependency only.
+3. Run [personal tool validation](development.md#personal-tool-validation) against fresh host output. Check narrow windows with the extra route strip, larger tools, custom labels and an active assistant. Recheck compact and large asset cards.
+4. Before release, use a physical Windows desktop at multiple DPI settings, non-English keyboard layouts and a screen reader. Check both a clean profile and an upgrade. Run a long editing session with a real large draft, notifications, loss of graphics context and recovery. Review in ACR separately. No completion-time study with independent stage authors or live FPS measurement is claimed here.
