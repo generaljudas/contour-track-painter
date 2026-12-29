@@ -30,6 +30,19 @@ For the optional desktop, build against the WebView2 files in a trusted extracte
 & "$out\Contour Replay Studio.exe"
 ```
 
+## Choose a recording mode
+
+**Software** (x264) is the default. Choose **AMD · AMF** on a compatible Radeon to move encoding off the CPU. It keeps the BGRA texture on D3D11. High-quality **Edit** needs a fast drive. Use **Compact** to reduce storage, or **Proof** to check framing. **Frame limit** caps recording at 30, 60, 90, 120 or 144 frames per second. Actual presentation times remain variable. Playback speed and export frame rate are separate settings.
+
+**Test encoder** writes a temporary pattern in the chosen mode and reads it back. No window capture or game access occurs. The test requires PyAV, FFmpeg, a local D3D11 device and room for temporary media. Studio repeats it before connecting for an AMD recording. If the test fails, choose Software or check the driver and encoder. Use **Check list** for a storage estimate. Studio checks for at least 10% free space or 2 GB, whichever is larger. The estimate includes startup time. High-detail footage can exceed it.
+
+```powershell
+$tool = 'build/ReplayStudio/studio.py'
+python -B $tool test-encoder --encoder amd --capture-fps 60 --height 1080 --profile edit
+```
+
+Supply the same options to `check` and `roll` or to `location`. Use `--encoder x264` for software. A passed pattern does not measure the game’s available CPU or GPU budget. After an approved handoff, compare short takes of the same moment. Check for holds and gaps at delivery speed, including across foliage and fast pans.
+
 ## Script a session
 
 [studio.py](studio.py) prints newline-delimited JSON for normal commands. Check the exit code. A nonzero exit means stop and inspect the error and take folder. Use fresh destination names. The helper supports local ASCII session paths. Replace example IDs and times with values from the chosen installation. The following blocks are separate steps.
@@ -59,7 +72,7 @@ python -B $tool roll $session sequence.json --after-finish --only 01-sweep --hei
 python -B $tool roll $session sequence.json --after-finish --resume
 ```
 
-`--only` accepts exact names in filming order. `--resume` skips complete takes with matching world, duration, shot digest, profile, height, video size and required sidecars in this session. Never reuse a session for a different run. Identical world and duration cannot prove two drives are the same. Use **Retake shot** or omit `--resume` to keep another version. `edit` favors acquisition speed and low compression, `compact` saves disk at higher CPU cost and `proof` favors smaller test files. Target heights are 720, 1080, 1440 and 2160. A larger canvas cannot recover detail absent from the game window.
+`--only` accepts exact names in filming order. `--resume` skips complete takes with matching world, duration, shot digest, profile, height, encoder, frame limit, video size and required sidecars in this session. Never reuse a session for a different run. Identical world and duration cannot prove two drives are the same. Use **Retake shot** or omit `--resume` to keep another version. `edit` favors acquisition speed and low compression, `compact` saves disk at higher CPU cost and `proof` favors smaller test files. Target heights are 720, 1080, 1440 and 2160. A larger canvas cannot recover detail absent from the game window.
 
 ```powershell
 python -B $tool marks "$session\01-tv-001\source.sync.csv" --gap 8 --count 6
@@ -134,8 +147,23 @@ Only for a separately authorized, unattended Windows session, use a new output, 
 
 ## Verification boundary
 
-`python -B -m unittest discover -s build/ReplayStudio` covers plan validation, ownership, clock fits, interrupted takes and recovery. Install Lupa 2.9 to exercise the synthetic Lua camera and offline guards. Set `CONTOUR_TEST_FFMPEG` to a trusted executable and install PyAV to run the generated test pattern through the encoder, review and trim. These tests use no live game or desktop source.
+`python -B -m unittest discover -s build/ReplayStudio` covers plan validation, ownership, clock fits, interrupted takes and recovery. Install Lupa 2.9 to exercise the synthetic Lua camera and offline guards. For the optional queue layout test install Playwright with Edge and run `node build/ReplayStudio/check_layout.cjs`. Set `CONTOUR_TEST_FFMPEG` to a trusted executable and install PyAV to run the generated test pattern through the encoder, review and trim. To include the D3D11 checks set `CONTOUR_TEST_D3D11=x264,amd`, or select just a supported backend. These tests use no live game or desktop source.
 
 On 29 December 2026, local Windows checks included the WebView2 host, two synced angle pairs, a game-audio WAV pair, a full-resolution trim and an installed-road plan. A 200 ms media gap at 0.2× represented 40 ms at real time. A second view of the same moment at 0.125× had a largest interval of 40 ms, equivalent to 5 ms. Both transferred through the gallery. Live camera ownership, seek stability, streaming, audio and performance of the new capture paths still need an approved offline drive.
 
 A second check matched seven recordings of one drive. A 13-second 1080p60 edit used five camera positions and one continuous game track. All 780 chosen source timestamps matched on the final render. The 95th percentile absolute miss from the fitted target was 8.68 ms, with a maximum of 11.70 ms. The monitor, frame controls, replacement, switching, undo, retiming a cut, trimming, saving a revision and reopening it were exercised in Edge. A separate 720p30 ProRes check produced 240 frames with stereo PCM. Run `node --test build/ReplayStudio/test_switches.cjs` for the timeline rules.
+
+### Encoder comparison on 29 December 2026
+
+On one RX 6700 XT, FFmpeg 9.0.2 and PyAV 19.1.0, 40 local pattern checks covered both encoders at 720p, 1080p, 1440p and 2160p across all five frame limits, rotating the quality preset. Each of the 45-frame files kept its irregular timestamps within 0.5 ms. A separate synthetic roll exercised the progress pipe, replay clock fit and resume matching for each encoder.
+
+Two offline comparisons used the same 1080p forest edit. The detail test sampled every third frame over 13 seconds (260 frames), uploaded BGRA to D3D11 and compared decoded luma to the uncompressed software BT.709 conversion. Storage is normalized to 60 input frames per second. For the throughput test a one-second moving sequence was decoded and repeated ten times, including texture upload, encoding and an SSD write. The last two columns are medians across three runs per mode. CPU time sums work across threads.
+
+| Mode | Luma PSNR | MB/s at 60 | CPU seconds | Wall seconds for 600 frames |
+| --- | ---: | ---: | ---: | ---: |
+| Software Edit | 45.04 dB | 39.47 | 14.78 | 3.38 |
+| AMD Edit | 45.12 dB | 38.09 | 2.69 | 4.13 |
+| Software Compact | 37.73 dB | 16.06 | 29.47 | 6.54 |
+| AMD Compact | 39.53 dB | 20.14 | 2.66 | 3.74 |
+
+The AMD edit used about 82% less aggregate CPU time here. Its mean luma was 0.58 of an 8-bit code lower and the chroma measurements were 0.43 and 1.44 dB lower. Software Edit finished the throughput test fastest. Neither test included a running game or measured display capture latency.

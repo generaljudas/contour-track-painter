@@ -183,6 +183,11 @@ class FilePipeline(unittest.TestCase):
         self.assertEqual(export['shots'], 2)
         self.assertEqual(export['size'], (320, 180))
         self.assertEqual(export['frames'], 40)
+        import av
+        with av.open(str(out/'program.mp4')) as encoded:
+            picture = next(encoded.decode(video=0))
+            self.assertEqual((picture.color_range, picture.colorspace, picture.color_primaries, picture.color_trc),
+                             (1, 1, 1, 1))
         self.assertTrue((out/'render.json').is_file())
         with (out/'timeline.csv').open(newline='') as f:
             log = list(csv.DictReader(f))

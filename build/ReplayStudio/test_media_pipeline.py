@@ -13,6 +13,7 @@ import capture
 import location
 import media
 import reel
+from recording import Settings
 
 FF = os.environ.get('CONTOUR_TEST_FFMPEG')
 if os.environ.get('CONTOUR_STUDIO_MEDIA'):
@@ -20,9 +21,12 @@ if os.environ.get('CONTOUR_STUDIO_MEDIA'):
     sys.path.append(os.environ['CONTOUR_STUDIO_MEDIA'])
 
 
-def pattern(ffmpeg, hwnd, path, duration, profile, height):
+command = Settings.command
+
+
+def pattern(self, ffmpeg, hwnd, path, duration):
     # Exercise the normal encoder settings and pipes. Replace only the Windows texture input.
-    args = capture.video_command(ffmpeg, hwnd, path, duration, profile, height)
+    args = command(self, ffmpeg, hwnd, path, duration)
     i = args.index('-i')
     args[i:i+2] = ['-re', '-i', 'testsrc2=size=480x270:rate=60']
     args[args.index('-vf')+1] = 'format=yuv420p'
@@ -69,15 +73,39 @@ class PipelineTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
 
+    @unittest.skipUnless(os.environ.get('CONTOUR_TEST_D3D11'), 'Opt in to the local D3D11 test.')
+    def test_record_texture_clock_and_resume(self):
+        # The only generated source used here replaces gfxcapture. Retain the
+        # texture conversion, rate, child process, progress pipe and sidecars.
+        import multicam
+
+        def generated(settings, ffmpeg, hwnd, path, duration):
+            args = command(settings, ffmpeg, hwnd, path, duration)
+            i = args.index('-f')
+            args[i:i+4] = ['-init_hw_device', 'd3d11va=gpu', '-filter_hw_device', 'gpu',
+                           '-re', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=60']
+            i = args.index('-vf')+1
+            args[i] = 'format=bgra,hwupload,' + args[i]
+            return args
+
+        for codec in os.environ['CONTOUR_TEST_D3D11'].split(','):
+            with self.subTest(codec=codec):
+                settings = Settings('proof', 720, codec, 60)
+                session = SyntheticConnection(self.root)
+                shot = reel.shot(dict(name='generated', start=5, end=6.5, camera='tv'), session.expected)
+                with patch.object(Settings, 'command', generated):
+                    saved = capture.record(session, shot, self.root, FF, settings)
+                self.assertEqual(capture.completed(self.root, 'TestTrack', session.expected, settings),
+                                 {shot.digest: saved})
+                self.assertFalse(capture.completed(self.root, 'TestTrack', session.expected))
+                take = multicam.source(saved/'source.mkv')
+                self.assertTrue(any(r.start <= 5.4 and r.end >= 6.1 for r in take.runs))
+
     def test_synthetic_take_review_and_trim(self):
         import av
         session = SyntheticConnection(self.root)
         shot = reel.shot(dict(name='corner',start=2,end=3.2,camera='tv',rate=.5),session.expected)
-        original = capture.video_command
-        def source(*args):
-            with patch.object(capture,'video_command',original):
-                return pattern(*args)
-        with patch.object(capture,'video_command',source):
+        with patch.object(Settings, 'command', pattern):
             path = capture.record(session,shot,self.root,FF)
         self.assertEqual(capture.completed(self.root,'TestTrack',session.expected),{shot.digest:path})
         gallery = self.root/'gallery'
@@ -99,14 +127,14 @@ class PipelineTests(unittest.TestCase):
     def test_scenery_encoder_and_progress(self):
         scripts = self.root/'Scripts'
         scripts.mkdir()
-        motion = location.Motion(FF,720,'proof')
+        motion = location.Motion(FF, Settings('proof', 720))
         motion.seconds = 2.
         shot = dict(view='glide',metres=71)
         def signal(path, value):
             self.assertEqual(value,100001)
             (path/'progress.txt').write_text('begin 1\nend 1\n')
         with patch.object(location.inspection,'command',signal), patch.object(location.inspection,'check_window'), \
-                patch.object(location,'video_command',pattern):
+                patch.object(Settings, 'command', pattern):
             motion.take(1,shot,scripts,1,999,self.root)
         self.assertGreater(shot['bytes'],1000)
         self.assertGreaterEqual(shot['estimated_head_s'],.35)

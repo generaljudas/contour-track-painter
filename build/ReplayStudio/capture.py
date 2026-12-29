@@ -1,46 +1,20 @@
 """Windows Graphics Capture of one verified ACR window. No desktop or microphone fallback."""
 import csv
-from dataclasses import asdict
 import json
 import math
 import secrets
-from pathlib import Path
 import shutil
 import subprocess
 import threading
 import time
+from dataclasses import asdict
+from pathlib import Path
 
+from recording import QUIET, Settings, installed
 from reel import safe_name, write_new
-from session import latest, connected
+from session import connected, latest
 
-QUIET = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-PROFILES = {'edit': ('ultrafast', 11), 'compact': ('veryfast', 18), 'proof': ('ultrafast', 22)}
-
-
-def encoder(executable):
-    path = shutil.which(str(executable))
-    if not path:
-        raise FileNotFoundError('Choose a trusted FFmpeg build with gfxcapture and libx264.')
-    path = Path(path).resolve()
-    for option, needed in (('-filters', 'gfxcapture'), ('-encoders', 'libx264')):
-        result = subprocess.run([path, '-hide_banner', option], capture_output=True, timeout=10, creationflags=QUIET)
-        if result.returncode or needed.encode() not in result.stdout:
-            raise ValueError('Missing FFmpeg support for ' + needed)
-    return path
-
-
-def video_command(ffmpeg, hwnd, path, duration, profile, height):
-    if type(hwnd) is not int or hwnd <= 0 or height not in (720, 1080, 1440, 2160):
-        raise ValueError('Invalid game window or resolution.')
-    preset, crf = PROFILES[profile]
-    src = f'gfxcapture=hwnd={hwnd}:capture_cursor=0:max_framerate=120:resize_mode=scale_aspect:width={height*16//9}:height={height}'
-    return [str(ffmpeg), '-hide_banner', '-n', '-loglevel', 'warning', '-nostats', '-stats_period', '0.08',
-            '-progress', 'pipe:1', '-f', 'lavfi', '-i', src, '-filter_threads', '2',
-            '-vf', 'hwdownload,format=bgra,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
-            '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-an',
-            '-c:v', 'libx264', '-threads', '5', '-preset', preset, '-crf', str(crf),
-            '-tune', 'zerolatency', '-g', '30', '-fps_mode', 'vfr', '-enc_time_base', '1:1000',
-            '-t', str(math.ceil(duration + 12)), str(path)]
+DEFAULTS = Settings()
 
 
 def take_path(root, name):
@@ -53,11 +27,6 @@ def take_path(root, name):
         except FileExistsError:
             continue
     raise FileExistsError('Choose a new take name.')
-
-
-def estimate(seconds, height, profile):
-    # Reservation only. Variable frame rate and scene detail change the real bitrate.
-    return int((seconds + 5) * (32 if profile == 'edit' else 18) * 1e6 * (height / 1080)**2)
 
 
 def disk(folder, extra=0):
@@ -115,14 +84,14 @@ def finish(proc, signal):
         raise RuntimeError('Recorder timed out. Inspect the partial take.')
 
 
-def record(session, shot, folder, ffmpeg, profile='edit', height=1080, sound_exe=None, cancel=lambda: False):
-    disk(folder, estimate(shot.duration, height, profile))
+def record(session, shot, folder, ffmpeg, settings=DEFAULTS, sound_exe=None, cancel=lambda: False):
+    disk(folder, settings.estimate(shot.duration))
     if shot.sound and (not sound_exe or not Path(sound_exe).is_file()):
         raise ValueError('Choose a trusted ACR process-only recorder or disable sound for this shot.')
     session.cue(shot)
     take = take_path(folder, shot.name)
     meta = dict(format='contour-take/1', shot=asdict(shot), fingerprint=shot.digest, world=session.info['world'],
-                length=session.expected, profile=profile, height=height, complete=False)
+                length=session.expected, **asdict(settings), complete=False)
     write_new(take / 'request.json', meta)
     video, audio, progress = None, None, None
     output = take / 'source.mkv'
@@ -166,7 +135,7 @@ def record(session, shot, folder, ffmpeg, profile='edit', height=1080, sound_exe
                 raise RuntimeError('Wrong audio process or format.')
         monitor()
         with (take / 'video.log').open('xb') as log:
-            video = subprocess.Popen(video_command(ffmpeg, session.hwnd, output, shot.duration, profile, height),
+            video = subprocess.Popen(settings.command(ffmpeg, session.hwnd, output, shot.duration),
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, creationflags=QUIET)
         progress = Progress(video.stdout, take / 'source.sync.csv', session.clock)
         while progress.last < 250_000:
@@ -230,9 +199,7 @@ def record(session, shot, folder, ffmpeg, profile='edit', height=1080, sound_exe
     return take
 
 
-def roll(data, shots, folder, game, profile, height, ffmpeg, sound, report, cancel=lambda: False):
-    if height not in (720,1080,1440,2160) or profile not in PROFILES:
-        raise ValueError('Select a valid recording profile.')
+def roll(data, shots, folder, game, settings, ffmpeg, sound, report, cancel=lambda: False):
     if not shots:
         report(complete=0)
         return
@@ -240,8 +207,12 @@ def roll(data, shots, folder, game, profile, height, ffmpeg, sound, report, canc
         raise ValueError('Move the STOP file aside after reviewing the interruption.')
     if any(s.sound for s in shots) and not (sound and Path(sound).is_file()):
         raise ValueError('Select a trusted process-only sound recorder or disable game audio.')
-    disk(folder, sum(estimate(s.duration,height,profile) for s in shots))
-    ff = encoder(ffmpeg)
+    disk(folder, sum(settings.estimate(s.duration) for s in shots))
+    ff = installed(ffmpeg, settings.encoder)
+    if settings.encoder == 'amd':
+        report(probe=settings.probe(ff))
+    if cancel() or (folder/'STOP').exists():
+        raise InterruptedError('Recording cancelled.')
     with connected(folder,game,data['world']) as session:
         if abs(session.expected-data['length'])>.03:
             raise ValueError(f'This replay lasts {session.expected:.5f} seconds. Check the replay and plan.')
@@ -250,19 +221,21 @@ def roll(data, shots, folder, game, profile, height, ffmpeg, sound, report, canc
             if cancel() or (folder/'STOP').exists():
                 raise InterruptedError('Recording cancelled.')
             report(rolling=shot.name,camera=shot.camera)
-            saved = record(session,shot,folder,ff,profile,height,sound,cancel)
+            saved = record(session, shot, folder, ff, settings, sound, cancel)
             report(saved=str(saved/'source.mkv'))
     report(complete=len(shots))
 
 
-def completed(folder, world, length, profile='edit', height=1080):
+def completed(folder, world, length, settings=DEFAULTS):
     found = {}
     for file in sorted(folder.glob('*/take.json')):
         data = json.loads(file.read_bytes())
         source = file.parent / 'source.mkv'
         if (data.get('format') == 'contour-take/1' and data.get('complete') and data.get('world') == world
                 and abs(data['length'] - length) <= .03 and source.is_file() and source.stat().st_size == data['bytes']
-                and data.get('height') == height and data.get('profile') == profile
+                and data.get('height') == settings.height and data.get('profile') == settings.profile
+                and data.get('encoder', 'x264') == settings.encoder
+                and data.get('capture_fps', 120) == settings.capture_fps
                 and (file.parent / 'source.sync.csv').is_file() and (file.parent / 'source.sync.csv').stat().st_size
                 and (not data['shot']['sound'] or ((file.parent / 'game.ready').is_file()
                      and (file.parent / 'game.wav').is_file() and (file.parent / 'game.wav').stat().st_size > 44))):
