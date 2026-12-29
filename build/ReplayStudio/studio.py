@@ -48,6 +48,23 @@ def do(args):
     if action == 'location':
         from location import run
         run(args)
+    elif action == 'coverage':
+        import multicam
+        sources, skipped = multicam.read(args.clips, args.audio)
+        report(**multicam.summary(sources, skipped, args.seconds))
+    elif action == 'direct':
+        from director import prepare, render
+        result = prepare(args.clips, args.out, args.ffmpeg, span=args.span, seconds=args.seconds,
+                         monitors=not args.no_monitors, audio=args.audio, sound=args.sound,
+                         fps=args.fps, pace=args.pace, progress=report)
+        report(**result)
+        if args.render:
+            report(**render(args.out/'angles.json', args.out/'Output', args.ffmpeg,
+                            quality=args.render, progress=report))
+    elif action == 'finish':
+        from director import render
+        report(**render(args.project, args.out, args.ffmpeg, cut=args.cut, quality=args.quality,
+                        height=args.height, progress=report))
     elif action == 'plan':
         data = plan(args.world, args.length, args.marks, args.seconds, args.cameras, args.rate)
         write_new(args.out, data)
@@ -130,6 +147,25 @@ def parser():
         if sound:
             q.add_argument('--sound-exe', type=Path, default=DEFAULT_SOUND, help='Trusted process-only AcrSound.exe')
         return q
+    for action, text in [('coverage', 'Find common replay windows without decoding the videos.'),
+                         ('direct', 'Match takes and assemble a cut with one continuous game track.')]:
+        q = add(action, text, ff=action == 'direct')
+        q.add_argument('clips', nargs='+', type=Path, help='Original recordings or session folders')
+        q.add_argument('--audio', type=Path, help='Earlier same-stem process WAVs and ready clocks')
+        q.add_argument('--seconds', type=float, default=10, help='Target length for automatic window suggestions')
+    q.add_argument('--out', type=Path, required=True, help='New multicamera project folder')
+    q.add_argument('--span', type=float, nargs=2, metavar=('REPLAY_IN', 'REPLAY_OUT'))
+    q.add_argument('--sound', default='auto', help='auto, off, or a 1× take name with continuous game audio')
+    q.add_argument('--pace', type=float, default=2.5, help='Target shot length in seconds')
+    q.add_argument('--fps', type=int, choices=[24,25,30,50,60], default=60)
+    q.add_argument('--no-monitors', action='store_true', help='Skip the interactive monitor videos')
+    q.add_argument('--render', choices=['draft','master','prores'], help='Render the first cut immediately')
+    q = add('finish', 'Render a multicamera decision list from the matched originals.', ff=True)
+    q.add_argument('project', type=Path, help='Path to angles.json')
+    q.add_argument('--cut', type=Path, help='Revised cut, or omit to render the initial version')
+    q.add_argument('--out', type=Path, required=True, help='Fresh destination for this version')
+    q.add_argument('--quality', choices=['draft','master','prores'], default='master')
+    q.add_argument('--height', type=int, choices=[720,1080,1440,2160], help='Fit into this 16:9 canvas')
     q = add('location', 'Plan moving scenery shots. Only --capture starts and closes offline Free Practice.',ff=True)
     q.add_argument('stage',help='Managed Contour stage ID')
     q.add_argument('--out',type=Path,required=True)
@@ -198,6 +234,7 @@ def parser():
 if __name__ == '__main__':
     try:
         do(parser().parse_args())
-    except (OSError, subprocess.SubprocessError, ValueError, RuntimeError, ImportError, KeyError, IndexError) as exc:
+    except (OSError, subprocess.SubprocessError, ValueError, RuntimeError, ImportError, KeyError, IndexError,
+            TypeError, OverflowError, EOFError) as exc:
         report(error=str(exc))
         sys.exit(1)

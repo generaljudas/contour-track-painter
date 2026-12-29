@@ -2,6 +2,8 @@
 
 A Windows source preview for planning, recording and comparing offline Free Practice footage. The [released editor](../../docs/status.md) builds automatic roadside cameras. Studio is a separate tool. Always ask the driver before adding a helper, controlling an open replay or starting a separate scenery session.
 
+Already have recordings from several cameras? [Cut one drive together in Multicam](#multicam).
+
 ## Get a useful shot quickly
 
 1. For existing footage, go straight to **Review footage**. Add local recordings, then **Make review** and **Open gallery**. Originals stay in place. With the command line you can also review a whole session folder.
@@ -97,6 +99,29 @@ Use `--span IN OUT` on synced takes to compare one replay event. Clock alignment
 
 **Stop recording** or create an empty `STOP` file in the session. Incomplete takes stay for inspection. Move the stop file aside to resume. A changed window, stale clock, departure from offline replay or low free space stops capture. Allow at least 10% free disk and 2 GB after the initial estimate. Recheck during long recordings. If cleanup refuses a changed file or folder, preserve the session and inspect the reported paths with ACR closed. Do not delete another helper.
 
+## Multicam
+
+Turn several passes over the same replay into one continuous real-time movie. Keep the original clips, their clocks and your project folders together on a local disk.
+
+1. Choose **Multicam**. **Add folder** for a Studio session or **Add files** for selected originals. Earlier recordings need matching `.sync.csv` files. If you have separate process recordings, use **Earlier game audio** for the folder containing their same-stem WAV and ready files.
+2. **Find shared moments** reads the clocks. Try a suggested range or enter exact replay times. Suggestions favor movement, turns, launches, overlapping views and continuous game sound. The suggested length is a target. A short collection can return a shorter interval.
+3. Choose frame rate, target shot length and sound, then **Make first cut**. Choose **Edit angles** to open the board in a current browser. Short colored bars show when each camera is available. The initial edit favors clean timing, varied views and fewer near-black or held frames. Check composition, clipping, visible UI and the sound by eye and ear.
+4. Press **Space** to play. Click a camera or press **1–9** to switch. Hold **Shift** to swap between cutting at the playhead and replacing a shot. Drag a cut or nudge it one frame. Use **[** and **]** to visit cuts, **Backspace** to remove one, **Ctrl+Z** to undo. Click the check count to visit a flagged interval. **I** and **O** mark the first and last included frames.
+5. **Save cut** downloads a small JSON file. Keep it with this project. In Studio choose **Render saved cut** and select it, or choose **Render first cut** to use the initial edit. After restarting Studio, use **Open project** with `angles.json`. Each render uses a new destination. The browser monitors are for decisions. The renderer checks each chosen frame against its original timestamp.
+
+Codex can inspect overlaps, build the project and render the first cut without opening any windows. Replace the range with one from `coverage`, or omit `--span` for automatic selection. Specify `--seconds` to change the automatic target. Use `--no-monitors` if there is no need for a browser board.
+
+```powershell
+python -B $tool coverage $session --seconds 10
+python -B $tool direct $session --out cameras-01 --span 12.4 25.4 --fps 60 --pace 2.5 --sound auto --render master
+python -B $tool finish cameras-01/angles.json --cut saved.json --out revision-01 --quality prores
+```
+
+- **Matching.** Use unique take names from one drive. A continuous master helps connect shorter views. The matcher isolates stable clock runs across seeks, pauses and rate changes. It compares reported worlds, replay lengths and car positions during overlaps. Two or more angles must connect and include movement. Position checks reduce mistakes, but cannot prove drive identity. Inspect `skipped` and `warnings` before accepting an edit.
+- **Sound.** `auto` keeps one uninterrupted 1× game recording across picture cuts. If no synced track covers the interval, it warns and stays silent. Specify the take name to require that track, or use `off`. A separate `game.wav` preserves the selected 48 kHz stereo PCM samples. For older recordings, supply `--audio` with the folder used above.
+- **Picture.** Choose 24, 25, 30, 50 or 60 fps. `draft` makes a quick H.264 MP4 up to 720p. `master` makes a high-quality H.264 MP4. `prores` writes ProRes 422 HQ with PCM sound when available. The latter gives an editing format, with detail limited by the recording. Use `finish --height` to set a delivery size. `cut.json` uses integer project frames with an exclusive out point.
+- **Checks.** Inspect `render.json` and `flags.json`. `timeline.csv` maps every output frame to the chosen source time. The reported misses measure the nearest frame’s offset from the fitted clock target in replay milliseconds. The real clock can still be offset. Review the movie at normal speed and step through flagged regions. Reshoot an angle or choose another view if a gap is visible.
+
 ## Empty road
 
 `location` builds a plan from a managed Forward installation. Pass up to twelve moves across the requested distances or let the planner select separated bends and crests. Review `route.json`. Marks are metres from the timing gate.
@@ -112,3 +137,5 @@ Only for a separately authorized, unattended Windows session, use a new output, 
 `python -B -m unittest discover -s build/ReplayStudio` covers plan validation, ownership, clock fits, interrupted takes and recovery. Install Lupa 2.9 to exercise the synthetic Lua camera and offline guards. Set `CONTOUR_TEST_FFMPEG` to a trusted executable and install PyAV to run the generated test pattern through the encoder, review and trim. These tests use no live game or desktop source.
 
 On 29 December 2026, local Windows checks included the WebView2 host, two synced angle pairs, a game-audio WAV pair, a full-resolution trim and an installed-road plan. A 200 ms media gap at 0.2× represented 40 ms at real time. A second view of the same moment at 0.125× had a largest interval of 40 ms, equivalent to 5 ms. Both transferred through the gallery. Live camera ownership, seek stability, streaming, audio and performance of the new capture paths still need an approved offline drive.
+
+A second check matched seven recordings of one drive. A 13-second 1080p60 edit used five camera positions and one continuous game track. All 780 chosen source timestamps matched on the final render. The 95th percentile absolute miss from the fitted target was 8.68 ms, with a maximum of 11.70 ms. The monitor, frame controls, replacement, switching, undo, retiming a cut, trimming, saving a revision and reopening it were exercised in Edge. A separate 720p30 ProRes check produced 240 frames with stereo PCM. Run `node --test build/ReplayStudio/test_switches.cjs` for the timeline rules.

@@ -43,8 +43,29 @@ dialog p{white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0 22px;max-heig
 [hidden]{display:none!important}
 @media(max-width:1120px){main{grid-template-columns:225px minmax(260px,1fr) 260px;gap:10px;padding:0 12px 126px}.panel{padding:12px}header{padding:10px 14px}.tools button{padding:5px 7px}}
 @media(max-width:860px){main{grid-template-columns:1fr 1fr}#scope{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px}#scope .part{border:0;padding:0;margin:0}#scope>.part:first-child{grid-row:1/3}#review{grid-column:1/-1}#notice{flex-basis:100%}}
+#direct{grid-column:1/-1;min-width:0}#direct>.title{margin-bottom:16px}
+#directGrid{display:grid;grid-template-columns:minmax(234px,.91fr) minmax(320px,1.35fr) minmax(269px,1fr);align-items:start;gap:14px}
+#direct .panel{min-width:0}#direct .panel p,#direct small{overflow-wrap:anywhere}
+#direct .waiting{border:1px dashed #40564e;background:#101b18;padding:25px 15px;color:var(--dim);font-size:13px;text-align:center;border-radius:9px}
+#direct .waiting svg{width:min(310px,85%);margin:12px auto 20px;display:block}
+#directClips,#viewMap,#windows{max-height:240px;overflow:auto}
+#directClips>div{display:flex;align-items:center;gap:6px;font-size:13px;overflow-wrap:anywhere;padding:6px 0;border-bottom:1px solid var(--line)}
+#directClips button{margin-left:auto;padding:2px 7px;min-height:25px}
+#direct .part{border-top:1px solid var(--line);padding-top:14px}
+#direct details>*+*{margin-top:8px}
+#direct input,#direct select{min-width:0}
+#direct .window{width:100%;white-space:normal;text-align:left;background:#172b25;border-color:#3a5149;margin-bottom:6px;display:flex;align-items:center;gap:6px;padding:10px}
+#direct .window span{white-space:nowrap}#direct .window small{font-size:12px;margin-left:auto;text-align:right}
+#direct .window[aria-pressed=true]{background:#2d3b2a;border-color:var(--gold);color:var(--gold)}
+#direct .window:hover{border-color:var(--mint)}
+#viewMap>div{display:grid;grid-template-columns:minmax(60px,30%) 1fr;align-items:center;gap:9px;margin:4px 0}
+#viewMap span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+#viewMap div div{height:11px;background:#0c1513;border-radius:2px;position:relative}
+#viewMap i{position:absolute;top:0;height:100%;background:#649a89;border-radius:2px}#viewMap i.sound{background:var(--gold)}
+@media(max-width:965px){#directGrid{grid-template-columns:1fr 1.22fr}#directGrid>.panel:last-child{grid-column:1/-1}}
+@media(max-width:670px){#directGrid{grid-template-columns:1fr}}
 </style>
-<header><strong>◩ Contour</strong><h1>Replay Studio</h1><nav><button id="queueTab" aria-pressed="true">Shot list</button><button id="reviewTab" aria-pressed="false">Review footage</button></nav><span id="health" class="tag end">Checking tools…</span><button id="doctor">Check setup</button></header>
+<header><strong>◩ Contour</strong><h1>Replay Studio</h1><nav><button id="queueTab" aria-pressed="true">Shot list</button><button id="reviewTab" aria-pressed="false">Review footage</button><button id="directTab" aria-pressed="false">Multicam</button></nav><span id="health" class="tag end">Checking tools…</span><button id="doctor">Check setup</button></header>
 <main>
 <section class="panel" id="scope">
 <div class="part" style="border:0;padding-top:0">
@@ -129,6 +150,58 @@ dialog p{white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0 22px;max-heig
 <p id="print" class="small"></p>
 </div>
 </section>
+<section id="direct" hidden>
+<div class="title"><div><div class="eyebrow">Multicam / Local recordings</div><h2>One drive, multiple angles</h2></div>
+<div class="tools end"><button id="loadAngles">Open project…</button></div></div>
+<div id="directGrid">
+<section class="panel">
+<div class="bar"><h3>01 / Match takes</h3><span class="tag end" id="mediaCount">0 recordings</span></div>
+<div class="tools"><button id="mediaFolder">Add folder…</button><button id="mediaFiles">Add files…</button></div>
+<p class="small">Choose a Studio session or multiple takes of the same replay. Each recording needs its matching clock log.</p>
+<details id="mediaDetails"><summary>Recordings and clocks</summary><div id="directClips"></div>
+<div class="tools"><button id="clearMedia">Clear recordings</button></div></details>
+<details><summary>Earlier game audio</summary>
+<p class="small">Studio uses the audio inside each take. For earlier recordings, select the folder with matching WAV and ready files.</p>
+<div class="tools"><button id="audioFolder">Choose folder…</button><button id="noFolder" hidden>Reset</button></div>
+<small id="audioPath"></small></details>
+<label>Suggested length in seconds<input type="number" id="suggestSec" value="10" min=".5" step=".5"></label>
+<button id="scan">Find shared moments</button>
+<p class="small" id="scanInfo">Read clocks first. No video encoding or game access.</p>
+</section>
+<section class="panel">
+<h3>02 / Choose a moment</h3>
+<div id="windows"><div class="waiting"><svg viewBox="0 0 320 93" aria-hidden="true">
+<path d="M1 2H319M1 32H319M1 62H319M1 92H319" stroke="#375048" stroke-dasharray="2 6"/>
+<path d="M16 17H267M64 47H303M32 77H164" stroke="#426258" stroke-width="13" stroke-linecap="round"/>
+<path d="M76 17H153 M76 47H153 M76 77H153" stroke="#98d8b8" stroke-width="12" stroke-linecap="round"/>
+<path d="M104 0V93" stroke="#f9c36f" stroke-width="2"/></svg>
+<p>Shared moments appear here. You can also enter the replay times below.</p></div></div>
+<div class="grid">
+<label>Replay in · s<input type="number" id="dirIn" min="0" step="any" placeholder="Start"></label>
+<label>Replay out · s<input type="number" id="dirOut" min="0" step="any" placeholder="End"></label>
+</div>
+<p class="small" id="overlap"></p><div id="viewMap"></div>
+</section>
+<section class="panel">
+<h3>03 / Cut and render</h3>
+<div class="grid">
+<label>Shot length · s<input type="number" id="pace" min=".5" max="30" step=".1" value="2.5"></label>
+<label>Frame rate<select id="fps"><option>24</option><option>25</option><option>30</option><option>50</option><option selected>60</option></select></label>
+</div>
+<label>Continuous game audio<select id="bed"><option value="auto">Auto · prefer cockpit</option><option value="off">Silent</option></select></label>
+<p class="small">Keep one uninterrupted 1× game track while switching pictures. Slow cameras return to real time.</p>
+<button id="assemble" class="primary">Make first cut</button>
+<p id="workInfo" class="small">You can review each angle and change the suggested cuts before rendering.</p>
+<div id="finishPanel" class="part" hidden>
+<h3>Current project</h3><p id="projectInfo" class="small"></p>
+<div class="tools"><button id="board">Edit angles</button></div>
+<label>Output<select id="quality"><option value="master">Master · MP4</option><option value="draft">Quick preview · MP4</option><option value="prores">ProRes 422 HQ · MOV</option></select></label>
+<label>Frame size<select id="canvasSize"><option value="">From opening shot</option><option value="720">1280 × 720</option><option value="1080">1920 × 1080</option><option value="1440">2560 × 1440</option><option value="2160">3840 × 2160</option></select></label>
+<div class="tools"><button id="firstMovie">Render first cut</button><button class="primary" id="savedMovie">Render saved cut…</button></div>
+<div class="tools" id="finished" hidden><button id="watchMovie">Play movie</button><button id="openMovie">Show files</button></div>
+<p class="small" id="movieInfo"></p>
+</div>
+</section></div></section>
 </main>
 <footer><span role="status" aria-live="polite" id="notice">Checking this installation…</span>
 <div class="tools" id="capture"><button id="check">Check list</button><button id="single">Retake shot</button><button id="record" class="primary">Record list</button></div>
@@ -158,7 +231,7 @@ function refresh(){
  const active={preview:!alive&&!!world(),resume:!alive,roads:!alive,world:!alive,probe:canFilm,remove:alive,handoff:alive,
    up:index>0,down:index>=0&&index<shots.length-1,record:canFilm&&!!shots.length,single:canFilm&&!!current(),
    check:!!shots.length,save:!!shots.length,audio:audio||!!current()?.sound,makeReview:!!clips.length,clear:!!clips.length,
-   pickups:!!world(),earlier:!!gallery};
+   pickups:!!world(),earlier:!!gallery,clearMedia:!!clips.length,scan:!!clips.length,assemble:!!clips.length&&validSpan()};
  for(let [k,enabled] of Object.entries(active))$(k).disabled=!ok||!enabled;
  $('stop').hidden=!recording;$('capture').hidden=recording||reviewing;
  $('fields').hidden=!current();$('emptyHint').hidden=!!current();
@@ -259,11 +332,13 @@ function openSession(path,id){
  folder=path;sessionWorld=id;setWorld(id);$('handoff').checked=false;refresh();return true
 }
 function tab(which){
- reviewing=which==='review';$('queue').hidden=$('inspector').hidden=reviewing;$('review').hidden=!reviewing;
- for(let id of ['queue','review'])$(id+'Tab').setAttribute('aria-pressed',id===which);refresh();
+ reviewing=which!=='queue';$('queue').hidden=$('inspector').hidden=reviewing;$('review').hidden=which!=='review';
+ $('scope').hidden=which==='direct';$('direct').hidden=which!=='direct';
+ for(let id of ['queue','review','direct'])$(id+'Tab').setAttribute('aria-pressed',id===which);refresh();
 }
-$('queueTab').onclick=()=>tab('queue');$('reviewTab').onclick=()=>tab('review');
+$('queueTab').onclick=()=>tab('queue');$('reviewTab').onclick=()=>tab('review');$('directTab').onclick=()=>tab('direct');
 function showClips(){
+ resetClocks();
  $('clipList').replaceChildren();
  for(let path of clips){let item=make('div',''),remove=make('button','Remove');remove.onclick=()=>{clips=clips.filter(x=>x!==path);showClips()};item.append(make('span',path),remove);$('clipList').append(item)}
  refresh()
@@ -289,6 +364,109 @@ $('cuts').onclick=()=>send('open',{path:cuts});
 const targetGallery=()=>$('earlier').checked?'':gallery;
 $('export').onclick=()=>send('export',{gallery:targetGallery(),realtime:$('realtime').checked});
 $('pickups').onclick=()=>send('pickups',{gallery:targetGallery(),world:world()});
+let scanData=null,projectFile='',boardFile='',movieFile='',audioFolder='';
+const blankWindows=$('windows').firstElementChild.cloneNode(true);
+const times=()=>[$('dirIn').valueAsNumber,$('dirOut').valueAsNumber];
+function validSpan(){const [a,b]=times();return a>=0&&b-a>=.5&&b<=14400}
+function showSpan(){
+ const [a,b]=times();
+ $('viewMap').replaceChildren();
+ for(const item of $('windows').querySelectorAll('.window'))
+  item.setAttribute('aria-pressed',String(+item.dataset.lo===a&&+item.dataset.hi===b));
+ $('assemble').disabled=busy||!clips.length||!validSpan();
+ if(!scanData||!validSpan()){$('overlap').textContent='';return}
+ let active=0;
+ for(const item of scanData.takes){
+  const track=make('div',''),bar=make('div',''),title=make('span',item.name);
+  title.title=item.name+' · '+item.role;track.append(title,bar);
+  for(const run of item.runs){
+   const lo=Math.max(run.start,a),hi=Math.min(run.end,b);
+   if(hi-lo<.25)continue;
+   const span=make('i','');
+   span.style.left=((lo-a)/(b-a)*100)+'%';span.style.width=((hi-lo)/(b-a)*100)+'%';
+   span.classList.toggle('sound',item.sound&&run.rate===1&&lo<=a&&hi>=b);
+   span.title=run.start+'–'+run.end+' s · '+run.rate+'× · '+run.p95_ms+' ms (p95)';bar.append(span);
+  }
+  if(bar.children.length){$('viewMap').append(track);active++}
+ }
+ $('overlap').textContent=active+' angles · '+(b-a).toFixed(2)+' s. Gold marks full-length sound candidates.';
+}
+function resetClocks(){
+ scanData=null;$('windows').replaceChildren(blankWindows.cloneNode(true));$('directClips').replaceChildren();
+ for(const path of clips){
+  const row=make('div',''),btn=make('button','×'),name=path.split(/[\\/]/).pop();
+  btn.setAttribute('aria-label','Remove '+path);row.title=path;
+  btn.onclick=()=>{clips=clips.filter(x=>x!==path);showClips()};
+  row.append(make('span',name==='source.mkv'?path.split(/[\\/]/).at(-2):name),btn);
+  $('directClips').append(row);
+ }
+ $('scanInfo').textContent='Read clocks first. No video encoding or game access.';
+ $('mediaCount').textContent=clips.length+(clips.length===1?' recording':' recordings');
+ while($('bed').options.length>2)$('bed').remove(2);
+ $('bed').selectedIndex=0;
+ showSpan();
+}
+function foundWindows(data){
+ scanData=data;
+ $('scanInfo').textContent=data.takes.length+' usable takes · '+data.length.toFixed(2)+' s replay.'+
+   (data.skipped.length?' Skipped '+data.skipped.length+'. '+data.skipped[0].reason:'');
+ $('windows').replaceChildren();
+ while($('bed').options.length>2)$('bed').remove(2);
+ for(const t of data.takes)if(t.sound)$('bed').add(new Option(t.name,t.name));
+ if(!data.suggestions.length)$('windows').append(make('small','Try a shorter window or enter a replay interval.'));
+ for(const s of data.suggestions){
+  const btn=make('button','');btn.className='window';btn.dataset.lo=s.start;btn.dataset.hi=s.end;
+  btn.append(make('span',s.start.toFixed(2)+' – '+s.end.toFixed(2)+' s'),make('small',s.angles+' views'+(s.sound.length?' · sound':'')));
+  btn.title=s.roles.join(' · ')+' · car moving for '+Math.round(100*s.moving)+'% of the suggestion';
+  btn.onclick=()=>{$('dirIn').value=s.start;$('dirOut').value=s.end;showSpan()};
+  $('windows').append(btn);
+ }
+ if(data.suggestions.length)$('windows').querySelector('.window').click();else showSpan();
+ note('Clocks read. Check the highlighted range before making the first cut.');
+}
+$('mediaFolder').onclick=()=>send('addFolder');
+$('mediaFiles').onclick=()=>send('clips');
+$('audioFolder').onclick=()=>send('audioFolder');
+function setAudioFolder(path){
+ audioFolder=path;$('audioPath').textContent=path;$('noFolder').hidden=!path;resetClocks();refresh();
+}
+$('noFolder').onclick=()=>setAudioFolder('');
+$('clearMedia').onclick=()=>{clips=[];showClips()};
+$('scan').onclick=()=>{
+ const seconds=$('suggestSec').valueAsNumber;
+ if(!(seconds>=.5))return note('Choose at least half a second.','warn');
+ send('coverage',{clips,audioFolder,seconds});
+};
+$('dirIn').oninput=$('dirOut').oninput=showSpan;
+$('assemble').onclick=()=>{
+ const pace=$('pace').valueAsNumber;
+ if(!validSpan()||!(pace>=.5&&pace<=30))return note('Check replay times and the target shot length.','warn');
+ send('direct',{clips,audioFolder,span:times(),fps:+$('fps').value,pace,sound:$('bed').value});
+};
+$('loadAngles').onclick=()=>send('loadAngles');
+$('board').onclick=()=>send('open',{path:boardFile});
+function finishMovie(revised){
+ send('finish',{project:projectFile,revised,quality:$('quality').value,height:+$('canvasSize').value||null});
+}
+$('firstMovie').onclick=()=>finishMovie(false);$('savedMovie').onclick=()=>finishMovie(true);
+$('watchMovie').onclick=()=>send('open',{path:movieFile});
+$('openMovie').onclick=()=>send('open',{path:movieFile.slice(0,Math.max(movieFile.lastIndexOf('\\'),movieFile.lastIndexOf('/')))});
+function showProject(r){
+ projectFile=r.project;boardFile=r.board;movieFile='';
+ $('finishPanel').hidden=false;$('board').hidden=!boardFile;$('finished').hidden=true;$('movieInfo').textContent='';
+ $('projectInfo').textContent=r.start.toFixed(3)+' – '+r.end.toFixed(3)+' s · '+r.cameras+' angles · '+r.shots+
+  ' shots · '+r.fps+'p · '+(r.sound||'silent')+(r.flags?' · '+r.flags+' to check':'');
+ $('projectInfo').title=projectFile;
+ $('workInfo').textContent=(r.warnings||[]).join(' ')||'Your originals stay in place. Each render goes to a new folder.';
+ note(boardFile?'Cut ready. Choose Edit angles to change shots and save a revision.':'Project ready. Render from the original recordings.','good');
+}
+function showMovie(r){
+ movieFile=r.movie;$('finished').hidden=false;
+ $('movieInfo').textContent=r.shots+' shots · '+r.frames+' frames · '+r.fps+'p · '+r.size.join(' × ')+
+   (r.flags?' · '+r.flags+' to check':' · No flagged frames');
+ $('movieInfo').title=movieFile;
+ note('Render verified. '+(r.check?.length?'Check the picture at '+r.check[0].replay_s.toFixed(3)+' s.':movieFile),r.flags?'warn':'good');
+}
 function receive({data:r}){
  if('busy'in r){
   busy=r.busy;recording=!!r.recording;refresh();
@@ -297,6 +475,11 @@ function receive({data:r}){
   return
  }
  if(r.error){checkThenSave=false;note(r.error,'warn');return}
+ if(r.audioFolder)setAudioFolder(r.audioFolder);
+ if(r.coverage)foundWindows(r.coverage);
+ if(r.processing)note((r.shot?'Rendering shot '+r.shot:'Matching angle '+r.camera)+' of '+r.total+' · '+r.processing);
+ if(r.project)showProject(r);
+ if(r.movie)showMovie(r);
  if(r.ffmpeg){
   audio=r.audio;doctorDone=!!r.review;readRoads=$('roads').options.length===1;
   note((r.review?'Capture and review tools found.':'Install PyAV to enable review.')+(audio?' Game audio available.':' Video only.')+(r.installed?' Open the existing session.':''),'good');
