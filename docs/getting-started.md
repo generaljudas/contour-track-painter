@@ -316,6 +316,18 @@ New fills mix plants across bends and use irregular patches on both banks and ar
 
 Review the result in **Plan** or **Driver** view. **Undo** restores the previous foliage. Save the draft and use **Build & Install** when you're ready to drive. If you run the button again, Contour asks before replacing the earlier generated placements and keeps your hand-painted additions. To try it on an already dense route, start from a fresh copy of the starter or open a matching empty shared track.
 
+### Landmarks in the source preview
+
+To break up the drive with an open field, a small yard or a line of solar panels, open **Ecosystem** or **Custom autofill** on a full route.
+
+1. Under **Landmarks**, choose **Occasional landmarks**, **Varied landmarks** or **Fields and glades only**. The default is **Off**. Expand **Choose features** to narrow the mix. A farm or solar row needs Desert Gravel. A cabin or timber landing needs forest. Both can have hay fields and houses.
+2. Pick the ecosystem or click **Apply fill**. Look through the proposed sites by distance and side. A large building needs a broad, gentle shelf. On steep or narrow ground you may see only small clearings, or no sites at all.
+3. Select a favourite and tick **Keep this site when shuffling**. Repeat for any others. **Try another layout** keeps those sites and reuses the original vegetation. Cancel leaves the painting untouched.
+4. Choose a site and click **Apply and visit**. Use the arrows on the map to move between sites. **Driver view** turns the camera towards the group. **Visit landmarks** also works after reopening your draft. **Select group** lets you adjust or remove the pieces together.
+5. **Save** to keep the result. Use **Save As** for a separate version. One **Undo** reverses the fill. Removing a group later leaves its clearing in place. Run Autofill again to regrow it.
+
+Pins last for the current review. The saved painting holds the actual placements. A seed alone cannot reproduce a mix of pinned layouts or later edits. Replacing a fill replaces generated groups along with generated plants. Separate hand-placed items stay in your painting. Inspect slopes, doorways, colours, sight lines and collisions in ACR before deciding a route is ready. [How Contour chooses sites](landmarks.md)
+
 ## Track painted assets with Layers
 
 Open **Layers** beside **Asset Library** to see each asset used in the current painting and its placement count. Select a row to load that asset into the brush and highlight its painted placements in blue in **Plan** view. Switch back to **Asset Library** to clear the highlight. While Layers is open, **Erase** affects only painted placements of the selected asset. **Remove all placements** clears that asset from the painting in one step. Use **Undo** or Ctrl+Z to restore it.

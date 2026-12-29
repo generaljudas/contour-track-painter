@@ -75,7 +75,8 @@ def candidates(rows, rim, edges):
     data, edges = subdivide(rim, np.zeros_like(rim), edges)
     data = data[:, :2]
     tree = cKDTree(data)
-    rows = list(sources(rows))
+    from landmark_assets import generated
+    rows = [p for p in sources(rows) if not generated(p)]
     if not rows:
         return []
     xy = np.array([(p['x'], p['y']) for p in rows])
@@ -271,6 +272,8 @@ def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False
             band = habitat_rows(track, progress)
         else:
             band = candidates(placed, mesh[2], mesh[3])
+    from landmarks import clear_apron
+    band = clear_apron(placed,band)
     accepted, scene, cliffs = fit_scene(track, mesh, band, progress, width=width, fill_apron=fill_apron)
     if not accepted:
         return [], [], cliffs

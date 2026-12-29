@@ -526,6 +526,12 @@ def select_parent(current, progress, *, preview=False):
                                             extended=forest and extended_visibility(track(current['stage'])))
                 or audit.get('photo_sha256') != fingerprint(current.get('loading_photo'))):
             return None
+        from landmark_assets import HARD, generated
+        def buildings(doc):
+            return [p for p in doc.get('added',()) if p.get('asset') in HARD and generated(p)]
+        if buildings(previous)!=buildings(current):
+            # A moved site changes apron exclusions and replay sightlines.
+            return None
         if forest:
             from forest_shade import same_cover
             if not same_cover(previous, current):

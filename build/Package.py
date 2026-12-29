@@ -35,7 +35,7 @@ def tree(source, target):
 
 GUIDES = (
     'getting-started.md', 'beta.md', 'integration.md', 'driver-view.md',
-    'loading-screens.md', 'collaboration.md', 'preview-0.2.md', 'research-greece-fill.md',
+    'loading-screens.md', 'collaboration.md', 'preview-0.2.md', 'research-greece-fill.md', 'landmarks.md',
     'licensing.md', 'survey-review.md', 'starter-road-workflow.md', 'forest-autofill-drive-review.md',
     'forest-pavement.md', 'forest-pavement-render.md', 'continuous-ground.md', 'roadmap.md', 'wizard-roadmap.md',
 )

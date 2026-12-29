@@ -363,6 +363,10 @@ The [continuous generator](../app/habitat.py) turns the existing [statistical pr
 
 The `greece_fill.*` API methods share one temporary job per running worker. Keep the API session open from start through paging and close. No workflow recovery file or game package is produced by this step.
 
+### Check survey landmarks
+
+See the [landmark guide and evidence](landmarks.md) for the optional installed-mesh study. The normal offline check runs [geometry and worker tests](../app/test_landmarks.py) and the [editor review tests](../app/test_landmarks_ui.mjs) without ACR. Preserve placement IDs and check fitting, preview and cook together when adding a rigid prop.
+
 ## Automatic replay cameras
 
 The supported Wales template stores the active replay actor and its 37 TV components in the Forward gameplay cell. The 38 cameras in the separate Reverse layer stay inactive for Contour stages, including reversed roads built on Forward. The post-race camera belongs to the finish sequence.

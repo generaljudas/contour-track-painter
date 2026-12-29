@@ -87,6 +87,8 @@ def collection(style, catalog):
     else:
         from greece_soft_fill import CLUMP, STRAW, WIDE_GRASS, load_profile
         palette = (set(load_profile()['assets']) | {CLUMP, STRAW}) - {WIDE_GRASS}
+    from landmark_assets import available
+    palette.update(available(style!='desert_gravel'))
     prefixes = tuple('/Game/Props/'+name+'/' for name in REGIONS[style])
     assets = sorted(p for p, a in catalog.items()
                     if a.get('available', True) and (p in palette or p.startswith(prefixes)))

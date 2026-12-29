@@ -150,9 +150,12 @@ class _SightLines:
 
 
 def _obstacles(placements):
+    from landmark_assets import HARD, generated, obstacles
     for p in placements:
         asset = p['asset']
-        if asset.endswith('/SM_RallyGantry7m'):
+        if asset in HARD and generated(p):
+            yield from obstacles(p)
+        elif asset.endswith('/SM_RallyGantry7m'):
             # The stock opening spans local X from -3.5 to +3.5 m.
             # Keep the posts clear without treating the lane as a wall.
             for side in (-1, 1):

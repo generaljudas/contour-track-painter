@@ -119,6 +119,24 @@ For a full unbanked route, call `greece_fill.start` as for forest with both `for
 
 Use one persistent Python or JSON-RPC `--stdio` session. Call `greece_fill.start` with `stage` and the surveyed `revision` from the painting document. Pass `imperial: true` when applying to Imperial Dunes. Supply `manual` as an optional array of hand-painted [x, y] pairs in survey metres for spacing. The default applies an inward fade. The result includes `summary.screen` with directional review windows and endpoint counts excluding the projected caps. Poll `greece_fill.status` with the returned `id` until the job is `ready` or `error`. Fetch `greece_fill.page` with that `id` and `offset: 0`, then continue using each `next_offset` until it is null. Each page contains `placements`. Call `greece_fill.close` with the ID when finished or to discard the run. The API generates placements only. To match the editor, keep the draft's existing background and width when applying the placements.
 
+### Optional survey landmarks in the source preview
+
+In a persistent session, start from a current full-route survey. Keep the ordinary style flags and paging protocol above. Omit `landmarks` for an unchanged fill. For example, the extra start parameters for a desert painting with no manual additions can be
+
+```json
+{
+  "landmarks": {"mode":"varied","seed":42,"families":["field","farm","solar"]},
+  "manual_items": [],
+  "road_texture_width_m": 5.5
+}
+```
+
+- A `landmarks` object defaults to `quiet`, seed zero and all eligible families. Use `quiet`, `varied` or `fields` and a whole seed from 0 through 4294967295. `fields` allows only `field`. An explicit `families` list must be nonempty and distinct. Both styles offer `field`, `hay` and `house`. Desert adds `farm` and `solar`. Forest adds `cabin` and `timber`.
+- Send every hand-painted addition with `asset`, `x`, `y`, `scale` and `radius` in `manual_items` instead of the XY-only `manual`. Pass the intended final road texture extension per side in metres. Defaults for site clearance are 5.5 in desert, 1.2 in forest and 0 on preview pavement. Keep the painting's own width rules.
+- At `ready`, inspect `summary.landmarks`. It includes settings, candidates, attempts, missing assets, unavailable families, added and cleared counts and the accepted `sites`. Each site has a `group` prefix, kind, station in metres, side (positive right), centre, area, radius of the group in `reach_m`, piece and plant counts and pin state. Zero sites is a valid result.
+- Before paging, optionally call `greece_fill.remix` with the ready `id`, a new `landmarks` object and optional `keep` array of exact group strings from the current proposal. Pins require the same mode and inclusion of their families. Resend all wanted pins every time. On success use the new job ID immediately. The previous ID expires. Reusing the original planting prevents compounding clearings. The source survey revision must still match.
+- Page only the chosen job. Close it in a cleanup step, including after cancellation. Preserve IDs, replace the original generated fill once and follow the usual explicit save and revision checks. The API does not save, build or install. Filters and pins are session choices. Keep your draft to preserve the exact layout.
+
 ## Share and combine
 
 The API and desktop editor use the same additive blend. The target keeps its placements, their order, baseline scenery removals and settings, including road texture width, background, stage dressing, loading photo and saved pace-note edits. Source placements whose IDs are absent from the target are appended in source order. For shared IDs the target version is retained, including when the source changed its position or scale.

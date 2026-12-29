@@ -53,8 +53,8 @@ export function applyGreeceFill(doc,placements,forest=false,preset=null,pavement
 }
 
 export class GreeceFillUI {
- constructor({rpc,current,finishStroke,apply,note,onReady}){
-  Object.assign(this,{rpc,current,finishStroke,apply,note,onReady});
+ constructor({rpc,current,finishStroke,apply,note,onReady,sites}){
+  Object.assign(this,{rpc,current,finishStroke,apply,note,onReady,sites});
   this.dialog=$('greeceFillDialog');
   this.message=$('greeceFillProgress');
   this.cancelButton=$('cancelGreeceFill');
@@ -73,7 +73,9 @@ export class GreeceFillUI {
    this.chooser.close();
    if(resume)resume();
   };
-  this.chooser.addEventListener('close',()=>{this.resume=null;});
+  this.chooser.addEventListener('close',()=>{
+   if(!this.chooser.open){this.resume=null;this.sites?.move(false);}
+  });
  }
  configure(stage){
   this.gravelOnly=stage.forest_pavement_available===false;
@@ -92,6 +94,7 @@ export class GreeceFillUI {
   $('ecosystemWarning').hidden=!warning;
   $('ecosystemImperial').checked=doc.far_away?.preset==='imperial_360';
   $('ecosystemManual').textContent=resume?'Build as is':'Keep editing manually';
+  this.sites?.move(true);
   this.chooser.showModal();
  }
  checkBuild(resume){
@@ -117,11 +120,13 @@ export class GreeceFillUI {
   $('ecosystem').hidden=!available;
   $('ecosystem').disabled=busy;
   this.fillType.disabled=busy;
+  this.sites?.render(doc,busy);
   $('greeceFill').disabled=busy||!fillTypes.includes(this.fillType.value);
  }
  cancel(){
   if(this.job){
    this.job.cancelled=true;
+   this.sites?.finish();
    this.release(this.job);
    this.note('Autofill cancelled.');
   }
@@ -150,6 +155,12 @@ export class GreeceFillUI {
    this.note(message);
    return;
   }
+  let landmarks;
+  try{landmarks=this.sites?.settings(forest);}
+  catch(error){
+   if(this.chooser.open){$('ecosystemWarning').textContent=error.message;$('ecosystemWarning').hidden=false;}
+   this.note(error.message);return;
+  }
   if(doc.added.some(placement=>generated(placement.id))){
    if(!confirm('Replace the generated scenery? This keeps your hand-painted scenery.'))return;
   }else if(doc.added.length){
@@ -157,7 +168,7 @@ export class GreeceFillUI {
   }
   if(this.chooser.open)this.chooser.close();
   const job={id:null,cancelled:false};
-  let completed=false;
+  let completed=false,chosen=null;
   this.job=job;
   this.render();
   this.message.textContent='Preparing the survey…';
@@ -169,20 +180,36 @@ export class GreeceFillUI {
     await this.rpc('far_away.prepare_imperial',{});
     if(job.cancelled)return;
    }
-   const manual=doc.added.filter(p=>!generated(p.id)).map(p=>[p.x,p.y]);
+   const hand=doc.added.filter(p=>!generated(p.id));
+   const target={...doc,added:[]};
+   applyGreeceFill(target,[],forest,preset,pavement);
+   const inputs=landmarks?{landmarks,road_texture_width_m:target.road_texture_width_m,
+     manual_items:hand.map(({asset,x,y,scale,radius})=>({asset,x,y,scale,radius}))}:
+     {manual:hand.map(p=>[p.x,p.y])};
    let status=await this.rpc('greece_fill.start',{stage:doc.stage,revision:doc.revision,
-    forest,...(pavement?{pavement,stage_dressing:doc.stage_dressing??null}:{}),imperial:!forest&&(preset??doc.far_away?.preset)==='imperial_360',manual});
-   job.id=status.id;
-   while(status.status==='running'&&!job.cancelled){
-    this.message.textContent=status.message||'Calculating the foliage layout…';
-    await new Promise(resolve=>setTimeout(resolve,500));
+    forest,...(pavement?{pavement,stage_dressing:doc.stage_dressing??null}:{}),
+    imperial:!forest&&(preset??doc.far_away?.preset)==='imperial_360',...inputs});
+   for(;;){
+    job.id=status.id;
+    while(status.status==='running'&&!job.cancelled){
+     this.message.textContent=status.message||'Calculating the foliage layout…';
+     await new Promise(resolve=>setTimeout(resolve,400));
+     if(job.cancelled)return;
+     status=await this.rpc('greece_fill.status',{id:job.id});
+    }
     if(job.cancelled)return;
-    status=await this.rpc('greece_fill.status',{id:job.id});
+    if(status.status!=='ready')throw Error(status.message||'The foliage layout could not be generated.');
+    if(status.stage!==doc.stage||status.revision!==doc.revision)throw Error('The foliage layout is for a different route.');
+    if(!Number.isSafeInteger(status.total)||status.total<1)throw Error('No foliage could be placed on this survey.');
+    if(!landmarks)break;
+    const decision=await this.sites.review(status.summary?.landmarks,status.total,this.message);
+    if(job.cancelled||decision.action==='cancel')return;
+    const active=this.current();
+    if(active.doc!==doc||active.serial!==serial||active.loading)throw Error('The painting changed while reviewing the fill.');
+    if(decision.action==='apply'){chosen=decision.chosen;break;}
+    this.message.textContent='Finding other sites on the same planting…';
+    status=await this.rpc('greece_fill.remix',{id:job.id,landmarks:{...landmarks,seed:decision.seed},keep:decision.keep});
    }
-   if(job.cancelled)return;
-   if(status.status!=='ready')throw Error(status.message||'The foliage layout could not be generated.');
-   if(status.stage!==doc.stage||status.revision!==doc.revision)throw Error('The foliage layout is for a different route.');
-   if(!Number.isSafeInteger(status.total)||status.total<1)throw Error('No foliage could be placed on this survey.');
    const placements=[];
    let offset=0;
    do{
@@ -210,7 +237,9 @@ export class GreeceFillUI {
    const review=flags.length?' Review '+flags.slice(0,3).map(w=>
     (w.from_m/1000).toFixed(2)+'–'+((w.from_m+300)/1000).toFixed(2)+' km '+(w.side>0?'right':'left')).join(', ')+
     (flags.length>3?' and '+(flags.length-3)+' more areas.':'.'):'';
-   this.note(`${placements.length.toLocaleString()} ${pavement?'Forest Pavement':forest?'Forest Gravel':'Desert Gravel'} foliage placements added.${cliffs}${fade}${review} Save to keep the fill, or use Undo.`);
+   const count=status.summary?.landmarks?.sites.length;
+   const locations=count?' Visit landmarks to inspect '+count+' sites.':'';
+   this.note(`${placements.length.toLocaleString()} ${pavement?'Forest Pavement':forest?'Forest Gravel':'Desert Gravel'} scenery placements added.${locations}${cliffs}${fade}${review} Save to keep the fill, or use Undo.`);
   }catch(error){
    if(!job.cancelled){this.message.textContent=error.message;this.cancelButton.textContent='Close';}
   }finally{
@@ -218,6 +247,7 @@ export class GreeceFillUI {
    this.job=null;
    this.render();
   }
-  if(completed&&preset)this.onReady();
+  if(completed&&chosen)this.sites.accepted(chosen);
+  else if(completed&&preset)this.onReady();
  }
 }

@@ -358,3 +358,47 @@ body>header:has(#projectMenu[aria-expanded=true]){z-index:30}
 #savedSketches label{grid-column:1/-1;margin:0}
 #roadCarryLabel{font-size:13px;white-space:nowrap}
 #roadCreate{background:#ffca54;color:#163c2e;font-weight:650}
+
+
+/* Optional landmark setup, proposed sites and review of the current painting. */
+#landmarkControls{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px}
+#landmarkControls label{margin:0;font-weight:650}
+#siteMode{flex:1 1 160px;min-width:0;max-width:100%;background:#fffef9}
+#siteVariation{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0}
+#siteSeed{min-width:0;width:105px;background:white;border:1px solid #bdcabc;color:var(--ink);border-radius:4px;padding:6px;margin:0;font:12px var(--mono)}
+#siteShuffle{font-size:12px;padding:6px 9px}
+#siteHint{flex-basis:100%;color:#536358;line-height:1.4}
+#siteModalHost{margin:0 0 15px;padding:12px 14px;border-radius:7px;background:#e8eddf}
+#siteSideHost{margin:10px 0}
+#siteSideHost #siteMode,#siteSideHost #siteVariation{flex-basis:100%}
+#siteSideHost #siteHint{font-size:11px}
+#browseSites{width:100%;margin:0 0 5px;font-size:12px;font-weight:650}
+#greeceFillDialog,#siteBrowser{width:525px;max-height:90vh;overflow:auto}
+#siteBrowser small{display:block;margin:0 0 5px}
+#siteComposition{display:flex;gap:6px;flex-wrap:wrap}
+#siteComposition span{color:#234b36;background:#dde8d5;border-radius:5px;font-size:12px;padding:5px 10px;font-weight:600}
+#siteReview label{font-size:12px;font-weight:650}
+#siteProposal,#siteVisits{width:100%;min-height:116px;max-height:32vh;background:#fffef9;padding:3px;margin-top:6px}
+#siteProposal option,#siteVisits option{padding:6px 8px;white-space:normal;font:12px var(--mono)}
+#siteProposal option:checked,#siteVisits option:checked{background:#d7e6d1;color:#153928}
+.siteActions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;margin-top:18px}
+.siteActions button{font-size:13px;font-weight:600;min-height:34px}
+#cancelGreeceFill{margin-right:auto}
+
+
+#siteNav{display:flex;position:absolute;z-index:2;align-items:center;gap:3px;background:#143c31;box-shadow:0 3px 14px #1d352941;border-radius:8px;padding:5px;bottom:34px;left:50%;transform:translateX(-50%);max-width:calc(100% - 18px)}
+#siteNav button{font-size:18px;line-height:1.15;font-weight:600;padding:4px;border:0;min-width:29px;min-height:30px;color:#fffef9;background:transparent}
+#siteNav #siteCurrent,#siteNav #siteView{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#siteNav #siteCurrent{font-weight:500;min-width:40px}
+#siteNav #siteView{background:#edecdb;color:#18352b;padding:5px 8px;flex:none}
+#siteNav button:hover{background:#ffffff21}
+#siteNav button:focus-visible{outline:2px solid var(--orange);outline-offset:0}
+
+#sitePinPanel,#siteFilter div{display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px;margin-top:7px}
+#siteFilter{flex:1 0 100%;padding:0;margin:0;background:none;border:0}
+#siteFilter summary{cursor:pointer;font-size:12px;padding:4px 0;color:#225c47;font-weight:650}
+#siteFilter p{margin:6px 0 0;font-size:12px;line-height:1.35;color:#4b6553}
+#sitePinPanel label,#siteFilter label{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;margin:0;cursor:pointer;min-height:24px}
+#sitePinPanel input,#siteFilter input{width:15px;height:15px;margin:0;accent-color:#206745}
+#sitePinned{color:#335847;font:12px var(--mono);margin-left:auto}
+#siteFilter[open]+#siteHint{display:none}

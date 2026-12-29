@@ -1,0 +1,68 @@
+# Fields, farmyards and forest landmarks
+
+Source preview · 29 December 2026
+
+[Use it in the editor](getting-started.md#landmarks-in-the-source-preview) · [Automate a review](../app/AUTOMATION.md#optional-survey-landmarks-in-the-source-preview) · [Stock comparisons and measurements](stage-performance/landscape/README.md)
+
+## What the planner knows
+
+A clearing with a soft edge can work on a narrow bend. A residential compound needs a much deeper shelf. Contour can measure road width, bank shape, grade, the outer edge of known ground, the size of native meshes and the position of painted objects. A ground survey alone cannot identify the former use of the land. The planner proposes plausible scenery and leaves the decision with the author.
+
+The default keeps the ordinary fill. Switching on landmarks adds one pass over a fresh fill on a full route. This pass never grades the terrain, changes the road or copies a stock layout. It uses available meshes from the local game. Empty sites and missing families are valid outcomes.
+
+| Feature | Where it fits | How it meets the surrounding plants |
+| --- | --- | --- |
+| Field or glade | A connected open shelf or smaller opening on either bank | Wide grass on sufficiently deep ground, narrow grass on thinner shelves and a broken edge of mixed growth |
+| Hay field | More room and less slope than a small glade | Scattered bales, at least 20 m apart, with low cover around their footprints |
+| Farm or cabin | A stable foundation with a gentle line towards the road | A gap in the brush, sometimes a second store or a freestanding pole |
+| Solar row | A level desert shelf supporting at least three aligned modules | A 5.025–5.08 m pitch, an open foreground and room around the full row |
+| Timber landing | Woodland with a locally smooth support plane | Parallel logs with their actual end pivots, variable spacing and occasional stumps |
+| House | A broad, gentle shelf | A rare building with clear ground and a break in the undergrowth |
+
+A light pole is a static prop. Its lights have no new logic. The original [cable survey](stage-performance/landscape/README.md) found separate baked actors. A pole mesh alone cannot reproduce their connections, sag or road crossing height. Overhead lines and live lighting remain separate work.
+
+## How to inspect a result
+
+1. Generate the vegetation once. Choose an ecosystem, seed and optional families. Each shuffle evaluates the original planting so failed trials leave no accumulating holes. Pin a promising site to preserve its pieces, angles and IDs through later shuffles.
+2. In Plan, use the arrows to compare sites. In Driver view, check the road-facing edge, whether the object reads against the skyline and how the opening ends as you pass it. Use **Select group** to adjust the surviving pieces together. Check that manual changes still leave the road clear.
+3. Check the same section in ACR before accepting a stage. Review the approach and departure, ground contact under every corner, spectator and tape clearance, material appearance, shadows, collision, replay cuts and any pop-in. Compare frame times on the same route with matching camera, weather and settings. Archive readback cannot verify these.
+
+## Placement and editing rules
+
+- [Candidate survey](../app/landmark_sites.py) derives a repeatable key from the relative centreline, width and seed. Across both banks it samples eight offset bands out to 72 m. It excludes the timing areas and checks the entire road, including nearby returns. The road index uses segments at most 1 m long, buffered by half a metre and the maximum half-width. Rim clearance includes a margin for the spacing of edge samples.
+- [Layout](../app/landmark_layout.py) uses connected components, depth within the opening and perturbed boundaries. A field needs at least 64 m², 3.3 m of width and 13 m of length. Hay needs at least 180 m². Wide patches get an additional 4 × 4 support check. Slope and clearance can shrink the usable area. The area estimate describes the opening, not the surface area of grass blades.
+- [Rigid footprints](../app/landmark_assets.py) use measured local corners and the actual pivot and angle. A support grid samples the interior and edges at intervals up to 1.2 m. Building types have different tolerances. Generated timber and bales follow the local support plane in preview and export. Ordinary manual placements retain their normal pose.
+- [Site selection](../app/landmarks.py) uses a weighted mix and independent per-site variation. Occasional, Varied and Fields aim for one group per 1,180, 545 and 790 m respectively, with minimum station gaps of 410, 205 and 310 m. Capacity is capped at 48 sites. Reusing a building mesh requires at least 1,800 m along the route and 400 m straight-line separation. Houses and solar rows have additional caps.
+- Hand-placed items reserve space including their scale and off-centre pivots. Only fresh Autofill vegetation is thinned. Camera and spectator planners see discs covering rigid props. Background vegetation is filtered at the survey edge and a changed rigid group forces a full scenery repaint. Moving a group later does not grow new plants in its old clearing.
+- [The worker](../app/greece_fill_jobs.py) keeps the original planting and current proposals only for the job lifetime. [The editor](../app/ui/landmarks_ui.js) can pin proposed groups, page the accepted result once and rebuild visits from saved placement IDs after reopening a draft. The painting schema stays the same. A new fill replaces the previous generated groups. Use a matching editor to preserve preview and export behaviour.
+
+## Evidence and reproduction
+
+The checks below used build 26756580 with a prepared decoder and a separate temporary authoring profile. Set `CONTOUR_GAME_ROOT` as in [developer setup](development.md). These checks read the local game and do not install or launch anything. Each output line is an aggregate JSON result. The geometry fingerprint excludes generated IDs.
+
+```powershell
+python -B build/VerifyLandmarks.py --starter north-wales-run north-wales-ridge hafren-ridge hafren-long --mode varied quiet fields --seed 1 --encode
+python -B build/VerifyLandmarks.py --starter shelf --by-family --mode quiet --seed 6 --encode
+python -B build/VerifyLandmarks.py --starter hafren-ridge shelf --seed 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 1
+```
+
+**Four narrow surveys.** With seed 1 the 24 style and density combinations produced 302 sites. All 9,442 proposed placements fitted and encoded in 628 native groups. A broad building was never forced onto a narrow bank.
+
+| Setting | Desert | Forest |
+| --- | --- | --- |
+| Occasional | 24 fields, 8 yards, 1 solar row | 19 glades, 11 timber, 2 cabins, 1 hay field |
+| Varied | 60 fields, 9 yards, 1 solar row | 44 glades, 22 timber, 3 cabins, 1 hay field |
+| Fields only | 48 fields | 48 glades |
+
+**More room.** A synthetic 1.7 km shelf with 85 m on each side and a 0.6% crossfall supported all ten style and family combinations when tested separately. The 17 proposals fitted 5,088 placements in 102 native groups. This establishes a controlled case for houses and large fields. It does not predict their frequency on real surveys.
+
+**Variation.** Sixteen seeds on Hafren Ridge and on the broad shelf in each style produced 64 different geometry fingerprints. A repeat of seed 1 reproduced the exact result in all four cases. This checks deterministic variation on a small sample. Assess visual repetition separately, especially when the same small set of meshes fits most banks.
+
+**Full offline builds.** With Varied and seed 1, North Wales Ridge yielded the following. Each package passed binary checks, archive readback and an independent six-file inventory audit. Both retained the frozen painting unchanged with zero omissions.
+
+| Ecosystem | Painted placements | Painted groups | Cameras | Package bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Desert | 406,063 | 9,713 | 57 | 1,706,226,144 |
+| Forest | 440,914 | 2,601 | 67 | 1,062,460,917 |
+
+The forest build used the same verified road cache. The two styles use different packing, background and lighting rules. The counts are unsuitable for drawing an FPS conclusion. See the [performance protocol](stage-performance/README.md#6-the-test-that-can-decide-the-performance-question) for a controlled comparison.
