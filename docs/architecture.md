@@ -12,6 +12,8 @@ Start with the [workflow map and regression tests](engineering.md). Follow the d
 
 The WebView loads UI through the host's private `https://contour.local/` resource handler. The host forwards API requests to Python over stdio. Asset previews have a separate executor. Use the automation CLI or Python API for scripted work. [Automation API](../app/AUTOMATION.md)
 
+In the source preview, [the editor stock reader](../app/stock_reader.py) reuses a local Node process to decode selected blocks with the same pinned WASM module. The worker has no game paths or file handles in the request. It receives block bytes with a request ID and expected length over private pipes. One exchange runs at a time. A malformed reply or 30-second exchange timeout retires the worker. [The protocol](../app/engine/tools/block_stream.mjs) limits input and output to 8 MiB per exchange. The engine still applies its entry limits, rejects unsupported containers and returns only the requested bytes. Stage Setup and calls with explicit timeouts retain separate processes. See [validation](development.md#check-the-stock-reader).
+
 See [stage generation decisions](integration.md) for the build sequence, clearance checks, official stage identity, Driver view and the rollback boundary. [Showcase inputs](../app/sample-data/showcases/README.md) describe the versioned collection.
 
 ## Survey review

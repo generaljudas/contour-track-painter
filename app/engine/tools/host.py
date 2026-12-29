@@ -69,6 +69,10 @@ def prepare_decoder():
 
 
 class StageFiles:
+    # Only the bundled editor supplies this callback. Engine scripts and
+    # isolated Setup processes keep their original one-shot path.
+    block_decoder = None
+
     def __init__(self, max_read_bytes=96 * 1024**2):
         from stagegen.extract.iostore import GameFS
         self.build, self.paks = discover()
@@ -95,9 +99,13 @@ class StageFiles:
                 reader.seek(block.offset)
                 data.extend(struct.pack('<IIB', block.csize, block.usize, int(method == 'Oodle')))
                 data.extend(reader.read(block.csize))
-        node = ROOT.parent/'runtime/node/node.exe' if os.environ.get('CONTOUR_SETUP_STOCK_ONLY') == '1' else 'node'
-        decoded = subprocess.run([str(node), str(ROOT / 'tools/blocks.mjs')], input=data,
-                                 stdout=subprocess.PIPE, check=True).stdout
+        setup = os.environ.get('CONTOUR_SETUP_STOCK_ONLY') == '1'
+        if self.block_decoder is not None and not setup:
+            decoded = self.block_decoder(data)
+        else:
+            node = ROOT.parent/'runtime/node/node.exe' if setup else 'node'
+            decoded = subprocess.run([str(node), str(ROOT / 'tools/blocks.mjs')], input=data,
+                                     stdout=subprocess.PIPE, check=True).stdout
         result = decoded[offset % bs:offset % bs + size]
         if len(result) != size:
             raise ValueError('Short package read')

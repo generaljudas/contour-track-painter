@@ -57,6 +57,10 @@ def configure():
 
 def portable_decoder(raw, size, *, timeout=None):
     frame = struct.pack('<IIB', len(raw), size, 1) + raw
+    if timeout is None:
+        import stock_reader
+        if stock_reader.available():
+            return stock_reader.decode_blocks(frame)
     command = [str(APP/'runtime/node/node.exe'), str(APP/'engine/tools/blocks.mjs')]
     result = subprocess.run(command, input=frame, capture_output=True, check=True, timeout=timeout,
                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout

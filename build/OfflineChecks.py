@@ -19,7 +19,7 @@ SUITES = (
     'test_ecosystem', 'test_dressing_munster', 'test_munster_banks', 'test_munster_forest', 'test_paved_woodland', 'test_pavement_ui', 'test_paved_build',
     'test_munster_canopy', 'test_munster_groundcover', 'test_munster_understory', 'test_pavement_contact', 'test_pavement_relief',
     'test_incremental_paint', 'test_instance_bounds', 'test_native_grass_material', 'test_new_stage_cook',
-    'test_preview_cache', 'test_thumbnail', 'test_replay_cameras', 'test_scenery_policy',
+    'test_preview_cache', 'test_thumbnail', 'test_stock_reader', 'test_replay_cameras', 'test_scenery_policy',
     'test_showcases', 'test_spectator_preview', 'test_continuous_ground', 'test_stage_dressing',
     'test_draft_listing', 'test_new_stage_install', 'test_survey_review', 'test_pace_note_edits',
     'test_free_draw_import', 'test_contour_helper', 'test_camber', 'test_stage_protection', 'test_stage_releases',
