@@ -197,7 +197,7 @@ class Files(unittest.TestCase):
         shot = reel.shot(dict(name='A', start=2, end=6), 40)
         take = capture.take_path(self.base,'A')
         self.assertNotEqual(take,capture.take_path(self.base,'A'))
-        reel.write_new(take/'take.json',dict(format='contour-take/1',complete=True,shot=dict(sound=False),
+        reel.write_new(take/'take.json',dict(format='contour-take/1',complete=True,shot=dict(name='A', start=2, end=6),
             world='World',length=40,fingerprint=shot.digest,bytes=1,height=1080,profile='edit'))
         with self.assertRaises(FileExistsError):
             reel.write_new(take/'take.json',{})

@@ -8,10 +8,10 @@ from pathlib import Path
 
 import numpy as np
 from media import identify
-from reel import sync_rows
+from reel import DELIVERY, sync_rows
 
 MOVIES = {'.mkv', '.mp4', '.mov'}
-RATES = (24, 25, 30, 50, 60)
+RATES = DELIVERY
 
 
 def files(inputs):

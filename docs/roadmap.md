@@ -4,7 +4,7 @@
 
 ## Current scope
 
-[Replay Studio](../build/ReplayStudio/README.md#verification-boundary) has offline coverage for camera moves, [software and AMD recording](../build/ReplayStudio/README.md#choose-a-recording-mode), clock alignment, review and [multicamera editing](../build/ReplayStudio/README.md#multicam). Verify in-game behavior and performance in a separate offline session before considering distribution.
+[Replay Studio](../build/ReplayStudio/README.md#verification-boundary) has offline coverage for camera moves, [software and AMD recording](../build/ReplayStudio/README.md#choose-a-recording-mode), clock alignment, review and [multicamera editing](../build/ReplayStudio/README.md#multicam). [Linked edits](../build/ReplayStudio/README.md#plan-one-edit) support staggered coverage, turn selection and resumable assembly. Verify in-game behavior and performance in a separate offline session before considering distribution.
 
 The [editor workflow review](editor-workflows.md) compares the original layout with the adjustable panels, including small windows and saved personal layouts. Check real Windows display scaling, keyboard-only assistive workflows and a long editing session before release.
 

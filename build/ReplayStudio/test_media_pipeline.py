@@ -44,6 +44,7 @@ class SyntheticConnection:
 
     def cue(self, shot):
         self.shot = shot
+        self.started = None
 
     def command(self, cmd):
         assert cmd == 'roll take'
@@ -60,7 +61,7 @@ class SyntheticConnection:
                 state, rate = 'rolling', self.shot.rate
             else:
                 state, t = 'held', self.shot.end
-        row = (now, int(time.time()), t, self.expected, rate, 0, 1, 2, 3, 4, 5, 6, 'TV', '22', state)
+        row = (now, int(time.time()), t, self.expected, rate, 0, t*1300, 2, 3, 4, 5, 6, 'TV', '22', state)
         with self.clock.open('a', newline='') as log:
             csv.writer(log).writerow(row)
         return row
@@ -100,6 +101,45 @@ class PipelineTests(unittest.TestCase):
                 self.assertFalse(capture.completed(self.root, 'TestTrack', session.expected))
                 take = multicam.source(saved/'source.mkv')
                 self.assertTrue(any(r.start <= 5.4 and r.end >= 6.1 for r in take.runs))
+
+    def test_record_then_reopen_and_assemble_without_game_access(self):
+        from contextlib import nullcontext
+
+        import production
+        import studio
+
+        session = SyntheticConnection(self.root)
+        data = reel.cover('TestTrack', session.expected, (2.5, 3.5), cameras=['trackside'], master='tv',
+                          rate=.5, handles=.45, fps=30, pace=.6)
+        events = []
+        with (patch.object(capture, 'connected', return_value=nullcontext(session)),
+              patch.object(capture, 'installed', return_value=FF),
+              patch.object(Settings, 'command', pattern)):
+            capture.roll(data, reel.parse(data), self.root, None, Settings(), FF, None,
+                         lambda **event: events.append(event))
+        progress = [e['progress'] for e in events if 'progress' in e]
+        self.assertGreaterEqual(len(progress), 4)
+        self.assertEqual({r['index'] for r in progress}, {1, 2})
+        self.assertEqual(progress[-1]['fraction'], 1.)
+        self.assertEqual(progress[-1]['remaining_s'], 0.)
+        self.assertEqual([r['fraction'] for r in progress], sorted(r['fraction'] for r in progress))
+        status = production.inventory(self.root, data, Settings())
+        self.assertTrue(status['matched'], status)
+        self.assertEqual(status['missing'], [])
+        file = self.root/'sequence.json'
+        reel.write_new(file, data)
+        args = studio.parser().parse_args(['roll', str(self.root), str(file), '--after-finish', '--resume',
+                                           '--ffmpeg', str(FF), '--assemble', str(self.root/'edit'),
+                                           '--no-monitors', '--render', 'draft'])
+        with (patch.object(studio, 'game_root', side_effect=AssertionError('All takes are complete')),
+              patch.object(capture, 'connected', side_effect=AssertionError('No live work')),
+              patch.object(studio, 'report') as send):
+            studio.do(args)
+        self.assertTrue((self.root/'edit/recordings.json').is_file())
+        self.assertTrue((self.root/'edit/Output/program.mp4').is_file())
+        self.assertEqual(send.call_args.kwargs['source_frames_checked'], 30)
+        with self.assertRaises(FileExistsError):
+            studio.do(args)
 
     def test_synthetic_take_review_and_trim(self):
         import av

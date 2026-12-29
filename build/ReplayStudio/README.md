@@ -2,19 +2,28 @@
 
 A Windows source preview for planning, recording and comparing offline Free Practice footage. The [released editor](../../docs/status.md) builds automatic roadside cameras. Studio is a separate tool. Always ask the driver before adding a helper, controlling an open replay or starting a separate scenery session.
 
-Already have recordings from several cameras? [Cut one drive together in Multicam](#multicam).
+For a new sequence, [plan one edit](#plan-one-edit) or use the [Codex recording guide](OPERATOR.md). Already have recordings from several cameras? [Cut one drive together in Multicam](#multicam).
 
 ## Get a useful shot quickly
 
 1. For existing footage, go straight to **Review footage**. Add local recordings, then **Make review** and **Open gallery**. Originals stay in place. With the command line you can also review a whole session folder.
 2. For a new drive, select an installed stage or enter its exact game world. With ACR closed, choose **Prepare**. Inspect the two paths and new session folder. Confirm only if that specific temporary helper is approved. Keep the session folder.
 3. Drive normally in offline Free Practice with time uploads disabled. Studio waits. The driver finishes, opens Replay, hides its controls, leaves playback running and hands over. Stop any other camera controller first. Check **Drive over, replay open**, then **Read replay clock**.
-4. Use **TV master** for one full pass or **Add coverage** around one moment. A master’s `source.sync.csv` lets **Find turns** suggest other moments. Set in and out points in replay seconds. The top view shows the camera relative to the subject. Use **Fine framing** to swap sides, reverse or edit the move.
+4. Use **Plan an edit** for one finished sequence, **TV master** for one full pass or **Add angles** for three independent views. A master’s `source.sync.csv` lets **Find turns** suggest other moments. Set in and out points in replay seconds. The top view shows the camera relative to the subject. Use **Fine framing** to swap sides, reverse or edit the move.
 5. **Check list**, **Save as**, then **Record list**. Start with a short proof. Keep the game window visible and avoid changing its size. Allow extra time for seeking and encoder startup. Studio restores camera and speed on disconnect when the same replay is still available. The playhead moves during filming.
 6. **Review footage** opens a private gallery. Compare angles at the same estimated replay time. Use the frame buttons, set in/out with **I** and **O**, select with **S**, and **Save selects**. Reopen that file for later changes. **Render selects** reads the originals and writes one full-size 60p MP4 per selected range. **Plan retakes** suggests another pass at gaps. Check that the gallery and replay match before accepting a list.
 7. Once finished, close ACR normally. Choose **Remove helper**. After restarting Studio, **Open session** with the original `session.json` to do this. Removal keeps every recording and checks the helper contents and ownership first.
 
 Avoid online sessions, competition, time submission, other replay helpers and sensitive on-screen overlays. ACR window capture includes visible game UI. There is no desktop or microphone fallback. Galleries, clocks, paths, notes and route plans can reveal private locations. Keep them local.
+
+## Plan one edit
+
+1. Choose the stage. Enter a replay length to plan offline, or use the exact clock reading after handoff. **Plan an edit** opens a range in replay seconds. **Find turns** can start an edit around a turn in a continuous master.
+2. Choose a 1× master for uninterrupted coverage. Check **Keep continuous game audio** if you want the process recording and have the adapter. Choose alternate views and a recording speed. The extra time before and after each shot gives the replay clock room to settle.
+3. **Staggered** splits the range across alternate cameras, with overlap at each cut. **Full length** records every view throughout for maximum editing freedom. For a 13-second edit, four alternates at 0.4× and 0.65 s extra on both sides, planned recording time falls from 157.3 s to 59.8 s with staggered coverage. Allow extra time to seek and start each recorder.
+4. **Use plan** or **Replace list** updates the shot list. Save changes to an older list first. Check each lens and time, then **Check list** and **Save as**. **Detach** keeps the individual shots and removes the linked edit. The recording stage and explicit handoff are the same as above.
+5. **Check takes** compares the plan with this session. **Skip completed shots** looks for a matching revision with usable clocks. A different height, encoder, frame limit, quality or framing needs a new take. If a newer attempt failed, an earlier usable take can still match.
+6. **Cut sequence** builds the [Multicam](#multicam) project. This also works after closing the game. Use **Open session** and open the saved shot list. You can always go directly to Multicam to work with selected originals instead.
 
 ## Set up the tools
 
@@ -84,6 +93,8 @@ python -B $tool export review-01/index.json selects.json --out cuts-01 --realtim
 After the driver closes ACR, run `python -B $tool remove $session`.
 
 ## Shot file
+
+The original `contour-reel/1` format holds independent shots. Use `cover` or **Plan an edit** to generate `contour-reel/2` with linked `program` and `recording` fields. These store the exact output interval, pace, frame rate, named master and capture settings. Older builds of Studio can open a detached shot list saved as version 1.
 
 ```json
 {
