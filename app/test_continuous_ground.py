@@ -129,7 +129,10 @@ class GravelUVTests(unittest.TestCase):
         self.assertEqual(current.pop('gravel_uv'), VERSION)
         self.assertEqual(current.pop('gravel_surface'), 'elatia-blend-v1')
         self.assertEqual(current.pop('instance_bounds'), 3)
-        self.assertEqual(current, writers(driver_trial=True))
+        pinned = writers(driver_trial=True)
+        self.assertEqual(pinned.pop('replay'), 4)
+        self.assertEqual(current.pop('replay'), 5)
+        self.assertEqual(current, pinned)
 
     def test_small_lane_stays_byte_identical(self):
         from gravel_uv import local_section

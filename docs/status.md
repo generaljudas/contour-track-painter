@@ -21,6 +21,8 @@ The [camera and spectator planner](stage-performance/camera-planning.md) in sour
 
 ## Recording tools in source
 
+New full builds in source can [fit automatic cameras to the finished painting](stage-performance/camera-coverage.md). The published editor and existing stage downloads keep their earlier camera layouts.
+
 [Replay Studio](../build/ReplayStudio/README.md) is a separate Windows preview for filming offline Free Practice, checking sync, planning pickups and rendering selections. The current download includes automatic replay cameras. The new recorder still needs a live driving check.
 
 ## Ecosystems in the stable editor

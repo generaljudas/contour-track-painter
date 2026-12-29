@@ -109,12 +109,26 @@ def _angles(v):
     return math.degrees(math.atan2(z, math.hypot(x, y))), math.degrees(math.atan2(y, x)), 0.
 
 
+def _lenses(shot):
+    # Hold about 13 m across frame, opening up as the car passes the camera.
+    return np.clip(shot.distances * SENSOR_WIDTH_MM / 13., 12., 155.)
+
+
+def camera_details(shots, track, origin, package):
+    """Survey-local eyes and the exact float32 cuts and zoom keys used in the archive."""
+    stations = _spline_stations(package, track, origin)
+    return [dict(eye_m=shot.eye.tolist(), offset_m=float(shot.offset),
+                 height_m=float(shot.eye[2]-shot.ground_z),
+                 keys_m=(np.interp(shot.knots, track.station, stations).astype('<f4').astype(float)/100).tolist(),
+                 lens_mm=_lenses(shot).astype('<f4').tolist(),
+                 terrain=int(shot.blocked_rays), footprint=int(shot.scenery_rays)) for shot in shots]
+
+
 def _component(shot, cuts, relative, root, focus):
     start = _angles(shot.targets[0] - shot.eye)
     end = _angles(shot.targets[-1] - shot.eye)
-    # Hold about 13 m across frame, opening up as the car passes the camera.
     distances = shot.distances
-    lens = np.clip(distances * SENSOR_WIDTH_MM / 13., 12., 155.)
+    lens = _lenses(shot)
     fov = math.degrees(2 * math.atan(SENSOR_WIDTH_MM / (2 * lens[0])))
     body = bytearray(_hdr_for(CAMERA))
     body.extend(struct.pack('<f', cuts[0]))
@@ -149,6 +163,32 @@ def camera_views(pk, origin):
     return views
 
 
+def camera_track(pk, origin):
+    """Read the actual automatic replay's five station and lens keys per active shot."""
+    views = camera_views(pk, origin)
+    _, _, cameras, _, _ = _actor(pk)
+    result = []
+    for index, (start, eye) in zip(cameras, views, strict=True):
+        reader = Reader(pk.export_bytes(pk.exports[index]))
+        _require(reader.header_full() == (CAMERA, []))
+        at = reader.f32()
+        _require(at/100 == start and (not result or result[-1]['keys_m'][-1] == start))
+        _require(reader.header_full() == (TRACKING, []) and reader.u8() == 1 and reader.f32() == 50.)
+        _require(struct.unpack('<9d', reader.raw(72))[:3] == (0., 0., 100*TARGET_HEIGHT))
+        lens = reader.f32()
+        _require(12 <= lens <= 155 and reader.u32() == 4)
+        distances, lenses = [start], [lens]
+        for _ in range(4):
+            _require(reader.header_full() == (ZOOM, []))
+            a, b, x, y, speed = struct.unpack('<5f', reader.raw(20))
+            _require(a == at and a < b < math.inf and x == lens and 12 <= y <= 155 and speed == 1.)
+            distances.append(b/100)
+            lenses.append(y)
+            at, lens = b, y
+        result.append(dict(eye_m=eye.tolist(), keys_m=distances, lens_mm=lenses))
+    return result
+
+
 def _verify(before, raw, shots, cuts, origin, focus):
     pk = Package(raw)
     owner, root, cameras, _, _ = _actor(pk)
@@ -166,12 +206,13 @@ def _verify(before, raw, shots, cuts, origin, focus):
         tracking = struct.unpack('<9d', r.raw(72))
         _require(tracking[2] == 100 * TARGET_HEIGHT and tracking[6:] == _angles(shot.targets[-1] - shot.eye))
         lens = previous = r.f32()
-        _require(r.u32() == len(knots) - 1)
-        for a, b in zip(knots, knots[1:]):
+        expected = _lenses(shot).astype('<f4')
+        _require(lens == expected[0] and r.u32() == len(knots) - 1)
+        for i, (a, b) in enumerate(zip(knots, knots[1:]), 1):
             _require(r.header_full() == (ZOOM, []) and r.f32() == a and r.f32() == b and b > a)
             _require(r.f32() == previous)
             previous = r.f32()
-            _require(12 <= previous <= 155 and r.f32() == 1.)
+            _require(previous == expected[i] and 12 <= previous <= 155 and r.f32() == 1.)
         _require(r.raw(len(focus)) == focus and r.f32() == lens and r.f32() > 0 and 0 < r.f32() < 180)
         _require(r.u8() == 0 and r.i32() == root + 1)
         location = (root_cm + np.array(struct.unpack('<3d', r.raw(24)))) / 100 - origin

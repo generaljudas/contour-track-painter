@@ -106,23 +106,36 @@ def refit(track, shot, targets, terrain, props, edges, volumes, rails=None):
     return None
 
 
+class ReplaySpline:
+    """Distances match cooked Hermite cuts, including the float start of each component."""
+    def __init__(self, pk, track):
+        from replay_native import _spline_stations
+        from stagegen.extract.splines import sample_spline, read_spline_curve
+
+        origin = np.asarray(track.fit['origin_ue_m'])
+        self.knots = _spline_stations(pk, track, origin)
+        self.station = track.station
+        self.points = sample_spline(read_spline_curve(pk, 'CenterSpline'), step_cm=50) / 100 - origin
+        segments = np.linalg.norm(np.diff(self.points, axis=0), axis=1)
+        self.distances = np.r_[0., np.cumsum(segments)]
+        self.points[:, 2] += TARGET_HEIGHT
+
+    def cuts(self, stations):
+        return np.interp(stations, self.station, self.knots).astype('<f4').astype(float) / 100
+
+    def sample(self, shot):
+        start, end = self.cuts([shot.start, shot.end])
+        lo = self.distances.searchsorted(start-.3)
+        hi = self.distances.searchsorted(end+.3, side='right')
+        if lo >= hi:
+            raise ValueError('Missing replay spline samples.')
+        return self.points[lo:hi], self.distances[lo:hi]
+
+
 def spline_views(pk, track, shots):
     """Sample the actual cuts once for both site selection and final verification."""
-    from replay_native import _spline_stations
-    from stagegen.extract.splines import sample_spline, read_spline_curve
-    origin = np.asarray(track.fit['origin_ue_m'])
-    knots = _spline_stations(pk, track, origin)
-    line = sample_spline(read_spline_curve(pk, 'CenterSpline'), step_cm=50) / 100 - origin
-    distances = np.r_[0., np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
-    line[:, 2] += TARGET_HEIGHT
-    views = []
-    for shot in shots:
-        start, end = np.interp([shot.start, shot.end], track.station, knots).astype('<f4').astype(float) / 100
-        targets = line[(distances >= start-.3) & (distances <= end+.3)]
-        if not len(targets):
-            raise ValueError('Missing replay spline samples.')
-        views.append((shot, targets))
-    return views, len(line)
+    line = ReplaySpline(pk, track)
+    return [(shot, line.sample(shot)[0]) for shot in shots], len(line.points)
 
 
 def blocks_dressing_view(views, station, bodies, tape=()):
