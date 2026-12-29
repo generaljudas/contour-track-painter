@@ -92,6 +92,9 @@ def requires_rebuild(job):
         # Banked builds retain the parent's verified mapping, including the
         # original study installs whose identity lives in build_inputs.
         current.pop('gravel_surface', None)
+    if 'camber' in job and 'instance_bounds' not in (job.get('writers') or {}):
+        # Camber keeps the installed paint layout. A banked repaint encodes new cells.
+        current.pop('instance_bounds')
     if job.get('writers') != current or (job.get('plan') or {}).get('reverse'):
         return True
     if 'camber' in job or job.get('base_content'):

@@ -292,6 +292,8 @@ On a new full LiDAR route with standard timing, leave **Stage dressing** on **Au
 3. **Installed layout** means the last build can supply the positions for this preview. **Planned layout** shows a fresh calculation. Click **Refresh** when the layout is marked as earlier. Changing density or options turns the preview off until you request it again.
 4. Save your draft, then use **Build & Install**. Check the counts, skipped sites and any scenery reuse in the review. The build checks the saved painting and installed files again.
 
+**Source preview.** When you next build a normal route painted in an older version, Contour may rebuild all its scenery once to [correct the boxes used to group visible objects](stage-performance/hism/writer-check.md). Your placements stay in place. Opening a draft leaves your installed stage alone. Version 0.3.27 keeps the earlier writer.
+
 The first build of an independent copy prepares its own road and scenery. On later builds of that same installation, small additions and moves can reuse unchanged scenery, dressing and replay cameras. A tree across the tape or in a replay sightline can trigger a fresh plan for the whole stage. A change to terrain paint, dressing settings or an existing building can also require a full repaint. Even a small update still writes and verifies a complete replacement archive for rollback.
 
 - **Existing drafts** open with dressing **Off** if they predate this feature. Choose **Automatic** once and save to include it on future builds. Painted spectator meshes stay in the painting.

@@ -2,6 +2,8 @@
 
 [Stage performance study](../README.md) · [Methods](../METHODS.md) · [Ten original worlds](stock_pcg.csv) · [Contour and Elatia comparison](audit.csv) · [Offline check](verify.py)
 
+**Follow-up in source, 29 December 2026.** [New groups pass the mapped-corner and archive checks](writer-check.md). This page records the earlier builds. Its code links refer to the layout at [the audited revision](https://github.com/generaljudas/contour-track-painter/tree/6bf0970).
+
 **The standard Contour writer pairs new bounding boxes with an old index order.** Across the measured El Habal, Kuri Bush and Free Draw Hairpin builds, 1,929,490 of 2,086,979 active instance origins fell outside their assigned leaf boxes. Changing just two index arrays in memory brought every tested origin inside both its leaf and its 14-slot parent. Pánuco already passed this test.
 
 This is a reproducible inconsistency in the saved data. The archive cannot tell us whether Assetto Corsa Rally (ACR) trusts these boxes, rebuilds the hierarchy on load or uses a fallback. It cannot establish an FPS gain or explain which individual objects a player saw.

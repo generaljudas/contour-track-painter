@@ -161,7 +161,7 @@ def plan(track, timing, placed):
     return objects
 
 
-def encode(objects, fit, track, greece, progress, index_start):
+def encode(objects, fit, track, greece, progress, index_start, *, legacy_order=False):
     from new_stage_cook import encode_cells
     assets = {}
     instances = []
@@ -171,7 +171,8 @@ def encode(objects, fit, track, greece, progress, index_start):
         assets[path] = dict(path=path)
         instances.append(dict(id=item['id'], mesh=path, position=obj['position'],
                               axes=obj['axes'], scale=item['scale'], station_m=obj['station_m']))
-    records, cells = encode_cells(instances, assets, fit, track, greece, progress, index_start=index_start)
+    records, cells = encode_cells(instances, assets, fit, track, greece, progress, index_start=index_start,
+                                  legacy_order=legacy_order)
     ids = [item for record in records for item in record['placement_ids']]
     if sorted(ids) != sorted(item['id'] for item in instances):
         raise ValueError('The native stage lost a course marking.')
