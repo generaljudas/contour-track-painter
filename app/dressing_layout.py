@@ -96,7 +96,9 @@ def plan_dressing(track, doc, placed, base, info, progress, *, crowd_plan=None, 
         dressing['showcase'] = row['id']
         if adapted:
             dressing['relocated'] = edition['relocated']
-    return extras, dressing, shots, visibility
+    # Keep approved layouts and their adaptations on the authored path.
+    camera_obstacles = None if edition or crowd_plan is not None else (volumes, ribbons)
+    return extras, dressing, shots, visibility, camera_obstacles
 
 
 def read_layout(summary, origin, read_cell):
@@ -298,6 +300,6 @@ def preview(doc):
         course.extend(posts['fixtures'])
     course.extend(fixtures)
     placed.extend(obj['placement'] for obj in course)
-    cells, summary, _, _ = plan_dressing(track, doc, placed, world, world.info, lambda _: None,
+    cells, summary, _, _, _ = plan_dressing(track, doc, placed, world, world.info, lambda _: None,
                                         reservations=reservations, rail_boxes=rail_boxes)
     return dict(read_layout(summary, world.info['origin_ue_m'], cells.__getitem__), course=course, source='planned')

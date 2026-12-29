@@ -35,7 +35,9 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
             power_lines=False):
     # Stored in the build and the pending job. Only the road writer
     # participates in the immutable ground key.
-    from replay_cameras import VERSION as replay
+    from replay_cameras import VERSION as replay, TRIAL_VERSION
+    if driver_trial:
+        replay = TRIAL_VERSION
     from stage_dressing import VERSION as dressing
     from continuous_ground import STYLE
     versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4)
@@ -564,13 +566,14 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     timings['encode_cells'] = round(time.perf_counter()-phase, 2)
     outputs = [(path, raw, shaders, chunk_suffix) for path, raw in cells]
     shots = dressing = visibility = None
+    camera_obstacles = ((), ())
     streams = list(course_records)
     prefix = main_path[:-5]+'/_Generated_/'
     fitted = set()
     if doc.get('stage_dressing') is not None:
         from dressing_layout import plan_dressing
         phase = time.perf_counter()
-        extras, dressing, shots, visibility = plan_dressing(
+        extras, dressing, shots, visibility, camera_obstacles = plan_dressing(
             track, doc, placed, base, saved['native_world'], progress, crowd_plan=crowd_plan,
             **({'reservations': rails['reservations'] + posts['reservations'], 'rail_boxes': rails['boxes']} if pavement else {}))
         for row in dressing['cells']:
@@ -662,10 +665,6 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress,
                                                  ground_material=ground_report['material'], ground_art=ground_art,
                                                  on_sand=sand.append if fade or forest else None)
-        from replay_native import apply as apply_replay
-        forward, replay = apply_replay(forward, track, placed,
-                                       fs.build, progress, timing=saved['native_world']['sector_stations_m'], shots=shots,
-                                       **({'rail_boxes': rails['boxes']} if pavement else {}))
     if forest:
         from forest_grass import materials as grass_materials
         from forest_canopy import materials as canopy_materials
@@ -696,6 +695,26 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         # A banked refresh performs the same check once its final surface exists.
         from camber_scenery import seat_cells
         contact['final'] = seat_cells(forward, records + course_records, outputs, progress, forest=forest)
+    if not original_test:
+        from replay_native import apply as apply_replay
+        import replay_coverage
+        sectors = saved['native_world']['sector_stations_m']
+        barriers = {'rail_boxes': rails['boxes']} if pavement else {}
+        coverage = None
+        if replay_coverage.eligible(driver_trial=driver_trial, banked=installed_base is not None,
+                                    window=window, showcase=showcase, key=track.key, obstacles=camera_obstacles):
+            started_review = time.perf_counter()
+            shots, coverage, undressed = replay_coverage.review(
+                forward, track, placed, shots, camera_obstacles, sectors, records + course_records,
+                outputs, progress, greece=greece, forest=forest, **barriers)
+            timings['camera_coverage'] = round(time.perf_counter()-started_review, 2)
+            visibility = visibility or undressed
+        forward, replay = apply_replay(forward, track, placed, fs.build, progress,
+                                       timing=sectors, shots=shots, **barriers)
+        if driver_trial:
+            replay['version'] = writers(driver_trial=True)['replay']
+        if coverage:
+            replay['coverage'] = coverage
     if forest:
         if not driver_trial:
             from forest_shade import apply as shade_grass
@@ -778,7 +797,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     if missing:
         raise ValueError('The imported world has unresolved native painting dependencies: '+', '.join(sorted(missing)))
     chunks.append(ChunkIn(container_header_chunk_id(cid), headers.build(headers.ContainerHeader(cid, entries))))
-    timings['terrain_streaming_and_dependencies'] = round(time.perf_counter()-phase, 2)
+    timings['terrain_streaming_and_dependencies'] = round(
+        time.perf_counter()-phase-timings.get('camera_coverage', 0.), 2)
     phase = time.perf_counter()
     progress('Packaging the painting and checking binary readback and dependencies.')
     if any((directory/(stem+ext)).exists() for ext in EXTENSIONS):

@@ -285,4 +285,5 @@ def finish(parent, folder, audit, doc, directory, identity, progress):
         if 'profile' in trial:
             inputs['surface_profile'] = trial['profile']
     guard(parent, built)
-    return built
+    from replay_coverage import retain_layout
+    return retain_layout(built)

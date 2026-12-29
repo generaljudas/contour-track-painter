@@ -300,7 +300,8 @@ def build_deletion_revision(prior_directory, current, directory, new_stem, progr
     result['seconds'] = round(time.perf_counter() - started, 2)
     result['verification'] = ('Frozen source, changed and unchanged package hashes, deleted native slots and archive readback passed. '
                               'Managed install, rendering and runtime behavior require separate checks.')
-    return result
+    from replay_coverage import retain_layout
+    return retain_layout(result)
 
 
 def _retains_outdated_contact_meshes(audit, current, edits):
@@ -481,7 +482,8 @@ def build_edit_revision(prior, audit, prior_plan, current, directory, stem, chan
     for key in ('menu', 'incremental_deletion', 'build_timings'):
         result.pop(key, None)
     _incremental_ground_unchanged(audit, result, changes=changes)
-    return result
+    from replay_coverage import retain_layout
+    return retain_layout(result)
 
 
 def select_parent(current, progress, *, preview=False):

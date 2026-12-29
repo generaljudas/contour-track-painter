@@ -96,6 +96,8 @@ def requires_rebuild(job):
     if 'camber' in job:
         # Camber keeps the installed layout. A repaint requires the current writer.
         stored = job.get('writers') or {}
+        if stored.get('replay') == 4:
+            current['replay'] = 4
         if 'instance_bounds' not in stored:
             current.pop('instance_bounds')
         elif stored['instance_bounds'] == 2:

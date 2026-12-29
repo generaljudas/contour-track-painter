@@ -296,12 +296,14 @@ def build(record, directory, progress):
     result['camber'].update(draft, gravel_shading=1)
     prior = parent.audit
     shutil.copyfile(parent.source/'project.trackpaint.json', directory/'project.trackpaint.json')
-    return dict(stage=parent.stage, new_stage=True, level=prior['level'], title=prior['title'], reverse=False,
+    built = dict(stage=parent.stage, new_stage=True, level=prior['level'], title=prior['title'], reverse=False,
                 game_build=prior['game_build'], revision=prior['revision'], project_sha256=prior['project_sha256'],
                 providers=[], representation=prior['representation'], timing_gates_m=parent.gates,
                 menu_tables_changed=0, ground_style=prior['ground_style'], writers=prior.get('writers'),
                 **{key:prior[key] for key in ('build_inputs', 'ground_contact', 'horizon', 'painted_instances',
                    'stage_dressing', 'photo_sha256', 'replay_cameras', 'lighting') if key in prior}, **result)
+    from replay_coverage import retain_layout
+    return retain_layout(built)
 
 
 def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True, fit_roots=False):

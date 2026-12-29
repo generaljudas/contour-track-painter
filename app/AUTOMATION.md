@@ -201,6 +201,12 @@ After a successful editor update the returned receipt can include `cleanup` with
 
 `releases.open` opens the fixed public GitHub Releases page. On explicit request, `releases.download` accepts `key` (`habal`, `panuco`, or `hairpin`) and returns the verified ZIP's `path` and `sha256`. No caller-provided URL or destination is used. The package stays in Downloads until removed by the user. Neither operation installs files. Use saved drafts for unpublished edits.
 
+### Automatic replay review in the source preview
+
+For a ready full build, read `replay_cameras.coverage` from the build’s `audit.json`. With coverage version 1, `before.timed` and `after.timed` summarize the competitive section. `shots` follows cut order. Each shot has five `keys_m` and `lens_mm` entries, survey-local `eye_m` and a signed `offset_m`. Distances follow the cooked centre spline from the start of the approach. `review_m` lists up to eight problem ranges. Keep individual samples with equal endpoints. [Field meanings, limits and verification](../docs/stage-performance/camera-coverage.md#review-a-shot)
+
+An absent report means this path did not measure the view. With `retained: true` an incremental or camber build kept its parent’s cameras. Only positions and lens settings carry forward in the report. Use a new full build to get fresh scores. These estimates give no verdict on playback or driving.
+
 ## Diagnostics and legacy tools
 
 `performance.inspect` reports placement and baseline counts, available source triangle counts and the intended native or baked build path. Audit and package readback verify content. Record driving behavior and measured frame times separately.
