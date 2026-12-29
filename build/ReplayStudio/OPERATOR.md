@@ -15,6 +15,12 @@ python -B $tool direct $session --seconds 10 --out suggested-01 --render draft
 
 Read the chosen times and warnings. Check the program, car placement, trees crossing the lens, HUD and sound. A flagged interval can be fixed by choosing another camera in `index.html` and saving a revision. Use `finish` to render a [saved selection](README.md#multicam).
 
+## Choose shots before a drive
+
+In the source editor, use [Review replay cameras](../../docs/getting-started.md#review-replay-cameras-in-the-source-preview) or query [`replay.review`](../../app/AUTOMATION.md#automatic-replay-review-in-the-source-preview) with `check_sites: true`. Compare `plan_id` and `painting_revision` with the intended build. A copied `contour-replay-cues/1` shortlist has a `cue_m` for each chosen camera. A star overrides the suggested distance.
+
+Use the cut numbers and visible features to identify moments in a fresh automatic replay. Check the sight lines and both sides of each cut. Capture a wider interval when uncertain. The shortlist uses distance from the approach. Studio ranges use seconds on one recorded replay clock. Match the actual times before planning a cut. Preview speed cannot establish those times.
+
 ## Plan a new sequence
 
 [Set up Studio](README.md#set-up-the-tools). Get approval for the temporary helper before applying the [session preparation](README.md#script-a-session) with ACR closed. Never use an online or competitive session. Wait until the driver confirms the drive is over and the correct replay is open and running with the HUD hidden. Only then use `--after-finish`. Keep one session per drive.

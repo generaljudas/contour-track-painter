@@ -263,6 +263,7 @@ def worker(identity,phase):
             emit(identity,status='ready',plan=plan,bytes=sum(r['bytes'] for r in plan['actions']['install'].values()),
                  omitted_placements=len(audit.get('omitted_placement_ids',[])),
                  writers=audit.get('writers'),
+                 replay_count=(audit.get('replay_cameras') or {}).get('cameras'),
                  ground_style=(audit.get('ground_style') or {}).get('style'),
                  stage_dressing={k:v for k,v in (audit.get('stage_dressing') or {}).items() if k != 'cells'},
                  incremental_paint=bool(audit.get('incremental_edit') or audit.get('incremental_deletion')),

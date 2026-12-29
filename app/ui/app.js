@@ -1344,6 +1344,17 @@ workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,before
   }
  }finally{creatingTrack=false;}
 },current:()=>({doc,name:stage?.name||'Track painting',revision:savedRevision,pending:pendingChanges}),note,guide,showPlacement:showBuildPlacement});
+$('reviewCameras').onclick=async()=>{
+ const job=workUI.job,button=$('reviewCameras');
+ if(!job||button.disabled)return;
+ button.disabled=true;
+ stopNavigation();
+ try{
+  const {reviewCameras}=await import('./replay_ui.js');
+  if(workUI.job?.id===job.id&&$('buildDialog').open)await reviewCameras(job,view.survey,rpc);
+ }catch(error){note(error.message)}
+ finally{button.disabled=false}
+};
 function visitLandmark(group,action){
  if(!doc||loading||workUI.saving)return;
  stopNavigation();
