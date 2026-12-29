@@ -23,6 +23,10 @@ small,.muted{color:#50635a}small{font-size:13px}
 .measure{display:flex;align-items:center;gap:7px;margin:4px 0;font:14px Consolas,monospace}
 .measure i{display:block;min-width:0;border-radius:1px 4px 4px 1px;height:14px}
 .a{background:#287361}.b{background:#bb6131}.chip{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px}
+.span-profile{margin:18px 0;padding:16px 18px 10px;border:1px solid #d6dbd2;border-radius:12px;background:#fffef9}
+.span-profile svg{display:block;width:100%;height:auto;margin:4px 0}
+.span-profile p{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 14px}.span-profile p+p{margin-top:8px}
+.span-profile strong{font-weight:600}.span-profile span{font-variant-numeric:tabular-nums}
 .row{display:flex;gap:9px 22px;flex-wrap:wrap;align-items:baseline}.legend{margin:10px 0 0}
 .board{width:100%;overflow-x:auto;margin:15px 0 12px}
 table{width:100%;font-variant-numeric:tabular-nums;white-space:nowrap;border-collapse:collapse}
@@ -34,7 +38,7 @@ tbody tr:hover{background:#f0ead6}footer{padding:18px 0 34px;border-top:1px soli
 <header><div class="wrap"><p class="eyebrow">Contour &nbsp; / &nbsp; Research notes &nbsp; / &nbsp; 29 Dec 2026</p>
 <h1>Where the trees go</h1>
 <p class="sub">Compare 10 original rally worlds and 6 Contour builds. Examine what surrounds a road, how landmarks gather and what changes when the same placements share larger groups.</p>
-<nav aria-label="Study"><button data-page="views">Road views</button><button data-page="sites">Landmarks</button><button data-page="fields">Grass</button><button data-page="packing">Grouping</button><button data-page="shapes">Footprints</button></nav>
+<nav aria-label="Study"><button data-page="views">Road views</button><button data-page="sites">Landmarks</button><button data-page="lines">Power lines</button><button data-page="fields">Grass</button><button data-page="packing">Grouping</button><button data-page="shapes">Footprints</button></nav>
 </div></header>
 <main class="wrap"><section><div class="filters" id="filters"></div><div id="result" aria-live="polite"></div></section>
 <footer><small>ACR build 26756580 · 14,306,576 located instances · Mesh origins and bounds are proxies. There are no game frame times in this comparison. All calculations and data stay in this file.</small></footer></main>
@@ -85,11 +89,41 @@ function sites(){
  let families=[...new Set(d.sites.map(x=>x.family))].sort(),fam=filter('Landmark family',families.map(x=>[x,x[0].toUpperCase()+x.slice(1)]),'power',render);
  function render(){
   out.replaceChildren();let rows=d.sites.filter(x=>x.family===fam.value);
-  copy('Patterns in the original worlds','Only roots with one resolved static mesh are counted. Missing rows indicate no match in the sample.');
+  copy('Patterns in the original worlds','These are world-space pivots, including components attached to another actor. Each has one resolved static mesh. Missing rows indicate no match in the sample.');
   table(['World','Objects','Within 40 m','Within 150 m','Road offset¹','Neighbour¹','Types','Clusters','Largest'],rows.map(v=>[world(v.key),...[v.total,v.within40,v.within150,v.offset50,v.nn50,v.types,v.islands,v.largest].map(fmt)]));
-  note('¹ Median horizontal metres from a pivot. Clusters join neighbours within '+rows[0].links_m+' m. A stack may have several objects above one footprint. The method cannot determine utility connections.');
+  note('¹ Median horizontal metres from a pivot. Clusters join neighbours within '+rows[0].links_m+' m. A stack may have several objects above one footprint. For actual wire connections, use Power lines.');
   copy('What grows nearby?','Mean number of tall woody origins inside 8 m and in the 8–24 m ring, normalized to the same area.');
   table(['World','Near','Ring','Baked cable actors in world','Most common mesh'],rows.map(r=>[world(r.key),fmt(r.tall_8),fmt(r.tall_ring8),fmt(d.inventory.find(x=>x.key===r.key).baked_cable_actors),r.most_common]));
+ }render()
+}
+function lines(){
+ const choices=d.networks.filter(r=>+r.spans).map(r=>[r.key,world(r.key)]);
+ const a=filter('First route',choices,'GreeceS3Elatia',render),b=filter('Compare with',choices,'MonteCarloS2Sisteron',render);
+ const q=filter('Span and sag',[[10,'10th percentile'],[50,'Median'],[90,'90th percentile']],50,render);
+ function render(){
+  out.replaceChildren();
+  const pair=[a.value,b.value].map(k=>d.networks.find(r=>r.key===k)),stat=q.value;
+  const widths=pair.map(r=>+r['length_m_'+stat]),drops=pair.map(r=>+r['sag_m_'+stat]);
+  copy('How the wires hang','The same metre scale applies to both sketches. The dashed line joins the two endpoints. Each curve combines separate span and sag statistics for comparison.');
+  const board=node('div',null,'span-profile'),scale=Math.min(10,920/Math.max(...widths));
+  const svg=(name,props)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',name);for(const k in props)e.setAttribute(k,props[k]);return e};
+  pair.forEach((r,i)=>{
+   const x=20+widths[i]*scale,h=17+2*drops[i]*scale,ink=i?'#a44e22':'#166351';
+   const line=node('p'),title=node('strong',world(r.key));title.style.color=ink;
+   line.append(title,node('span',fmt(widths[i])+' m span'),node('span',fmt(drops[i])+' m sag'),node('small',fmt(r.spans)+' measured pairs'));
+   const pic=svg('svg',{viewBox:'0 0 960 108','aria-hidden':'true',fill:'none'});
+   pic.append(svg('path',{d:'M4 98 H956',stroke:'#b8c4b3','stroke-width':1.4}));
+   const shapes=[20,x].map(left=>svg('path',{d:'M'+left+' 9 V98 m-7 -73 h14',stroke:ink,'stroke-width':4,'stroke-linecap':'round'}));
+   pic.append(...shapes,svg('path',{d:'M20 17 H'+x,stroke:'#80928d','stroke-dasharray':'7 7','stroke-width':2}),
+    svg('path',{d:'M20 17 Q'+(20+x)/2+' '+h+' '+x+' 17',stroke:ink,'stroke-width':3.5}));
+   board.append(line,pic)
+  });out.append(board);
+  copy('Follow the supports','Each row counts connections once per pair of supports. Shapes above use pairs at least five metres apart. Same cell means one source package contains both supports.');
+  table(['World','Pairs','Three wires','Mixed models','Chains','Longest chain¹','Cross road','Median gap²'],pair.map(r=>[world(r.key),...[r.pairs,r.triple,r.mixed,r.networks,r.largest,r.crossings].map(fmt),r.crossing_m_50?fmt(r.crossing_m_50)+' m':'—']));
+  note('¹ Number of supports. ² Minimum wire height above the road centre spline per crossing pair, then the median. Check the ground, road width and vehicles independently.');
+  copy('Which connections can we verify?','For each named start, look for a single socket within 1 mm of the far end. The last column counts nearest-pole guesses without a matching link among the measured wires.');
+  table(['World','Wires','Named starts','Unique ends','Ambiguous','Same cell','Guesses without a link'],d.networks.map(r=>[world(r.key),...[r.wires,r.sockets,r.matched,r.ambiguous].map(fmt),fmt(+r.matched-r.other_cell),+r.nearest_tested?fmt(r.nearest_unconfirmed)+' / '+fmt(r.nearest_tested):'—']));
+  note('Unnamed starts and ambiguous ends do not contribute to the diagrams or measured links. The sketches illustrate scale. Support height, terrain, colour and wire thickness are schematic.')
  }render()
 }
 function fields(){
@@ -120,7 +154,7 @@ function shapes(){
   note('Minima are relative to the local pivot. A negative minimum can be a foundation intended to extend into the ground. Check support, collisions and materials in an offline build.')}
  s.oninput=render;render()
 }
-const pages={views,sites,fields,packing,shapes};
+const pages={views,sites,lines,fields,packing,shapes};
 for(let btn of document.querySelectorAll('nav button'))btn.onclick=()=>{for(let b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b===btn);opts.replaceChildren();pages[btn.dataset.page]()};
 document.querySelector('nav button').click();
 </script></html>

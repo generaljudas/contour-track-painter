@@ -61,7 +61,44 @@ def run():
     inventory = unique('inventory','key')
     require({k for k, in inventory}==stock,'Root populations')
     require(sum(int(r['resolved']) for r in inventory.values())==20017,'Resolved roots')
+    networks = unique('networks','key')
+    require(networks.keys()==inventory.keys(),'Utility worlds')
+    for (key,), row in networks.items():
+        inv = inventory[key,]
+        values = {k:int(v) for k,v in row.items() if v.isdigit()}
+        require(row['mesh_count']==inv['resolved'] and row['wires']==inv['baked_cable_actors']
+                and 0<=values['attached']<=values['mesh_count'],key+' component counts')
+        require(values['sockets']+values['unnamed']==values['wires']
+                and sum(values[k] for k in ('matched','missing','ambiguous','same_support'))
+                ==values['sockets'],key+' endpoint census')
+        require(values['other_cell']==values['socket_mismatch']==values['junctions']==0,
+                key+' cell, socket label or degree')
+        require(sum(values[k] for k in ('single','double','triple','more'))==values['pairs']
+                and values['pairs']+values['networks']==values['supports']
+                and values['pairs']>=max(values['spans'],values['crossings']),key+' chains')
+        minimum=values['single']+2*values['double']+3*values['triple']+4*values['more']
+        require(minimum<=values['matched'] and (values['more'] or minimum==values['matched']),
+                key+' bundled wire count')
+        require(values['nearest_unconfirmed']<=values['nearest_tested']<=values['supports']
+                and values['mixed']<=values['pairs'],key+' support sample')
+        for label,count in [('radius_cm','wires'),('length_m','spans'),('sag_m','spans'),
+                            ('sag_pct','spans'),('crossing_m','crossings')]:
+            fields=[row[f'{label}_{p}'] for p in (10,50,90)]
+            if values[count]:
+                a,b,c=map(float,fields)
+                require(0<=a<=b<=c and math.isfinite(c),key+' '+label)
+            else:
+                require(fields==['','',''],key+' empty '+label)
+        if values['crossings']:
+            require(0<float(row['lowest_gap_m'])<=float(row['crossing_m_10']),key+' crossing gap')
+    for label,total in dict(attached=8684,wires=2023,sockets=1698,matched=1696,ambiguous=2,
+                            pairs=626,networks=88,spans=624,supports=714,nearest_tested=679,
+                            nearest_unconfirmed=194,mixed=175,triple=512,crossings=70).items():
+        require(sum(int(r[label]) for r in networks.values())==total,'Utility census '+label)
     sites = unique('sites','key','family')
+    sisteron = sites['MonteCarloS2Sisteron','power']
+    require((sisteron['within40'],sisteron['straight'],sisteron['double'])==('369','259','389')
+            and sites['GreeceS3Elatia','power']['within40']=='54', 'Attached mesh poses')
     for (key,family),r in sites.items():
         n = int(r['total'])
         require(key in stock and 0<int(r['islands'])<=n<=int(inventory[key,]['resolved']),key+' '+family)
@@ -78,7 +115,7 @@ def run():
             lo,hi,span = [float(r[axis+'_'+k]) for k in ('min','max','span')]
             require(math.isfinite(span) and lo<hi and abs((hi-lo)-span)<.0011,asset+' geometry')
     require(len(fields)==21 and len(sites)==58 and len(shapes)==58,'Coverage changed')
-    print('Verified landscape study across 16 builds, 1,759 stations, 58 mesh probes and 30 packing cases.')
+    print('Verified landscape study across 16 builds, 1,759 stations, 58 mesh probes, 626 support pairs and 30 packing cases.')
 
 
 if __name__=='__main__':

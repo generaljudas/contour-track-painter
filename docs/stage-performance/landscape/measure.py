@@ -175,6 +175,8 @@ FAMILIES = {
 
 
 def landmarks(d,result):
+    if d.get('frame') != 'world-v2':
+        raise ValueError('Require world-space mesh pivots after resolving attachments.')
     roots = [r for r in d['roots'] if r[1]]
     cable = d['types'].get('BC_BakedStaticCableActor_C',0)
     result['inventory'].append(dict(key=d['world'],resolved=len(roots),
@@ -186,6 +188,8 @@ def landmarks(d,result):
         selected = [r for r in roots if re.search(regex, r[1].split('/')[-1], re.I)]
         if not selected:
             continue
+        if any(len(row)!=12 or not np.isfinite(np.asarray(row[3:],dtype=float)).all() for row in selected):
+            raise ValueError('Missing or invalid world transform for '+family)
         coords = np.array([r[3:6] for r in selected])
         xy = coords[:,:2]
         angles = np.array([r[7] for r in selected])
