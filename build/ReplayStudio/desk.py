@@ -46,9 +46,9 @@ def main(request):
             sources, skipped = multicam.read(paths, audio)
             report(coverage=multicam.summary(sources, skipped, request['seconds']))
         else:
-            from director import prepare
+            import director
             dest = root / ('Multicam-' + time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:5])
-            report(**prepare(paths, dest, DEFAULT_FF, span=request['span'], fps=request['fps'],
+            report(**director.prepare(paths, dest, DEFAULT_FF, span=request['span'], fps=request['fps'],
                              pace=request['pace'], sound=request['sound'], audio=audio, progress=report))
     elif action == 'loadAngles':
         from director import read_project
