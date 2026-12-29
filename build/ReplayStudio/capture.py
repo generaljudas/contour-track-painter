@@ -11,7 +11,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from recording import QUIET, Settings, installed
-from reel import safe_name, write_new
+from reel import safe_name, shot as read_shot, write_new
 from session import connected, latest
 
 DEFAULTS = Settings()
@@ -84,7 +84,7 @@ def finish(proc, signal):
         raise RuntimeError('Recorder timed out. Inspect the partial take.')
 
 
-def record(session, shot, folder, ffmpeg, settings=DEFAULTS, sound_exe=None, cancel=lambda: False):
+def record(session, shot, folder, ffmpeg, settings=DEFAULTS, sound_exe=None, cancel=lambda: False, on_time=None):
     disk(folder, settings.estimate(shot.duration))
     if shot.sound and (not sound_exe or not Path(sound_exe).is_file()):
         raise ValueError('Choose a trusted ACR process-only recorder or disable sound for this shot.')
@@ -145,6 +145,7 @@ def record(session, shot, folder, ffmpeg, settings=DEFAULTS, sound_exe=None, can
         ident = session.command('roll take')
         deadline = time.monotonic() + shot.duration * 1.5 + 6
         last, moved, acknowledged = shot.start, time.monotonic(), False
+        next_update = 0
         while True:
             row = monitor()
             now = time.monotonic()
@@ -154,6 +155,9 @@ def record(session, shot, folder, ffmpeg, settings=DEFAULTS, sound_exe=None, can
                     raise RuntimeError('Unexpected replay seek. Review this take.')
                 if row[2] > last:
                     last, moved = row[2], now
+                if on_time and now >= next_update:
+                    on_time(row[2])
+                    next_update = now + .5
                 if row[14] == 'held' and row[2] >= shot.end - .03:
                     meta.update(out_ns=time.perf_counter_ns(), actual_end=row[2])
                     break
@@ -192,8 +196,10 @@ def record(session, shot, folder, ffmpeg, settings=DEFAULTS, sound_exe=None, can
                 if (meta['video_exit'] != 0 or meta.get('audio_exit', 0) != 0 or not output.stat().st_size
                         or progress.error or progress.thread.is_alive() or progress.last / 1e6 < shot.duration * .8):
                     raise RuntimeError('Incomplete media or clock. Keep this take for inspection and retry.')
-                meta['complete'] = True
-                meta['bytes'] = output.stat().st_size
+                identities = media_files(take, shot.sound)
+                if shot.sound and identities['game.wav'][0] <= 44:
+                    raise RuntimeError('Empty game recording. Inspect the partial take before retrying.')
+                meta.update(files=identities, complete=True, bytes=output.stat().st_size)
         finally:
             write_new(take / 'take.json', meta)
     return take
@@ -217,27 +223,64 @@ def roll(data, shots, folder, game, settings, ffmpeg, sound, report, cancel=lamb
         if abs(session.expected-data['length'])>.03:
             raise ValueError(f'This replay lasts {session.expected:.5f} seconds. Check the replay and plan.')
         write_new(folder / ('roll-' + secrets.token_hex(10) + '.json'),data)
-        for shot in shots:
+        total = sum(s.duration for s in shots)
+        done = 0.
+        for i, shot in enumerate(shots, 1):
             if cancel() or (folder/'STOP').exists():
                 raise InterruptedError('Recording cancelled.')
-            report(rolling=shot.name,camera=shot.camera)
-            saved = record(session, shot, folder, ff, settings, sound, cancel)
+            def update(replay, index=i, take=shot, before=done):
+                elapsed = before + min(take.duration, max(0., (replay-take.start)/take.rate))
+                report(progress={'index': index, 'total': len(shots), 'shot': take.name, 'replay_s': replay,
+                                 'fraction': min(1., elapsed/total), 'remaining_s': round(max(0., total-elapsed), 2)})
+
+            report(rolling=shot.name, camera=shot.camera)
+            saved = record(session, shot, folder, ff, settings, sound, cancel, update)
+            update(shot.end)
+            done += shot.duration
             report(saved=str(saved/'source.mkv'))
     report(complete=len(shots))
 
 
-def completed(folder, world, length, settings=DEFAULTS):
-    found = {}
+def media_files(folder, sound):
+    """Bind new take receipts to local sizes and modification times without reading large originals."""
+    names = ['source.mkv', 'source.sync.csv']
+    if sound:
+        names.extend(('game.ready', 'game.wav'))
+    result = {}
+    for name in names:
+        p = folder / name
+        if not p.is_file() or p.is_symlink():
+            raise ValueError('Missing recording or sidecar.')
+        stat = p.stat()
+        if not stat.st_size:
+            raise ValueError('Empty recording or sidecar.')
+        result[name] = [stat.st_size, str(stat.st_mtime_ns)]
+    return result
+
+
+def candidates(folder, world, length, settings=DEFAULTS):
+    """Ignore broken attempts while retaining any previous, matching complete recording."""
     for file in sorted(folder.glob('*/take.json')):
-        data = json.loads(file.read_bytes())
-        source = file.parent / 'source.mkv'
-        if (data.get('format') == 'contour-take/1' and data.get('complete') and data.get('world') == world
-                and abs(data['length'] - length) <= .03 and source.is_file() and source.stat().st_size == data['bytes']
-                and data.get('height') == settings.height and data.get('profile') == settings.profile
-                and data.get('encoder', 'x264') == settings.encoder
-                and data.get('capture_fps', 120) == settings.capture_fps
-                and (file.parent / 'source.sync.csv').is_file() and (file.parent / 'source.sync.csv').stat().st_size
-                and (not data['shot']['sound'] or ((file.parent / 'game.ready').is_file()
-                     and (file.parent / 'game.wav').is_file() and (file.parent / 'game.wav').stat().st_size > 44))):
-            found[data['fingerprint']] = file.parent
-    return found
+        try:
+            data = json.loads(file.read_bytes())
+            if (not isinstance(data, dict) or data.get('format') != 'contour-take/1'
+                    or data.get('complete') is not True or data.get('world') != world
+                    or not abs(data['length'] - length) <= .03
+                    or data.get('height') != settings.height or data.get('profile') != settings.profile
+                    or data.get('encoder', 'x264') != settings.encoder
+                    or data.get('capture_fps', 120) != settings.capture_fps):
+                continue
+            shot = read_shot(data['shot'], length)
+            if data['fingerprint'] != shot.digest:
+                continue
+            identities = media_files(file.parent, shot.sound)
+            if (data['bytes'] != identities['source.mkv'][0] or (shot.sound and identities['game.wav'][0] <= 44)
+                    or ('files' in data and data['files'] != identities)):
+                continue
+        except (OSError, KeyError, TypeError, ValueError, OverflowError):
+            continue
+        yield shot.digest, file.parent
+
+
+def completed(folder, world, length, settings=DEFAULTS):
+    return dict(candidates(folder, world, length, settings))

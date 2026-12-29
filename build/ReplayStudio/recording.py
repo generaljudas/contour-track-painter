@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 PROFILES = {'edit': ('ultrafast', 11), 'compact': ('veryfast', 18), 'proof': ('ultrafast', 22)}
@@ -114,16 +114,24 @@ class Settings:
                 'test_seconds': round(elapsed, 3), 'signal': 'BT.709 limited', 'generated': True}
 
 
-def arguments(parser):
-    parser.add_argument('--encoder', choices=BACKENDS, default='x264', help='Use amd for a tested D3D11/AMF path.')
-    parser.add_argument('--capture-fps', type=int, choices=CAPS, default=120,
+def arguments(parser, *, inherit=False):
+    parser.add_argument('--encoder', choices=BACKENDS, default=None if inherit else 'x264', help='Use amd for a tested D3D11/AMF path.')
+    parser.add_argument('--capture-fps', type=int, choices=CAPS, default=None if inherit else 120,
                         help='Maximum recording cadence. Source frames retain variable timestamps.')
-    parser.add_argument('--profile', choices=PROFILES, default='edit')
-    parser.add_argument('--height', type=int, choices=HEIGHTS, default=1080)
+    parser.add_argument('--profile', choices=PROFILES, default=None if inherit else 'edit')
+    parser.add_argument('--height', type=int, choices=HEIGHTS, default=None if inherit else 1080)
 
 
-def options(args):
-    return Settings(args.profile, args.height, args.encoder, args.capture_fps)
+def from_plan(data):
+    if not isinstance(data, dict) or set(data) != set(asdict(Settings())):
+        raise ValueError('Check the encoder, profile, height and frame limit in the plan.')
+    return Settings(**data)
+
+
+def options(args, data=None):
+    saved = from_plan(data['recording']) if isinstance(data, dict) and 'recording' in data else Settings()
+    return Settings(**{key: value if getattr(args, key) is None else getattr(args, key)
+                       for key, value in asdict(saved).items()})
 
 
 def installed(executable, backend='x264'):

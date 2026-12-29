@@ -66,6 +66,31 @@ def do(args):
         from director import render
         report(**render(args.project, args.out, args.ffmpeg, cut=args.cut, quality=args.quality,
                         height=args.height, progress=report))
+    elif action in ('cover', 'inventory', 'assemble'):
+        import production
+        import reel
+
+        if action == 'cover':
+            settings = recording.options(args)
+            span, event = args.span, None
+            if args.turns:
+                span, event = reel.turn_span(sync_rows(args.turns), args.length, 10 if args.seconds is None else args.seconds,
+                                             args.rank if args.rank is not None else 1)
+            elif args.rank is not None or args.seconds is not None:
+                raise ValueError('Use --rank and --seconds with --turns, or choose an explicit --span.')
+            data = reel.cover(args.world, args.length, span, master=args.master, cameras=args.cameras,
+                              rate=args.rate, handles=args.handles, sound=args.sound, fps=args.fps,
+                              pace=args.pace, full=args.full, settings=settings)
+            write_new(args.out, data)
+            report(plan=str(args.out), turn=event, **production.details(data, settings))
+        else:
+            data = json.loads(args.plan.read_bytes())
+            settings = recording.options(args, data)
+            if action == 'inventory':
+                report(inventory=production.inventory(args.session, data, settings))
+            else:
+                production.assemble(args.session, data, settings, args.out, args.ffmpeg, report,
+                                    monitors=not args.no_monitors, render=args.render)
     elif action == 'plan':
         data = plan(args.world, args.length, args.marks, args.seconds, args.cameras, args.rate)
         write_new(args.out, data)
@@ -122,19 +147,33 @@ def do(args):
                 raise RuntimeError('No fresh replay clock.')
             report(world=info['world'], length=row[3], time=row[2], paused=bool(row[5]), camera=row[12])
     elif action in ('check', 'roll'):
-        from capture import completed, roll
-        settings = recording.options(args)
+        import production
+        from capture import roll
+
         data = json.loads(args.plan.read_bytes())
+        settings = recording.options(args, data)
         shots = selection(data, args.only)
-        if action == 'roll' and args.resume:
-            done = completed(args.session, data['world'], data['length'], settings)
-            shots = [s for s in shots if s.digest not in done]
+        if action == 'roll':
+            if args.assemble:
+                production.details(data, settings)
+                if args.assemble.exists():
+                    raise FileExistsError('Choose a fresh destination for this edit.')
+            elif args.render or args.no_monitors:
+                raise ValueError('Choose an --assemble destination before specifying render options.')
+            if args.resume:
+                shots = production.remaining(args.session, data, settings, shots, report)
         size = sum(settings.estimate(s.duration) for s in shots)
         report(world=data['world'], length=data['length'], takes=[s.name for s in shots],
                seconds=round(sum(s.duration for s in shots), 3), reserve_bytes=size, recording=vars(settings))
-        if action == 'check' or not shots:
+        if action == 'check':
             return
-        roll(data, shots, args.session, game_root(args), settings, args.ffmpeg, args.sound_exe, report)
+        if shots:
+            roll(data, shots, args.session, game_root(args), settings, args.ffmpeg, args.sound_exe, report)
+        else:
+            report(complete=0)
+        if args.assemble:
+            production.assemble(args.session, data, settings, args.assemble, args.ffmpeg, report,
+                                monitors=not args.no_monitors, render=args.render)
 
 
 def parser():
@@ -182,6 +221,37 @@ def parser():
     q.add_argument('--capture',action='store_true')
     q.add_argument('--quick-drive',type=Path)
     q.add_argument('--wet',action='store_true')
+    q = add('cover', 'Plan a continuous master and full or staggered views of one event.')
+    q.add_argument('out', type=Path)
+    q.add_argument('--world', required=True)
+    q.add_argument('--length', required=True, type=float)
+    choose = q.add_mutually_exclusive_group(required=True)
+    choose.add_argument('--span', nargs=2, type=float, metavar=('REPLAY_IN', 'REPLAY_OUT'))
+    choose.add_argument('--turns', type=Path, help='Pick a turn in a continuous master sync log')
+    q.add_argument('--seconds', type=float, help='Target edit duration around a turn, default 10')
+    q.add_argument('--rank', type=int, help='Choose a separated turn by yaw rate, starting at 1')
+    q.add_argument('--master', choices=['tv', 'cockpit', 'current'], default='cockpit')
+    q.add_argument('--sound', action='store_true', help='Request continuous game audio on the master.')
+    q.add_argument('--cameras', nargs='+', choices=CAMERAS, default=['trackside', 'chase', 'high', 'lead'])
+    q.add_argument('--rate', type=float, default=.4, help='Alternate recording speed')
+    q.add_argument('--handles', type=float, default=.65, help='Extra replay seconds on either side')
+    q.add_argument('--full', action='store_true', help='Repeat the entire range with every camera')
+    q.add_argument('--fps', type=int, default=60, help='Output frame rate')
+    q.add_argument('--pace', type=float, default=2.5, help='Target edit length per shot')
+    recording.arguments(q)
+
+    def output_flags(cmd):
+        cmd.add_argument('--no-monitors', action='store_true', help='Skip browser monitors')
+        cmd.add_argument('--render', choices=['draft', 'master', 'prores'], help='Also render the first cut')
+
+    q = add('inventory', 'Find usable takes in one session for a coverage plan. No game access.', folder=True)
+    q.add_argument('plan', type=Path)
+    recording.arguments(q, inherit=True)
+    q = add('assemble', 'Make the planned edit from existing complete takes. No game access.', folder=True, ff=True)
+    q.add_argument('plan', type=Path)
+    q.add_argument('--out', type=Path, required=True)
+    recording.arguments(q, inherit=True)
+    output_flags(q)
     q = add('plan', 'Write a new shot list around replay marks. No game needed.')
     q.add_argument('out', type=Path)
     q.add_argument('--world', required=True)
@@ -214,9 +284,11 @@ def parser():
         q = add(action, label, live=live, folder=live, ff=live, sound=live)
         q.add_argument('plan', type=Path)
         q.add_argument('--only', nargs='+')
-        recording.arguments(q)
+        recording.arguments(q, inherit=True)
         if live:
             q.add_argument('--after-finish', required=True, action='store_true')
+            q.add_argument('--assemble', type=Path, help='After disconnect, cut this coverage plan into a new folder')
+            output_flags(q)
             q.add_argument('--resume', action='store_true')
     q = add('export', 'Render full-size 60p clips for selected ranges, from the originals.', ff=True)
     q.add_argument('index', type=Path)

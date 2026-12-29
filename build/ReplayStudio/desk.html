@@ -93,6 +93,26 @@ dialog p{white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0 22px;max-heig
  main{grid-auto-rows:max-content;align-content:start}
  #notice{max-height:40px}footer{padding:8px 14px}
 }
+#recordingProgress{accent-color:var(--mint);width:clamp(108px,20vw,320px)}
+#program,#seqEstimate{background:#102c25;border:1px solid #356451;border-radius:8px;padding:9px 12px}
+#program h3,#seqEstimate{color:var(--mint)}
+#program>.tools,#progressInfo{margin-top:5px}
+#detach{font-size:12px;min-height:27px;padding:2px 7px;background:transparent}
+#sequenceDialog{max-height:calc(100dvh - 28px);padding:18px 22px}
+#sequenceDialog p{margin:0;max-height:none}
+#coverageForm{display:grid;gap:12px}
+#seqCameras{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border:1px solid var(--line);border-radius:8px;padding:9px 12px 12px}
+#seqCameras legend{font-size:13px;color:var(--mint)}
+#seqEstimate{font-size:13px;min-height:39px}
+#roll .pending small:first-of-type{color:var(--gold)}
+#roll .ready small:first-of-type{color:var(--mint)}
+@media(max-height:665px){
+ #coverageForm{gap:7px}#sequenceDialog{padding:14px 18px;width:min(670px,96vw);max-height:calc(100dvh - 16px)}
+ #seqCameras{grid-template-columns:repeat(4,minmax(0,1fr));padding:4px 10px 7px;gap:5px}
+ #sequenceDialog .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+ #sequenceDialog select,#sequenceDialog input:not([type=checkbox]){font-size:13px;padding:5px 7px}
+ #sequenceDialog label{font-size:12px}#seqEstimate{padding:7px 10px}
+}
 </style>
 <header><strong><svg width="24" height="16" viewBox="0 0 24 16" aria-hidden="true" style="vertical-align:-3px"><path d="M1 14L10 2l4 6 3-3 6 9H1ZM7 14l3-4 3 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg> Contour</strong><h1>Replay Studio</h1><nav><button id="queueTab" aria-pressed="true">Shot list</button><button id="reviewTab" aria-pressed="false">Review footage</button><button id="directTab" aria-pressed="false">Multicam</button></nav><span id="health" class="tag end">Checking tools…</span><button id="doctor">Check setup</button></header>
 <main>
@@ -119,7 +139,12 @@ dialog p{white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0 22px;max-heig
 </section>
 <section id="queue" class="panel">
 <div class="title"><h2>Shot list</h2><div class="tools end"><button id="load">Open</button><button id="save">Save as…</button></div></div>
-<div class="tools"><button id="master">TV master</button><button id="bundle">Add coverage</button><button id="sync">Find turns…</button></div>
+<div class="tools"><button class="primary" id="sequence">Plan an edit…</button><button id="master">TV master</button><button id="bundle">Add angles</button><button id="sync">Find turns…</button></div>
+<div id="program" hidden>
+<div class="bar"><h3>Linked edit</h3><button class="end" id="detach">Detach</button></div>
+<p id="programLabel"></p><p class="small" id="progressInfo" role="status"></p>
+<div class="tools"><button id="inventory">Check takes</button><button class="primary" id="assemblePlan">Cut sequence</button></div>
+</div>
 <div id="markButtons"></div>
 <div id="strip"></div>
 <div class="bar"><small id="summary"></small><button class="end" id="add">+ Shot</button></div>
@@ -239,8 +264,31 @@ dialog p{white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0 22px;max-heig
 </main>
 <footer><span role="status" aria-live="polite" id="notice">Checking this installation…</span>
 <div class="tools" id="capture"><button id="check">Check list</button><button id="single">Retake shot</button><button id="record" class="primary">Record list</button></div>
+<progress id="recordingProgress" max="1" value="0" aria-label="Recording progress" hidden></progress>
 <button id="stop" class="danger" hidden>Stop recording</button></footer>
 <dialog><h2 id="question"></h2><p id="detail"></p><div class="bar"><button id="cancel">Cancel</button><button id="yes" class="primary end">Continue</button></div></dialog>
+<dialog id="sequenceDialog" aria-labelledby="sequenceTitle">
+<form id="coverageForm">
+<h2 id="sequenceTitle">Plan a multicamera edit</h2>
+<p id="rangeHelp" class="small"></p>
+<div class="grid">
+<label>Replay in · s<input type="number" required id="seqStart" min=".2" step="any"></label>
+<label>Replay out · s<input type="number" required id="seqEnd" step="any"></label>
+<label>Master at 1×<select id="seqMaster"><option value="cockpit">Cockpit</option><option value="tv">TV</option><option value="current">Current</option></select></label>
+<label>Extra on each side · s<input type="number" required id="seqHandles" min=".2" max="5" step="any" value=".65"></label>
+</div>
+<label><input type="checkbox" id="seqAudio">Keep continuous game audio</label>
+<fieldset id="seqCameras"><legend>Alternate views in recording order</legend></fieldset>
+<div class="grid">
+<label>Coverage<select id="seqMode"><option value="short">Staggered</option><option value="full">Full length</option></select></label>
+<label>Alternate speed<select id="seqSpeed"><option>.2</option><option>.25</option><option>.33</option><option selected>.4</option><option>.5</option><option>.75</option><option>1</option></select></label>
+<label>Output fps<select id="seqFps"><option>24</option><option>25</option><option>30</option><option>50</option><option selected>60</option></select></label>
+<label>Target shot length · s<input type="number" required id="seqPace" min=".5" max="30" step="any" value="2.5"></label>
+</div>
+<p id="seqEstimate" role="status"></p>
+<div class="bar"><button type="button" id="cancelSequence">Cancel</button><button class="primary end" id="makeSequence" type="submit">Use plan</button></div>
+</form>
+</dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),host=window.chrome?.webview,dlg=document.querySelector('dialog');
@@ -257,16 +305,89 @@ function send(action,fields={}){
  if(!host)return note('Open the Windows host for local files or recording.','warn');
  host.postMessage({action,...fields});
 }
-function changed(){window.planChanged=true;renderList();refresh()}
-function plan(rows=shots){return {format:'contour-reel/1',world:world(),length:length(),shots:rows}}
+let editSpec=null,inventory=null;
+const altViews=['trackside','chase','high','lead','sweep','crane','tv','cockpit'];
+for(const [i,view] of altViews.entries()){
+ const label=make('label',''),box=document.createElement('input');
+ box.type='checkbox';box.value=view;box.checked=i<4;label.append(box,cameras[view]);$('seqCameras').append(label);
+}
+const sequenceRange=()=>[$('seqStart').valueAsNumber,$('seqEnd').valueAsNumber];
+const alternates=()=>[...$('seqCameras').querySelectorAll('input:checked')].map(c=>c.value);
+function estimateSequence(){
+ const [a,b]=sequenceRange(),n=alternates().length,h=$('seqHandles').valueAsNumber,fps=+$('seqFps').value;
+ const speed=+$('seqSpeed').value,full=$('seqMode').value==='full';
+ const frames=Math.round((b-a)*fps),seconds=frames/fps;
+ let error='';
+ if(!(a>=.2&&b-a>=.5&&b<=length()-.45))error='Leave room for steady footage at both ends. Check the range above.';
+ else if(!n)error='Choose at least one alternate camera.';
+ else if(!full&&frames<n*Math.ceil(fps*.5))error='Allow at least 0.5 s per view or use full coverage.';
+ else if(!(h>=.2&&h<=5))error='Choose 0.2–5 seconds extra per side.';
+ $('rangeHelp').textContent='Choose motion from 0.2 to '+(Math.floor((length()-.45)*1000)/1000)+' s. '+
+   (full?'Every camera records the entire range.':'Only the master runs throughout. Alternate views overlap.');
+ const master=Math.min(length()-.25,a+seconds+h)-Math.max(0,a-h);
+ const total=master+(full?n*master:master+2*h*(n-1))/speed;
+ $('makeSequence').disabled=!!error;
+ $('seqEstimate').textContent=error||((n+1)+' takes · '+frames+' output frames · about '+total.toFixed(1)+' s plus setup.'+
+   (shots.length?' This replaces the current shot list.':''));
+}
+function sequence(mark){
+ if(!world()||!(length()>=1.5))return note('Choose a stage and enter or read the replay length first.','warn');
+ const hi=length()-.45,span=Math.min(10,hi-.2),a=Math.max(.2,Math.min(hi-span,(mark??length()/2)-span/2));
+ $('seqStart').value=Math.ceil(a*1000-1e-6)/1000;
+ $('seqEnd').value=Math.floor((a+span)*1000+1e-6)/1000;
+ $('seqEnd').max=hi;
+ $('seqAudio').disabled=!audio;if(!audio)$('seqAudio').checked=false;
+ $('makeSequence').textContent=shots.length?'Replace list':'Use plan';
+ $('sequenceDialog').showModal();$('sequenceDialog').scrollTop=0;estimateSequence();$('seqStart').focus();
+}
+$('coverageForm').oninput=estimateSequence;
+$('cancelSequence').onclick=()=>$('sequenceDialog').close();
+$('sequence').onclick=()=>sequence();
+$('coverageForm').onsubmit=e=>{
+ e.preventDefault();
+ const fields={world:world(),length:length(),span:sequenceRange(),master:$('seqMaster').value,cameras:alternates(),
+  rate:+$('seqSpeed').value,handles:+$('seqHandles').value,sound:$('seqAudio').checked,fps:+$('seqFps').value,
+  pace:+$('seqPace').value,full:$('seqMode').value==='full',...captureSettings()};
+ $('sequenceDialog').close();send('cover',fields);
+};
+$('inventory').onclick=()=>send('inventory',{folder,plan:plan(),...captureSettings()});
+$('assemblePlan').onclick=()=>send('assemble',{folder,plan:plan(),...captureSettings()});
+$('detach').onclick=()=>{editSpec=null;changed();note('The shot list remains. You can match these cameras manually in Multicam.')};
+function programStatus(){
+ $('program').hidden=!editSpec;
+ if(!editSpec)return;
+ const p=editSpec;
+ $('programLabel').textContent=p.start.toFixed(3)+'–'+p.end.toFixed(3)+' s · '+p.fps+'p · '+p.master;
+ $('progressInfo').textContent=inventory?(inventory.conflict||(
+  inventory.ready.length+' of '+shots.length+' usable · '+inventory.remaining_seconds.toFixed(1)+' s left'+
+  (inventory.skipped.length?' · skipped '+inventory.skipped.length:''))):
+  (folder?'Record the list or check the takes in this session.':'Open or prepare the matching session to check takes.');
+}
+function acceptPlan(p,created=false){
+ editSpec=p.program||null;inventory=null;
+ if(p.recording){
+  const s=p.recording;
+  $('height').value=s.height;$('profile').value=s.profile;$('encoder').value=s.encoder;$('limit').value=s.capture_fps;
+  recordingHelp();
+ }
+ setWorld(p.world);$('length').value=p.length;shots=p.shots;select(0);window.planChanged=created;
+}
+function changed(){inventory=null;window.planChanged=true;renderList();refresh()}
+function plan(rows=shots){
+ let p={format:'contour-reel/1',world:world(),length:length(),shots:rows};
+ return editSpec&&rows===shots?{...p,format:'contour-reel/2',program:editSpec,recording:captureSettings()}:p
+}
 function refresh(){
  const ok=!busy,alive=!!folder,canFilm=alive&&sessionWorld===world()&&$('handoff').checked;
  document.querySelectorAll('main input,main button,main select,header button,footer button').forEach(b=>b.disabled=busy&&b.id!=='stop');
- const active={preview:!alive&&!!world(),resume:!alive,roads:!alive,world:!alive,probe:canFilm,remove:alive,handoff:alive,
+ const active={inventory:alive&&!!editSpec,assemblePlan:alive&&!!editSpec,preview:!alive&&!!world(),resume:!alive,roads:!alive,world:!alive,probe:canFilm,remove:alive,handoff:alive,
    up:index>0,down:index>=0&&index<shots.length-1,record:canFilm&&!!shots.length,single:canFilm&&!!current(),
-   check:!!shots.length,save:!!shots.length,audio:audio||!!current()?.sound,makeReview:!!clips.length,clear:!!clips.length,
+   check:!!shots.length,save:!!shots.length,audio:!!current()?.sound||audio&&(!editSpec||current()?.name===editSpec.master),makeReview:!!clips.length,clear:!!clips.length,
    pickups:!!world(),earlier:!!gallery,clearMedia:!!clips.length,scan:!!clips.length,assemble:!!clips.length&&validSpan()};
  for(let [k,enabled] of Object.entries(active))$(k).disabled=!ok||!enabled;
+ programStatus();
+ $('recordingProgress').hidden=!recording;
+ if(!recording)$('recordingProgress').value=0;
  $('stop').hidden=!recording;$('capture').hidden=recording||reviewing;
  $('fields').hidden=!current();$('emptyHint').hidden=!!current();
  if(!gallery)$('earlier').checked=true;
@@ -284,12 +405,16 @@ function renderList(){
   text.append(make('small',cameras[s.camera||'current']+' · '+(s.rate??1)+'×'+(s.sound?' · Audio':'')));
   line.append(make('b',String(i+1).padStart(2,'0')),text,make('small',s.start+' → '+s.end+' s'));
   line.className=i===index?'current':'';line.setAttribute('aria-pressed',i===index);
+  if(editSpec&&inventory){
+   const yes=inventory.ready.some(r=>r.shot===s.name);
+   line.classList.add(yes?'ready':'pending');text.querySelector('small').append(yes?' · Ready':' · Needed');
+  }
   line.onclick=()=>select(i);$('roll').append(line);
   let seg=make('i','');seg.style.flex=d;seg.title=s.name;if(i===index)seg.className='active';$('strip').append(seg)
  });
  const selected=$('roll').querySelector('button.current');
  if(selected&&$('roll').scrollHeight>$('roll').clientHeight)selected.scrollIntoView({block:'nearest'});
- $('summary').textContent=shots.length?shots.length+' shots · '+seconds.toFixed(1)+' s to record':'No shots yet';
+ $('summary').textContent=shots.length?shots.length+(shots.length===1?' shot · ':' shots · ')+seconds.toFixed(1)+(inventory?' s planned':' s to record'):'No shots yet';
 }
 function view(){
  let s=current();if(!s)return;
@@ -341,8 +466,10 @@ function add(cameras,mark){
 for(let [k,v] of Object.entries(cameras))$('camera').add(new Option(v,k));
 for(let k of ['name','start','end','camera','rate','audio','mark'])$(k).onchange=()=>{
  let s=current();if(!s)return;
+ const wasMaster=editSpec&&editSpec.master===s.name;
  if(k==='audio')s.sound=$(k).checked;
  else s[k]=['name','camera'].includes(k)?$(k).value:Number($(k).value);
+ if(k==='name'&&wasMaster)editSpec.master=s.name;
  if(k==='camera'){delete s.poses;delete s.mark;framing()}
  if(!('mark'in s))$('mark').value=(s.start+s.end)/2;
  changed();
@@ -358,7 +485,10 @@ $('master').onclick=()=>{
 };
 for(let [k,step] of [['up',-1],['down',1]])$(k).onclick=()=>{let s=shots.splice(index,1)[0];shots.splice(index+step,0,s);select(index+step);changed()};
 $('duplicate').onclick=()=>{let s=structuredClone(current());s.name=nameFor(s.camera||'current');shots.splice(index+1,0,s);select(index+1);changed()};
-$('delete').onclick=()=>{shots.splice(index,1);select(Math.min(index,shots.length-1));changed()};
+$('delete').onclick=()=>{
+ if(editSpec&&(current().name===editSpec.master||shots.length===2))return note('Keep the master and one alternate, or detach the linked edit first.','warn');
+ shots.splice(index,1);select(Math.min(index,shots.length-1));changed()
+};
 $('roads').onchange=()=>{$('world').value=$('roads').value;if(shots.length)changed();else refresh()};
 $('world').oninput=()=>{$('roads').value=world();$('preview').disabled=!world()||!!folder;if(shots.length)window.planChanged=true};
 $('length').onchange=()=>{if(shots.length)changed()};
@@ -386,10 +516,11 @@ $('load').onclick=()=>{if(window.planChanged)ask('Open another list?','This repl
 function captureSettings(){
  return {height:+$('height').value,profile:$('profile').value,encoder:$('encoder').value,capture_fps:+$('limit').value}
 }
-for(const id of ['encoder','profile','height','limit']) $(id).onchange=()=>{
+function recordingHelp(){
  $('proofInfo').textContent='Uses a test pattern';
  $('explain').textContent=$('encoder').value==='amd'?'AMD uses the graphics card. Studio checks it again before recording. Reduce the frame limit if the game stutters.':'Capture only the ACR window. No mouse pointer or microphone.';
 };
+for(const id of ['encoder','profile','height','limit']) $(id).onchange=()=>{recordingHelp();if(editSpec)changed()};
 $('testEncoder').onclick=()=>{$('proofInfo').textContent='Checking…';send('testEncoder',captureSettings())};
 $('check').onclick=()=>send('check',{plan:plan(),...captureSettings()});
 $('save').onclick=()=>{checkThenSave=true;send('check',{plan:plan(),...captureSettings()})};
@@ -532,7 +663,15 @@ function receive({data:r}){
  if(r.audioFolder)setAudioFolder(r.audioFolder);
  if(r.coverage)foundWindows(r.coverage);
  if(r.processing)note((r.shot?'Rendering shot '+r.shot:'Matching angle '+r.camera)+' of '+r.total+' · '+r.processing);
- if(r.project)showProject(r);
+ if(r.project){tab('direct');showProject(r)}
+ if(r.sequence){
+  acceptPlan(r.sequence,true);note(r.estimate.frames+' frames · '+r.estimate.seconds.toFixed(1)+' s to record. Save the list for later matching.','good');
+ }
+ if(r.inventory){
+  inventory=r.inventory;renderList();programStatus();
+  note(inventory.conflict||(inventory.matched?'All takes matched. Cut sequence will open the edit.':
+    'Check recording settings. Needed · '+inventory.missing.join(', ')),inventory.conflict?'warn':'good');
+ }
  if(r.movie)showMovie(r);
  if(r.ffmpeg){
   audio=r.audio;doctorDone=!!r.review;readRoads=$('roads').options.length===1;
@@ -545,32 +684,43 @@ function receive({data:r}){
   if(!openSession(r.folder,r.world))return note('The open shot list belongs to another stage. Save it and open the matching list first.','warn');
   note('Session opened. Check the stage before filming.')
  }
- if(r.removed){folder=sessionWorld='';$('handoff').checked=false;note('Helper removed. Recordings kept.','good')}
+ if(r.removed){inventory=null;renderList();folder=sessionWorld='';$('handoff').checked=false;note('Helper removed. Recordings kept.','good')}
  if(r.camera&&r.length){
-  if(shots.length&&length()!==r.length)window.planChanged=true;
+  if(shots.length&&length()!==r.length){window.planChanged=true;inventory=null;renderList()}
   $('length').value=r.length;note('Replay at '+r.time.toFixed(2)+' s · '+r.camera+(r.paused?' · Paused. Resume in ACR before filming.':''))}
  if(r.marks){
   $('markButtons').replaceChildren();if(!length()&&r.length)$('length').value=r.length;
-  for(let m of r.marks){let btn=make('button','+ '+m.time.toFixed(2)+' s');btn.title='Add three angles near '+m.degrees_per_second+'°/s';btn.onclick=()=>add(['tv','sweep','crane'],m.time);$('markButtons').append(btn)}
-  note(r.marks.length?'Choose a turning moment to add three shots. Check the selected replay.':'No distinct turns found. Try a longer master.')
+  if(r.length&&Math.abs(length()-r.length)>.03)return note('The master and this replay differ in length. Check the stage and clock log.','warn');
+  for(const m of r.marks){
+   const btn=make('button',m.time.toFixed(2)+' s');
+   btn.title='Plan an edit near '+m.degrees_per_second+'°/s';
+   btn.onclick=()=>sequence(m.time);$('markButtons').append(btn)
+  }
+  note(r.marks.length?'Choose a turn to plan an edit. Check the selected replay.':'No distinct turns found. Try a longer master.')
  }
  if(r.plan){
   if(folder&&sessionWorld!==r.plan.world)return note('This list belongs to a different world.','warn');
-  setWorld(r.plan.world);$('length').value=r.plan.length;shots=r.plan.shots;select(0);window.planChanged=false;note('Shot list opened.','good');
+  acceptPlan(r.plan);note('Shot list opened.','good');
  }
  if(r.checked)note(r.checked+' valid shot(s) · '+r.seconds.toFixed(1)+' s of recording plus setup.'+
    (r.reserve_bytes?' Allow '+(r.reserve_bytes/1e9).toFixed(2)+' GB plus drive reserve.':''),'good');
  if(r.wrote){window.planChanged=false;note('Saved '+r.wrote,'good')}
  if(r.rolling)note('Recording '+r.rolling+' · '+r.camera);
- if(r.saved){clips.push(r.saved);showClips();note('Saved '+r.saved)}
- if('complete'in r)note(r.complete?r.complete+' take(s) saved. Open Review footage.':'All shots already complete. Use Retake shot for a new version.','good');
+ if(r.progress){
+  const p=r.progress;
+  $('recordingProgress').value=p.fraction;
+  $('notice').textContent='Take '+p.index+' of '+p.total+' · '+p.shot+' · '+p.replay_s.toFixed(2)+' s · '+Math.ceil(p.remaining_s)+' s left plus setup';
+ }
+ if(r.saved){inventory=null;renderList();clips.push(r.saved);showClips();note('Saved '+r.saved)}
+ if('complete'in r)note(editSpec?'Recording finished. Check takes or choose Cut sequence.':
+   r.complete?r.complete+' take(s) saved. Open Review footage.':'All shots already complete. Use Retake shot for a new version.','good');
  if(r.clips){clips=[...new Set(clips.concat(r.clips))];showClips()}
  if(r.reviewed)note('Checked '+r.reviewed+' · '+r.warnings.length+' flags');
  if('pickups'in r){
   if(!r.pickups)return note('No gaps met the threshold. '+r.unscored.length+' take(s) lacked a reliable clock.');
   let p=r.pickups;
   ask('Use the suggested retakes?',r.moments.length+' moment(s) · '+p.shots.length+' shot(s) for '+p.world+'. Verify that the gallery shows this replay. Preset angles replace custom moves. This replaces the open shot list, including unsaved edits.','Use list',()=>{
-   $('length').value=p.length;shots=p.shots;tab('queue');select(0);changed();note('Check the framing and rate before recording.')
+   $('length').value=p.length;shots=p.shots;editSpec=null;tab('queue');select(0);changed();note('Check the framing and rate before recording.')
   });
  }
  if(r.cuts){cuts=r.cuts;$('cuts').hidden=false;$('print').textContent=cuts;note('Rendered '+r.count+' full-size edit(s).','good')}

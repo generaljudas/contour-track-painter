@@ -52,7 +52,7 @@ def publish(folder, project, decision):
 
 
 def prepare(paths, folder, ffmpeg, *, span=None, fps=60, pace=2.5, sound='auto', audio=None,
-            seconds=10., monitors=True, progress=None):
+            seconds=10., monitors=True, progress=None, require_all=False):
     sources, skipped = multicam.read(paths, audio)
     if span is None:
         suggestions = multicam.survey(sources, seconds)
@@ -60,6 +60,8 @@ def prepare(paths, folder, ffmpeg, *, span=None, fps=60, pace=2.5, sound='auto',
             raise ValueError('No shared window of that length. Try a shorter interval or supply in and out times.')
         span = [suggestions[0][k] for k in ('start', 'end')]
     views, frames, bed, worst = multicam.match(sources, span, fps, sound)
+    if require_all and (skipped or len(views) != len(paths)):
+        raise ValueError('A planned recording changed or lost its clock coverage. Check the take inventory.')
     start = span[0]
     if type(pace) not in (int, float) or not .5 <= pace <= 30:
         raise ValueError('Choose a target shot length between 0.5 and 30 seconds.')

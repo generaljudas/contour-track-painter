@@ -214,7 +214,8 @@ class ReplayDesk : Form
             if(!msg.ContainsKey("handoff") || !true.Equals(msg["handoff"]))throw new Exception("Confirm the drive is over first.");
         }
         else if(op!="preview" && op!="prepare" && op!="remove" && op!="check" && op!="doctor" && op!="review" && op!="roads"
-            && op!="coverage" && op!="direct" && op!="testEncoder")
+            && op!="coverage" && op!="direct" && op!="testEncoder"
+            && op!="cover" && op!="inventory" && op!="assemble")
             throw new Exception("Unknown operation.");
         bool ok=await Run(msg);
         if(ok && op=="loadPlan")Send(new{plan=msg["plan"]});

@@ -28,7 +28,7 @@ $icon=Join-Path $PSScriptRoot '..\..\app\Contour.ico'
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 [void][IO.Directory]::CreateDirectory($output)
 foreach ($name in $dependencies) {Copy-Item -LiteralPath (Join-Path $base $name) -Destination $output}
-foreach ($name in @('desk.html','Replay.ps1','README.md')) {
+foreach ($name in @('desk.html','Replay.ps1','README.md','OPERATOR.md')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $output
 }
 [IO.File]::WriteAllText((Join-Path $output 'local.json'),($config|ConvertTo-Json),[Text.UTF8Encoding]::new($false))

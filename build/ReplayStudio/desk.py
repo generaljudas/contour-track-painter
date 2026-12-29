@@ -14,7 +14,7 @@ sys.path.insert(0, str(HERE))
 from studio import do, parser, report, game_root, DEFAULT_FF, DEFAULT_SOUND
 from reel import parse, sync_rows, highlights
 from session import connected, prepare, remove
-from capture import roll, completed
+from capture import roll
 from recording import Settings, installed
 
 
@@ -22,13 +22,30 @@ def main(request):
     action = request['action']
     root = Path(os.environ.get('CONTOUR_RUSHES', Path.home() / 'Videos' / 'Contour'))
     game = lambda: game_root(parser().parse_args(['doctor']))
-    if action in ('testEncoder', 'check', 'roll'):
+    if action in ('testEncoder', 'check', 'roll', 'cover', 'inventory', 'assemble'):
         settings = Settings(request.get('profile', 'edit'), request.get('height', 1080),
                             request.get('encoder', 'x264'), request.get('capture_fps', 120))
     if action == 'testEncoder':
         report(probe=settings.probe(installed(DEFAULT_FF, settings.encoder)))
     elif action == 'doctor':
         do(parser().parse_args(['doctor']))
+    elif action == 'cover':
+        import production
+        from reel import cover
+
+        plan = cover(request['world'], request['length'], request['span'], master=request['master'],
+                     cameras=request['cameras'], rate=request['rate'], handles=request['handles'],
+                     sound=request['sound'], fps=request['fps'], pace=request['pace'], full=request['full'],
+                     settings=settings)
+        report(sequence=plan, estimate=production.details(plan, settings))
+    elif action in ('inventory', 'assemble'):
+        import production
+        folder = Path(request['folder']).resolve()
+        if action == 'inventory':
+            report(inventory=production.inventory(folder, request['plan'], settings))
+        else:
+            dest = root / ('Multicam-' + time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:5])
+            production.assemble(folder, request['plan'], settings, dest, DEFAULT_FF, report)
     elif action == 'roads':
         from stage_management import registry, KEY
         from application import settings as app_settings
@@ -117,10 +134,9 @@ def main(request):
         elif action == 'roll':
             data = request['plan']
             shots = parse(data)
-            world, length = data['world'], data['length']
             if request.get('resume') is True:
-                done = completed(folder, world, length, settings)
-                shots = [s for s in shots if s.digest not in done]
+                import production
+                shots = production.remaining(folder, data, settings, shots, report)
             cancel = threading.Event()
             def watch():
                 os.read(sys.stdin.fileno(), 1)
