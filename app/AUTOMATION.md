@@ -137,6 +137,8 @@ In a persistent session, start from a current full-route survey. Keep the ordina
 - Before paging, optionally call `greece_fill.remix` with the ready `id`, a new `landmarks` object and optional `keep` array of exact group strings from the current proposal. Pins require the same mode and inclusion of their families. Resend all wanted pins every time. On success use the new job ID immediately. The previous ID expires. Reusing the original planting prevents compounding clearings. The source survey revision must still match.
 - Page only the chosen job. Close it in a cleanup step, including after cancellation. Preserve IDs, replace the original generated fill once and follow the usual explicit save and revision checks. The API does not save, build or install. Filters and pins are session choices. Keep your draft to preserve the exact layout.
 
+For larger comparisons, the [offline survey tool](../docs/landmarks.md#compare-layouts-before-planting) can give your script proposals for many seeds without generating the underlying vegetation. On an empty full route with matching settings, compare its `placement_digest` against `summary.landmarks.placement_digest` before applying the fill. This digest covers only the proposed site rows.
+
 ## Share and combine
 
 The API and desktop editor use the same additive blend. The target keeps its placements, their order, baseline scenery removals and settings, including road texture width, background, stage dressing, loading photo and saved pace-note edits. Source placements whose IDs are absent from the target are appended in source order. For shared IDs the target version is retained, including when the source changed its position or scale.

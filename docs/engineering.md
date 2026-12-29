@@ -45,6 +45,7 @@ Run `python -B build/OfflineChecks.py` from the repository root. [The runner](..
 
 ## Diagnose missing or expensive scenery
 
+- **Compare landmark seeds offline.** Use the [local measurement and survey CLI](../build/LandmarkStudy.py) and [probe API](../app/landmark_probe.py). Match the ordered placement digest against a clean fill before accepting it. [Checks and limits](landmarks.md#compare-layouts-before-planting)
 - **Fit landmarks during Autofill.** [Site rules, review and checks](landmarks.md) link [survey geometry](../app/landmark_sites.py), [layout](../app/landmark_layout.py), [assets](../app/landmark_assets.py), [composition](../app/landmarks.py), [job lifetime](../app/greece_fill_jobs.py) and [group navigation](../app/ui/landmarks_ui.js).
 - **Plan a landscape.** Compare [grass, buildings, timber, utilities and sightline distances](stage-performance/landscape/README.md). Use the [interactive comparison](stage-performance/landscape/explore.py), [in-memory footprint checks](stage-performance/landscape/footprints.py) and [aggregate verifier](stage-performance/landscape/verify.py) before adjusting scale, grouping or thresholds.
 - **Ecosystem selection.** Trace import completion in [app.js](../app/ui/app.js), the [fill controller](../app/ui/greece_fill_ui.js) and [build review](../app/ui/workflow_ui.js). Check [replacement and cancellation](../app/test_greece_fill_ui.mjs), [survey import](../app/test_survey_ui.mjs) and [draft and build actions](../app/test_workflow_ui.mjs). [User workflow](getting-started.md#choose-your-ecosystem)

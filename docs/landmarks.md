@@ -36,6 +36,24 @@ A light pole is a static prop. Its lights have no new logic. The original [cable
 - Hand-placed items reserve space including their scale and off-centre pivots. Only fresh Autofill vegetation is thinned. Camera and spectator planners see discs covering rigid props. Background vegetation is filtered at the survey edge and a changed rigid group forces a full scenery repaint. Moving a group later does not grow new plants in its old clearing.
 - [The worker](../app/greece_fill_jobs.py) keeps the original planting and current proposals only for the job lifetime. [The editor](../app/ui/landmarks_ui.js) can pin proposed groups, page the accepted result once and rebuild visits from saved placement IDs after reopening a draft. The painting schema stays the same. A new fill replaces the previous generated groups. Use a matching editor to preserve preview and export behaviour.
 
+## Compare layouts before planting
+
+The [survey tool](../build/LandmarkStudy.py) lets creators and scripts compare seeds on an empty full route without repeating Autofill. Use a local checkout and a prepared game catalog for the first command. The second command works offline with Contour's Python dependencies and the files supplied.
+
+```powershell
+python -I -B build/LandmarkStudy.py measure footprints.json
+python -I -B build/LandmarkStudy.py compare road.json footprints.json layouts.json --style forest --mode varied --seed 1 2 3 4
+```
+
+- Use the road JSON from a full authoring survey. Choose `forest`, `desert`, `imperial` or preview `pavement`. Pass `--verge` to match a custom road extension and `--families` to limit the mix. Each comparison accepts 1–256 distinct seeds and writes a new file. Existing output is protected.
+- The footprint file records the local build, mesh names and minimum and maximum corners in metres. It holds no geometry buffers or donor positions. Keep it local and remeasure after changing builds. The road and proposal files contain locations. Treat them as private work in progress.
+- Each proposal includes the supplied settings, survey and profile fingerprints, available sites, estimated area, slope, side, models and a digest of the ordered site placements. That digest includes IDs, meshes, coordinates, yaw, scale and radius. The probe does not run the underlying vegetation pass or predict how many plants will be cleared.
+- To use a proposal, match the survey, ecosystem, road extension and installed build. Pass its `settings` as `landmarks` to [the normal worker](../app/AUTOMATION.md#optional-survey-landmarks-in-the-source-preview). On an empty route, compare `summary.landmarks.placement_digest` with the proposal before accepting any pages. A different profile, code change, manual items or pinned sites may change the result. Stop for review on mismatch. Saving remains explicit.
+
+Python tools can reuse `landmark_probe.Study(road, profile, style, verge=...)` with the app and embedded engine tools on their import path. Call `proposal(settings)` for each variation. The [numeric planner](../app/landmark_probe.py) shares immutable survey indices and never falls back to game reads for missing assets. [Tests](../app/test_landmark_probe.py) cover profile isolation across threads, broken inputs and parity with a clean fill in all four styles.
+
+In a 29 December check, one profile covered 26 available meshes. With the game path disabled, four North Wales Ridge layouts took 8.95 seconds for forest and 9.84 for desert on the test workstation, including interpreter startup. The seed 1 placement digests matched the 431 and 432 landmark placements in the complete forest and desert builds below. These are offline planning times.
+
 ## Evidence and reproduction
 
 The checks below used build 26756580 with a prepared decoder and a separate temporary authoring profile. Set `CONTOUR_GAME_ROOT` as in [developer setup](development.md). These checks read the local game and do not install or launch anything. Each output line is an aggregate JSON result. The geometry fingerprint excludes generated IDs.
