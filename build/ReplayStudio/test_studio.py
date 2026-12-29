@@ -233,7 +233,7 @@ class Files(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'changed'):
                 run('changed')
 
-    def test_ownership_closed_game_and_cleanup(self):
+    def installation(self):
         game = self.base/'steamapps/common/TestACR'
         binary = game/'acr/Binaries/Win64'
         mods = binary/'ue4ss/Mods'
@@ -244,6 +244,34 @@ class Files(unittest.TestCase):
         (binary/'acr.exe').touch()
         (game.parent.parent/'appmanifest_3917090.acf').write_text(
             '"appid" "3917090"\n"installdir" "TestACR"\n"buildid" "26756580"\n')
+        return game, mods, other
+
+    def test_desktop_previews_then_adds_and_removes_its_own_helper(self):
+        import desk
+        game, mods, other = self.installation()
+        request = dict(world='DemoWorld')
+        with (patch.dict('os.environ', CONTOUR_RUSHES=str(self.folder)),
+              patch.object(session, 'running', return_value=[]),
+              patch.object(desk, 'game_root', return_value=game),
+              patch.object(desk, 'report') as response):
+            desk.main(dict(request, action='preview'))
+            preview = response.call_args.kwargs['preview']
+            self.assertFalse(preview['applied'])
+            self.assertFalse(self.folder.exists())
+            self.assertFalse((mods/session.HELPER).exists())
+            request['folder'] = preview['folder']
+            desk.main(dict(request, action='prepare'))
+            ready = response.call_args.kwargs['ready']
+            self.assertTrue(ready['applied'])
+            self.assertEqual(ready['adds'], preview['adds'])
+            self.assertTrue(all(Path(p).is_file() for p in ready['adds']))
+            desk.main(dict(request, action='remove'))
+            self.assertFalse((mods/session.HELPER).exists())
+            self.assertTrue((Path(preview['folder'])/'session.json').is_file())
+            self.assertEqual(other.read_text(), 'preserve')
+
+    def test_ownership_closed_game_and_cleanup(self):
+        game, mods, other = self.installation()
         with patch.object(session, 'running', return_value=[]) as processes:
             args = (self.folder,game,'DemoWorld')
             self.assertFalse(session.prepare(*args)['applied'])
