@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 from media import identify
 from multicam import MOVIES
+from recording import SIGNAL
 from reel import write_new
 
 
@@ -99,7 +100,7 @@ def encoder(ffmpeg, dest, size, fps, *, audio=None, quality='monitor'):
                  '-preset', 'veryfast' if quality != 'master' else 'fast', '-g', str(max(8, fps//2)),
                  '-movflags', '+faststart']
     cmd = [str(ffmpeg), '-v', 'error', '-n', '-nostdin', '-f', 'rawvideo', '-pixel_format', 'yuv420p',
-           '-video_size', f'{w}x{h}', '-framerate', str(fps), '-i', 'pipe:0', *options, *video,
+           '-video_size', f'{w}x{h}', '-framerate', str(fps), '-i', 'pipe:0', *options, '-vf', SIGNAL, *video,
            '-threads', '4', '-colorspace', 'bt709', '-color_trc', 'bt709', '-color_primaries', 'bt709',
            '-color_range', 'tv', str(dest.resolve())]
     with tempfile.TemporaryFile() as log:

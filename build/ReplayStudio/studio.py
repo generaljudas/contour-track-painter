@@ -11,6 +11,7 @@ import subprocess
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 if os.environ.get('CONTOUR_STUDIO_MEDIA'):
     sys.path.insert(1, os.environ['CONTOUR_STUDIO_MEDIA'])
+import recording
 from reel import CAMERAS, parse, plan, highlights, sync_rows, write_new
 
 ROOT = Path(__file__).resolve().parent
@@ -95,10 +96,12 @@ def do(args):
                       realtime=args.realtime, ffmpeg=args.ffmpeg, span=args.span,
                       progress=lambda r:report(take=r['name'], warnings=r['warnings'], max_gap_ms=r['max_gap_ms']))
         report(gallery=str(args.out/'index.html'), takes=len(rows))
+    elif action == 'test-encoder':
+        settings = recording.options(args)
+        report(probe=settings.probe(recording.installed(args.ffmpeg, settings.encoder)))
     elif action == 'doctor':
-        from capture import encoder
         from session import helper, running
-        ff = encoder(args.ffmpeg)
+        ff = recording.installed(args.ffmpeg)
         game = game_root(args)
         target = helper(game)
         report(game=str(game), helper=str(target), installed=target.exists(), running=bool(running()),
@@ -119,18 +122,19 @@ def do(args):
                 raise RuntimeError('No fresh replay clock.')
             report(world=info['world'], length=row[3], time=row[2], paused=bool(row[5]), camera=row[12])
     elif action in ('check', 'roll'):
-        from capture import completed, estimate, roll
+        from capture import completed, roll
+        settings = recording.options(args)
         data = json.loads(args.plan.read_bytes())
         shots = selection(data, args.only)
         if action == 'roll' and args.resume:
-            done = completed(args.session, data['world'], data['length'], args.profile, args.height)
+            done = completed(args.session, data['world'], data['length'], settings)
             shots = [s for s in shots if s.digest not in done]
-        size = sum(estimate(s.duration, args.height, args.profile) for s in shots)
+        size = sum(settings.estimate(s.duration) for s in shots)
         report(world=data['world'], length=data['length'], takes=[s.name for s in shots],
-               seconds=round(sum(s.duration for s in shots), 3), reserve_bytes=size)
+               seconds=round(sum(s.duration for s in shots), 3), reserve_bytes=size, recording=vars(settings))
         if action == 'check' or not shots:
             return
-        roll(data, shots, args.session, game_root(args), args.profile, args.height, args.ffmpeg, args.sound_exe, report)
+        roll(data, shots, args.session, game_root(args), settings, args.ffmpeg, args.sound_exe, report)
 
 
 def parser():
@@ -166,6 +170,7 @@ def parser():
     q.add_argument('--out', type=Path, required=True, help='Fresh destination for this version')
     q.add_argument('--quality', choices=['draft','master','prores'], default='master')
     q.add_argument('--height', type=int, choices=[720,1080,1440,2160], help='Fit into this 16:9 canvas')
+    recording.arguments(add('test-encoder', 'Test a generated texture and variable timing without capturing any window.', ff=True))
     q = add('location', 'Plan moving scenery shots. Only --capture starts and closes offline Free Practice.',ff=True)
     q.add_argument('stage',help='Managed Contour stage ID')
     q.add_argument('--out',type=Path,required=True)
@@ -173,8 +178,7 @@ def parser():
     q.add_argument('--moves',nargs='+',choices=['glide','rise','orbit','pass'],default=['glide','rise','orbit'])
     q.add_argument('--seconds',type=float,default=5)
     q.add_argument('--rate',type=float,default=.5)
-    q.add_argument('--profile',choices=['edit','compact','proof'],default='edit')
-    q.add_argument('--height',type=int,choices=[720,1080,1440,2160],default=1080)
+    recording.arguments(q)
     q.add_argument('--capture',action='store_true')
     q.add_argument('--quick-drive',type=Path)
     q.add_argument('--wet',action='store_true')
@@ -210,8 +214,7 @@ def parser():
         q = add(action, label, live=live, folder=live, ff=live, sound=live)
         q.add_argument('plan', type=Path)
         q.add_argument('--only', nargs='+')
-        q.add_argument('--profile', choices=['edit','compact','proof'], default='edit')
-        q.add_argument('--height', type=int, choices=[720,1080,1440,2160], default=1080)
+        recording.arguments(q)
         if live:
             q.add_argument('--after-finish', required=True, action='store_true')
             q.add_argument('--resume', action='store_true')

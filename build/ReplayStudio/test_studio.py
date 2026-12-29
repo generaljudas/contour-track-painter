@@ -12,6 +12,7 @@ import session
 import location
 import numpy as np
 import studio
+from recording import Settings
 
 try:
     from lupa.lua54 import LuaRuntime
@@ -112,14 +113,14 @@ class PlanTests(unittest.TestCase):
         self.assertIn('-n',fast)
 
     def test_record_only_the_selected_window(self):
-        cmd = capture.video_command('ffmpeg',72,'source.mkv',4.5,'edit',1080)
+        cmd = Settings().command('ffmpeg', 72, 'source.mkv', 4.5)
         src = cmd[cmd.index('-i')+1]
         self.assertIn('gfxcapture=hwnd=72:capture_cursor=0', src)
         self.assertNotIn('monitor',src)
         self.assertIn('-an',cmd)
         self.assertIn('vfr',cmd)
         with self.assertRaises(ValueError):
-            capture.video_command('ffmpeg',0,'out',10,'proof',720)
+            Settings('proof', 720).command('ffmpeg', 0, 'out', 10)
         with patch.object(capture.shutil,'disk_usage',return_value=type('Disk',(),dict(free=9e9,total=100e9))()):
             with self.assertRaises(OSError):
                 capture.disk('.',10)
@@ -162,7 +163,7 @@ class Scenery(unittest.TestCase):
             lua.execute((script/'fixture.lua').read_text())
             shots = location.paths(self.p,self.d,self.gates,[244],['glide'])
             info = dict(level='ContourLidar000000000001',shots=shots,seconds=5,rate=.5)
-            cfg = location.Motion(None,1080,'edit').configure(location.inspection.config(info,1),info)
+            cfg = location.Motion(None, Settings()).configure(location.inspection.config(info,1),info)
             (root/'run.lua').write_text(cfg)
             (root/'main.lua').write_bytes((script/'main.lua').read_bytes())
             location.inspection.command(root,1)
@@ -203,7 +204,9 @@ class Files(unittest.TestCase):
         (take/'source.mkv').write_bytes(b'.')
         self.assertFalse(capture.completed(self.base,'World',40))
         (take/'source.sync.csv').write_text('clock')
-        self.assertFalse(capture.completed(self.base,'World',40,'proof',1080))
+        self.assertFalse(capture.completed(self.base, 'World', 40, Settings('proof')))
+        self.assertFalse(capture.completed(self.base, 'World', 40, Settings(encoder='amd')))
+        self.assertFalse(capture.completed(self.base, 'World', 40, Settings(capture_fps=60)))
         self.assertIn(shot.digest,capture.completed(self.base,'World',40))
         self.assertFalse(capture.completed(self.base,'AnotherWorld',40))
         self.assertFalse(capture.completed(self.base,'World',42))

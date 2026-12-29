@@ -6,7 +6,8 @@ import time
 
 import numpy as np
 
-from capture import QUIET, disk, encoder, estimate, finish, video_command
+from capture import disk, finish
+from recording import QUIET, installed, options
 import inspect_stage as inspection
 from route import reader
 
@@ -115,8 +116,8 @@ def paths(points, distances, gates, marks, moves, seconds=5):
 
 
 class Motion:
-    def __init__(self, ffmpeg, height, profile):
-        self.ffmpeg,self.height,self.profile=ffmpeg,height,profile
+    def __init__(self, ffmpeg, settings):
+        self.ffmpeg, self.settings = ffmpeg, settings
 
     def configure(self, config, info):
         self.seconds=info['seconds']/info['rate']
@@ -130,8 +131,8 @@ class Motion:
     def take(self,n,shot,scripts,pid,hwnd,folder):
         name=f"{n:04}-{shot['view']}"
         output=folder/(name+'.mkv')
-        disk(folder,estimate(self.seconds,self.height,self.profile))
-        cmd=video_command(self.ffmpeg,hwnd,output,self.seconds,self.profile,self.height)
+        disk(folder,self.settings.estimate(self.seconds))
+        cmd = self.settings.command(self.ffmpeg, hwnd, output, self.seconds)
         start=time.monotonic()
         next_disk=start+1
         with (folder/(name+'.log')).open('xb') as log, (folder/(name+'.progress')).open('xb') as stats:
@@ -187,15 +188,19 @@ def run(args):
     p.verify_install(p.plan_id)
     rows,distances=p.road()
     shots=paths(rows[:,9],distances,p.gates,args.marks,args.moves,args.seconds)
+    settings = options(args)
     info=dict(format='contour-location/1',stage=args.stage,plan=p.plan_id,title=p.audit['title'],
               level=p.audit['level'],length=float(p.gates[-1]-p.gates[0]),shots=shots,rate=args.rate,
-              seconds=args.seconds,wetness_percent=100 if args.wet else 0)
+              seconds=args.seconds,wetness_percent=100 if args.wet else 0, recording=vars(settings))
     args.out.mkdir(parents=True)
     inspection.publish(info,args.out)
     print(json.dumps(dict(folder=str(args.out),plan=p.plan_id,takes=len(shots),
                           marks=sorted({s['metres'] for s in shots}),speed_percent=100/args.rate)),flush=True)
     if args.capture:
-        driver=Motion(encoder(args.ffmpeg),args.height,args.profile)
-        disk(args.out,len(shots)*estimate(args.seconds/args.rate,args.height,args.profile))
+        disk(args.out, len(shots)*settings.estimate(args.seconds/args.rate))
+        ff = installed(args.ffmpeg, settings.encoder)
+        if settings.encoder == 'amd':
+            print(json.dumps(dict(probe=settings.probe(ff))), flush=True)
+        driver = Motion(ff, settings)
         inspection.capture(info, p.mods.parents[2]/'Binaries'/'Win64',args.quick_drive.resolve(),args.out,
                            1.5,motion=driver)
