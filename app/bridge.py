@@ -10,8 +10,8 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit,parse_qs
 from math import radians
 
-from painter import DATA,blank,catalog,jobs,locks,packed,project_path,read,scene_export,start_build,thumb_slots,thumbnail,track,validate,write_atomic
-from assets import cached_thumbnail
+from painter import blank,catalog,jobs,locks,packed,project_path,read,scene_export,start_build,thumb_slots,thumbnail,track,validate
+from assets import cached_thumbnail, preview_mode
 # Load the fitter's native SciPy modules before Windows blocks on stdin.
 # Loading them from the first mesh request can stall the desktop worker.
 from driver_preview import request as driver_request
@@ -25,6 +25,13 @@ stage_load_lock=threading.Lock()
 
 def preview_args(query):
     return query['asset'][0], radians(int(query.get('angle',['0'])[0]) % 360)
+
+def preview_reply(query, data):
+    if query.get('detail') == ['1']:
+        # Only the large inspector needs an explanation of the sampled colour.
+        return dict(mode=preview_mode(data), png=base64.b64encode(data).decode('ascii'))
+    return "image/png", data
+
 
 def reply(method,url,body):
     u=urlsplit(url);q=parse_qs(u.query);key=q.get("key",["elatia"])[0]
@@ -65,7 +72,7 @@ def reply(method,url,body):
             with locks:d=read(f) if f.is_file() else blank(key)
             validate(d);return d
         if u.path=="/api/thumb":
-            with thumb_slots:return "image/png",thumbnail(*preview_args(q))
+            with thumb_slots:return preview_reply(q, thumbnail(*preview_args(q)))
         if u.path=="/api/job":
             with locks:return dict(jobs[q["id"][0]])
     if method=="POST":
@@ -85,11 +92,12 @@ def handle(msg, previews=None, body_data=b''):
     try:
         url=urlsplit(msg["url"])
         if previews is not None and msg["method"]=="GET" and url.path=="/api/thumb":
-            data=cached_thumbnail(*preview_args(parse_qs(url.query)))
+            query = parse_qs(url.query)
+            data=cached_thumbnail(*preview_args(query))
             if data is None:
                 previews.submit(handle,msg)
                 return
-            result="image/png",data
+            result=preview_reply(query, data)
         else:
             body=json.loads(body_data) if body_data else msg.get("body")
             result=reply(msg["method"],msg["url"],body)

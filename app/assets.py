@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
-from project import game, catalog, COLORS
+from project import game, catalog
 from stagegen.extract.zen import Package
 from stagegen.extract.unversioned import Reader
 from stagegen.build.mesh_clip import find_lods
@@ -112,16 +112,50 @@ def texture_swatch(path):
                     w,h,z=struct.unpack_from("<3I",data,end);cur=end+12
                     if flag==0x48 and z==1 and 8<=min(w,h)<=max(w,h)<=256 and ((w+3)//4)*((h+3)//4)*block==size:
                         tex=Image.frombytes("RGBA",(w,h),data[off:end],"bcn",(codec,fmt))
-                        tex=tex.resize((142,70),Image.Resampling.BILINEAR)
-                        mask=Image.new("L",tex.size);ImageDraw.Draw(mask).ellipse((0,0,141,69),fill=255)
-                        pic=Image.new("RGBA",(192,128));pic.paste(tex,(25,29),mask)
-                        out=io.BytesIO();pic.save(out,"PNG");return out.getvalue()
-    raise ValueError("No supported base-colour mip. Showing the material map symbol.")
+                        return _tile(tex, "swatch")
+    raise ValueError("No supported resident base-colour mip.")
 
-def render_thumbnail(path,angle):
-    if catalog()[path]["group"]=="Terrain":return texture_swatch(path)
-    from textured_preview import render
-    return render(native_mesh(path),angle)
+
+def _tile(texture, mode):
+    from textured_preview import png
+    # Terrain uses its own opacity. An albedo's alpha often stores other data.
+    tex = texture.convert("RGB").resize((142, 70), Image.Resampling.BILINEAR)
+    mask = Image.new("L", tex.size)
+    ImageDraw.Draw(mask).ellipse((0, 0, 141, 69), fill=255)
+    image = Image.new("RGBA", (192, 128))
+    image.paste(tex, (25, 29), mask)
+    return png(image, mode)
+
+
+def render_thumbnail(path, angle):
+    import textured_preview as preview
+    asset = catalog()[path]  # Do not accept arbitrary package references from the view.
+    if asset["group"] == "Terrain":
+        try:
+            return texture_swatch(path)
+        except preview.UNSUPPORTED:
+            # The parent or a streamed mip can still provide an indicative tile.
+            try:
+                pixels = preview.material_texture(path)
+            except preview.UNSUPPORTED:
+                return preview.missing(True)
+            return _tile(Image.fromarray(pixels), "reference")
+
+    try:
+        model = native_mesh(path)
+    except preview.UNSUPPORTED:
+        # Geometry-only previews do not imply that the writer accepts this asset.
+        try:
+            _, _, _, vertices, faces = mesh(path)
+        except preview.UNSUPPORTED:
+            return preview.missing(False)
+        model = preview.geometry(vertices, faces)
+    return preview.render(model, angle)
+
+
+def preview_mode(data):
+    with Image.open(io.BytesIO(data), formats=["PNG"]) as image:
+        return image.info.get("ContourPreview", "unknown")
 
 
 @lru_cache(1)

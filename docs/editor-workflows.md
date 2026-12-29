@@ -24,6 +24,23 @@ The comparison used the same 1.24 km synthetic survey, desert palette and local 
 
 The larger side panels cost horizontal map space at several sizes. Drag the edges to set a split. The editor remembers both widths in the local profile and temporarily constrains them as the window shrinks. With keyboard focus on an edge, left or right moves it 12 px. Shift reduces the step to 1 px. Home or a double-click restores both defaults. F expands the map. Personal layouts, Favourites and recent messages do not change a shared draft.
 
+## Asset previews
+
+The library previously discarded an entire model when one material could not be read. The source preview retains readable sections, shades missing parts in grey and labels the result. If only the vertex and index data are readable, the inspector can still rotate a shape. Material tiles can also sample a referenced or streamed colour. A colour sample cannot reproduce the full layered material. The native writer still requires the original streams and sections.
+
+On one local catalog, 170 of 1,252 entries in the terrain category exposed a supported resident colour sample. The wider lookup found 961 more. The remaining 121 included effects and physical materials. Some entries in this category are unsuitable for painting a road.
+
+With meshes and textures in memory, rendering all 13 textured Field kit models at 0°, 45° and 180° took 13.13 s on [the previous source](https://github.com/generaljudas/contour-track-painter/commit/3bb9cd40e07d1d4db7a6b0fbf85b3dc45f5a406f) and 2.03 s with bounded scan conversion. All 39 decoded RGBA images matched pixel for pixel. Timings include PNG encoding. These local measurements say nothing about gameplay frame rates.
+
+To include stock reads, request the first 36 available catalog entries in each ecosystem in catalog order. Use two preview workers and a fresh cache directory per run. Clear in-memory preview caches for the disk pass. One paired run on the same machine gave the following elapsed times, with the catalog already loaded. File system caches and other work can affect these times.
+
+| Ecosystem | Earlier, empty cache | New, empty cache | New, read from disk | Earlier errors | New labels |
+|---|---:|---:|---:|---:|---|
+| Desert Gravel | 16.15 s | 7.85 s | 74 ms | 2 | 1 shape, 1 partial |
+| Forest Gravel | 25.82 s | 7.04 s | 114 ms | 3 | 2 shapes, 1 partial |
+
+The browser pass exercised a town, a shrine, an olive tree, two ground materials, a material without a swatch and an unreadable mesh. It also changed rotation rapidly and checked that the explanation, controls and image fit at 834 × 561. Repeat with a different game build when updating the catalog.
+
 ## Workflow matrix
 
 The inventory on opening the survey found 261 distinct control IDs among 347 elements, including hidden dialog controls, compound details, map canvases and repeated asset cards. Counts vary with stage capabilities and results. This inventory identifies the paths to exercise. It does not count every combination as tested.

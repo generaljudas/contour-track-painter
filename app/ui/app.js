@@ -655,7 +655,7 @@ function hist(undo){if(undo&&assistant.trials.active){assistant.trials.discard()
 function download(name,data){let url=URL.createObjectURL(new Blob([data],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)}
 function assetArt(a){let shell=document.createElement("div");shell.className="art";
  const spinner=document.createElement("span");spinner.className="asset-loading";spinner.setAttribute("aria-hidden","true");
- const img=document.createElement("img");img.loading="lazy";img.alt=a.name+" textured asset";
+ const img=document.createElement("img");img.loading="lazy";img.alt=a.name+" preview";
  img.onload=()=>spinner.remove();
  img.onerror=()=>{spinner.remove();let msg=document.createElement("span");msg.className="preview-error";msg.textContent="Preview unavailable";img.replaceWith(msg)};
  shell.append(img,spinner);img.src="/api/thumb?asset="+encodeURIComponent(a.path);return shell}
@@ -1390,33 +1390,49 @@ const guideReady=guide.start();
 startScreen({list:refreshStageList,open:(key,drive)=>load(key,null,drive),requested:new URLSearchParams(location.search).get('stage')});
 
 
-let previewAsset,previewTimer;
+let previewAsset,previewTimer,previewRequest=0;
+const previewCaptions={
+ textured:'Source mesh and colour textures with simplified lighting.',
+ partial:'Grey parts show geometry only. Some colour textures could not be read.',
+ shape:'Shape only. The local mesh is readable, but its colours could not be previewed.',
+ swatch:'Base colour sample. The painted surface may vary in ACR.',
+ reference:'Sample from a referenced colour texture. The material can blend other layers in ACR.',
+ 'no-swatch':'No supported colour sample. This symbol only identifies a catalog material.',
+ 'edge-on':'No visible face from this angle. Rotate the preview to check the shape.',
+ 'no-mesh':'No readable mesh. Check the source asset and its support before painting.'
+};
 function openPreview(a){
  previewAsset=a;desk.syncPreview(a);
  $('previewTitle').textContent=a.name;$('previewAngle').value=0;
  $('previewAngle').parentElement.hidden=a.group==='Terrain';
- $('previewNote').textContent=a.group==='Terrain'?'Material swatch · colour may vary in ACR.':
-  'Source mesh and colour textures with simplified lighting.';
  $('assetPreview').alt=a.name+' preview';
  $('previewDialog').showModal();updatePreview();
 }
-function updatePreview(){
+async function updatePreview(){
  if(!previewAsset)return;
- const picture=$('assetPreview'),message=$('previewNotice'),asset=previewAsset;
- picture.hidden=true;message.hidden=false;message.textContent='Loading preview…';
- picture.onload=()=>{
-  picture.hidden=false;message.hidden=true;$('previewNote').hidden=false;
- };
- picture.onerror=()=>{
-  picture.hidden=true;message.hidden=false;$('previewNote').hidden=true;
+ const ticket=++previewRequest,picture=$('assetPreview'),message=$('previewNotice'),asset=previewAsset;
+ const note=$('previewNote'),current=()=>ticket===previewRequest&&asset===previewAsset;
+ picture.hidden=true;note.hidden=true;message.hidden=false;message.textContent='Loading preview…';
+ try{
+  const detail=await json('/api/thumb?detail=1&asset='+encodeURIComponent(asset.path)+'&angle='+$('previewAngle').value);
+  if(!current())return;
+  picture.src='data:image/png;base64,'+detail.png;
+  await picture.decode();
+  if(!current())return;
+  $('previewAngle').parentElement.hidden=asset.group==='Terrain'||detail.mode==='no-mesh';
+  note.textContent=previewCaptions[detail.mode]||'Local preview. Check its appearance in ACR.';
+  picture.hidden=false;message.hidden=true;note.hidden=false;
+ }catch{
+  if(!current())return;
   message.textContent=(asset.group==='Terrain'?'Material swatch unavailable. ':'Preview unavailable. ')+
    'The local catalog still lists this asset. Check its appearance in ACR. '+asset.path;
- };
- picture.src='/api/thumb?asset='+encodeURIComponent(asset.path)+'&angle='+$('previewAngle').value;
+ }
 }
-$('previewAngle').oninput=()=>{clearTimeout(previewTimer);previewTimer=setTimeout(updatePreview,160)};
+$('previewAngle').oninput=()=>{
+ ++previewRequest;clearTimeout(previewTimer);previewTimer=setTimeout(updatePreview,160);
+};
 $('previewDialog').addEventListener('close',()=>{
- clearTimeout(previewTimer);previewAsset=null;
+ ++previewRequest;clearTimeout(previewTimer);previewAsset=null;
 });
 
 function syncPalette(){
