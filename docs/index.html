@@ -30,16 +30,6 @@
         <p>Download a stage for offline Free Practice. All three use Elatia Blend 1.0 gravel.</p>
         <div class="platform">Windows x64 <i></i> Steam build 26756580 <i></i> Forward only</div>
       </div>
-      <aside id="christmas-rally" aria-labelledby="event-title" hidden>
-        <div>
-          <h2 id="event-title">Race the Christmas Rally</h2>
-          <p>Christmas Rally and Old School Cars Rally are open until December 28 Pacific time. Save your first run for the clock. Contour Rallys installs the stages you need.</p>
-        </div>
-        <div class="rally-links">
-          <a href="https://youtu.be/d2ovYyTA93Q">Watch the trailer</a>
-          <a href="rally/">Enter the rallies</a>
-        </div>
-      </aside>
       <div class="cards">
         <article id="el-habal">
           <figure><img class="photo" src="images/el-habal.png" alt="" width="1920" height="1080">
@@ -139,10 +129,6 @@
     </div>
   </footer>
   <script>
-    // Hide the invitation at the finish deadline.
-    if (Date.now() < Date.parse('2026-12-29T04:42:00Z')) {
-      document.getElementById('christmas-rally').hidden = false;
-    }
     function revealHelp() {
       const item = document.getElementById(location.hash.slice(1));
       if (item && item.tagName === 'DETAILS') item.open = true;
