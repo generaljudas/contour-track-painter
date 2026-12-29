@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 from horizon import _inside, PRESETS
-from dune_surround import _forest_ridges, _terrain, prepare_terrain
+from dune_surround import _forest_ridges, _terrain, prepare_terrain, FOREST_KEEP_M
 from far_away import validate_config
 from collaboration import merge
 
@@ -21,7 +21,7 @@ def terrain(value):
 
 
 class HorizonTests(unittest.TestCase):
-    def test_forest_rounds_ridge_geometry_and_shading_beyond_tree_support(self):
+    def test_forest_rounds_ridge_geometry_and_shading_across_tree_line(self):
         # A descending ridge with alternating high and low crests. Smoothing
         # only its vertex normals would leave the entire sawtooth visible.
         x, y = np.meshgrid(np.arange(0., 2049., 32.), np.arange(0., 1025., 32.))
@@ -32,9 +32,13 @@ class HorizonTests(unittest.TestCase):
         faces = np.vstack((np.column_stack((a, b, c)), np.column_stack((c, b, d))))
         original = vertices.copy()
         far, normal = _forest_ridges(vertices, faces, x.ravel())
-        near = x.ravel() <= 345.
+        near = x.ravel() <= FOREST_KEEP_M
         np.testing.assert_array_equal(vertices[near], original[near])
         np.testing.assert_array_equal(vertices[:, :2], original[:, :2])
+        # The skyline can be inside the planted band. Check the heights
+        # against the broad linear slope before the old 365 m threshold.
+        crest = (x.ravel() >= 224.) & (x.ravel() <= 345.)
+        np.testing.assert_allclose(vertices[crest, 2], 240.-.15*x.ravel()[crest], atol=1.)
         # Check both height and the derivative on the interior of the slope.
         inside = (x.ravel() >= 704.) & (x.ravel() <= 1504.)
         np.testing.assert_allclose(vertices[inside, 2], 240.-.15*x.ravel()[inside], atol=.01)

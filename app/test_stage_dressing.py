@@ -253,8 +253,74 @@ class DressingTests(unittest.TestCase):
             for at in (105, 115, 141, 161):
                 self.assertTrue(excluded(at, -side))
                 self.assertFalse(excluded(at, side))
-            self.assertFalse(excluded(210, -side))
+            self.assertTrue(excluded(210, -side))
+            self.assertFalse(excluded(235, -side))
             self.assertFalse(excluded(50, -side))
+
+    def corner_mask(self, segments, length=500):
+        from stage_dressing import viewing_exclusions
+        s = np.arange(length + 1.)
+        angle = sum(np.clip((s-start) / (end-start), 0., 1.) * degrees
+                    for start, end, degrees in segments)
+        points = np.cumsum(np.c_[np.cos(np.radians(angle)), np.sin(np.radians(angle))], axis=0)
+        return viewing_exclusions(SimpleNamespace(station=s, points=points),
+                                  ([0., length], np.zeros((2, 2))))
+
+    def test_exit_remains_clear_on_inside_of_next_gentle_bend(self):
+        # An easing counter-turn changes which bank is locally inside long
+        # before a car running wide has recovered from the sharp turn.
+        for side in (-1, 1):
+            mask = self.corner_mask([(190, 240, 70*side), (250, 320, -28*side)])
+            stations = np.array([205., 270., 315.])
+            np.testing.assert_array_equal(mask(stations, -side), [True]*3)
+            self.assertFalse(mask(stations, side).any())
+            self.assertFalse(mask(440, -side))
+
+    def test_linked_sharp_turns_keep_both_exits_clear_without_a_straight(self):
+        for side in (-1, 1):
+            mask = self.corner_mask([(60, 105, -24*side), (110, 175, 110*side),
+                                     (180, 210, -55*side), (215, 245, 52*side)])
+            self.assertTrue(mask(140, -side))
+            self.assertFalse(mask(140, side))
+            for at in (193, 226):
+                self.assertTrue(mask(at, -side))
+                self.assertTrue(mask(at, side))
+            self.assertFalse(mask(460, -side))
+            self.assertFalse(mask(460, side))
+
+    def test_faster_entry_needs_more_space_after_the_same_turn(self):
+        turn = (250, 285, 68)
+        fast = self.corner_mask([turn])
+        slow = self.corner_mask([(174, 236, -125), turn])
+        self.assertTrue(fast(375, -1))
+        self.assertFalse(slow(375, -1))
+        self.assertTrue(slow(270, -1))
+
+    def test_whole_group_excluded_when_one_person_straddles_the_exit(self):
+        from stage_dressing import group_excluded
+        mask = self.corner_mask([(60, 105, 24), (110, 175, -110)])
+        track = SimpleNamespace(anchor=lambda s, x: (s, x, 4., None))
+        safe = (350., 5., [350., 5.])
+        self.assertFalse(group_excluded(track, mask, [safe]))
+        for candidate in ((140., 5., [140., 5.]), (350., 5., [140., 5., 0.])):
+            self.assertTrue(group_excluded(track, mask, [safe, candidate]))
+
+    def test_final_bank_position_is_checked_again_after_fitting(self):
+        from stage_dressing import spectator_height
+        from test_replay_cameras import route
+        track = route()
+        point = np.array([50., 6.])
+        self.assertIsNotNone(spectator_height(track, point))
+        self.assertIsNone(spectator_height(
+            track, point, excluded=lambda at, offset: 49.5 <= at < 50.5 and offset > 0))
+
+    def test_short_linked_bend_and_gentle_approach(self):
+        mask = self.corner_mask([(2, 30, 16), (35, 70, -62)], length=80)
+        self.assertTrue(mask(55, 1))
+        self.assertFalse(mask(55, -1))
+        gentle = self.corner_mask([(60, 190, 40)])
+        for side in (-1, 1):
+            self.assertFalse(gentle(np.arange(500), side).any())
 
     def test_drop_and_horizontal_escape_require_the_whole_bank(self):
         from stage_dressing import escape_lane, viewing_exclusions

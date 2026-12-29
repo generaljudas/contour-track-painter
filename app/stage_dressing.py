@@ -1,7 +1,7 @@
 """Saved stage dressing and deterministic planning in survey metres."""
 import numpy as np
 
-VERSION = 10
+VERSION = 11
 SEED = 20261214
 # Metres between candidate banks and between reaction sites. The dense
 # setting uses the spacing of the driven Hafren Crowd and Dirt Lab study.
@@ -86,9 +86,13 @@ def survey_frame(track):
     return pos, tangent, xy
 
 
-def spectator_height(track, point):
+def spectator_height(track, point, *, excluded=None):
     """Return ground Z only for a standable bank with a view of the lane."""
-    station, _, clearance, hit = track.anchor(*point)
+    station, offset, clearance, hit = track.anchor(*point)
+    # Near a bend the nearest centreline segment can differ from the one
+    # used to construct this slot. Test the final footprint before fitting it.
+    if excluded is not None and excluded(station, offset):
+        return None
     if hit is None or hit[1] > .46 or clearance < 1.2:
         return None
     centre = np.array([np.interp(station, track.station, axis) for axis in track.points.T])
@@ -198,6 +202,41 @@ def adapt_layout(track, layout, edits, placed):
     return dict(layout, people=people, relocated=len(displaced))
 
 
+def _corner_exits(heading):
+    """Yield outside-bank intervals along the one-metre survey grid.
+
+    Include linked turns even when there was no straight before turn-in.
+    Use a signed 8 m change of heading to smooth individual survey vertices.
+    """
+    curvature = np.pad(np.radians(heading[8:] - heading[:-8]) / 8., (4, 4), mode='edge')
+
+    # Approximate approach speed solely for budgeting clear space. Limit the
+    # speed by curvature (v²/r = 7.4 m/s²) and by acceleration and braking
+    # distance in either direction (Δv² = 2a Δs). No car or telemetry needed.
+    s = np.arange(len(heading))
+    acceleration, braking = 3.6, 7.0  # m/s²
+    v2 = np.minimum((165. / 3.6)**2, 7.4 / np.maximum(abs(curvature), 1.e-9))
+    v2[0] = 0.
+    v2 = np.minimum.accumulate(v2 - 2*acceleration*s) + 2*acceleration*s
+    v2 = np.minimum.accumulate((v2 + 2*braking*s)[::-1])[::-1] - 2*braking*s
+
+    for hand in (-1, 1):
+        # Follow the entire arc down to a 250 m radius, including its easing
+        # exit. Reserve sharp bends (60 m peak radius, 20° total or more).
+        bending = hand * curvature > 1/250.
+        limits = np.flatnonzero(np.diff(np.r_[False, bending, False]))
+        for first, end in limits.reshape(-1, 2):
+            arc = hand * curvature[first:end]
+            if arc.max() < 1/60. or arc.sum() < np.radians(20):
+                continue
+            # Reserve one second of travel plus braking distance from the
+            # fastest point in the 60 m approach. Keep this side clear even
+            # when the next turn puts it on the inside of the new corner.
+            peak = v2[max(0, first-60):first+1].max()
+            recovery = int(np.ceil(np.sqrt(peak) + peak / (2*braking)))
+            yield first, end + recovery, -hand
+
+
 def viewing_exclusions(track, profile):
     """Mask each bank at 1 m intervals, including the run-wide zone after turn-in."""
     stations, drops = profile
@@ -206,8 +245,11 @@ def viewing_exclusions(track, profile):
     # Heading is positive to the right in survey coordinates. Unwrap before
     # measuring a fast approach so a turn through north isn't a false hairpin.
     points = np.stack([np.interp(s, track.station, a) for a in track.points[:, :2].T])
-    dx, dy = points[:, 6:] - points[:, :-6]
-    heading = np.pad(np.degrees(np.unwrap(np.arctan2(dy, dx))), (3, 3), mode='edge')
+    if len(s) >= 9:
+        dx, dy = points[:, 6:] - points[:, :-6]
+        heading = np.pad(np.degrees(np.unwrap(np.arctan2(dy, dx))), (3, 3), mode='edge')
+        for first, end, side in _corner_exits(heading):
+            forbidden[first:end, int(side > 0)] = True
     if len(s) >= 96:
         approach = np.lib.stride_tricks.sliding_window_view(heading, 61)
         bend = heading[95:] - heading[60:-35]
@@ -221,6 +263,17 @@ def viewing_exclusions(track, profile):
         return forbidden[at, int(side > 0)]
 
     return excluded
+
+
+def group_excluded(track, excluded, positions):
+    """Reject the entire linked group if one member would stand in a reserved area."""
+    for station, offset, point in positions:
+        if excluded(station, offset):
+            return True
+        at, side, _, _ = track.anchor(*point[:2])
+        if excluded(at, side):
+            return True
+    return False
 
 
 def escape_lane(track, pavement, station, offset):

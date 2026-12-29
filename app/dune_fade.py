@@ -231,6 +231,13 @@ def fit_scene(track, mesh, rows, progress, *, width=WIDTH, fill_apron=False):
         if location[2] >= max(MIN_CLEARANCE_M, radii.get(asset, 0.)*row['scale']):
             accepted.append(row)
             locations.append(location)
+    # Only Welsh gravel produces this automatically planted outer band.
+    # Delay thinning until the final slope, placement and clearance tests.
+    if any(row['id'].startswith('forest-edge-2-') for row in accepted):
+        from forest_fill import supported_spruces
+        indices = np.flatnonzero(supported_spruces(accepted))
+        accepted = [accepted[i] for i in indices]
+        locations = [locations[i] for i in indices]
     if not accepted:
         return [], None, cliffs
     doc = project.blank(track.key)

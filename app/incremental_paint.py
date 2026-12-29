@@ -324,8 +324,9 @@ def _has_continuous_dunes(audit):
     if ground.get('style') != STYLE or not uses_dunes(horizon) or not ground.get('material'):
         return False
     if horizon['preset'] == 'forest_360':
+        from dune_surround import FOREST_VERSION
         from gravel_surface import FOREST_PROFILE
-        return (horizon.get('material') == ground['material'] and horizon.get('forest_version') == 6
+        return (horizon.get('material') == ground['material'] and horizon.get('forest_version') == FOREST_VERSION
                 and (ground.get('surface_trial') or {}).get('profile') == FOREST_PROFILE
                 and horizon.get('open_survey_edges') == 0 and 'forest_instances' in horizon)
     if horizon['preset'] == IMPERIAL_PRESET:
