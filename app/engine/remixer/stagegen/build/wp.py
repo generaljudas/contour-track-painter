@@ -66,6 +66,19 @@ SKIP_OWNERS = (
 SKIP_WORDS = ("Sky", "Weather", "Fog", "Cloud", "Atmosphere", "PostProcess", "Moon", "Sun")
 
 
+_TAPE_OWNERS = ("TapePoleActor", "BC_TapeHandleActor")
+
+
+def _placement_components(pk, rules, tapes):
+    """Only remap world-space positions. Tape hiding also parks attached poles."""
+    for c in decode_components(pk, rules):
+        if c.loc is None:
+            continue
+        if c.root or (tapes == "hide" and 0 <= c.owner < len(pk.exports)
+                      and pk.exports[c.owner].name.startswith(_TAPE_OWNERS)):
+            yield c
+
+
 @dataclass
 class WPConfig:
     prop_lateral: float = 60.0  # m: props/decals this close to the route move with their piece
@@ -848,7 +861,7 @@ def build_wp_stage(
                     payl[i] = nb
                     if layer == 0:
                         rep.moved["foliage instances left out"] += nh
-        comps = [c for c in decode_components(pk, rules) if c.root and c.loc is not None]
+        comps = list(_placement_components(pk, rules, cfg.tapes))
         pcg_roots: dict[int, np.ndarray] = {}
         pcg_root_comp: dict[int, int] = {}  # foliage owner actor -> its root component export
         giant = _giant_mesh_components(fs, pk, cfg.giant_mesh_m)
@@ -863,7 +876,7 @@ def build_wp_stage(
 
         for c in comps:
             own_ = ex[c.owner].name if c.owner < len(ex) else ""
-            if cfg.tapes == "hide" and own_.startswith(("TapePoleActor", "BC_TapeHandleActor")):
+            if cfg.tapes == "hide" and own_.startswith(_TAPE_OWNERS):
                 p_m = c.loc / 100
                 payl[c.export] = patched_payload(
                     pk, c, (p_m - np.array([0, 0, PARK_M])) * 100, c.rot if c.rot is not None else np.zeros(3)

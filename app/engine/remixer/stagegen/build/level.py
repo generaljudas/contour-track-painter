@@ -6,7 +6,7 @@ in a cooked level (UE 5.6, unversioned properties).
 
 Unversioned property indices count the most-derived class first, so the
 SceneComponent block (RelativeLocation L, RelativeRotation L+1,
-RelativeScale3D L+2, AttachParent L-5) sits at a class-specific index. The
+RelativeScale3D L+2, AttachParent L-4) sits at a class-specific index. The
 rules below were derived from the WRC Generations stage levels and are only
 applied to components whose decoded values pass sanity checks.
 """
@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ..extract.scene import is_world_root
 from ..extract.unversioned import Reader
 from ..extract.zen import Package
 from .writers import _hdr_for
@@ -64,7 +65,7 @@ class Comp:
 
     @property
     def root(self) -> bool:
-        return (self.rule.L - 5) not in self.present
+        return is_world_root(self.rule.L, self.present)
 
 
 def _class_rules(pk: Package, votes: dict | None = None) -> dict[int, Rule]:
@@ -169,6 +170,10 @@ def decode_components(pk: Package, rules: dict | None = None) -> list[Comp]:
             if L + 2 in h:
                 sc = np.array(struct.unpack_from("<3d", d, p))
                 p += 24
+            # Reject non-finite candidates before any reduction. Guessed
+            # offsets in a native tail can contain signalling NaNs.
+            if not _sane(loc, rot, sc):
+                continue
             # unversioned properties are only written when they differ from the default
             # (exactly: a scale of 0.99999998 is stored, e.g. on scaled tape poles)
             if (
@@ -176,8 +181,6 @@ def decode_components(pk: Package, rules: dict | None = None) -> list[Comp]:
                 or (rot is not None and not rot.any())
                 or (sc is not None and np.all(sc == 1.0))
             ):
-                continue
-            if not _sane(loc, rot, sc):
                 continue
             out.append(Comp(i, e.outer, rule, h, r.p, block_start, block_end, loc, rot, sc, tuple(zeros)))
             break
