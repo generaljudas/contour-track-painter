@@ -109,7 +109,7 @@ def analyze(path, dest, audio=None, span=None):
         warnings.append('Check clock alignment')
     with av.open(str(path)) as container:
         stream = container.streams.video[0]
-        stream.thread_count = 3
+        stream.codec_context.thread_count = 3
         w, h = stream.codec_context.width, stream.codec_context.height
         prior = None
         for frame in container.decode(stream):

@@ -17,6 +17,7 @@ class ReplayDesk : Form
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
     readonly string root = AppDomain.CurrentDomain.BaseDirectory;
     readonly HashSet<string> galleries = new HashSet<string>();
+    readonly HashSet<string> projects = new HashSet<string>();
     Dictionary<string,string> config;
     Process worker;
     bool recording, closeAllowed;
@@ -130,6 +131,34 @@ class ReplayDesk : Form
                 Process.Start(new ProcessStartInfo(file){UseShellExecute=true});
             return;
         }
+        if(op=="addFolder" || op=="audioFolder"){
+            using(var pick=new FolderBrowserDialog()){
+                pick.Description=op=="audioFolder"?"Folder with matching process WAVs and .ready files":"Studio session or recording folder";
+                pick.ShowNewFolderButton=false;
+                if(pick.ShowDialog(this)!=DialogResult.OK)return;
+                if(op=="audioFolder"){Send(new{audioFolder=pick.SelectedPath});return;}
+                msg["directory"]=pick.SelectedPath;
+                await Run(msg);
+            }
+            return;
+        }
+        if(op=="loadAngles" || op=="finish"){
+            if(op=="finish"){
+                if(!projects.Contains((string)msg["project"]))throw new Exception("Open the camera project first.");
+                msg.Remove("file");
+            }
+            if(op=="loadAngles" || true.Equals(msg["revised"])){
+                using(var pick=new OpenFileDialog{
+                    Title=op=="loadAngles"?"Choose a local Multicam project":"Choose the cut saved from Multicam",
+                    FileName=op=="loadAngles"?"angles.json":"",
+                    Filter=op=="loadAngles"?"Multicam project|angles.json":"Saved cut|*.json"}){
+                    if(pick.ShowDialog(this)!=DialogResult.OK)return;
+                    msg["file"]=pick.FileName;
+                }
+            }
+            await Run(msg);
+            return;
+        }
         if(op=="export" || op=="pickups"){
             string index=(string)msg["gallery"];
             if(String.IsNullOrWhiteSpace(index)){
@@ -184,7 +213,8 @@ class ReplayDesk : Form
         else if(op=="roll" || op=="status"){
             if(!msg.ContainsKey("handoff") || !true.Equals(msg["handoff"]))throw new Exception("Confirm the drive is over first.");
         }
-        else if(op!="preview" && op!="prepare" && op!="remove" && op!="check" && op!="doctor" && op!="review" && op!="roads")
+        else if(op!="preview" && op!="prepare" && op!="remove" && op!="check" && op!="doctor" && op!="review" && op!="roads"
+            && op!="coverage" && op!="direct")
             throw new Exception("Unknown operation.");
         bool ok=await Run(msg);
         if(ok && op=="loadPlan")Send(new{plan=msg["plan"]});
@@ -215,6 +245,13 @@ class ReplayDesk : Form
                 var result=json.Deserialize<Dictionary<string,object>>(line);
                 if(result.ContainsKey("gallery"))galleries.Add((string)result["gallery"]);
                 if(result.ContainsKey("cuts"))galleries.Add((string)result["cuts"]);
+                if(result.ContainsKey("project"))projects.Add((string)result["project"]);
+                if(result.ContainsKey("board") && result["board"]!=null)galleries.Add((string)result["board"]);
+                if(result.ContainsKey("movie")){
+                    string movie=(string)result["movie"];
+                    galleries.Add(movie);
+                    galleries.Add(Path.GetDirectoryName(movie));
+                }
                 if(result.ContainsKey("error"))error=true;
                 Send(result);
             }

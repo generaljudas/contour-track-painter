@@ -35,6 +35,7 @@ def editor_tests():
         raise SystemExit('No editor tests found.')
     for test in tests:
         subprocess.run([node, test.name], cwd=APP, check=True)
+    subprocess.run([node, '--test', 'test_switches.cjs'], cwd=APP.parent/'build/ReplayStudio', check=True)
     subprocess.run([node, '--test', 'test.mjs'], cwd=APP.parent/'experiments/free-draw', check=True)
     print(f'Passed {len(tests)} editor suites.', flush=True)
 

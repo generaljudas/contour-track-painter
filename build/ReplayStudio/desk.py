@@ -32,6 +32,40 @@ def main(request):
                  workspace and Path(r.get('workspace','')).resolve() == Path(workspace).resolve()]
         roads.sort(key=lambda r:r['title'].casefold())
         report(roads=roads, root=str(root))
+    elif action == 'addFolder':
+        from multicam import files
+        selected = list(files([request['directory']]))
+        if not selected:
+            raise ValueError('No video takes in this folder. Choose a session or a recording folder.')
+        report(clips=[str(p) for p in selected])
+    elif action in ('coverage', 'direct'):
+        import multicam
+        audio = Path(request['audioFolder']) if request.get('audioFolder') else None
+        paths = [Path(p) for p in request['clips']]
+        if action == 'coverage':
+            sources, skipped = multicam.read(paths, audio)
+            report(coverage=multicam.summary(sources, skipped, request['seconds']))
+        else:
+            from director import prepare
+            dest = root / ('Multicam-' + time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:5])
+            report(**prepare(paths, dest, DEFAULT_FF, span=request['span'], fps=request['fps'],
+                             pace=request['pace'], sound=request['sound'], audio=audio, progress=report))
+    elif action == 'loadAngles':
+        from director import read_project
+        file = Path(request['file'])
+        project, decision, _, _ = read_project(file, None)
+        page = file.with_name('index.html')
+        has_board = bool(project['monitors'] and page.is_file())
+        report(project=str(file), board=str(page) if has_board else None, shots=len(decision['cuts']),
+               cameras=len(project['cameras']), frames=project['frames'], fps=project['fps'],
+               start=project['start'], end=project['start'] + project['frames']/project['fps'],
+               sound=project['audio']['name'] if project['audio'] else None, warnings=project['warnings'])
+    elif action == 'finish':
+        from director import render
+        dest = root / ('Program-' + time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:5])
+        cut = Path(request['file']) if request.get('file') else None
+        report(**render(Path(request['project']), dest, DEFAULT_FF, cut=cut, quality=request['quality'],
+                        height=request.get('height'), progress=report))
     elif action == 'review':
         from media import review
         paths = [Path(p) for p in request['clips']]
