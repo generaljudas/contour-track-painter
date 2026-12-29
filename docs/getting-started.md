@@ -101,7 +101,9 @@ The plan and driver views use the same left and right as the car in ACR. Earlier
 
 On dense paintings, Plan keeps nearby map tiles in memory as you move. Zoom in to inspect individual placements. Changing the zoom, visible layers or painting can take a moment to draw the new view.
 
-Search or filter the asset library by category. **Field kit** is a short list for getting started, **This ecosystem** shows plants and props for the selected environment in current source builds, and **All installed** opens the wider ACR catalog. Click the image in the inspector to open a textured asset preview and rotate it. The editor uses simplified lighting. Check additional assets in game, especially materials and meshes whose collision or animation matters.
+Search or filter the asset library by category. **Field kit** is a short list for getting started, **This ecosystem** shows plants and props for the selected environment in current source builds, and **All installed** opens the wider ACR catalog. Click the inspector image to enlarge an asset and rotate a model. The editor uses simplified lighting. Check additional assets in game, especially materials and meshes whose collision or animation matters.
+
+In the source preview, **Shape** shows the mesh in grey when its colour is unavailable. **Partial** marks a mix of textured and grey parts. A material tile can sample one texture from a blend. **No swatch** and **No mesh** identify resources without a usable preview. A preview only helps you choose an asset. The build still checks which models it can use.
 
 The first time you view an asset or a new angle, Contour renders its thumbnail from your installed game. It keeps successful previews in the workspace under `engine-state/asset-previews` for later launches. Updated game archives or a new preview renderer can require a fresh render.
 

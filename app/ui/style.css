@@ -402,3 +402,10 @@ body>header:has(#projectMenu[aria-expanded=true]){z-index:30}
 #sitePinPanel input,#siteFilter input{width:15px;height:15px;margin:0;accent-color:#206745}
 #sitePinned{color:#335847;font:12px var(--mono);margin-left:auto}
 #siteFilter[open]+#siteHint{display:none}
+
+/* Keep the preview, its explanation and rotation within a short window. */
+#assetPreview{height:clamp(132px,calc(100dvh - 246px),440px)}
+#previewDialog .section-title{gap:8px;padding-right:40px}
+#previewTitle{min-width:0;overflow-wrap:anywhere}
+#previewDialog #pinPreview{flex:none}
+#previewNotice{overflow-wrap:anywhere}

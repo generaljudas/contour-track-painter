@@ -142,3 +142,41 @@ assert.equal(Object.keys(requests[9].params).length,0);
 await reply(requests[9],shrub,'Legacy');
 assert.deepEqual(cards(),[shrub]);
 console.log('Ecosystem palettes follow drafts and history without accepting stale replies.');
+
+// Inspecting another model or closing the window invalidates an older reply.
+const detail=[],previewElements=new Map(),events={};
+function inspector(id){
+ if(!previewElements.has(id))previewElements.set(id,{
+  parentElement:{},decode:async()=>{},addEventListener:(type,listener)=>{events[type]=listener;},showModal(){}
+ });
+ return previewElements.get(id);
+}
+const viewer={
+ $:inspector,desk:{syncPreview(){}},encodeURIComponent,setTimeout,clearTimeout,
+ json:url=>new Promise((resolve,reject)=>detail.push({url,resolve,reject}))
+};
+vm.runInNewContext(block('let previewAsset,previewTimer','function syncPalette()'),viewer);
+viewer.openPreview({name:'First',path:'/first'});
+viewer.openPreview({name:'Second',path:'/second'});
+assert.match(detail[1].url,/detail=1&asset=%2Fsecond&angle=0/);
+detail[1].resolve({mode:'partial',png:'second'});
+await new Promise(resolve=>setImmediate(resolve));
+detail[0].resolve({mode:'textured',png:'first'});
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(inspector('assetPreview').src,'data:image/png;base64,second');
+assert.match(inspector('previewNote').textContent,/Grey parts/);
+viewer.openPreview(asset);
+detail[2].resolve({mode:'no-mesh',png:'third'});
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(inspector('previewAngle').parentElement.hidden,true);
+viewer.openPreview(asset);
+detail[3].resolve({mode:'edge-on',png:'rotate'});
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(inspector('previewAngle').parentElement.hidden,false);
+viewer.openPreview({name:'Ground',group:'Terrain',path:'/tile'});
+assert.equal(inspector('previewAngle').parentElement.hidden,true);
+events.close();
+detail[4].resolve({mode:'reference',png:'stale'});
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(inspector('assetPreview').src,'data:image/png;base64,rotate');
+console.log('Inspector labels, rotation and late preview replies verified.');
