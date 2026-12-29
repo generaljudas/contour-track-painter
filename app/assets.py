@@ -57,6 +57,42 @@ def material_slots(path):
 
 @lru_cache(10)
 def native_mesh(path):
+    return _material_model(path)
+
+
+def _surface_indices(data, offset, n):
+    """Read only the index list directly after a complete native colour stream."""
+    wide, element, size = struct.unpack_from("<III", data, offset)
+    width = 4 if wide else 2
+    if wide not in (0, 1) or element != 1 or not size or size % (3 * width) or offset + 12 + size > len(data):
+        raise ValueError("Invalid preview index header.")
+    faces = np.frombuffer(data, "<u" + str(width), size // width, offset + 12).reshape(-1, 3)
+    if faces.max() >= n or len(np.unique(faces)) != n:
+        raise ValueError("Incomplete preview index coverage.")
+    return faces
+
+
+@lru_cache(4)
+def _recover_surface(path):
+    return dict(_material_model(path, recover=True), preview_only=True)
+
+
+def display_model(path):
+    """Preview-only recovery. The cooker and placement checks call native_mesh."""
+    import textured_preview as preview
+    try:
+        return native_mesh(path)
+    except preview.UNSUPPORTED:
+        _, _, _, vertices, faces = mesh(path)
+        # Some generated landscapes have short lists inside the vertex data.
+        # Do not present those fragments as the complete object. Require both
+        # the typed stream boundary and matching sections before using another.
+        if len(np.unique(faces)) != len(vertices):
+            return _recover_surface(path)
+        return dict(preview.geometry(vertices, faces), preview_only=True)
+
+
+def _material_model(path, *, recover=False):
     pk,data,lod,vertices,faces=mesh(path)
     mats=material_slots(path)
     count=len(mats)
@@ -69,7 +105,12 @@ def native_mesh(path):
     if uv_size not in (4,8) or uv_count!=n*channels: raise ValueError("Unsupported UV layout.")
     uv=np.frombuffer(data,"<f"+str(uv_size//2),uv_count*2,u+8).reshape(n,channels,2).astype(float)
     uv=uv[:,:2] if channels>1 else np.repeat(uv,2,axis=1)
-    colors,_=read_colors(data,u+8+uv_size*uv_count,n,lod.index_bufs[0][0])
+    colour_offset = u + 8 + uv_size * uv_count
+    colors, kind = read_colors(data, colour_offset, n, lod.index_bufs[0][0])
+    if recover:
+        if kind != "native":
+            raise ValueError("Cannot verify the preview index offset.")
+        faces = _surface_indices(data, colour_offset + 18 + 4*n, n)
     m=data.rfind(b'\x05\x08',0,lod.pos_off-18)
     if m<0:raise ValueError("Missing native material sections.")
     ns=struct.unpack_from("<I",data,m+2)[0];parts=[];cursor=0
@@ -79,6 +120,8 @@ def native_mesh(path):
         block=faces[first//3:first//3+nt]
         if slot>=count or first!=cursor or len(block)!=nt or nt==0 or block.min()<lo or block.max()>hi:
             raise ValueError("Invalid native material range.")
+        if recover and (block.min() != lo or block.max() != hi or hi >= n):
+            raise ValueError("Preview section bounds disagree.")
         parts.append(dict(material=mats[slot],faces=block));cursor+=3*nt
     if cursor!=faces.size or not np.isfinite(uv).all():raise ValueError("Incomplete native mesh.")
     return dict(vertices=vertices,sections=parts,normals=packed[:,4:7].astype(float)/127,
@@ -127,7 +170,7 @@ def _tile(texture, mode):
     return png(image, mode)
 
 
-def render_thumbnail(path, angle):
+def render_thumbnail(path, angle, elevation="standard"):
     import textured_preview as preview
     asset = catalog()[path]  # Do not accept arbitrary package references from the view.
     if asset["group"] == "Terrain":
@@ -142,20 +185,20 @@ def render_thumbnail(path, angle):
             return _tile(Image.fromarray(pixels), "reference")
 
     try:
-        model = native_mesh(path)
+        model = display_model(path)
     except preview.UNSUPPORTED:
-        # Geometry-only previews do not imply that the writer accepts this asset.
-        try:
-            _, _, _, vertices, faces = mesh(path)
-        except preview.UNSUPPORTED:
-            return preview.missing(False)
-        model = preview.geometry(vertices, faces)
-    return preview.render(model, angle)
+        return preview.missing(False)
+    return preview.render(model, angle, elevation=elevation)
+
+
+def preview_info(data):
+    with Image.open(io.BytesIO(data), formats=["PNG"]) as image:
+        return dict(mode=image.info.get("ContourPreview", "unknown"),
+                    preview_only=image.info.get("ContourSource") == "recovered")
 
 
 def preview_mode(data):
-    with Image.open(io.BytesIO(data), formats=["PNG"]) as image:
-        return image.info.get("ContourPreview", "unknown")
+    return preview_info(data)["mode"]
 
 
 @lru_cache(1)
@@ -176,10 +219,13 @@ def preview_directory():
 
 
 @lru_cache(1024)
-def preview_file(path, angle):
+def preview_file(path, angle, elevation="standard"):
+    from textured_preview import ELEVATIONS
+    if elevation not in ELEVATIONS:
+        raise ValueError("Unknown preview angle.")
     if catalog()[path]['group'] == 'Terrain':
-        angle = 0
-    key = hashlib.sha256(f'{path}\n{float(angle).hex()}'.encode()).hexdigest()
+        angle, elevation = 0, "standard"
+    key = hashlib.sha256(f'{path}\n{float(angle).hex()}\n{elevation}'.encode()).hexdigest()
     return preview_directory() / (key + '.png')
 
 
@@ -191,9 +237,9 @@ def read_preview(file):
     return data
 
 
-def cached_thumbnail(path, angle):
+def cached_thumbnail(path, angle, elevation="standard"):
     try:
-        return read_preview(preview_file(path, angle))
+        return read_preview(preview_file(path, angle, elevation))
     except (OSError, SyntaxError, ValueError, struct.error):
         return None
 
@@ -202,16 +248,16 @@ _preview_locks = [threading.Lock() for _ in range(64)]
 
 
 @lru_cache(180)
-def thumbnail(path, angle=0):
+def thumbnail(path, angle=0, elevation="standard"):
     # The library and inspector can request the same preview simultaneously.
     with _preview_locks[hash(path) % len(_preview_locks)]:
-        saved = cached_thumbnail(path, angle)
+        saved = cached_thumbnail(path, angle, elevation)
         if saved is not None:
             return saved
-        data = render_thumbnail(path, angle)
+        data = render_thumbnail(path, angle, elevation)
         temp = None
         try:
-            file = preview_file(path, angle)
+            file = preview_file(path, angle, elevation)
             file.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(dir=file.parent, delete=False) as stream:
                 temp = Path(stream.name)

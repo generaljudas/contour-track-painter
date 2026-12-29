@@ -10,7 +10,7 @@ import struct
 import numpy as np
 from PIL import Image
 
-from assets import mesh, native_mesh
+from assets import display_model
 from fence_orientation import X_AXIS_FENCES
 from grass_alignment import SLOPE_ALIGNED_MESHES
 from ground_contact import SUPPORTED_MESHES, apply_ground_contact
@@ -42,13 +42,7 @@ def model(path, greece, forest=False, *, pavement=False):
     asset = catalog()[path]
     if asset['group'] == 'Terrain':
         raise ValueError('Use ground colour for a terrain material.')
-    try:
-        m = native_mesh(path)
-    except (ValueError, struct.error, IndexError, KeyError):
-        # A missing UV stream or material layout need not hide the silhouette.
-        _, _, _, vertices, faces = mesh(path)
-        m = dict(vertices=vertices, normals=np.zeros_like(vertices), uv=np.zeros((len(vertices), 1, 2)),
-                 sections=[dict(material=None, faces=faces)])
+    m = display_model(path)
     vertices = np.column_stack((m['vertices'] / 100., m['normals'], m['uv'][:, 0])).astype('<f4')
     parts = [dict(material=section_material(path, p['material'], greece, forest), count=int(p['faces'].size))
              for p in m['sections']]
@@ -96,9 +90,11 @@ def colour(path, slot, greece, forest=False):
         return _png(GREECE_TEXTURE if greece else TEXTURES[1][0], True)
     if catalog()[path]['group'] == 'Terrain':
         return _png(path, False)
-    sections = native_mesh(path)['sections']
+    sections = display_model(path)['sections']
     if not 0 <= slot < len(sections):
         raise ValueError('Unknown material section.')
+    if not sections[slot]['material']:
+        raise ValueError('This preview section has geometry only.')
     material = section_material(path, sections[slot]['material'], greece, forest)
     if forest:
         from munster_forest import ATLAS

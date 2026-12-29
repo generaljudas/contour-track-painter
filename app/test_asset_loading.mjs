@@ -159,12 +159,13 @@ vm.runInNewContext(block('let previewAsset,previewTimer','function syncPalette()
 viewer.openPreview({name:'First',path:'/first'});
 viewer.openPreview({name:'Second',path:'/second'});
 assert.match(detail[1].url,/detail=1&asset=%2Fsecond&angle=0/);
-detail[1].resolve({mode:'partial',png:'second'});
+detail[1].resolve({mode:'partial',png:'second',preview_only:true});
 await new Promise(resolve=>setImmediate(resolve));
 detail[0].resolve({mode:'textured',png:'first'});
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(inspector('assetPreview').src,'data:image/png;base64,second');
 assert.match(inspector('previewNote').textContent,/Grey parts/);
+assert.match(inspector('previewNote').textContent,/Preview only/);
 viewer.openPreview(asset);
 detail[2].resolve({mode:'no-mesh',png:'third'});
 await new Promise(resolve=>setImmediate(resolve));
@@ -180,3 +181,13 @@ detail[4].resolve({mode:'reference',png:'stale'});
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(inspector('assetPreview').src,'data:image/png;base64,rotate');
 console.log('Inspector labels, rotation and late preview replies verified.');
+
+viewer.openPreview(asset);
+assert.equal(inspector('previewElevation').value,'standard');
+inspector('previewElevation').value='top';
+inspector('previewElevation').onchange();
+assert.match(detail[6].url,/angle=0&elevation=top/);
+detail[6].resolve({mode:'textured',png:'upper'});
+detail[5].resolve({mode:'textured',png:'older'});
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(inspector('assetPreview').src,'data:image/png;base64,upper');

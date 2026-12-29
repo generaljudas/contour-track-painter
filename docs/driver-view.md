@@ -8,6 +8,8 @@ Use [**Show dressing**](getting-started.md#stage-dressing) to check clearance ar
 
 **Source preview.** With the side panels visible, the object controls sit in the right inspector. **F** or **Expand** brings them onto the map. Choose **Stage** to find **Show dressing**. Use **Tools & keys** to see the current shortcuts. The [editor guide](getting-started.md#source-preview-controls) covers the workspace changes since 0.3.27.
 
+In the current source preview, Driver view and the inspector share a mesh reader. The reader can recover the full shape of some landscape pieces with incomplete first triangle lists. Open the asset in the inspector for **Top down** or **From above** and check for a **Preview only** warning. This recovery does not change which meshes pass the native build checks.
+
 ## Controls
 
 Since 0.3.1, Contour puts the same four tools above WASD in Plan and Driver view. Use **1** to paint, **2** to sample, **3** to erase and **4** to pan. In 0.3.0 use **B**, **I**, **X** and **H** in Driver view. Plan uses **E** for Erase. These older shortcuts still work.

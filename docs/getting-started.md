@@ -103,7 +103,9 @@ On dense paintings, Plan keeps nearby map tiles in memory as you move. Zoom in t
 
 Search or filter the asset library by category. **Field kit** is a short list for getting started, **This ecosystem** shows plants and props for the selected environment in current source builds, and **All installed** opens the wider ACR catalog. Click the inspector image to enlarge an asset and rotate a model. The editor uses simplified lighting. Check additional assets in game, especially materials and meshes whose collision or animation matters.
 
-In the source preview, **Shape** shows the mesh in grey when its colour is unavailable. **Partial** marks a mix of textured and grey parts. A material tile can sample one texture from a blend. **No swatch** and **No mesh** identify resources without a usable preview. A preview only helps you choose an asset. The build still checks which models it can use.
+In the source preview, use **From above** to look into an enclosure or check a roof. Use **Top down** to see how a patch, building or road section would sit on the map. **Side view** shows the profile. Rotate the model or change the view if a flat face disappears edge-on.
+
+**Shape** shows the mesh in grey when its colour is unavailable. **Partial** marks a mix of textured and grey parts. A material tile can sample one texture from a blend. **No swatch** and **No mesh** identify resources without a usable preview. **Preview only** means the inspector recovered a view of a model that failed a native mesh check. Use that view for reference. The build still checks which models it can use.
 
 The first time you view an asset or a new angle, Contour renders its thumbnail from your installed game. It keeps successful previews in the workspace under `engine-state/asset-previews` for later launches. Updated game archives or a new preview renderer can require a fresh render.
 

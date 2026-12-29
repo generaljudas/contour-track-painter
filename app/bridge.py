@@ -11,7 +11,7 @@ from urllib.parse import urlsplit,parse_qs
 from math import radians
 
 from painter import blank,catalog,jobs,locks,packed,project_path,read,scene_export,start_build,thumb_slots,thumbnail,track,validate
-from assets import cached_thumbnail, preview_mode
+from assets import cached_thumbnail, preview_info
 # Load the fitter's native SciPy modules before Windows blocks on stdin.
 # Loading them from the first mesh request can stall the desktop worker.
 from driver_preview import request as driver_request
@@ -24,12 +24,13 @@ output_lock=threading.Lock()
 stage_load_lock=threading.Lock()
 
 def preview_args(query):
-    return query['asset'][0], radians(int(query.get('angle',['0'])[0]) % 360)
+    return (query['asset'][0], radians(int(query.get('angle', ['0'])[0]) % 360),
+            query.get('elevation', ['standard'])[0])
 
 def preview_reply(query, data):
     if query.get('detail') == ['1']:
         # Only the large inspector needs an explanation of the sampled colour.
-        return dict(mode=preview_mode(data), png=base64.b64encode(data).decode('ascii'))
+        return dict(preview_info(data), png=base64.b64encode(data).decode('ascii'))
     return "image/png", data
 
 

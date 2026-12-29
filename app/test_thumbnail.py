@@ -1,6 +1,8 @@
 """No stock data required. Check scan conversion, fallback labels and cache metadata."""
 
 import io
+import struct
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -81,6 +83,14 @@ class ScanTests(unittest.TestCase):
         self.assertEqual(assets.preview_mode(preview.render(model, -.62)), 'edge-on')
         self.assertEqual(assets.preview_mode(preview.render(model, 0)), 'shape')
 
+    def test_overhead_view_of_a_flat_piece_and_invalid_elevation(self):
+        model = preview.geometry(np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]]), np.array([[0, 1, 2]]))
+        self.assertEqual(assets.preview_mode(preview.render(model, 0, elevation='level')), "edge-on")
+        above = Image.open(io.BytesIO(preview.render(model, -.62, elevation='top')))
+        self.assertGreater(np.count_nonzero(np.asarray(above)[:374, :, 3]), 58000)
+        with self.assertRaisesRegex(ValueError, 'preview angle'):
+            preview.render(model, 0, elevation='unexpected')
+
     def test_missing_colour_is_marked_for_whole_or_partial_mesh(self):
         vertices = np.array([[0., 0., 0.], [1., 0., 0.], [0., 0., 1.], [1., 0., 1.]])
         model = preview.geometry(vertices, np.array([[0, 1, 2], [1, 3, 2]]))
@@ -109,3 +119,50 @@ class ScanTests(unittest.TestCase):
             texture.side_effect = OSError("Temporary failure")
             with self.assertRaises(OSError):
                 assets.render_thumbnail("road", 0)
+
+class LandscapePreviewTests(unittest.TestCase):
+    @staticmethod
+    def streams(wide, *, limit=3, end=True):
+        # Four vertices and two triangles. The loose first index match is a
+        # one-triangle fragment inside an earlier stream.
+        lod = SimpleNamespace(n=4, pos_off=72, index_bufs=[(110, 6, 2)])
+        data = bytearray(72 + 4 * 12)
+        data[:2] = b'\x05\x08'
+        struct.pack_into('<6I', data, 2, 1, 0, 0, 2, 0, limit)
+        data += b'\x05\x00' + struct.pack('<6I', 1, 4, 0, 0, 8, 4) + bytes(8*4)
+        data += struct.pack('<II', 4, 4) + bytes(4*4)
+        data += b'\x05\x00' + struct.pack('<4I', 4, 4, 4, 4) + bytes(4*4)
+        width = 4 if wide else 2
+        data += struct.pack('<3I', int(wide), 1, 6*width)
+        faces = np.array([[0, 1, 2], [1, 3, 2]], dtype='<u'+str(width))
+        data += faces.tobytes()
+        vertices = np.array([[0., 0., 0.], [1., 0., 0.], [0., 0., 1.], [1., 0., 1.]])
+        return None, bytes(data if end else data[:-1]), lod, vertices, faces[:1]
+
+    def setUp(self):
+        self.enterContext(patch.object(assets, 'material_slots', return_value=['/Game/test/MI_Surface']))
+        self.addCleanup(assets._recover_surface.cache_clear)
+        self.addCleanup(assets.native_mesh.cache_clear)
+
+    def test_typed_preview_recovery_keeps_writer_strict(self):
+        for wide in (False, True):
+            key = f'landscape-{wide}'
+            with patch.object(assets, 'mesh', return_value=self.streams(wide)):
+                with self.assertRaisesRegex(ValueError, 'material range'):
+                    assets.native_mesh(key)
+                model = assets.display_model(key)
+                np.testing.assert_array_equal(model['sections'][0]['faces'], [[0, 1, 2], [1, 3, 2]])
+                self.assertEqual(model['sections'][0]['material'], '/Game/test/MI_Surface')
+                with patch.object(preview, 'material_texture', return_value=np.full((2, 2, 4), 255, np.uint8)):
+                    data = preview.render(model)
+                self.assertEqual(assets.preview_info(data), dict(mode="textured", preview_only=True))
+                with self.assertRaisesRegex(ValueError, 'material range'):
+                    assets.native_mesh(key)
+
+    def test_recovery_rejects_inconsistent_sections_and_truncation(self):
+        for fixture in (self.streams(False, limit=8), self.streams(True, end=False)):
+            with patch.object(assets, 'mesh', return_value=fixture), self.assertRaises(ValueError):
+                assets.display_model('broken')
+        for indices in ([0, 1, 3, 3, 1, 0], [0, 1, 2, 0, 4, 2]):
+            with self.assertRaisesRegex(ValueError, 'coverage'):
+                assets._surface_indices(struct.pack('<III6H', 0, 1, 12, *indices), 0, 4)

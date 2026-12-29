@@ -66,6 +66,18 @@ class PreviewCacheTests(unittest.TestCase):
         self.assertIsNone(assets.cached_thumbnail('tree', 1))
         self.render.assert_called_once()
 
+    def test_camera_elevation_is_part_of_the_disk_cache_and_materials_ignore_it(self):
+        self.assertEqual(assets.thumbnail('tree', 0, 'top'), self.png)
+        self.assertIsNone(assets.cached_thumbnail('tree', 0, 'standard'))
+        self.assertEqual(assets.thumbnail('tree', 0), self.png)
+        self.assertEqual(self.render.call_count, 2)
+        self.clear_memory()
+        self.assertEqual(assets.cached_thumbnail('tree', 0, 'top'), self.png)
+        with self.assertRaisesRegex(ValueError, 'preview angle'):
+            assets.preview_file('tree', 0, 'invalid')
+        with patch.object(assets, 'catalog', return_value={'tile': {'group': 'Terrain'}}):
+            self.assertEqual(assets.preview_file('tile', 0), assets.preview_file('tile', 1, 'above'))
+
     def test_corrupt_entry_and_failed_render_can_retry(self):
         file = assets.preview_file('tree', 0)
         file.write_bytes(b'partial')
