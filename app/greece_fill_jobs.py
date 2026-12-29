@@ -7,7 +7,8 @@ _lock = threading.Lock()
 _job = None
 
 
-def start(stage, revision, *, imperial=False, manual=(), forest=False, pavement=False, stage_dressing=None):
+def start(stage, revision, *, imperial=False, manual=(), forest=False, pavement=False, stage_dressing=None,
+          landmarks=None, manual_items=(), road_texture_width_m=None):
     import numpy as np
     from imported_track import is_imported
     from project import track
@@ -33,6 +34,17 @@ def start(stage, revision, *, imperial=False, manual=(), forest=False, pavement=
         validate(stage_dressing)
     if imperial and forest:
         raise ValueError('Choose either Welsh Forest or Imperial dunes.')
+    if landmarks is not None:
+        from landmarks import manual_inputs, options
+        from road_appearance import validate_width
+        landmarks = options(landmarks,forest)
+        validate_width(road_texture_width_m)
+        if len(manual):
+            raise ValueError('With landmarks, send manual_items instead of manual XY pairs.')
+        manual_items = manual_inputs(manual_items)
+        manual = np.asarray([(p['x'],p['y']) for p in manual_items],dtype=float)
+    elif manual_items:
+        raise ValueError('Pass manual XY pairs for a fill without landmarks.')
     global _job
     with _lock:
         if _job and _job['status'] == 'running':
@@ -40,7 +52,9 @@ def start(stage, revision, *, imperial=False, manual=(), forest=False, pavement=
         job = dict(id=uuid.uuid4().hex, stage=stage, revision=revision, status='running',
                    message='Preparing Autofill…', abandoned=False)
         _job = job
-        worker = threading.Thread(target=_generate, args=(route, job, imperial, manual, forest, pavement, stage_dressing), daemon=True)
+        worker = threading.Thread(target=_generate,
+            args=(route,job,imperial,manual,forest,pavement,stage_dressing,landmarks,manual_items,road_texture_width_m),
+            daemon=True)
         try:
             worker.start()
         except RuntimeError:
@@ -73,7 +87,8 @@ def paved_clearance(route, generated, stage_dressing):
     return placed, stats
 
 
-def _generate(route, job, imperial, manual, forest, pavement=False, stage_dressing=None):
+def _generate(route, job, imperial, manual, forest, pavement=False, stage_dressing=None,
+              landmarks=None, manual_items=(), road_texture_width_m=None, *, original=None, kept=None):
     def progress(message):
         with _lock:
             if job['abandoned']:
@@ -81,19 +96,32 @@ def _generate(route, job, imperial, manual, forest, pavement=False, stage_dressi
             job['message'] = message
 
     try:
-        if forest:
+        if original is not None:
+            result = original
+        elif forest:
             from forest_fill import generate
             result = generate(route, progress=progress, manual=manual, pavement=pavement)
         else:
             from greece_soft_fill import generate
             result = generate(route, progress=progress, imperial=imperial, manual=manual)
         placements = result['placements']
-        if pavement:
+        if pavement and original is None:
             from collections import Counter
             progress('Fitting the forest around guardrails and rally tape.')
             placements, stats = paved_clearance(route, placements, stage_dressing)
             result['stats'].update(stats, placed=len(placements),
                                    asset_counts=dict(Counter(p['asset'] for p in placements)))
+        if landmarks is not None:
+            from landmarks import enrich
+            base = dict(result,placements=placements)
+            job['_source'] = dict(route=route,imperial=imperial,manual=manual,forest=forest,pavement=pavement,
+                                  stage_dressing=stage_dressing,manual_items=manual_items,
+                                  road_texture_width_m=road_texture_width_m,original=base)
+            job['_proposals'] = {}
+            result = enrich(route,base,landmarks,forest=forest,pavement=pavement,imperial=imperial,
+                            manual_items=manual_items,verge=road_texture_width_m,progress=progress,
+                            kept=kept,proposals=job['_proposals'])
+            placements = result['placements']
         update = dict(status='ready', message='Autofill is ready.', placements=placements,
                       total=len(placements), summary=result['stats'])
     except _Abandoned:
@@ -103,7 +131,8 @@ def _generate(route, job, imperial, manual, forest, pavement=False, stage_dressi
     global _job
     with _lock:
         if job['abandoned']:
-            _job = None
+            if _job is job:
+                _job = None
         elif update is not None:
             job.update(update)
 
@@ -115,12 +144,43 @@ def _find(identity):
 
 
 def _state(job):
-    return {key: value for key, value in job.items() if key not in ('placements', 'abandoned')}
+    return {key: value for key, value in job.items() if key not in ('placements', 'abandoned', '_source', '_proposals')}
 
 
 def status(identity):
     with _lock:
         return _state(_find(identity))
+
+
+def remix(identity, settings, keep=()):
+    """Reuse this session's original planting. Never layer new sites on an earlier result."""
+    from landmarks import options
+    from project import track
+    global _job
+    with _lock:
+        prior = _find(identity)
+        if prior['status']!='ready' or '_source' not in prior:
+            raise ValueError('Wait for a complete fill made with landmarks.')
+        source = prior['_source']
+        spec = options(settings,source['forest'])
+        if spec is None:
+            raise ValueError('Choose a new landmark variation.')
+        if (not isinstance(keep,(list,tuple))
+                or not all(isinstance(k,str) and k in prior['_proposals'] for k in keep)
+                or len(keep)!=len(set(keep))):
+            raise ValueError('Keep only distinct site groups from the latest layout.')
+        kept = {k:prior['_proposals'][k] for k in sorted(keep)}
+        if kept and (spec['mode']!=prior['summary']['landmarks']['settings']['mode']
+                     or any(g.kind not in spec['families'] for g in kept.values())):
+            raise ValueError('Keep the same landmark mode and include the families of all pinned sites.')
+        if track(prior['stage']).revision!=prior['revision']:
+            raise ValueError('REVISION_CONFLICT: reopen the route before generating landmarks.')
+        job = dict(id=uuid.uuid4().hex,stage=prior['stage'],revision=prior['revision'],status='running',
+                   message='Finding another landmark layout…',abandoned=False)
+        worker = threading.Thread(target=_generate,kwargs=dict(source,job=job,landmarks=spec,kept=kept),daemon=True)
+        worker.start()
+        _job = job
+        return _state(job)
 
 
 def page(identity, offset):

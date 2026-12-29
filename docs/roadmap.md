@@ -61,6 +61,8 @@ The supported driving workflow uses offline Free Practice. Multiplayer events, r
 
 ## Nature painting chapter
 
+The source preview now includes [survey-based fields and landmarks](landmarks.md). Drive the same route with and without them. Check the field edge from both directions, rooflines, timber contact, entrances, tape and camera coverage. Before adding wire spans, establish the complete support, cable and clearance requirements of the original actor.
+
 1. **Address grass on slopes.** A local test of Wild Grass 01 Wide followed the ground on both sides of the road; three identical-geometry wide variants now use the same alignment on rebuild. Check the other variants, rougher terrain, transitions and performance in ACR, and investigate other patch shapes individually. A rigid tilt cannot independently conform every part of a wide mesh, so assess whether a more detailed approach is necessary.
 2. **Continue testing nature assets in game.** Resume small, identifiable batches with the existing marker layout after the slope issue is addressed. Record which assets look correct or need material work, and preserve untested assets rather than hiding categories. Seven grass material alternatives have positive feedback on the test stage; validate remaining assets and other environments separately.
 3. **Explore mixed-asset brushes.** Once the asset and slope checks are established, design a brush that paints a deliberate mix of larger grass and tiny detail assets. Consider clear detail-asset labels, editable mix and density, reproducible placements, manual saves, collaboration and native-instance performance. Treat these as design goals, not implemented features.

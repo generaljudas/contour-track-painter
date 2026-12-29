@@ -228,6 +228,13 @@
   </div>
  </div>
 </div>
+<div id="siteNav" role="group" aria-label="Landmark review" hidden>
+ <button type="button" id="sitePrevious" aria-label="Previous landmark">‹</button>
+ <button type="button" id="siteCurrent" title="Choose a landmark"></button>
+ <button type="button" id="siteNext" aria-label="Next landmark">›</button>
+ <button type="button" id="siteView">Driver view</button>
+ <button type="button" id="siteDismiss" aria-label="Finish landmark review">×</button>
+</div>
 <div class="scale" id="scale"></div><div id="mapHint">Drag to paint · Scroll to zoom · Space-drag to pan</div>
 <div id="loading">Reading the survey…</div></div>
 <div class="station"><div class="station-label"><small>ROUTE POSITION</small><output id="stationValue">0.00 km</output></div><button id="routeStart" type="button" title="Go to the beginning of the surveyed route">Start side</button><input id="station" type="range" min="0" max="100" step="1" aria-label="Route position, increasing from start side to finish side"><button id="routeFinish" type="button" title="Go to the end of the surveyed route">Finish side</button><span id="total"></span></div></section>
@@ -265,6 +272,35 @@
 <section id="greeceFillPanel" class="layers" aria-labelledby="autofillHeading" hidden>
 <h4 id="autofillHeading">Custom autofill</h4>
 <p>For a complete stage, choose Ecosystem above. Forest Gravel uses a 1.2 m shoulder by default. <span id="pavementHint" hidden>Forest Pavement fits the road edge. </span>Greece Style Fill uses the selected desert background.</p>
+<div id="siteSideHost">
+ <div id="landmarkControls">
+  <label for="siteMode">Landmarks</label>
+  <select id="siteMode" aria-describedby="siteHint">
+   <option value="">Off · vegetation only</option>
+   <option value="quiet">Occasional landmarks</option>
+   <option value="varied">Varied landmarks</option>
+   <option value="fields">Fields and glades only</option>
+  </select>
+  <div id="siteVariation" hidden>
+   <label for="siteSeed">Seed</label>
+   <input type="number" min="0" max="4294967295" step="1" id="siteSeed" value="0" inputmode="numeric">
+   <button type="button" id="siteShuffle" aria-label="Choose a different landmark seed">Shuffle</button>
+  </div>
+  <details id="siteFilter" hidden>
+   <summary>Choose features</summary>
+   <div>
+    <label><input type="checkbox" id="siteField" checked>Open fields</label>
+    <label><input type="checkbox" id="siteHay" checked>Hay fields</label>
+    <label><input type="checkbox" id="siteYard" checked>Farms or cabins</label>
+    <label><input type="checkbox" id="siteHome" checked>Houses</label>
+    <label><input type="checkbox" id="siteWork" checked>Solar or timber</label>
+   </div>
+   <p>Desert uses farms and solar rows. Forest uses cabins and timber. Narrow or steep ground may rule out a feature.</p>
+  </details>
+  <span id="siteHint">Optional fields, buildings and clearings on suitable ground.</span>
+ </div>
+</div>
+<button id="browseSites" type="button" hidden>Visit landmarks…</button>
 <div class="autofill-controls"><select id="autofillType" aria-label="Autofill type" disabled><option value="greece">Greece Style Fill</option><option value="forest">Forest Gravel</option><option id="autofillPavement" value="pavement" hidden disabled>Forest Pavement</option></select><button type="button" id="greeceFill" disabled>Apply fill</button></div>
 </section>
 <div class="selection"><div id="bigIcon"></div><div id="assetGroup"></div><h3 id="assetName">Select an asset</h3><div id="assetPath"></div><p id="assetSizeNotice" class="asset-size-notice" hidden></p><p id="assetAdvisory" class="asset-advisory" role="status" hidden></p></div>
@@ -282,6 +318,7 @@
  <h2 id="ecosystemTitle">Choose your ecosystem</h2>
  <p id="ecosystemIntro">Fill the whole route in one step. Contour pairs the road surface, verges, foliage, lighting and 360° landscape. You can fine-tune the result before saving.</p>
  <p id="ecosystemWarning" role="alert" hidden></p>
+ <div id="siteModalHost"></div>
  <div class="ecosystem-options">
   <button id="chooseForest" type="button">
    <svg viewBox="0 0 320 108" aria-hidden="true" fill="none">
@@ -348,7 +385,37 @@
  <label class="eco-survey"><input id="ecosystemImperial" type="checkbox"> Use Imperial dunes for Desert Gravel (390 MB on first use)</label>
  <div class="eco-actions"><span>Keep hand-placed items. Undo reverses the fill.</span><button id="ecosystemManual" type="button">Keep editing manually</button></div>
 </dialog>
-<dialog id="greeceFillDialog" aria-labelledby="greeceFillTitle"><h2 id="greeceFillTitle">Autofill</h2><p id="greeceFillProgress" role="status"></p><button type="button" id="cancelGreeceFill">Cancel</button></dialog>
+<dialog id="greeceFillDialog" aria-labelledby="greeceFillTitle">
+ <h2 id="greeceFillTitle">Autofill</h2>
+ <p id="greeceFillProgress" role="status"></p>
+ <section id="siteReview" hidden>
+  <div id="siteComposition"></div>
+  <p id="siteReviewInfo"></p>
+  <label for="siteProposal" id="siteProposalLabel">Sites along the road</label>
+  <select id="siteProposal" size="5"></select>
+  <div id="sitePinPanel">
+   <label><input id="sitePin" type="checkbox">Keep this site when shuffling</label>
+   <span id="sitePinned" role="status"></span>
+  </div>
+ </section>
+ <div class="siteActions">
+  <button type="button" id="cancelGreeceFill">Cancel</button>
+  <button type="button" id="remixSites" hidden>Try another layout</button>
+  <button type="button" id="acceptSites" class="primary" hidden>Apply fill</button>
+ </div>
+</dialog>
+<dialog id="siteBrowser" aria-labelledby="siteBrowserTitle">
+ <form method="dialog"><button type="submit" class="close" aria-label="Close landmarks">×</button></form>
+ <small>THIS PAINTING</small>
+ <h2 id="siteBrowserTitle">Visit landmarks</h2>
+ <p id="siteBrowserInfo"></p>
+ <select id="siteVisits" size="7" aria-label="Landmarks along the current route"></select>
+ <div class="siteActions">
+  <button type="button" id="sitePlan">Show on map</button>
+  <button type="button" id="siteSelect">Select group</button>
+  <button type="button" id="siteDriver" class="primary">Driver view</button>
+ </div>
+</dialog>
 <dialog id="paintLayersCopyDialog"><form method="dialog"><button class="close" aria-label="Close asset list">×</button></form><h2>Copy asset list</h2><p>Press Ctrl+C to copy the selected list.</p><textarea id="paintLayersCopyText" aria-label="Asset list for copying" readonly></textarea></dialog>
 <dialog id="draftDialog"><form method="dialog"><button class="close" aria-label="Close drafts">×</button></form><small>YOUR PAINTINGS</small><h2>Drafts</h2><p>Edit opens your own copy of an original. Save updates your current draft. Save As creates another draft on the same stage.</p><p id="draftDialogCurrent"></p><div class="draft-name-row"><button id="updateDraft" hidden>Save current draft</button><button id="saveAsDraft">Save As…</button></div><p id="draftNotice" role="status"></p><div id="draftList"></div><details id="deletedDrafts"><summary>Deleted drafts for current route</summary><p>Restore a deleted draft or delete it permanently. Your current painting and installed track are unaffected.</p><div id="deletedDraftList"></div></details></dialog>
 <dialog id="saveAsDialog"><form method="dialog"><button class="close" aria-label="Cancel Save As">×</button></form><small>YOUR PAINTING</small><h2>Save As</h2><p>Create another named draft from your current painting. Existing drafts and installed tracks stay as they are.</p><div class="draft-name-row"><input id="draftName" maxlength="120" placeholder="Name this draft" aria-label="Draft name"><button id="saveNamedDraft" class="primary">Save As</button></div><p id="saveAsNotice" role="status"></p></dialog>

@@ -35,6 +35,8 @@ Contour 0.3.27 includes editor build retention and published stage recovery. The
 
 [New Track](getting-started.md#start-a-road-in-the-source-preview) groups the four starting choices and opens Free Draw inside Contour. Workspace sketches, map shortcuts, automatic editable copies and optional scenery transfer are source-preview features. The [Wizard](getting-started.md#contour-wizard) can open the drawing and installed camber editors and propose reversible road changes inside them. [GPX review](survey-review.md) can diagnose imports and preview a single cleaned section. Free Draw can generate and shuffle a whole stage and start a 3D preview with the map hidden. Quick edits run locally. Free-form road planning needs the updated Wizard host. The sketch preview keeps visible roads around sharp bends and anchors the sky disk to the landscape. The 0.3.27 download still uses a browser and JSON import for new drawings.
 
+The source preview also offers [optional Autofill landmarks](getting-started.md#landmarks-in-the-source-preview) with site filtering, shuffling, pinning and group review. [Geometry and archive checks](landmarks.md) cover the authoring path. In-game appearance, performance and collisions remain open.
+
 ## Experiments and open questions
 
 - [El Habal 2×](https://github.com/generaljudas/contour-track-painter/pull/145) improved all 16 matched stationary views with several changes combined. The [4× MAX trial](https://github.com/generaljudas/contour-track-painter/pull/146) was rejected for nearby shrubs popping into view. Both are research references. [Timing evidence](stage-performance/timing/README.md)

@@ -262,6 +262,7 @@ def locate_placements(stage, placements):
 
 
 def _locate_placements(t, placements):
+    from landmark_assets import LIFT, generated, seated
     from grass_alignment import SLOPE_ALIGNED_MESHES, axes as grass_axes
     from fence_orientation import X_AXIS_FENCES
     from hafren_dressing import poses
@@ -282,6 +283,10 @@ def _locate_placements(t, placements):
             continue
         if asset["group"] == "Terrain":
             yield s, offset, clear, hit[0], None
+            continue
+        if p['asset'] in LIFT and generated(p):
+            z,axes = seated(t.ground,p,hit[0])
+            yield s, offset, clear, z, axes
             continue
         # The fence glyph is long along local Y; these stock meshes are long along X.
         a=p["angle"] + (math.pi/2 if p["asset"] in X_AXIS_FENCES else 0);c,b=math.cos(a),math.sin(a)

@@ -123,8 +123,11 @@ export class Driver {
   this.apronLength=doc.added.length;
   this.apronImperial=this.imperial;
   const enabled=this.greece&&this.imperial&&doc.added.some(p=>p.id.startsWith('greece-soft-fill-v2-i-'));
-  if(enabled===this.apronEnabled&&this.apron)return;
+  const sites=enabled?doc.added.filter(p=>p.id.startsWith('greece-soft-fill-v2-i-site1-')&&p.asset?.startsWith('/Game/Props/')):[];
+  const exclusions=sites.length?JSON.stringify(sites):'';
+  if(enabled===this.apronEnabled&&this.apron&&this.exclusions===exclusions)return;
   this.apronEnabled=enabled;
+  this.exclusions=exclusions;
   const change=++this.apronRequest;
   this.apron=null;
   this.warnings.delete('Dune foliage unavailable');
@@ -132,7 +135,8 @@ export class Driver {
   if(!enabled)return;
   this.preparingApron=true;
   const {key,revision}=this.survey.stage;
-  fetch(endpoint('habitat',{key,revision})).then(r=>{
+  const request=exclusions?{method:'POST',headers:{'Content-Type':'application/json'},body:exclusions}:undefined;
+  fetch(endpoint('habitat',{key,revision}),request).then(r=>{
    if(!r.ok)throw Error('Dune foliage unavailable');
    return r.json();
   }).then(rows=>{
@@ -353,7 +357,7 @@ export class Driver {
      } else {
       if(h==null){omitted++;return}
       preview=poseOf(p,h,info.quarterTurn);
-      const fit=!ghost && (info.slope || p.id.startsWith('event-') || (info.contact && survey.clearance(p.x,p.y)<=10.01));
+      const fit=!ghost && (info.slope || info.sitePose&&p.id.includes('-site1-') || p.id.startsWith('event-') || (info.contact && survey.clearance(p.x,p.y)<=10.01));
       this.poses.set(p,fit&&!pose?.approx ? {preview} : preview);
      }
     }

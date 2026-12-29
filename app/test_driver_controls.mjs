@@ -191,8 +191,10 @@ console.log('Driver transforms, picking, drag pivots, highlights, distance, cell
   warnings:new Set(),apronRequest:0,poses:new WeakMap(),redraw(){}});
  let calls=0;
  const plant={id:'dune-edge-v2-a',x:2,y:-2};
- globalThis.fetch=async url=>{
+ let options;
+ globalThis.fetch=async (url,request)=>{
   assert.match(url,/driver\/habitat/);
+  options=request;
   calls++;
   return {ok:true,json:async()=>[{placement:plant,position:[2,-2,1],axes:[[1,0,0],[0,1,0],[0,0,1]]}]};
  };
@@ -209,6 +211,19 @@ console.log('Driver transforms, picking, drag pivots, highlights, distance, cell
  assert.equal(driver.apron.get('0,-1')[0],plant);
  assert.equal(driver.poses.get(plant)[0],1);
  assert.equal(modern.added.length,1);
+ assert.equal(options,undefined);
+ const shed={id:'greece-soft-fill-v2-i-site1-v00000002-farm-0000000000000123-0',asset:'/Game/Props/Shed',x:20,y:15};
+ const mixed={added:[...modern.added,shed,{...shed,id:'manual-site1-1'}, {...shed,asset:'/Game/Foliage/Grass'}]};
+ driver.apronFor(mixed);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(options.method,'POST');
+ assert.deepEqual(JSON.parse(options.body),[shed]);
+ driver.apronFor({added:mixed.added.slice()});
+ assert.equal(calls,3);
+ driver.apronFor(modern);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls,4);
+ assert.equal(options,undefined);
  driver.imperial=false;
  driver.apronFor(modern);
  assert.equal(driver.apron,null);

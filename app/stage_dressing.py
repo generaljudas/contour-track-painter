@@ -28,9 +28,13 @@ FILL_PEBBLES = frozenset(f'/Game/Props/Rocks/SM_PebblesMerge_0{i}' for i in rang
 
 def obstacles(placements, cameras):
     """Protect painted props, large plants and the planned replay views."""
+    from landmark_assets import HARD, generated, obstacles as site_obstacles
     positions = []
     for item in placements:
         asset = item['asset']
+        if asset in HARD and generated(item):
+            positions.extend((x,y,r+.5) for x,y,r in site_obstacles(item))
+            continue
         if (asset in FILL_PEBBLES and item.get('id', '').startswith('greece-soft-fill-')
                 and item['scale'] <= 3.):
             continue

@@ -59,8 +59,9 @@ def model(path, greece, forest=False, *, pavement=False):
                 part['foliageGain'] = forest_canopy.preview_gain(source)
             elif path in overrides(greece, forest) and source in forest_grass.TUNING:
                 part['foliageGain'] = forest_grass.preview_gain(source, pavement=pavement)
+    from landmark_assets import LIFT
     info = dict(vertices=len(vertices), parts=parts, quarterTurn=path in X_AXIS_FENCES,
-                contact=path in SUPPORTED_MESHES, slope=path in SLOPE_ALIGNED_MESHES)
+                contact=path in SUPPORTED_MESHES, slope=path in SLOPE_ALIGNED_MESHES, sitePose=path in LIFT)
     return packet(info, vertices, np.concatenate([p['faces'] for p in m['sections']]).astype('<u4'))
 
 
@@ -274,6 +275,21 @@ def poses(doc):
 
 
 def request(method, path, query, body, get_track):
+    if method=='POST' and path=='habitat':
+        from landmark_assets import HARD, generated
+        from landmarks import clear_apron
+        if not isinstance(body,list) or any(not isinstance(p,dict) or not generated(p)
+                                           or not isinstance(p.get('asset'),str) or p['asset'] not in HARD
+                                           for p in body):
+            raise ValueError('Expected saved landmark props for the dune edge.')
+        t = get_track(query['key'][0])
+        if not t.info.get('new_stage') or t.revision!=query['revision'][0]:
+            raise ValueError('Reopen the LiDAR route to refresh the survey.')
+        validate(dict(format='elatia-painter/1',stage=t.key,revision=t.revision,added=body,removed=[]))
+        cached = habitat_preview(t)
+        retained = clear_apron(body,[r['placement'] for r in cached])
+        ids = {p['id'] for p in retained}
+        return [r for r in cached if r['placement']['id'] in ids]
     if method == 'POST' and path == 'poses':
         return poses(body)
     if method != 'GET':

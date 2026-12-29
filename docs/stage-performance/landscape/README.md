@@ -6,6 +6,8 @@ A broad grass field, a cluster of aligned solar panels and a stack of timber eac
 
 These measurements extend the [26 December baseline](../README.md). They cover 14,306,576 positioned instances, 20,017 resolved mesh roots and 1,759 route samples across ten stock worlds and six selected Contour builds. Only the stock worlds contribute to the landmark tables. No road coordinates, source meshes or archive payloads are included.
 
+The [landmark experiment](../../landmarks.md) uses these measurements in the source editor. It tests the local survey before opening a field or placing a group.
+
 ## Compare two roads locally
 
 From the repository root, run the following in a new output location. Python 3.12 and the checked-in tables suffice. Open the resulting HTML in a browser. It makes no network requests.

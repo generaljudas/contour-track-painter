@@ -12,6 +12,7 @@ import {matchesTestingFilter,testingDescription} from "./asset_testing.js";
 import {fineDetailSize,matchesSizeFilter} from "./asset_size.js";
 import {Survey,View,ink,tint} from "./map.js";
 import {CollaborationUI} from "./collaboration_ui.js";
+import {LandmarksUI} from "./landmarks_ui.js";
 import {GreeceFillUI, applyGreeceFill, checkDraftSurface, setBackground} from "./greece_fill_ui.js";
 import {bindDressing,showDressing,dressingPreview} from "./stage_dressing.js";
 import {WorkflowUI} from "./workflow_ui.js";
@@ -450,6 +451,7 @@ function redraw(dirty=true){if(dirty)view.dirty=true;if(!raf)raf=requestAnimatio
    driver.draw(view,display,assistant.trials.active?null:selection,radius,preview);
   }catch(error){driver.fail(error.message)}
  }else view.draw(display);
+ greeceFillUI.sites.draw(view,doc,serial,live);
  drawTestWindow();assistant.draw(view);let m=10;while(m*view.z<30)m*=2;while(m*view.z>115)m/=2;$("scale").textContent=m+" m";$("scale").style.width=m*view.z+"px";$("scale").hidden=view.mode==="driver"})}
 const syncDressingPreview=dressingPreview(
  ()=>({doc,stage,serial}),
@@ -1226,8 +1228,36 @@ workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,before
   }
  }finally{creatingTrack=false;}
 },current:()=>({doc,name:stage?.name||'Track painting',revision:savedRevision,pending:pendingChanges}),note,guide,showPlacement:showBuildPlacement});
+function visitLandmark(group,action){
+ if(!doc||loading||workUI.saving)return;
+ stopNavigation();
+ if(gesture)finish(null,false);
+ const {x,y,station,reach}=group;
+ selectObject(null);
+ if(action==='Plan'){
+  mode('plan');jump(station);
+  view.x=x;view.y=y;
+  view.z=Math.min(9,Math.max(.8,Math.min(view.w,view.h)/(Math.max(15,reach)*2.8)));
+ }else{
+  mode('driver');
+  if(!live)return;
+  jump(Math.max(0,station-Math.max(9,Math.min(38,reach))));
+  const [ex,ey,ez]=driver.camera.eye;
+  const ground=view.survey.height(x,y)??ez-1.55;
+  driver.camera.yaw=Math.atan2(y-ey,x-ex);
+  driver.camera.pitch=Math.atan2(ground+1.-ez,Math.hypot(x-ex,y-ey));
+  tool('select');
+  if(action==='Select'){
+   selection=new Set(group.rows);selected=group.rows.at(-1);
+   groupPose=selectionPose(group.rows);hint();
+  }
+ }
+ redraw();canvas.focus();
+}
+const fillState=()=>({doc,serial,loading:loading||workUI.saving,testWindow:stage?.test_window});
 const greeceFillUI=new GreeceFillUI({
- rpc,current:()=>({doc,serial,loading:loading||workUI.saving,testWindow:stage?.test_window}),note,
+ rpc,current:fillState,note,
+ sites:new LandmarksUI({current:fillState,station:nearestStation,visit:visitLandmark,note,redraw}),
  finishStroke:()=>{stopNavigation();if(gesture)finish(null,false);},
  onReady:()=>{
   if(!$('buildDialog').open)workUI.openBuild().catch(e=>workUI.fail(e));
