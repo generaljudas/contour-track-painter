@@ -68,14 +68,11 @@ export class FirstTrackGuide{
 export function installToolTips(){
  const tip=$('toolTip');let timer,active,point;
  const descriptions={paint:'Paint (1) · Drag to paint. Ctrl+wheel changes radius. Alt+wheel changes density.',dropper:'Dropper (2) · Click scenery to select its asset.',erase:'Erase (3) · Drag to erase within the selected scope. Ctrl+wheel changes radius.'};
- function targetFor(node){return node?.closest?.('[data-tool="paint"], [data-tool="dropper"], [data-tool="erase"], #assetList .card');}
- function description(el){
-  if($('assetBrowser')?.open)return 'Click to preview and rotate this asset.';
-  return el.dataset.tool?descriptions[el.dataset.tool]:'Select an asset: click to choose what the brush will place.';
- }
+ // Result cards already have an individual title including source and shortcuts.
+ function targetFor(node){return node?.closest?.('[data-tool="paint"], [data-tool="dropper"], [data-tool="erase"]');}
  function position(){if(!point)return;const x=Math.min(point.x+16,window.innerWidth-tip.offsetWidth-8),y=Math.min(point.y+20,window.innerHeight-tip.offsetHeight-8);tip.style.left=Math.max(8,x)+'px';tip.style.top=Math.max(8,y)+'px';}
  function hide(){clearTimeout(timer);timer=null;if(active)active.removeAttribute('aria-describedby');active=null;tip.hidden=true;}
- function arm(el,x,y){hide();active=el;point={x,y};timer=setTimeout(()=>{if(!active)return;tip.textContent=description(active);tip.hidden=false;active.setAttribute('aria-describedby','toolTip');position();},900);}
+ function arm(el,x,y){hide();active=el;point={x,y};timer=setTimeout(()=>{if(!active)return;tip.textContent=descriptions[active.dataset.tool];tip.hidden=false;active.setAttribute('aria-describedby','toolTip');position();},900);}
  document.addEventListener('pointerover',e=>{const el=targetFor(e.target);if(el&&el!==active)arm(el,e.clientX,e.clientY);});
  document.addEventListener('pointermove',e=>{if(active&&targetFor(e.target)===active){point={x:e.clientX,y:e.clientY};if(!tip.hidden)position();}});
  document.addEventListener('pointerout',e=>{if(active&&targetFor(e.target)===active&&!active.contains(e.relatedTarget))hide();});

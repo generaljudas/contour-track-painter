@@ -82,14 +82,14 @@ The current download keeps its combined inspector, always-visible filters and **
 | --- | --- |
 | Find a seldom-used button | Press **Ctrl+K** or **?**. Search **Tools & keys** for a name or shortcut. Arrow down and press Enter to navigate. Save, export and build commands take you to the existing control for review. |
 | Arrange your workspace | Drag either map divider. With the divider focused, use the arrow keys, or hold Shift for one pixel at a time. Double-click a divider or press **Home** to restore both defaults. **F** expands and restores the map in Plan or Driver view. |
-| Select an asset | Press **Ctrl+F**. Type a name or source, press Down and move between cards with the arrow keys. Enter selects the asset. Open its picture to inspect or rotate it. |
-| Keep a shortlist | Use the star in **Brush** or the **Favourite** button in a preview. Choose **Favourites** in the collection list. If a result is missing, check **Filters** and try **All sizes**. **Reset** clears the search, category, size and testing filters while keeping the collection. |
+| Select an asset | Press **Ctrl+F** and type words in any order. Select **List** to see full names and folders. Press Down, then use the arrow keys. Enter selects an asset in the editor. |
+| Keep a shortlist | Press **Shift+Enter** on a result or use the star in **Brush** or the **Favourite** button in a preview. Choose **Favourites** in the collection list. If a result is missing, check **Filters** and try **All sizes**. **Reset** clears the search, category, source folder, size and testing filters while keeping the collection. |
 | Paint or edit an object | **Brush** shows the selected asset, placement controls, erase scope and map layers. In Driver view, rotation and scale sit above the inspector. Expand the view to move these controls onto the map. |
 | Change the whole stage | **Stage** holds dressing, loading photo, custom autofill, road texture width and background where supported. **Ecosystem** remains in the main toolbar. |
 | Name or update a draft | Choose **Save** in the header or press **Ctrl+S**. The first save asks for a name. Use **Ctrl+Shift+S** for a separate draft. A build still uses a frozen revision. |
 | Read a missed warning | Select the message at the bottom left. This window remembers up to 24 recent messages. Closing it clears the list. |
 
-Panel widths and favourites stay in this editor profile. Sharing a painting leaves them on this computer. On a narrow screen, Wizard chat temporarily takes the library's place. Close chat or press **Ctrl+F** to return to the library.
+The grid or list choice, panel widths and favourites stay in this editor profile. Sharing a painting leaves them on this computer. On a narrow screen, Wizard chat temporarily takes the library's place. Close chat or press **Ctrl+F** to return to the library.
 
 ### Plan and Driver view
 
@@ -102,6 +102,10 @@ The plan and driver views use the same left and right as the car in ACR. Earlier
 On dense paintings, Plan keeps nearby map tiles in memory as you move. Zoom in to inspect individual placements. Changing the zoom, visible layers or painting can take a moment to draw the new view.
 
 Search or filter the asset library by category. **Field kit** is a short list for getting started, **This ecosystem** shows plants and props for the selected environment in current source builds, and **All installed** opens the wider ACR catalog. Click the inspector image to enlarge an asset and rotate a model. The editor uses simplified lighting. Check additional assets in game, especially materials and meshes whose collision or animation matters.
+
+In the source preview, try `Wales embankment 0103` in **All installed**. Add `mesh` or `material` to narrow the results. **Filters → Source folder** separates props and buildings, environments, foliage, crowds, vehicle parts and other folders. That setting works within the current collection. The list shows where two assets with the same name came from.
+
+Right-click a result or focus it and press **Space** to preview without changing the brush. **Previous** and **Next** keep the same viewing angle. Left and right arrows do the same outside the rotation and view controls. The path above the image identifies the exact asset. **Use in Brush** selects it in the editor. **Escape** returns to the results. The start-screen browser is for inspection and favourites only.
 
 In the source preview, use **From above** to look into an enclosure or check a roof. Use **Top down** to see how a patch, building or road section would sit on the map. **Side view** shows the profile. Rotate the model or change the view if a flat face disappears edge-on.
 

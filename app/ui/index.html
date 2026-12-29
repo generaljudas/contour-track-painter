@@ -158,7 +158,7 @@
 <aside class="library" id="libraryPane" aria-label="Painting assets"><div class="panel-head"><small>WORKSPACE</small><div class="asset-tabs" role="group" aria-label="Asset workspace">
 <button type="button" id="assetLibraryTab" aria-pressed="true" aria-controls="assetLibraryPanel">Asset Library</button><button type="button" id="paintLayersTab" aria-pressed="false" aria-controls="paintLayersPanel">Layers</button></div></div>
 <div class="asset-panel" id="assetLibraryPanel">
-<label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Find an asset…" aria-label="Find an asset" aria-keyshortcuts="Control+f" title="Find by name or source (Ctrl+F)"><kbd>Ctrl F</kbd></label>
+<label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Find an asset…" aria-label="Find an asset" aria-keyshortcuts="Control+f" title="Search name, source or folder in any word order (Ctrl+F)"><kbd>Ctrl F</kbd></label>
 <div class="filters">
  <select id="collection" aria-label="Asset collection">
   <option value="featured">Field kit</option><option value="ecosystem">This ecosystem</option>
@@ -171,13 +171,20 @@
 </div>
 <section id="filterPanel" aria-labelledby="filterTitle" hidden>
 <div class="section-title"><h4 id="filterTitle">Asset filters</h4><button type="button" id="clearFilters">Reset</button></div>
+<label class="testing-filter" for="assetOrigin"><span>Source folder</span>
+ <select id="assetOrigin"><option value="">All folders</option><option value="props">Props &amp; buildings</option>
+  <option value="foliage">Foliage</option><option value="environment">Environments</option>
+  <option value="crowd">Crowds &amp; marshals</option><option value="vehicle">Vehicle parts</option><option value="other">Other folders</option>
+ </select>
+</label>
 <label class="testing-filter" for="testingFilter"><span>In-game check</span><select id="testingFilter"><option value="all">All assets</option><option value="tested">Tested assets</option><option value="untested">Untested assets</option></select></label>
 <p id="testingHint" class="testing-hint" aria-live="polite">Tested and untested assets will be available for usage.</p>
 <label class="testing-filter" for="sizeFilter"><span>Asset size</span><select id="sizeFilter"><option value="standard">Hide fine details</option><option value="details">Fine details only</option><option value="all">All sizes</option></select></label>
 <p class="testing-hint">Fine details are small at their original scale. Some sizes are unknown.</p>
 <button id="filterDone" type="button">Show results</button>
 </section>
-<p id="alphaPalette" class="alpha-palette" hidden></p><div class="list-head"><span id="catalogLabel">FIELD KIT</span><span id="assetCount" aria-live="polite"></span></div>
+<p id="alphaPalette" class="alpha-palette" hidden></p><div class="list-head"><span id="catalogLabel">FIELD KIT</span><span id="assetCount" aria-live="polite"></span>
+<button id="assetLayout" type="button" aria-controls="assetList" title="Show full names and folders">List</button></div>
 <div id="assetList" aria-label="Assets" role="group"></div></div>
 <div class="asset-panel" id="paintLayersPanel" hidden>
 <div class="paint-layers-summary"><p id="paintLayersCount"></p><button type="button" id="copyPaintLayers">Copy asset list</button></div>
@@ -625,13 +632,21 @@
  </div>
  <p id="newTrackNotice" role="status" hidden></p>
 </dialog>
-<dialog id="previewDialog" aria-labelledby="previewTitle"><form method="dialog"><button class="close" aria-label="Close preview">×</button></form><div class="section-title"><h2 id="previewTitle"></h2><button type="button" id="pinPreview" aria-pressed="false">☆ Favourite</button></div><div class="asset-stage"><img id="assetPreview" alt="Source asset"><p id="previewNotice" role="status" hidden></p></div><div class="preview-controls">
+<dialog id="previewDialog" aria-labelledby="previewTitle"><form method="dialog"><button class="close" aria-label="Close preview">×</button></form><div class="section-title"><h2 id="previewTitle"></h2><button type="button" id="pinPreview" aria-pressed="false">☆ Favourite</button></div><div id="previewPath" dir="ltr"></div><div class="asset-stage"><img id="assetPreview" alt="Source asset"><p id="previewNotice" role="status" hidden></p></div><div class="preview-controls">
  <label for="previewAngle">Rotate</label><input id="previewAngle" type="range" min="0" max="345" step="15" value="0">
  <select id="previewElevation" aria-label="Asset viewing angle">
   <option value="standard">Standard view</option><option value="level">Side view</option>
   <option value="above">From above</option><option value="top">Top down</option>
  </select>
-</div><p id="previewNote">Source mesh and colour textures with simplified lighting.</p></dialog>
+</div><p id="previewNote">Source mesh and colour textures with simplified lighting.</p>
+<div class="preview-actions">
+ <div id="previewStep" role="group" aria-label="Browse search results" hidden>
+  <button type="button" id="previewPrevious" title="Previous result (Left arrow)" aria-keyshortcuts="ArrowLeft">← Previous</button>
+  <span id="previewIndex" role="status"></span>
+  <button type="button" id="previewNext" title="Next result (Right arrow)" aria-keyshortcuts="ArrowRight">Next →</button>
+ </div>
+ <button type="button" id="usePreview" hidden>Use in Brush</button>
+</div></dialog>
 <dialog id="collabDialog"><form method="dialog"><button class="close" aria-label="Close collaboration">×</button></form><small>WORK TOGETHER</small><h2>Blend drafts</h2><p>Choose the target draft whose scenery edits and track settings you want to keep. The source adds only missing placements. If the same item differs, Contour keeps the target version automatically. A shrub erased in one draft survives if the other still contains it. Make final removals after blending.</p><div class="draft-name-row"><button id="chooseTarget">1. Target draft…</button><span id="targetName">No target selected</span></div><div class="draft-name-row"><button id="chooseSource">2. Source draft…</button><span id="sourceName">No source selected</span></div><input id="targetFile" type="file" accept=".json,.contour.json" hidden><input id="sourceFile" type="file" accept=".json,.contour.json" hidden><p id="collabNotice" role="status"></p><div class="draft-name-row"><button id="combineShared" class="primary" disabled>Blend into target &amp; save</button></div><details><summary>Export or open one draft</summary><label>Your contributor name<input id="contributorName" maxlength="80" placeholder="Optional name for your draft"></label><div class="draft-name-row"><button id="shareProject">Export current draft file</button><button id="chooseShared">Open a draft file…</button></div><input id="sharedFile" type="file" accept=".json,.contour.json" hidden><button id="openShared" hidden>Open this shared track</button></details><p>Blending keeps a recovery draft and checks the survey, road and starting track. It does not build or install the stage.</p></dialog>
 <section id="firstTrackGuide" class="first-track-guide" aria-label="First track guide" hidden>
 <div class="guide-top"><small id="guideProgress"></small><button id="guideDismiss" type="button">Turn off guide</button></div>
