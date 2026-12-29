@@ -51,6 +51,30 @@ class ReplayTests(unittest.TestCase):
                                           for block in np.array_split(edges, 70)])
             np.testing.assert_array_equal(_eye_heights(eye, targets, edges), expected)
 
+    def test_grade_plane_culling_preserves_all_heights_above_the_tripod_floor(self):
+        rng = np.random.default_rng(457)
+        eye = np.array([13., -6.])
+        targets = np.column_stack([np.linspace(-100., 90., 42), rng.normal(0., 2., 42), np.zeros(42)])
+        edges = rng.uniform(-110., 110., (2100, 2, 3))
+        edges[:, 1] = edges[:, 0] + rng.uniform(-6., 6., (len(edges), 3))
+        edges[:, :, 1:] *= .09
+        for grade in (-.34, 0., .18):
+            targets[:, 2] = targets[:, 0] * grade + np.sin(targets[:, 0])
+            terrain = edges.copy()
+            terrain[:, :, 2] += grade * edges[:, :, 0]
+            full = np.maximum.reduce([_eye_heights(eye, targets, section)
+                                      for section in np.array_split(terrain, 30)])
+            for floor in (-30., 4., 40.):
+                clipped = _eye_heights(eye, targets, terrain, floor=floor)
+                np.testing.assert_array_equal(np.maximum(full, floor), np.maximum(clipped, floor))
+
+    def test_floor_keeps_the_crossing_endpoint_and_degenerate_projection(self):
+        targets = np.array([[0., 0., .8], [0., 1., .8], [0., 0., .8]])
+        terrain = np.array([[[3., -1., -18.], [3., .01, 3.]], [[5., -2., .55], [5., 2., .55]]])
+        full = _eye_heights([6., 0.], targets, terrain)
+        self.assertGreater(full[0], 2.4)
+        np.testing.assert_array_equal(_eye_heights([6., 0.], targets, terrain, floor=2.4), full)
+
     def test_short_route_has_distinct_views_including_runoff(self):
         track = route()
         shots = plan(track)

@@ -17,6 +17,8 @@ For a stage you already installed, use its original management tool. Close ACR f
 
 The [new workspace controls](getting-started.md#source-preview-controls) include separate Brush and Stage panels, adjustable widths, favourites, a tool finder and a direct manual Save button. [Layout checks and coverage](editor-workflows.md) describe the source preview. The published 0.3.27 package still uses the previous layout.
 
+The [camera and spectator planner](stage-performance/camera-planning.md) in source fits the same layouts faster on two verified builds. Version 0.3.27 keeps the earlier planner.
+
 ## Recording tools in source
 
 [Replay Studio](../build/ReplayStudio/README.md) is a separate Windows preview for filming offline Free Practice, checking sync, planning pickups and rendering selections. The current download includes automatic replay cameras. The new recorder still needs a live driving check.

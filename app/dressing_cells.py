@@ -50,7 +50,7 @@ def _clear_tape_offsets(stations, side, offsets, xy, origin, clearance):
     # Each offset uses the same stations. Evaluate their lateral axes
     # once and keep the world/local round trip used by the fitted poles.
     lateral = side * offsets[:, None]
-    poles = np.stack([xy(s, lateral) for s in stations], axis=1)
+    poles = xy(stations, lateral)
     gaps = clearance((poles + origin[:2]) - origin[:2])
     return offsets[~(gaps < 0).any(axis=1)]
 
@@ -281,7 +281,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             xx = side * (np.repeat(np.arange(6) * (.65 if compact else 1.16) + depth, len(offsets))
                          + shift(ss) + rng.uniform(-.21, .21, len(ss)))
         ss = np.clip(ss, 0, length)
-        v = np.array([xy(a, b) for a, b in zip(ss, xx)])
+        v = xy(ss, xx)
         gap = clearance(v)
         prior = cKDTree(np.array(used)[:, :2]).query(v + origin[:2])[0] if used else np.ones(len(v)) * 100
         distances, segment = route.query(v)
@@ -469,8 +469,8 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         if (excluded(s, x) or s - lead <= green or s >= finish
                 or any(abs(s - r['s']) < 2. and x*r['offset'] > 0 for r in runs)):
             raise NoSpace
-        lane = escape_lane(track, pavement, s, x)
-        if lane is None or np.any(prop_clearance(lane) < 0):
+        lane = escape_lane(track, pavement, s, x, clearance=prop_clearance)
+        if lane is None:
             raise NoSpace
         if reserved is not None and reserved.query(lane)[0].min() < .9:
             raise NoSpace
