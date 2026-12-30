@@ -82,30 +82,13 @@ export function parsePacket(buffer) {
  return {info, floats:n=>take(Float32Array,n), indices:n=>take(Uint32Array,n), bytes:n=>take(Uint8ClampedArray,n)};
 }
 
-export function surfaceVertices(v, faces, frame, normal=null) {
- const width=frame?.length===v.length/3*4?4:3;
- const out=new Float32Array(v.length/3*(6+width));
- if (!normal) {
-  normal=new Float32Array(v.length);
-  for (let i=0;i<faces.length;i+=3) {
-   const a=faces[i]*3, b=faces[i+1]*3, c=faces[i+2]*3;
-   const bx=v[b]-v[a], by=v[b+1]-v[a+1], bz=v[b+2]-v[a+2];
-   const cx=v[c]-v[a], cy=v[c+1]-v[a+1], cz=v[c+2]-v[a+2];
-   const nx=by*cz-bz*cy, ny=bz*cx-bx*cz, nz=bx*cy-by*cx;
-   const k=(nz<0?-1:1)/(Math.hypot(nx,ny,nz)||1);
-   for (let j=i;j<i+3;j++) {
-    const p=faces[j]*3;
-    normal[p]+=k*nx; normal[p+1]+=k*ny; normal[p+2]+=k*nz;
-   }
-  }
- }
- for (let i=0;i<v.length;i+=3) {
-  const base=i/3*(6+width);
-  for (let j=0;j<3;j++) {
-   out[base+j]=v[i+j];
-   out[base+j+3]=normal[i+j];
-  }
-  if(frame)for(let j=0;j<width;j++)out[base+6+j]=frame[i/3*width+j];
+export function surfaceVertices(v, frame) {
+ const width=frame.length===v.length/3*4?4:3;
+ const out=new Float32Array(v.length/3*(3+width));
+ for(let i=0;i<v.length/3;i++){
+  const base=i*(3+width);
+  for(let j=0;j<3;j++)out[base+j]=v[3*i+j];
+  for(let j=0;j<width;j++)out[base+3+j]=frame[i*width+j];
  }
  return out;
 }

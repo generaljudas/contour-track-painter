@@ -88,14 +88,13 @@ export function modelBounds(vertices){
 }
 
 // Keep one reusable instance buffer per mesh. Cells arrive nearest first.
-// Only the prefix reaching the last local shadow caster needs a shadow pass.
 export class InstanceBatch {
  constructor(){
   this.data=new Float32Array(14*64);
   this.reset();
  }
- reset(){this.length=0;this.shadows=0}
- add(p,pose,id,shadow){
+ reset(){this.length=0}
+ add(p,pose,id){
   const i=this.length;
   if(i===this.data.length){
    const larger=new Float32Array(i*2);
@@ -107,10 +106,8 @@ export class InstanceBatch {
   for(let j=1;j<=9;j++)v[i+3+j]=pose[j];
   v[i+13]=id;
   this.length+=14;
-  if(shadow)this.shadows=this.length/14;
  }
  upload(geo){
-  geo.shadowCount=this.shadows;
   geo.upload(this.data.subarray(0,this.length));
  }
 }

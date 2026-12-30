@@ -3,36 +3,27 @@ const neutralGain = [1,1,1];
 const common = `
 precision highp float;
 precision highp int;
-uniform vec3 eye, forward, right, up, lightCentre;
+uniform vec3 eye, forward, right, up;
 uniform vec2 frustum;
 uniform int pass, kind;
 uniform bool distant;
-const vec3 sun = normalize(vec3(-.44,-.57,.78));
-const vec3 lightX = normalize(vec3(-sun.y,sun.x,0.));
-const vec3 lightY = cross(sun,lightX);
-vec3 shadowCoord(vec3 p) {
- vec3 d=p-lightCentre;
- return vec3(dot(d,lightX)/42.,dot(d,lightY)/42.,-dot(d,sun)/125.);
-}
 `;
 
 const vertex = `#version 300 es
 ${common}
 layout(location=0) in vec3 position;
-layout(location=1) in vec3 normal;
 layout(location=2) in vec4 frame;
 layout(location=3) in vec4 origin;
 layout(location=4) in mat3 axes;
 layout(location=7) in float index;
 uniform vec2 outlineOffset;
 uniform vec4 bounds;
-out vec3 pos, n, uv;
+out vec3 pos, uv;
 out float room;
 uniform bool sketchRoom;
 flat out int object;
 void main() {
  pos=kind==0 ? origin.xyz+axes*position*origin.w : position;
- n=kind==0 ? axes*normal : normal;
  uv=frame.xyz;
  room=sketchRoom ? frame.w : 1000.;
  if(distant){
@@ -53,19 +44,17 @@ void main() {
  object=kind==0 ? int(index) : 0;
  vec3 d=pos-eye;
  float z=dot(d,forward);
- gl_Position = pass==1 ? vec4(shadowCoord(pos),1.) :
-     vec4(dot(d,right)/frustum.x,dot(d,up)/frustum.y,1.00001*z-.16,z);
+ gl_Position = vec4(dot(d,right)/frustum.x,dot(d,up)/frustum.y,1.00001*z-.16,z);
  if(pass==4)gl_Position=vec4(dot(d,right),dot(d,up),z,frustum.x);
  if(pass==3)gl_Position.xy+=outlineOffset*gl_Position.w;
 }`;
 
 const fragment = `#version 300 es
 ${common}
-in vec3 pos, n, uv;
+in vec3 pos, uv;
 in float room;
 flat in int object;
 uniform sampler2D albedo, gravel;
-uniform highp sampler2DShadow shadowMap;
 uniform vec3 tint, foliageGain;
 uniform vec4 brush;
 uniform float shoulder, blendRadius;
@@ -75,16 +64,6 @@ vec3 accent() {
  if(object==-2)return vec3(1.,.26,.14);
  if(object==-1)return vec3(.23,1.,.75);
  return vec3(1.,.76,.21);
-}
-float visibility() {
- vec3 s=shadowCoord(pos)*.5+.5;
- float edge=max(abs(s.x-.5),abs(s.y-.5));
- if(edge>.498 || s.z>=1. || s.z<=0.)return 1.;
- s.z-=.00026;
- float sum=0.;
- for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++)
-  sum+=texture(shadowMap,s+vec3(float(i),float(j),0.)/2048.);
- return mix(sum/9.,1.,smoothstep(.41,.495,edge));
 }
 void main() {
  vec4 base=vec4(tint,1.);
@@ -97,7 +76,6 @@ void main() {
   // Atlas mip levels average opaque samples with transparent black.
   if(distant)base.rgb/=max(base.a,.25);
  }
- if(pass==1){pixel=vec4(1.);return;}
  if(pass==3){pixel=vec4(accent(),1.);return;}
  if(pass==2){
   int id=object<-3?-object-3:object;
@@ -131,21 +109,11 @@ void main() {
   }
   base.rgb=soil;
  }
- vec3 normal=length(n)>.001 ? normalize(n) : normalize(cross(dFdx(pos),dFdy(pos)));
- float direct=dot(normal,sun);
- if(kind==0)direct=max(direct,-direct*.45);
- float lit=pass==4||distant?1.:visibility();
- float light=.44+.16*max(normal.z,0.)+.68*max(0.,direct)*lit;
- vec3 colour=base.rgb*(vec3(.88,.94,1.04)*.42+vec3(1.09,1.02,.91)*(light-.42));
- if(kind==0 && green) {
-  // Soft light transmitted through two-sided foliage cards.
-  colour=max(colour,base.rgb*.83)+base.rgb*vec3(.21,.24,.12)*lit;
- }
- if(pass==4){pixel=vec4(colour,1.);return;}
- if(distant)colour=base.rgb;
- float dist=length(pos-eye);
- float haze=1.-exp(-dist*(kind==3?.00064:mix(.00145,.00082,smoothstep(130.,900.,dist))));
- colour=mix(colour,vec3(.79,.84,.87),haze);
+ // Preview uses the surface colour directly, including distant object
+ // atlases. Keep aerial perspective beyond the immediate editing area.
+ if(pass==4){pixel=vec4(base.rgb,1.);return;}
+ float haze=1.-exp(-max(0.,length(pos-eye)-100.)*.00082);
+ vec3 colour=mix(base.rgb,vec3(.79,.84,.87),haze);
  if(object<0)colour=mix(colour,accent(),object==-2?.52:.25);
  else if(kind==0 && highlighted)colour=mix(colour,vec3(.12,.71,1.),.32);
  if(kind>0 && kind!=3 && brush.w>0.) {
@@ -168,6 +136,7 @@ void main(){
 const skyFragment = `#version 300 es
 ${common}
 in vec2 coord;
+const vec3 sun = normalize(vec3(-.44,-.57,.78));
 out vec4 pixel;
 float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.00584))));}
 float noise(vec2 p) {
@@ -228,23 +197,6 @@ export class Renderer {
   this.scene=program(gl,vertex,fragment);
   this.sky=program(gl,skyVertex,skyFragment);
   this.fallback=this.texture(null);
-  this.blankDepth=gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D,this.blankDepth);
-  gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,1,1);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-  this.depth=gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D,this.depth);
-  gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,2048,2048);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-  this.shadow=gl.createFramebuffer();
-  gl.bindFramebuffer(gl.FRAMEBUFFER,this.shadow);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,this.depth,0);
-  gl.drawBuffers([gl.NONE]);
-  gl.readBuffer(gl.NONE);
-  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Shadow buffer unavailable');
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.disable(gl.DITHER);
@@ -282,8 +234,10 @@ export class Renderer {
    gl.vertexAttribPointer(i,n,gl.FLOAT,false,stride*4,offset*4);
    gl.vertexAttribDivisor(i,divisor);
   }
-  const stride=kind===0?8:sketchRoom?10:9;
-  attr(0,3,stride,0);attr(1,3,stride,3);attr(2,stride-6,stride,6);
+  // Model packets keep their original normal slots. Ground buffers
+  // contain only positions and texture coordinates.
+  const offset=kind===0?6:3, width=kind===0?2:sketchRoom?4:3;
+  attr(0,3,offset+width,0);attr(2,width,offset+width,offset);
   if(instances) {
    gl.bindBuffer(gl.ARRAY_BUFFER,instances);
    attr(3,4,14,0,1);
@@ -334,9 +288,8 @@ export class Renderer {
   geo.upload(new Float32Array([0,0,0,1,1,0,0,0,1,0,0,0,1,1]));
   gl.useProgram(this.scene.p);
   gl.uniform1i(u.pass,4);
-  gl.uniform1i(u.albedo,0);gl.uniform1i(u.gravel,1);gl.uniform1i(u.shadowMap,2);
+  gl.uniform1i(u.albedo,0);gl.uniform1i(u.gravel,1);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.fallback);
-  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.blankDepth);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(u.kind,0);gl.uniform1i(u.green,geo.green);gl.uniform1i(u.distant,0);
   gl.uniform3fv(u.tint,geo.tint||[.55,.52,.43]);
@@ -366,7 +319,7 @@ export class Renderer {
   const vertices=[];
   for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]])vertices.push(x,y,0,0,0,1,(1+x)/2,(1+y)/2);
   const far=this.geometry(new Float32Array(vertices),new Uint32Array([0,1,2,0,2,3]),0,[{count:6,texture:{gpu:texture}}]);
-  far.skipShadow=far.distant=true;
+  far.distant=true;
   far.bounds=geo.bounds;
   const dispose=far.dispose;
   far.dispose=()=>{dispose();gl.deleteTexture(texture)};
@@ -376,7 +329,7 @@ export class Renderer {
   const gl=this.gl, {u}=this.scene, {camera,objects,ground}=frame;
   const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
   this.uniforms(this.scene,camera);
-  gl.uniform1i(u.albedo,0);gl.uniform1i(u.gravel,1);gl.uniform1i(u.shadowMap,2);
+  gl.uniform1i(u.albedo,0);gl.uniform1i(u.gravel,1);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D,frame.gravel || this.fallback);
   gl.uniform1i(u.pavement,!!frame.pavement);
@@ -384,12 +337,10 @@ export class Renderer {
   gl.uniform1f(u.shoulder,frame.width);gl.uniform1f(u.blendRadius,frame.continuous&&!frame.pavement?1.:.08);
   gl.uniform4fv(u.brush,frame.brush || [0,0,0,0]);
   gl.uniform1i(u.eraser,frame.eraser);
-  gl.uniform3fv(u.lightCentre,camera.eye.map((v,i)=>v+camera.forward[i]*15));
-  const draw=(list,shadow=false,single=false)=>{
+  const draw=(list,single=false)=>{
    gl.activeTexture(gl.TEXTURE0);
    for(const item of list) {
     if(pick&&item.reference)continue;
-    if(shadow && (item.kind>=3 || item.skipShadow || item.shadowCount===0))continue;
     gl.bindVertexArray(item.vao);
     gl.uniform1i(u.kind,item.kind);
     gl.uniform1i(u.sketchRoom,!!item.sketchRoom);
@@ -404,27 +355,13 @@ export class Renderer {
      gl.uniform3fv(u.foliageGain,part.foliageGain||neutralGain);
      gl.uniform1i(u.textured,!!tex);
      gl.bindTexture(gl.TEXTURE_2D,tex || this.fallback);
-     const count=single?item.focusCount:shadow?(item.shadowCount??item.count):item.count;
+     const count=single?item.focusCount:item.count;
      gl.drawElementsInstanced(gl.TRIANGLES,part.count,gl.UNSIGNED_INT,offset,count);
      offset+=part.count*4;
     }
    }
    gl.bindVertexArray(null);
   };
-  gl.activeTexture(gl.TEXTURE2);
-  if(!pick) {
-   // A sampler must never read the same depth texture we're drawing into.
-   gl.bindTexture(gl.TEXTURE_2D,this.blankDepth);
-   gl.bindFramebuffer(gl.FRAMEBUFFER,this.shadow);
-   gl.viewport(0,0,2048,2048);
-   gl.clear(gl.DEPTH_BUFFER_BIT);
-   gl.uniform1i(u.pass,1);
-   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.3,2);
-   draw(ground,true);draw(objects,true);
-   gl.disable(gl.POLYGON_OFFSET_FILL);
-  }
-  gl.activeTexture(gl.TEXTURE2);
-  gl.bindTexture(gl.TEXTURE_2D,this.depth);
   gl.viewport(0,0,w,h);
   gl.bindFramebuffer(gl.FRAMEBUFFER,pick?this.pick:null);
   let region,radius;
@@ -468,7 +405,7 @@ export class Renderer {
    gl.colorMask(false,false,false,false);
    gl.uniform1i(u.pass,3);
    gl.uniform2f(u.outlineOffset,0,0);
-   draw(single,false,true);
+   draw(single,true);
    gl.colorMask(true,true,true,true);
    gl.stencilFunc(gl.NOTEQUAL,1,255);
    gl.stencilOp(gl.KEEP,gl.KEEP,gl.KEEP);
@@ -476,7 +413,7 @@ export class Renderer {
    for(let i=0;i<8;i++){
     const a=i*Math.PI/4;
     gl.uniform2f(u.outlineOffset,diameter*Math.cos(a)/w,diameter*Math.sin(a)/h);
-    draw(single,false,true);
+    draw(single,true);
    }
    gl.disable(gl.STENCIL_TEST);
    gl.depthMask(true);
