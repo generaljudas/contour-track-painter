@@ -277,7 +277,7 @@ export class Driver {
   }
   for(const [path,indices] of paintedFaces(this.survey,marks)){
    this.paint.push(this.renderer.geometry(null,new Uint32Array(indices),4,
-    [{count:indices.length,texture:this.colour(path,path)}],this.ground.buffer));
+    [{count:indices.length,texture:this.colour(path,path)}],this.ground.buffer,this.ground.sketchRoom));
   }
  }
  nearby(view,state,x,y) {

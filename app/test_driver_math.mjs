@@ -34,6 +34,18 @@ assert.deepEqual(painted.get('old'),[0,1,2,4,5,6]);
 const vertices=surfaceVertices(survey.v,survey.f,null);
 assert.equal(vertices.length,63);
 assert.ok(vertices[5]>0);
+const sketchFrame=new Float32Array(28).fill(2.5);
+const sketchVertices=surfaceVertices(survey.v,survey.f,sketchFrame);
+assert.equal(sketchVertices.length,70);
+assert.equal(sketchVertices[9],2.5);
+assert.equal(sketchVertices[10],3);
+// Custom painted patches must use the same vertex stride as the underlying verge.
+const patchDriver={survey,camera,paint:[],ground:{buffer:{},sketchRoom:true},colour:()=>({}),
+ renderer:{geometry:(_v,_f,_kind,_parts,buffer,sketchRoom)=>({buffer,sketchRoom})}};
+Driver.prototype.materialPaint.call(patchDriver,
+ {painted:()=>({query:()=>[0]})},
+ {edits:true,doc:{added:[{asset:'dust',x:1,y:1,radius:2}]},assets:new Map([['dust',{group:'Terrain'}]])});
+assert.deepEqual(patchDriver.paint,[patchDriver.ground]);
 const pose=poseOf({angle:0},8,true);
 near(pose[0],8);near(pose[1],0);near(pose[2],1);near(pose[4],-1);
 assert.deepEqual(poseOf({angle:0},8,false).slice(0,3),[8,1,0]);
