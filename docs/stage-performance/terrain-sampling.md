@@ -31,3 +31,12 @@ python -B docs/stage-performance/terrain_probe.py
 | North Wales Run | 31,127 | 3.120 s | 0.106 s | Equal |
 
 In a separate Ridge pass, the 406,063 centre points shared 1,489 coarse cells with 45,207,929 possible point and triangle pairs. The updated sampler took 0.26 s after the lookup was built, compared with 4.60 s previously. A set of 974,556 synthetic root queries around the same painting took 0.62 s, down from 5.93 s. All returned arrays matched. These are individual local measurements. Different survey densities, machines and workloads will change the times.
+
+
+## Batch the road projection without changing the placement
+
+The [placement reader](../../app/project.py) now queries the eight nearest road samples for a block of up to 4,096 painting rows. It projects onto the same adjacent segments in ascending index order, preserves segment ties, and uses the original ground sample and asset orientation rules. Authored positions with matching fields keep their saved fit. Small requests still call the scalar anchor.
+
+A separate pass compared 25,051 North Wales Ridge points, including route nodes, sample midpoints and 24,000 seeded picks from the frozen painting. The scalar and batched routes gave identical stations, signed offsets, widths converted to clearance and ground hits. Scalar anchors took 5.52 s and the batched route projections with the same ground sampler took 3.04 s. Use the [switchback regression](../../app/test_ground_sampling.py) to compare both methods on the same variable-width road, including equal-distance arms and short splines.
+
+With the same frozen Welsh Forest draft and four placement workers, the placement phase took **41.81 s before and 25.32 s after**. Both builds reused the same road and physics. The audits agreed on 442,928 painted instances, 2,600 native cells, the outer woodland, course cells and all 67 automatic replay cameras. The six archive files and all archived chunks matched by digest. The complete run took 239.75 s before and 167.15 s after, with time varying in the other phases and different background load. The placement measurement identifies the direct effect more closely. This change concerns generating the stage. Driving performance and the number of runtime scenery groups are outside the projection change.

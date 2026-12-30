@@ -8,6 +8,7 @@ import re
 import struct
 import sys
 import shutil
+from itertools import batched
 from application import configure, install_decoder
 configure()
 from functools import lru_cache
@@ -170,6 +171,38 @@ class Track:
         hit=self.ground.sample(x,y)
         return float(s),offset,float(np.min(dist-width/2)),hit
 
+    def _road_projections(self, points):
+        """Batch the same segment search used by Track.anchor."""
+        xy = np.asarray(points, dtype=float)
+        _, nearest = self.index.query(xy, k=8)
+        # Scalar anchor uses sorted unique indices. Repeated candidates have
+        # identical distance and width, so sorting suffices to preserve ties.
+        segments = np.sort(np.clip(np.concatenate((nearest, nearest-1), axis=1),
+                                   0, len(self.points)-2), axis=1)
+        a = self.points[segments, :2]
+        v = self.points[segments+1, :2]-a
+        fraction = np.clip(np.sum((xy[:, None]-a)*v, axis=2)/np.sum(v*v, axis=2), 0., 1.)
+        delta = xy[:, None]-(a+fraction[:, :, None]*v)
+        distances = np.linalg.norm(delta, axis=2)
+        row = np.arange(len(xy))
+        column = distances.argmin(axis=1)
+        best = segments[row, column]
+        along = fraction[row, column]
+        station = self.station[best]+along*(self.station[best+1]-self.station[best])
+        width = self.width[segments]+fraction*(self.width[segments+1]-self.width[segments])
+        normal = np.asarray(self.road['road_right'])[best]
+        closest_delta = delta[row, column]
+        terms = closest_delta*normal
+        dot = np.sum(terms, axis=1)
+        # Match the scalar dot product near zero, where rounding could flip a sign.
+        scale = np.abs(terms).sum(axis=1)
+        uncertain = np.flatnonzero((scale > 0.) & (np.abs(dot) <= np.finfo(float).eps*scale))
+        for index in uncertain:
+            dot[index] = np.dot(closest_delta[index], normal[index])
+        offset = np.sign(dot)*distances[row, column]
+        clearance = (distances-width*.5).min(axis=1)
+        return np.column_stack((station, offset, clearance))
+
 @lru_cache(8)
 def track(key):
     if key not in STAGES:refresh_stages(STAGES)
@@ -272,30 +305,43 @@ def _locate_placements(t, placements):
     from hafren_dressing import poses
     library = catalog()
     dressing = poses(t)
-    for p in placements:
-        fitted = dressing.get(p['id'])
-        if fitted and all(p[k] == fitted['placement'][k] for k in ('asset', 'x', 'y', 'angle', 'scale')):
-            yield fitted['station_m'], fitted['right_m'], 0., fitted['position'][2], fitted['axes']
-            continue
-        asset = library[p["asset"]]
-        x, y = p["x"], p["y"]
-        s, offset, clear, hit = t.anchor(x, y)
-        if not hit or clear < 0:
-            yield PlacementError(dict(id=p['id'], asset_name=asset['name'], x=x, y=y,
-                                      station_m=s, reason='road' if clear < 0 else 'ground',
-                                      can_omit=is_imported(t.key) and not p['id'].startswith('event-')))
-            continue
-        if asset["group"] == "Terrain":
-            yield s, offset, clear, hit[0], None
-            continue
-        if p['asset'] in LIFT and generated(p):
-            z,axes = seated(t.ground,p,hit[0])
-            yield s, offset, clear, z, axes
-            continue
-        # The fence glyph is long along local Y; these stock meshes are long along X.
-        a=p["angle"] + (math.pi/2 if p["asset"] in X_AXIS_FENCES else 0);c,b=math.cos(a),math.sin(a)
-        axes=grass_axes(t.ground,x,y,hit[0],a) if p["asset"] in SLOPE_ALIGNED_MESHES else [[c,b,0],[-b,c,0],[0,0,1]]
-        yield s, offset, clear, hit[0], axes
+    for batch in batched(placements, 4096):
+        fitted = [dressing.get(p['id']) for p in batch]
+        overrides = [
+            record if record and all(p[k] == record['placement'][k]
+                                     for k in ('asset', 'x', 'y', 'angle', 'scale')) else None
+            for p, record in zip(batch, fitted, strict=True)
+        ]
+        pending = [(p['x'], p['y']) for p, record in zip(batch, overrides, strict=True) if not record]
+        if isinstance(t, Track) and len(pending) >= 16:
+            projections = t._road_projections(pending)
+            located = ((float(s), float(offset), float(clear), t.ground.sample(x, y))
+                       for (s, offset, clear), (x, y) in zip(projections, pending, strict=True))
+        else:
+            located = (t.anchor(x, y) for x, y in pending)
+        for p, fitted in zip(batch, overrides, strict=True):
+            if fitted:
+                yield fitted['station_m'], fitted['right_m'], 0., fitted['position'][2], fitted['axes']
+                continue
+            asset = library[p["asset"]]
+            x, y = p["x"], p["y"]
+            s, offset, clear, hit = next(located)
+            if not hit or clear < 0:
+                yield PlacementError(dict(id=p['id'], asset_name=asset['name'], x=x, y=y,
+                                          station_m=s, reason='road' if clear < 0 else 'ground',
+                                          can_omit=is_imported(t.key) and not p['id'].startswith('event-')))
+                continue
+            if asset["group"] == "Terrain":
+                yield s, offset, clear, hit[0], None
+                continue
+            if p['asset'] in LIFT and generated(p):
+                z,axes = seated(t.ground,p,hit[0])
+                yield s, offset, clear, z, axes
+                continue
+            # The fence glyph is long along local Y; these stock meshes are long along X.
+            a=p["angle"] + (math.pi/2 if p["asset"] in X_AXIS_FENCES else 0);c,b=math.cos(a),math.sin(a)
+            axes=grass_axes(t.ground,x,y,hit[0],a) if p["asset"] in SLOPE_ALIGNED_MESHES else [[c,b,0],[-b,c,0],[0,0,1]]
+            yield s, offset, clear, hit[0], axes
 
 
 def scene_export(doc, *, locate=None, omit_unplaceable=False):
