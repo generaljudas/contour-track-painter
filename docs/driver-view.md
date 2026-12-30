@@ -55,7 +55,7 @@ These are upper limits. The renderer prioritises nearby objects, skips tiny deta
 
 - Use this view to check spacing, scale, road clearance and whether one object hides another. It uses the LiDAR ground, the driving mesh, and readable mesh sections and colour textures from your installed catalog. The road texture width changes the verge treatment only.
 - Nearby content loads in batches. Wait for **Loading** and **Fitting ground** to clear before judging contact. The placement ghost starts upright. After placement, supported roadside vegetation uses the build's slope and ground fitting. Hover over the status for warnings about unreadable models or textures.
-- This is Contour's WebGL renderer. Light, clouds, shadows, colour, foliage masks, ground blending and viewing distances are approximations. Some objects may show only their geometry or be missing. The preview shows the standard surround, including on routes with custom post-build scenery.
+- In the source preview, roads, terrain and scenery use their material colours without shadows or directional lighting. Haze starts beyond 100 m. This does not change lighting in ACR. Clouds, colour, foliage masks, ground blending and viewing distances are approximations. Some objects may show only their geometry or be missing. The preview shows the standard surround, including on routes with custom post-build scenery.
 - ACR remains the reference for final appearance and for physics, collisions, streaming and driving. Generated spectators, crowd reactions, linked tape, gameplay marshals, the loading screen and replay playback require a built stage. Driver view edits the local draft.
 
 ## What would establish a match with ACR?

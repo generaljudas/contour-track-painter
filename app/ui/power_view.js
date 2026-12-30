@@ -83,7 +83,7 @@ export class PowerDriver{
     geo.reference=true;
     geo.tint=[.125,.10,.105];
     const batch=new InstanceBatch();
-    batch.add({x:0,y:0,scale:1},[0,1,0,0,0,1,0,0,0,1],0,false);
+    batch.add({x:0,y:0,scale:1},[0,1,0,0,0,1,0,0,0,1],0);
     batch.upload(geo);
    }
   }catch(error){

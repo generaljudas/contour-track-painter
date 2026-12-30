@@ -61,7 +61,7 @@ export class DressingDriver{
   for(const geo of Object.values(meshes))geo.batch.reset();
   function add(geo,[x,y,z,heading=0]){
    const item={x,y,scale:1,angle:heading*Math.PI/180};
-   geo.batch.add(item,poseOf(item,z,false),0,false);
+   geo.batch.add(item,poseOf(item,z,false),0);
   }
   for(const key of ['people','runners','marshals','signs']){
    for(const point of layout[key]){
@@ -78,7 +78,7 @@ export class DressingDriver{
    add(meshes.post,[b[0],b[1],b[2]-1.13]);
    const at={x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,scale:1};
    const pose=[(a[2]+b[2])/2,dx,dy,dz,-dy/length,dx/length,0,0,0,1];
-   meshes.tape.batch.add(at,pose,0,false);
+   meshes.tape.batch.add(at,pose,0);
   }
   const visible=Object.values(meshes).filter(geo=>geo.batch.length);
   for(const geo of visible)geo.batch.upload(geo);

@@ -82,8 +82,8 @@ export class Driver {
    const v=floats(3*info.vertices), f=indices(info.indices);
    const roadFrame=floats(3*info.vertices), vergeFrame=floats((info.sketch_room?4:3)*info.ground);
    if(info.ground*3!==survey.v.length)throw Error('Survey changed');
-   this.road=this.renderer.geometry(surfaceVertices(v,f,roadFrame),f,1,[{count:f.length}]);
-   this.ground=this.renderer.geometry(surfaceVertices(survey.v,survey.f,vergeFrame),survey.f,2,
+   this.road=this.renderer.geometry(surfaceVertices(v,roadFrame),f,1,[{count:f.length}]);
+   this.ground=this.renderer.geometry(surfaceVertices(survey.v,vergeFrame),survey.f,2,
     [{count:survey.f.length,texture:this.verge}],null,info.sketch_room);
    // A second triangle index includes the road solely for brush ray hits.
    const combined=new Float32Array(survey.v.length+v.length);
@@ -113,13 +113,13 @@ export class Driver {
     if(this.generation!==generation||change!==this.horizonRequest)return;
     this.surround?.dispose();
     const v=floats(3*info.vertices),f=indices(info.indices);
-    const normal=floats(v.length);
+    floats(v.length); // Skip the shared terrain packet’s normal vectors.
     const frame=new Float32Array(v.length);
     if(info.sketch_gravel){
      const distance=floats(info.vertices);
      for(let i=0;i<distance.length;i++)frame[i*3+2]=distance[i];
     }
-    this.surround=this.renderer.geometry(surfaceVertices(v,f,frame,normal),f,3,
+    this.surround=this.renderer.geometry(surfaceVertices(v,frame),f,3,
      [{count:f.length,texture:this.verge}]);
     this.surround.sketchGravel=!!info.sketch_gravel;
    }).catch(()=>{if(this.generation===generation&&change===this.horizonRequest){this.surround?.dispose();this.surround=null;this.warnings.add('Surround unavailable')}})
@@ -399,7 +399,7 @@ export class Driver {
    // Selected instances form a prefix in each mesh batch. Signed IDs mark
    // their colour while the picking shader recovers their individual IDs.
    if(active){geo.focusCount++;selectedIndex=id}
-   data.add(p,pose,active&&!ghost?-id-3:id,!geo.distant&&dist<=76+radius);
+   data.add(p,pose,active&&!ghost?-id-3:id);
   };
   if(preview){
    const ghost=!preview.valid?-2:selection.size?-3:-1;

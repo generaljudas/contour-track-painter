@@ -31,14 +31,14 @@ assert.equal(hitSurface(survey,[4,4,2],[0,0,-1]),null);
 const painted=paintedFaces(survey,[{asset:'old',x:1,y:1,radius:2},{asset:'new',x:2,y:2,radius:.4}]);
 assert.deepEqual(painted.get('new'),[2,1,3]);
 assert.deepEqual(painted.get('old'),[0,1,2,4,5,6]);
-const vertices=surfaceVertices(survey.v,survey.f,null);
-assert.equal(vertices.length,63);
-assert.ok(vertices[5]>0);
+const vertices=surfaceVertices(survey.v,new Float32Array(21).fill(.75));
+assert.equal(vertices.length,42);
+assert.deepEqual([...vertices.slice(3,9)],[.75,.75,.75,3,0,0]);
 const sketchFrame=new Float32Array(28).fill(2.5);
-const sketchVertices=surfaceVertices(survey.v,survey.f,sketchFrame);
-assert.equal(sketchVertices.length,70);
-assert.equal(sketchVertices[9],2.5);
-assert.equal(sketchVertices[10],3);
+const sketchVertices=surfaceVertices(survey.v,sketchFrame);
+assert.equal(sketchVertices.length,49);
+assert.equal(sketchVertices[6],2.5);
+assert.equal(sketchVertices[7],3);
 // Custom painted patches must use the same vertex stride as the underlying verge.
 const patchDriver={survey,camera,paint:[],ground:{buffer:{},sketchRoom:true},colour:()=>({}),
  renderer:{geometry:(_v,_f,_kind,_parts,buffer,sketchRoom)=>({buffer,sketchRoom})}};
@@ -57,7 +57,7 @@ const dressing=new DressingDriver({geometry:(vertices,indices)=>{
 }});
 const preview={people:[[1,2,3,90],[400,0,0,0]],runners:[],marshals:[],signs:[],tape:[[[0,1,2],[3,5,3]]]};
 const visible=dressing.draw(preview,0,0,50);
-assert.ok(visible.every(geo=>geo.reference&&geo.shadowCount===0));
+assert.ok(visible.every(geo=>geo.reference));
 const {people,tape,post}=dressing.meshes;
 assert.equal(people.data.length,14);
 assert.deepEqual(people.data.slice(0,4),[1,2,3,1]);

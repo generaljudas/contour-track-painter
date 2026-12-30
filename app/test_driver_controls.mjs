@@ -91,15 +91,14 @@ near(bounds[3],Math.sqrt(12)*1.05);
 const instances=new InstanceBatch();
 const mesh={upload(data){this.values=data.slice()},triangles:14,bounds,parts:[]};
 const pose=[37,1,0,0,0,1,0,0,0,1];
-for(let i=0;i<138;i++)instances.add(item,pose,i,i<5);
+for(let i=0;i<138;i++)instances.add(item,pose,i);
 instances.upload(mesh);
 assert.equal(mesh.values.length,138*14);
 assert.equal(mesh.values[137*14+13],137);
 assert.equal(mesh.values[2],37);
-assert.equal(mesh.shadowCount,5);
-instances.reset();instances.add(item,pose,77,false);instances.upload(mesh);
+instances.reset();instances.add(item,pose,77);instances.upload(mesh);
 assert.equal(mesh.values.length,14);
-assert.equal(mesh.shadowCount,0);
+assert.equal(mesh.values[13],77);
 
 // Select the second of two copies. During a drag the original must disappear,
 // and only the replacement may occupy the first (outlined) instance slot.
