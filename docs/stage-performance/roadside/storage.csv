@@ -1,0 +1,3 @@
+live,slots,leaves,nodes,bytes,active_component_bytes,other_exports_bytes,header_bytes,key,groups,pinned,one_package_groups,boxes,stations,selected_p50,selected_p95,selected_bytes_p50,selected_bytes_p95,selected_boxes_p50,selected_boxes_p95,entries_p50,entries_p95,entries_max
+561172,665728,665728,728125,639876603,139241530,468129340,32505733,Wales-forest,4165,0,52,53,336,1636.0,2459.5,252677598.0,381044329.0,16.0,20.25,0.0,190.1,483
+408917,547512,547512,596397,1288977882,117291258,1098895692,72790932,Wales-desert,9777,0,167,30,336,4046.0,6072.0,533415455.0,800518925.0,11.0,17.0,0.0,484.7,1318

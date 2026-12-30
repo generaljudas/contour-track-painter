@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import ground_sampling as sampling
 import numpy as np
-from project import Ground
+from project import Ground, Track
 
 
 def surface(triangles):
@@ -23,6 +23,25 @@ def query(ground, points):
     grad = np.empty((len(points), 2))
     z = sampling.sample_heights(ground, points, grades=grade, gradients=grad)
     return np.column_stack((z, grade, grad))
+
+
+class RoadProjections(unittest.TestCase):
+    def test_batch_agrees_with_independent_anchor_on_both_arms(self):
+        from scipy.spatial import cKDTree
+
+        road = Track.__new__(Track)
+        road.points = np.array([[0, 0, 0], [7, 0, .3], [15, .5, .7],
+                                [17, 3, 1], [14, 6, 1.3], [3, 6., 2]])
+        road.station = np.r_[0., np.cumsum(np.linalg.norm(np.diff(road.points, axis=0), axis=1))]
+        road.width = np.array([3.5, 4, 5, 7, 5, 4])
+        right = np.gradient(road.points[:, :2], axis=0)[:, [1, 0]]*[-1, 1]
+        road.road = {'road_right': (right / np.linalg.norm(right, axis=1)[:, None]).tolist()}
+        road.index = cKDTree(road.points[:, :2])
+        road.ground = surface([[[0, -10, 1], [30, -10, 10], [0, 30, 5]]])
+        xy = np.vstack((road.points[:, :2], [[3., 3.], [7., 3.], [24., 2.]],
+                        np.random.default_rng(7).uniform((-5,-5), (24,12.), (4200,2))))
+        expected = [road.anchor(*point)[:3] for point in xy]
+        np.testing.assert_array_equal(road._road_projections(xy), expected)
 
 
 class SamplingTests(unittest.TestCase):
