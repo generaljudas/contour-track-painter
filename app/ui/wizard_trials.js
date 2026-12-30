@@ -40,7 +40,7 @@ export function candidate(base,{kind,value,radius,seed}){
   if(width===base.width)throw Error('That’s the current width. Choose another value.');
   return {patch:{road_texture_width_m:width},summary:'Visual verge only · '+label(kind,base.width??-.5)+' → '+label(kind,value)+' per side'};
  }
- if(!base.visible)throw Error('Enable Painted edits to see the plants first.');
+ if(!base.visible)throw Error('Enable Stage assets to see the plants first.');
  if(![60,150,300].includes(radius))throw Error('Choose a distance in the experiment panel.');
  const {rows,assets,center:[cx,cy],survey}=base;
  const nearby=base.nearby(radius+1),occupied=occupancy(),changes=new Map();

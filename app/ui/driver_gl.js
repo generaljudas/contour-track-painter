@@ -12,6 +12,7 @@ uniform bool distant;
 const vertex = `#version 300 es
 ${common}
 layout(location=0) in vec3 position;
+layout(location=1) in float light;
 layout(location=2) in vec4 frame;
 layout(location=3) in vec4 origin;
 layout(location=4) in mat3 axes;
@@ -19,11 +20,12 @@ layout(location=7) in float index;
 uniform vec2 outlineOffset;
 uniform vec4 bounds;
 out vec3 pos, uv;
-out float room;
+out float room, brightness;
 uniform bool sketchRoom;
 flat out int object;
 void main() {
  pos=kind==0 ? origin.xyz+axes*position*origin.w : position;
+ brightness=light;
  uv=frame.xyz;
  room=sketchRoom ? frame.w : 1000.;
  if(distant){
@@ -52,7 +54,7 @@ void main() {
 const fragment = `#version 300 es
 ${common}
 in vec3 pos, uv;
-in float room;
+in float room, brightness;
 flat in int object;
 uniform sampler2D albedo, gravel;
 uniform vec3 tint, foliageGain;
@@ -107,10 +109,9 @@ void main() {
    float blend=kind==1 ? 0. : smoothstep(max(0.,endFade-2.*blendRadius),endFade,uv.z);
    soil=mix(road,soil,blend);
   }
-  base.rgb=soil;
+  base.rgb=soil*brightness;
  }
- // Preview uses the surface colour directly, including distant object
- // atlases. Keep aerial perspective beyond the immediate editing area.
+ // Keep foliage and scenery at their material colour at every distance.
  if(pass==4){pixel=vec4(base.rgb,1.);return;}
  float haze=1.-exp(-max(0.,length(pos-eye)-100.)*.00082);
  vec3 colour=mix(base.rgb,vec3(.79,.84,.87),haze);
@@ -235,8 +236,9 @@ export class Renderer {
    gl.vertexAttribDivisor(i,divisor);
   }
   // Model packets keep their original normal slots. Ground buffers
-  // contain only positions and texture coordinates.
-  const offset=kind===0?6:3, width=kind===0?2:sketchRoom?4:3;
+  // have one baked light value between position and texture coordinates.
+  const offset=kind===0?6:4, width=kind===0?2:sketchRoom?4:3;
+  if(kind!==0)attr(1,1,offset+width,3);
   attr(0,3,offset+width,0);attr(2,width,offset+width,offset);
   if(instances) {
    gl.bindBuffer(gl.ARRAY_BUFFER,instances);

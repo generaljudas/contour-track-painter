@@ -18,7 +18,7 @@ const entries=[
  ['Brush','Object scale','','ctl-size'],
  ['Brush','Paint seed','','seed'],
  ['Brush','Erase scope','','eraseScope'],
- ['Brush','Map layers and contours','','showContour'],
+ ['Brush','Stage assets visibility (foliage and props)','','showEdits'],
  ['Stage','Ecosystem and landmark proposals','','ecosystem'],
  ['Stage','Visit generated landmarks','','browseSites'],
  ['Stage','Custom autofill and landmarks','','siteMode'],

@@ -194,6 +194,17 @@ def load(instance, key):
     # Keep the saved revision so the locked draft can be upgraded atomically.
     from showcases import refresh_official_road
     refresh_official_road(instance)
+    if metadata['source'].get('kind') == 'contour-sketch/1':
+        from horizon import SKETCH_HILLS_VERSION, fit_sketch_hills
+        if instance.road.get('sketch_hills', 0) < SKETCH_HILLS_VERSION:
+            # Older sketches froze the banks before adjacent legs were fitted.
+            # Only derive heights. Preserve every XY, face, placement and the
+            # original sharing baseline. Preview and cook use the same mesh.
+            instance.source_road = instance.road
+            terrain = {k: dict(m) for k, m in instance.road['terrain'].items()}
+            instance.road = dict(instance.road, terrain=terrain)
+            fit_sketch_hills(instance.road)
+            instance.hash = fingerprint(instance.road)
     instance.scenery = dict(format='creator-scene/1', stage=key, road_sha256=instance.hash,
                             assets={}, instances=[])
     instance.ground = Ground(instance.road)

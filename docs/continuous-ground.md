@@ -4,6 +4,8 @@
 
 ## Free Draw hairpins in the source preview
 
+[Bank fitting](../app/horizon.py) spreads large elevation changes across nearby Free Draw verges and limits abrupt slope changes at the shoulder and between turns. The lane, shoulder and horizontal footprint stay fixed. Older sketches use the revised heights in memory for ground sampling, preview and new builds. The original road file and sharing baseline stay intact. A fresh build is needed to update an installed stage. Very close roads at different heights can still require steep banks.
+
 Where the physical verge narrows, a visual gravel margin can continue onto the 360° terrain. [The ground writer](../app/continuous_ground.py) measures clearance to both lane edges in three dimensions. Sampling around each point softens the peak between two close edges. Driver and fresh gravel builds use this field across the join. The builder assigns each visual triangle once and reuses the edge material at the seam. Measured surveys, pavement and the pinned driver recipe keep their existing treatment.
 
 Check both directions of a hairpin at the default 5.5 m extension, at a smaller width and with the extension disabled. Compare the inside pocket with a straight and an adjacent road at another elevation. [The mask and section tests](../app/test_continuous_ground.py) check these boundaries. In-game material appearance still needs a drive.

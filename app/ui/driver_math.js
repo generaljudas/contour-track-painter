@@ -82,13 +82,34 @@ export function parsePacket(buffer) {
  return {info, floats:n=>take(Float32Array,n), indices:n=>take(Uint32Array,n), bytes:n=>take(Uint8ClampedArray,n)};
 }
 
-export function surfaceVertices(v, frame) {
+// Bake a soft fixed light once per surface. The surround already supplies
+// vertex normals. For the road and verges, accumulate area-weighted normals.
+function surfaceNormals(v,faces){
+ const n=new Float32Array(v.length);
+ for(let i=0;i<faces.length;i+=3){
+  const a=faces[i]*3,b=faces[i+1]*3,c=faces[i+2]*3;
+  const x=v[b]-v[a],y=v[b+1]-v[a+1],z=v[b+2]-v[a+2];
+  const u=v[c]-v[a],w=v[c+1]-v[a+1],h=v[c+2]-v[a+2];
+  const nx=y*h-z*w,ny=z*u-x*h,nz=x*w-y*u;
+  const sign=nz<0?-1:1;
+  for(let k=i;k<i+3;k++){
+   const j=3*faces[k];
+   n[j]+=sign*nx;n[j+1]+=sign*ny;n[j+2]+=sign*nz;
+  }
+ }
+ return n;
+}
+
+export function surfaceVertices(v, frame, faces, normals=surfaceNormals(v,faces)) {
  const width=frame.length===v.length/3*4?4:3;
- const out=new Float32Array(v.length/3*(3+width));
+ const out=new Float32Array(v.length/3*(4+width));
  for(let i=0;i<v.length/3;i++){
-  const base=i*(3+width);
+  const base=i*(4+width);
+  const x=normals[3*i],y=normals[3*i+1],z=normals[3*i+2];
+  const length=Math.sqrt(x*x+y*y+z*z);
+  out[base+3]=length?Math.max(.69,Math.min(1.08,.72+(.28*z-.17*x-.21*y)/length)):1;
   for(let j=0;j<3;j++)out[base+j]=v[3*i+j];
-  for(let j=0;j<width;j++)out[base+3+j]=frame[i*width+j];
+  for(let j=0;j<width;j++)out[base+4+j]=frame[i*width+j];
  }
  return out;
 }

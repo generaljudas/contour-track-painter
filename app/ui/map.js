@@ -87,11 +87,11 @@ export class View{
   if(this.mode==="plan"&&s.cursor&&s.tool!=="pan"&&s.tool!=="dropper"){const [x,y]=s.cursor,r=s.radius*this.z;c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=s.tool==="erase"?"#ce704329":"#355f422b";c.fill();c.lineWidth=1.5;c.setLineDash([5,3]);c.strokeStyle=s.tool==="erase"?"#a54925":"#203d2c";c.stroke();c.setLineDash([]);c.fillRect(x-2,y-2,4,4)}
  }
  plan(c,s){
-  const index=s.edits?this.painted(s):null;
+  const index=this.painted(s);
   this.planTiles.draw(c,this,s,(painter,x,y,size)=>this.planTile(painter,s,index,x,y,size));
   this.routeOverlay(c);
   if(s.edits)drawPower(this,c,s.doc.added);
-  if(s.dressing)this.dressingOverlay(c,s.dressing);
+  if(s.edits&&s.dressing)this.dressingOverlay(c,s.dressing);
  }
  dressingOverlay(c,layout){
   const size=Math.max(1.3,Math.min(6,this.z*.38));
@@ -148,7 +148,7 @@ export class View{
   c.fillStyle="#e2e5d5";c.fillRect(0,0,W,H);let grid=10;while(grid*z<35)grid*=2;c.strokeStyle="#bfc8b480";c.lineWidth=.6;c.beginPath();for(let x=Math.ceil(x0/grid)*grid;x<x1;x+=grid){let px=P(x,0)[0];c.moveTo(px,0);c.lineTo(px,H)}for(let y=Math.ceil(y0/grid)*grid;y<y1;y+=grid){let py=P(0,y)[1];c.moveTo(0,py);c.lineTo(W,py)}c.stroke();
   const v=su.v,f=su.f,low=z<.38;
   if(!low){const ids=su.tris.query(x0,y0,x1,y1),segments=[];for(let i of ids){let a=3*f[i],b=3*f[i+1],d=3*f[i+2];let pp=[P(v[a],v[a+1]),P(v[b],v[b+1]),P(v[d],v[d+1])];c.fillStyle=su.shades[i/3];c.strokeStyle=c.fillStyle;c.lineWidth=.65;c.beginPath();c.moveTo(...pp[0]);c.lineTo(...pp[1]);c.lineTo(...pp[2]);c.closePath();c.fill();c.stroke();
-   if(s.contour&&z>.7){const zz=[v[a+2],v[b+2],v[d+2]],step=z>2?2:5;for(let h=Math.ceil(Math.min(...zz)/step)*step;h<=Math.max(...zz);h+=step){let edges=[];for(let k=0;k<3;k++){let l=(k+1)%3;if((zz[k]<h)===(zz[l]<h))continue;let t=(h-zz[k])/(zz[l]-zz[k]);edges.push([pp[k][0]+t*(pp[l][0]-pp[k][0]),pp[k][1]+t*(pp[l][1]-pp[k][1])])}if(edges.length===2)segments.push(edges)}}}
+   if(z>.7){const zz=[v[a+2],v[b+2],v[d+2]],step=z>2?2:5;for(let h=Math.ceil(Math.min(...zz)/step)*step;h<=Math.max(...zz);h+=step){let edges=[];for(let k=0;k<3;k++){let l=(k+1)%3;if((zz[k]<h)===(zz[l]<h))continue;let t=(h-zz[k])/(zz[l]-zz[k]);edges.push([pp[k][0]+t*(pp[l][0]-pp[k][0]),pp[k][1]+t*(pp[l][1]-pp[k][1])])}if(edges.length===2)segments.push(edges)}}}
    c.strokeStyle="#65765079";c.lineWidth=.7;c.beginPath();for(let [a,b] of segments){c.moveTo(...a);c.lineTo(...b)}c.stroke()
   }
   const pad=(index?.margin??0)+4/z;
@@ -158,7 +158,7 @@ export class View{
   const ri=su.segments.query(x0-roadPad,y0-roadPad,x1+roadPad,y1+roadPad);
   c.lineCap="round";for(const [color,extra] of [["#a19478",1.8],[s.doc.pavement?"#535d63":"#ede2c7",0]]){c.strokeStyle=color;for(let i of ri){let a=road[i],b=road[i+1];c.lineWidth=Math.max(low?1.7:1,((a[3]+2*(s.doc?.road_texture_width_m??0))*z)+extra);c.beginPath();c.moveTo(...P(a[0],a[1]));c.lineTo(...P(b[0],b[1]));c.stroke()}}
   const item=(asset,x,y,sz,ang,ed,highlighted=false)=>{let a=s.assets.get(asset);if(!a)return;if(ed)[x,y]=fenceCenter(asset,sz,x,y,ang);let r=(ed&&fenceLength(asset,sz)!==null?fenceLength(asset,sz)/2:s.radiusFor(a)*sz)*z;glyph(c,a.group,...P(x,y),Math.max(highlighted?2.4:1.2,r),ang,tint(a),ed,highlighted)};
-  if(s.base&&!low){
+  if(s.edits&&!low){
    if(su.plantMargin===undefined){
     su.plantMargin=0;
     for(const p of su.stage.plants){const a=s.assets.get(p[1]);if(a)su.plantMargin=Math.max(su.plantMargin,1.25*s.radiusFor(a)*p[4])}
@@ -229,8 +229,8 @@ export class View{
    if(p[1]<-1||p[1]-h>H+1)return;
    draws.push([p[2],null,tint(a),p,r,h]);
   };
-  if(s.base)for(const i of su.plants.query(me[0]-160,me[1]-160,me[0]+160,me[1]+160)){let q=su.stage.plants[i];if(!s.removed.has(q[0]))obj(q,s.assets.get(q[1]),q[2],q[3],q[4])}
-  if(s.edits)for(const i of this.painted(s).query(me[0]-260,me[1]-260,me[0]+260,me[1]+260)){const o=s.doc.added[i];if(Math.hypot(o.x-me[0],o.y-me[1])<260)obj(o,s.assets.get(o.asset),o.x,o.y,o.scale,o.radius)}
+  if(s.edits)for(const i of su.plants.query(me[0]-160,me[1]-160,me[0]+160,me[1]+160)){let q=su.stage.plants[i];if(!s.removed.has(q[0]))obj(q,s.assets.get(q[1]),q[2],q[3],q[4])}
+  for(const i of this.painted(s).query(me[0]-260,me[1]-260,me[0]+260,me[1]+260)){const o=s.doc.added[i];if((s.edits||s.assets.get(o.asset)?.group==="Terrain")&&Math.hypot(o.x-me[0],o.y-me[1])<260)obj(o,s.assets.get(o.asset),o.x,o.y,o.scale,o.radius)}
   for(const [,pts,color,p,r,h] of draws.sort((x,y)=>y[0]-x[0])){c.fillStyle=color;c.beginPath();if(pts){c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.closePath();c.fill();c.strokeStyle=color;c.lineWidth=.8;c.stroke()}else{c.ellipse(p[0],p[1]-h/2,r,Math.max(.5,h/2),0,0,7);c.fill()}}
  }
 }

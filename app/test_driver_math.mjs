@@ -31,20 +31,20 @@ assert.equal(hitSurface(survey,[4,4,2],[0,0,-1]),null);
 const painted=paintedFaces(survey,[{asset:'old',x:1,y:1,radius:2},{asset:'new',x:2,y:2,radius:.4}]);
 assert.deepEqual(painted.get('new'),[2,1,3]);
 assert.deepEqual(painted.get('old'),[0,1,2,4,5,6]);
-const vertices=surfaceVertices(survey.v,new Float32Array(21).fill(.75));
-assert.equal(vertices.length,42);
-assert.deepEqual([...vertices.slice(3,9)],[.75,.75,.75,3,0,0]);
+const vertices=surfaceVertices(survey.v,new Float32Array(21).fill(.75),survey.f);
+assert.equal(vertices.length,49);
+assert.deepEqual([...vertices.slice(4,10)],[.75,.75,.75,3,0,0]);
 const sketchFrame=new Float32Array(28).fill(2.5);
-const sketchVertices=surfaceVertices(survey.v,sketchFrame);
-assert.equal(sketchVertices.length,49);
-assert.equal(sketchVertices[6],2.5);
-assert.equal(sketchVertices[7],3);
+const sketchVertices=surfaceVertices(survey.v,sketchFrame,survey.f);
+assert.equal(sketchVertices.length,56);
+assert.equal(sketchVertices[7],2.5);
+assert.equal(sketchVertices[8],3);
 // Custom painted patches must use the same vertex stride as the underlying verge.
 const patchDriver={survey,camera,paint:[],ground:{buffer:{},sketchRoom:true},colour:()=>({}),
  renderer:{geometry:(_v,_f,_kind,_parts,buffer,sketchRoom)=>({buffer,sketchRoom})}};
 Driver.prototype.materialPaint.call(patchDriver,
  {painted:()=>({query:()=>[0]})},
- {edits:true,doc:{added:[{asset:'dust',x:1,y:1,radius:2}]},assets:new Map([['dust',{group:'Terrain'}]])});
+ {edits:false,doc:{added:[{asset:'dust',x:1,y:1,radius:2}]},assets:new Map([['dust',{group:'Terrain'}]])});
 assert.deepEqual(patchDriver.paint,[patchDriver.ground]);
 const pose=poseOf({angle:0},8,true);
 near(pose[0],8);near(pose[1],0);near(pose[2],1);near(pose[4],-1);

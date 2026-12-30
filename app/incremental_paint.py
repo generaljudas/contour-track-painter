@@ -531,9 +531,11 @@ def select_parent(current, progress, *, preview=False):
             # Reapply manual exclusions to the trees on the measured apron.
             return None
         from continuous_ground import joined_width
+        route = track(current['stage'])
         if (audit.get('writers') != writers(forest=forest, wide_survey=wide,
-                                            joined_gravel=bool(joined_width(track(current['stage']), current)),
-                                            extended=forest and extended_visibility(track(current['stage'])))
+                                            sketch_hills=bool(getattr(route, 'road', {}).get('sketch_hills')),
+                                            joined_gravel=bool(joined_width(route, current)),
+                                            extended=forest and extended_visibility(route))
                 or audit.get('photo_sha256') != fingerprint(current.get('loading_photo'))):
             return None
         from landmark_assets import HARD, generated
