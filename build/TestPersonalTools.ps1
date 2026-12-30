@@ -158,6 +158,14 @@ addEventListener('DOMContentLoaded',async()=>{
    const frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
    const map=()=>el('map').toDataURL();
    await frame();
+   check(el('mapLayers').querySelectorAll('input').length===1&&el('mapLayers').textContent.includes('Stage assets'),'Visibility control');
+   await frame();
+   const shown=map();
+   el('showEdits').click();await frame();
+   check(map()!==shown&&count()===240,'Hide scenery without editing it');
+   el('showEdits').click();await frame();
+   const restored=map();
+   check(restored===shown,'Restore scenery '+shown.length+' '+restored.length);
    el('trialStart').click();await frame();
    check(!el('trialReview').hidden&&!el('wizardTrials').hidden&&el('undo').disabled,'Local Autofill preview '+el('helperNote').textContent);
    const after=map();
@@ -177,15 +185,15 @@ addEventListener('DOMContentLoaded',async()=>{
    const sample=document.createElement('canvas').getContext('2d');
    sample.drawImage(img,0,0,300,150);
    check(new Set(sample.getImageData(0,0,300,150).data).size>20,'Blank driver preview');
-   // Moving the camera over a ridge must preserve both faces' material colour.
+   // Fixed vertex lighting distinguishes the slopes without moving with the camera.
    const {Renderer}=await import(new URL('/driver_gl.js',location.href).href);
    const {surfaceVertices}=await import(new URL('/driver_math.js',location.href).href);
    const canvas=document.createElement('canvas');
    canvas.width=canvas.height=64;
    const renderer=new Renderer(canvas),gl=renderer.gl;
-   const positions=new Float32Array([-4,-4,0, 0,-4,3, 4,-4,0, -4,4,0, 0,4,3, 4,4,0]);
-   const faces=new Uint32Array([0,1,3,3,1,4,1,2,4,4,2,5]);
-   const ridge=renderer.geometry(surfaceVertices(positions,new Float32Array(positions.length)),faces,3,[{count:faces.length}]);
+   const positions=new Float32Array([-4,-4,0, 0,-4,3, -4,4,0, 0,4,3, 0,-4,3, 4,-4,0, 0,4,3, 4,4,0]);
+   const faces=new Uint32Array([0,1,2,2,1,3,4,5,6,6,5,7]);
+   const ridge=renderer.geometry(surfaceVertices(positions,new Float32Array(positions.length),faces),faces,3,[{count:faces.length}]);
    ridge.tint=[.4,.6,.8];
    const camera={forward:[0,0,-1],right:[1,0,0],up:[0,1,0],tx:.5,ty:.5};
    const scene={camera,ground:[ridge],objects:[],focus:[],width:0};
@@ -195,7 +203,8 @@ addEventListener('DOMContentLoaded',async()=>{
     renderer.render(scene);
     for(const x of [16,48]){
      gl.readPixels(x,32,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
-     check([102,153,204].every((v,i)=>Math.abs(pixel[i]-v)<=1),'Unexpected terrain shading '+pixel);
+     const gain=x<32?1.046:.842;
+     check([102,153,204].every((v,i)=>Math.abs(pixel[i]-v*gain)<=1),'Unexpected terrain shading '+pixel);
     }
    }
    check(gl.getError()===gl.NO_ERROR,'Driver lighting WebGL error');

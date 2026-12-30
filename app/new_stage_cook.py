@@ -32,7 +32,7 @@ def extended_visibility(track):
 
 
 def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=False, extended=False,
-            power_lines=False, joined_gravel=False):
+            power_lines=False, joined_gravel=False, sketch_hills=False):
     # Stored in the build and the pending job. Only the road writer
     # participates in the immutable ground key.
     from replay_cameras import VERSION as replay, TRIAL_VERSION
@@ -65,6 +65,9 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         del versions['gravel_uv'], versions['gravel_surface']
         from forest_pavement import STYLE as pavement_style
         versions.update(forest_pavement=19, ground=pavement_style)
+    if sketch_hills:
+        from horizon import SKETCH_HILLS_VERSION
+        versions['sketch_hills'] = SKETCH_HILLS_VERSION
     if joined_gravel:
         versions['joined_gravel'] = 1
     if power_lines:
@@ -830,6 +833,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision, **recipe,
                 project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(
                     driver_trial=driver_trial, forest=forest, pavement=pavement, joined_gravel=bool(joined),
+                    sketch_hills=bool(track.road.get('sketch_hills')),
                     extended=forest and extended_visibility(track),
                     power_lines=any(r.get('wire_version') or r.get('isolated_support') for r in records),
                     wide_survey=forest and not pavement and dune_fade.wide_survey(track)),

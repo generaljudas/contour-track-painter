@@ -175,6 +175,10 @@ def surface(t, joined=False):
     info = dict(vertices=len(v), indices=f.size, ground=n)
     if sketch:
         info['sketch_room'] = True
+        # The road, shoulder and verge have separate copies of each seam.
+        # Use the same normals there and on the outer landscape.
+        frames.append(_bank_normals(t, None).astype('<f4'))
+        info['shared_normals'] = True
     return packet(info, v, f, frame.astype('<f4'), *frames)
 
 
@@ -204,6 +208,8 @@ def _bank_normals(t, rim):
     banks = [section(m) for m in t.road['terrain'].values()]
     ground = {k: np.vstack([bank[k] for bank in banks]) for k in lane}
     normals, _ = shared_normals(lane, ground)
+    if rim is None:
+        return np.vstack((lane['normal'], normals))
     points = np.vstack((lane['position'], ground['position']))
     error, indices = cKDTree(points).query(rim*100.)
     if error.max() > .002:

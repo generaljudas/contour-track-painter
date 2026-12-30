@@ -27,7 +27,7 @@ import {FirstTrackGuide, installToolTips} from "./guide.js";
 let workUI,lastEditTool="paint";
 const guide=new FirstTrackGuide({isDismissed:()=>rpc('guide.status',{}),dismissForever:()=>rpc('guide.dismiss',{}),onError:message=>note(message)});
 installToolTips();
-const $=id=>document.getElementById(id), view=new View($("map")),ctx={assets:new Map(),tool:"paint",radius:9,base:true,edits:true,contour:true,removed:new Set(),cursor:null};
+const $=id=>document.getElementById(id), view=new View($("map")),ctx={assets:new Map(),tool:"paint",radius:9,edits:true,removed:new Set(),cursor:null};
 const settings={radius:9,density:6,randomness:65,size:100},groups=Object.keys(ink);
 let savedRevision,chosen,doc,stage,gesture,space=false,history=[],future=[],serial=0,saveChain=Promise.resolve(),loadToken=0,loading=false,limit=36,raf=0,brushCount=0,pendingChanges=false,buildJob;
 const note=noticeLog();
@@ -1007,7 +1007,7 @@ function dab(x,y){
   const scope=$("eraseScope").value,old=doc.added.length;
   const selectedOnly=layersUI.active||scope==="asset";
   doc.added=doc.added.filter(p=>(live&&p.id.startsWith('event-'))||(selectedOnly&&p.asset!==chosen.path)||Math.hypot(x-p.x,y-p.y)>r);gesture.count+=old-doc.added.length;
-  if(!layersUI.active&&scope!=="added"&&ctx.base)for(let i of view.survey.plants.query(x-r,y-r,x+r,y+r)){let p=stage.plants[i];if((scope==="all"||p[1]===chosen.path)&&!ctx.removed.has(p[0])&&Math.hypot(p[2]-x,p[3]-y)<=r){doc.removed.push(p[0]);ctx.removed.add(p[0]);gesture.count++}}return
+  if(!layersUI.active&&scope!=="added"&&ctx.edits)for(let i of view.survey.plants.query(x-r,y-r,x+r,y+r)){let p=stage.plants[i];if((scope==="all"||p[1]===chosen.path)&&!ctx.removed.has(p[0])&&Math.hypot(p[2]-x,p[3]-y)<=r){doc.removed.push(p[0]);ctx.removed.add(p[0]);gesture.count++}}return
  }
  let d=settings.density;if(!d)return;const rnd=settings.randomness/100,seed=gesture.seed,ground=chosen.group==="Terrain";
  if(ground&&d===100&&rnd===0){add(x,y,0,1,r);return}
@@ -1076,7 +1076,7 @@ function sampleAsset(xy){
  };
  const [x,y]=view.world(...xy),reach=30/view.z;
  if(ctx.edits)for(const i of view.painted(ctx).query(x-reach,y-reach,x+reach,y+reach)){const item=doc.added[i];consider(item.asset,item.x,item.y,item.scale,true);}
- if(ctx.base)for(const i of view.survey.plants.query(x-reach,y-reach,x+reach,y+reach)){const item=stage.plants[i];if(!ctx.removed.has(item[0]))consider(item[1],item[2],item[3]);}
+ if(ctx.edits)for(const i of view.survey.plants.query(x-reach,y-reach,x+reach,y+reach)){const item=stage.plants[i];if(!ctx.removed.has(item[0]))consider(item[1],item[2],item[3]);}
  if(!best){note("No visible asset under the dropper. Click nearer its center.");return}
  pick(best);desk.section(true);tool(lastEditTool);note("Selected "+best.name+" for "+(lastEditTool==="erase"?"erasing.":"painting."));
 }
@@ -1086,8 +1086,10 @@ canvas.onpointerdown=e=>{
  const xy=coords(e),pan=ctx.tool==='pan'||space||e.button!==0;
  const release=()=>canvas.releasePointerCapture(e.pointerId);
  if(!pan&&assistant.trials.active){note('Apply or revert the Wizard preview before editing. Right-drag to look around.');release();return}
+ if(!pan&&!ctx.edits&&!(ctx.tool==='paint'&&chosen.group==='Terrain')){
+  note('Enable Stage assets to inspect or edit scenery.');release();return;
+ }
  if(live&&!pan){
-  if(!ctx.edits){note('Enable Painted edits to inspect or paint scenery.');release();return}
   if(!driver.ready){note('Waiting for the road survey.');release();return}
   if(e.shiftKey&&!e.ctrlKey&&ctx.tool==='select'&&!moving){
    const p=driver.pick(...xy);
@@ -1207,7 +1209,11 @@ canvas.onwheel=e=>{
 $("plus").onclick=()=>zoom(1.3);$("minus").onclick=()=>zoom(1/1.3);$("fit").onclick=()=>{mode("plan");view.fit();redraw()};$("station").oninput=e=>jump(+e.target.value);$("undo").onclick=()=>hist(true);$("redo").onclick=()=>hist(false);
 $("routeStart").onclick=()=>{if(stage)jump(0)};$("routeFinish").onclick=()=>{if(stage)jump(stage.length)};
 $("stage").onchange=e=>load(e.target.value,null,originals.get(e.target.value)).catch(()=>{});$("planMode").onclick=()=>mode("plan");$("driverMode").onclick=()=>mode("driver");
-for(let [id,key] of [["showPlants","base"],["showEdits","edits"],["showContour","contour"]])$(id).onchange=e=>{ctx[key]=e.target.checked;if(!ctx.edits)selectObject(null);hint();redraw()};
+$('showEdits').onchange=e=>{
+ ctx.edits=e.target.checked;
+ if(!ctx.edits)selectObject(null);
+ else {hint();redraw()}
+};
 for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>{
  if(['paint','erase','stamp'].includes(b.dataset.tool))desk.section(true);
  tool(b.dataset.tool);

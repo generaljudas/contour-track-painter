@@ -93,7 +93,8 @@ def baseline(stage):
     from project import track, read
     from imported_track import is_imported
     t = track(stage)
-    descriptor = dict(stage=stage, revision=t.revision, road_sha256=fingerprint(t.road),
+    road = getattr(t, 'source_road', t.road)
+    descriptor = dict(stage=stage, revision=t.revision, road_sha256=fingerprint(road),
                       originals_sha256=fingerprint(t.instances))
     data = None
     if is_imported(stage):
@@ -107,7 +108,7 @@ def baseline(stage):
                           source=fingerprint(metadata['source']), sample_sha256=fingerprint(sample),
                           metadata_sha256=fingerprint(metadata),
                           environment=metadata['environment'], test_window=metadata.get('test_window'))
-        data = dict(metadata=metadata, road=t.road, sample=sample)
+        data = dict(metadata=metadata, road=road, sample=sample)
     return descriptor, data
 
 

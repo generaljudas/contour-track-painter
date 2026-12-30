@@ -82,8 +82,10 @@ export class Driver {
    const v=floats(3*info.vertices), f=indices(info.indices);
    const roadFrame=floats(3*info.vertices), vergeFrame=floats((info.sketch_room?4:3)*info.ground);
    if(info.ground*3!==survey.v.length)throw Error('Survey changed');
-   this.road=this.renderer.geometry(surfaceVertices(v,roadFrame),f,1,[{count:f.length}]);
-   this.ground=this.renderer.geometry(surfaceVertices(survey.v,vergeFrame),survey.f,2,
+   const laneNormals=info.shared_normals?floats(v.length):undefined;
+   const bankNormals=info.shared_normals?floats(survey.v.length):undefined;
+   this.road=this.renderer.geometry(surfaceVertices(v,roadFrame,f,laneNormals),f,1,[{count:f.length}]);
+   this.ground=this.renderer.geometry(surfaceVertices(survey.v,vergeFrame,survey.f,bankNormals),survey.f,2,
     [{count:survey.f.length,texture:this.verge}],null,info.sketch_room);
    // A second triangle index includes the road solely for brush ray hits.
    const combined=new Float32Array(survey.v.length+v.length);
@@ -113,13 +115,13 @@ export class Driver {
     if(this.generation!==generation||change!==this.horizonRequest)return;
     this.surround?.dispose();
     const v=floats(3*info.vertices),f=indices(info.indices);
-    floats(v.length); // Skip the shared terrain packet’s normal vectors.
+    const normals=floats(v.length);
     const frame=new Float32Array(v.length);
     if(info.sketch_gravel){
      const distance=floats(info.vertices);
      for(let i=0;i<distance.length;i++)frame[i*3+2]=distance[i];
     }
-    this.surround=this.renderer.geometry(surfaceVertices(v,frame),f,3,
+    this.surround=this.renderer.geometry(surfaceVertices(v,frame,f,normals),f,3,
      [{count:f.length,texture:this.verge}]);
     this.surround.sketchGravel=!!info.sketch_gravel;
    }).catch(()=>{if(this.generation===generation&&change===this.horizonRequest){this.surround?.dispose();this.surround=null;this.warnings.add('Surround unavailable')}})
@@ -270,12 +272,11 @@ export class Driver {
  }
  materialPaint(view,state) {
   const [x,y]=this.camera.eye;
-  const key=[state.edits,state.doc.added,state.doc.added.length,Math.floor(x/64),Math.floor(y/64)];
+  const key=[state.doc.added,state.doc.added.length,Math.floor(x/64),Math.floor(y/64)];
   if(this.paintKey?.every((v,i)=>key[i]===v))return;
   this.paintKey=key;
   for(const geo of this.paint)geo.dispose();
   this.paint=[];
-  if(!state.edits)return;
   const marks=[];
   for(const i of view.painted(state).query(x-310,y-310,x+310,y+310)){
    const p=state.doc.added[i];
@@ -308,7 +309,8 @@ export class Driver {
   if(this.greece&&(this.variation!==(state.doc.far_away.variation||0)||
       this.imperial!==(state.doc.far_away.preset==='imperial_360')))this.horizon(state.doc);
   if(!this.ready)return;
-  this.apronFor(state.doc);
+  if(state.edits)this.apronFor(state.doc);
+  else preview=null;
   this.tick=(this.tick||0)+1;
   this.distance.sample(performance.now(),this.busy||this.fitting||this.loadingHorizon);
   const factor=this.distance.factor;
@@ -439,7 +441,7 @@ export class Driver {
       add(p,asset,0,types.get(asset));
      }
   }
-  for(const marker of state.dressing?.course||[]){
+  if(state.edits)for(const marker of state.dressing?.course||[]){
    const p=marker.placement,asset=state.assets.get(p.asset);
    if(!asset)continue;
    const range2=distanceFor(asset.group,factor)**2;
@@ -460,7 +462,7 @@ export class Driver {
    this.power??=new PowerDriver(this.renderer,this.redraw);
    objects.push(...this.power.draw(state.doc,x,y,distanceFor('Props',factor),preview?selection:null));
   }
-  if(state.dressing){
+  if(state.edits&&state.dressing){
    this.dressing??=new DressingDriver(this.renderer);
    objects.push(...this.dressing.draw(state.dressing,x,y,distanceFor('Spectators',factor)));
   }

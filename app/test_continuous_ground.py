@@ -200,6 +200,7 @@ class ContinuousGroundTests(unittest.TestCase):
             self.assertFalse(joined_width(t, dict(doc, **change)))
         self.assertFalse(joined_width(SimpleNamespace(info={}), doc))
         self.assertEqual(writers(joined_gravel=True), dict(writers(), joined_gravel=1))
+        self.assertEqual(writers(sketch_hills=True), dict(writers(), sketch_hills=2))
 
     def test_joined_mask_survives_the_native_gravel_mapper(self):
         from continuous_ground import gravel_phase, _section

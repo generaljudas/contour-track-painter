@@ -70,7 +70,7 @@ export class PlanTiles {
  constructor() { this.tiles = new Map(); }
  draw(ctx, view, state, render) {
   const {w, h, x, y, z, dpr, survey} = view;
-  const key = [survey, z, dpr, state.base, state.edits, state.contour,
+  const key = [survey, z, dpr, state.edits,
    state.highlightedAsset, state.doc.added, state.doc.added.length, state.removed,
    state.removed?.size, state.doc.road_texture_width_m, state.doc.pavement];
   if (!this.key || key.some((v, i) => v !== this.key[i])) {

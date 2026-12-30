@@ -164,21 +164,50 @@ def fit_grades(points, faces, free, *, exterior=False):
                                    np.repeat(faces, 2, axis=0).ravel())),
                         shape=(len(g), len(points))).tocsr()
     original = matrix@points[:, 2]
-    if not exterior and np.max(np.linalg.norm(original.reshape(-1, 2), axis=1)) <= .65:
-        return
+    if not exterior:
+        steep = np.linalg.norm(original.reshape(-1, 2), axis=1) > .65
+        if not steep.any():
+            return
+        # A single steep corner must not relax gentle slopes along the
+        # whole route. Fade the repair across the next two verge widths.
+        sites = points[np.unique(faces[steep]), :2]
+        distance = cKDTree(sites).query(points[:, :2], distance_upper_bound=36.)[0]
+        free = free & (distance < 36.)
+        fade = np.clip((distance[free]-12.)/24., 0., 1.)
     x = matrix[:, free]
     weighted = x.T.multiply(np.repeat(area, 2)).tocsr()
     mass = np.bincount(faces.ravel(), np.repeat(area/3, 3), minlength=len(points))[free]
-    solve = factorized((weighted@x + diags(np.maximum(mass, .01)*.001)).tocsc())
+    # A slope limit alone leaves a hard crease where a shallow bank meets
+    # a steep gap. Penalise changes in slope over a few metres on both
+    # sides of the rim. The area-normalised stiffness matrix approximates
+    # the Laplacian. Fixed shoulder elevations still contribute to it.
+    stiffness = weighted@x
+    anchor = .001 if exterior else .001 + fade**4
+    system = stiffness + diags(np.maximum(mass, .01)*anchor)
+    bias = 0.
+    if not exterior:
+        bend = stiffness.T@diags(2.5**2/np.maximum(mass, .01))
+        system = system + bend@stiffness
+        bias = bend@(weighted@original)
+        # Ease into the hill from the shoulder. Make a steep first strip
+        # more expensive without pinning a second row or moving the road.
+        shoulder = np.repeat((~free[faces]).any(axis=1), 2)
+        entry = weighted[:, shoulder]*.5
+        system = system + entry@x[shoulder]
+        bias += entry@original[shoulder]
+    solve = factorized(system.tocsc())
     gradient = original
     for _ in range(1 if exterior else 12):
         magnitude = np.linalg.norm(gradient.reshape(-1, 2), axis=1)
         target = 0 if exterior else gradient/np.repeat(np.maximum(1., magnitude/.45), 2)
-        delta = solve(weighted@(target-original))
+        delta = solve(weighted@(target-original)-bias)
         gradient = original+x@delta
     if not np.isfinite(delta).all():
         raise ValueError('Could not fit the hillside between turns.')
     points[free, 2] += delta
+
+
+SKETCH_HILLS_VERSION = 2
 
 
 def fit_sketch_hills(road):
@@ -200,13 +229,13 @@ def fit_sketch_hills(road):
     lengths = np.linalg.norm(xy-np.roll(xy, 1, axis=1), axis=2)
     u, v = xy[:, 1]-xy[:, 0], xy[:, 2]-xy[:, 0]
     area = abs(u[:, 0]*v[:, 1]-u[:, 1]*v[:, 0])
-    bridge = bridge[lengths.prod(axis=1) < 60*area]
+    bridge = bridge[lengths.prod(axis=1) < 100*area]
     free = np.ones(len(points), bool)
     free[ids[0, :, -1]] = free[ids[1, :, 0]] = False
     fit_grades(points, np.vstack((faces, bridge)), free)
     for mesh, vertices in zip(meshes, np.split(points, 2)):
         mesh['vertices'] = vertices.round(6).tolist()
-    road['sketch_hills'] = 1
+    road['sketch_hills'] = SKETCH_HILLS_VERSION
 
 
 def _adjacency(faces, count):

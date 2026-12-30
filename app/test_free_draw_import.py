@@ -149,6 +149,52 @@ process.stdout.write(JSON.stringify(generate(g,4200,'wild','rolling',5.5,random)
                 with self.assertRaises(ValueError):
                     dispatch('stage.get_sketch', dict(stage=other))
 
+    def test_steep_corner_does_not_flatten_a_distant_bank(self):
+        from horizon import fit_grades
+        points = np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 5.],
+                           [90., 0., 0.], [91., 0., 0.], [90., 1., .3]])
+        faces = np.array([[0, 1, 2], [3, 4, 5]])
+        fit_grades(points, faces, np.array([False, False, True]*2))
+        self.assertLess(points[2, 2], 1.)
+        self.assertEqual(points[5, 2], .3)
+
+    def test_reopen_legacy_banks_without_changing_the_sharing_baseline(self):
+        import tempfile
+        from pathlib import Path
+        import collaboration
+        from lidar_scene import build_scene
+        from horizon import SKETCH_HILLS_VERSION
+
+        doc = json.loads(self.example())
+        doc.update(path=[[0, 0], [100, 0], dict(turn=1, radius=8), [0, 16]],
+                   width=[[0, 6], [1, 6]], elevation=[[0, 0], [1, -30]],
+                   left=[[0, 0], [1, 0]], right=[[0, 0], [1, 0]], camber=[[0, 0], [1, 0]])
+        key = 'lidar-123456789abc'
+        result = prepare(json.dumps(doc), 'Bend', key)
+        old, _ = build_scene(dict(result['sample'], source={}), decorate=False)
+        metadata = dict(level='Test', source=result['source_metadata'], name='Bend', environment='test')
+        with tempfile.TemporaryDirectory() as tmp, patch('imported_track.root', return_value=Path(tmp)):
+            folder = Path(tmp)/key
+            folder.mkdir()
+            for name, obj in [('road', old), ('stage', metadata), ('sample', result['sample'])]:
+                (folder/(name+'.json')).write_text(json.dumps(obj))
+            t = project.Track(key)
+            self.assertEqual(t.road['sketch_hills'], SKETCH_HILLS_VERSION)
+            self.assertEqual(t.road['driving_mesh'], old['driving_mesh'])
+            self.assertEqual(t.hash, project.fingerprint(t.road))
+            self.assertEqual(json.loads((folder/'road.json').read_text()), old)
+            with patch('project.track', return_value=t):
+                desc, data = collaboration.baseline(key)
+                self.assertEqual(data['road'], old)
+                self.assertEqual(desc['road_sha256'], collaboration.fingerprint(old))
+            def gap(road):
+                mesh = road['terrain']['right-verge']
+                rim = np.array(mesh['vertices']).reshape(-1, 6, 3)[:, -1]
+                np.testing.assert_array_equal(rim[:, :2], original[:, :2])
+                return abs(rim[45, 2]-rim[-31, 2])
+            original = np.array(old['terrain']['right-verge']['vertices']).reshape(-1, 6, 3)[:, -1]
+            self.assertLess(gap(t.road), gap(old)*.5)
+
     def test_tight_sketch_verges_and_review_preserve_the_lane(self):
         from lidar_scene import build_scene
         # Identical 8 m hairpins on a slope. Fixed offsets fold through the

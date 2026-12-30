@@ -122,6 +122,11 @@ assert.equal(mesh.values[0],item.x);
 assert.equal(mesh.values[14],other.x);
 assert.equal(mesh.values[13],-4);
 assert.equal(mesh.values[27],2);
+// Hidden scenery includes course markers and dressing, even with a preview.
+driver.draw(view,{...state,edits:false,dressing:{course:[{}]}},item,0,{item,asset:catalog.get('rail')});
+assert.deepEqual(driver.frame.objects,[]);
+assert.deepEqual(driver.frame.focus,[]);
+assert.deepEqual(driver.items,[null]);
 for(const [valid,id] of [[true,-3],[false,-2]]){
  const preview={valid,hit:[23,3,0],item:{...item,x:23},asset:catalog.get('rail')};
  driver.draw(view,state,item,0,preview);

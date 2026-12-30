@@ -128,7 +128,7 @@ In 0.3.1 and later, use **1–4** above WASD to switch tools while keeping your 
 | **Erase** (3 or E in Plan, 3 or X in Driver view) | Choose **Selected asset**, **All painted items** or **All scenery** under **Erase scope**, then drag over the placements to remove. |
 | **Pan** (4 or H) | Use the pan tool or hold Space and drag. |
 | **Undo** and **Redo** | Use Ctrl+Z to undo and Ctrl+Shift+Z or Ctrl+Y to redo. |
-| **Map layers** | Toggle existing scenery, painted edits or elevation contours to see the terrain and your changes more clearly. |
+| **Visibility** | In the source preview, turn **Stage assets** off to see the road and painted ground in Plan and Driver. Turn it back on to edit foliage, props and other scenery. |
 
 Painting needs measured ground beside the road. The editor keeps placements clear of the driving surface and constrains painting on existing **Quick test patch** projects to the marked test area. Painted meshes are visual instances. An asset's collision and animation need separate in-game checks.
 
@@ -246,7 +246,7 @@ Name your version and choose **Continue to painting**. Contour checks the drawin
 
 **Source preview** · From a painting, say “Open Free Draw” to start a blank sketch. On a saved Free Draw painting, “Open Edit sketch” reopens the drawing and “Open Bank in 3D” opens its tilt controls. “Open Camber in 3D” opens the installed road editor for a Free Draw or LiDAR draft. Open **Contour Wizard** inside either editor to change the road. Select an example or type your own request. Review the proposed numbers, then choose **Apply** or **Discard**. Use the editor’s **Undo** to reverse a change. If you move or switch roads, ask again at the new position.
 
-**Repair a tight turn** · On a saved Free Draw painting, try “Fix the kinks” or “Smooth out the ridges”. The Wizard checks both verges, compares the driving lane and estimates how many placements will still fit. Choose **Create smoothed copy** to keep the original and open a separate project. Review the banks and scenery in Driver before saving further edits. New Free Draw stages already taper the inside verge, carry gravel around the apex and spread the height difference between nearby turns. Close roads at different elevations can still require steep banks.
+**Repair a tight turn** · The source preview automatically smooths steep banks when you reopen an older Free Draw painting. It keeps the lane and placement coordinates. To also review a change to verge width, try “Fix the kinks” or “Smooth out the ridges”. The Wizard checks both verges, compares the driving lane and estimates how many placements will still fit. Choose **Create smoothed copy** to keep the original and open a separate project. Review the banks and scenery in Driver before saving further edits. New Free Draw stages already taper the inside verge, carry gravel around the apex and spread the height difference between nearby turns. Close roads at different elevations can still require steep banks.
 
 **Edit this road** · Try “Bank the turns and raise it 2 m over 100 m”. Choose **Preview road edits** to open the sketch at your route position. The Wizard can combine up to six compatible changes in one proposal. Ask a follow-up before you apply, or use **Undo** to reverse the group. Banking follows the bends. Raising or lowering the road adds a local crest or dip. Creating a new project from the sketch remains a separate step.
 
