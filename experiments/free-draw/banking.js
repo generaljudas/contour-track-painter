@@ -14,7 +14,7 @@ const Banking = (() => {
 
   // Heights are in metres per km of plan length. Divide the derivative
   // by ten to obtain the grade in percent.
-  function sample(route,s,bank=route.curves.camber) {
+  function sample(route,s,bank=route.curves.camber,limits) {
     const {line,length,curves}=route;
     let low=0, high=line.length-1;
     while (high-low>1) {
@@ -26,7 +26,8 @@ const Banking = (() => {
     const turn=b.heading-a.heading;
     const heading=a.heading+f*Math.atan2(Math.sin(turn),Math.cos(turn));
     const grade=curves.elevation.derivative(t)/10, elevation=curves.elevation(t);
-    return {s,t,heading,grade,elevation,camber:bank(t),width:curves.width(t),
+    return {s,t,heading,grade,elevation,
+      ...(limits?{verges:limits[low].map((d,i)=>d+f*(limits[high][i]-d))}:{}),camber:bank(t),width:curves.width(t),
       left:curves.left(t),right:curves.right(t),
       x:a.x+f*(b.x-a.x)+extra*Math.cos(heading),
       y:a.y+f*(b.y-a.y)+extra*Math.sin(heading),

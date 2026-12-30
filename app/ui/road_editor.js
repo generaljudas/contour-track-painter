@@ -76,7 +76,7 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
  $('roadDiscard').onclick=()=>{leave.close();dismiss()};
  $('roadContinue').onclick=()=>{leave.close();create.click()};
  dialog.oncancel=e=>{e.preventDefault();back.click()};
- async function show(isNew,mode,resume){
+ async function show(isNew,mode,resume,at){
   const fromMenu=$('newTrackDialog').open;
   const stage=current();
   if(!canOpen()||dialog.open||(!isNew&&stage?.source?.kind!=='contour-sketch/1'))return;
@@ -85,7 +85,7 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    return;
   }
   source=stage;fresh=isNew;saved=resume;result=null;
-  transfer=resume?.painting||(!fresh&&painting?.());
+  transfer=resume?.painting||(!fresh&&painting?.(mode==='repair'));
   carry=$('roadCarry');
   $('roadCarryLabel').hidden=!transfer;
   carry.checked=!!transfer;carry.disabled=false;
@@ -109,7 +109,7 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    if(frame!==page)return;
    const editor=page.contentWindow.contourDrawing;
    if(!editor)throw Error('Free Draw could not load. Check the Contour installation.');
-   editor.open(sketch,mode);
+   editor.open(sketch,mode,at);
    drawing=editor;
    editor.save=save;
    editor.detach=()=>{saved=null;};
@@ -131,7 +131,12 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    tell(error.message);
   }
  }
- const open=mode=>show(false,mode);
+ const open=(mode,at)=>show(false,mode,undefined,at);
+ async function repair(){
+  if(!await open('repair'))return 'I couldn’t open a copy. The original is unchanged.';
+  name.value=source.name.slice(0,57)+' – smoothed';
+  return await continueToPainting(true)||'Check the message in Free Draw before continuing.';
+ }
  const openNew=()=>show(true);
  $('editRoad').onclick=()=>open();
  $('openFreeDraw').onclick=openNew;
@@ -148,7 +153,8 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
  $('roadCamber').onclick=()=>{
   if(dialog.open&&!fresh&&!busy&&current()===source)return openCamber(source.key);
  };
- create.onclick=async()=>{
+ create.onclick=()=>continueToPainting(false);
+ async function continueToPainting(repair){
   if(busy||!drawing)return;
   if(current()!==source||(!fresh&&hasChanges())||!canOpen())return tell('Return to your painting and save any changes first.');
   const title=name.value.trim();
@@ -161,6 +167,7 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    if(!created){
     tell(transfer&&carry.checked?'Checking scenery against the new road…':'Preparing the new road, start and finish…');
     const params={name:title,sketch};
+    if(repair)params.preserve_lane=source.key;
     if(transfer&&carry.checked)params.painting=transfer;
     result=await rpc('stage.create_sketch',params);
     created=result.stage;
@@ -173,7 +180,10 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    if(result?.transfer){
     const {kept,skipped}=result.transfer;
     note('New stage · '+kept.toLocaleString()+' placements kept · '+skipped.toLocaleString()+' outside the usable ground or on the road. Review and save your draft.');
-   }else afterCreate?.();
+   }else if(!repair)afterCreate?.();
+   if(repair)return 'I opened the smoothed copy. The original and its installation are unchanged. '+
+    (result?.transfer?'Kept '+result.transfer.kept+' placements and skipped '+result.transfer.skipped+' outside usable ground or on the lane. ':'')+
+    'Check the bends in Driver view and save your draft when ready.';
   }catch(error){
    if(created)create.textContent='Open new stage';
    tell((created?'Stage created. Try opening it again. ':'')+error.message);
@@ -187,5 +197,5 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
   const active=drawing,snapshot=active.wizard();
   return {...snapshot,current:()=>dialog.open&&!busy&&!created&&drawing===active&&snapshot.current()};
  }
- return {open,openNew,canClose,stageLoaded,wizard,listSketches};
+ return {open,openNew,repair,canClose,stageLoaded,wizard,listSketches};
 }

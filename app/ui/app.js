@@ -44,8 +44,10 @@ const layersUI=new LayersUI({
 async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:body instanceof Blob?body:JSON.stringify(body)});if(!r.ok){let t=await r.text();try{t=JSON.parse(t).error}catch{}throw Error(t)}return r}
 const json=async(u,d)=>(await api(u,d)).json();
 const camber=camberEditor(rpc,()=>stage?.key);
+const paintingSource=()=>doc?.added.length||workUI?.editingDraft()?.id?
+ {stage:doc.stage,revision:savedRevision,id:workUI.editingDraft()?.id}:null;
 const road=roadEditor({
- painting:()=>doc?.added.length?{stage:doc.stage,revision:savedRevision,id:workUI.editingDraft()?.id}:null,
+ painting:repair=>repair||doc?.added.length?paintingSource():null,
  rpc,refreshStageList,load:loadSketch,openCamber:camber.open,afterCreate:()=>greeceFillUI.choose(),
  current:()=>stage,
  canOpen:()=>!loading&&!gesture&&!creatingTrack&&!workUI?.saving&&!workUI?.startingBuild,
@@ -118,6 +120,23 @@ const assistant=helper({
   note('Wizard edit applied · Undo to revert · Save to keep the painting');
  },
  editRoad:road.open,
+ async reviewVerge(){
+  const original=stage,version=serial;
+  const current=()=>stage===original&&version===serial&&trialReady()&&!gesture&&!pendingChanges;
+  if(!current())throw Error('Finish your edit and save the painting first. I’ll use that version for the copy.');
+  const report=await rpc('stage.review_verges',{stage:original.key,painting:paintingSource()});
+  if(!current())throw Error('The painting changed during the check. Ask me to check it again.');
+  return {report,async create(){
+   if(!current())throw Error('The painting has changed. Check the bends again before making a copy.');
+   stopNavigation();
+   return road.repair();
+  }};
+ },
+ async previewRoad(text,turns){
+  const at=view.station;
+  stopNavigation();
+  if(await road.open('plan',at))showSketchWizard(text,turns);
+ },
  async openRoadEditor(target){
   if(loading||gesture||creatingTrack||workUI?.saving||workUI?.startingBuild||document.querySelector('dialog[open]'))
    return 'Finish the current action before opening a road editor.';
@@ -1573,7 +1592,7 @@ const surveyReview=new SurveyReview({
   note('New route ready. Choose an ecosystem or paint manually.');
  }
 });
-mountRoadWizard($('sketchWizard'),$('roadEditor'),road.wizard,wizardRequest);
+const showSketchWizard=mountRoadWizard($('sketchWizard'),$('roadEditor'),road.wizard,wizardRequest);
 mountRoadWizard($('cbWizard'),$('camber'),camber.wizard,wizardRequest,camber.pause);
 surveyReview.showWizard=mountRoadWizard($('surveyWizard'),$('surveyDialog'),()=>surveyReview.wizard(),wizardRequest);
 let creatingTrack=false;

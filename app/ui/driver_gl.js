@@ -20,18 +20,21 @@ const vertex = `#version 300 es
 ${common}
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
-layout(location=2) in vec3 frame;
+layout(location=2) in vec4 frame;
 layout(location=3) in vec4 origin;
 layout(location=4) in mat3 axes;
 layout(location=7) in float index;
 uniform vec2 outlineOffset;
 uniform vec4 bounds;
 out vec3 pos, n, uv;
+out float room;
+uniform bool sketchRoom;
 flat out int object;
 void main() {
  pos=kind==0 ? origin.xyz+axes*position*origin.w : position;
  n=kind==0 ? axes*normal : normal;
- uv=frame;
+ uv=frame.xyz;
+ room=sketchRoom ? frame.w : 1000.;
  if(distant){
   // Choose one of eight angles around the mesh, or its overhead view.
   // The camera direction is measured in local space so painted yaw survives.
@@ -59,6 +62,7 @@ void main() {
 const fragment = `#version 300 es
 ${common}
 in vec3 pos, n, uv;
+in float room;
 flat in int object;
 uniform sampler2D albedo, gravel;
 uniform highp sampler2DShadow shadowMap;
@@ -115,7 +119,8 @@ void main() {
     road=vec3(.32,.325,.33)+.12*fleck*(1.-smoothstep(.006,.027,length(fwidth(uv.xy))));
    }
    road*=.93+.09*smoothstep(.04,.35,abs(abs(uv.x)-.86));
-   float blend=kind==1 ? 0. : smoothstep(max(0.,shoulder-blendRadius),shoulder+blendRadius,uv.z);
+   float endFade=min(shoulder+blendRadius,room);
+   float blend=kind==1 ? 0. : smoothstep(max(0.,endFade-2.*blendRadius),endFade,uv.z);
    soil=mix(road,soil,blend);
   }
   base.rgb=soil;
@@ -258,7 +263,7 @@ export class Renderer {
   }
   return t;
  }
- geometry(vertices,faces,kind,parts,shared=null) {
+ geometry(vertices,faces,kind,parts,shared=null,sketchRoom=false) {
   const gl=this.gl, vao=gl.createVertexArray(), indices=gl.createBuffer();
   const buffer=shared || gl.createBuffer(), instances=kind===0 ? gl.createBuffer() : null;
   gl.bindVertexArray(vao);
@@ -271,8 +276,8 @@ export class Renderer {
    gl.vertexAttribPointer(i,n,gl.FLOAT,false,stride*4,offset*4);
    gl.vertexAttribDivisor(i,divisor);
   }
-  const stride=kind===0?8:9;
-  attr(0,3,stride,0);attr(1,3,stride,3);attr(2,kind===0?2:3,stride,6);
+  const stride=kind===0?8:sketchRoom?10:9;
+  attr(0,3,stride,0);attr(1,3,stride,3);attr(2,stride-6,stride,6);
   if(instances) {
    gl.bindBuffer(gl.ARRAY_BUFFER,instances);
    attr(3,4,14,0,1);
@@ -280,7 +285,7 @@ export class Renderer {
    attr(7,1,14,13,1);
   }
   gl.bindVertexArray(null);
-  return {vao,buffer,parts,kind,count:1,
+  return {vao,buffer,parts,kind,sketchRoom,count:1,
    upload(data) {
     gl.bindBuffer(gl.ARRAY_BUFFER,instances);
     gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
@@ -380,6 +385,7 @@ export class Renderer {
     if(shadow && (item.kind>=3 || item.skipShadow || item.shadowCount===0))continue;
     gl.bindVertexArray(item.vao);
     gl.uniform1i(u.kind,item.kind);
+    gl.uniform1i(u.sketchRoom,!!item.sketchRoom);
     gl.uniform1i(u.distant,!!item.distant);
     if(item.distant)gl.uniform4fv(u.bounds,item.bounds);
     gl.uniform1i(u.green,!!item.green);

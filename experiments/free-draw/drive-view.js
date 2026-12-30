@@ -78,17 +78,19 @@ function driveView(canvas,route,station,bank,painting,gradeMode) {
   }
 
   const rows=[];
+  const limits=route.previewLimits??=FreeDraw.vergeLimits(route);
   // Ease out the far end rather than exposing a moving cut across the road.
   const far=station+260;
   for (let s=station-back+.6;s<far;s+=s<station+42 ? .95 : 2.5) {
-    const p=Banking.sample(route,s,bank);
+    const p=Banking.sample(route,s,bank,limits);
     const centre=camera(p,0);
     const half=p.width/2;
     const row={p,centre,edges:[],verge:[],outer:[],tracks:[]};
     for (const side of [-1,1]) {
       row.edges.push(camera(p,side*half));
-      row.verge.push(camera(p,side*(half+.9)));
-      row.outer.push(camera(p,side*(half+10)));
+      const outer=Math.max(half,Math.min(half+10,p.verges[Number(side>0)]));
+      row.verge.push(camera(p,side*(half+Math.min(.9,(outer-half)*.45))));
+      row.outer.push(camera(p,side*outer));
       row.tracks.push([.63,.75,1.01,1.13].map(d=>camera(p,side*d)));
     }
     rows.push(row);

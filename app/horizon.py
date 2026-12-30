@@ -137,6 +137,78 @@ def _triangulate(rim, edges, outer, *, exterior_only=False):
     raise ValueError('Could not join the 360° background safely to this survey boundary.')
 
 
+def fit_grades(points, faces, free, *, exterior=False):
+    """Spread a height difference across the available ground, fixing the lane.
+
+    A face gradient is linear in the three elevations. Minimise excess slope
+    on actual triangles with an area-weighted fit, so dense short edges do
+    not dominate. Keep gentle grades as drawn, especially near the shoulder.
+    """
+    from scipy.sparse import diags
+    from scipy.sparse.linalg import factorized
+
+    if not free.any():
+        return
+    faces = faces[free[faces].any(axis=1)]
+    xy = points[faces, :2]
+    u, v = xy[:, 1]-xy[:, 0], xy[:, 2]-xy[:, 0]
+    area = abs(u[:, 0]*v[:, 1]-u[:, 1]*v[:, 0])
+    if not len(area):
+        return
+    if (area < 1.e-12).any():
+        raise ValueError('Collapsed hillside triangle.')
+    # Rotate both gradient components by 90 degrees. Norms are unchanged.
+    grad = np.stack((u-v, v, -u), 2)/area[:, None, None]
+    g = grad.reshape(-1, 3)
+    matrix = coo_matrix((g.ravel(), (np.repeat(np.arange(len(g)), 3),
+                                   np.repeat(faces, 2, axis=0).ravel())),
+                        shape=(len(g), len(points))).tocsr()
+    original = matrix@points[:, 2]
+    if not exterior and np.max(np.linalg.norm(original.reshape(-1, 2), axis=1)) <= .65:
+        return
+    x = matrix[:, free]
+    weighted = x.T.multiply(np.repeat(area, 2)).tocsr()
+    mass = np.bincount(faces.ravel(), np.repeat(area/3, 3), minlength=len(points))[free]
+    solve = factorized((weighted@x + diags(np.maximum(mass, .01)*.001)).tocsc())
+    gradient = original
+    for _ in range(1 if exterior else 12):
+        magnitude = np.linalg.norm(gradient.reshape(-1, 2), axis=1)
+        target = 0 if exterior else gradient/np.repeat(np.maximum(1., magnitude/.45), 2)
+        delta = solve(weighted@(target-original))
+        gradient = original+x@delta
+    if not np.isfinite(delta).all():
+        raise ValueError('Could not fit the hillside between turns.')
+    points[free, 2] += delta
+
+
+def fit_sketch_hills(road):
+    """Connect facing verges before freezing Free Draw terrain and collision."""
+    # Build a temporary skin across gaps. Use the actual strip triangles on
+    # each side and the Delaunay neighbours across the open ground between.
+    meshes = [road['terrain'][side+'-verge'] for side in ('left', 'right')]
+    points = np.vstack([m['vertices'] for m in meshes])
+    count = len(points)//2
+    faces = np.vstack([np.asarray(m['triangles'])+i*count for i, m in enumerate(meshes)])
+    ids = np.arange(len(points)).reshape(2, -1, 6)
+    edges = np.r_[ids[0, :, 0], ids[1, :, -1]]
+    outer = np.zeros(len(points), bool)
+    outer[edges] = True
+    triangles = Delaunay(points[:, :2]).simplices
+    bridge = triangles[outer[triangles].all(axis=1)]
+    # Do not pull across distant valleys or the unbounded convex hull.
+    xy = points[bridge, :2]
+    lengths = np.linalg.norm(xy-np.roll(xy, 1, axis=1), axis=2)
+    u, v = xy[:, 1]-xy[:, 0], xy[:, 2]-xy[:, 0]
+    area = abs(u[:, 0]*v[:, 1]-u[:, 1]*v[:, 0])
+    bridge = bridge[lengths.prod(axis=1) < 60*area]
+    free = np.ones(len(points), bool)
+    free[ids[0, :, -1]] = free[ids[1, :, 0]] = False
+    fit_grades(points, np.vstack((faces, bridge)), free)
+    for mesh, vertices in zip(meshes, np.split(points, 2)):
+        mesh['vertices'] = vertices.round(6).tolist()
+    road['sketch_hills'] = 1
+
+
 def _adjacency(faces, count):
     edges = np.vstack([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
     rows, cols = np.r_[edges[:, 0], edges[:, 1]], np.r_[edges[:, 1], edges[:, 0]]

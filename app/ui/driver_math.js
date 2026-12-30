@@ -83,7 +83,8 @@ export function parsePacket(buffer) {
 }
 
 export function surfaceVertices(v, faces, frame, normal=null) {
- const out=new Float32Array(v.length*3);
+ const width=frame?.length===v.length/3*4?4:3;
+ const out=new Float32Array(v.length/3*(6+width));
  if (!normal) {
   normal=new Float32Array(v.length);
   for (let i=0;i<faces.length;i+=3) {
@@ -99,11 +100,12 @@ export function surfaceVertices(v, faces, frame, normal=null) {
   }
  }
  for (let i=0;i<v.length;i+=3) {
+  const base=i/3*(6+width);
   for (let j=0;j<3;j++) {
-   out[3*i+j]=v[i+j];
-   out[3*i+j+3]=normal[i+j];
-   out[3*i+j+6]=frame ? frame[i+j] : 0;
+   out[base+j]=v[i+j];
+   out[base+j+3]=normal[i+j];
   }
+  if(frame)for(let j=0;j<width;j++)out[base+6+j]=frame[i/3*width+j];
  }
  return out;
 }

@@ -465,3 +465,17 @@ test('generation keeps distance, sketch limits, grade and banking across styles'
   }
   assert.equal(shapes.size,36);
 });
+
+test('preview and inward banking follow both sides of a tight hairpin',()=>{
+  for(const turn of [-1,1]){
+    const route=g.build(sketch([[0,0],[100,0],{turn,radius:8},[0,turn*16]]));
+    const limits=g.vergeLimits(route);
+    const p=bank.sample(route,route.length/2,undefined,limits);
+    assert.ok(p.verges[Number(turn>0)]<8);
+    near(p.verges[Number(turn<0)],16);
+    const camber=g.bankTurns(route,5);
+    near(camber[0][1],0);near(camber.at(-1)[1],0);
+    assert.ok(g.profile(camber)(.5)*turn<-8);
+    assert.equal(g.build({...route.doc,camber}).warning,'');
+  }
+});

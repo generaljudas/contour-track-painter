@@ -37,6 +37,8 @@ Run `python -B build/OfflineChecks.py` from the repository root. [The runner](..
 
 ## Change Wizard or a personal tool
 
+For terrain repairs follow [Free Draw](../app/free_draw.py) through [hillside fitting](../app/horizon.py), [Driver frames](../app/driver_preview.py) and [gravel geometry](../app/continuous_ground.py). Check lane equality and scenery transfer in [the import tests](../app/test_free_draw_import.py). Exercise combined edits in [the road conversation](../app/test_road_wizard.mjs) and [the sketch tests](../experiments/free-draw/test.mjs).
+
 - Follow the [editor helper](../app/ui/helper.js) → [desktop request adapter](../app/contour_helper.py) → [workspace planner](../helper/workspace.mjs). Keep [allowed actions](../app/ui/workspace_actions.js) aligned at both ends. The [painting adapter](../app/ui/wizard_paint.js) checks the current snapshot before Apply. A stale proposal must leave edits untouched.
 - The [stage generator](../experiments/free-draw/stage.js) makes ordinary Free Draw points and profiles locally. Its validated inputs are shared with the host. Run [geometry tests](../experiments/free-draw/test.mjs), [native import tests](../app/test_free_draw_import.py) and [host discovery tests](../app/test_contour_helper.py). Keep the asset lists in the bridge, desktop build and editor experiment in sync.
 - The [road Wizard](../app/ui/road_wizard.js) mounts inside each editor dialog. The sketch, camber and survey adapters own validation, undo and stale-state checks. Check [road commands](../app/test_road_wizard.mjs), [camber](../app/test_camber_editor.mjs), [survey UI](../app/test_survey_ui.mjs), [GPX coverage](../app/test_survey_review.py) and [desktop integration](../build/TestPersonalTools.ps1).

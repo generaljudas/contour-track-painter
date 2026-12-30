@@ -2,7 +2,7 @@
 
 ## Road editor support in the source preview
 
-Update the host alongside the shared workspace action validator to advertise `roadEditor: 1` in chat status. A request with `state.roadEditor` allows discussion or one checked `roadEdit` preview. The desktop supplies a summary and validates the active editor again before Apply. Earlier hosts leave quick commands and GPX checks available locally. For whole sketches, both the host and the Free Draw client advertise `stageGenerator: 1`. The planner can suggest a length, style, terrain and width. The client generates and validates the geometry locally. Rolling out the host is separate from shipping the desktop.
+Update the host alongside the shared workspace action validator to advertise `roadEditor: 1` in chat status. A request with `state.roadEditor` allows discussion or one checked preview. With a sketch advertising `sketchEdits: 1`, up to six compatible road edits can share that preview. Other modes accept one action. A painting can request a local verge comparison and the author decides whether to create a copy. The desktop supplies a summary and validates the active editor again before Apply. Earlier hosts leave quick commands and GPX checks available locally. For whole sketches, both the host and the Free Draw client advertise `stageGenerator: 1`. The planner can suggest a length, style, terrain and width. The client generates and validates the geometry locally. Rolling out the host is separate from shipping the desktop.
 
 ## Sponsored access from a Windows PC
 

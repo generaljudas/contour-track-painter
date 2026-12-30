@@ -56,15 +56,22 @@ export function conversation(log,editor){
   row.append(buttons);
  }
  function clear(){log.replaceChildren();previous='';turns.length=0}
- function road(){
+ function road(text,turns){
   const stage=editor.read().survey?.stage,key=stage?.key;
   const available=stage?.source?.kind==='contour-sketch/1'&&editor.editRoad;
-  say(available?'Open your original Free Draw sketch to move points, add turns or change elevation. Create a new stage when ready. Your scenery stays on the original.':
+  const preview=available&&text&&editor.previewRoad;
+  say(available?(preview?'I’ll take your request into Free Draw at this spot. You can review the changes together before applying them to a copy.':'Open the sketch to reshape this road. You can carry over scenery that still fits.'):
    'This road has no editable Free Draw sketch. For a measured route, import the survey again and trace a new line. For an invented route, choose New Track → Open Free Draw.');
   if(available){
    const b=document.createElement('button');
-   b.type='button';b.textContent='Edit sketch';
-   b.onclick=()=>{if(editor.read().survey?.stage?.key===key)editor.editRoad();else say('The open road has changed. Ask again on this road.')};
+   b.type='button';b.textContent=preview?'Preview road edits':'Edit sketch';
+   const at=editor.read().station;
+   b.onclick=async()=>{
+    const here=editor.read();
+    if(here.survey?.stage?.key!==key||preview&&here.station!==at)return say('The road or position changed. Ask again at the new spot.');
+    if(preview)await editor.previewRoad(text,turns);
+    else editor.editRoad();
+   };
    log.lastChild.append(b);
    log.scrollTop=log.scrollHeight;
   }

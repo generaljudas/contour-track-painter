@@ -75,3 +75,28 @@ console.log('Workspace routing, local privacy, preview limits and confirmations 
  await session('Do not open Camber in 3D');
  assert.deepEqual(targets,['new','plan','tilt','camber']);
 }
+
+{
+ let checks=0,copies=0,offered;
+ const stage={key:'sketch',length:2500,source:{kind:'contour-sketch/1'}};
+ const editor={
+  read:()=>({survey:{stage},station:600}),
+  async reviewVerge(){
+   checks++;
+   return {report:{changed:true,before:{max_step_m:3.2,gap_angle:81,side:'left',station_m:560},
+    after:{max_step_m:.8,gap_angle:41}},create:()=>{copies++;return 'Opened copy.'}};
+  },
+  request:async()=>({})
+ };
+ const talk=assistantSession(editor,{tryText(){}},{},{offer:label=>offered=label},()=>{},async()=>null);
+ assert.match(await talk('Can you fix the kinks?'),/3.2 m to 0.8 m/);
+ assert.equal(offered,'Create smoothed copy');
+ assert.equal(copies,0);
+ await talk('no');
+ assert.equal(copies,0);
+ await talk('please smooth out the terrain beside the hairpin');
+ assert.equal(await talk('yes'),'Opened copy.');
+ assert.equal(copies,1);
+ await talk('Do not fix the kinks');
+ assert.equal(checks,2);
+}

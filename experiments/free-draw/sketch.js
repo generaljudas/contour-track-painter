@@ -527,9 +527,12 @@ function wizardSketch(){
   const current=()=>ready()&&route===before&&position()===station&&mode===($('ride').hidden?'plan':tool);
   const {length,line}=route;
   const sample=length?Banking.sample(route,station):null;
-  const state={mode,stageGenerator:1,length:Math.round(length),station:Math.round(station),points:doc.path.length,
+  const state={mode,stageGenerator:1,sketchEdits:1,length:Math.round(length),station:Math.round(station),points:doc.path.length,
+    variableWidth:doc.width.some(p=>p[1]!==doc.width[0][1]),
     width:sample?.width,bank:sample?-Math.atan(sample.camber/100)*180/Math.PI:0,
-    grade:sample?.grade,warning:route.warning};
+    grade:sample?.grade,warning:route.warning,
+    peakGrade:route.peak,relief:line.length?Math.max(...line.map(p=>p.z))-Math.min(...line.map(p=>p.z)):0,
+    widthRange:[Math.min(...doc.width.map(p=>p[1])),Math.max(...doc.width.map(p=>p[1]))]};
   function propose(kind,value,span,terrain,width){
     if(kind==='stage'){
       const {road,bends,hairpins}=generateStage(FreeDraw,value,span,terrain,width);
@@ -549,6 +552,10 @@ function wizardSketch(){
         else paint();
       }};
     }
+    return combine([[kind,value,span]]);
+  }
+  function step(route,[kind,value,span]){
+    const {doc,length,line}=route;
     let next,summary,fit=false;
     if(kind==='straight'){
       const last=line.at(-1)??{x:0,y:0},heading=last.heading||0;
@@ -567,6 +574,12 @@ function wizardSketch(){
       }else if(kind==='grade'){
         next=FreeDraw.fullSlope(doc,value);
         summary='Replace every hill and dip with a constant '+value+'% grade.';
+      }else if(kind==='lift'){
+        next={...doc,elevation:FreeDraw.lift(doc.elevation,route,station,span/2,value)};
+        summary=(value>0?'Raise':'Lower')+' the road by '+Math.abs(value)+' m at '+Math.round(station)+' m, easing out over '+span/2+' m each way.';
+      }else if(kind==='bankTurns'){
+        next={...doc,camber:FreeDraw.bankTurns(route,value)};
+        summary='Replace the banking profile with inward tilt up to '+value+'° through the turns.';
       }else if(kind==='bank'){
         const half=(span??80)/2,from=Math.max(0,station-half),to=Math.min(length,station+half);
         const pass=Banking.stroke(route);
@@ -579,15 +592,28 @@ function wizardSketch(){
     }
     const checked=build(next);
     if(checked.warning&&checked.warning!==route.warning)throw Error(checked.warning+'. Try a gentler change.');
-    if(JSON.stringify(doc)===JSON.stringify(checked.doc))throw Error('The sketch already has that setting.');
-    return {summary:summary+' Road length '+Math.round(checked.length)+' m.'+
+    return {checked,summary,fit};
+  }
+  function combine(steps){
+    let checked=route,fit=false;
+    const summary=[];
+    for(const args of steps){
+      const change=step(checked,args);
+      checked=change.checked;
+      fit||=change.fit;
+      summary.push(change.summary);
+    }
+    if(JSON.stringify(doc)===JSON.stringify(checked.doc))throw Error('The sketch already has those settings.');
+    if(checked.peak>50&&checked.peak>route.peak+.01)
+      throw Error('That would make the slope steeper than 50%. Try a smaller rise or a longer approach.');
+    return {summary:summary.join('\n')+'\nRoad length '+Math.round(checked.length)+' m · peak grade '+checked.peak.toFixed(1)+'%.'+
       (checked.warning?' Check the existing warning. '+checked.warning:''),
       apply(){
         if(!current())throw Error('The sketch or position changed. Ask again here.');
         edit(checked.doc,fit);
       }};
   }
-  return {state,current,propose};
+  return {state,current,propose,combine};
 }
 
 // The desktop editor embeds the same drawing surface. Its parent owns the
@@ -601,13 +627,24 @@ if (window.parent!==window) {
   $('enterRide').title='Tilt the road in this sketch only';
   window.contourDrawing={
     wizard:wizardSketch,
-    open(sketch,mode){
+    open(sketch,mode,at){
       if(sketch)$('enterRide').textContent=$('bankMode').textContent=$('bankShortcut').textContent='Sketch tilt';
       if(!change(sketch===undefined?blank():sketch))throw Error(message);
       past.length=future.length=0;
       selectedPoint=-1;
       saved=JSON.stringify(doc);
       profileStart=null;
+      // Painting stations include the 40 m approach and use 3D distance.
+      // The sketch cursor uses horizontal distance from the timing line.
+      if(Number.isFinite(at)&&route.length){
+        let distance=40,position=0;
+        for(let i=1;i<route.line.length&&at>distance;i++){
+          const a=route.line[i-1],b=route.line[i],gap=Math.hypot(b.s-a.s,b.z-a.z);
+          position=a.s+(b.s-a.s)*Math.min(1,(at-distance)/gap);
+          distance+=gap;
+        }
+        $('seek').value=1000*position/route.length;
+      }
       fitView();paint();
       if(mode==='tilt')enterRide('camber');
     },

@@ -380,6 +380,11 @@ def terrain(track, *, rim_normals=None, preview=False):
     vertices, top, constraints = _triangulate(
         data, edges, np.c_[xy, z, np.zeros((len(z), 3))], exterior_only=True)
     p = vertices[:, :3]
+    if track.road.get('sketch_hills'):
+        from horizon import fit_grades
+        free = np.zeros(len(p), bool)
+        free[len(rim):len(rim)+len(xy)] = tree.query(xy, distance_upper_bound=40.)[0] < 40.
+        fit_grades(p, top, free, exterior=True)
     # Positive Z winding on every triangle. Compute lighting from the actual
     # rendered elevations instead of an independent analytic approximation.
     area = np.cross(p[top[:, 1]]-p[top[:, 0]], p[top[:, 2]]-p[top[:, 0]])
