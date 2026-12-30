@@ -4,6 +4,8 @@
 
 [29 December follow-up](landscape/README.md) measures landmark clusters, open grass, Monte Carlo tree sizes and the cost of wider groups. Its offline comparison uses the same dated builds.
 
+[Matched roadside views and archive byte accounting](roadside/README.md) compare Monte Carlo with recent forest and desert cooks of the same Welsh survey. They separate close cover, tall trees, mesh detail, components and package loading candidates.
+
 [Authoring benchmark](terrain-sampling.md) measures ground queries and a complete offline rebuild with a frozen painting. The results concern the time spent making a stage.
 
 [Camera and spectator planning](camera-planning.md) compares two more pairs of builds with identical layouts and archive hashes.
