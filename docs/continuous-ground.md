@@ -2,6 +2,12 @@
 
 **Use one soil layer across the landscape and fade the worn gravel into it.** The physical road edge can stay precise while the visible edge varies along the route. The [Hafren Ridge test](#hafren-ridge-crowd-and-dirt-lab) received positive feedback with this treatment at 5.5 m per side.
 
+## Free Draw hairpins in the source preview
+
+Where the physical verge narrows, a visual gravel margin can continue onto the 360° terrain. [The ground writer](../app/continuous_ground.py) measures clearance to both lane edges in three dimensions. Sampling around each point softens the peak between two close edges. Driver and fresh gravel builds use this field across the join. The builder assigns each visual triangle once and reuses the edge material at the seam. Measured surveys, pavement and the pinned driver recipe keep their existing treatment.
+
+Check both directions of a hairpin at the default 5.5 m extension, at a smaller width and with the extension disabled. Compare the inside pocket with a straight and an adjacent road at another elevation. [The mask and section tests](../app/test_continuous_ground.py) check these boundaries. In-game material appearance still needs a drive.
+
 ## Gravel precision on long roads
 
 The original coordinate grows by one repeat every 3.6 m. Simulating half-precision storage on a long road can make adjacent rows identical, especially beyond 3.69 km. [The overlay writer](../app/gravel_uv.py) subtracts a whole number of repeats from all three corners of each triangle. It splits render vertices at the joins so interpolation stays continuous. The original survey, world cache, collision and timing remain unchanged. Camber edits share the shading adjustment across these joins.

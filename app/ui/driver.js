@@ -77,7 +77,7 @@ export class Driver {
   this.status('Reading road and survey…');
   this.gravel=this.colour('road','road');
   this.verge=this.colour('verge','verge');
-  packet(endpoint('surface',{key,revision})).then(({info,floats,indices})=>{
+  packet(endpoint('surface',{key,revision,greece:Number(this.greece&&!this.pavement)})).then(({info,floats,indices})=>{
    if(this.generation!==generation)return;
    const v=floats(3*info.vertices), f=indices(info.indices);
    const roadFrame=floats(3*info.vertices), vergeFrame=floats((info.sketch_room?4:3)*info.ground);
@@ -114,8 +114,14 @@ export class Driver {
     this.surround?.dispose();
     const v=floats(3*info.vertices),f=indices(info.indices);
     const normal=floats(v.length);
-    this.surround=this.renderer.geometry(surfaceVertices(v,f,new Float32Array(v.length),normal),f,3,
+    const frame=new Float32Array(v.length);
+    if(info.sketch_gravel){
+     const distance=floats(info.vertices);
+     for(let i=0;i<distance.length;i++)frame[i*3+2]=distance[i];
+    }
+    this.surround=this.renderer.geometry(surfaceVertices(v,f,frame,normal),f,3,
      [{count:f.length,texture:this.verge}]);
+    this.surround.sketchGravel=!!info.sketch_gravel;
    }).catch(()=>{if(this.generation===generation&&change===this.horizonRequest){this.surround?.dispose();this.surround=null;this.warnings.add('Surround unavailable')}})
    .finally(()=>{if(this.generation===generation&&change===this.horizonRequest){this.loadingHorizon=false;this.redraw()}});
  }

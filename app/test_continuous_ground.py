@@ -179,6 +179,70 @@ class GravelUVTests(unittest.TestCase):
 
 
 class ContinuousGroundTests(unittest.TestCase):
+    def test_joined_sketch_gravel_stays_between_nearby_bends(self):
+        from continuous_ground import gravel_phase, joined_width
+        from new_stage_cook import writers
+        # Two parallel legs with a 10 m pocket between their edges.
+        line = np.arange(0., 101.)
+        rows = np.array([[[x, y+offset, 0.] for offset in range(-3, 4)]
+                         for y in (0., 16.) for x in line])
+        road = dict(driving_mesh=dict(vertices=rows.reshape(-1, 3)))
+        p = np.array([[50., 8., 0.], [50., -8., 0.], [50., 8., 18.], [50., -11., 0.]])
+        phase = gravel_phase(road, p, 5.5)
+        self.assertEqual(phase[0], 0.)
+        self.assertAlmostEqual(phase[1], .15625)
+        np.testing.assert_array_equal(phase[2:], 1.)
+        self.assertEqual(gravel_phase(road, p[:1], 1.2)[0], 1.)
+        t = SimpleNamespace(info=dict(source=dict(kind='contour-sketch/1')))
+        doc = dict(road_texture_width_m=5.5, far_away=dict(preset='imperial_360'))
+        self.assertEqual(joined_width(t, doc), 5.5)
+        for change in [dict(pavement=True), dict(road_texture_width_m=None), dict(far_away=None)]:
+            self.assertFalse(joined_width(t, dict(doc, **change)))
+        self.assertFalse(joined_width(SimpleNamespace(info={}), doc))
+        self.assertEqual(writers(joined_gravel=True), dict(writers(), joined_gravel=1))
+
+    def test_joined_mask_survives_the_native_gravel_mapper(self):
+        from continuous_ground import gravel_phase, _section
+        from gravel_surface import _map, _join, stations
+        t, road, ground, faces = sample()
+        lane = _section(road, np.array([[i, i+1, i+7] for i in range(len(road)-7) if i % 7 < 6]
+                                       + [[i+1, i+8, i+7] for i in range(len(road)-7) if i % 7 < 6]))
+        normals, _ = shared_normals(road, ground)
+        for width in (.5, 5.5, 12.):
+            _, uv = _profile(t, road, ground['position'], width)
+            phase = gravel_phase(t.road, ground['position']/100-ORIGIN, width)
+            layers = list(_layers(road, ground, faces, normals, phase, uv, joined=True))
+            self.assertEqual(layers[0][0], 'trim')
+            strip = layers[0][1]
+            along = stations([lane, strip])
+            surface = [_map(lane, True, along[0]), _map(strip, False, along[1], joined=True)]
+            _join(surface)
+            a = attrs(strip)[arrays(strip)[1]]
+            b = attrs(surface[1])[arrays(surface[1])[1]]
+            np.testing.assert_array_equal(a['position'], b['position'])
+            np.testing.assert_array_equal(a['uv'][..., 0], b['uv'][..., 0])
+
+    def test_pocket_reuses_rim_and_partitions_visual_faces(self):
+        from continuous_ground import pocket_section
+        t, road, ground, faces = sample()
+        normals, _ = shared_normals(road, ground)
+        alpha, uv = _profile(t, road, ground['position'], 5.5)
+        parts = [None]+[s for _, s, _ in _layers(road, ground, faces, normals, alpha, uv)]
+        verge = attrs(parts[1])
+        xyz = np.vstack([verge['position'][0], verge['position'][1],
+                         verge['position'][2:5]+[100., 600., 0.]])
+        indices = np.array([[0, 1, 2], [2, 1, 3], [2, 3, 4]])
+        n = np.tile([0., 0., 1.], (len(xyz), 1))
+        phase = np.array([0., 0., 1., 1., 1.])
+        section, vertices, triangles, rest = pocket_section(parts, xyz, indices, n, phase)
+        np.testing.assert_array_equal(vertices[triangles], xyz[indices[~rest]])
+        np.testing.assert_array_equal(arrays(section)[1], triangles[:, [0, 2, 1]])
+        np.testing.assert_array_equal(rest, [False, False, True])
+        mapped = attrs(section)
+        np.testing.assert_array_equal(mapped['uv'][:2], verge['uv'][:2])
+        np.testing.assert_array_equal(mapped['uv'][2:, 0], 1.)
+        self.assertIsNone(pocket_section(parts, xyz, indices, n, np.ones(len(xyz))))
+
     def test_elatia_blend_at_custom_widths(self):
         from continuous_ground import _section
         from gravel_surface import _map, _join, stations
@@ -288,11 +352,11 @@ class ContinuousGroundTests(unittest.TestCase):
                 validate_config(config)
                 self.assertTrue(uses_dunes(config))
                 apply(b'cell', 'route', config, print, ground_material='soil')
-                append.assert_called_once_with(b'cell', 'route', print, 'soil', variation=0)
+                append.assert_called_once_with(b'cell', 'route', print, 'soil', variation=0, gravel=None)
                 append.reset_mock()
                 self.assertEqual(config, {'preset': preset})
             apply(b'cell', 'route', dict(preset=GREECE_PRESET, variation=5), print, ground_material='soil')
-            append.assert_called_once_with(b'cell', 'route', print, 'soil', variation=5)
+            append.assert_called_once_with(b'cell', 'route', print, 'soil', variation=5, gravel=None)
             append.reset_mock()
             self.assertEqual(apply(b'cell', 'route', None, print), (b'cell', None))
             self.assertFalse(uses_dunes({'preset': 'future_forest'}))

@@ -39,6 +39,56 @@ def shared_normals(road, ground):
     return grouped[group], int(seam.sum())
 
 
+def sketch_clearance(road, points):
+    """Distance from either lane edge, including the ground beyond a pinched verge.
+
+    Measure in 3D to avoid projecting a high road onto a lower switchback.
+    Average clearance around the point to round off peaks between
+    nearby lanes. The radius is bounded so wide bends stay open.
+    """
+    rows = np.asarray(road['driving_mesh']['vertices']).reshape(-1, 7, 3)
+    edges = np.concatenate((rows[:, 0], rows[:, -1]))
+    result = np.full(len(points), 16.)
+    tree = cKDTree(edges)
+    for start in range(0, len(points), 32768):
+        p = points[start:start+32768]
+        d, i = tree.query(p, distance_upper_bound=16.)
+        keep = np.flatnonzero(d < 16.)
+        i, xyz = i[keep], p[keep]
+        row = i % len(rows)
+        best = d[keep].copy()
+        # Project onto both neighbouring segments, never across two edges.
+        for j in (i-(row > 0), i+(row < len(rows)-1)):
+            a = edges[i]
+            step = edges[j]-a
+            u = ((xyz-a)*step).sum(axis=1)/np.maximum(1.e-12, (step*step).sum(axis=1))
+            projection = a+np.clip(u, 0., 1.)[:, None]*step
+            distance = np.linalg.norm(xyz-projection, axis=1)
+            best = np.minimum(best, distance)
+        radius = np.minimum(.85*best, 4.)
+        surrounding = np.zeros_like(best)
+        for angle in np.arange(8)*np.pi/4:
+            delta = radius[:, None]*[np.cos(angle), np.sin(angle), 0.]
+            surrounding += tree.query(xyz+delta)[0]
+        result[start+keep] = np.minimum(best, surrounding/8.)
+    return result
+
+
+def joined_width(track, doc):
+    from horizon import uses_dunes
+    if (not doc.get('pavement') and uses_dunes(doc.get('far_away')) and
+            getattr(track, 'info', {}).get('source', {}).get('kind') == 'contour-sketch/1'):
+        return doc.get('road_texture_width_m') or 0.
+    return 0.
+
+
+def gravel_phase(road, points, width):
+    start = max(0., width-1.)
+    distance = sketch_clearance(road, points)
+    t = np.clip((distance-start)/(width+1.-start), 0., 1.)
+    return t*t*(3.-2.*t)
+
+
 def gravel_room(stations, lane, outside):
     """Taper by actual inside edge travel, which can nearly stop at an apex."""
     steps = np.minimum(np.diff(stations), np.linalg.norm(np.diff(lane[:, :2], axis=0), axis=1))
@@ -113,10 +163,14 @@ def _section(vertices, faces):
                      struct.pack('<6dBB', *xyz.min(axis=0), *xyz.max(axis=0), 1, 1)))
 
 
-def _layers(road, ground, faces, normals, alpha, uv):
+def _layers(road, ground, faces, normals, alpha, uv, *, joined=False):
     """Partition whole faces. The shared vertices carry each end of the blend."""
     from procmesh import write_section
     inside = (alpha[faces] == 0).all(axis=1)
+    if joined:
+        # A single edge material spans the full shoulder on sketches. Its
+        # unwrapped stations must reach every row, including pinched turns.
+        inside[:] = False
     outside = (alpha[faces] == 1).all(axis=1)
     trim = ~(inside | outside)
     if not trim.any():
@@ -145,7 +199,7 @@ def _layers(road, ground, faces, normals, alpha, uv):
         yield 'soil', section, outside
 
 
-def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False):
+def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False, joined=False):
     from cook import arrays, component
     from elatia_road_shoulder import attrs
     from goldhill_bend_native import with_dependencies
@@ -174,6 +228,9 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False):
     faces = np.vstack([arrays(section)[1] + offset for section, offset in zip(parts[1:], offsets, strict=True)])
     normals, welded = shared_normals(road, ground)
     alpha, uv = _profile(track, road, ground['position'], width, band_m)
+    if joined:
+        local = ground['position']/100-np.asarray(track.fit['origin_ue_m'])
+        alpha = gravel_phase(track.road, local, width)
     if not (np.isfinite(alpha).all() and np.isfinite(uv).all()):
         raise ValueError('Nonfinite road texture coordinates.')
     art, trim, soil, masks = materials(game, track.level, forest=forest)
@@ -183,7 +240,7 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False):
     enriched = with_dependencies(enriched, {index: list(added.values())})
     lane = added[path] if forest else refs[0]
     layer_refs = {'road': lane, 'trim': added[trim], 'soil': added[soil]}
-    layers = list(_layers(road, ground, faces, normals, alpha, uv))
+    layers = list(_layers(road, ground, faces, normals, alpha, uv, joined=joined))
     sections = [parts[0]] + [section for _, section, _ in layers]
     new_refs = [lane] + [layer_refs[name] for name, _, _ in layers]
     body = (head + struct.pack('<I', len(sections)) + b''.join(sections) + border
@@ -204,6 +261,7 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False):
     if sum(counts.values()) != len(faces):
         raise ValueError('The ground partition lost or duplicated a face.')
     return result, art, dict(
+        **({'joined_gravel_m': width} if joined else {}),
         style=STYLE, material=soil, roadside_material=trim, shared_inputs=masks,
         road_section_sha256=sha256(parts[0]).hexdigest(), terrain_sections=len(layers),
         transition=dict(extra_width_per_side_m=width, nominal_blend_m=band_m,
@@ -211,7 +269,43 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False):
                         terrain_triangles_unchanged=True))
 
 
-def surround(raw, track, progress, material, *, variation=0, forest=False, terrain=None, ground_art=None, on_sand=None):
+def pocket_section(parts, world, faces, normals, phase):
+    """Continue the native edge material on just the adjoining visual faces."""
+    from elatia_road_shoulder import attrs
+    selected = (phase[faces] < 1.).any(axis=1)
+    if not selected.any():
+        return None
+    ids, index = np.unique(faces[selected], return_inverse=True)
+    triangles = index.reshape(-1, 3)
+    # Reuse the mapped eight-channel edge attributes, including vertices in
+    # material-painted subsets. Do not pull tyre marks from the lane itself.
+    strips = [a for a in map(attrs, parts[1:]) if a['uv'].shape[1] == 8]
+    source = np.concatenate(strips)
+    xyz = world[ids]
+    gap, nearest = cKDTree(source['position']).query(xyz)
+    data = source[nearest].copy()
+    data['position'] = xyz
+    data['normal'] = normals[ids]
+    tangent = data['tangent']
+    tangent -= (tangent*data['normal']).sum(axis=1)[:, None]*data['normal']
+    tangent /= np.maximum(1.e-12, np.linalg.norm(tangent, axis=1)[:, None])
+    interior = gap > .002
+    blend = phase[ids[interior]]
+    uv = data['uv']
+    uv[interior, 0] = blend
+    uv[interior, 2] = .5+np.sign(uv[interior, 2]-.5)*(.25+.25*blend)
+    # Keep detail moving across the gap even where many points project
+    # onto the same rim vertex. Preserve every shared vertex verbatim.
+    offset = (xyz-source['position'][nearest])/100.
+    uv[interior, 1::2] += offset[interior, :1]/[4.05, 8.1, 100., 100.]
+    uv[interior, 4] += offset[interior, 1]/5.5
+    uv[interior, 6] = 1.-uv[interior, 4]
+    section = _section(data, triangles[:, [0, 2, 1]])
+    return section, xyz, triangles, ~selected
+
+
+def surround(raw, track, progress, material, *, variation=0, forest=False, terrain=None,
+             ground_art=None, on_sand=None, gravel=None):
     from cook import component
     from dune_surround import _terrain, append_section, describe
     from elatia_road_shoulder import attrs
@@ -268,6 +362,17 @@ def surround(raw, track, progress, material, *, variation=0, forest=False, terra
                       transition_triangles=int((phase[faces] < 1).any(axis=1).sum()),
                       mapping='Single sand material with gradually fading soil colour and grain')
     world = (points @ rotation + origin)*100
+    if gravel:
+        width, trim = gravel
+        phase = gravel_phase(track.road, points, width)
+        pocket = pocket_section(parts, world, faces, normals @ rotation, phase)
+        if pocket is not None:
+            section, xyz, triangles, remaining = pocket
+            edge_ref, = [-(i+1) for i, obj in enumerate(pk.imports)
+                         if obj >> 62 == 2 and import_path(pk, -(i+1)) == trim]
+            pk = Package(append_section(pk, section, xyz, triangles, trim, edge_ref))
+            report['joined_gravel_triangles'] = len(triangles)
+            faces = faces[remaining]
     section = write_section(world, faces, source_uv=terrain_uv(world) if terrain is None else uv,
                             source_normals=normals @ rotation,
                             source_tangents=np.broadcast_to(rotation[0], world.shape),

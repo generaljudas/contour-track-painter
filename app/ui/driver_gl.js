@@ -69,7 +69,7 @@ uniform highp sampler2DShadow shadowMap;
 uniform vec3 tint, foliageGain;
 uniform vec4 brush;
 uniform float shoulder, blendRadius;
-uniform bool textured, green, eraser, highlighted, pavement;
+uniform bool textured, green, eraser, highlighted, pavement, joinedGravel;
 out vec4 pixel;
 vec3 accent() {
  if(object==-2)return vec3(1.,.26,.14);
@@ -107,7 +107,7 @@ void main() {
  if(kind>0) {
   vec2 st=pos.xy*.25;
   vec3 soil=textured ? texture(albedo,st).rgb : tint;
-  if(kind==1 || kind==2) {
+  if(kind==1 || kind==2 || (kind==3 && joinedGravel)) {
    vec2 roadUV=uv.xy/vec2(2.,3.6);
    // Layout preview only. Fine speckle fades before subpixel size.
    vec3 road=texture(gravel,roadUV).rgb;
@@ -119,7 +119,13 @@ void main() {
     road=vec3(.32,.325,.33)+.12*fleck*(1.-smoothstep(.006,.027,length(fwidth(uv.xy))));
    }
    road*=.93+.09*smoothstep(.04,.35,abs(abs(uv.x)-.86));
-   float endFade=min(shoulder+blendRadius,room);
+   // Gravel can meet across an inside pocket. Use a shared planar texture
+   // there so wheel marks and the two legs' UV directions never cross.
+   if(joinedGravel && kind!=1){
+    float planar=kind==3 ? 1. : smoothstep(0.,min(room,1.2),uv.z);
+    road=mix(road,texture(gravel,pos.xy/vec2(2.,3.6)).rgb,planar);
+   }
+   float endFade=joinedGravel ? shoulder+blendRadius : min(shoulder+blendRadius,room);
    float blend=kind==1 ? 0. : smoothstep(max(0.,endFade-2.*blendRadius),endFade,uv.z);
    soil=mix(road,soil,blend);
   }
@@ -374,6 +380,7 @@ export class Renderer {
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D,frame.gravel || this.fallback);
   gl.uniform1i(u.pavement,!!frame.pavement);
+  gl.uniform1i(u.joinedGravel,!frame.pavement&&frame.width>0&&ground.some(item=>item.sketchGravel));
   gl.uniform1f(u.shoulder,frame.width);gl.uniform1f(u.blendRadius,frame.continuous&&!frame.pavement?1.:.08);
   gl.uniform4fv(u.brush,frame.brush || [0,0,0,0]);
   gl.uniform1i(u.eraser,frame.eraser);

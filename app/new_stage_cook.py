@@ -32,7 +32,7 @@ def extended_visibility(track):
 
 
 def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=False, extended=False,
-            power_lines=False):
+            power_lines=False, joined_gravel=False):
     # Stored in the build and the pending job. Only the road writer
     # participates in the immutable ground key.
     from replay_cameras import VERSION as replay, TRIAL_VERSION
@@ -65,6 +65,8 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         del versions['gravel_uv'], versions['gravel_surface']
         from forest_pavement import STYLE as pavement_style
         versions.update(forest_pavement=19, ground=pavement_style)
+    if joined_gravel:
+        versions['joined_gravel'] = 1
     if power_lines:
         from native_lines import VERSION as line_version
         versions['power_lines'] = line_version
@@ -611,6 +613,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     # distant landscape. Banked refreshes inherit their installed recipe in
     # Unbanked.original. Never apply the surface twice or alter pinned kits.
     fresh = not driver_trial and not original_test and installed_base is None
+    from continuous_ground import joined_width
+    joined = joined_width(track, doc) if fresh else 0.
     inherited = installed_base is not None and installed_base.parent.audit['ground_style']['style'] == 'continuous-dirt-v1'
     if pavement:
         from forest_pavement import apply as pave
@@ -620,7 +624,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from continuous_ground import apply as apply_continuous, BAND_M
         forward, ground_art, ground_report = apply_continuous(
             base.read(forward_path), fs, track, progress, doc.get('road_texture_width_m'),
-            band_m=6. if imperial else (1.8 if forest else BAND_M), forest=forest)
+            band_m=6. if imperial else (1.8 if forest else BAND_M), forest=forest, joined=bool(joined))
         width_checks.append(ground_report['transition'])
     else:
         from wales_ground import apply as apply_ground
@@ -664,6 +668,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     else:
         forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress,
                                                  ground_material=ground_report['material'], ground_art=ground_art,
+                                                 gravel=(joined, ground_report['roadside_material']) if joined else None,
                                                  on_sand=sand.append if fade or forest else None)
     if forest:
         from forest_grass import materials as grass_materials
@@ -824,7 +829,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         recipe.update(guardrails=rails['audit'], delineators=posts['audit'], road_surface='asphalt')
     return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision, **recipe,
                 project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(
-                    driver_trial=driver_trial, forest=forest, pavement=pavement,
+                    driver_trial=driver_trial, forest=forest, pavement=pavement, joined_gravel=bool(joined),
                     extended=forest and extended_visibility(track),
                     power_lines=any(r.get('wire_version') or r.get('isolated_support') for r in records),
                     wide_survey=forest and not pavement and dune_fade.wide_survey(track)),
