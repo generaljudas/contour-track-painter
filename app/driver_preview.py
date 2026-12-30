@@ -128,26 +128,33 @@ def road_frame(t, xy):
     return np.column_stack((right, station, np.abs(right) - half)).astype('<f4')
 
 
-def sketch_frames(t):
+def sketch_frames(t, joined=False):
     """Use the same station, lane edge and texture limit as the cooker."""
-    from continuous_ground import gravel_room
+    from continuous_ground import gravel_room, sketch_clearance
     n = len(t.points)
     station = np.r_[0., np.cumsum(np.linalg.norm(np.diff(t.points[:, :2], axis=0), axis=1))]
     lane = np.asarray(t.road['driving_mesh']['vertices']).reshape(n, 7, 3)
     for name, mesh in t.road['terrain'].items():
         side, edge = (-1, 0) if name.startswith('left-') else (1, -1)
         verge = t.road['terrain'][name.split('-')[0]+'-verge']
-        rim = np.asarray(verge['vertices']).reshape(n, 6, 3)[:, edge, :2]
+        rim = np.asarray(verge['vertices']).reshape(n, 6, 3)[:, edge]
         origin = lane[:, edge, :2]
-        room = gravel_room(t.station, origin, np.linalg.norm(rim-origin, axis=1))
-        xy = np.asarray(mesh['vertices']).reshape(n, -1, 3)[:, :, :2]
+        vertices = np.asarray(mesh['vertices'])
+        xy = vertices.reshape(n, -1, 3)[:, :, :2]
         d = np.linalg.norm(xy-origin[:, None], axis=2)
+        if joined:
+            clearance = sketch_clearance(t.road, vertices).reshape(n, -1)
+            outside = clearance[:, edge] if name.endswith('-verge') else sketch_clearance(t.road, rim)
+        else:
+            clearance = d
+            outside = np.linalg.norm(rim[:, :2]-origin, axis=1)
+        room = gravel_room(t.station, origin, outside)
         yield np.stack((side*(d+t.width[:, None]/2), np.broadcast_to(station[:, None], d.shape),
-                        d, np.broadcast_to(room[:, None], d.shape)), axis=2).astype('<f4')
+                        clearance, np.broadcast_to(room[:, None], d.shape)), axis=2).astype('<f4')
 
 
 @lru_cache(2)
-def surface(t):
+def surface(t, joined=False):
     road = t.road['driving_mesh']
     v = np.asarray(road['vertices'], dtype='<f4')
     f = np.asarray(road['triangles'], dtype='<u4')
@@ -155,7 +162,7 @@ def surface(t):
     ground = np.frombuffer(t.geometry, '<f4', 3*n, 8).reshape(-1, 3)
     sketch = (getattr(t, 'info', {}).get('source', {}).get('kind') == 'contour-sketch/1' and
               set(t.road['terrain']) == {'left-verge','right-verge','left-shoulder','right-shoulder'})
-    frames = (list(sketch_frames(t)) if sketch else
+    frames = (list(sketch_frames(t, joined)) if sketch else
               [road_frame(t, ground[i:i+32768, :2]) for i in range(0, n, 32768)])
     # Match the non-uniform wheel columns of procmesh.write_section's first
     # road UV channel, including the actual width through camber changes.
@@ -165,7 +172,10 @@ def surface(t):
     distance = np.linalg.norm(rows[:, :, :2] - rows[:, :1, :2], axis=2)
     across = (distance / distance[:, -1:] - .5) * np.linalg.norm(rows[:, -1] - rows[:, 0], axis=1)[:, None]
     frame = np.stack((across, np.broadcast_to(along[:, None], across.shape), np.zeros_like(across)), axis=2)
-    return packet(dict(vertices=len(v), indices=f.size, ground=n, sketch_room=sketch), v, f, frame.astype('<f4'), *frames)
+    info = dict(vertices=len(v), indices=f.size, ground=n)
+    if sketch:
+        info['sketch_room'] = True
+    return packet(info, v, f, frame.astype('<f4'), *frames)
 
 
 @lru_cache(1)
@@ -212,8 +222,13 @@ def surround(t, variation=0, imperial=False, forest=False):
         v, f, normal, _ = terrain(t, preview=True, rim_normals=lambda rim: _bank_normals(t, rim))
     else:
         v, f, normal, _ = landscape(t)(variation)
-    return packet(dict(vertices=len(v), indices=f.size), v.astype('<f4'),
-                  f.astype('<u4'), normal.astype('<f4'))
+    info = dict(vertices=len(v), indices=f.size)
+    data = [v.astype('<f4'), f.astype('<u4'), normal.astype('<f4')]
+    if getattr(t, 'info', {}).get('source', {}).get('kind') == 'contour-sketch/1':
+        from continuous_ground import sketch_clearance
+        info['sketch_gravel'] = True
+        data.append(sketch_clearance(t.road, v).astype('<f4'))
+    return packet(info, *data)
 
 
 def _habitat_file(t):
@@ -358,7 +373,7 @@ def request(method, path, query, body, get_track):
             raise ValueError('Reopen the LiDAR route to refresh the survey.')
         if path == 'habitat':
             return habitat_preview(t)
-        return 'application/octet-stream', (surface(t) if path == 'surface' else surround(
+        return 'application/octet-stream', (surface(t, greece) if path == 'surface' else surround(
             t, int(query.get('variation', ['0'])[0]), query.get('imperial') == ['1'], query.get('forest') == ['1']))
     asset = query['asset'][0]
     if path == 'model':

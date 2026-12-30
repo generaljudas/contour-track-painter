@@ -53,7 +53,7 @@ def _forest_tracks(station, bend, fraction):
     return DRY_GRAVEL | (wear << 24)
 
 
-def _map(section, lane, station, *, short_control=False, trim=False, forest=False, bends=None):
+def _map(section, lane, station, *, short_control=False, trim=False, forest=False, bends=None, joined=False):
     from cook import arrays
     from elatia_road_shoulder import attrs
 
@@ -94,7 +94,10 @@ def _map(section, lane, station, *, short_control=False, trim=False, forest=Fals
         if forest:
             scale = 2.30 + .62*np.sin(.26*x/100+.18*y/100+side) + .38*np.cos(.73*x/100-.61*y/100)
         phase = np.minimum(distance/scale, 1.)
-        if trim:
+        if joined:
+            # The same clearance mask continues onto the visual surround.
+            phase = uv[:, 0].copy()
+        elif trim:
             # On a narrow survey the soil can start inside the normal fade.
             # Reach its endpoint without moving any faces or widening the lane.
             phase = np.maximum(phase, uv[:, 0])
@@ -215,8 +218,10 @@ def apply(raw, report, *, version=VERSION, short_control=False, forest=False):
     else:
         distances = stations(parts[:trim+1])
     bends = _bend_wear(parts[0], distances[0]) if forest else None
+    joined = bool(report.get('joined_gravel_m'))
     mapped = [_map(part, i == 0, distances[i], short_control=short_control, bends=bends,
-                   forest=forest, trim=i == trim and not short_control and report['transition']['nominal_blend_m'] < 4)
+                   forest=forest, joined=joined, trim=i == trim and not short_control and
+                   report['transition']['nominal_blend_m'] < 4)
               for i, part in enumerate(parts[:trim+1])]
     _join(mapped)
     parts[:trim+1] = mapped

@@ -530,7 +530,9 @@ def select_parent(current, progress, *, preview=False):
         if wide and previous.get('added') != current.get('added'):
             # Reapply manual exclusions to the trees on the measured apron.
             return None
+        from continuous_ground import joined_width
         if (audit.get('writers') != writers(forest=forest, wide_survey=wide,
+                                            joined_gravel=bool(joined_width(track(current['stage']), current)),
                                             extended=forest and extended_visibility(track(current['stage'])))
                 or audit.get('photo_sha256') != fingerprint(current.get('loading_photo'))):
             return None

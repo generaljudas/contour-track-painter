@@ -85,6 +85,7 @@ def requires_rebuild(job):
     if 'writers' in version and version['writers'] != job.get('writers'):
         return True
     current = writers(forest=version.get('surround') == 'forest_360',
+                      joined_gravel='joined_gravel' in (job.get('writers') or {}),
                       extended='forest_visibility' in (job.get('writers') or {}),
                       power_lines='power_lines' in (job.get('writers') or {}),
                       pavement='forest_pavement' in (job.get('writers') or {}),
