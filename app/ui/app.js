@@ -1215,6 +1215,9 @@ document.onkeydown=e=>{
   if(command&&k==='f'&&$('assetBrowser').open&&!$('previewDialog').open){
    e.preventDefault();$('search').focus();$('search').select();
   }
+  if(command&&k==='f'&&$('draftDialog').open&&!$('saveAsDialog').open){
+   e.preventDefault();$('draftSearch').focus();$('draftSearch').select();
+  }
   if(command&&k==='s'){
    e.preventDefault();
    if($('saveAsDialog').open&&!e.repeat)workUI?.handleSaveShortcut(e);

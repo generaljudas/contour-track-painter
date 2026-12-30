@@ -32,6 +32,12 @@ In **All installed** at the default size setting, the old search returned 243 ma
 
 The [layout check](../build/CheckEditorLayout.cjs) exercises the full-name list, the preview, quick favourites, keyboard focus, page boundaries and a search while the old preview closes. The local catalog check also compared same-name shrubs from four folders, checked a recovered landscape on a short screen and moved through assets with the rotation held at 15 degrees. Closing a preview restores the current result unless another search has already taken focus.
 
+## Finding a saved painting
+
+The previous Drafts dialog placed all saved paintings in a scroll list with no search. One local workspace held 54 drafts. With 360 draft summaries in the layout fixture, the new dialog renders 24 cards initially and adds 24 at a time. Search uses the loaded summaries, matches terms across the draft and route names, and ignores accents. The current route filter uses the stage ID, so two routes with the same label remain separate. An active named draft is identified in the list.
+
+The eight-size browser check covers the visible search, route filter and recovery entry, plus keyboard focus in search and on the first result. It loads more entries without replacing earlier cards. Tests also cover returning to an empty filter, switching routes, cancelling a route switch and reopening a deleted draft. The saved file, route and installation review still use their existing checks.
+
 ## Asset previews
 
 The library previously discarded an entire model when one material could not be read. The source preview retains readable sections, shades missing parts in grey and labels the result. If only the vertex and index data are readable, the inspector can still rotate a shape. Material tiles can also sample a referenced or streamed colour. A colour sample cannot reproduce the full layered material. The native writer still requires the original streams and sections.
@@ -64,7 +70,7 @@ The inventory on opening the survey found 261 distinct control IDs among 347 ele
 | Author's task | What to check | Evidence and boundary |
 | --- | --- | --- |
 | Start for the first time | Guide visible, next step in reach, dismissal and project shortcuts | Guide-on and returning fixtures. Guide and Wizard introductions no longer cover the finish or brush controls. |
-| Reopen a project | Search tracks, Drafts, long names, deleted drafts, conflicts and recovery | Browser round trip on a disposable track. State tests cover conflicts, recovery and changing tracks. |
+| Reopen a project | Search tracks, filter drafts by name and route, recover a draft, handle conflicts and resume a named painting | Layout checks with 360 summaries at eight sizes and a round trip on a disposable track. State tests cover conflicts, recovery and changing tracks. |
 | Choose a starting route | Free Draw, survey, showcase and Practice Area with and without guidance | All four panels opened. Installation and switching a live managed stage are separate checks. |
 | Draw or resume a road | Example, profile zoom, endpoint heights, sculpt, banking, undo, save, continue or leave | Browser exercised the real embedded frame. At 834 × 561, the frame measured 494 px high, with a 209 px plan and an 86 px elevation canvas. Save, dirty warning and resume passed. |
 | Import a measured route | Trace, insert, delete, undo, GPX fit, review, scale, reverse, credit, trim and return | Synthetic projected GeoTIFF and GPX reached fit, reverse, scale and guide adjustment via the picker callbacks. Unit tests cover invalid tiles, gaps, sections, trimming and source limits. No system picker or real-world survey approval was exercised here. |

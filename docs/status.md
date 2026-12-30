@@ -17,6 +17,8 @@ For a stage you already installed, use its original management tool. Close ACR f
 
 The [new workspace controls](getting-started.md#source-preview-controls) include separate Brush and Stage panels, adjustable widths, favourites, a tool finder and a direct manual Save button. [Layout checks and coverage](editor-workflows.md) describe the source preview. The published 0.3.27 package still uses the previous layout.
 
+[Drafts](getting-started.md#save-and-manage-drafts) in source can search names and routes and filter to the current route. In Windows 0.3.27, browse the list to choose a saved draft.
+
 The [camera and spectator planner](stage-performance/camera-planning.md) in source fits the same layouts faster on two verified builds. Version 0.3.27 keeps the earlier planner.
 
 ## Automatic cameras in source

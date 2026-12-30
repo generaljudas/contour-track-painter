@@ -3,13 +3,14 @@ import {readFile} from 'node:fs/promises';
 const ids=['releaseStage','releaseNotice','releaseDialog','recoverPublished','getRelease','browseReleases',
  'saveDraft','quickSave','saveAs','saveAsDraft','drafts','saveNamedDraft','draftName','build','keepPainting','workflowStatus','runBuild',
  'installBuild','findBuildIssue','buildWithoutIssues','buildAlternativeNote','reveal','draftNotice','saveAsNotice','buildLog','draftDialog','saveAsDialog','buildDialog','draftList','updateDraft',
- 'buildInfo','buildHeadline','installReview','currentDraftName','currentDraftState','draftDialogCurrent','deletedDrafts','deletedDraftList'];
+ 'buildInfo','buildHeadline','installReview','currentDraftName','currentDraftState','draftDialogCurrent','deletedDrafts','deletedDraftList',
+ 'draftSearch','draftScope','draftScopeLabel','draftCount','draftMore','draftBody','draftCurrent'];
 const elements=new Map(ids.map(id=>[id,{value:'',open:false,disabled:false,textContent:'',hidden:false,dataset:{},
  addEventListener(){},focus(){},select(){},showModal(){this.open=true},close(){this.open=false},replaceChildren(){}}]));
 globalThis.document={getElementById:id=>elements.get(id),createDocumentFragment:()=>({append(){}}),createElement:()=>({})};
 const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
 const code=await readFile(new URL('./ui/workflow_ui.js',import.meta.url),'utf8');
-const {WorkflowUI,replacementApproval}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {WorkflowUI,replacementApproval,matchingDrafts}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const lockedPlan={title:'Trial',protected_parent:{content:'a'.repeat(64),edit_count:2},stage_version:{content:'b'.repeat(64),edit_count:3}};
 assert.deepEqual(replacementApproval({}),{});
 globalThis.prompt=()=>null;
@@ -183,7 +184,7 @@ assert.doesNotMatch(html,/id="buildDraftName"/);
 console.log('Save, Save As, shortcuts, draft identity, build flow, conflicts and route switching passed.');
 
 // Drafts from another route open directly, and cancellation leaves the painting intact.
-const makeNode=()=>({children:[],append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes}});
+const makeNode=()=>({children:[],classList:{add(){}},setAttribute(){},append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes}});
 document.createDocumentFragment=makeNode;document.createElement=makeNode;
 for(const id of ['draftList','deletedDraftList'])Object.assign(elements.get(id),makeNode());
 const target={id:'far-draft',stage:'lidar-far',route:'Other route',name:'Far painting',revision:'far',painted:1,removed:0,created_at:'2026-01-01T00:00:00Z'};
@@ -207,7 +208,8 @@ assert.equal(elements.get('draftList').children.length,0);
 finishDraftLoad([target]);await loadingDrafts;
 assert.deepEqual(requests,[['draft.browse',{include_official:true}]]);
 assert.equal(draftNotice.dataset.busy,'false');
-assert.equal(draftNotice.textContent,'1 saved draft loaded.');
+assert.equal(draftNotice.textContent,'');
+assert.equal(elements.get('draftCount').textContent,'1 draft');
 let card=elements.get('draftList').children[0].children[0];
 assert.equal(card.children[0].children[0].textContent,'Far painting');
 assert.match(card.children[0].children[1].textContent,/^Other route/);
@@ -232,7 +234,17 @@ await openDrafts();
 assert.equal(draftNotice.dataset.busy,'false');
 assert.equal(draftNotice.textContent,'Could not load saved drafts. Workspace unavailable');
 draftDialog.close();
-console.log('Global draft listing, cross-route opening and cancellation passed.');
+const captions=[
+ {name:'Éperon – Dawn',route:'Pánuco',stage:'ridge'},
+ {name:'Rain',route:'Pánuco',stage:'ridge'},
+ {name:'Panuco night',route:'Valley',stage:'valley'}
+];
+assert.deepEqual(matchingDrafts(captions,'panuco EPERON',null),[captions[0]]);
+assert.deepEqual(matchingDrafts(captions,'PÁNUCO','valley'),[captions[2]]);
+assert.deepEqual(matchingDrafts(captions,'Éperon, dawn!',null),[captions[0]]);
+assert.deepEqual(matchingDrafts(captions,'Panuco ?', 'ridge'),captions.slice(0,2));
+assert.deepEqual(matchingDrafts(captions,'missing',null),[]);
+console.log('Global draft listing, name and route search, cross-route opening and cancellation passed.');
 
 // Protected showcase drafts appear first and lead to a separate editable copy.
 const official={...target,id:'official',stage:'lidar-official',name:'El Habal – La Noria',route:'El Habal – La Noria',official:true,showcase:'hafren',installed:true};
@@ -359,14 +371,14 @@ ui.rpc=async(method,p)=>{
 };
 details.open=true;
 await openDrafts();
-assert.equal(draftNotice.textContent,'2 saved drafts loaded.');
+assert.equal(elements.get('draftCount').textContent,'2 drafts');
 assert.equal(elements.get('draftList').children[0].children[0].children[0].children[0].textContent,'Newer');
 assert.equal(deletedList.textContent,'Loading deleted drafts…');
 details.open=false;await details.ontoggle();
 ui.rpc=async()=>{throw Error('Unreadable recovery file');};
 details.open=true;await details.ontoggle();
 assert.equal(deletedList.textContent,'Could not load deleted drafts. Unreadable recovery file');
-assert.equal(draftNotice.textContent,'2 saved drafts loaded.');
+assert.equal(elements.get('draftCount').textContent,'2 drafts');
 let untrashed=false;
 ui.rpc=async(method,p)=>{
  if(method==='draft.untrash'){assert.deepEqual(p,{stage:target.stage,id:target.id});untrashed=true;return;}

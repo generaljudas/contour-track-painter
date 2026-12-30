@@ -25,7 +25,26 @@ const practice=fs.readFileSync(path.join(ui,'editor_practice.js'),'utf8')
 function surfaceFixture(){
  if(self!==top)return;
  const fallback=window.fetch;
+ const current='lidar-010203040506';
+ const drafts=Array.from({length:360},(_,i)=>({
+  id:'draft-'+i,stage:i%4===0?current:'lidar-valley'+(i%12),
+  route:i%4===0?'Juniper Bend · Practice':'Pánuco Canyon '+(i%12),
+  name:'Painted variation '+String(i).padStart(3,'0'),
+  created_at:new Date(Date.UTC(2026,0,1)+i*3600000).toISOString(),
+  painted:i*100,removed:i,revision:'r'+i
+ }));
+ drafts[12].name='Dawn · Éperon West';
+ drafts[12].revision='practice';
+ drafts[77].name='Twilight · Éperon West';
  window.fetch=(url,options)=>{
+  if(String(url)==='/api/v1/rpc'){
+   const method=JSON.parse(options.body).method;
+   if(method==='draft.browse')return Promise.resolve(Response.json({result:drafts}));
+   if(method==='draft.restore')return Promise.resolve(Response.json({result:{
+    draft:drafts[12],revision:'practice',project:{stage:current,added:[],removed:[]}
+   }}));
+   if(method==='draft.trashed')return Promise.resolve(Response.json({result:[{...drafts[12],name:'Earlier Éperon'}]}));
+  }
   if(!String(url).startsWith('/api/driver/surface?'))return fallback(url,options);
   const json=JSON.stringify({vertices:4,indices:6,ground:4});
   const header=new TextEncoder().encode(json.padEnd(Math.ceil(json.length/4)*4));
@@ -194,7 +213,47 @@ async function run(){
   await click('quickSave');await visible('saveAsDialog');await key('Escape');
   await click('projectMenu');
   await sweep('Project',['drafts','saveDraft','saveAs','collaborate','open','download','exportScene','recoverPublished']);
-  await click('newTrack');await click('openFreeDraw');
+  await click('drafts');await visible('draftCount');
+  const draftCards=page.locator('#draftList .draft-card');
+  const firstDraft=await draftCards.first().elementHandle();
+  await sweep('Drafts',['draftSearch','draftScope','saveAsDraft','.draft-card','.draft-card [data-open-draft]','deletedDrafts summary']);
+  assert.equal(await draftCards.count(),24);
+  assert.equal(await get('draftCount').innerText(),'Showing 24 of 360 drafts');
+  await click('draftMore');
+  assert.equal(await draftCards.count(),48);
+  assert(await firstDraft.evaluate(e=>e.isConnected));
+  assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Open draft');
+  await key('Control+f');assert.equal(await focus(),'draftSearch');
+  await get('draftSearch').fill('Panuco eperon');assert.equal(await draftCards.count(),1);
+  assert.match(await draftCards.first().innerText(),/Twilight/);
+  await key('ArrowDown');assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Open draft');
+  await get('draftScope').selectOption('current');assert.equal(await draftCards.count(),0);
+  assert.match(await get('draftList').textContent(),/No saved drafts on this route match/);
+  await get('draftSearch').fill('Juniper eperon');assert.equal(await draftCards.count(),1);
+  assert.match(await draftCards.first().innerText(),/Dawn/);
+  assert.equal(await draftCards.first().locator('[data-open-draft]').getAttribute('aria-label'),'Open draft “Dawn · Éperon West”');
+  await page.locator('#deletedDrafts summary').click();
+  await page.locator('#deletedDraftList .draft-card').waitFor();
+  assert.match(await get('deletedDraftList').textContent(),/Earlier Éperon/);
+  await page.locator('#deletedDrafts summary').click();
+  await draftCards.first().locator('[data-open-draft]').click();
+  await get('draftDialog').waitFor({state:'hidden'});
+  assert.equal(await get('currentDraftName').textContent(),'Dawn · Éperon West');
+  await click('projectMenu');await click('drafts');await visible('draftCount');
+  assert.equal(await get('draftSearch').inputValue(),'');
+  await get('draftSearch').fill('juniper eperon');
+  assert.match(await draftCards.first().innerText(),/Current draft/);
+  await get('draftSearch').fill('');
+  await key('Escape');await get('draftDialog').waitFor({state:'hidden'});
+  if(process.env.CONTOUR_DRAFT_LAYOUT){
+   await click('projectMenu');await click('drafts');await visible('draftCount');
+   for(const [width,height] of [[834,561],[1366,768]]){
+    await page.setViewportSize({width,height});
+    await page.screenshot({path:path.join(process.env.CONTOUR_DRAFT_LAYOUT,'drafts-'+width+'.png')});
+   }
+   await key('Escape');
+  }
+  await click('projectMenu');await click('newTrack');await click('openFreeDraw');
   await page.locator('#roadFrame iframe[data-ready]').waitFor();
   const frame=page.frameLocator('#roadFrame iframe');
   await frame.locator('#demo').click();

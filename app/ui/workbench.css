@@ -469,3 +469,44 @@ main.wide-camera .panel-edge,main:has(#helper:not([hidden],.pointing)) .panel-ed
  #previewDialog .preview-actions{margin-top:9px}
  #previewDialog #previewNote{font-size:12px}
 }
+
+#draftDialog[open]{
+ display:grid;grid-template-rows:auto minmax(0,1fr);
+ width:min(740px,94vw);height:min(640px,calc(100dvh - 32px));
+ max-width:none;max-height:none;padding:0;
+}
+.draft-heading{min-width:0;padding:16px 21px 9px;border-bottom:1px solid var(--line)}
+.draft-heading .close{padding:0 6px;min-width:32px;min-height:32px}
+.draft-heading h2{margin:0}
+.draft-current{
+ display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;
+ margin:9px 0 11px;padding:7px 8px;background:#e9ede1;border-radius:5px
+}
+#draftDialogCurrent{margin:0 4px 0 0;min-width:0;flex:1 1 180px}
+.draft-current button{font-size:12px;padding:5px 9px}
+.draft-filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.draft-filters label{display:grid;gap:4px;font-size:12px;font-weight:600}
+#draftSearch,#draftScope{width:100%;min-height:34px;padding:5px 8px;font-size:13px;min-width:0}
+#draftSearch{background:#fffdf7;color:var(--ink);border:1px solid var(--line);border-radius:5px}
+.draft-feedback{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.draft-feedback p{font-size:12px;margin:4px 0 0}
+.draft-feedback p:empty{display:none}
+#draftCount{flex:none;margin-left:auto}
+#draftBody{min-height:0;overflow:auto;scrollbar-gutter:stable;padding:12px 11px 17px 21px}
+#draftList{max-height:none;overflow:visible}
+#draftList .draft-card{gap:7px;min-width:0}
+#draftList .draft-card small{line-height:1.4;overflow-wrap:anywhere}
+#draftList .draft-is-current{background:#e9ede1;border-color:#829d88}
+#draftList .draft-is-current small:last-child{color:#24533d;font-weight:bold}
+#draftList .draft-empty{margin:4px 0 10px}
+#draftMore{font-size:13px;margin:9px 0 0}
+#deletedDrafts{margin-bottom:10px;padding:0 0 7px;border-bottom:1px solid var(--line);font-size:13px}
+#deletedDrafts summary{padding:5px 0;cursor:pointer}
+#deletedDraftList{display:grid;gap:8px}
+@media(max-width:590px){
+ #draftList .draft-card,#deletedDraftList .draft-card{flex-wrap:wrap}
+ #draftList .draft-card>div,#deletedDraftList .draft-card>div{flex:1 0 100%}
+ .draft-heading{padding-inline:13px}
+ #draftBody{padding-left:13px}
+ .draft-feedback{flex-wrap:wrap;gap:0}
+}
