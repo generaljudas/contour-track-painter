@@ -50,7 +50,7 @@ Thanks to Mxwaxx for reporting the mirrored road and suggesting point insertion,
 - **Trim the ends.** Drag **A** or **B** on the map or drag either end of the elevation profile. Enter exact distances from the original survey in **From** and **To** if you prefer. The selected stretch includes space to approach the start and slow down at the finish.
 - **Choose a direction and scale.** Check **Drive the other way** to swap the ends. Scale changes the road width, length and elevation differences together. At **115%**, the default 4.2 m width becomes 4.83 m. You can change the visible gravel shoulders later.
 - **Check the elevation profile.** Open a **Sharp dip** suggestion to compare the measured orange line with the proposed green line. Enable **Smooth this dip** if you want the suggested repair. Trimming away part of a repair removes it. Use the profile to review other steep spots and drive the resulting stage to see how it feels.
-- Choose **Open in Contour** to start painting. Finish any changes to the road during this step. Trimming or reshaping it later means creating a new route from the original survey or starter.
+- In the source preview, choose **Stage style** and **Autofill & preview** to review the route in 3D or choose **Manual setup** to place assets yourself. In 0.3.27, choose **Open in Contour** to start painting. Finish any changes to the road during this step. Trimming or reshaping it later means creating a new route from the original survey or starter.
 
 ## Dress the road
 

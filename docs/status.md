@@ -15,7 +15,7 @@ For a stage you already installed, use its original management tool. Close ACR f
 
 ## Editor changes in source
 
-The [new workspace controls](getting-started.md#source-preview-controls) include separate Brush and Stage panels, adjustable widths, favourites, a tool finder and a direct manual Save button. [Layout checks and coverage](editor-workflows.md) describe the source preview. The published 0.3.27 package still uses the previous layout.
+The [new workspace controls](getting-started.md#source-preview-controls) start with **Simple** on full routes. Select a gravel style during route setup and use **Autofill & preview** to inspect matching scenery in Driver view. **Advanced** opens the asset library and Brush and Stage panels. [Layout checks and coverage](editor-workflows.md) describe the source preview. The published 0.3.27 package still uses the previous layout.
 
 [Drafts](getting-started.md#save-and-manage-drafts) in source can search names and routes and filter to the current route. In Windows 0.3.27, browse the list to choose a saved draft.
 

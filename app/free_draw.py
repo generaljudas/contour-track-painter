@@ -93,6 +93,10 @@ def save_drawing(params):
     identity = params.get('id', uuid.uuid4().hex)
     path = _sketch_file(identity)
     entry = dict(id=identity, name=name, sketch=sketch)
+    if 'style' in params:
+        if params['style'] not in ('forest', 'desert'):
+            raise ValueError('Invalid sketch style.')
+        entry['style'] = params['style']
     if params.get('painting'):
         from imported_track import is_imported
         ref = params['painting']

@@ -289,3 +289,31 @@ for(const stage of [{},{forest_pavement_available:true}]){
  assert.ok(!el('autofillPavement').disabled&&!el('autofillPavement').hidden&&!el('pavementHint').hidden);
 }
 console.log('Public gravel-only chooser, custom fill, draft protection and developer fallback passed.');
+
+// Direct route setup skips the chooser, custom site review and build.
+state.doc=structuredClone(fresh);
+ui.simple=()=>true;
+ui.sites={settings(){assert.fail('Unexpected custom site review')},move(){},render(){},finish(){}};
+let previews=0;
+ui.onReady=()=>previews++;
+ui.rpc=async(method,params)=>{
+ if(method==='greece_fill.start'){
+  assert.equal(params.forest,returned===forest);
+  assert.equal(params.imperial,false);
+  return ready;
+ }
+ if(method==='greece_fill.page')return {total:2,placements:returned,next_offset:null};
+};
+for(const [choice,rows,preset] of [['forest',forest,'forest_360'],['desert',dry,'elatia_360']]){
+ returned=rows;
+ await ui.start(choice);
+ assert.equal(el('ecosystemDialog').open,false);
+ assert.deepEqual(state.doc.added,rows);
+ assert.equal(state.doc.far_away.preset,preset);
+}
+assert.equal(previews,2);
+state.doc=structuredClone(fresh);
+assert.equal(ui.checkBuild(()=>resumes++),false);
+await el('chooseDesert').onclick();
+assert.equal(resumes,2);
+assert.equal(previews,2);

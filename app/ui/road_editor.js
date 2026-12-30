@@ -1,9 +1,20 @@
-export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshStageList,load,note,afterCreate,painting}){
+export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshStageList,load,note,afterCreate,painting,style}){
  const $=id=>document.getElementById(id);
  const dialog=$('roadEditor'),slot=$('roadFrame'),create=$('roadCreate'),name=$('roadName'),back=$('roadBack');
  const tell=text=>{$('roadNotice').textContent=text};
  let frame,drawing,busy=false,source,created,fresh,saved,transfer,carry,result;
- const leave=$('leaveRoad');
+ const leave=$('leaveRoad'),preset=$('roadStyle'),manual=$('roadManual');
+ let savedStyle,originalStyle,manualSetup;
+ const dirty=()=>drawing&&(drawing.changed()||preset.value!==savedStyle);
+ function controls(){
+  const keeping=!!transfer&&carry.checked;
+  preset.disabled=busy||!!created||keeping;
+  preset.title=keeping?'Uncheck Keep compatible scenery to choose another style.':'';
+  manual.hidden=keeping||!!created;
+  manual.disabled=create.disabled;
+  if(!created)create.textContent=keeping?'Open stage':'Autofill & preview';
+ }
+ preset.onchange=()=>drawing?.setStyle(preset.value);
  async function listSketches(){
   const rows=await rpc('sketch.list',{});
   $('savedSketch').replaceChildren(...rows.map(row=>new Option(row.name+' · '+new Date(row.modified*1000).toLocaleString(),row.id)));
@@ -20,16 +31,16 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    title=title.trim();
   }
   if(!title||title.length>70)return tell('Use a sketch name of 1 to 70 characters.');
-  busy=true;slot.inert=create.disabled=back.disabled=name.disabled=true;
+  busy=true;carry.disabled=slot.inert=create.disabled=back.disabled=name.disabled=true;controls();
   try{
    const update=saved&&!asCopy?{id:saved.id,expected_revision:saved.revision}:{};
-   saved=await rpc('sketch.save',{...update,name:title,sketch,...(transfer?{painting:transfer}:{})});
-   name.value=title;
+   saved=await rpc('sketch.save',{...update,name:title,sketch,style:preset.value,...(transfer&&carry.checked?{painting:transfer}:{})});
+   name.value=title;savedStyle=preset.value;
    drawing.markSaved(sketch);
-   tell('Sketch saved. Resume in New Track → Free Draw, or continue to painting now.');
+   tell('Sketch saved. Resume from Free Draw or create your stage now.');
   }catch(error){tell(error.message);}
   finally{
-   busy=slot.inert=create.disabled=back.disabled=name.disabled=false;
+   busy=carry.disabled=slot.inert=create.disabled=back.disabled=name.disabled=false;controls();
    drawing?.focus?.();
   }
  }
@@ -51,7 +62,7 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
  function canClose(){
   if(!dialog.open)return true;
   if(busy){tell('Wait for the current operation to finish.');return false}
-  return !!created||!drawing?.changed()||confirm(fresh?'Discard this sketch?':'Discard your road edits and return to the original painting?');
+  return !!created||!dirty()||confirm(fresh?'Discard this sketch?':'Discard your road edits and return to the original painting?');
  }
  function dismiss(){
   dialog.close();
@@ -62,12 +73,12 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
  }
  back.onclick=()=>{
   if(busy)return;
-  if(!created&&drawing&&(drawing.changed()||saved)){
-   const dirty=drawing.changed();
-   $('leaveRoadMessage').textContent=dirty?
+  if(!created&&drawing&&(dirty()||saved)){
+   $('leaveRoadMessage').textContent=dirty()?
     'You have unsaved road edits. Continue to a new stage, or keep editing and press Ctrl+S to save a sketch.':
     'Your sketch is saved in New Track → Free Draw. Continue to create a separate stage or leave the painting unchanged.';
-   $('roadDiscard').textContent=dirty?'Discard changes':'Leave sketch';
+   $('roadContinue').textContent=create.textContent;
+   $('roadDiscard').textContent=dirty()?'Discard changes':'Leave sketch';
    leave.showModal();return;
   }
   dismiss();
@@ -96,7 +107,13 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
   if(resume)name.value=resume.name;
   name.placeholder='Name your road';
   create.disabled=true;
-  create.textContent='Continue to painting';
+  originalStyle=resume?.style||(!fresh&&style?.()==='forest'?'forest':'desert');
+  savedStyle=preset.value=originalStyle;
+  carry.onchange=()=>{
+   if(carry.checked){preset.value=originalStyle;drawing?.setStyle(originalStyle)}
+   controls();
+  };
+  controls();
   tell(fresh?'Opening Free Draw…':'Opening the original drawing…');
   dialog.showModal();
   const page=frame=document.createElement('iframe');
@@ -110,17 +127,17 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    const editor=page.contentWindow.contourDrawing;
    if(!editor)throw Error('Free Draw could not load. Check the Contour installation.');
    editor.open(sketch,mode,at);
-   drawing=editor;
+   drawing=editor;editor.setStyle(preset.value);
    editor.save=save;
    editor.detach=()=>{saved=null;};
    editor.reset=()=>{
-    saved=null;transfer=null;carry.checked=false;
+    saved=null;transfer=null;carry.checked=false;controls();
     $('roadCarryLabel').hidden=true;
     name.value='';
-    tell('New sketch. Name your road before continuing to painting.');
+    tell('New sketch. Name your road before creating a stage.');
    };
    page.dataset.ready='';
-   create.disabled=false;
+   create.disabled=false;controls();
    if(mode!=='tilt')editor.focus?.();
    tell(fresh?'Save a sketch here or continue to a new stage (80 m minimum).':
     'Editing a copy. Continue to create a separate stage. The original stays unchanged.');
@@ -154,7 +171,8 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
   if(dialog.open&&!fresh&&!busy&&current()===source)return openCamber(source.key);
  };
  create.onclick=()=>continueToPainting(false);
- async function continueToPainting(repair){
+ manual.onclick=()=>continueToPainting(false,true);
+ async function continueToPainting(repair,manualChoice=false){
   if(busy||!drawing)return;
   if(current()!==source||(!fresh&&hasChanges())||!canOpen())return tell('Return to your painting and save any changes first.');
   const title=name.value.trim();
@@ -162,7 +180,8 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
   const sketch=created?null:drawing.serialize();
   if(!created&&!sketch)return tell('Finish the current edit and check the elevation values.');
   if(fresh&&hasChanges()&&!confirm('Discard unsaved changes and open the new Free Draw stage?'))return;
-  busy=true;carry.disabled=$('roadCamber').disabled=slot.inert=name.disabled=back.disabled=create.disabled=true;
+  if(!created)manualSetup=manualChoice;
+  busy=true;carry.disabled=$('roadCamber').disabled=slot.inert=name.disabled=back.disabled=create.disabled=true;controls();
   try{
    if(!created){
     tell(transfer&&carry.checked?'Checking scenery against the new road…':'Preparing the new road, start and finish…');
@@ -176,11 +195,12 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    if(current()!==source||(!fresh&&hasChanges())||!await load(created))throw Error('Could not switch roads.');
    dismiss();
    if($('newTrackDialog').open)$('newTrackDialog').close();
-   note(fresh?'Free Draw road ready. Choose an ecosystem or paint manually.':'New road ready. The original painting is unchanged.');
+   note(fresh?'Free Draw road ready.':'New road ready. The original painting is unchanged.');
    if(result?.transfer){
     const {kept,skipped}=result.transfer;
     note('New stage · '+kept.toLocaleString()+' placements kept · '+skipped.toLocaleString()+' outside the usable ground or on the road. Review and save your draft.');
-   }else if(!repair)afterCreate?.();
+   }
+   if(!repair)afterCreate?.(result?.transfer?'transfer':preset.value,manualSetup);
    if(repair)return 'I opened the smoothed copy. The original and its installation are unchanged. '+
     (result?.transfer?'Kept '+result.transfer.kept+' placements and skipped '+result.transfer.skipped+' outside usable ground or on the lane. ':'')+
     'Check the bends in Driver view and save your draft when ready.';
@@ -189,7 +209,7 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    tell((created?'Stage created. Try opening it again. ':'')+error.message);
   }finally{
    busy=$('roadCamber').disabled=back.disabled=create.disabled=false;
-   carry.disabled=slot.inert=name.disabled=!!created;
+   carry.disabled=slot.inert=name.disabled=!!created;controls();
   }
  };
  function wizard(){

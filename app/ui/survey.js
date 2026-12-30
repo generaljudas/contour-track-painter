@@ -104,6 +104,7 @@ export class SurveyReview {
   $('surveyRadius').oninput=()=>{$('radiusReadout').textContent=$('surveyRadius').value+' m'};
   $('surveyBends').onclick=()=>this.inspectBend();
   $('surveyFit').onclick=()=>this.fitView();
+  $('surveyManual').onclick=()=>this.next(true);
   $('surveyNext').onclick=()=>this.next();
   $('surveyBack').onclick=()=>{this.route=null;this.render();this.map.focus()};
   for(const id of ['surveyFrom','surveyTo'])$(id).onchange=()=>{
@@ -225,11 +226,12 @@ export class SurveyReview {
   if(this.dialog.open||!$('newTrackDialog').open)return;
   this.screen=this.pixel=null;
   this.resetGuide([]);this.reverse=false;this.scale=1;this.z=1;this.origin=[0,0];
+  $('surveyStyle').value='desert';
   $('surveyScale').value=100;$('surveyGround').checked=$('surveyReverse').checked=false;
   $('surveyCredit').value='';$('surveyFollow').checked=true;$('surveyWidth').value='4.2';
   $('surveyRadius').value=30;$('surveyRadius').oninput();
   $('surveyQuality').hidden=true;
-  for(const id of ['traceOptions','reviewOptions','surveyStrip','surveyNext','surveyBack','surveyUndo',...Object.values(tools)])$(id).hidden=true;
+  for(const id of ['traceOptions','reviewOptions','surveyStrip','surveyNext','surveyManual','surveyBack','surveyUndo',...Object.values(tools)])$(id).hidden=true;
   for(const id of ['surveyLength','surveyInfo','surveySource','surveyMapHint'])$(id).textContent='';
   $('surveyTitle').textContent='Opening survey…';
   this.dialog.showModal();canvas(this.map);
@@ -271,7 +273,8 @@ export class SurveyReview {
   $('surveyStrip').hidden=false;
   this.fitView(route.line);
  }
- async next(){
+ async next(manual=false){
+  const style=$('surveyStyle').value;
   if(!this.route){
    await this.run('Checking the road and measuring slopes…',async()=>{
     this.review(await this.call('fit',{route_pixels:this.curve.controls,width_m:Number($('surveyWidth').value),
@@ -285,8 +288,8 @@ export class SurveyReview {
    const result=await this.call('create',{version:this.route.version,name:$('surveyName').value,
     first:this.first,last:this.last,scale:this.scale,reverse:this.reverse,repairs:[...this.selected]});
    this.token=null;
-   try{await this.open(result);this.dialog.close();this.afterCreate?.()}
-   catch(e){$('surveyNext').hidden=true;$('surveyBack').hidden=true;throw e}
+   try{await this.open(result);this.dialog.close();this.afterCreate?.(style,manual)}
+   catch(e){$('surveyManual').hidden=$('surveyNext').hidden=true;$('surveyBack').hidden=true;throw e}
   });
  }
  fitView(points,pad=60){
@@ -364,6 +367,7 @@ export class SurveyReview {
   $('surveyBack').hidden=!s||!r;
   $('surveyWizard').hidden=blocked||!!r;
   $('surveyNext').hidden=blocked;
+  $('surveyManual').hidden=blocked||!r;
   const lastEdit=this.edits.at(-1);
   $('surveyUndo').hidden=!!r||blocked||(!this.points.length&&!lastEdit);
   $('surveyUndo').textContent=lastEdit?.gpx?'Undo GPX':lastEdit?.removed?'Undo delete':lastEdit?.before?'Undo move':'Undo point';
@@ -374,7 +378,7 @@ export class SurveyReview {
    $(id).hidden=!!r||blocked;
    $(id).setAttribute('aria-pressed',String(this.tool===tool));
   }
-  $('surveyNext').textContent=r?'Open in Contour':'Review road';
+  $('surveyNext').textContent=r?'Autofill & preview':'Review road';
   $('surveyMapHint').textContent=this.tool==='delete'?'Click a red point to delete it  ·  Esc to create':
    this.tool==='insert'?'Click the curve to insert  ·  Drag to reshape  ·  Esc to create':
    'Scroll to zoom  ·  Drag to pan'+(r?'  ·  Drag A or B to trim':'');
@@ -413,7 +417,7 @@ export class SurveyReview {
    const {timed,runoff}=timing(length);
    $('surveyLength').textContent=timed<1000?Math.round(timed)+' m timed':km(timed)+' timed';
    $('surveyInfo').textContent=length<80?'Keep at least 80 m of road.':Math.round(length)+' m total includes 40 m approach and '+Math.round(runoff)+' m runoff.';
-   $('surveyNext').disabled=length<80||!$('surveyName').value.trim();
+   $('surveyManual').disabled=$('surveyNext').disabled=length<80||!$('surveyName').value.trim();
    graph($('surveyProfile'),line.map((p,i)=>[p[0],p[1],p[2],elevations[i]]),a,b);
   }else{
    $('surveyLength').textContent=blocked?'View only':this.points.length+' points';

@@ -35,7 +35,7 @@ export function nextCard(index,count,columns,key){
  if(typeof target==='number')return Math.min(count-1,Math.max(0,target));
 }
 
-export function workbench({chosen,preview,refresh,notice,expand}){
+export function workbench({chosen,preview,refresh,notice,expand,advanced}){
  resizePanels();
  bindAssetLayout($('assetList'),$('assetLayout'));
  const inspector=document.querySelector('.inspector');
@@ -136,6 +136,7 @@ export function workbench({chosen,preview,refresh,notice,expand}){
   }
  });
  function revealPanels(){
+  advanced?.();
   expand(false);
   if(!document.querySelector('.library').getClientRects().length&&!$('helper').hidden)$('helperClose').click();
  }
@@ -145,6 +146,7 @@ export function workbench({chosen,preview,refresh,notice,expand}){
  }
  function show(id){
   const target=$(id);
+  if(target.closest('.inspector'))advanced?.();
   if(target.closest('.library'))revealPanels();else expand(false);
   if(target.closest('#stagePanel'))section(false);
   if(target.closest('#brushPanel'))section(true);

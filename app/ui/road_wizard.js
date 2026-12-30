@@ -125,7 +125,7 @@ export function proposal(snapshot,operation){
 export async function roadReply(request,snapshot,text,turns){
  const {state}=snapshot;
  if(state.sketchEdits===1&&terrainRequest(text))
-  return {reply:'The inside verge now narrows gradually through tight turns. Continue to painting fits the ground to this sketch automatically, keeping your driving line. To compare an older stage with the new terrain, ask “fix the kinks” from its painting.'};
+  return {reply:'The inside verge now narrows gradually through tight turns. When you create the stage, Contour fits the ground to the sketch and keeps your driving line. To compare an older stage with the new terrain, ask “fix the kinks” from its painting.'};
  const operation=quickPlan(text,state);
  if(operation)return {operation};
  if(/^(?:help|what can you do|what can i ask)[.!?]*$/i.test(text))

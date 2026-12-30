@@ -25,10 +25,13 @@ class FreeDrawImportTests(unittest.TestCase):
         with TemporaryDirectory() as temp, patch.object(painter, 'DATA', Path(temp)):
             text = self.example()
             source = dict(stage='lidar-123456789abc', revision='b'*64, id='a'*32)
-            first = dispatch('sketch.save', dict(name='Road', sketch=text, painting=source))
+            first = dispatch('sketch.save', dict(name='Road', sketch=text, painting=source, style="forest"))
             opened = dispatch('sketch.get', dict(id=first['id']))
             self.assertEqual(opened['sketch'], json.loads(text))
             self.assertEqual(opened['painting'], source)
+            self.assertEqual(opened['style'], 'forest')
+            with self.assertRaisesRegex(ValueError, 'style'):
+                dispatch('sketch.save', dict(name='Bad', sketch=text, style='unknown'))
             changed = dict(name='Updated', sketch=text, id=first['id'], expected_revision=first['revision'])
             dispatch('sketch.save', changed)
             with self.assertRaisesRegex(ValueError, 'changed'):

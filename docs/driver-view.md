@@ -6,7 +6,9 @@ Both views edit the same draft and share undo. **Save As** creates a separate dr
 
 Use [**Show dressing**](getting-started.md#stage-dressing) to check clearance around spectators, marshals, tape and signs. The colored figures show positions at a reference height. You can still select and paint scenery through the guides. Click **Refresh** after editing to check whether the layout can stay in place.
 
-**Source preview.** With the side panels visible, the object controls sit in the right inspector. **F** or **Expand** brings them onto the map. Choose **Stage** to find **Show dressing**. Use **Tools & keys** to see the current shortcuts. The [editor guide](getting-started.md#source-preview-controls) covers the workspace changes since 0.3.27.
+**Source preview.** After **Autofill & preview**, the full-width **Simple** workspace shows the selected gravel and its 360° landscape. Forest Gravel uses Hafren gravel, mossy verges and distant spruce stands fitted to the same hills as the build. Those distant trees are read-only. The Free Draw camera and installed camber editor use simplified terrain and colours so you can see the editing guides. Driver view uses local meshes and textures with lightweight lighting. Check the finished lighting in ACR.
+
+Choose **Advanced** to edit scenery. With the side panels visible, the object controls sit in the right inspector. **F** or **Expand** brings them onto the map. Choose **Stage** to find **Show dressing**. Use **Tools & keys** to see the current shortcuts. The [editor guide](getting-started.md#source-preview-controls) covers the workspace changes since 0.3.27.
 
 In the current source preview, Driver view and the inspector share a mesh reader. The reader can recover the full shape of some landscape pieces with incomplete first triangle lists. Open the asset in the inspector for **Top down** or **From above** and check for a **Preview only** warning. This recovery does not change which meshes pass the native build checks.
 

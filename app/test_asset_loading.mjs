@@ -71,6 +71,10 @@ const reply=async(request,path,label)=>{
  await new Promise(resolve=>setImmediate(resolve));
 };
 el('collection').value='ecosystem';
+context.simple=()=>true;
+context.library();
+assert.equal(requests.length,0);
+context.simple=()=>false;
 context.library();
 context.library();
 assert.equal(requests.length,1);

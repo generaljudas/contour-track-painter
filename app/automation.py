@@ -38,7 +38,7 @@ METHODS={
  "stage.create":"Create an independent LiDAR stage. Required path, name, route_pixels, lidar_confirmed true. Optional width_m, mode (test/full). Does not build or install.",
  "sketch.list":"List manually saved Free Draw drawings in this workspace.",
  "sketch.get":"Read a saved sketch by id.",
- "sketch.save":"Save sketch JSON text and name. Supply both id and expected_revision to update.",
+ "sketch.save":"Save sketch JSON text, name and optional style (forest or desert). Supply both id and expected_revision to update.",
  "stage.review_verges":"Compare current and regenerated Free Draw verges. Required stage. No edits.",
  "stage.get_sketch":"Read the original Free Draw control points and profiles. Required stage. No edits.",
  "stage.create_sketch":"Create an independent authored Free Draw stage. Required sketch (JSON text) and name. Does not build or install.",
