@@ -149,6 +149,71 @@ process.stdout.write(JSON.stringify(generate(g,4200,'wild','rolling',5.5,random)
                 with self.assertRaises(ValueError):
                     dispatch('stage.get_sketch', dict(stage=other))
 
+    def test_tight_sketch_verges_and_review_preserve_the_lane(self):
+        from lidar_scene import build_scene
+        # Identical 8 m hairpins on a slope. Fixed offsets fold through the
+        # centre. Raw bisectors alone give compressed, nearly vertical fans.
+        for side in (-1, 1):
+            doc = json.loads(self.example())
+            doc.update(path=[[0, 0], [100, 0], dict(turn=side, radius=8), [0, side*16]],
+                       width=[[0, 6], [1, 6]], elevation=[[0, 0], [1, -30]],
+                       left=[[0, 0], [1, 0]], right=[[0, 0], [1, 0]], camber=[[0, 0], [1, 0]])
+            text = json.dumps(doc)
+            key = 'lidar-123456789abc'
+            result = prepare(text, 'Bend', key)
+            new = result['road']
+            old, _ = build_scene(dict(result['sample'], source={}), decorate=False)
+            self.assertEqual(old['driving_mesh'], new['driving_mesh'])
+            label, col = ('left', 0) if side < 0 else ('right', -1)
+            vertices = lambda band: np.array(new['terrain'][label+'-'+band]['vertices'])
+            n = len(new['centre'])
+            shoulder = vertices('shoulder').reshape(n, 2, 3)
+            verge = vertices('verge').reshape(n, 6, 3)
+            lane = np.array(new['driving_mesh']['vertices']).reshape(n, 7, 3)
+            np.testing.assert_array_equal(shoulder[:, col], verge[:, -1-col])
+            np.testing.assert_array_equal(shoulder[:, -1-col], lane[:, col])
+            with (patch('free_draw.saved_sketch', return_value=doc),
+                  patch('project.track') as track, patch('imported_track._store') as store):
+                track.return_value.road = old
+                review = dispatch('stage.review_verges', dict(stage=key))
+                self.assertTrue(review['changed'])
+                self.assertGreater(review['before']['gap_angle'], 75)
+                self.assertLess(review['after']['gap_angle'], 45)
+                from driver_preview import sketch_frames
+                track.return_value.points = np.asarray(new['centre'])
+                track.return_value.width = np.asarray(new['widths'])
+                track.return_value.station = np.asarray(new['station'])
+                track.return_value.road = new
+                frames = list(sketch_frames(track.return_value))
+                for i, edge in [(1, 0), (3, -1)]:
+                    outside = frames[i][:, edge]
+                    self.assertTrue((outside[:, 2] >= outside[:, 3]).all())
+                    self.assertLessEqual(np.max(abs(np.diff(outside[:, 3])) /
+                                                np.diff(track.return_value.station)), .301)
+                    np.testing.assert_array_equal(frames[i-1][:, edge], frames[i][:, -1-edge])
+                self.assertTrue((frames[1 if side < 0 else 3][:, col, 3] < 5.5).any())
+                self.assertFalse(dispatch('stage.review_verges', dict(stage=key))['changed'])
+                track.return_value.road = dict(new, widths=[])
+                with self.assertRaisesRegex(ValueError, 'driving lane'):
+                    dispatch('stage.create_sketch', dict(sketch=text, name='Repair', preserve_lane=key))
+                store.assert_not_called()
+
+    def test_verge_taper_respects_clearance_and_station_spacing(self):
+        from continuous_ground import gravel_room
+        from lidar_scene import ease_verge
+        # The lane edge travels only 10 cm per metre at this tight apex.
+        lane = np.column_stack((np.arange(5)*.1, np.zeros(5)))
+        np.testing.assert_allclose(gravel_room(np.arange(5.), lane, np.array([4., 2., .4, 2., 4.])),
+                                   [.46, .43, .4, .43, .46])
+        stations = np.arange(0., 90., .5)
+        limit = np.full_like(stations, 16.)
+        limit[90] = 5.
+        eased = ease_verge(stations, limit, np.full_like(limit, 3.), 16.)
+        self.assertTrue(np.all(eased <= limit))
+        self.assertLess(np.max(abs(np.diff(eased))), .28)
+        self.assertEqual(eased[0], 16.)
+        self.assertEqual(eased[-1], 16.)
+
     def test_invalid_sketch_fails_before_storage(self):
         with patch('imported_track._store') as store:
             for sketch in ['{}', 'not json', 'x'*2_000_001,

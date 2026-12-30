@@ -313,12 +313,67 @@ const FreeDraw = (() => {
     });
     return {...layout, curves, peak, warning, doc};
   }
+  // Sample signed heading changes on a metre grid. A wrapped heading
+  // must not turn a small bend past north into a full reverse lock.
+  function bankTurns({line,length},degrees) {
+    const n=Math.max(2,Math.ceil(length/6));
+    const limit=100*Math.tan(degrees*Math.PI/180);
+    let cursor=0;
+    const angles=Array.from({length:n+1},(_,i)=>{
+      while(cursor<line.length-1&&line[cursor].s<i*length/n)cursor++;
+      const a=line[Math.max(0,cursor-1)], b=line[cursor];
+      const d=b.heading-a.heading;
+      return a.heading+Math.atan2(Math.sin(d),Math.cos(d))*(i*length/n-a.s)/(b.s-a.s||1);
+    });
+    const turns=angles.map((a,i)=>{
+      const d=a-angles[Math.max(0,i-1)];
+      return Math.atan2(Math.sin(d),Math.cos(d));
+    });
+    return turns.map((_,i)=>{
+      const bend=turns.slice(Math.max(1,i-1),i+3).reduce((a,b)=>a+b,0);
+      return [i/n,i&&i<n?-limit*Math.max(-1,Math.min(1,bend/.8)):0];
+    });
+  }
+
+  // In the sketch preview the old fixed strip could extend right through
+  // the centre of a hairpin. Cap each ray at the nearest road bisector,
+  // including the return leg. Compute lazily once per drawing in 3D.
+  function vergeLimits(route) {
+    const {line}=route, size=36, cells=new Map();
+    for(const p of line){
+      const key=Math.floor(p.x/size)+','+Math.floor(p.y/size);
+      if(!cells.has(key))cells.set(key,[]);
+      cells.get(key).push(p);
+    }
+    const limits=line.map(p=>{
+      const x=Math.floor(p.x/size),y=Math.floor(p.y/size);
+      const nx=-Math.sin(p.heading),ny=Math.cos(p.heading);
+      const result=[16,16];
+      for(let u=x-1;u<=x+1;u++)for(let v=y-1;v<=y+1;v++){
+        for(const q of cells.get(u+','+v)||[]){
+          const dx=q.x-p.x,dy=q.y-p.y,along=dx*nx+dy*ny;
+          if(Math.abs(along)<1e-5)continue;
+          const i=Number(along>0);
+          result[i]=Math.min(result[i],.92*(dx*dx+dy*dy)/(2*Math.abs(along)));
+        }
+      }
+      return result;
+    });
+    for(const step of [1,-1]){
+      for(let i=step>0?1:line.length-2;i>=0&&i<line.length;i+=step){
+        const gap=.55*Math.abs(line[i].s-line[i-step].s);
+        for(const k of [0,1])limits[i][k]=Math.min(limits[i][k],limits[i-step][k]+gap);
+      }
+    }
+    return limits;
+  }
+
   function height(p, offset) {
     const edge=p.width/2, d=Math.abs(offset);
     const slope=offset<0 ? p.left : p.right;
     return p.z+Math.min(d,edge)*Math.sign(offset)*p.camber/100
       + Math.max(0,d-edge-.9)*slope/100;
   }
-  return {blank,example,fields,constant,profile,build,height,lift,drawElevation,setHeights,fullSlope};
+  return {blank,example,fields,constant,profile,build,bankTurns,vergeLimits,height,lift,drawElevation,setHeights,fullSlope};
 })();
 if (typeof module!=='undefined') module.exports=FreeDraw;

@@ -128,6 +128,24 @@ def road_frame(t, xy):
     return np.column_stack((right, station, np.abs(right) - half)).astype('<f4')
 
 
+def sketch_frames(t):
+    """Use the same station, lane edge and texture limit as the cooker."""
+    from continuous_ground import gravel_room
+    n = len(t.points)
+    station = np.r_[0., np.cumsum(np.linalg.norm(np.diff(t.points[:, :2], axis=0), axis=1))]
+    lane = np.asarray(t.road['driving_mesh']['vertices']).reshape(n, 7, 3)
+    for name, mesh in t.road['terrain'].items():
+        side, edge = (-1, 0) if name.startswith('left-') else (1, -1)
+        verge = t.road['terrain'][name.split('-')[0]+'-verge']
+        rim = np.asarray(verge['vertices']).reshape(n, 6, 3)[:, edge, :2]
+        origin = lane[:, edge, :2]
+        room = gravel_room(t.station, origin, np.linalg.norm(rim-origin, axis=1))
+        xy = np.asarray(mesh['vertices']).reshape(n, -1, 3)[:, :, :2]
+        d = np.linalg.norm(xy-origin[:, None], axis=2)
+        yield np.stack((side*(d+t.width[:, None]/2), np.broadcast_to(station[:, None], d.shape),
+                        d, np.broadcast_to(room[:, None], d.shape)), axis=2).astype('<f4')
+
+
 @lru_cache(2)
 def surface(t):
     road = t.road['driving_mesh']
@@ -135,7 +153,10 @@ def surface(t):
     f = np.asarray(road['triangles'], dtype='<u4')
     n, = struct.unpack_from('<I', t.geometry)
     ground = np.frombuffer(t.geometry, '<f4', 3*n, 8).reshape(-1, 3)
-    frames = [road_frame(t, ground[i:i+32768, :2]) for i in range(0, n, 32768)]
+    sketch = (getattr(t, 'info', {}).get('source', {}).get('kind') == 'contour-sketch/1' and
+              set(t.road['terrain']) == {'left-verge','right-verge','left-shoulder','right-shoulder'})
+    frames = (list(sketch_frames(t)) if sketch else
+              [road_frame(t, ground[i:i+32768, :2]) for i in range(0, n, 32768)])
     # Match the non-uniform wheel columns of procmesh.write_section's first
     # road UV channel, including the actual width through camber changes.
     rows = np.asarray(road['vertices']).reshape(-1, t.road['driving_columns'], 3)
@@ -144,7 +165,7 @@ def surface(t):
     distance = np.linalg.norm(rows[:, :, :2] - rows[:, :1, :2], axis=2)
     across = (distance / distance[:, -1:] - .5) * np.linalg.norm(rows[:, -1] - rows[:, 0], axis=1)[:, None]
     frame = np.stack((across, np.broadcast_to(along[:, None], across.shape), np.zeros_like(across)), axis=2)
-    return packet(dict(vertices=len(v), indices=f.size, ground=n), v, f, frame.astype('<f4'), *frames)
+    return packet(dict(vertices=len(v), indices=f.size, ground=n, sketch_room=sketch), v, f, frame.astype('<f4'), *frames)
 
 
 @lru_cache(1)

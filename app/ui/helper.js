@@ -2,6 +2,7 @@ import {experimentPanel} from './wizard_trials.js';
 import {imageTray} from './wizard_images.js';
 import {checkActions} from './workspace_actions.js';
 import {workflowTools,workflowRequest,workflowQuestion} from './wizard_workflow.js';
+import {quickPlan,terrainRequest} from './road_wizard.js';
 import {conversation,roadEditRequest} from './wizard_chat.js';
 import {editorLayout} from './wizard_layout.js';
 import {wizard} from './wizard.js';
@@ -9,7 +10,7 @@ import {wizardWelcome} from './wizard_welcome.js';
 import {guidanceFor} from './wizard_brief.js';
 
 const $=id=>document.getElementById(id);
-const greeting='Ask about your stage, show me a screenshot or try an experiment. You can also ask “Find the sharpest bends” or “Add a halfway button”.';
+const greeting='What are you building? I can check the terrain around tight turns, help shape a Free Draw road or try a different planting pattern.';
 
 export function exampleFor(text){
  const named=['Hillside Groves','Roadside Rows','Nearby Cleanup','Corner Scout','Slope Changes'];
@@ -47,6 +48,29 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
  let pending,subject='layout',topic,lastTool,turn;
  const history=[];
  const confirm=(message,accept)=>{pending=accept;return message};
+ async function reviewVerge(tools){
+  if(tools?.pending||editor.trials?.active)return 'Apply or discard your current preview first.';
+  if(editor.read?.().survey?.stage?.source?.kind!=='contour-sketch/1')
+   return 'I can reshape the ground beside a Free Draw road. On a measured road I can help inspect the bend, but I can’t regenerate its surveyed ground here.';
+  status('Comparing both verges with a fresh copy of this road…');
+  const {report:{changed,before,after,transfer},create}=await editor.reviewVerge();
+  if(!changed)return turn.reply='This road already has the current verge shape. Where do you see the ridge? A distance or a picture of the bend would help me narrow it down.';
+  const step=before.max_step_m>after.max_step_m?
+   'The biggest step in verge width drops from '+before.max_step_m+' m to '+after.max_step_m+' m. ':'';
+  const grade=before.gap_angle>after.gap_angle?
+   'Between nearby bends, the steepest estimated join drops from '+before.gap_angle+'° to '+after.gap_angle+'°. ':'';
+  const caution=after.gap_angle>45?'Some banks will still be steep because the roads are close together at different heights. ':'';
+  const scenery=transfer?'The copy would keep '+transfer.kept.toLocaleString()+' placements and skip '+transfer.skipped.toLocaleString()+' that no longer fit. ':'';
+  turn.reply='I checked both sides. The biggest width change is on the '+before.side+' near '+before.station_m+' m. '+
+   step+grade+caution+'The driving lane matches exactly. '+scenery+'Your original stays available.';
+  turn.outcome='Compared verge meshes. Waiting for approval to create a copy.';
+  chat.offer?.('Create smoothed copy');
+  return confirm(turn.reply,async()=>{
+   if(tools?.pending||editor.trials?.active)return 'Finish your current preview and check the bends again.';
+   status('Fitting the terrain and checking your scenery…');
+   return turn.outcome=await create();
+  });
+ }
  async function answer(text,images){
   const s=images.length?'':text.trim().toLowerCase().replace(/[.!?]+$/,'');
   const tools=await getTools();
@@ -94,6 +118,15 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
     turn.outcome='User declined. Nothing was applied.';
     return 'Okay, I left things as they were.';
    }
+  }
+  if(s&&editor.reviewVerge&&terrainRequest(s)){
+   turn.request=text;
+   return reviewVerge(tools);
+  }
+  if(s&&editor.previewRoad&&editor.read?.().survey?.stage?.source?.kind==='contour-sketch/1'&&
+     quickPlan(text,{mode:'plan',sketchEdits:1})&&!tools?.pending&&!editor.trials?.active){
+   turn.request=text;
+   chat.road(text,history.slice(-4));turn.outcome='Offered a sketch preview.';return;
   }
   // Navigation is local. Only a direct request can open a modal, never
   // a planner reply, a quoted example or a generated tool.
@@ -217,7 +250,7 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
   if(topic&&/\b(where (?:is|can|do|are)|show me where|locate|point out|can.t find|cannot find)\b/.test(s)&&!(topic.target==='editRoad'&&$('editRoad').hidden)){
    workflow.show(topic);return 'I highlighted the control in Contour.';
   }
-  if(roadEditRequest(text)&&!/^add (?:an? )?elevation (?:profile|chart)/i.test(text)){chat.road();return}
+  if(roadEditRequest(text)&&!/^add (?:an? )?elevation (?:profile|chart)/i.test(text)){chat.road(text,history.slice(-4));return}
   const change=layout.tryText(text.replace(/[.!?]+$/,''));
   if(change){subject='layout';return change}
   if(topic)return workflowQuestion(topic,!$('editRoad').hidden)+' Say “show me” or “redesign it”.';
@@ -228,6 +261,8 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
   const experiment=editor.experiment?.();
   return {mode:here?.mode,imageSharing:config.images===1,experiments:experiment?{gravelWidth:experiment.width??'off',
     ...(editor.trials?{trials:editor.trials.describe(),version:experiment.version}:{})}:null,freeDraw:here?.survey?.stage?.source?.kind==='contour-sketch/1',
+   ...(here?.survey&&editor.reviewVerge?{vergeReview:1,positionM:Math.round(here.station),lengthM:Math.round(here.survey.stage.length),
+    widthM:here.survey.at?.(here.station)?.[3]}:{}),
    activeBrush:here?.tool,layout:layout.describe?.(),workflow:workflow.describe?.(),
    tool:tools?.describe?.()||null,personalTools:!!tools,subject};
  }
@@ -271,7 +306,8 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
     }else if(op==='workflow'){
      subject='workflow';receipt=workflow.configure(value,detail);
     }else if(op==='editRoute'){
-     chat.road();turn.outcome='Offered the route editor.';return;
+     if(value==='verges'&&editor.reviewVerge)return reviewVerge(tools);
+     chat.road(turn.request,history.slice(-4));turn.outcome='Offered the route editor.';return;
     }else if(op==='example'||op==='adjust'){
      if(!tools)throw Error('This installation cannot run personal tools.');
      subject='tool';

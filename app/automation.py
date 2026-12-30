@@ -39,6 +39,7 @@ METHODS={
  "sketch.list":"List manually saved Free Draw drawings in this workspace.",
  "sketch.get":"Read a saved sketch by id.",
  "sketch.save":"Save sketch JSON text and name. Supply both id and expected_revision to update.",
+ "stage.review_verges":"Compare current and regenerated Free Draw verges. Required stage. No edits.",
  "stage.get_sketch":"Read the original Free Draw control points and profiles. Required stage. No edits.",
  "stage.create_sketch":"Create an independent authored Free Draw stage. Required sketch (JSON text) and name. Does not build or install.",
  "guide.status":"Check whether the first-track guide was permanently dismissed for this user.",
@@ -251,6 +252,9 @@ def dispatch(method,p=None):
     if method=='sketch.save':
         from free_draw import save_drawing
         return save_drawing(p)
+    if method=='stage.review_verges':
+        from free_draw import review_verges
+        return review_verges(p.get('stage'), p.get('painting'))
     if method=='stage.get_sketch':
         from free_draw import saved_sketch
         return saved_sketch(p.get('stage'))

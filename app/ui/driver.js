@@ -80,11 +80,11 @@ export class Driver {
   packet(endpoint('surface',{key,revision})).then(({info,floats,indices})=>{
    if(this.generation!==generation)return;
    const v=floats(3*info.vertices), f=indices(info.indices);
-   const roadFrame=floats(3*info.vertices), vergeFrame=floats(3*info.ground);
-   if(vergeFrame.length!==survey.v.length)throw Error('Survey changed');
+   const roadFrame=floats(3*info.vertices), vergeFrame=floats((info.sketch_room?4:3)*info.ground);
+   if(info.ground*3!==survey.v.length)throw Error('Survey changed');
    this.road=this.renderer.geometry(surfaceVertices(v,f,roadFrame),f,1,[{count:f.length}]);
    this.ground=this.renderer.geometry(surfaceVertices(survey.v,survey.f,vergeFrame),survey.f,2,
-    [{count:survey.f.length,texture:this.verge}]);
+    [{count:survey.f.length,texture:this.verge}],null,info.sketch_room);
    // A second triangle index includes the road solely for brush ray hits.
    const combined=new Float32Array(survey.v.length+v.length);
    combined.set(survey.v); combined.set(v,survey.v.length);

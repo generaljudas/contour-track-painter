@@ -8,7 +8,7 @@ export const shortcuts=['newTrack','paint','saveDraft','build','driverMode','dra
 export const examples=['Roadside Rows','Nearby Cleanup','Hillside Groves','Corner Scout','Slope Changes'];
 const navigation=['editRoad','roadBack',...shortcuts];
 export const roadOperations={
- plan:['stage','straight','leftHairpin','rightHairpin','roadWidth','grade','bank'],
+ plan:['stage','straight','leftHairpin','rightHairpin','roadWidth','grade','bank','lift','bankTurns'],
  installed:['bank','bankWidth','smoothing'],survey:['section']
 };
 export const vocabulary={
@@ -21,7 +21,7 @@ export const vocabulary={
  step:'whole metres 1 to 1000 or 0 to remove',
  startLabel:'short plain label',finishLabel:'short plain label',
  workflow:['top','bottom','remove'],locate:navigation,
- autofill:['scatter','thin'],gravelWidth:'off or 0 to 12 metres per side in steps of 0.5',example:examples,adjust:'exact ID of one numeric control of the open tool',editRoute:['open']
+ autofill:['scatter','thin'],gravelWidth:'off or 0 to 12 metres per side in steps of 0.5',example:examples,adjust:'exact ID of one numeric control of the open tool',editRoute:['open','verges']
 };
 const single=['roadEdit','autofill','gravelWidth','workflow','locate','example','adjust','editRoute'];
 export function checkActions(actions){
@@ -45,11 +45,11 @@ export function checkActions(actions){
        !numeric(width)||Number(width)<3||Number(width)>12)bad();
     return {op,value,detail};
    }
-   if(parts.length>(value==='bank'?2:1)||!parts.every(numeric))bad();
+   if(parts.length>(['bank','lift'].includes(value)?2:1)||!parts.every(numeric))bad();
    const [n,span]=parts.map(Number);
    const [lo,hi]={straight:[1,29000],leftHairpin:[8,100],rightHairpin:[8,100],
-    roadWidth:[3,12],grade:[-50,50],bank:[-16,16],bankWidth:[6,18],smoothing:[0,100],section:[1,20]}[value];
-   if(n<lo||n>hi||(['section','smoothing'].includes(value)&&!Number.isInteger(n))||
+    lift:[-20,20],bankTurns:[1,12],roadWidth:[3,12],grade:[-50,50],bank:[-16,16],bankWidth:[6,18],smoothing:[0,100],section:[1,20]}[value];
+   if(n<lo||n>hi||value==='lift'&&(!n||!(span>=20))||(['section','smoothing'].includes(value)&&!Number.isInteger(n))||
       (span!==undefined&&(span<1||span>500)))bad();
   }else if(op==='before'||op==='after'){
    if(!toolIds.includes(detail)||detail===value)bad();
@@ -71,6 +71,25 @@ export function checkActions(actions){
  });
 }
 function numeric(text){return /^-?\d+(?:\.\d+)?$/.test(text)&&Number.isFinite(Number(text))}
+
+// Only a capable sketch editor can prepare a sequence. Keep checkActions
+// strict for painting, installed camber, surveys and legacy clients.
+export function checkRoadPlan(state,actions){
+ if(!Array.isArray(actions)||!actions.length||actions.length>6)throw Error('Choose up to six sketch edits.');
+ const steps=actions.map(action=>checkRoadAction(state.mode,action));
+ if(steps.some(([op])=>op==='stage')&&(state.stageGenerator!==1||steps.length!==1))
+  throw Error('Generate a new stage separately.');
+ if(steps.length>1||steps.some(([op])=>['lift','bankTurns'].includes(op))){
+  if(state.sketchEdits!==1||!['plan','camber','elevation'].includes(state.mode))
+   throw Error('Open Free Draw to combine sketch edits.');
+  const profiles=steps.map(([op])=>op).filter(op=>!['straight','leftHairpin','rightHairpin'].includes(op));
+  if(new Set(profiles).size!==profiles.length||profiles.includes('bank')&&profiles.includes('bankTurns'))
+   throw Error('Choose a single setting for each profile.');
+  if(profiles.includes('lift')&&profiles.indexOf('grade')>profiles.indexOf('lift'))
+   throw Error('Set the full grade before adding a local rise or dip.');
+ }
+ return steps;
+}
 
 // Project a whole batch before touching the DOM so undo is one step.
 export function projectLayout(current,operations){

@@ -39,6 +39,17 @@ def shared_normals(road, ground):
     return grouped[group], int(seam.sum())
 
 
+def gravel_room(stations, lane, outside):
+    """Taper by actual inside edge travel, which can nearly stop at an apex."""
+    steps = np.minimum(np.diff(stations), np.linalg.norm(np.diff(lane[:, :2], axis=0), axis=1))
+    room = outside.copy()
+    for direction in (1, -1):
+        edge = room[::direction]
+        for i, step in enumerate(steps[::direction]):
+            edge[i+1] = min(edge[i+1], edge[i]+.30*step)
+    return room
+
+
 def _profile(track, road, world, width, band_m=BAND_M):
     """Find each vertex by survey row, not by proximity to a neighbouring turn."""
     origin = np.asarray(track.fit['origin_ue_m'])
@@ -67,6 +78,8 @@ def _profile(track, road, world, width, band_m=BAND_M):
             raise ValueError('The surveyed verge has no space for a gravel transition.')
         s = track.station
         drift = .32*np.sin(.29*s + sign) + .16*np.cos(.83*s - 2*sign)
+        if track.road.get('sketch_hills'):
+            outside = gravel_room(s, edge_xyz, outside)
         end = np.minimum(outside, np.maximum(band_m, (width or 0.) + band_m/2 + drift))
         start = np.maximum(0., end - band_m)
         strip = np.concatenate((shoulder, verge), axis=1)

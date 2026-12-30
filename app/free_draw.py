@@ -191,7 +191,9 @@ def prepare(sketch, name, key):
                       sha256=hashlib.sha256(raw).hexdigest(), authored_start_index=first,
                       authored_end_index=last, extension=dict(approach_3d_m=40, runout_3d_m=runoff))
     sample.update(id=key, name=name, surface='gravel', source=provenance, sketch=recipe)
+    from horizon import fit_sketch_hills
     road, _ = build_scene(sample, decorate=False)
+    fit_sketch_hills(road)
     # The standard native short-course writer uses 25 m. Long-course
     # perimeter generation uses the explicit authored runoff instead.
     if runoff != 25:
@@ -219,7 +221,18 @@ def usable_ground(track, points):
     return (distance >= width/2).all(axis=1) & np.isfinite(sample_heights(track.ground, points))
 
 
-def transfer_scenery(previous, original, key, name):
+def matching_painting(request, key):
+    import drafts
+    import project_store
+    if request.get('stage') != key:
+        raise ValueError('Reopen the original painting before copying it.')
+    saved = drafts.get(key, request['id']) if request.get('id') else project_store.get(key)
+    if saved['revision'] != request['revision']:
+        raise ValueError('Source painting changed. Reopen the painting or turn off scenery transfer.')
+    return saved['project']
+
+
+def transfer_scenery(previous, original, key, name, *, same_lane=False):
     """Reproject paint from the old road frame into the revised drawing."""
     import project
     from drafts import seed_copy
@@ -235,6 +248,8 @@ def transfer_scenery(previous, original, key, name):
     for field in ('far_away', 'road_texture_width_m', 'stage_dressing', 'pavement', 'loading_photo'):
         if field in previous:
             doc[field] = previous[field]
+    if same_lane and 'pace_note_edits' in previous:
+        doc['pace_note_edits'] = previous['pace_note_edits']
     for start in range(0, len(previous['added']), 8192):
         items = previous['added'][start:start+8192]
         points = np.array([[item['x'], item['y']] for item in items]) @ transform + shift
@@ -247,6 +262,63 @@ def transfer_scenery(previous, original, key, name):
                 transfer=dict(kept=kept, skipped=len(previous['added'])-kept))
 
 
+def check_lane(before, after):
+    if any(before.get(field) != after[field]
+           for field in ('centre', 'station', 'driving_mesh', 'widths')):
+        raise ValueError('This drawing would also change the driving lane. Use Edit sketch to review it separately.')
+
+
+def review_verges(key, painting=None):
+    """Compare actual meshes in memory. Never register or save a preview."""
+    import project
+    sketch = saved_sketch(key)
+    before = project.track(key).road
+    after = prepare(json.dumps(sketch, separators=(',', ':'), ensure_ascii=False), 'Review', key)['road']
+    check_lane(before, after)
+
+    def measurements(road):
+        xy = np.asarray(road['centre'])[:, :2]
+        from scipy.spatial import Delaunay
+        jumps, rims = [], []
+        for side, edge in [('left', 0), ('right', -1)]:
+            mesh = road['terrain'][side+'-verge']
+            vertices = np.asarray(mesh['vertices'])
+            rim = vertices.reshape(len(xy), 6, 3)[:, edge, :2]
+            jumps.append(abs(np.diff(np.linalg.norm(rim-xy, axis=1))))
+            rims.append(vertices.reshape(len(xy), 6, 3)[:, edge])
+        # The terrain stretches from one rim to the next. Measure nearby
+        # opposing edges separately from changes along a single verge.
+        points = np.vstack(rims)
+        triangles = Delaunay(points[:, :2]).simplices
+        a, b = triangles.ravel(), np.roll(triangles, 1, axis=1).ravel()
+        delta = points[a]-points[b]
+        distance = np.linalg.norm(delta[:, :2], axis=1)
+        s = np.tile(road['station'], 2)
+        nearby = (distance > .01) & (distance < 30.) & (abs(s[a]-s[b]) > 30.)
+        grade = np.max(abs(delta[nearby, 2])/distance[nearby], initial=0.)
+        jumps = np.asarray(jumps)
+        side, i = np.unravel_index(jumps.argmax(), jumps.shape)
+        return dict(max_step_m=round(float(jumps.max()), 2),
+                    side=('left', 'right')[side], station_m=round(road['station'][i]),
+                    gap_angle=round(float(np.degrees(np.arctan(grade))), 1))
+
+    report = dict(changed=before['terrain'] != after['terrain'] or not before.get('sketch_hills'),
+                  before=measurements(before), after=measurements(after))
+    if painting and report['changed']:
+        from types import SimpleNamespace
+        from scipy.spatial import cKDTree
+        items = matching_painting(painting, key)['added']
+        points = np.asarray(after['centre'])
+        candidate = SimpleNamespace(ground=project.Ground(after), points=points,
+                                    index=cKDTree(points[:, :2]), width=np.asarray(after['widths']))
+        kept = 0
+        for start in range(0, len(items), 8192):
+            xy = np.array([[item['x'], item['y']] for item in items[start:start+8192]])
+            kept += int(usable_ground(candidate, xy).sum())
+        report['transfer'] = dict(kept=kept, skipped=len(items)-kept)
+    return report
+
+
 def create(params):
     from imported_track import _store
     name = params.get('name', '').strip()
@@ -254,20 +326,19 @@ def create(params):
         raise ValueError('Give the new stage a name of 1 to 70 characters.')
     key = 'lidar-' + uuid.uuid4().hex[:12]
     result = prepare(params.get('sketch'), name, key)
+    if 'preserve_lane' in params:
+        import project
+        source = params['preserve_lane']
+        if saved_sketch(source) != result['sample']['sketch']:
+            raise ValueError('The drawing changed. Review the road again.')
+        check_lane(project.track(source).road, result['road'])
     if 'painting' in params:
         import project
-        import project_store
         request = params['painting']
         source = project.track(request['stage'])
         if source.info.get('source', {}).get('kind') != 'contour-sketch/1':
             raise ValueError('Only a Free Draw painting can follow a sketch.')
-        if request.get('id'):
-            import drafts
-            saved = drafts.get(source.key, request['id'])
-        else:
-            saved = project_store.get(source.key)
-        if saved['revision'] != request['revision']:
-            raise ValueError('Source painting changed. Reopen the painting or turn off scenery transfer.')
+        painting = matching_painting(request, params.get('preserve_lane', source.key))
         return _store(key, name, 'full', result, initialize=lambda k:
-                      transfer_scenery(saved['project'], source, k, name))
+                      transfer_scenery(painting, source, k, name, same_lane='preserve_lane' in params))
     return _store(key, name, 'full', result)

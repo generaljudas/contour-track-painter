@@ -237,6 +237,12 @@ def prepare_terrain(track, *, rim_normals=None, forest=False):
         if forest:
             far, ridge_normals = _forest_ridges(points, top, position_distance)
             heights = points[len(rim):len(rim)+len(exterior), 2]
+        if track.road.get('sketch_hills'):
+            from horizon import fit_grades
+            free = np.zeros(len(points), bool)
+            region = slice(len(rim), len(rim)+len(exterior))
+            free[region] = position_distance[region] < 140.
+            fit_grades(points, top, free, exterior=True)
         points[lower, 2] = min(heights.min(), rim[:, 2].min())-2000
         normals = _normals(points, top, adjacency, n)
         # Rim vertices used solely by a redundant internal edge can be unreferenced.

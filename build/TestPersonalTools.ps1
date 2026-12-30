@@ -76,6 +76,13 @@ window.fetch=async(url,options)=>{
   const {method}=JSON.parse(options.body);
   if(method==='showcase.list')return Response.json({result:[{id:'preview',title:'El Habal - La Noria',distance_km:6.2}]});
   const result=data=>Response.json({result:data});
+  if(method==='stage.review_verges')return result({changed:true,
+   before:{max_step_m:3.2,gap_angle:81,side:'left',station_m:500},after:{max_step_m:.8,gap_angle:41}});
+  if(method==='stage.create_sketch'){
+   const {params}=JSON.parse(options.body);
+   if(params.preserve_lane!=='practice'||!params.sketch)throw Error('Missing lane guard');
+   return result({stage:'practice'});
+  }
   if(method==='sketch.save'){
    const {params}=JSON.parse(options.body);
    savedRoad={name:params.name,id:'saved',revision:'rev',sketch:JSON.parse(params.sketch)};
@@ -242,6 +249,15 @@ addEventListener('DOMContentLoaded',async()=>{
   };
   check(el('helperForm').querySelectorAll('textarea,input,select').length===1,'Expected one composer');
   check(el('helper').querySelectorAll('button:not(#wizardTrials button)').length===6,'Unexpected wizard controls');
+  await ask('Please fix the kinks');
+  check(el('helperChat').lastChild.textContent.includes('3.2 m to 0.8 m'),'Verge measurements missing');
+  await ask('yes');
+  check(el('helperChat').lastChild.textContent.includes('opened the smoothed copy'),'Did not make guarded copy');
+  await ask('Bank the turns and raise it 2 m over 100 m');
+  el('helperChat').lastChild.querySelector('button').click();
+  await wait(()=>el('sketchWizardPanel').querySelector('.rw-plan .primary'),'painting to road preview');
+  el('roadBack').click();
+  await ask('new chat');
   project.click();el('newTrack').click();
   await wait(()=>el('showcaseChoice').value,'Showcase choices');
   for(const radio of el('trackSources').elements){
@@ -349,6 +365,13 @@ addEventListener('DOMContentLoaded',async()=>{
   check(sketchDoc().path.at(-1).turn===1,'Wizard hairpin');
   (await runWizard('sketchWizard','Make the road 6 m wide')).click();
   check(sketchDoc().width[0][1]===6,'Wizard width');
+  const unchanged=JSON.stringify(sketchDoc());
+  const together=await runWizard('sketchWizard','Bank the turns and raise it 2 m over 100 m');
+  check(JSON.stringify(sketchDoc())===unchanged,'Combined preview mutated sketch');
+  together.click();
+  check(sketchDoc().camber.some(p=>p[1]<-6)&&sketchDoc().elevation.some(p=>p[1]>0),'Combined profile edit');
+  child('undo').click();
+  check(JSON.stringify(sketchDoc())===unchanged,'Combined undo');
   child('enterRide').click();
   const stale=await runWizard('sketchWizard','Bank left 2 degrees');
   child('rideSeek').value=100;child('rideSeek').dispatchEvent(new Event('input'));

@@ -37,6 +37,24 @@ def available_verge(line, normals, side, outer):
     return np.asarray(limits)
 
 
+def ease_verge(stations, limit, half, outer):
+    """Approach the inside clearance gradually. Never widen past a bisector."""
+    # Work in ground metres. Sampling density varies at sketch handles. The
+    # forward/backward passes spread a pinch in both directions, then round
+    # the changes in slope. Keep at least the original shoulder where possible.
+    # Reserve up to the kernel's mean displacement at a pinch. Taper
+    # this allowance away on the approach to open ground.
+    reserve = .55*80/56
+    bound = limit - np.minimum(reserve, outer-limit)
+    for order in (1, -1):
+        edge = bound[::order]
+        for i, step in enumerate(abs(np.diff(stations[::order]))):
+            edge[i+1] = min(edge[i+1], edge[i] + .55*step)
+    rounded = sum(w*np.interp(stations+d, stations, bound)
+                  for d, w in zip(range(-4, 5), (1, 4, 7, 10, 12, 10, 7, 4, 1))) / 56
+    return np.minimum(limit, np.maximum(half+1., rounded))
+
+
 def projected_basis(direction):
     """Local forward and driver-right axes in projected east/north coordinates."""
     east, north = direction
@@ -101,6 +119,8 @@ def build_scene(sample,*,decorate=True):
         if np.any(limit <= half + .02):
             raise ValueError(f'The road folds across the {label} verge at station '
                              f'{stations_xy[np.argmin(limit - half)]:.1f} m')
+        if sample.get('source', {}).get('kind') == 'contour-sketch/1':
+            limit = ease_verge(stations_xy, limit, half, outer)
         shoulder = half + np.minimum(.9, (limit - half) * .45)
         for band, d in [('shoulder', np.stack((half, shoulder), axis=1)),
                         ('verge', np.linspace(shoulder, limit, 6).T)]:
