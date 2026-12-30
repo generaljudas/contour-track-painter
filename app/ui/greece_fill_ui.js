@@ -53,8 +53,8 @@ export function applyGreeceFill(doc,placements,forest=false,preset=null,pavement
 }
 
 export class GreeceFillUI {
- constructor({rpc,current,finishStroke,apply,note,onReady,sites}){
-  Object.assign(this,{rpc,current,finishStroke,apply,note,onReady,sites});
+ constructor({rpc,current,finishStroke,apply,note,onReady,sites,simple=()=>false}){
+  Object.assign(this,{rpc,current,finishStroke,apply,note,onReady,sites,simple});
   this.dialog=$('greeceFillDialog');
   this.message=$('greeceFillProgress');
   this.cancelButton=$('cancelGreeceFill');
@@ -93,7 +93,7 @@ export class GreeceFillUI {
   $('ecosystemWarning').textContent=warning;
   $('ecosystemWarning').hidden=!warning;
   $('ecosystemImperial').checked=doc.far_away?.preset==='imperial_360';
-  $('ecosystemManual').textContent=resume?'Build as is':'Keep editing manually';
+  $('ecosystemManual').textContent=resume?'Build as is':this.simple()?'Back to stage':'Keep editing manually';
   this.sites?.move(true);
   this.chooser.showModal();
  }
@@ -156,7 +156,7 @@ export class GreeceFillUI {
    return;
   }
   let landmarks;
-  try{landmarks=this.sites?.settings(forest);}
+  try{landmarks=this.simple()?null:this.sites?.settings(forest);}
   catch(error){
    if(this.chooser.open){$('ecosystemWarning').textContent=error.message;$('ecosystemWarning').hidden=false;}
    this.note(error.message);return;
@@ -166,6 +166,7 @@ export class GreeceFillUI {
   }else if(doc.added.length){
    if(!confirm('Add foliage alongside the existing painting? Some scenery may overlap.'))return;
   }
+  const resume=this.chooser.open?this.resume:null;
   if(this.chooser.open)this.chooser.close();
   const job={id:null,cancelled:false};
   let completed=false,chosen=null;
@@ -248,6 +249,7 @@ export class GreeceFillUI {
    this.render();
   }
   if(completed&&chosen)this.sites.accepted(chosen);
+  else if(completed&&resume)resume();
   else if(completed&&preset)this.onReady();
  }
 }

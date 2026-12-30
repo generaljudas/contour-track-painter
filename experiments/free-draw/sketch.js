@@ -620,13 +620,17 @@ function wizardSketch(){
 // route name, confirmation and creation of the independent stage.
 if (window.parent!==window) {
   document.querySelector('header em').hidden=true;
-  $('saved').nextElementSibling.textContent='Continue to painting creates a separate stage';
+  $('saved').nextElementSibling.textContent='Creating a stage keeps your original road intact';
   $('exportSketch').hidden=false;
   $('save').title='Save sketch to this workspace (Ctrl+S). Save As with Ctrl+Shift+S.';
   // Existing stages have separate controls for the installed road.
   $('enterRide').title='Tilt the road in this sketch only';
   window.contourDrawing={
     wizard:wizardSketch,
+    setStyle(style){
+      drive.dataset.style=style;
+      if (!$('ride').hidden && route.length) drawRide();
+    },
     open(sketch,mode,at){
       if(sketch)$('enterRide').textContent=$('bankMode').textContent=$('bankShortcut').textContent='Sketch tilt';
       if(!change(sketch===undefined?blank():sketch))throw Error(message);

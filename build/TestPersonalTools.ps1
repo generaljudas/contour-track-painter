@@ -152,6 +152,14 @@ addEventListener('DOMContentLoaded',async()=>{
  try{
   await wait(()=>el('stage').selectedOptions[0]?.textContent.includes('Local fixture'),'stage');
   await wait(()=>el('loading').hidden&&!document.body.classList.contains('at-start'),'ready');
+  check(el('simpleMode').getAttribute('aria-pressed')==='true'&&!el('libraryPane').offsetWidth&&!el('inspectorPane').offsetWidth,'Simple workspace');
+  check(el('simpleVisibility').contains(el('showEdits'))&&!el('stamp').offsetWidth,'Simple controls');
+  el('advancedMode').click();el('planMode').click();
+  await new Promise(r=>requestAnimationFrame(r));
+  check(el('libraryPane').offsetWidth&&el('inspectorPane').offsetWidth&&el('advancedVisibility').contains(el('showEdits')),'Advanced workspace');
+  el('simpleMode').click();
+  check(!el('libraryPane').offsetWidth&&!el('inspectorPane').offsetWidth&&el('simpleVisibility').contains(el('showEdits')),'Return to Simple');
+  el('advancedMode').click();
   if(sessionStorage.tryPlants){
    await wait(()=>count()===240,'Autofill fixture');
    el('contourWizard').click();el('helperExperiments').click();
@@ -418,6 +426,9 @@ addEventListener('DOMContentLoaded',async()=>{
   child('exitRide').click();
   child('demo').click();child('left').click();child('enterRide').click();
   check(!child('ride').hidden&&child('drive').width>0,'Bank in 3D');
+  const desert=child('drive').toDataURL();
+  el('roadStyle').value='forest';el('roadStyle').dispatchEvent(new Event('change'));
+  check(child('drive').dataset.style==='forest'&&child('drive').toDataURL()!==desert,'Forest ride preview');
   el('roadBack').click();
   check(el('leaveRoad').open,'Leave review missing');
   el('roadKeep').click();

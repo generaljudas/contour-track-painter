@@ -218,10 +218,30 @@ def _bank_normals(t, rim):
 
 
 @lru_cache(1)
+def forest_landscape(t):
+    from dune_surround import prepare_terrain
+    return prepare_terrain(t, forest=True, rim_normals=lambda rim: _bank_normals(t, rim))(0)
+
+
+@lru_cache(1)
+def forest_preview(t):
+    """Fit the same spruce stands to the same ridge mesh as a gravel build."""
+    from dune_fade import fit_scene, wide_survey
+    from forest_fill import outer_rows, REACH
+    from horizon import _rim
+    v, f, _, _ = forest_landscape(t)
+    rows, scene, _ = fit_scene(t, (v, f, *_rim(t.road)), outer_rows(t), lambda _: None,
+                               width=REACH, fill_apron=wide_survey(t))
+    if not rows:
+        return []
+    return [dict(placement=row, position=p['position'], axes=p['axes'])
+            for row, p in zip(rows, scene['instances'], strict=True)]
+
+
+@lru_cache(1)
 def surround(t, variation=0, imperial=False, forest=False):
     if forest:
-        from dune_surround import prepare_terrain
-        v, f, normal, _ = prepare_terrain(t, forest=True, rim_normals=lambda rim: _bank_normals(t, rim))(0)
+        v, f, normal, _ = forest_landscape(t)
     elif imperial:
         from imperial_dunes import ensure_survey, terrain
         ensure_survey()
@@ -354,16 +374,22 @@ def request(method, path, query, body, get_track):
     if method=='POST' and path=='habitat':
         from landmark_assets import HARD, generated
         from landmarks import clear_apron
-        if not isinstance(body,list) or any(not isinstance(p,dict) or not generated(p)
-                                           or not isinstance(p.get('asset'),str) or p['asset'] not in HARD
-                                           for p in body):
-            raise ValueError('Expected saved landmark props for the dune edge.')
+        forest = query.get('forest') == ['1']
+        if not isinstance(body, list) or any(not isinstance(p, dict) or
+                not isinstance(p.get('asset'), str) or (not forest and (not generated(p) or p['asset'] not in HARD))
+                for p in body):
+            raise ValueError('Expected saved placements for the landscape edge.')
         t = get_track(query['key'][0])
         if not t.info.get('new_stage') or t.revision!=query['revision'][0]:
             raise ValueError('Reopen the LiDAR route to refresh the survey.')
         validate(dict(format='elatia-painter/1',stage=t.key,revision=t.revision,added=body,removed=[]))
-        cached = habitat_preview(t)
-        retained = clear_apron(body,[r['placement'] for r in cached])
+        cached = forest_preview(t) if forest else habitat_preview(t)
+        retained = [r['placement'] for r in cached]
+        if forest:
+            from dune_fade import wide_survey, _clear_paint
+            if wide_survey(t):
+                retained = _clear_paint(t, body, retained, measured_only=True)
+        retained = clear_apron(body, retained)
         ids = {p['id'] for p in retained}
         return [r for r in cached if r['placement']['id'] in ids]
     if method == 'POST' and path == 'power':
@@ -378,7 +404,7 @@ def request(method, path, query, body, get_track):
         if not t.info.get('new_stage') or t.revision != query['revision'][0]:
             raise ValueError('Reopen the LiDAR route to refresh the survey.')
         if path == 'habitat':
-            return habitat_preview(t)
+            return forest_preview(t) if query.get('forest') == ['1'] else habitat_preview(t)
         return 'application/octet-stream', (surface(t, greece) if path == 'surface' else surround(
             t, int(query.get('variation', ['0'])[0]), query.get('imperial') == ['1'], query.get('forest') == ['1']))
     asset = query['asset'][0]

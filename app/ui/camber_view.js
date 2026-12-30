@@ -256,7 +256,7 @@ export function bankHighlight(stations,profiles,j,lane){
  return edge;
 }
 
-export function roadView(canvas,{rows,stations},at,edits,zoom,brushWidth=0){
+export function roadView(canvas,{rows,stations,stage_version},at,edits,zoom,brushWidth=0){
  const {c,w,h}=context(canvas),section=sectionAt(rows,stations,at),mid=Math.floor(section.length/2),o=section[mid];
  const a=sectionAt(rows,stations,at-4)[mid],b=sectionAt(rows,stations,at+4)[mid];
  const dx=(b[0]-a[0])/dist(a,b),dy=(b[1]-a[1])/dist(a,b);
@@ -271,9 +271,22 @@ export function roadView(canvas,{rows,stations},at,edits,zoom,brushWidth=0){
   const k=f/Math.max(.2,depth);
   return [w/2+lateral*k,h*.5+(drop*cos-ahead*sin)*k,depth];
  }
+ const forest=stage_version?.surround==='forest_360';
  const sky=c.createLinearGradient(0,0,0,h);
- sky.addColorStop(0,'#c4d8d6');sky.addColorStop(.32,'#edf0df');sky.addColorStop(.55,'#bec8ab');sky.addColorStop(1,'#9ea987');
+ sky.addColorStop(0,'#91bcd0');sky.addColorStop(.32,forest?'#edf0df':'#ffebc9');
  c.fillStyle=sky;c.fillRect(0,0,w,h);
+ const colors=forest?['#91acb4','#698d8c','#446959','#5c7548']:['#d4b399','#c49372','#d8a372','#e6b982'];
+ for(let i=0;i<colors.length;i++){
+  const ridge=[[0,h]];
+  for(let x=0;x<w+4;x+=4){
+   const a=Math.atan2(dy,dx)+Math.atan((x-w/2)/f)+i*3;
+   const relief=.04*Math.sin(8*a)+.018*Math.sin(17*a)+.009*Math.sin(33*a);
+   const trees=forest&&i>=2 ? .04*Math.pow(Math.abs(Math.cos(256*a)),4):0;
+   ridge.push([x,h*(.19+.06*i+relief*(forest?1.5:1)-trees)-f*(pitch-.31)]);
+  }
+  line(c,[...ridge,[w,h]],colors[i],1,true);
+ }
+ const shoulders=forest?['#898567','#768052','#5c7548']:['#cbac83','#d7b181','#e6b982'];
  const faces=[],ribbons=[];
  function face(points,color){
   if(points.every(p=>p[2]<.2))return;
@@ -297,12 +310,12 @@ export function roadView(canvas,{rows,stations},at,edits,zoom,brushWidth=0){
   const verge=outside.map((p,k)=>p===row[k]?v[k]:project(p));
   const banks=extensions.map(side=>side.map(project));
   if(previous){
-   const color=Math.abs(angle)>.001||highlight>0?'#dbad6e':'#c3ad8e';
+   const color=Math.abs(angle)>.001||highlight>0?'#dbad6e':forest?'#696a61':'#ac896a';
    for(let k=0;k<v.length-1;k++){
     const lane=k>=mid-3&&k<mid+3;
     const a=lane?previous.v:previous.verge,b=lane?v:verge;
     if(!lane&&previous.outside[k]===previous.outside[k+1]&&outside[k]===outside[k+1])continue;
-    face([a[k],a[k+1],b[k+1],b[k]],lane?color:k===mid-4||k===mid+3?'#b59f7d':k===mid-5||k===mid+4?'#a69873':'#919b75');
+    face([a[k],a[k+1],b[k+1],b[k]],lane?color:k===mid-4||k===mid+3?shoulders[0]:k===mid-5||k===mid+4?shoulders[1]:shoulders[2]);
    }
    for(let side=0;side<2;side++){
     const a=previous.banks[side],b=banks[side];

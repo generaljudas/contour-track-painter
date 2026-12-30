@@ -133,7 +133,7 @@ click('Close');
 // Opening camber on top of a modified drawing must keep the frame alive.
 current=sketch;road.stageLoaded(current);
 const slot=get('roadFrame');
-const drawing={open(){},changed:()=>true};
+const drawing={open(){},setStyle(){},changed:()=>true};
 slot.replaceChildren=frame=>{
  slot.frame=frame;
  if(frame){frame.contentWindow={contourDrawing:drawing};frame.onload()}
@@ -602,7 +602,7 @@ assert.match(cb('Progress').textContent,/Tyre surface changed/);
   frameSlot.page=page;
   if(!page)return;
   page.contentWindow={contourDrawing:{
-   open(data){assert.equal(data,undefined)},changed:()=>dirty,serialize:()=>payload
+   open(data){assert.equal(data,undefined)},setStyle(value){this.style=value},changed:()=>dirty,serialize:()=>payload
   }};
   page.onload();
  };
@@ -615,7 +615,7 @@ assert.match(cb('Progress').textContent,/Tyre surface changed/);
    return {stage:'lidar-new'};
   },
   refreshStageList:async()=>{},load:async key=>{assert.equal(key,'lidar-new');return ++attempts>1},
-  afterCreate:()=>ready++
+  afterCreate:(style,manual)=>{assert.equal(style,'forest');assert.equal(manual,false);ready++}
  });
  get('newTrackDialog').showModal();get('sketchName').value='Ridge';
  await get('openFreeDraw').click();
@@ -627,6 +627,9 @@ assert.match(cb('Progress').textContent,/Tyre surface changed/);
  assert.equal(get('roadEditor').open,true);
  get('roadKeep').click();
  const original=frameSlot.page;
+ assert.equal(original.contentWindow.contourDrawing.style,'desert');
+ get('roadStyle').value='forest';get('roadStyle').onchange();
+ assert.equal(original.contentWindow.contourDrawing.style,'forest');
  await get('roadCreate').click();
  assert.equal(frameSlot.page,original);
  assert.match(get('roadNotice').textContent,/80 m/);

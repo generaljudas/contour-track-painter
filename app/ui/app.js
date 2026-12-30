@@ -31,8 +31,47 @@ const $=id=>document.getElementById(id), view=new View($("map")),ctx={assets:new
 const settings={radius:9,density:6,randomness:65,size:100},groups=Object.keys(ink);
 let savedRevision,chosen,doc,stage,gesture,space=false,history=[],future=[],serial=0,saveChain=Promise.resolve(),loadToken=0,loading=false,limit=36,raf=0,brushCount=0,pendingChanges=false,buildJob;
 const note=noticeLog();
+let advanced=false;
+const simple=()=>document.body.classList.contains('simple');
+function showWorkspace(manual,remember=true){
+ if(gesture)finish(null,false);
+ stopNavigation();
+ if(remember)advanced=manual;
+ document.body.classList.toggle('simple',!manual);
+ $('simpleMode').setAttribute('aria-pressed',String(!manual));
+ $('advancedMode').setAttribute('aria-pressed',String(manual));
+ $(manual?'advancedVisibility':'simpleVisibility').append($('mapLayers'));
+ expandCamera(false);
+ if(doc){
+  tool(manual?(live?'select':lastEditTool):'pan');
+  if(manual)library();
+  view.resize();redraw();
+ }
+}
+$('simpleMode').onclick=()=>showWorkspace(false);
+$('advancedMode').onclick=()=>showWorkspace(true);
+function reviewRoad(){
+ if(!doc||!stage.new_stage)return;
+ if(!ctx.edits)$('showEdits').click();
+ mode('driver');
+ hint();redraw();
+}
+function finishRoute(style,manual){
+ if(manual){
+  const preset=style==='forest'?'forest_360':'elatia_360';
+  if(doc.far_away?.preset!==preset){
+   const before=snapshot();
+   setBackground(doc,preset);syncFar();syncRoadWidth();record(before);
+  }
+  showWorkspace(true);reviewRoad();return;
+ }
+ if(style==='transfer'){if(simple())reviewRoad();return}
+ if(style==='forest'||style==='desert'){
+  greeceFillUI.start(style);
+ }else greeceFillUI.choose();
+}
 const desk=workbench({
- chosen:()=>chosen,preview:()=>previewAsset,notice:note,refresh:refreshLibrary,expand:expandCamera
+ chosen:()=>chosen,preview:()=>previewAsset,notice:note,refresh:refreshLibrary,expand:expandCamera,advanced:()=>{if(simple())showWorkspace(true)}
 });
 const layersUI=new LayersUI({
  current:()=>({placements:doc?.added,assets:ctx.assets,chosen:chosen?.path}),
@@ -48,7 +87,7 @@ const paintingSource=()=>doc?.added.length||workUI?.editingDraft()?.id?
  {stage:doc.stage,revision:savedRevision,id:workUI.editingDraft()?.id}:null;
 const road=roadEditor({
  painting:repair=>repair||doc?.added.length?paintingSource():null,
- rpc,refreshStageList,load:loadSketch,openCamber:camber.open,afterCreate:()=>greeceFillUI.choose(),
+ rpc,refreshStageList,load:loadSketch,openCamber:camber.open,afterCreate:finishRoute,style:()=>doc?.far_away?.preset==='forest_360'?'forest':'desert',
  current:()=>stage,
  canOpen:()=>!loading&&!gesture&&!creatingTrack&&!workUI?.saving&&!workUI?.startingBuild,
  hasChanges:()=>pendingChanges,
@@ -279,6 +318,11 @@ function selectObject(p,extend=false){
 }
 function hint(){
  showTransform();
+ if(simple()){
+  $('mapHint').textContent=live?'Drag to look  ·  WASD fly  ·  Q/E down/up  ·  Shift fast':
+   view.mode==='plan'?'Drag to pan  ·  Scroll to zoom  ·  Ctrl+0 fit':'Scrub the route slider';
+  return;
+ }
  if(!live)return;
  const action=moving?'Click to move · Esc cancels':({
   select:selected?'Drag to move':'Click an object',stamp:'Click to place · Red is blocked',paint:'Drag to paint',erase:'Drag to erase',
@@ -608,6 +652,9 @@ bindDressing(()=>({doc,stage,loading}),value=>{
  record(before);
 });
 function syncFar(){
+ const style=doc?.pavement?'Forest Pavement':doc?.far_away?.preset==='forest_360'?'Forest Gravel':'Desert Gravel';
+ $('ecosystem').textContent=doc?.far_away?'Autofill · '+style:'Autofill';
+ $('ecosystem').title='Change stage style and autofill scenery';
  greeceFillUI.render();
  showDressing(doc,stage);
  const imported=doc?.stage?.startsWith('lidar-'),f=doc?.far_away;
@@ -629,7 +676,7 @@ function syncFar(){
  $('farSurroundNote').hidden=!imported||imperial||forest;
  $('farDescription').textContent=imported?'Fit a distant landscape around the surveyed terrain.':'Place one distant Greece mountain model beyond the survey.';
  if(imported&&$('farPreset').value==='elatia_360')$('farDescription').textContent='Gravel blends into the surrounding soil when you build. The same soil continues onto the dunes.';
- if(forest)$('farDescription').textContent=doc.pavement?'Forest Pavement uses Munster asphalt and mixed woodland. The build fits rails on exposed bends.':'Forest gravel and ridges with distant spruce stands. The outer trees appear in the built stage.';
+ if(forest)$('farDescription').textContent=doc.pavement?'Forest Pavement uses Munster asphalt and mixed woodland. The build fits rails on exposed bends.':'Forest Gravel pairs Welsh gravel with mossy banks and spruce stands on the ridges.';
  if(imperial)$('farDescription').textContent='Surveyed dunes blend into the road edges. Lighting is corrected automatically when you build.';
  if(!f||imported)return;
  $('farSide').value=f.side;$('farDistance').value=f.distance_m;$('farSize').value=Math.round(f.scale*100);
@@ -783,6 +830,7 @@ function refreshLibrary(reset=true){
  library();
 }
 function library(){
+ if(simple())return;
  const text=$("search").value,group=$("group").value,collection=$("collection").value;
  const kit=collection==="featured",saved=collection==='pinned',eco=collection==='ecosystem';
  resetEcosystem();
@@ -859,6 +907,7 @@ function controls(){
  $("controls").replaceChildren();for(let [key,label,min,max,step,unit] of fields){let l=document.createElement("label");l.className="control";let row=document.createElement("div"),name=document.createElement("span"),out=document.createElement("output"),inp=document.createElement("input");name.textContent=label;inp.type="range";Object.assign(inp,{min,max,step,value:settings[key]});inp.id="ctl-"+key;inp.setAttribute("aria-label",label);out.textContent=inp.value+unit;inp.oninput=()=>{settings[key]=+inp.value;out.textContent=inp.value+unit;ctx.radius=settings.radius;$("brushType").textContent=ctx.tool==="erase"?"Eraser":connected?"Connected fence line":(ctx.tool==="stamp"||singlePlacement(settings,ctx.tool))?"Single placement":fence?"Fence line":ground?"Material":"Scatter";redraw(false)};row.append(name,out);l.append(row,inp);$("controls").append(l)}ctx.radius=settings.radius;syncEraseScope();
 }
 function tool(t){
+ if(simple())t='pan';
  copies=copyPose=null;
  if(t!=='select'||moving)selectObject(null);
  if(t!==ctx.tool)ctx.cursor=null;
@@ -891,6 +940,7 @@ function mode(m){
   if(ctx.tool==='select'||ctx.tool==='stamp')tool(lastEditTool);
   $('mapHint').textContent=m==='plan'?'Drag to paint · Scroll to zoom · Space-drag to pan · [ ] brush size · Ctrl+0 fit':'Driver schematic · Scrub the route slider';
  }
+ if(simple())hint();
  canvas.focus();redraw();
 }
 function jump(v){view.jump(+v);if(live)driver.camera.reset(view.survey,+v);$("station").value=v;$("stationValue").textContent=(v/1000).toFixed(2)+" km";redraw()}
@@ -961,7 +1011,9 @@ async function load(key,imported=null,drive=null,discardConfirmed=false){
   }
   parked=null;stampPose={angle:0,scale:settings.size/100};driver.resetScene();
   stage=s;view.survey=survey;savedRevision=d.revision;doc=imported||d.project;ctx.doc=doc;
-  pendingChanges=false;syncPalette();history=[];future=[];gesture=null;serial++;
+  pendingChanges=false;
+  showWorkspace(advanced||!!s.test_window||!!(guide.enabled&&guide.step===2),false);
+  syncPalette();history=[];future=[];gesture=null;serial++;
   $('stage').value=key;
   road.stageLoaded(s);
   try{localStorage.setItem('contour.lastStage',key)}catch{}
@@ -969,7 +1021,8 @@ async function load(key,imported=null,drive=null,discardConfirmed=false){
   view.z=Math.min(6,Math.max(2.4,view.w/135));
   jump(s.test_window?(s.test_window.from_m+s.test_window.to_m)/2:Math.min(740,s.length*.3));
   $('saveStatus').textContent='Track open';
-  note(s.plants.length.toLocaleString()+' baseline placements · surveyed ground in green');
+  note(simple()?'Drag to explore the route. Choose Advanced for manual scenery tools.':
+   s.plants.length.toLocaleString()+' baseline placements · surveyed ground in green');
   refresh();syncFar();syncRoadWidth();
   if(s.test_window)note('20-yard painting test - dashed markers show your painting area. Approach and runoff stay clear.');
   window.chrome?.webview?.postMessage({type:'stage-title',name:s.name || key});
@@ -992,6 +1045,7 @@ async function load(key,imported=null,drive=null,discardConfirmed=false){
   if(home)$('startScreen').inert=document.querySelector('.head-actions').inert=false;
   $('loading').hidden=true;
   loading=false;syncLoadingPhoto();greeceFillUI.render();
+  if(simple()&&stage?.key===key&&doc?.added.length&&stage.new_stage)mode('driver');
  }
 }
 function rand(x,y,s,k){let a=Math.imul(x|0,1597334677)^Math.imul(y|0,3812015801)^Math.imul(s|0,958282819)^Math.imul(k,1013904223);a=Math.imul(a^(a>>>16),0x45d9f3b);a=Math.imul(a^(a>>>16),0x45d9f3b);return ((a^(a>>>16))>>>0)/4294967296}
@@ -1083,7 +1137,7 @@ function sampleAsset(xy){
 function coords(e){let r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 canvas.onpointerdown=e=>{
  if(!doc||loading||gesture)return;if(e.button!==0&&e.button!==1&&e.button!==2)return;canvas.focus();canvas.setPointerCapture(e.pointerId);
- const xy=coords(e),pan=ctx.tool==='pan'||space||e.button!==0;
+ const xy=coords(e),pan=simple()||ctx.tool==='pan'||space||e.button!==0;
  const release=()=>canvas.releasePointerCapture(e.pointerId);
  if(!pan&&assistant.trials.active){note('Apply or revert the Wizard preview before editing. Right-drag to look around.');release();return}
  if(!pan&&!ctx.edits&&!(ctx.tool==='paint'&&chosen.group==='Terrain')){
@@ -1215,6 +1269,7 @@ $('showEdits').onchange=e=>{
  else {hint();redraw()}
 };
 for(let b of document.querySelectorAll("[data-tool]"))b.onclick=()=>{
+ if(simple()&&b.dataset.tool!=='pan')showWorkspace(true);
  if(['paint','erase','stamp'].includes(b.dataset.tool))desk.section(true);
  tool(b.dataset.tool);
 };
@@ -1260,12 +1315,13 @@ document.onkeydown=e=>{
  if(!doc||navigationBlocked())return;
  if(k===' '&&e.target.closest?.('button,summary,a,input,[role="button"]'))return;
  if(!gesture&&!loading&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&k==='f'){
-  e.preventDefault();if(!e.repeat) $('focusMap').click();return;
+  e.preventDefault();if(!e.repeat&&!simple()) $('focusMap').click();return;
  }
  const nextTool=paintingTool(e,live);
  if(nextTool){
   e.preventDefault();
   if(!gesture&&!loading&&!e.repeat){
+   if(simple()&&nextTool!=='pan')showWorkspace(true);
    if(['paint','erase','stamp'].includes(nextTool)&&$('brushPanel').hidden)desk.section(true);
    tool(nextTool);
   }
@@ -1430,9 +1486,8 @@ const greeceFillUI=new GreeceFillUI({
  rpc,current:fillState,note,
  sites:new LandmarksUI({current:fillState,station:nearestStation,visit:visitLandmark,note,redraw}),
  finishStroke:()=>{stopNavigation();if(gesture)finish(null,false);},
- onReady:()=>{
-  if(!$('buildDialog').open)workUI.openBuild().catch(e=>workUI.fail(e));
- },
+ simple,
+ onReady:reviewRoad,
  apply:(placements,forest,preset,pavement)=>{
   const before=snapshot(true);
   applyGreeceFill(doc,placements,forest,preset,pavement);
@@ -1586,7 +1641,7 @@ function drawTestWindow(){
 
 import {SurveyReview} from './survey.js';
 const surveyReview=new SurveyReview({
- rpc,afterCreate:()=>greeceFillUI.choose(),
+ rpc,afterCreate:finishRoute,
  canLeave:()=>!loading&&(!pendingChanges||confirm('Discard unsaved changes and open the new route?')),
  open:async result=>{
   await refreshStageList();
@@ -1595,7 +1650,7 @@ const surveyReview=new SurveyReview({
   try{if(!await load(result.stage))throw Error('Finish opening the current painting first.')}
   catch(e){pendingChanges=pending;throw e;}
   $('newTrackDialog').close();
-  note('New route ready. Choose an ecosystem or paint manually.');
+  note('Route ready.');
  }
 });
 const showSketchWizard=mountRoadWizard($('sketchWizard'),$('roadEditor'),road.wizard,wizardRequest);

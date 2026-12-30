@@ -22,6 +22,22 @@ class PreviewTests(unittest.TestCase):
         driver.model.cache_clear()
         driver.surface.cache_clear()
 
+    def test_preview_uses_matching_outer_foliage_and_rejects_stale_survey(self):
+        track = SimpleNamespace(info={'new_stage': True}, revision='current')
+        query = dict(key=['stage'], revision=['current'], forest=['1'])
+        with patch.object(driver, 'forest_preview', return_value=['trees']) as trees, patch.object(
+                driver, 'habitat_preview', return_value=['scrub']) as scrub:
+            def request():
+                return driver.request('GET', 'habitat', query, None, lambda key: track)
+            self.assertEqual(request(), ['trees'])
+            trees.assert_called_once_with(track)
+            scrub.assert_not_called()
+            query['forest'] = ['0']
+            self.assertEqual(request(), ['scrub'])
+            query['revision'] = ['old']
+            with self.assertRaises(ValueError):
+                request()
+
     def test_positions_units_uv_sections_and_fence_pivot(self):
         path = next(iter(driver.X_AXIS_FENCES))
         mesh = dict(vertices=np.array([[0, 0, 20], [200, 0, 0], [0, 300, 0]]),

@@ -100,6 +100,10 @@ export class Driver {
     for(let j=0;j<3;j++)faces[survey.f.length+i+j]=f[i+j]+info.ground;
    }
    this.hitMesh={v:combined,f:faces,tris:{query:(...bounds)=>[...survey.tris.query(...bounds),...roadGrid.query(...bounds)]}};
+   if(this.forest){
+    this.ground.tint=[.31,.38,.22];
+    this.road.tint=[.34,.34,.31];
+   }
    this.redraw();
   }).catch(e=>{if(this.generation===generation){this.failed=true;this.fail(e.message)}});
   if(this.greece)this.horizon(state.doc);
@@ -123,6 +127,7 @@ export class Driver {
     }
     this.surround=this.renderer.geometry(surfaceVertices(v,frame,f,normals),f,3,
      [{count:f.length,texture:this.verge}]);
+    if(this.forest)this.surround.tint=[.31,.38,.22];
     this.surround.sketchGravel=!!info.sketch_gravel;
    }).catch(()=>{if(this.generation===generation&&change===this.horizonRequest){this.surround?.dispose();this.surround=null;this.warnings.add('Surround unavailable')}})
    .finally(()=>{if(this.generation===generation&&change===this.horizonRequest){this.loadingHorizon=false;this.redraw()}});
@@ -133,22 +138,25 @@ export class Driver {
   this.apronSource=doc.added;
   this.apronLength=doc.added.length;
   this.apronImperial=this.imperial;
-  const enabled=this.greece&&this.imperial&&doc.added.some(p=>p.id.startsWith('greece-soft-fill-v2-i-'));
-  const sites=enabled?doc.added.filter(p=>p.id.startsWith('greece-soft-fill-v2-i-site1-')&&p.asset?.startsWith('/Game/Props/')):[];
+  const woods=this.forest&&!this.pavement;
+  const enabled=woods||this.greece&&this.imperial&&doc.added.some(p=>p.id.startsWith('greece-soft-fill-v2-i-'));
+  const sites=woods?doc.added.filter(p=>!p.id.startsWith('welsh-forest-')||p.id.includes('-site1-')&&p.asset?.startsWith('/Game/Props/')):
+   enabled?doc.added.filter(p=>p.id.startsWith('greece-soft-fill-v2-i-site1-')&&p.asset?.startsWith('/Game/Props/')):[];
   const exclusions=sites.length?JSON.stringify(sites):'';
   if(enabled===this.apronEnabled&&this.apron&&this.exclusions===exclusions)return;
   this.apronEnabled=enabled;
   this.exclusions=exclusions;
   const change=++this.apronRequest;
   this.apron=null;
-  this.warnings.delete('Dune foliage unavailable');
+  const warning=woods?'Distant woodland unavailable':'Dune foliage unavailable';
+  this.warnings.delete(warning);
   this.preparingApron=false;
   if(!enabled)return;
   this.preparingApron=true;
   const {key,revision}=this.survey.stage;
   const request=exclusions?{method:'POST',headers:{'Content-Type':'application/json'},body:exclusions}:undefined;
-  fetch(endpoint('habitat',{key,revision}),request).then(r=>{
-   if(!r.ok)throw Error('Dune foliage unavailable');
+  fetch(endpoint('habitat',{key,revision,forest:+woods}),request).then(r=>{
+   if(!r.ok)throw Error(warning);
    return r.json();
   }).then(rows=>{
    if(change!==this.apronRequest)return;
@@ -159,7 +167,7 @@ export class Driver {
     if(!this.apron.has(id))this.apron.set(id,[]);
     this.apron.get(id).push(p);
    }
-  }).catch(()=>{if(change===this.apronRequest)this.warnings.add('Dune foliage unavailable')})
+  }).catch(()=>{if(change===this.apronRequest)this.warnings.add(warning)})
     .finally(()=>{if(change===this.apronRequest){this.preparingApron=false;this.redraw()}});
  }
  // Limit traffic through the desktop bridge, independently of library thumbnails.
@@ -466,7 +474,7 @@ export class Driver {
    this.dressing??=new DressingDriver(this.renderer);
    objects.push(...this.dressing.draw(state.dressing,x,y,distanceFor('Spectators',factor)));
   }
-  this.frame={camera,ground,objects,gravel:this.gravel.gpu,selected:selectedIndex,focus,
+  this.frame={camera,ground,objects,forest:this.forest,gravel:this.gravel.gpu,selected:selectedIndex,focus,
    width:state.doc.road_texture_width_m??0,pavement:!!state.doc.pavement,continuous:this.greece,brush,eraser:state.tool==='erase'};
   this.renderer.render(this.frame);
   this.trimCache();
@@ -476,7 +484,7 @@ export class Driver {
   if(this.fitting)messages.push('Fitting ground');
   if(events)messages.push('Standard landscape');
   if(blocked+omitted)messages.push((blocked+omitted)+' off ground or blocked');
-  if(this.preparingApron)messages.push('Preparing dune foliage');
+  if(state.edits&&this.preparingApron)messages.push(this.forest?'Preparing woodland':'Preparing dune foliage');
   const warnings=[...this.warnings];
   if(state.edits&&this.power?.controller)messages.push('Checking lines');
   if(state.edits&&this.power?.error){

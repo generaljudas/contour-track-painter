@@ -54,8 +54,9 @@ function driveView(canvas,route,station,bank,painting,gradeMode) {
     ctx.closePath();ctx.fillStyle=color;ctx.fill();
     if (outline) {ctx.lineWidth=outline;ctx.strokeStyle=color;ctx.stroke();}
   }
+  const forest=canvas.dataset?.style==='forest';
   const sky=ctx.createLinearGradient(0,0,0,horizon);
-  sky.addColorStop(0,'#75afc4');sky.addColorStop(1,'#ffebc9');
+  sky.addColorStop(0,'#75afc4');sky.addColorStop(1,forest?'#e8f1e9':'#ffebc9');
   ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
   // A distant light has a fixed world bearing and elevation. Rotate it
   // with the landscape, without translating it with the camera.
@@ -66,15 +67,18 @@ function driveView(canvas,route,station,bank,painting,gradeMode) {
     if (x>=-radius && x<=w+radius && y>=-radius && y<=h+radius)
       dot(ctx,x,y,radius,'#fff4c8','#fff4c8');
   }
-  // A panoramic desert backdrop, independent of the level reference line.
+  // Anchor ridges and the tree line to world bearings as the road turns.
+  const colors=forest?['#91acb4','#698d8c','#446959','#5c7548']:['#d4b399','#c49372','#d8a372','#e6b982'];
   for (let i=0;i<4;i++) {
     const ridge=[[0,h]];
     for (let x=0;x<w+5;x+=4) {
       const a=Math.atan((x-w*.5)/focal)+at.heading+i*3;
       const relief=.04*Math.sin(8*a)+.018*Math.sin(17*a)+.009*Math.sin(33*a);
-      ridge.push([x,h*(.28+.053*i+relief+.19*sin)]);
+      const y=forest ? .21+.064*i+1.5*relief:.28+.053*i+relief;
+      const trees=forest&&i>=2 ? .045*Math.pow(Math.abs(Math.cos(256*a)),4)*(.75+.25*Math.cos(43*a)):0;
+      ridge.push([x,h*(y+.19*sin-trees)]);
     }
-    poly([...ridge,[w,h]],['#d4b399','#c49372','#d8a372','#e6b982'][i]);
+    poly([...ridge,[w,h]],colors[i]);
   }
 
   const rows=[];
@@ -113,25 +117,25 @@ function driveView(canvas,route,station,bank,painting,gradeMode) {
     ctx.globalAlpha=alpha;
     for (let k=0;k<2;k++) {
       const grade=k?a.p.right:a.p.left;
-      const light='hsl(29 56% '+(67-Math.atan(grade/40)*(k?14:8))+'%)';
+      const light=(forest?'hsl(85 29% ':'hsl(29 56% ')+((forest?36:67)-Math.atan(grade/40)*(k?14:8))+'%)';
       quad(a,b,'outer',k,light);
     }
   }
   // Finish the hillside before drawing the shoulder to keep the seam continuous.
   for (const {a,b,alpha} of strips) {
     ctx.globalAlpha=alpha;
-    for (const k of [0,1]) quad(a,b,'verge',k,'#eed1a1');
+    for (const k of [0,1]) quad(a,b,'verge',k,forest?'#898567':'#eed1a1');
   }
   for (const {a,b,alpha} of strips) {
     ctx.globalAlpha=alpha;
     const scale=focal/Math.max(1,a.centre[2]);
     const inRoute=a.p.s>=0 && b.p.s<=route.length;
-    surface([a.edges[0],a.edges[1],b.edges[1],b.edges[0]],inRoute?'#ac896a':'#caa881',1);
+    surface([a.edges[0],a.edges[1],b.edges[1],b.edges[0]],forest?(inRoute?'#696a61':'#83857a'):inRoute?'#ac896a':'#caa881',1);
     for (const k of [0,1]) {
-      stroke(ctx,clip([a.edges[k],b.edges[k]]),'#80664e',Math.max(.6,.045*scale));
+      stroke(ctx,clip([a.edges[k],b.edges[k]]),forest?'#474e3b':'#80664e',Math.max(.6,.045*scale));
       const u=a.tracks[k],v=b.tracks[k];
-      surface([u[0],u[3],v[3],v[0]],inRoute?'#9d7c60':'#bc9976',.6);
-      surface([u[1],u[2],v[2],v[1]],inRoute?'#a78466':'#c4a07b',.6);
+      surface([u[0],u[3],v[3],v[0]],forest?'#575951':inRoute?'#9d7c60':'#bc9976',.6);
+      surface([u[1],u[2],v[2],v[1]],forest?'#63645d':inRoute?'#a78466':'#c4a07b',.6);
     }
     // Sparse fixed gravel flecks provide motion cues even on a straight.
     if (a.centre[2]<46 && [...a.edges,...b.edges].every(p=>p[2]>=near)) {

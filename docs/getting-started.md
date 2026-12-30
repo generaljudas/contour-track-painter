@@ -76,7 +76,9 @@ An editable showcase copy, a new survey route or a new Testing Area creates a se
 
 ### Source preview controls
 
-The current download keeps its combined inspector, always-visible filters and **Project → Save**. In a build from the latest source, these controls shorten common editing tasks.
+The current download keeps its combined inspector, always-visible filters and **Project → Save**.
+
+In the source preview, full routes open in **Simple** mode. Drag in **Plan** to pan or drag in **Driver view** to look around. Toggle **Stage assets** to check the shape of the bare road. Choose **Advanced** to see the asset library, brushes and stage settings. You can switch back to Simple without losing your view or changing the draft. A painting shortcut such as **B** opens Advanced.
 
 | Goal | Where to go |
 | --- | --- |
@@ -85,7 +87,7 @@ The current download keeps its combined inspector, always-visible filters and **
 | Select an asset | Press **Ctrl+F** and type words in any order. Select **List** to see full names and folders. Press Down, then use the arrow keys. Enter selects an asset in the editor. |
 | Keep a shortlist | Press **Shift+Enter** on a result or use the star in **Brush** or the **Favourite** button in a preview. Choose **Favourites** in the collection list. If a result is missing, check **Filters** and try **All sizes**. **Reset** clears the search, category, source folder, size and testing filters while keeping the collection. |
 | Paint or edit an object | **Brush** shows the selected asset, placement controls, erase scope and map layers. In Driver view, rotation and scale sit above the inspector. Expand the view to move these controls onto the map. |
-| Change the whole stage | **Stage** holds dressing, loading photo, custom autofill, road texture width and background where supported. **Ecosystem** remains in the main toolbar. |
+| Change the whole stage | **Stage** holds dressing, loading photo, custom autofill, road texture width and background where supported. Use **Autofill** beside **Build & Install** to change style in one step. |
 | Name or update a draft | Choose **Save** in the header or press **Ctrl+S**. The first save asks for a name. Use **Ctrl+Shift+S** for a separate draft. A build still uses a frozen revision. |
 | Read a missed warning | Select the message at the bottom left. This window remembers up to 24 recent messages. Closing it clears the list. |
 
@@ -134,6 +136,10 @@ Painting needs measured ground beside the road. The editor keeps placements clea
 
 ### Choose your ecosystem
 
+**Source preview** · Pick **Stage style** beside the stage name in Free Draw or after **Review road** on a LiDAR survey. Choose **Autofill & preview** to pair the gravel, foliage and 360° landscape. Contour opens **Driver view** for inspection. Choose **Manual setup** for the selected surface and landscape with the asset tools open. Imported sketch files still offer a choice after import.
+
+On an existing route, click **Autofill** in the header to change styles. Confirming a new fill replaces generated scenery and keeps hand placements. Use **Undo** to restore the previous fill or **Save** to keep your changes. Only **Build & Install** starts the build review.
+
 **Contour 0.3.27** offers Forest Gravel and Desert Gravel. After you import a new LiDAR road or Free Draw sketch, **Choose your ecosystem** opens automatically. On an existing full route, click **Ecosystem** beside **Build & Install**. Opening a draft leaves its scenery in place.
 
 | Choose | What you get |
@@ -145,7 +151,7 @@ Painting needs measured ground beside the road. The editor keeps placements clea
 
 Choose **Keep editing manually** to place your own scenery. If the painting has no generated foliage, lacks a 360° background or mixes incompatible settings, Contour warns you before building. Choose an ecosystem then, or select **Build as is** to keep your arrangement. The ecosystem chooser and Welsh Forest are unavailable in 20-yard painting test windows.
 
-After the fill finishes, **Build & Install** opens. Choose **Keep painting** to review the verges in **Driver view**. To start a build, select **Name draft & build** on a new road or **Save & build current draft** after editing a saved draft. Applying a fill alone never saves or installs anything. Review the file changes and close the game before installing.
+In the 0.3.27 download, **Build & Install** opens after the fill finishes. Choose **Keep painting** to review the verges in **Driver view**. To start a build, select **Name draft & build** on a new road or **Save & build current draft** after editing a saved draft. Applying a fill alone never saves or installs anything. Review the file changes and close the game before installing.
 
 **Changing a draft.** Use **Save As** first to keep your original. Replacing generated scenery also replaces edits to those generated plants. Hand-painted additions stay in place. One **Undo** restores the previous planting, background and gravel extension. To rebuild a Welsh Forest painting with updated colours or lighting, build the saved draft again without reapplying the fill.
 
@@ -217,7 +223,7 @@ In the preview, choose how to start in **New Track**. Only the selected option s
 | **Showcase stages** | Pick a stage and choose **Build & Install** to review a build, or **Open editable copy** to work on a separate draft. |
 | **Practice Area** | Choose **Open Testing Area** for a short painting exercise on Gold Hill Road. |
 
-In Free Draw, click to place points or drag to draw. Try **Example** to explore a hairpin. Choose **Bank in 3D** to tilt the sketch. You can save an unfinished drawing. To start painting, draw at least 80 m, enter a stage name and choose **Continue to painting**. Choose an ecosystem or paint manually, then **Save** a named draft.
+In Free Draw, click to place points or drag to draw. Try **Example** to explore a hairpin. Choose **Bank in 3D** to tilt the sketch. You can save an unfinished drawing. Draw at least 80 m and enter a stage name. In the source preview, choose **Stage style** and **Autofill & preview**. In 0.3.27 select **Continue to painting** and choose an ecosystem or paint manually. Then **Save** a named draft.
 
 **Source preview** · **Save sketch** (Ctrl+S) keeps the drawing in this workspace. Ctrl+Shift+S saves another named sketch. Reopen one through **New Track → Free Draw → Saved sketches → Resume sketch**. **Export JSON** requests a file in the workspace’s `exports` folder. Export leaves unsaved edits marked. To repair a sketch file before importing, use **Open…** inside Free Draw.
 
@@ -238,7 +244,7 @@ Save your painting. Choose **Edit sketch** above the map to reopen the original 
 
 To change the installed road instead, choose **Camber in 3D** beside **Return to original**. This opens the same angle, bank width and smoothing controls as the map button. Close camber to resume your sketch. Changes to the sketch stay separate from the installed road.
 
-Name your version and choose **Continue to painting**. Contour checks the drawing before opening a separate road. **Keep compatible scenery** transfers the saved painting’s placements where they still have ground and clear the revised lane. Review the number skipped and check the new section before saving. Uncheck it for a fresh ecosystem. Installed camber edits and pace notes stay with the old route. If the source painting changes after you save a sketch, reopen the latest painting or clear the transfer option.
+Name your version and choose **Open stage** to keep scenery (**Continue to painting** in 0.3.27). Contour checks the drawing before opening a separate road. **Keep compatible scenery** transfers the saved painting’s placements where they still have ground and clear the revised lane. Review the number skipped and check the new section before saving. Uncheck it to choose a new stage style and fill the revised road. Installed camber edits and pace notes stay with the old route. If the source painting changes after you save a sketch, reopen the latest painting or clear the transfer option.
 
 **Editing an original in the source preview** · Choose **Edit** in Drafts or open a maintained stage on Home. Contour creates a separate route and starting draft. Reopen your own draft to continue working on that copy. In an author workspace, **Drafts → Maintain original** opens the working draft used to update an existing installation. Save manually and review the installation separately. Changing the route in Free Draw still creates a new stage. Publication uses the existing release process.
 

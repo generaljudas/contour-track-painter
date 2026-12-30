@@ -60,7 +60,7 @@ uniform sampler2D albedo, gravel;
 uniform vec3 tint, foliageGain;
 uniform vec4 brush;
 uniform float shoulder, blendRadius;
-uniform bool textured, green, eraser, highlighted, pavement, joinedGravel;
+uniform bool forest, textured, green, eraser, highlighted, pavement, joinedGravel;
 out vec4 pixel;
 vec3 accent() {
  if(object==-2)return vec3(1.,.26,.14);
@@ -107,6 +107,7 @@ void main() {
    }
    float endFade=joinedGravel ? shoulder+blendRadius : min(shoulder+blendRadius,room);
    float blend=kind==1 ? 0. : smoothstep(max(0.,endFade-2.*blendRadius),endFade,uv.z);
+   if(forest&&!pavement)road*=1.16;
    soil=mix(road,soil,blend);
   }
   base.rgb=soil*brightness;
@@ -334,9 +335,10 @@ export class Renderer {
   gl.uniform1i(u.albedo,0);gl.uniform1i(u.gravel,1);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D,frame.gravel || this.fallback);
+  gl.uniform1i(u.forest,!!frame.forest);
   gl.uniform1i(u.pavement,!!frame.pavement);
   gl.uniform1i(u.joinedGravel,!frame.pavement&&frame.width>0&&ground.some(item=>item.sketchGravel));
-  gl.uniform1f(u.shoulder,frame.width);gl.uniform1f(u.blendRadius,frame.continuous&&!frame.pavement?1.:.08);
+  gl.uniform1f(u.shoulder,frame.width);gl.uniform1f(u.blendRadius,frame.continuous&&!frame.pavement?(frame.forest ? .9 : 1) : .08);
   gl.uniform4fv(u.brush,frame.brush || [0,0,0,0]);
   gl.uniform1i(u.eraser,frame.eraser);
   const draw=(list,single=false)=>{

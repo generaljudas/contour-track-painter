@@ -510,3 +510,32 @@ main.wide-camera .panel-edge,main:has(#helper:not([hidden],.pointing)) .panel-ed
  #draftBody{padding-left:13px}
  .draft-feedback{flex-wrap:wrap;gap:0}
 }
+
+/* Simple mode keeps one stage and one camera while the side panels are closed. */
+body.simple main{grid-template-columns:minmax(0,1fr)!important}
+body.simple main:has(#helper:not([hidden],.pointing)){grid-template-columns:minmax(0,1fr) clamp(300px,23vw,394px)!important}
+@media(max-width:1259px){
+ body.simple main:has(#helper:not([hidden],.pointing)){grid-template-columns:clamp(270px,31vw,335px) minmax(0,1fr)!important}
+}
+body.simple #libraryPane,body.simple #inspectorPane,body.simple .panel-edge,
+body.simple #changes,body.simple #focusMap,body.simple #wideCamera,body.simple .tools [data-tool],body.simple .tools b,
+body.simple #choosePavement,body.simple #siteModalHost,body.simple .eco-survey,
+#simpleVisibility:empty,#simpleVisibility h4{display:none!important}
+#simpleVisibility #mapLayers{padding:0;margin:0;border:0}
+#simpleVisibility label{display:flex;gap:5px;align-items:center;white-space:nowrap;font-size:12px;margin:0}
+#simpleVisibility input{accent-color:#24543f;margin:0}
+#workspaceMode{display:flex;flex:none;gap:2px;padding:2px;background:#dfe5d9;border:1px solid #c5d0bf;border-radius:7px}
+#workspaceMode button{background:transparent;border:0;padding:6px 10px;font-size:12px;color:#294838;border-radius:5px}
+#workspaceMode button:hover{background:#f7f8f1}
+#workspaceMode button[aria-pressed=true]{background:#25513f;color:white}
+.road-style{display:grid;gap:3px;font-size:12px;font-weight:600;color:#405647}
+.road-style select,#surveyStyle{font:inherit;background:white;color:#1f4134;padding:6px;border:1px solid #bbc8b7;border-radius:5px}
+#surveyStyle{display:block;width:100%;margin-top:4px}
+#roadEditor .road-actions{gap:8px;padding:7px 12px}
+#roadEditor #roadName{width:clamp(145px,16vw,240px)}
+#roadEditor #roadNotice{font-size:12px;flex:1 1 145px}
+@container map (max-width:850px){
+ .stagebar{flex-wrap:wrap}
+ #workspaceMode button{padding:6px}
+ .stagebar .navigation-speed label{display:none}
+}

@@ -195,7 +195,11 @@
 <section id="mapPanel">
  <div id="libraryEdge" class="panel-edge" role="separator" tabindex="0" aria-controls="libraryPane" aria-orientation="vertical" aria-label="Library width" title="Drag or use ← and → to resize. Double-click or press Home to reset both panels."></div>
  <div id="inspectorEdge" class="panel-edge" role="separator" tabindex="0" aria-controls="inspectorPane" aria-orientation="vertical" aria-label="Inspector width" title="Drag or use ← and → to resize. Double-click or press Home to reset both panels."></div>
- <div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">No draft open</strong><span id="currentDraftState" role="status"></span><select id="stage" hidden aria-label="Road"></select></div><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on" aria-pressed="true">Plan</button><button id="driverMode" aria-pressed="false">Driver view</button></div>
+ <div class="stagebar"><div class="stage-identity"><small>CURRENT DRAFT</small><strong id="currentDraftName" aria-live="polite">No draft open</strong><span id="currentDraftState" role="status"></span><select id="stage" hidden aria-label="Road"></select></div><div id="simpleVisibility"></div><div class="navigation-speed"><label for="navigationSpeed">WASD speed</label><input id="navigationSpeed" aria-label="WASD navigation speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="navigationSpeedOut">1x</output></div><div class="map-modes"><button id="planMode" class="on" aria-pressed="true">Plan</button><button id="driverMode" aria-pressed="false">Driver view</button></div>
+<div id="workspaceMode" role="group" aria-label="Editing mode">
+  <button id="simpleMode" type="button" aria-pressed="true" title="Review the road and automatic scenery">Simple</button>
+  <button id="advancedMode" type="button" aria-pressed="false" title="Edit individual assets, foliage and background">Advanced</button>
+ </div>
 <button type="button" id="focusMap" aria-pressed="false" title="Hide side panels (F)" aria-label="Hide side panels" aria-keyshortcuts="F">
  <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/></svg>
 </button></div>
@@ -354,7 +358,7 @@
 <div class="settings"><div class="setting-title"><h4>Placement</h4><span id="brushType">Scatter</span></div>
 <div id="controls"></div><label class="seed">Seed<input id="seed" type="number" min="0" max="99999999" value="731905"></label>
 <label id="eraseLabel" hidden>Erase scope<select id="eraseScope"><option value="asset">Selected asset</option><option value="added">All painted items</option><option value="all">All scenery</option></select></label><p id="paintLayerEraseHint" hidden>Erase scope: selected asset’s painted placements</p></div>
-<div class="layers" id="mapLayers"><h4>Visibility</h4><label title="Show scenery, foliage, props, power lines and stage dressing. Ground and road stay visible."><input type="checkbox" id="showEdits" checked> Stage assets</label></div>
+<div id="advancedVisibility"><div class="layers" id="mapLayers"><h4>Visibility</h4><label title="Show scenery, foliage, props, power lines and stage dressing. Ground and road stay visible."><input type="checkbox" id="showEdits" checked> Stage assets</label></div></div>
 </div>
 </aside></main>
 <footer><span role="status"><button type="button" id="recentNotes" title="Read recent messages" aria-haspopup="dialog"><i class="dot"></i><span id="status">No track open</span></button></span><button id="workflowStatus" hidden></button><span id="changes"></span><button type="button" id="findTools" aria-keyshortcuts="Control+k ?" title="Find tools and shortcuts (Ctrl+K or ?)">Tools &amp; keys</button></footer>
@@ -547,6 +551,8 @@
    </div>
    <div id="reviewOptions" hidden>
     <label>Route name<input id="surveyName" maxlength="70"></label>
+    <label>Stage style<select id="surveyStyle"><option value="desert">Desert Gravel</option><option value="forest">Forest Gravel</option></select></label>
+    <p>Autofill adds matching foliage and a 360° landscape.</p>
     <div class="surveyRange"><label>From (m)<input id="surveyFrom" type="number" min="0"></label><label>To (m)<input id="surveyTo" type="number" min="0"></label></div>
     <label class="surveyCheck"><input type="checkbox" id="surveyReverse">Drive the other way</label>
     <label>Survey scale <output id="scaleReadout"></output><input type="range" min="100" max="150" step="1" id="surveyScale" value="100"></label>
@@ -563,6 +569,7 @@
     <div id="surveyStatus" role="status"></div>
     <strong id="surveyLength"></strong><p id="surveyInfo"></p>
     <button class="orange" id="surveyNext">Review road</button>
+    <button id="surveyManual" hidden>Manual setup</button>
     <button id="surveyBack" hidden>Adjust guide</button>
    </div>
   </div>
@@ -574,10 +581,12 @@
     <button id="roadBack">Back to painting</button>
     <button class="road-wizard-open" id="sketchWizard">✦ Contour Wizard</button>
     <button id="roadCamber" title="Open the installed road and keep this sketch open">Camber in 3D</button>
+    <label class="road-style">Stage style<select id="roadStyle"><option value="desert">Desert Gravel</option><option value="forest">Forest Gravel</option></select></label>
     <div class="road-copy"><label for="roadName">New stage name</label><input id="roadName" maxlength="70" required></div>
     <p id="roadNotice" role="status"></p>
     <label id="roadCarryLabel" hidden><input id="roadCarry" type="checkbox"> Keep compatible scenery</label>
-    <button id="roadCreate" class="primary" disabled>Continue to painting</button>
+    <button type="button" id="roadManual" title="Continue without Autofill">Manual setup</button>
+    <button id="roadCreate" class="primary" disabled>Autofill &amp; preview</button>
   </div>
 </dialog>
 <dialog id="leaveRoad" aria-labelledby="leaveRoadTitle">
@@ -586,7 +595,7 @@
  <div class="track-actions">
   <button id="roadKeep">Keep editing</button>
   <button id="roadDiscard">Discard changes</button>
-  <button id="roadContinue" class="primary">Continue to painting</button>
+  <button id="roadContinue" class="primary">Create stage</button>
  </div>
 </dialog>
 <dialog id="newTrackDialog" aria-labelledby="newTrackTitle">
