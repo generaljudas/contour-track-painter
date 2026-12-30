@@ -190,11 +190,11 @@ def loading_table(raw, mappings):
 
 def table_source(g, mods, *, allow_foreign=False):
     """Find the active loading table across normal menus and the earlier overlay."""
-    from new_stage_menu import TABLE_PATHS, menu_inventory
+    from new_stage_menu import TABLE_PATHS, menu_inventory, merged_list
     candidates = []
     for file in mods.glob('*.utoc'):
         archive = Container(str(file))
-        if TABLE not in archive.files:
+        if TABLE not in archive.files or merged_list(file, archive):
             continue
         menu = (re.fullmatch(r'pakchunk99-ContourMenuLidar[0-9a-f]{12}_\d+_P\.utoc', file.name)
                 and menu_inventory(archive.files, TABLE_PATHS))

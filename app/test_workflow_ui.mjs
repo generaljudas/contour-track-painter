@@ -418,6 +418,14 @@ ui.job={...review,plan:{...review.plan,previous_metadata:{registration:{state:'i
 ui.render();
 assert.match(elements.get('installConsent').textContent,/Only the active build.*GitHub Releases/);
 assert.doesNotMatch(elements.get('installConsent').textContent,/rolled back|kept for rollback/);
+ui.job={...review,plan:{...review.plan,daily_refresh:{sha256:'reviewed'}}};
+ui.render();
+assert.equal(elements.get('installBuild').textContent,'Install & refresh ACR Daily');
+assert.match(elements.get('installConsent').textContent,/ACR Daily/);
+ui.job={...ui.job,status:'installed',receipt:{daily_notice:'ACR Daily lists this stage.'}};
+ui.render();
+assert.match(elements.get('buildLog').textContent,/ACR Daily lists this stage/);
+assert.equal(elements.get('installBuild').disabled,true);
 ui.job={...review,status:'installed',receipt:{cleanup:{builds:1,bytes:3200000000,skipped:1}}};
 ui.render();
 assert.match(elements.get('installConsent').textContent,/Cleared 3.20 GB.*kept older builds/);

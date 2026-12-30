@@ -286,12 +286,16 @@ def game_closed():
 
 def _menu_snapshot(mods, *, ignore=()):
     from stagegen.extract.iostore import Container
-    from new_stage_menu import LOADING_TABLE, TABLE_PATHS
+    from new_stage_menu import LOADING_TABLE, TABLE_PATHS, merged_list
     result = {}
     for file in mods.glob('*.utoc'):
         if file.name in ignore:
             continue
         archive = Container(str(file))
+        # A refresh by Daily changes its output without changing the
+        # underlying registration. It is never part of a removal or restore.
+        if merged_list(file, archive):
+            continue
         if set(archive.files).intersection((*TABLE_PATHS, LOADING_TABLE)):
             for ext in EXTENSIONS:
                 target = file.with_suffix(ext)
@@ -472,7 +476,8 @@ def prepare(stage, *, return_to_stock=False, permanent=False):
                 raise ValueError('No free ACR Launcher menu slot.')
             priority = min(available)
         else:
-            priority = max(used | {80}) + 1
+            from new_stage_menu import menu_priority
+            priority = menu_priority(mods)
         stem = 'pakchunk99-ContourMenuLidar' + stage[6:] + '_' + str(priority) + '_P'
         directory = operations_root() / ('preparing-' + uuid.uuid4().hex)
         directory.mkdir(parents=True)

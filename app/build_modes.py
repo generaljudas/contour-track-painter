@@ -33,7 +33,7 @@ def native_settings(stage):
 def build(doc,directory,progress,*,draft_name=None,omit_unplaceable=False,custom_timing=False):
     from imported_track import is_imported
     if is_imported(doc['stage']):
-        from new_stage_menu import build_menu
+        from new_stage_menu import build_menu, menu_priority
         from project import track
         import hashlib
         from incremental_paint import try_build
@@ -51,12 +51,8 @@ def build(doc,directory,progress,*,draft_name=None,omit_unplaceable=False,custom
         if audit is None:
             audit=new_build(doc,directory,progress,omit_unplaceable=omit_unplaceable)
         progress('Registering the track while preserving existing menu entries.')
-        versions=[80]
-        for file in (game().paks/'~mods').glob('*_P.utoc'):
-            match=re.search(r'_(\d+)_P$',file.stem)
-            if match:versions.append(int(match[1]))
-        # A unique higher priority prevents another custom menu hiding this one.
-        stem='pakchunk99-ContourMenuLidar'+doc['stage'][6:]+'_'+str(max(versions)+1)+'_P'
+        priority=menu_priority(game().paks/'~mods')
+        stem='pakchunk99-ContourMenuLidar'+doc['stage'][6:]+'_'+str(priority)+'_P'
         title=draft_name or t.info['name']
         reverse = bool(showcase and showcase['reverse'])
         if showcase and t.key == showcase['key']:

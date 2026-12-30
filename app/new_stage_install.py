@@ -120,6 +120,39 @@ def _external_menu_files(mods, providers, owner):
     return records
 
 
+def daily_client():
+    # Never run a command supplied by a mod, app.json or a saved plan.
+    # Only the standard, non-elevated per-user install can opt in.
+    if os.name != 'nt' or not all(os.environ.get(k) for k in ('LOCALAPPDATA', 'APPDATA')):
+        return None
+    import ctypes
+    if ctypes.windll.shell32.IsUserAnAdmin():
+        return None
+    try:
+        exe = Path(os.environ['LOCALAPPDATA'])/'Programs/ACR Daily/ACR-Daily.exe'
+        info = read(Path(os.environ['APPDATA'])/'ACR Daily/app.json')
+        if (not isinstance(info, dict) or info.get('rebuildLists') != '--rebuild-lists'
+                or not exe.is_absolute() or Path(info['exe']) != exe or exe.resolve(strict=True) != exe):
+            return None
+        return dict(exe=str(exe), sha256=digest(management.regular(exe)))
+    except (KeyError, OSError, TypeError, ValueError, RuntimeError):
+        return None
+
+
+def _merged_files(mods):
+    from new_stage_menu import MERGED_LISTS, merged_list
+    records = {}
+    for name in MERGED_LISTS:
+        toc = mods/name
+        if not any(os.path.lexists(toc.with_suffix(ext)) for ext in EXTENSIONS):
+            continue
+        files = [management.regular(toc.with_suffix(ext)) for ext in EXTENSIONS]
+        merged_list(toc, _container(toc))
+        for file in files:
+            records[file.name] = dict(bytes=file.stat().st_size, sha256=digest(file))
+    return records
+
+
 def _audit(source, audit):
     _identity(audit['stage'])
     if not audit.get('new_stage'):
@@ -319,6 +352,9 @@ def prepare(folder):
     for provider in audit.get('providers', []):
         _verify_provider(g, mods, provider, owner)
     external_menu = _external_menu_files(mods, audit.get('providers', []), owner)
+    merged = _merged_files(mods)
+    if merged.keys() & owner['files'].keys():
+        raise ValueError('A combined stage list cannot belong to Contour.')
 
     owned = {}
     for name, sha in owner['files'].items():
@@ -376,7 +412,16 @@ def prepare(folder):
                 raise ValueError('Build a newer painting revision before replacing this stage.')
     retain = {name:rec for name,rec in owned.items() if name not in outgoing}
     targets = set().union(*(paths for stem,paths in chunks.items() if stem+'.utoc' not in skip_menu))
+    if merged and menu_stems and not skip_menu:
+        from new_stage_menu import menu_priority
+        if not menu_priority(mods) <= int(menu_stems[0].rsplit('_', 2)[1]) < 998:
+            raise ValueError('Build the stage again to keep its menu below the combined stage list.')
     for candidate in mods.glob('*.utoc'):
+        if candidate.name in merged:
+            if any(set(chunks[stem]).intersection(_container(candidate).files)
+                   for stem, role in audit['container_roles'].items() if role != 'menu'):
+                raise ValueError('A stage package conflicts with a combined list.')
+            continue
         if candidate.name not in owned and candidate.name not in external_menu and targets.intersection(_container(candidate).files):
             raise ValueError('An unmanaged overlay conflicts with this stage: '+candidate.name)
 
@@ -404,6 +449,11 @@ def prepare(folder):
         'container_roles':audit['container_roles'], 'external_menu_files':external_menu,
         'retained_verification':'Managed ownership receipt and sizes; incoming, outgoing, reused terrain and rollback use SHA-256.'
     }
+    if merged:
+        plan['merged_menu_files'] = merged
+        from new_stage_menu import DAILY_LIST
+        if DAILY_LIST in merged and menu_stems and not skip_menu:
+            plan['daily_refresh'] = daily_client() or {}
     gates = audit.get('timing_gates_m')
     if audit.get('omitted_placement_ids'):
         plan['omitted_placements'] = len(audit['omitted_placement_ids'])
@@ -498,9 +548,14 @@ def _apply_locked(plan, source, g, mods, approval, replace_content=None):
         _verify_provider(g, mods, provider, owner)
     if _external_menu_files(mods, plan['providers'], owner) != plan.get('external_menu_files',{}):
         raise ValueError('An external menu changed since approval. Prepare a new plan.')
+    merged = _merged_files(mods)
+    if merged != plan.get('merged_menu_files', {}):
+        raise ValueError('The combined stage list changed after review. Build again before installing.')
     for name,rec in incoming.items():
         require_file(source/name,rec)
     for candidate in mods.glob('*.utoc'):
+        if candidate.name in merged:
+            continue
         if candidate.name not in expected_owner and candidate.name not in plan.get('external_menu_files',{}) and set(_container(candidate).files).intersection(plan['packages']):
             raise ValueError('An unmanaged overlay now conflicts with the approved stage.')
     created_owner = not RECEIPT.exists()

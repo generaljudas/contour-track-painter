@@ -522,7 +522,14 @@ export class WorkflowUI {
   }
   if(job.status==='ready'&&plan.previous_metadata?.registration?.state==='installed'&&!$('installBuild').disabled)
    $('installConsent').textContent+=' Only the active build is kept. Recover published versions from GitHub Releases under Project, or rebuild a saved draft.';
+  if(job.status==='ready'&&plan.daily_refresh){
+   if(plan.daily_refresh.sha256){
+    $('installConsent').textContent+=' Contour will ask ACR Daily to refresh its lists after installation. Keep the game closed until it finishes.';
+    if(!$('installBuild').disabled)$('installBuild').textContent='Install & refresh ACR Daily';
+   }else $('installConsent').textContent+=' Open ACR Daily after installation to refresh its stage list.';
+  }
   if(job.status==='installed'){
+   if(job.receipt?.daily_notice)$('buildLog').textContent+=' '+job.receipt.daily_notice;
    const cleanup=job.receipt?.cleanup;
    if(cleanup?.bytes)$('installConsent').textContent+=' Cleared '+sizes(cleanup.bytes)+' from older builds and temporary backups.';
    if(cleanup?.skipped)$('installConsent').textContent+=' Contour kept older builds it could not verify.';

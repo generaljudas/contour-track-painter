@@ -224,6 +224,44 @@ def install(identity,approval,replace_content=None):
         except Exception as exc:emit(identity,status='ready',install_error=str(exc),message='Installation did not start. Your draft and build are safe.');raise
     return status(identity)
 
+def _lists_stage(path, level):
+    from new_stage_menu import Container, Package, tables
+    archive = Container(str(path))
+    for table in (tables.T_LEVELS, tables.T_TRACKS):
+        if level not in dict(tables.Table(Package(archive.read(table))).rows):
+            return False
+    locations = tables.Table(Package(archive.read(tables.T_LOCATIONS)))
+    if not any(level in locations.handles(row, 'Tracks') for _, row in locations.rows):
+        return False
+    # Other mods can use different variant layouts. Check the name map
+    # without rewriting or deserializing their variant records.
+    return level+'FullForward' in Package(archive.read(tables.T_VARIANTS)).names
+
+
+def refresh_daily(plan):
+    from new_stage_install import daily_client
+    from new_stage_menu import DAILY_LIST
+    client = daily_client()
+    if not client or client != plan.get('daily_refresh'):
+        return 'Open ACR Daily to refresh its stage list before driving.'
+    result = subprocess.run([client['exe'], '--rebuild-lists'], cwd=Path(client['exe']).parent,
+                            creationflags=subprocess.CREATE_NO_WINDOW, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=930)
+    if result.returncode:
+        return {2:'Close the game and reopen ACR Daily to refresh its lists.',
+                3:'ACR Daily is busy. Reopen it after the current job finishes.',
+                4:'ACR Daily could not find the game. Check its Steam installation.'}.get(
+                    result.returncode, 'Open ACR Daily and rebuild its stage list before driving.')
+    mods = Path(plan['destination'])
+    if not _lists_stage(mods/DAILY_LIST, plan['level']):
+        return 'ACR Daily did not list this stage. Check its stage list before driving.'
+    launcher = mods/'AcrLauncher Merged Tables'
+    if any(not _lists_stage(path, plan['level']) for path in launcher.glob('AcrLauncherTables_*_P.utoc')
+           if re.fullmatch(r'AcrLauncherTables_\d+_P', path.stem) and int(path.stem.split('_')[1]) >= 999):
+        return 'A higher-priority ACR Launcher list can hide this stage. Give ACR Daily priority or refresh the Launcher list before driving.'
+    return 'ACR Daily lists this stage.'
+
+
 def worker(identity,phase):
     record=status(identity)
     if phase=='build':
@@ -290,6 +328,18 @@ def worker(identity,phase):
                 message += ' Automatic cleanup was incomplete. ' + receipt['cleanup_error']
             elif receipt.get('cleanup', {}).get('bytes'):
                 message += ' Freed {:.1f} GB from older builds and temporary backups.'.format(receipt['cleanup']['bytes']/1e9)
+            # The managed installation has committed. A downstream refresh
+            # failure must never offer to apply the same installation again.
+            if 'daily_refresh' in record['plan']:
+                try:
+                    emit(identity,message='Stage installed. Checking the ACR Daily stage list…')
+                    notice = refresh_daily(record['plan'])
+                except Exception:
+                    import traceback
+                    traceback.print_exc()
+                    notice = 'Check the stage list in ACR Daily before driving. The stage is already installed.'
+                receipt['daily_notice'] = notice
+                message += ' '+notice
             emit(identity,status='installed',receipt=receipt,message=message)
         except Exception as exc:
             import traceback;traceback.print_exc()
