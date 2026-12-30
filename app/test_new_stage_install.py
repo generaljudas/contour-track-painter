@@ -600,6 +600,94 @@ class InstallTests(unittest.TestCase):
             with self.assertRaises(ValueError):install._complete([name])
         with self.assertRaises(ValueError):install._stem_role(self.key,'pakchunk99-ContourPaintAjo_82_P','paint')
 
+    def daily(self):
+        import new_stage_menu as menus
+        toc = self.mods/menus.DAILY_LIST
+        for ext in install.EXTENSIONS:
+            toc.with_suffix(ext).write_bytes(b'list')
+        base = patch.object(menus,'REMIX',self.root)
+        base.start()
+        self.addCleanup(base.stop)
+        empty = menus.REMIX/'stagegen/build/empty_mod.pak'
+        empty.parent.mkdir(parents=True)
+        empty.write_bytes(toc.with_suffix('.pak').read_bytes())
+        files = {p:i for i,p in enumerate(menus.TABLE_PATHS)}
+        header = menus.container_header_chunk_id(7)
+        archive = SimpleNamespace(files=files, container_id=7, chunk_ids=list(range(5)), chunk_index={header:4})
+        original = install._container
+        mock = patch.object(install, '_container', lambda file: archive if file == toc else original(file))
+        mock.start()
+        self.addCleanup(mock.stop)
+        return toc,archive
+
+    def test_daily_rebuild_keeps_ownership_checks_approval_and_rollback_separate(self):
+        import new_stage_menu as menus
+        toc, archive = self.daily()
+        self.assertEqual(menus.menu_priority(self.mods), 81)
+        source, _, _, menu = self.build(81)
+        plan = install.prepare(source)
+        self.assertEqual(len(plan['merged_menu_files']), 3)
+        self.assertEqual(plan['daily_refresh'], {})
+        self.assertFalse(set(plan['merged_menu_files']) & (set(plan['retain']) | set(plan['actions']['install'])))
+        toc.with_suffix('.ucas').write_bytes(b'refresh during review')
+        with self.assertRaisesRegex(ValueError,'combined stage list changed'):
+            install.apply(source/'install-plan.json',plan['plan_id'])
+        self.assertFalse((self.mods/(menu+'.utoc')).exists())
+        plan = install.prepare(source)
+        install.apply(source/'install-plan.json',plan['plan_id'])
+        self.assertEqual(menus.menu_priority(self.mods), 82)
+        self.assertNotIn(toc.name,json.loads(self.receipt.read_bytes())['files'])
+        toc.with_suffix('.ucas').write_bytes(b'new daily output')
+        install.restore(source/'install-plan.json',plan['plan_id'])
+        self.assertEqual(toc.with_suffix('.ucas').read_bytes(),b'new daily output')
+        self.assertFalse((self.mods/(menu+'.utoc')).exists())
+
+    def test_daily_name_is_not_enough_to_allow_an_override(self):
+        import new_stage_menu as menus
+        toc,archive = self.daily()
+        self.assertFalse(menus.merged_list(self.mods/'other_999_P.utoc', archive))
+        with self.assertRaisesRegex(ValueError, 'below the combined'):
+            install.prepare(self.build(1000)[0])
+        archive.files['unrelated.umap']=5
+        archive.chunk_ids.append(5)
+        with self.assertRaisesRegex(ValueError,'Unexpected content'):
+            install._merged_files(self.mods)
+        del archive.files['unrelated.umap']
+        with self.assertRaisesRegex(ValueError,'Unexpected content'):
+            install._merged_files(self.mods)
+        archive.chunk_ids.pop()
+        toc.with_suffix('.pak').write_bytes(b'not empty')
+        with self.assertRaisesRegex(ValueError,'Unexpected content'):
+            install._merged_files(self.mods)
+        toc.with_suffix('.ucas').unlink()
+        with self.assertRaisesRegex(ValueError,'ordinary installed file'):
+            install._merged_files(self.mods)
+
+    def test_only_run_the_reviewed_daily_client_and_check_for_the_stage(self):
+        import workflow
+        exe = str(self.root/'ACR-Daily.exe')
+        client = dict(exe=exe, sha256='reviewed')
+        plan = dict(daily_refresh=client, destination=str(self.mods), level='MyTrack')
+        with patch.object(install,'daily_client',return_value=client) as detect, patch.object(
+                workflow.subprocess, 'run') as run, patch.object(workflow,'_lists_stage',return_value=True) as verify:
+            detect.return_value = dict(client,sha256='replaced')
+            self.assertIn('Open ACR Daily',workflow.refresh_daily(plan))
+            run.assert_not_called()
+            detect.return_value = client
+            run.return_value.returncode = 3
+            self.assertIn('busy',workflow.refresh_daily(plan))
+            self.assertEqual(run.call_args.args[0],[exe,'--rebuild-lists'])
+            verify.assert_not_called()
+            run.return_value.returncode = 0
+            self.assertEqual(workflow.refresh_daily(plan),'ACR Daily lists this stage.')
+            verify.return_value = False
+            self.assertIn('did not list',workflow.refresh_daily(plan))
+            legacy = self.mods/'AcrLauncher Merged Tables'/'AcrLauncherTables_1000_P.utoc'
+            legacy.parent.mkdir()
+            legacy.touch()
+            verify.side_effect = [True,False]
+            self.assertIn('higher-priority',workflow.refresh_daily(plan))
+
     def test_multiple_external_contour_menus_are_checked_and_preserved(self):
         stems=['pakchunk99-ContourMenuLidar111111111111_93_P',
                'pakchunk99-ContourMenuLidar222222222222_94_P']

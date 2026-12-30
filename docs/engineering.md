@@ -75,6 +75,7 @@ For terrain repairs follow [Free Draw](../app/free_draw.py) through [hillside fi
 
 ## Install, replace or remove a stage
 
+- **ACR Daily coexistence.** [Menu selection](../app/new_stage_menu.py) separates derived lists from registration sources. [Plan checks](../app/new_stage_install.py) pin their hashes and the [workflow](../app/workflow.py) checks the refreshed list. Exercise [stale review, rollback and Daily handoff](../app/test_new_stage_install.py). See [installation ownership](architecture.md#workspace-and-identities).
 - **Identify the installed build** with the read-only [StageStatus.py](../build/StageStatus.py). Compare [version checks](../app/stage_version.py), [menu generation](../app/new_stage_menu.py) and the [review screen](../app/ui/workflow_ui.js) before tracing [installation](../app/new_stage_install.py).
 - Use isolated fixtures. For a requested real installation, check the destination and file list, then apply the exact reviewed plan ID with ACR closed. Keep stock and unrelated mods untouched.
 - Quick Drive consumes the [stage-management service](../app/stage_management.py). Follow [menu consolidation](../app/stage_management_menu.py) when stage ownership changes. Test [removal and recovery](../app/test_stage_management.py) separately from [post-install retention](../app/build_retention.py). The [installer tests](../app/test_new_stage_install.py) cover interrupted registration, unknown files and protected history. Read the [recovery guide](beta.md) before changing ownership.

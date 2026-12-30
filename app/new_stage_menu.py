@@ -24,6 +24,49 @@ BACKGROUND_TABLE = tables.DB+'TrackSelection/DT_TracksLocationsBackgrounds.uasse
 BACKGROUND_ASSET = '/Game/Data/UITextures/Backgrounds/T_DefaultBackground'
 
 
+# Merged lists are downstream products. Feeding one back to the builder
+# would make unrelated tracks permanent and resurrect removed stages.
+DAILY_LIST = 'zz_acrdaily_stagelist_999_P.utoc'
+LAUNCHER_LIST = 'AcrLauncherTables_998_P.utoc'
+MERGED_LISTS = (DAILY_LIST, LAUNCHER_LIST)
+
+
+def merged_list(file, archive):
+    if file.name not in MERGED_LISTS:
+        return False
+    from stage_management import regular, digest
+    for suffix in ('.pak', '.utoc', '.ucas'):
+        regular(file.with_suffix(suffix))
+    permitted = {*TABLE_PATHS, LOADING_TABLE, BACKGROUND_TABLE,
+                 tables.DB+'Common/DT_RallyWeekendCalendarPreset.uasset',
+                 tables.DB+'TrackSelection/DT_TracksLocationsLogos.uasset',
+                 tables.DB+'TrackSelection/DT_TracksTextures.uasset'}
+    if file.name == LAUNCHER_LIST:
+        permitted.update((tables.DB+'Common/DT_Countries.uasset', tables.DB+'Common/DT_CountryFlags.uasset',
+                          tables.DB+'AI/DT_AITrackVariantsCarsData.uasset'))
+    header = archive.chunk_index.get(container_header_chunk_id(archive.container_id))
+    if (header is None or len(archive.chunk_ids) != len(archive.files)+1 or
+            not set(TABLE_PATHS) <= set(archive.files) <= permitted or
+            set(archive.files.values()) | {header} != set(range(len(archive.chunk_ids))) or
+            digest(file.with_suffix('.pak')) != digest(REMIX/'stagegen/build/empty_mod.pak')):
+        raise ValueError('Unexpected content in merged stage list. Rebuild it in its original app: '+file.name)
+    return True
+
+
+def menu_priority(mods):
+    # Only compete with prior Contour registrations. A car pack or an
+    # aggregator's high suffix must never promote us over the combined list.
+    previous = [80]
+    for file in mods.glob('pakchunk99-Contour*_P.utoc'):
+        match = re.fullmatch(r'pakchunk99-Contour(?:MenuLidar[0-9a-f]{12}|LoadingScreens)_(\d+)_P\.utoc', file.name)
+        if match:
+            previous.append(int(match[1]))
+    priority = max(previous)+1
+    if priority >= 998 and any((mods/name).exists() for name in MERGED_LISTS):
+        raise ValueError('Contour menu priorities have reached the combined stage list. Keep the current installation and compact the Contour menus first.')
+    return priority
+
+
 def menu_inventory(paths, registration=TABLE_PATHS):
     paths, registration = set(paths), set(registration)
     return registration <= paths <= registration | {LOADING_TABLE, BACKGROUND_TABLE}
@@ -136,7 +179,7 @@ def community_background_patch(game, present):
     sources = []
     for file in mods.glob('*.utoc'):
         archive = Container(str(file))
-        if BACKGROUND_TABLE not in archive.files:
+        if BACKGROUND_TABLE not in archive.files or merged_list(file, archive):
             continue
         if not re.fullmatch(r'pakchunk99-ContourMenuLidar[0-9a-f]{12}_\d+_P\.utoc', file.name) or not menu_inventory(archive.files):
             raise ValueError('Another overlay supplies the rally background table.')
@@ -230,7 +273,7 @@ def _menu_sources(game, explicit, level):
     if mods.exists():
         for file in mods.glob('*.utoc'):
             archive = Container(str(file))
-            if not set(TABLE_PATHS).intersection(archive.files):
+            if not set(TABLE_PATHS).intersection(archive.files) or merged_list(file, archive):
                 continue
             if file.name not in owned:
                 # Earlier Contour builds may have been installed by another

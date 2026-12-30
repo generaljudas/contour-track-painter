@@ -386,6 +386,12 @@ Use **Share & Combine** to share your route and painting. Blending is additive. 
 
 ## Build, install and drive
 
+**Using ACR Daily with the source preview.** Leave Daily installed. Contour builds its own list below the combined list. If you see **Install & refresh ACR Daily**, keep the game closed while Daily refreshes its lists. Contour checks for the stage afterwards. You can then choose your track under **Local stages** in Quick Drive. Refreshing the local game list does not publish your stage or enter it in a Daily event.
+
+If a refresh warning appears, your stage files are already installed. Open Daily to update its list. An older ACR Launcher list with higher priority can still hide the new entry. Give Daily priority or refresh that list before driving. You do not need to rebuild the road.
+
+An unsupported or custom Daily installation may need a manual refresh. If a list changes while you review a plan, build again against the latest files. Contour 0.3.27 can still report an unmanaged override. Keep the other app’s files intact.
+
 Contour generates pace notes and places replay cameras beside the surveyed road. Cameras hold longer views on open sections and switch sooner on tight bends or where the view is blocked. The car’s speed determines how long each view lasts. To pick up new camera placement on an existing stage, rebuild the saved draft and install that new build. The first update from an older editor can take a full build.
 
 **In the source preview**, a full build with automatic cameras also checks the view through the painted meshes. It can shift a tripod or a cut to keep the car in view. It leaves your trees, buildings and spectators in place. The build log gives counts for the timed section. A single leaf can affect a sample. Use the [camera review distances](stage-performance/camera-coverage.md#review-a-shot) to decide where to look in a replay.
