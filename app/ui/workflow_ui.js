@@ -1,6 +1,21 @@
 const $=id=>document.getElementById(id);
 const sizes=n=>n<1e6?(n/1000).toFixed(1)+' KB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
 const active=j=>j&&['queued','building','installing'].includes(j.status);
+const draftPageSize=24;
+
+function draftTerms(s){
+ return s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+}
+
+export function matchingDrafts(rows,query,stage){
+ const words=draftTerms(query);
+ return rows.filter(row=>{
+  if(stage&&row.stage!==stage)return false;
+  if(!words.length)return true;
+  const text=draftTerms([row.name,row.route].join(' ')).join(' ');
+  return words.every(word=>text.includes(word));
+ });
+}
 export function replacementApproval(plan){
  const before=plan.protected_parent;
  if(!before)return {};
@@ -17,6 +32,14 @@ export class WorkflowUI {
   $('quickSave').onclick=()=>$('saveDraft').click();
   $('saveAs').onclick=()=>this.openSaveAs();
   $('drafts').onclick=()=>this.openDrafts();
+  $('draftSearch').oninput=()=>this.filterDrafts();
+  $('draftScope').onchange=()=>this.filterDrafts();
+  $('draftMore').onclick=()=>this.showMoreDrafts();
+  $('draftDialog').addEventListener('keydown',event=>{
+   if(event.target!==$('draftSearch')||event.key!=='ArrowDown'||event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+   const first=$('draftList').querySelector('.draft-card [data-open-draft]');
+   if(first){event.preventDefault();first.focus();}
+  });
   $('deletedDrafts').ontoggle=()=>this.loadDeletedDrafts();
   $('saveAsDraft').onclick=()=>this.openSaveAs();
   $('saveNamedDraft').onclick=()=>this.submitSaveAs().catch(e=>this.fail(e));
@@ -95,7 +118,12 @@ export class WorkflowUI {
  }
  openDrafts(){
   if(!$('draftDialog').open){
-   if(!this.deletingDraft){$('draftList').replaceChildren();$('deletedDraftList').replaceChildren();}
+   if(!this.deletingDraft){
+    this.savedRows=null;
+    $('draftList').replaceChildren();$('deletedDraftList').replaceChildren();
+    $('draftSearch').value='';$('draftScope').value='all';
+    $('draftCount').textContent='';$('draftMore').hidden=true;$('draftBody').scrollTop=0;
+   }
    $('draftDialog').showModal();
   }
   this.render();if(this.deletingDraft)return;
@@ -156,30 +184,78 @@ export class WorkflowUI {
    if(token!==this.draftListToken)return;
    if(key!==this.current().doc?.stage)return this.draftList(completedMessage,loadingMessage);
    rows.sort((a,b)=>Number(!!b.drive_baseline)-Number(!!a.drive_baseline)||Number(!!b.official)-Number(!!a.official)||b.created_at.localeCompare(a.created_at));
-   this.renderDraftList(rows,key);
-   notice.textContent=completedMessage||(rows.length===0?(key?'No saved drafts yet. Choose Save As to name your painting.':'No saved drafts yet. Choose New Track to get started.')
-    :rows.length===1?'1 saved draft loaded.':rows.length.toLocaleString()+' saved drafts loaded.');
+   this.savedRows=rows;
+   this.filterDrafts({scroll:!completedMessage});
+   notice.textContent=completedMessage||(rows.length===0?(key?'No saved drafts yet. Choose Save As to name your painting.':'No saved drafts yet. Choose New Track to get started.'):'');
   }catch(e){
    if(token===this.draftListToken)throw Error('Could not load saved drafts. '+e.message,{cause:e});
   }finally{
    if(token===this.draftListToken)notice.dataset.busy='false';
   }
  }
- renderDraftList(rows,key){
+ filterDrafts({scroll=true}={}){
+  if(!this.savedRows)return;
+  const key=this.current().doc?.stage;
+  const only=$('draftScope').value==='current'?key:null;
+  const query=$('draftSearch').value.trim();
+  this.filteredRows=matchingDrafts(this.savedRows,query,only);
+  const requested=scroll?draftPageSize:this.shownDrafts||draftPageSize;
+  this.shownDrafts=Math.min(requested,this.filteredRows.length);
+  this.renderDraftList(this.filteredRows.slice(0,this.shownDrafts),key);
+  if(!this.shownDrafts&&this.savedRows.length){
+   const message=document.createElement('p');
+   message.className='draft-empty';
+   if(!only)message.textContent='No drafts match. Try a different draft or route name.';
+   else if(query)message.textContent='No saved drafts on this route match. Try All routes or change your search.';
+   else message.textContent='No saved drafts for this route yet. Choose Save As to name your painting.';
+   $('draftList').replaceChildren(message);
+  }
+  this.countDrafts();
+  if(scroll)$('draftBody').scrollTop=0;
+ }
+ countDrafts(){
+  const n=this.filteredRows.length,total=this.savedRows.length,shown=this.shownDrafts;
+  $('draftMore').hidden=shown>=n;
+  if(total===0){
+   $('draftCount').textContent='';
+   return;
+  }
+  const noun=n===1?' draft':' drafts';
+  $('draftCount').textContent=shown<n?'Showing '+shown.toLocaleString()+' of '+n.toLocaleString()+noun:
+   n===total?n.toLocaleString()+noun:n.toLocaleString()+' of '+total.toLocaleString()+' drafts';
+ }
+ showMoreDrafts(){
+  const before=this.shownDrafts,after=Math.min(before+draftPageSize,this.filteredRows.length);
+  this.renderDraftList(this.filteredRows.slice(before,after),this.current().doc?.stage,true);
+  this.shownDrafts=after;
+  this.countDrafts();
+  $('draftList').children[before]?.querySelector('[data-open-draft]')?.focus();
+ }
+ renderDraftList(rows,key,append=false){
   const frag=document.createDocumentFragment();
   for(const row of rows){
    const item=document.createElement('article'),copy=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small'),open=document.createElement('button'),rename=document.createElement('button'),remove=document.createElement('button'),overwrite=document.createElement('button');
    item.className='draft-card';name.textContent=row.name;
+   open.setAttribute('data-open-draft','');
    if(row.official){
     item.className='draft-card showcase-draft';
     meta.textContent='Official showcase · '+(row.installed===true?'Installed · ':row.installed===false?'Not installed · ':'')+'Edit a copy';
     const detail=document.createElement('small');detail.textContent='Your changes and installation belong to a separate stage.';
     copy.append(name,meta,detail);open.textContent='Edit';open.className='primary';
+    open.setAttribute('aria-label','Edit a copy of “'+row.name+'”');
     open.onclick=async()=>{open.disabled=true;try{await this.showShowcase(row.showcase);}catch(e){this.fail(e);}finally{open.disabled=false;}};
     item.append(copy,open);frag.append(item);continue;
    }
    meta.textContent=row.route+' · '+new Date(row.created_at).toLocaleString()+' · '+row.painted.toLocaleString()+' painted · '+row.removed+' removed';
-   copy.append(name,meta);open.textContent='Open draft';
+   copy.append(name,meta);open.textContent='Open draft';open.className='primary';
+   open.setAttribute('aria-label','Open draft “'+row.name+'”');
+   const current=this.editingDraft();
+   if(current?.stage===row.stage&&current.id===row.id){
+    item.classList.add('draft-is-current');
+    const label=document.createElement('small');
+    label.textContent='Current draft';
+    copy.append(label);
+   }
    open.onclick=async()=>{open.disabled=true;try{
     if(row.stage!==this.current().doc?.stage){if(!await this.openStage(row.stage))return;}
     const result=await this.restore(row.id);this.lastDraft=result.draft;this.rememberDraft();this.render();
@@ -220,13 +296,15 @@ export class WorkflowUI {
      finally{open.disabled=maintain.disabled=false;}
     };
     open.textContent='Edit';open.className='primary';
+    open.setAttribute('aria-label','Edit a copy of “'+row.name+'”');
     open.onclick=()=>start(false);
     maintain.onclick=()=>start(true);
     item.append(copy,maintain,open);
    }else item.append(copy,rename,open,overwrite,remove);
    frag.append(item);
   }
-  $('draftList').replaceChildren(frag);
+  if(append)$('draftList').append(frag);
+  else $('draftList').replaceChildren(frag);
  }
  async loadDeletedDrafts(){
   const token=++this.deletedToken,key=this.current().doc?.stage,list=$('deletedDraftList');
@@ -336,7 +414,9 @@ export class WorkflowUI {
   $('currentDraftName').title=editingDraft?.name||'Save to name this draft';
   $('currentDraftState').textContent=pending?'Unsaved changes':editingDraft?'Saved':'Save to name this draft';
   $('currentDraftState').dataset.unsaved=String(!!pending);
-  $('draftDialogCurrent').textContent=!doc?'No track open':editingDraft?'Current draft: '+editingDraft.name:'Current painting: unnamed draft';
+  $('draftDialogCurrent').textContent=!doc?'No track open':editingDraft?editingDraft.name:'Unnamed painting';
+  if(pending)$('draftDialogCurrent').textContent+=' · Unsaved changes';
+  $('draftScopeLabel').hidden=$('draftCurrent').hidden=!doc;
   $('saveAsDraft').hidden=$('deletedDrafts').hidden=!doc;
   $('build').disabled=!doc;
   $('updateDraft').hidden=!editingDraft;$('updateDraft').textContent='Save current draft';
