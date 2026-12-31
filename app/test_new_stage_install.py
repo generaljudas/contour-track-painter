@@ -113,6 +113,29 @@ class InstallTests(unittest.TestCase):
         (source/'project.trackpaint.json').write_text(json.dumps({'stage':self.key,'added':[]}))
         return source,world,painting,menu
 
+    def test_first_draft_bank_requires_matching_snapshot_and_includes_menu(self):
+        source, *_ = self.build(82)
+        audit = install.read(source/'audit.json')
+        doc = install.read(source/'project.trackpaint.json')
+        doc['draft_camber'] = [dict(at=150, length=80, degrees=4)]
+        audit['project_sha256'] = install.fingerprint(doc)
+        (source/'original-scenery.zip').write_bytes(b'scenery')
+        original = {}
+        for role in ('world', 'paint', 'collision'):
+            (source/('original-'+role+'.bin')).write_bytes(role.encode())
+            original[role] = sha(role.encode())
+        audit['camber'] = dict(draft_revision=audit['project_sha256'], edits=doc['draft_camber'],
+                               original=original, scenery=dict(sha256=sha(b'scenery')))
+        (source/'audit.json').write_text(json.dumps(audit))
+        with self.assertRaisesRegex(ValueError, 'saved draft'):
+            install.prepare(source)
+        (source/'project.trackpaint.json').write_text(json.dumps(doc))
+        plan = install.prepare(source)
+        self.assertEqual(plan['camber_edits'], doc['draft_camber'])
+        self.assertEqual(len(plan['actions']['install']), 9)
+        install.apply(source/'install-plan.json', plan['plan_id'])
+        self.assertEqual(len(list(self.mods.iterdir())), 9)
+
     def test_repeat_reuses_world_skips_unchanged_menu_and_rolls_back(self):
         first,world,painting,menu = self.build(82)
         plan = install.prepare(first)

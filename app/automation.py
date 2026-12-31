@@ -78,6 +78,7 @@ METHODS={
  "draft.delete_trashed":"Permanently delete one recovery draft. Required stage, id. Cannot be undone.",
  "draft.restore":"Open a saved draft, preserving current painting as a recovery draft. Required stage, id, expected_revision.",
  "stage.version":"Verify one active stage against its approved plan and installed file hashes. Required stage.",
+ "camber.preview":"Read unbanked cross-sections for a full Forward gravel draft. Required stage and revision.",
  "camber.list":"List installed Forward roads. Optional stage matches an editable showcase copy.",
  "camber.open":"Read the installed cross-sections and saved camber. Required stage. Optional verify_plan checks the installed meshes and collision.",
  "camber.save":"Save edits in metres from the start. Required stage, parent, revision, edits.",

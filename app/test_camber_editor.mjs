@@ -110,15 +110,8 @@ for(const stage of [sketch,{key:'lidar-survey'}]){
 current={key:'lidar-missing'};road.stageLoaded(current);
 await get('openCamber').click();
 assert.equal(cb('Picker').hidden,false);
-assert.match(cb('PickerHint').textContent,/Build & Install/);
 assert.deepEqual(opened,['lidar-drawing','lidar-survey']);
-assert.doesNotMatch(cb('PickerHint').textContent,/compatible|continuous dirt/);
-assert.ok(!cb('BuildDraft').hidden);
-let builds=0;
-get('build').onclick=()=>builds++;
-click('BuildDraft');
-assert.equal(builds,1);
-assert.equal(get('camber').open,false);
+click('Close');
 current={key:'lidar-copy'};
 for(let attempt=0;attempt<2;attempt++){
  await get('openCamber').click();
@@ -647,4 +640,36 @@ assert.match(cb('Progress').textContent,/Tyre surface changed/);
  cancel=false;get('roadBack').click();get('roadDiscard').click();
  assert.equal(get('roadEditor').open,false);
  delete globalThis.confirm;
+}
+
+// A draft has no installation or plan. Opening it must never query the registry.
+{
+ cb('Review').close();get('camber').close();
+ const key='lidar-unbuilt';
+ let edits=[],preset='imperial_360',renders=0,saves=0;
+ const editor=camberEditor(()=>assert.fail('Unexpected installed RPC'),()=>key,{
+  eligible:()=>true,close(){},
+  async open(stage){
+   return {stage,title:'Ridge',named:!!saves,rows,stations,length:300,edits,
+    stage_version:{surround:preset},
+    landscape(canvas,w,h,camera){assert.ok(camera.eye.every(Number.isFinite));renders++;return {}},
+    async saveDraft(next,name){assert.equal(name,'Ridge');edits=structuredClone(next);saves++;return name}};
+  }
+ });
+ await editor.open(key);
+ assert.ok(cb('Build').hidden);
+ assert.equal(cb('Save').textContent,'Save draft');
+ input('Angle',4);click('Apply');
+ assert.equal(saves,0);
+ assert.equal(await click('Save'),true);
+ assert.equal(edits[0].degrees,4);
+ click('Close');
+ preset='forest_360';
+ const before=renders;
+ await editor.open(key);
+ assert.ok(renders>before);
+ assert.equal(cb('Count').textContent,'1 edit');
+ assert.ok(cb('Name').hidden);
+ assert.equal(cb('Angle').value,4);
+ click('Close');
 }

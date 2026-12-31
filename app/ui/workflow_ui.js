@@ -148,13 +148,13 @@ export class WorkflowUI {
   if(stage)await this.stageLoaded(stage);
   $('buildDialog').showModal();this.guide?.event('build-open');
  }
- async saveDraft(name){
+ async saveDraft(name,options){
   name=name?.trim();if(!name)throw Error('Give this draft a name.');
   if(this.saving)return;
   this.saving=true;this.render();
   try{
    const state=this.current();if(!state.doc)throw Error('Wait for the LiDAR route to open.');
-   const result=await this.checkpoint(name);
+   const result=await this.checkpoint(name, null, options);
    this.lastDraft=result.draft;this.rememberDraft();
    this.render();
    this.note('Draft saved: '+result.draft.name+' · '+result.draft.painted.toLocaleString()+' painted items.');
@@ -163,12 +163,12 @@ export class WorkflowUI {
    return result.draft;
   }finally{this.saving=false;this.render();}
  }
- async updateDraft(target=null,{showProgress=false}={}){
+ async updateDraft(target=null,{showProgress=false,camberEdits}={}){
   const state=this.current(),draft=target||this.editingDraft();
   if(!state.doc||!draft||draft.stage!==state.doc.stage)throw Error('Choose a named draft to update.');
   if(this.saving)return;
   this.saving=showProgress?'current':true;this.render();
-  try{const result=await this.checkpoint(null,draft,{showProgress});this.lastDraft=result.draft;this.rememberDraft();this.render();
+  try{const result=await this.checkpoint(null,draft,{showProgress,camberEdits});this.lastDraft=result.draft;this.rememberDraft();this.render();
    this.note('Saved '+result.draft.name+'. The previous version is in Deleted drafts.');this.guide?.event('saved');
    if($('draftDialog').open)await this.draftList('Current draft updated. Its previous version can be restored from Deleted drafts.');
    return result.draft;
@@ -501,6 +501,8 @@ export class WorkflowUI {
   const v=plan.stage_version;
   if(plan.protected_parent)$('installPlan').textContent+=' Protected drive '+plan.title+' · Current '+plan.protected_parent.content.slice(0,12)+' · Replacement requires the current ID.';
   if(v)$('installPlan').textContent+=' '+v.route.stage+' · '+(v.route.reverse?'Reverse':'Forward')+' · Build '+v.content.slice(0,12)+' · '+(v.camber?v.edit_count+' camber edits · '+v.camber.slice(0,12):'No camber profile');
+  if(plan.replaced_camber_count&&job.status!=='installed')
+   $('installConsent').textContent+=' The draft replaces all '+plan.replaced_camber_count+' previously installed camber edits.';
   if(v?.writers?.forest_pavement)$('installPlan').textContent+=' · Forest Pavement';
   else if(['hafren-gravel-v1','hafren-gravel-v2','hafren-gravel-v3','hafren-gravel-v4'].includes(v?.inputs?.surface_profile))$('installPlan').textContent+=' · Forest Gravel';
   else if(v?.inputs?.surface_trial==='gravel-study-12')$('installPlan').textContent+=' · Elatia Blend 1.0';

@@ -1,4 +1,4 @@
-"""Edit the mounted road, independently of painting drafts and showcase recipes."""
+"""Preview survey drafts and apply camber to fresh or verified installed roads."""
 import hashlib
 import shutil
 import time
@@ -229,7 +229,47 @@ class Installed(RoadArchive):
             return workflow.status(identity)
 
 
+def draft_gates(track, doc):
+    from imported_track import is_imported
+    from new_stage_cook import world_road
+    from stage_protection import policies, target
+    from native import contour_start_line
+    from lidar_native import finish_runout
+    if (not is_imported(track.key) or track.metadata.get('mode') != 'full'
+            or track.metadata.get('test_window') or doc.get('test_window') or doc.get('pavement')):
+        raise ValueError('Draft camber requires a full Forward gravel route.')
+    if target(track.key) in policies():
+        raise ValueError('Choose Installed stages to maintain this protected drive.')
+    road, row = world_road(track)
+    if row and (row['reverse'] or row['key'] == track.key):
+        raise ValueError('Open an editable Forward copy to bank this road.')
+    start = contour_start_line(road) if road['contour_long_start'] else 16.
+    return start, road['station'][-1] - finish_runout(road)
+
+
+def preview(p):
+    import numpy as np
+    from project import track
+    route = track(p['stage'])
+    if route.revision != p['revision']:
+        raise ValueError('The road changed. Reopen the draft.')
+    start, finish = draft_gates(route, p)
+    road = route.road
+    n = len(route.station)
+    def strip(mesh, columns):
+        return np.asarray(mesh['vertices'], dtype=float).reshape(n, columns, 3)
+    if road['driving_columns'] != 7:
+        raise ValueError('Unsupported draft lane layout.')
+    rows = np.concatenate((strip(road['terrain']['left-verge'], 6),
+                           strip(road['driving_mesh'], 7),
+                           strip(road['terrain']['right-verge'], 6)), axis=1)
+    return dict(stage=route.key, length=finish-start, stations=(route.station-start).round(4).tolist(),
+                rows=rows.round(5).tolist())
+
+
 def dispatch(method, p):
+    if method == 'camber.preview':
+        return preview(p)
     if method == 'camber.list':
         return list_roads(p.get('stage'))
     from stage_protection import target
@@ -276,6 +316,44 @@ def clone(archive, destination, original_pak, hashes, patches, scenery=None):
 
     write_container(str(destination), cid, chunks(), original_pak.read_bytes())
     return updated
+
+
+class FreshRoad(RoadArchive):
+    """The unbanked cook in a private scratch folder, before registration."""
+    def __init__(self, folder, audit):
+        self.mods = self.source = folder
+        self.audit = audit
+        self.stems = {role:stem for stem, role in audit['container_roles'].items()}
+        self.gates = audit['timing_gates_m']
+        self.forward = 'acr/Content/Levels/'+audit['level']+'/_Generated_/'+FORWARD+'.umap'
+        self.baked, = (path for path in audit['container_chunks'][self.stems['world']]
+                       if path.endswith('BakedData.uasset'))
+
+
+def cook_draft(track, doc, directory, progress, cook, omit):
+    from tempfile import TemporaryDirectory
+    import numpy as np
+    gates = draft_gates(track, doc)
+    edits = doc['draft_camber']
+    geometry.profile(track.station, edits, gates)
+    with TemporaryDirectory(dir=directory.parent, prefix='.unbanked-') as scratch:
+        folder = Path(scratch)
+        audit = cook(doc, folder, progress, omit_unplaceable=omit)
+        base = FreshRoad(folder, audit)
+        if (not np.allclose(gates, [base.gates[0], base.gates[-1]], rtol=0, atol=1e-6)
+                or not _same_lane(track, base) or audit['ground_style']['style'] != 'continuous-dirt-v1'):
+            raise ValueError('The cooked road or timing differs from the camber draft.')
+        world = base.stems['world'][:-12] + uuid.uuid4().hex[:8] + '_9_P'
+        roles = {world:'world', base.stems['paint']:'paint'}
+        result = fit_archives(base, edits, roles, directory, progress, fit_roots=True)
+        result['camber'].update(gravel_shading=1, draft_revision=fingerprint(doc))
+        audit.update(result)
+        audit['chunks'] = {k:v for chunks in result['container_chunks'].values() for k,v in chunks.items()}
+        for stem, role in roles.items():
+            audit['ground_bytes' if role == 'world' else 'painting_bytes'] = sum(
+                (directory/(stem+ext)).stat().st_size for ext in EXTENSIONS)
+        audit['bytes'] = audit['ground_bytes'] + audit['painting_bytes']
+        return audit
 
 
 def build(record, directory, progress):

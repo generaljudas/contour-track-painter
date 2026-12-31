@@ -4,6 +4,40 @@ import numpy as np
 from camber_geometry import expanded_bounds, displacements, profile, verify_relief, Surface
 
 
+class DraftRoadTests(unittest.TestCase):
+    def test_preview_and_recovery_without_installation(self):
+        from unittest.mock import patch
+        import os
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import camber, imported_track, project, project_store, drafts, painter, workflow
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.dict(os.environ, CONTOUR_DATA=str(root)))
+        self.enterContext(patch.dict(project.STAGES))
+        for module in (painter, drafts, workflow):
+            self.enterContext(patch.object(module, 'DATA', root))
+        key = imported_track.create_starter('hafren-ridge')['stage']
+        state = project_store.get(key)
+        doc = state['project']
+        with patch('camber.registry', side_effect=AssertionError('unexpected installation lookup')):
+            view = camber.dispatch('camber.preview', doc)
+        self.assertEqual(len(view['rows'][0]), 19)
+        self.assertEqual(view['stations'][0], -40.)
+        self.assertAlmostEqual(view['length'], project.track(key).station[-1]-160.)
+        with self.assertRaises(ValueError):
+            camber.preview(dict(doc, revision='stale'))
+        doc.update(far_away=dict(preset='elatia_360'), draft_camber=[dict(at=200,length=60,degrees=-4)])
+        saved = drafts.create(doc, state['revision'], 'Draft banking')
+        before = saved['draft']
+        doc.update(far_away=dict(preset='forest_360'), draft_camber=[dict(at=200,length=60,degrees=5,width=9)])
+        drafts.replace(doc, saved['revision'], before['id'], before['revision'])
+        self.assertEqual(drafts.get(key, before['id'])['project'], doc)
+        with self.assertRaises(ValueError):
+            drafts.replace(doc, saved['revision'], before['id'], before['revision'])
+        with self.assertRaises(ValueError):
+            project.validate(dict(doc, draft_camber=[dict(at=200,length=60,degrees=19)]))
+
+
 class InstalledRoadTests(unittest.TestCase):
     def test_gravel_refit_is_only_offered_to_older_banked_profiles(self):
         from camber import _needs_gravel_shading

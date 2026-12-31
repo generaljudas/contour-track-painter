@@ -47,7 +47,10 @@ def build(doc,directory,progress,*,draft_name=None,omit_unplaceable=False,custom
             if not official(showcase, doc) or omit_unplaceable:
                 raise ValueError('Open an editable copy in New Track to build your own version.')
         from new_stage_cook import build as new_build
-        audit=None if custom_timing or omit_unplaceable else try_build(doc,directory,progress)
+        audit=None if custom_timing or omit_unplaceable or 'draft_camber' in doc else try_build(doc,directory,progress)
+        if 'draft_camber' in doc:
+            from camber import cook_draft
+            audit=cook_draft(t,doc,directory,progress,new_build,omit_unplaceable)
         if audit is None:
             audit=new_build(doc,directory,progress,omit_unplaceable=omit_unplaceable)
         progress('Registering the track while preserving existing menu entries.')

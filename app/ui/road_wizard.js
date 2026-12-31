@@ -192,9 +192,9 @@ export function mountRoadWizard(button,dialog,read,request,pause){
    option(actions,'Choose GPX…',pick);
    sections.forEach((label,i)=>option(actions,(i+1)+'. '+label,()=>ask('Preview section '+(i+1))));
   }else{
-   const label=mode==='installed'?'Installed road':state.mode==='plan'?'Free Draw':'3D sketch';
+   const label=mode==='installed'?(state.draft?'Draft road':'Installed road'):state.mode==='plan'?'Free Draw':'3D sketch';
    say(label+' · '+state.station+' m of '+state.length+' m','rw-caption');
-   say(mode==='installed'?'Change a selected turn or add one at your current position. Save camber separately.':
+   say(mode==='installed'?'Change a selected turn or add one at your current position. Save to keep your changes.':
     state.length?'How should this section feel? Try a small crest here, more support through the turns, or a longer finish.':'Describe a whole stage. Tell me the distance, terrain or how you want it to feel. You can shuffle the layout before you commit.');
    const actions=say('','rw-options');
    const prompts=mode==='sketch'&&!state.points?

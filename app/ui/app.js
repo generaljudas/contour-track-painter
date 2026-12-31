@@ -82,7 +82,26 @@ const layersUI=new LayersUI({
 });
 async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:body instanceof Blob?body:JSON.stringify(body)});if(!r.ok){let t=await r.text();try{t=JSON.parse(t).error}catch{}throw Error(t)}return r}
 const json=async(u,d)=>(await api(u,d)).json();
-const camber=camberEditor(rpc,()=>stage?.key);
+const camber=camberEditor(rpc,()=>stage?.key,{
+ eligible:key=>key===doc?.stage&&!stage.official,
+ async open(key){
+  if(key!==doc?.stage||loading||workUI.saving)throw Error('Wait for the current road to open.');
+  const source=doc,version=serial;
+  const route=await rpc('camber.preview',{stage:key,revision:source.revision,pavement:source.pavement,test_window:source.test_window});
+  if(source!==doc||version!==serial)throw Error('The painting changed. Reopen Camber in 3D.');
+  const named=workUI.editingDraft();
+  return {...route,title:named?.name||stage.name,named:!!named,edits:source.draft_camber||[],
+   stage_version:{surround:source.far_away?.preset},landscape:camberLandscape,
+   async saveDraft(edits,name){
+    if(source!==doc||version!==serial||workUI.saving)throw Error('The painting changed. Reopen Camber in 3D.');
+    const active=workUI.editingDraft();
+    const saved=active?await workUI.updateDraft(active,{showProgress:true,camberEdits:edits}):
+     await workUI.saveDraft(name,{camberEdits:edits,showProgress:true});
+    return saved.name;
+   }};
+ },
+ close(){camberDriver?.resetScene();if(camberDriver)camberDriver.failed=false}
+});
 const paintingSource=()=>doc?.added.length||workUI?.editingDraft()?.id?
  {stage:doc.stage,revision:savedRevision,id:workUI.editingDraft()?.id}:null;
 const road=roadEditor({
@@ -183,7 +202,7 @@ const assistant=helper({
   if(target==='camber'){
    if($('openCamber').hidden)return 'Open a Free Draw or LiDAR draft to use Camber in 3D.';
    await camber.open(stage.key);
-   return 'Camber in 3D uses the installed Forward road. Save camber edits separately.';
+   return 'Camber in 3D is open. Save to keep your changes.';
   }
   if(target==='new')return await road.openNew()?'Free Draw opened. Choose Example to try a hairpin.':'Free Draw did not open.';
   if($('editRoad').hidden)return 'This road has no Free Draw sketch. Say “Open Free Draw” to start a new one.';
@@ -205,16 +224,18 @@ async function rpc(method,params,encode){
  const result=await json('/api/v1/rpc',encode?await encode(request):request);
  if(result.error)throw Error(result.error.message);return result.result;
 }
-async function checkpoint(name,replaceDraft,{showProgress=false}={}){
+async function checkpoint(name,replaceDraft,{showProgress=false,camberEdits}={}){
  if(stage?.official)throw Error('Use New Track → Open editable copy to save your own version.');
  if(gesture)finish(null,false);
  // Editor commands replace placement records and settings. Copy the arrays before yielding so later strokes stay unsaved.
  const copy=showProgress?{...doc,added:doc.added.slice(),removed:doc.removed.slice()}:clone(doc),version=serial;
+ if(camberEdits)copy.draft_camber=camberEdits;
  if(showProgress)$('saveStatus').textContent='Saving draft…';
  const task=saveChain.catch(()=>{}).then(()=>rpc(replaceDraft?'draft.replace':'draft.create',replaceDraft?{project:copy,expected_revision:savedRevision,id:replaceDraft.id,expected_draft_revision:replaceDraft.revision}:{project:copy,expected_revision:savedRevision,name},showProgress?draftUpdateBody:undefined)).then(result=>{savedRevision=result.revision;return result;});
  saveChain=task;
  try{
   const result=await task;
+  if(camberEdits&&doc.stage===copy.stage)doc.draft_camber=camberEdits;
   if(serial===version&&doc.stage===copy.stage){pendingChanges=false;$('saveStatus').textContent='Draft saved';}
   else if(showProgress)$('saveStatus').textContent='Unsaved changes';
   return result;
@@ -247,6 +268,20 @@ const objectBar=new TransformBar({
  cancel:input=>previewTransform(null,input),
  step:(field,amount)=>{if(editable()){adjust(field,amount);canvas.focus()}}
 });
+let camberDriver;
+function camberLandscape(canvas,w,h,camera){
+ if(camberDriver?.failed)return null;
+ try{
+  camberDriver??=new Driver(document.createElement('canvas'),camber.redraw,()=>{},reason=>note('Camber landscape unavailable · '+reason));
+  const frame={survey:view.survey,station:view.station,painted:state=>view.painted(state),canvas,w,h};
+  camberDriver.draw(frame,{...ctx,cursor:null},null,0,null,camera);
+  return camberDriver.ready?camberDriver.canvas:null;
+ }catch(error){
+  if(camberDriver)camberDriver.failed=true;
+  note('Camber landscape unavailable · '+error.message);
+  return null;
+ }
+}
 const driver=new Driver($('perspective'),()=>{if(live)redraw()},(message,detail='')=>{
  $('sceneStatus').textContent=message;
  $('sceneStatus').title=detail || 'Local meshes with approximate lighting and materials. ACR may look different.';

@@ -23,7 +23,7 @@
    </div>
   </div>
  </div>
- <button type="button" id="openCamber" title="Adjust camber, bank width and smoothing on the installed road" hidden>Camber in 3D</button>
+ <button type="button" id="openCamber" title="Adjust camber, bank width and smoothing on the current road" hidden>Camber in 3D</button>
  <button type="button" id="editRoad" title="Edit the original Free Draw sketch to create a new stage" hidden>Edit sketch</button>
  <button id="ecosystem" type="button" hidden>Ecosystem</button>
  <button id="build" class="orange">Build &amp; Install</button>
@@ -95,7 +95,8 @@
 <dialog id="camber" aria-labelledby="camberHeading">
  <div class="cb-top">
   <h2 id="camberHeading">Camber in 3D</h2>
-  <select id="cbRoad" aria-label="Installed stage"></select>
+  <select id="cbRoad" aria-label="Camber source"></select>
+  <input id="cbName" hidden aria-label="New draft name" placeholder="Draft name">
   <span id="cbState"></span>
   <button class="road-wizard-open" id="cbWizard">✦ Contour Wizard</button>
   <button id="cbSave">Save</button><button id="cbBuild" class="orange">Build &amp; Install</button>
@@ -104,7 +105,6 @@
  <div id="cbPicker">
   <h2 id="cbPickerTitle">Choose an installed stage</h2>
   <p id="cbPickerHint">Open the road you drive in ACR. Your painting drafts stay separate.</p>
-  <button id="cbBuildDraft" hidden>Build &amp; Install…</button>
   <div id="cbChoices"></div>
  </div>
  <div class="cb-body">
@@ -580,7 +580,7 @@
   <div class="road-actions">
     <button id="roadBack">Back to painting</button>
     <button class="road-wizard-open" id="sketchWizard">✦ Contour Wizard</button>
-    <button id="roadCamber" title="Open the installed road and keep this sketch open">Camber in 3D</button>
+    <button id="roadCamber" title="Bank the current draft road and keep this sketch open">Camber in 3D</button>
     <label class="road-style">Stage style<select id="roadStyle"><option value="desert">Desert Gravel</option><option value="forest">Forest Gravel</option></select></label>
     <div class="road-copy"><label for="roadName">New stage name</label><input id="roadName" maxlength="70" required></div>
     <p id="roadNotice" role="status"></p>

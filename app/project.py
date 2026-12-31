@@ -244,6 +244,11 @@ def validate(doc):
     validate_width(doc.get('road_texture_width_m'))
     validate_pavement(doc)
     t=track(doc["stage"])
+    if 'draft_camber' in doc:
+        from camber import draft_gates
+        from camber_geometry import profile
+        gates = draft_gates(t, doc)
+        profile(t.station, doc['draft_camber'], gates)
     if doc.get('pavement') and (t.info.get('test_window') or doc.get('test_window')):
         raise ValueError('Forest Pavement requires a full route.')
     if 'pace_note_edits' in doc:

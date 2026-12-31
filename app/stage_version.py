@@ -63,6 +63,21 @@ def check_replacement(audit, previous):
     from camber import Installed
     from project import read
 
+    bank = audit.get('camber', {})
+    if 'draft_revision' in bank:
+        if (not bank.get('original') or not bank.get('scenery')
+                or not bank['draft_revision'] or bank['draft_revision'] != audit.get('project_sha256')
+                or 'parent' in bank or audit.get('reverse') or audit.get('test_window')
+                or set(audit['container_roles'].values()) != {'world', 'paint', 'menu'}):
+            raise ValueError('A draft bank requires the complete saved Forward build.')
+        if previous and previous.get('state') == 'installed':
+            parent = Installed(audit['stage'])
+            if (parent.audit['revision'] != audit['revision'] or parent.gates != audit['timing_gates_m']
+                    or parent.audit['level'] != audit['level'] or parent.draft()['edits'] != parent.installed):
+                raise ValueError('The installed road or its separate camber save differs. Reconcile it first.')
+            if parent.installed and parent.installed != bank['edits']:
+                return len(parent.installed)
+        return
     if not previous or previous.get('state') != 'installed':
         if 'camber' in audit:
             raise ValueError('The original installation is missing.')

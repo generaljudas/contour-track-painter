@@ -37,7 +37,7 @@ class PersonalTools {
     for(int i=0;i<200;i++){
      await Task.Delay(100);
      string result=await core.ExecuteScriptAsync("window.testResult");
-     if(result=="\"passed\""){Console.WriteLine("New Track sources, Free Draw, road commands, project menu, header alignment, conversation, paired buttons, native controls, stale preview, discard, apply, undo, redo, keep, reopen, cleanup, chart, reload, shortcut, saved spacing, Plan and Driver experiments passed.");return;}
+     if(result=="\"passed\""){Console.WriteLine("New Track sources, Free Draw, draft camber save, landscape switching, road commands, project menu, header alignment, conversation, paired buttons, native controls, stale preview, discard, apply, undo, redo, keep, reopen, cleanup, chart, reload, shortcut, saved spacing, Plan and Driver experiments passed.");return;}
      if(result!="null")throw new Exception(result);
     }
     throw new Exception("Personal tool test timed out");
@@ -51,7 +51,14 @@ class PersonalTools {
 @'
 // Exercise the sponsored path through the desktop request boundary without a
 // provider or private stage. A checked fixture stands in for the generated tool.
+window.confirm=window.alert=text=>{window.testResult='Unexpected dialog '+text;return false};
 const localFetch=window.fetch;
+let camberFrame=false,savedBank=null,forestRequest=null;
+const drawImage=CanvasRenderingContext2D.prototype.drawImage;
+CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
+ if(this.canvas.id==='cbScene'&&image instanceof HTMLCanvasElement)camberFrame=true;
+ return drawImage.call(this,image,...args);
+};
 let builds=0,workspace=false,plans=0,savedRoad;
 const messages=["what can u do?","can you help re organize buttons? the edit road button takes me back one step and is located on the top right but then to return to this page the buttons is on the bottom left, it is really hard to find","but you didnt asnwer the question","can you help re organize buttons? the edit road button takes me back one step and is located on the top right but then to return to this page the buttons is on the bottom left, it is really hard to find"];
 async function workspacePlan(data){
@@ -73,7 +80,8 @@ async function workspacePlan(data){
 }
 window.fetch=async(url,options)=>{
  if(url==='/api/v1/rpc'){
-  const {method}=JSON.parse(options.body);
+  const body=options.body instanceof Blob?await options.body.text():options.body;
+  const {method}=JSON.parse(body);
   if(method==='showcase.list')return Response.json({result:[{id:'preview',title:'El Habal - La Noria',distance_km:6.2}]});
   const result=data=>Response.json({result:data});
   if(method==='stage.review_verges')return result({changed:true,
@@ -90,8 +98,13 @@ window.fetch=async(url,options)=>{
   }
   if(method==='sketch.list')return result(savedRoad?[{...savedRoad,modified:1}]:[]);
   if(method==='sketch.get')return result(savedRoad);
+  if(method==='draft.create'){
+   const {params}=JSON.parse(body);
+   savedBank=params.project.draft_camber;
+   return result({revision:'banked',draft:{stage:'practice',id:'test',name:params.name,revision:'banked',painted:0,removed:0}});
+  }
   if(method==='camber.list')return result([{stage:'training',title:'Test road',length:300}]);
-  if(method==='camber.open'){
+  if(method==='camber.preview'||method==='camber.open'){
    const stations=Array.from({length:151},(_,i)=>2*i);
    const rows=stations.map(s=>Array.from({length:19},(_,i)=>[s,i-9,0]));
    return result({stage:'training',title:'Test road',length:300,stations,rows,edits:[],installed:[]});
@@ -101,6 +114,11 @@ window.fetch=async(url,options)=>{
   if(method==='survey.inspect_guide')return result({counts:{segments:1,duplicates:1,outside:1},total:5,
    choices:[{first:2,last:5,length:370,segment:1,points:[[50,50],[230,210],[345,225]]}]});
   if(method==='survey.close')return result({});
+ }
+ if(url.startsWith('/api/driver/surround')){
+  forestRequest=new URL(url,location.href).searchParams.get('forest');
+  const json=JSON.stringify({vertices:3,indices:3}).padEnd(64);
+  return new Response(new Blob([new Uint32Array([64]),json,new Float32Array([0,0,0,300,0,0,0,300,0]),new Uint32Array([0,1,2]),new Float32Array(9)]));
  }
  if(url.startsWith('/api/driver/surface')){
   const json=JSON.stringify({vertices:4,ground:4,indices:6}).padEnd(64);
@@ -454,9 +472,8 @@ addEventListener('DOMContentLoaded',async()=>{
   check(drawing()&&!child('ride').hidden&&!el('roadCamber').hidden,'Wizard bank tool');
   el('roadBack').click();
   await ask('Open Camber in 3D');
-  check(el('camber').open&&!el('cbPicker').hidden,'Wizard installed camber');
-  await wait(()=>el('cbChoices').firstChild,'installed roads');
-  el('cbChoices').firstChild.click();
+  check(el('camber').open&&el('cbBuild').hidden,'Wizard draft camber');
+  await wait(()=>el('cbRoad').value==='draft','draft camber source');
   await wait(()=>el('cbPicker').hidden,'camber road');
   el('cbWizard').click();
   const addBank=await runWizard('cbWizard','Bank left 4 degrees over 100 m');
@@ -464,6 +481,12 @@ addEventListener('DOMContentLoaded',async()=>{
   check(!el('cbSave').disabled,'Applied camber');
   el('cbUndo').click();
   check(el('cbSave').disabled,'Undo camber');
+  await wait(()=>camberFrame,'Driver landscape in Camber');
+  el('cbRoad').value='installed';
+  el('cbRoad').dispatchEvent(new Event('change'));
+  await wait(()=>el('cbChoices').firstChild,'installed roads');
+  el('cbChoices').firstChild.click();
+  await wait(()=>el('cbPicker').hidden&&!el('cbBuild').hidden,'installed camber');
   el('cbClose').click();
   await ask('new chat');
   const checkPair=async corner=>{
@@ -584,6 +607,19 @@ addEventListener('DOMContentLoaded',async()=>{
   await ask('revert');
   check(!el('roadWidthEnabled').checked,'Width undo failed');
   await ask('new chat');
+  const background=preset=>{
+   el('farPreset').add(new Option(preset,preset));
+   el('farPreset').value=preset;el('farPreset').onchange();
+   camberFrame=false;el('openCamber').click();
+  };
+  background('elatia_360');
+  await wait(()=>camberFrame&&forestRequest==='0','desert draft landscape');
+  el('cbAngle').value='-4';el('cbAngle').oninput();el('cbSave').click();
+  await wait(()=>savedBank?.[0]?.degrees===-4&&!el('cbClose').disabled,'save bank in draft');
+  check(el('cbSave').disabled,'Save failed '+el('cbNotice').textContent);
+  el('cbClose').click();background('forest_360');
+  await wait(()=>camberFrame&&forestRequest==='1'&&el('cbCount').textContent==='1 edit','forest landscape and saved bank');
+  el('cbClose').click();
   sessionStorage.secondPass='yes';window.onbeforeunload=null;location.reload();
  }catch(e){window.testResult=e.message}
 });
