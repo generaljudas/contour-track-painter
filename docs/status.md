@@ -13,6 +13,10 @@ Choose the row that matches what you installed. The editor and prebuilt stages h
 
 For a stage you already installed, use its original management tool. Close ACR for installation and use offline Free Practice. For the editor, keep named drafts and your existing workspace. A prebuilt stage download cannot recreate an editable draft.
 
+## Source changes since 0.3.28
+
+- [Automatic cliff repair](desert-autofill.md#automatic-cliff-repair-in-development) runs during full Desert Gravel builds. The current download still uses the original soil triangles.
+
 ## Editor changes in 0.3.28
 
 - [Desert Gravel v2](desert-autofill.md) pairs the whole landscape with its foreground. The guide records the reference study, parameters, verification method and remaining limitations. Forest Gravel and Imperial Dunes are independent complete presets.

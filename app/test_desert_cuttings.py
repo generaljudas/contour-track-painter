@@ -114,6 +114,53 @@ class CutTests(TestCase):
             cuts._bury(verts, faces, source)
             self.assertLess(cuts._rims(verts, faces, source)[1].max(), -.029)
 
+    def test_only_an_interrupted_high_fold_can_continue_to_gentler_ground(self):
+        road, gates, origin = straight(), [40., 160.], np.zeros(3)
+
+        class Ridge:
+            def offsets(self, p, *, gaps):
+                x, y, z = p.T
+                grade = np.clip(np.minimum(x-40., 160.-x)/24., .35, 1.)
+                gaps[:] = z-x*.04-np.clip(side*y-14., 0., 9.)*1.6*grade
+
+        for side in (-1, 1):
+            args = road, gates, Ridge(), origin
+            (run,) = cuts._all_runs(*args)
+            p, s, bank, grade, reach = run
+            self.assertEqual(bank, side)
+            self.assertEqual(s[0], 70.)
+            # A fold on the opposite bank must not extend either end.
+            remote = cKDTree([[70., -side*17.], [130., -side*17.]])
+            (same,) = cuts._all_runs(*args, folds=remote)
+            for a, b in zip(run, same):
+                np.testing.assert_array_equal(a, b)
+            # Only the gate whose guard crossed the repaired area moves.
+            (one,) = cuts._all_runs(*args, folds=cKDTree([[70., side*17.]]))
+            self.assertLess(one[1][0], s[0])
+            self.assertEqual(one[1][-1], s[-1])
+            both = cKDTree([[70., side*17.], [130., side*17.]])
+            (full,) = cuts._all_runs(*args, folds=both)
+            q, at, _, slope, dst = full
+            self.assertGreater(at[-1], s[-1])
+            self.assertGreaterEqual(at[0]-gates[0], 10.)
+            self.assertGreaterEqual(gates[-1]-at[-1], 10.)
+            self.assertTrue((slope[[0, -1]] < .8).all())
+            self.assertGreater(dst.min(), 11.7)
+            np.testing.assert_allclose(np.diff(at), cuts.PITCH)
+            np.testing.assert_array_equal(q[(at >= s[0]) & (at <= s[-1])], p)
+            self.assertIsNotNone(cuts._cut(*full, origin, []))
+
+    def test_wall_extension_does_not_move_a_cutoff_along_a_continuous_cliff(self):
+        class Cliff:
+            def offsets(self, p, *, gaps):
+                gaps[:] = p[:, 2]-p[:, 0]*.04-np.clip(p[:, 1]-14., 0., 9.)*1.6
+
+        args = straight(), [40., 160.], Cliff(), np.zeros(3)
+        folds = cKDTree([[70., 17.], [130., 17.]])
+        (original,) = cuts._all_runs(*args)
+        (tested,) = cuts._all_runs(*args, folds=folds)
+        np.testing.assert_array_equal(original[0], tested[0])
+
     def test_wall_relief_follows_the_survey_between_samples(self):
         # A narrow change of grade between the old .80 m rows.
         class Kink:

@@ -15,7 +15,31 @@ For the surveyed sand landscape, choose **Imperial Dunes**. It has its own match
 
 The first tall wall begins about 30 m after the timing line. The longer wall begins at 573 m. In the first pass, finer samples and a transition measured in three dimensions removed large triangular holes. The corner still stretched the grain. The next pass mapped texture distance along the slope, including climbs along the road. The last pass checked shallow triangles at their centers and edge midpoints, and varied soil by height to break up vertical stripes.
 
-The final local review used 20 matched in-game views. The sampled unexpected crossings dropped from 34 in the second pass to zero in the third. The road, lower cuts and other generated scenery matched the reference build. These results apply to the test route. The cliff overlay leaves the surveyed ground intact, including sharp folds that still catch shadow. This test did not measure a frame-rate improvement.
+The 0.3.28 review used 20 matched in-game views. The sampled unexpected crossings dropped from 34 in the second pass to zero in the third. The road, lower cuts and other generated scenery matched the reference build. These results apply to the test route. In that version the cliff overlay left the surveyed ground intact, including sharp folds that still caught shadow. This test did not measure a frame-rate improvement.
+
+## Automatic cliff repair in development
+
+The source build checks the soil beneath Desert Gravel v2 at build time. The Windows 0.3.28 download still uses the original ground. To try the correction in a build that includes it, open a full Free Draw or LiDAR draft with Desert Gravel v2, save any changes and rebuild. There is no smoothing slider. A camber-only edit keeps the existing landscape.
+
+The [terrain filter](../app/desert_folds.py) looks for a long sloping edge where the triangles on either side face markedly different directions. It requires the wall to rise above the nearest road. A flat ridge by itself cannot trigger a repair. The check excludes the lane, gravel transition, at least 3 m of ground outside every road arm and terrain more than 30 m beyond the lane edge. Site selection still uses the original survey. The fitted limestone and nearby scenery follow the repaired surface.
+
+1. Match coincident soil vertices across survey strips. Look for an edge at least 2.5 m long with 1.55 m of rise and a midpoint more than 1.5 m above the nearest road. Test a 35° change of face direction on a bank steeper than 48°, or a 23° change on an edge at least 4.5 m long on a bank steeper than 55°. Include sharp edges that meet the ends of the fold.
+2. Add samples on both sides of a shared edge or neither. Keep the patch perimeter fixed. Limit each stage to 32,000 additional sample points and four rounds of subdivision.
+3. Average height using mean value coordinates in the horizontal plane. They preserve a uniform slope even on an irregular mesh. The radius of the blur is about 42 cm at the fold. The effect tapers to zero within 2 m. Each visible point stays within 38 cm vertically of the original triangle. Most points move less.
+4. Refit scenery to the resulting soil. On a cambered build, interpolate the original bank displacement at the new samples. Leave the source survey, road geometry, collision and timing unchanged.
+5. If the 30 m start or finish buffer cuts through a repaired upper wall, [look for a gentler end](../app/desert_cuttings.py) up to 19.2 m farther along the same bank. Preserve the existing row spacing, bend clearances and panel length limit. Keep at least 10.8 m between the panel and the timing station. Lower cuts keep the full buffer.
+
+For a build with repairs, inspect `ground_style.terrain_folds` in the audit for the number of detected folds, replaced and refined triangles, added samples, maximum vertical change and shifted instances. The writer key `terrain_folds` distinguishes new Desert Gravel builds even when there are no qualifying edges. Forest Gravel, Imperial Dunes and standalone stage installers keep their existing recipes.
+
+### What the geometry checks found
+
+On El Habal Half, holding every survey vertex fixed left spikes at strip seams. Rounding the interior samples while keeping the perimeter fixed removed those spikes. Planning the entire scene on the revised terrain changed the crowd and tape choices much farther down the road. The final approach keeps those choices on the survey and adjusts only the anchors above the repair.
+
+For the first wall, compare the right bank 25–45 m after the start, 6–24 m from the centerline. Measure the angle between the two faces along each shared edge. Count the total length of edges above 35° so that simply breaking a long edge into shorter ones cannot improve the result. In the banked test build that length fell from 46.49 m to 0.61 m. On the 8.50 m diagonal in the shade the largest angle fell from 58.7° to 15.9°. The smaller creases are still visible in the mesh.
+
+The first in-game comparison revealed a remaining straight strip when looking back from 50 m. Projecting the soil and limestone into that camera showed that the strip followed the end of the rock layer. The standard 30 m cutoff fell in the middle of a steep face. Following the grade moved the upper end to 12.24 m after the start. This second adjustment kept the lower cuts and the later cliff's vertex data identical to the first repair.
+
+Across the 3.1 km test route the filter replaced 199 soil triangles, adding 8,504 vertices. The lane, gravel transition, distant surround, original collision and timing matched the previous build. Separate terrain-only comparisons on two other surveys and a Free Draw route with tight switchbacks left the ground bytes unchanged. The Pánuco survey triggered 23 folds and kept the original lane, shoulders and boundary edges. These checks do not measure frame rate or validate driving feel.
 
 ## Free Draw shoulders
 
@@ -62,4 +86,4 @@ Use the [inspection guide](../build/StageInspection/README.md) for matched drive
 
 Test a second, independently drawn road with only the preset. Record the chosen stations before inspecting it. Check both the approach to a braking zone and the exit. Inspect the skyline between adjacent mountain sections and the points where foliage fades away. For performance, keep resolution and settings fixed, record multiple views and follow a moving camera. A shortened route changes streaming load. Compare the full source route with the full replacement as well.
 
-Run `test_desert_foothill`, `test_desert_relief`, `test_desert_stands`, `test_desert_cuttings`, `test_desert_banks`, `test_desert_audience`, `test_gravel_banks`, `test_desert_cells`, `test_continuous_ground`, `test_greece_soft_fill`, `test_camber`, `test_incremental_paint` and the inspection tests before release. The unit fixtures exercise the geometry, lighting layout, cluster order and checks without shipping game content.
+Run `test_desert_folds`, `test_desert_foothill`, `test_desert_relief`, `test_desert_stands`, `test_desert_cuttings`, `test_desert_banks`, `test_desert_audience`, `test_gravel_banks`, `test_desert_cells`, `test_continuous_ground`, `test_greece_soft_fill`, `test_camber`, `test_incremental_paint` and the inspection tests before release. The unit fixtures exercise the geometry, lighting layout, cluster order and checks without shipping game content.

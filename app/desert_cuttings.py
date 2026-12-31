@@ -25,9 +25,9 @@ def _panels(usable, grade):
         yield slice(start, run.stop)
 
 
-def _placements(road, gates, support, origin, *, upper=False):
+def _placements(road, gates, support, origin, *, upper=False, stations=None):
     """Scan both ends of the slope, then test every nearby arm of the road."""
-    s = np.arange(gates[0]+30., gates[-1]-30., PITCH)
+    s = np.arange(gates[0]+30., gates[-1]-30., PITCH) if stations is None else stations
     if len(s) < 32:
         return
     for side in (-1, 1):
@@ -78,9 +78,41 @@ def _placements(road, gates, support, origin, *, upper=False):
                 yield p[valid], s[run][valid], side, grade[run][valid], dst[valid]
 
 
-def _all_runs(road, gates, support, origin):
+def _wall_ends(run, road, gates, support, origin, folds):
+    """Let an upper cut end on easier ground if the gate buffer bisects a fold."""
+    p, s, side, grade, dst = run
+    for edge, direction in ((0, -1), (-1, 1)):
+        stop = s[edge]
+        if abs(stop-gates[edge]) > 30.+PITCH or grade[edge] < .85:
+            continue
+        if folds.query(p[edge, :, :2])[0].min() > 1.25:
+            continue
+        # Keep the original sampling phase. Search at most 19.2 m beyond
+        # the stop and test the overlap with the same bend and clearance rules.
+        window = stop+PITCH*np.arange(-40, 41)
+        for q, at, bank, slope, reach in _placements(road, gates, support, origin,
+                                                     upper=True, stations=window):
+            if bank != side or not (at[0] < stop < at[-1]):
+                continue
+            add = direction*(at-stop) > PITCH/2
+            if add.sum() < 6 or len(s)+add.sum() > 236:
+                continue
+            # Do not simply shift a straight line to another steep face.
+            if slope[edge] > min(.8, grade[edge]-.12):
+                continue
+
+            def join(old, extra):
+                return np.concatenate((extra[add], old) if edge == 0 else (old, extra[add]))
+
+            p, s, grade, dst = join(p, q), join(s, at), join(grade, slope), join(dst, reach)
+            break
+    return p, s, side, grade, dst
+
+
+def _all_runs(road, gates, support, origin, folds=None):
     yield from _placements(road, gates, support, origin)
-    yield from _placements(road, gates, support, origin, upper=True)
+    for run in _placements(road, gates, support, origin, upper=True):
+        yield run if folds is None else _wall_ends(run, road, gates, support, origin, folds)
 
 
 def _topology(points):
@@ -358,7 +390,7 @@ def _surface(points, triangles, uv, rise, upper=0):
                          source_normals=normals, source_tangents=grain, source_colors=colour)
 
 
-def append(forward, track, gates, fit, placed, layout, report):
+def append(forward, track, gates, fit, placed, layout, report, *, repair=None):
     from camber_scenery import Ground
     from cook import component
     from dune_surround import append_section
@@ -380,7 +412,8 @@ def append(forward, track, gates, fit, placed, layout, report):
     points, tex, faces, spans, heights = [], [], [], [], []
     first = 0
     upper_runs = upper_vertices = 0
-    for pts, s, side, grade, distance in _all_runs(road, gates, support, origin):
+    folds = None if repair is None else cKDTree(repair.points[abs(repair.dz) > .05, :2])
+    for pts, s, side, grade, distance in _all_runs(road, gates, support, origin, folds):
         value = _cut(pts, s, side, grade, distance, origin, blocked)
         if value is None:
             continue

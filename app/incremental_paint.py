@@ -618,6 +618,9 @@ def select_parent(current, progress, *, preview=False):
             return None
     if _requires_ground_contact_cook(audit, current, changes[1] if changes is not None else ()):
         return None
+    if changes and changes[1] and (audit.get('ground_style') or {}).get('terrain_folds'):
+        # Added anchors need the corrected wall heights in the Forward mesh.
+        return None
     if changes and not audit.get('experimental_notice'):
         from camber_scenery import ground_cover
         forest = (current.get('far_away') or {}).get('preset') == 'forest_360'

@@ -51,6 +51,8 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         versions['gravel_surface'] = profile(forest, wear)[0]
         if wear and not forest:
             versions['surround'] = 27
+            from desert_folds import VERSION as folds
+            versions['terrain_folds'] = folds
             versions['cut_surface'] = 5
             versions['desert_audience'] = 1
             versions['verge_contact'] = 1
@@ -669,6 +671,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     import dune_fade
     fade = imperial and not window and (not driver_trial or dune_band is not None) and any(dune_fade.sources(placed))
     inherited = installed_base is not None and installed_base.parent.audit['ground_style']['style'] == 'continuous-dirt-v1'
+    repairs = []
     if pavement:
         from forest_pavement import apply as pave
         forward, ground_art, ground_report = pave(base.read(forward_path), fs, track, progress)
@@ -678,7 +681,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         forward, ground_art, ground_report = apply_continuous(
             base.read(forward_path), fs, track, progress, doc.get('road_texture_width_m'),
             band_m=6. if imperial else (1.8 if forest else BAND_M), forest=forest,
-            joined=bool(joined), elatia=desert)
+            joined=bool(joined), elatia=desert, on_repair=repairs.append)
         width_checks.append(ground_report['transition'])
     else:
         from wales_ground import apply as apply_ground
@@ -711,6 +714,13 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         forward, _, terrain_faces = rewrite_cell(forward, track, {}, [], terrain_marks, True,
                                                   ground_sections=ground_sections)
         width_checks.append({'painted_terrain_faces':terrain_faces})
+    if repairs:
+        # Select sites on the original survey so a local fold cannot reroll
+        # scenery down the route. Seat only cells over the repaired soil.
+        from cook import component
+        repair, = repairs
+        repair.report['sections'] = len(component(Package(forward), True)[2])
+        repair.seat(records + course_records, outputs, dressing, extras if dressing else None)
     # This Forward override wins over the cached world, including on an
     # existing route. Leave the immutable road and collision cache alone.
     replay = None
@@ -772,7 +782,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
             layout = read_layout(dressing, origin, extras.__getitem__) if dressing else None
             gates = saved['native_world']['sector_stations_m']
             from desert_cuttings import append as expose_banks
-            forward = expose_banks(forward, track, gates, fit, placed, layout, horizon_report)
+            forward = expose_banks(forward, track, gates, fit, placed, layout, horizon_report,
+                                   repair=repairs[0] if repairs else None)
             forward, projections = build_gravel_banks(forward, track, gates, fit, placed, layout,
                                                        joined, horizon_report)
             progress('Fitting short groups of tyre impressions to braking zones.')

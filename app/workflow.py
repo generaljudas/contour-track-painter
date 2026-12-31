@@ -105,7 +105,7 @@ def requires_rebuild(job):
         stored = job.get('writers') or {}
         if current.get('surround') in (15, 27) and stored.get('surround') in range(4, current['surround']):
             current['surround'] = stored['surround']
-        for detail in ('verge_contact', 'gravel_banks', 'desert_stands', 'desert_cuts', 'desert_audience', 'cut_surface'):
+        for detail in ('verge_contact', 'gravel_banks', 'desert_stands', 'desert_cuts', 'desert_audience', 'cut_surface', 'terrain_folds'):
             if detail not in stored:
                 current.pop(detail, None)
             elif detail == 'cut_surface' and stored[detail] in (1, 2, 3, 4) and current.get(detail, 0) > stored[detail]:

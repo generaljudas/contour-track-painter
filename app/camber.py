@@ -420,7 +420,13 @@ def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True, 
                     raw, counts[label] = geometry.collision(raw, change)
                 else:
                     before = raw
-                    raw, counts[label] = geometry.visual(raw, change, paint=role == 'paint')
+                    visual_change = change
+                    folds = (prior.get('ground_style') or {}).get('terrain_folds')
+                    if role == 'paint' and folds:
+                        from desert_folds import banked_soil
+                        _, world = parent.original('world', parent.forward, parent.archive('world'))
+                        visual_change = banked_soil(change, world, raw, folds['sections'])
+                    raw, counts[label] = geometry.visual(raw, visual_change, paint=role == 'paint')
                     if role == 'paint' and hasattr(parent, 'preserve_edges'):
                         raw = parent.preserve_edges(raw, change)
                     cut = (prior.get('horizon') or {}).get('cut_section')
