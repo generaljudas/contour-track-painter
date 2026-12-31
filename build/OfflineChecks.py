@@ -17,7 +17,7 @@ SUITES = (
     'test_forest_shade', 'test_canopy_material', 'test_forest_pavement', 'test_forest_rails', 'test_forest_posts',
     'test_landmarks', 'test_landmark_probe', 'test_power_lines',
     'test_driver_preview', 'test_desert_audience', 'test_desert_banks', 'test_desert_cells', 'test_desert_cuttings',
-    'test_desert_foothill', 'test_desert_relief', 'test_desert_stands', 'test_gravel_banks',
+    'test_desert_folds', 'test_desert_foothill', 'test_desert_relief', 'test_desert_stands', 'test_gravel_banks',
     'test_ecosystem', 'test_dressing_munster', 'test_munster_banks', 'test_munster_forest', 'test_paved_woodland', 'test_pavement_ui', 'test_paved_build',
     'test_munster_canopy', 'test_munster_groundcover', 'test_munster_understory', 'test_pavement_contact', 'test_pavement_relief',
     'test_incremental_paint', 'test_instance_bounds', 'test_mesh_bounds', 'test_native_grass_material', 'test_new_stage_cook',

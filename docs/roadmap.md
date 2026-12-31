@@ -4,7 +4,9 @@
 
 ## Current scope
 
-- [ ] **Automatic terrain smoothing for Desert Gravel.** Investigate abrupt changes of grade underneath the rock overlay, starting with the shadowed fold at the first cliff on El Habal Half. Compare the [matched camera method](desert-autofill.md#worked-example-from-el-habal-half) before and after. Preserve the lane, timing, collision, banked road and nearby switchbacks. Test against a second survey before enabling this in Autofill. Version 2 changes the rock surface and soil blend only.
+- [x] **Automatic terrain smoothing for Desert Gravel.** Full builds now [round isolated wall creases](desert-autofill.md#automatic-cliff-repair-in-development) on the visible soil beneath the rock overlay. Keep the correction local and protect the road, switchbacks and distant relief. This is in source after 0.3.28.
+
+- [ ] Before release, drive both walls on El Habal Half and check another steep survey for natural ridges, especially in low sunlight. Compare with the [matched camera method](desert-autofill.md#worked-example-from-el-habal-half).
 
 - [ ] Drive the [automatic camera revision](stage-performance/camera-coverage.md) in offline Free Practice. Review the start gantry, both sides of changed cuts, roadside foliage, nearby passes, focus and shake. Check the same recording against each predicted obstruction.
 

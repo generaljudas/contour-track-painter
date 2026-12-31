@@ -1,4 +1,4 @@
-"""Use a continuous native dirt finish on the original LiDAR triangles."""
+"""Use a continuous native dirt finish on the visible LiDAR ground."""
 from hashlib import sha256
 import struct
 from types import SimpleNamespace
@@ -199,7 +199,8 @@ def _layers(road, ground, faces, normals, alpha, uv, *, joined=False):
         yield 'soil', section, outside
 
 
-def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False, joined=False, elatia=False):
+def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False, joined=False, elatia=False,
+          on_repair=None):
     from cook import arrays, component
     from elatia_road_shoulder import attrs
     from goldhill_bend_native import with_dependencies
@@ -233,9 +234,21 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False, joi
         alpha = gravel_phase(track.road, local, width)
     if not (np.isfinite(alpha).all() and np.isfinite(uv).all()):
         raise ValueError('Nonfinite road texture coordinates.')
+    patch = None
     if elatia:
         if forest or game.build != '26756580':
             raise ValueError('Unsupported Elatia terrain pair.')
+        from desert_folds import repair
+        progress('Checking steep roadside terrain for angular folds.')
+        outside = (alpha[faces] == 1).all(axis=1)
+        # Never include the optional distant backdrop in the placement surface.
+        outside[sum(len(m['triangles']) for m in track.road['terrain'].values()):] = False
+        patch = repair(ground['position']/100., faces[:, [0, 2, 1]], normals, outside,
+                       road['position'].reshape(-1, 7, 3)/100.)
+        if patch is not None:
+            ground, faces, normals, alpha, uv = patch.insert(ground, faces, normals, alpha, uv)
+            if on_repair is not None:
+                on_repair(patch)
         # Reference both halves of the same installed material. The shared
         # world projection keeps stone and scrub continuous across the verge.
         art, trim, soil, masks = elatia_materials(game, track.level)
@@ -269,11 +282,12 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False, joi
         raise ValueError('The ground partition lost or duplicated a face.')
     return result, art, dict(
         **({'joined_gravel_m': width} if joined else {}),
+        **({'terrain_folds': patch.report} if patch is not None else {}),
         style=STYLE, material=soil, roadside_material=trim, shared_inputs=masks,
         road_section_sha256=sha256(parts[0]).hexdigest(), terrain_sections=len(layers),
         transition=dict(extra_width_per_side_m=width, nominal_blend_m=band_m,
                         shared_road_vertices=welded, triangles=counts, driving_section_unchanged=True,
-                        terrain_triangles_unchanged=True))
+                        terrain_triangles_unchanged=patch is None))
 
 
 def pocket_section(parts, world, faces, normals, phase):
