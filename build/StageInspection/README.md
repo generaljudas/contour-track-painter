@@ -30,7 +30,7 @@ Set `$quickDriveExe` to the path of Quick Drive.exe. For repeatable batches use 
 python -B $review $stage --step 250 --extra 480 490 500 --views wide gravel --settle 1.5 --capture --quick-drive $quickDriveExe
 ```
 
-For colour and lighting comparisons, add `--lighting` and use at most ten views in one batch, including endpoints. The tool records 52 seconds, runs 3.6 seconds at normal playback speed after each camera and streaming source settle, then returns to slow motion for capture. This gives automatic exposure time to respond. A streaming interruption restarts the interval. Ten views leave space for the opening fade and camera moves. Use the same option when resuming. Ordinary reviews keep the shorter recording and slow playback.
+For colour and lighting comparisons, add `--lighting` and use up to 24 views in one batch, including endpoints. The tool records 18 seconds for two views, 52 seconds for ten or 113 seconds for 24. The camera and streaming source settle before automatic exposure gets 3.6 seconds at normal playback speed. A streaming interruption restarts the interval. The game returns to slow motion for capture. Use the same option when resuming. Ordinary reviews keep the seven-second recording and slow playback.
 
 Use `--views driver ridge` to pair a 1.35 m forward view with a 4.5 m view over the same bank. Both use an 82° horizontal field of view. The inspector hides the current player's in-game HUD during the offline replay and restores the previous visibility on exit. This leaves saved HUD preferences alone. Check the first image for overlays if the game UI has changed.
 
@@ -42,7 +42,7 @@ Run this optional read-only check after installing a new Desert Gravel build. It
 python -B build/StageInspection/desert_check.py $stage
 ```
 
-The JSON report counts generated stone patches, including those on the lane. Builds with the verge pass also report small limestone and litter. For flat twigs and leaves the probes include the edges of a support plane 1.25 mm below the local pivot as well as real low vertices. It flags contact samples more than 4 mm above the visible surface, anchors more than 0.1 mm off the surface, missing ground and exposed edges of fitted limestone faces. It samples those perimeters every 2.5 cm. A failed check returns a nonzero exit status. The check skips manually placed stones and unused instance slots. It cannot detect a material seam or tell whether the road looks natural from the car.
+The JSON report counts generated stone patches, including those on the lane. Builds with the verge pass also report small limestone and litter. For flat twigs and leaves the probes include the edges of a support plane 1.25 mm below the local pivot as well as real low vertices. It flags contact samples more than 4 mm above the visible surface, anchors more than 0.1 mm off the surface, missing ground and exposed edges of fitted limestone faces. It samples those perimeters every 2.5 cm in mesh space. `rock_lane_samples` includes all face vertices and rim samples. `rock_lane_contacts` must be zero against the final driving triangles, including any buried overlap. A failed check returns a nonzero exit status. The check skips manually placed stones and unused instance slots. It cannot detect a material seam or tell whether the road looks natural from the car.
 
 The check also verifies the material and saved station of each gravel decal. For raised gravel it reports maximum height, minimum rim depth and any missing or exposed rim samples. It also checks every deposit vertex and rim midpoint against the final lane triangles. A nonzero `lane_contacts` count fails the check. These measurements use the final installed shoulder, including changes in banking.
 
@@ -61,7 +61,7 @@ The first plan approaches a group of tyre marks, a long gravel bank, a fitted li
 
 To check the full horizon, use `--views ahead right behind left`. All four views share a point 4.5 m above the road and a constant pitch. Each spans 96° so the edges overlap. The car remains stationary at the grid. People and vegetation can move between frames.
 
-Use `--only 100 310 540` to skip the grid, finish and equally spaced views. The distances are metres from the timing start. For a short lighting review, use at most five stations with two angles each.
+Use `--only 100 310 540` to skip the grid, finish and equally spaced views. The distances are metres from the timing start. For a short lighting review, start with two stations and two angles per station.
 
 ```powershell
 python -B $review $stage --views driver gravel --only 100 310 540 --lighting --capture --quick-drive $quickDriveExe --out Before

@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from desert_check import check_rim, check_stones, selected
+from desert_check import check_lane, check_rim, check_stones, selected
 
 
 class Plane:
@@ -39,6 +39,19 @@ class SurfaceTests(unittest.TestCase):
         self.assertEqual(result["max_gap_mm"], 5.)
         check_stones(Plane(), matrix, np.zeros(3), contacts, result)
         self.assertEqual(result["off_surface_anchors"], 1)
+
+    def test_buried_apron_and_rim_probes_reserve_the_lane(self):
+        result = Counter()
+        vertices = np.array([[0., -1., -.08], [.5, -.7, -.05]])
+        edge = np.array([[0., -.4, -.08]])
+        check_lane(Plane(), vertices, edge, np.zeros(3), np.eye(3), result)
+        self.assertEqual(result["rock_lane_contacts"], 0)
+        # Only a rim sample crosses the driving boundary after translation.
+        check_lane(Plane(), vertices, edge, np.array([0., .5, 0.]), np.eye(3), result)
+        self.assertEqual(result["rock_lane_contacts"], 1)
+        self.assertEqual(result["rock_lane_samples"], 6)
+        with self.assertRaises(ValueError):
+            check_lane(Plane(), vertices, edge, np.full(3, np.nan), np.eye(3), result)
 
     def test_rims_must_stay_under_visible_ground(self):
         result = Counter()

@@ -39,6 +39,17 @@ def check_rim(ground, edge, position, axes, result):
         result["min_rim_depth_mm"] = min(result.get("min_rim_depth_mm", buried), buried)
 
 
+def check_lane(lane, vertices, edge, position, axes, result):
+    """Reserve the whole installed footprint, including the buried apron."""
+    probes = np.vstack((vertices, edge))@axes+position
+    if not np.isfinite(probes).all():
+        raise ValueError("Invalid limestone face transform.")
+    gaps = np.empty(len(probes))
+    lane.offsets(probes, gaps=gaps)
+    result["rock_lane_samples"] += len(probes)
+    result["rock_lane_contacts"] += int(np.isfinite(gaps).sum())
+
+
 def selected(matrices, flags):
     active = matrices[matrices[:, :3, :3].any(axis=(1, 2))]
     return active[np.fromiter(flags, bool, count=len(active))]
@@ -57,7 +68,10 @@ def inspect_surface(road, plan_id):
     if "road_stones" not in horizon or "rock_faces_m" not in horizon:
         raise ValueError("Choose an installed stage built with the new Desert Gravel fill.")
 
+    from assets import native_mesh
+    from camber_geometry import sections
     from camber_scenery import Ground, gravel_cells
+    from gravel_banks import _support
     from desert_cells import active_components
     from desert_relief import _outline, wall_cells
     from ground_contact import LIMESTONE, LITTER, stone_contacts
@@ -74,6 +88,7 @@ def inspect_surface(road, plan_id):
     rows = [*audit["records"], *audit["course_cells"]]
     pebbles = gravel_cells(rows, verge=bool(horizon.get("verge_contact")))
     walls = wall_cells(rows)
+    lane = _support(sections(data)[:1]) if walls else None
     result, litter, rocks = Counter(), Counter(), Counter()
     marks = {MARK: [], OUTCROP: []}
     for row in rows:
@@ -96,6 +111,8 @@ def inspect_surface(road, plan_id):
             _, edge = _outline(walls[key], .025)
             position, axes = _static(package, 1, np.zeros(3))
             check_rim(ground, edge, position, axes, result)
+            vertices = native_mesh(walls[key])["vertices"]/100.
+            check_lane(lane, vertices, edge, position, axes, result)
             continue
         flags = iter(pebbles[key])
         mesh = row["mesh"]
@@ -114,7 +131,7 @@ def inspect_surface(road, plan_id):
             raise ValueError("Mismatch between saved and active placements at "+key)
     if result["lane_clusters"] != horizon["road_stones"] or result["faces"] != len(horizon["rock_faces_m"]):
         raise ValueError("Incomplete installed surface readback.")
-    issues = ("missing", "floating_stones", "off_surface_anchors", "exposed_edges")
+    issues = ("missing", "floating_stones", "off_surface_anchors", "exposed_edges", "rock_lane_contacts")
     passed = not any(group[k] for group in (result, litter, rocks) for k in issues)
     report = dict(stage=audit["stage"], title=audit["title"], plan=plan_id, counts=dict(result), passed=passed)
     for material, field in ((MARK, "tyre_marks_m"), (OUTCROP, "exposed_rocks_m")):

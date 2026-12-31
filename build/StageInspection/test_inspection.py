@@ -265,8 +265,12 @@ class ReviewTests(unittest.TestCase):
 
     def test_lighting_review_uses_a_longer_recording_and_stable_frames(self):
         self.info["lighting"] = True
+        for n, seconds in ((1, 14), (2, 18), (10, 52), (24, 113)):
+            batch = dict(self.info, shots=[self.info["shots"][0]]*n)
+            self.assertIn(f",record={seconds},", review.config(batch, 1))
+            self.assertEqual(review.recording_seconds(dict(batch, lighting=False)), 7)
         with self.assertRaises(ValueError):
-            review.config(dict(self.info, shots=self.info["shots"]*6), 1)
+            review.config(dict(self.info, shots=[self.info["shots"][0]]*25), 1)
         try:
             from lupa.lua54 import LuaRuntime
         except ImportError:
@@ -279,12 +283,12 @@ class ReviewTests(unittest.TestCase):
         review.command(self.folder, 1)
         lua.globals().dofile(path.as_posix())
         run = lua.execute
-        run("online=false; uploads=false; step(0); step(52); assert(not started); duration=53; step(53)")
-        run("assert(started); step(55); step(56); step(57); step(60); assert(rate<1)")
-        run("loaded=true; step(61); step(64); assert(rate==1); loaded=false; step(64.1); assert(rate<1)")
-        run("loaded=true; step(65); step(68.5); assert(rate==1)")
+        run("online=false; uploads=false; step(0); duration=18; step(17); assert(not started); step(18)")
+        run("assert(started); step(20); step(21); step(22); step(25); assert(rate<1)")
+        run("loaded=true; step(26); step(29); assert(rate==1); loaded=false; step(29.1); assert(rate<1)")
+        run("loaded=true; step(30); step(33.5); assert(rate==1)")
         self.assertNotIn("ready", (self.folder / "progress.txt").read_text())
-        run("step(68.7); assert(rate<1 and hud.visibility==2)")
+        run("step(33.7); assert(rate<1 and hud.visibility==2)")
         self.assertEqual(review.wait_ready(self.folder, 1, 1), "present")
 
     def test_mock_replay(self):

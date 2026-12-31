@@ -140,7 +140,7 @@ local function tick()
     start = start or now
     if not request then
         -- The optional lighting review spends real replay time at each station.
-        local record = cfg.lighting and 52 or 7
+        local record = cfg.record
         if now-start<record or m:GetMaxTime()<record or m:IsPlaying(true) or c:IsPlaying() then return end
         request,session = now,w
         report("recorded")
