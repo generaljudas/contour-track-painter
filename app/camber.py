@@ -423,6 +423,10 @@ def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True, 
                     raw, counts[label] = geometry.visual(raw, change, paint=role == 'paint')
                     if role == 'paint' and hasattr(parent, 'preserve_edges'):
                         raw = parent.preserve_edges(raw, change)
+                    cut = (prior.get('horizon') or {}).get('cut_section')
+                    if role == 'paint' and cut is not None:
+                        from desert_cuttings import follow_banking as follow_cut
+                        raw = follow_cut(before, raw, cut)
                     bank = (prior.get('horizon') or {}).get('gravel_bank_section')
                     if role == 'paint' and bank is not None:
                         from gravel_banks import follow_banking

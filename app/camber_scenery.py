@@ -86,15 +86,18 @@ class Ground:
         triangles, shifts = [], []
         parts = sections(original)
         final = parts if original is fitted else sections(fitted)
-        # The loose decorative crest covers portions of the actual shoulder.
-        # Do not lift spectator feet or other rooted detail onto the crest.
-        from gravel_banks import MATERIAL
-        if MATERIAL.encode('ascii') in original:
+        # Keep the actual shoulder under both decorative caps. Roots, props
+        # and feet follow that shoulder when the bank changes.
+        from desert_cuttings import MATERIAL as CUT
+        from gravel_banks import MATERIAL as GRAVEL
+        if any(name.encode('ascii') in original for name in (GRAVEL, CUT)):
             from cook import component
             from native import import_path
             pk = Package(original)
-            if import_path(pk, component(pk, True)[5][-1]) == MATERIAL:
-                parts, final = parts[:-1], final[:-1]
+            refs = component(pk, True)[5]
+            for cap in (GRAVEL, CUT):
+                if import_path(pk, refs[len(parts)-1]) == cap:
+                    parts, final = parts[:-1], final[:-1]
         for before, after in zip(parts, final, strict=True):
             xyz, faces, _ = arrays(before)
             new, topology, _ = arrays(after) if after != before else (xyz, faces, None)

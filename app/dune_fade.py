@@ -282,7 +282,8 @@ def mountain_rows(track):
     return result
 
 
-def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False, pavement=False, legacy_order=False, mountains=False):
+def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False, pavement=False, legacy_order=False,
+           mountains=False, hillside=False):
     from new_stage_cook import encode_cells
     width = MOUNTAIN_REACH if mountains else WIDTH
     fill_apron = pavement
@@ -314,7 +315,8 @@ def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False
     if not accepted:
         return [], [], cliffs
     records, cells = encode_cells(scene['instances'], scene['assets'], fit, track, True,
-                                  progress, index_start=start, forest=forest, exterior=forest or mountains, legacy_order=legacy_order)
+                                  progress, index_start=start, forest=forest, exterior=forest or mountains,
+                                  legacy_order=legacy_order, hillside=hillside)
     if sorted(p['id'] for p in accepted) != sorted(i for rec in records for i in rec['placement_ids']):
         raise ValueError('The Imperial foliage fade changed during native encoding.')
     return records, cells, cliffs

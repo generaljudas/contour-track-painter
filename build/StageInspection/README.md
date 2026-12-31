@@ -46,7 +46,9 @@ The JSON report counts generated stone patches, including those on the lane. Bui
 
 The check also verifies the material and saved station of each gravel decal. For raised gravel it reports maximum height, minimum rim depth and any missing or exposed rim samples. It also checks every deposit vertex and rim midpoint against the final lane triangles. A nonzero `lane_contacts` count fails the check. These measurements use the final installed shoulder, including changes in banking.
 
-## Check the Desert Gravel preset in ten views
+For a fitted rock surface the `cliff_surface` check repeats the lane and perimeter tests. It rounds the texture coordinates to half precision and checks that each triangle still has area in texture space. Any collapsed triangle fails the review. This catches stretched streaks on long cuts, even if the full precision coordinates on disk look correct.
+
+## Check the Desert Gravel preset
 
 Run the first command on a managed Desert Gravel installation. Repeat the second on the same stage after installing a revision. Choose new output folders for each review. Add `--capture --quick-drive $launcher` to each command to start offline Free Practice and collect the photos. Without those arguments the commands only write the camera plans.
 
@@ -55,9 +57,15 @@ python -B $review $stage --desert --lighting --out .local/first
 python -B $review $stage --repeat .local/first/route.json --out .local/second
 ```
 
-The first plan approaches a group of tyre marks, a long gravel bank, a fitted limestone face and a patch of exposed rock. It adds four directions from a high point before a descent. The gallery labels any fallback station as a road sample. A repeat uses the original distances, views, starting wetness and lighting mode. It computes camera positions from the newly installed road. Check the result with the comparison tool, which rejects shifted positions or angles.
+The first plan approaches a group of tyre marks, a long gravel bank, a fitted limestone face and a patch of exposed rock. It adds four directions from a high point before a descent. The base set contains ten views. On stages with fitted rock banks, it adds a driver view and an oblique view on the longest bank. A high wall behind the verge adds a second pair. The gallery labels any fallback station as a road sample. A repeat uses the original distances, views, starting wetness and lighting mode. It computes camera positions from the newly installed road. Check the result with the comparison tool, which rejects shifted positions or angles.
 
 ## Recheck a few bends
+
+A repeat accepts up to 24 photos of the same stage and timed length. Use `--views driver cut-right` to look toward the rising bank on the right or `driver cut-left` for the left. The high camera sits 4.5 m above the road, 6 m back, and looks 39° to the side and 10° down with a 74° field of view. `valley-left` and `valley-right` turn 51° off the route, 7.5° down with a 77° field of view. The pitch of all four side cameras stays fixed on grades.
+
+```powershell
+python -B $review $stage --only 100 310 540 --views driver cut-right valley-left --lighting --out .local/banks
+```
 
 To check the full horizon, use `--views ahead right behind left`. All four views share a point 4.5 m above the road and a constant pitch. Each spans 96° so the edges overlap. The car remains stationary at the grid. People and vegetation can move between frames.
 

@@ -14,6 +14,7 @@ class CellTests(unittest.TestCase):
     def test_policy_and_species_are_not_combined(self):
         pair = [cluster(13000), cluster(16000)]
         records = [pair[0], cluster(15000, mesh='tree'), cluster(13100, distant_tree=True),
+                   cluster(15500, stream_with_route=True, hillside_shadow=True),
                    cluster(14500, road_stones=True), cluster(16000, material_override='dry'), cluster(12000, stream_with_route=True),
                    cluster(35000), cluster(-1), dict(component='StaticMeshComponent'), pair[1]]
         self.assertEqual(list(batches(records)), [pair])

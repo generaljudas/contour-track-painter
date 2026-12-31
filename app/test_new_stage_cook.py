@@ -120,6 +120,34 @@ class ImportedCookTests(unittest.TestCase):
                             self.assertEqual(call.kwargs['distant'], pid in expected)
                             self.assertEqual(r.get('distant_tree', False), pid in expected)
 
+    def test_elatia_shadows_do_not_shorten_streaming_or_change_the_outer_tree_list(self):
+        import numpy as np
+        from scipy.spatial import cKDTree
+        from desert_stands import SHRUBS
+        from dune_fade import MOUNTAIN_MARK
+        route = self.track()
+        route.points = np.array([[0., 0., 0.], [2., 0., 0.]])
+        route.width = np.full(2, 5.)
+        route.index = cKDTree(route.points[:, :2])
+        fit = dict(rotation=np.eye(3), origin_ue_m=np.zeros(3))
+        plants = [dict(id=MOUNTAIN_MARK+name, mesh=0, scale=scale, position=[0., d, 0.])
+                  for name, d, scale in [('near', 35., .1), ('mid', 119., .96),
+                                         ('small', 119., .45), ('far', 340., 2.)]]
+        for enabled in (False, True):
+            with patch('native_foliage.encode', side_effect=lambda *a, **kw: (b'', {'copy_id': str(a[3])})) as enc:
+                records, _ = cooker.encode_cells(plants, [dict(path=SHRUBS[0])], fit, route, True,
+                                                  lambda _: None, exterior=True, hillside=enabled)
+            all_ids = [p for r in records for p in r['placement_ids']]
+            self.assertCountEqual(all_ids, [p['id'] for p in plants])
+            for rec, call in zip(records, enc.call_args_list, strict=True):
+                for p in rec['placement_ids']:
+                    mid = enabled and p == MOUNTAIN_MARK+'mid'
+                    streamed = p != MOUNTAIN_MARK+'near'
+                    self.assertEqual(rec.get('hillside_shadow', False), mid)
+                    self.assertEqual(rec.get('stream_with_route', False), streamed)
+                    self.assertEqual(rec.get('distant_tree', False), streamed and not mid)
+                    self.assertEqual(call.kwargs['distant'], streamed and not mid)
+
     def test_forest_grouping_respects_footprint_and_mesh(self):
         fit = dict(rotation=[[1,0,0],[0,1,0],[0,0,1]], origin_ue_m=[-150,0,0])
         assets = {'tree': {'path': '/Game/Foliage/Trees/SM_Tree'},

@@ -7,6 +7,8 @@ import numpy as np
 
 # One optical centre and a little overlap between successive quadrants.
 SWEEP = {"ahead": 0, "right": 90, "behind": 180, "left": -90}
+OBLIQUE = {"cut-left": -39., "cut-right": 39., "valley-left": -51., "valley-right": 51.}
+MAX_REVIEW = 24
 VIEWS = {
     # height, distance back, pitch relative to grade, horizontal FOV
     "road": (2.5, 4, -11, 82),
@@ -15,6 +17,7 @@ VIEWS = {
     "driver": (1.35, 2, -3, 82),
     "ridge": (4.5, 6, -6, 82),
     **{view: (4.5, 0, -6, 96) for view in SWEEP},
+    **{view: (4.5, 6, -10, 74) if view.startswith("cut") else (4.5, 6, -7.5, 77) for view in OBLIQUE},
 }
 
 
@@ -49,9 +52,9 @@ def plan(points, distances, gates, step, views, extra=()):
             dx, dy, dz = at(s + 8) - p
             grade = math.degrees(math.atan2(dz, math.hypot(dx, dy)))
             yaw = math.degrees(math.atan2(dy, dx))
-            if view in SWEEP:
+            if view in SWEEP or view in OBLIQUE:
                 grade = 0.
-                yaw = (yaw+SWEEP[view]+180) % 360 - 180
+                yaw = (yaw+(SWEEP[view] if view in SWEEP else OBLIQUE[view])+180) % 360 - 180
             p[2] += height
             shots.append(dict(metres=mark, view=view,
                               pose=[*list(p * 100), pitch + grade, yaw, fov]))
@@ -66,7 +69,7 @@ def reader():
 
 
 def desert_points(points, distances, gates, horizon):
-    """Choose six details on the installed geometry, plus a four-way skyline sweep."""
+    """Choose installed features, fitted banks where available and a full skyline sweep."""
     if "tyre_marks_m" not in horizon or "rock_faces_m" not in horizon:
         raise ValueError("This build has no Desert Gravel review stations.")
     start, end = gates[0], gates[-1]
@@ -98,6 +101,16 @@ def desert_points(points, distances, gates, horizon):
     add((a+min((b-a)*.37, 10.) for a, b, _ in banks), .39, "Gravel shoulder", ["driver", "gravel"])
     add((s-9. for s in horizon["rock_faces_m"]), .61, "Limestone cut", ["driver"])
     add((s-5. for s in horizon.get("exposed_rocks_m", [])), .8, "Exposed rock", ["gravel"])
+    # Upper cuts, when present, follow the low cuts in the build report.
+    # Match the oblique angle to the rising side and approach the toe.
+    runs = horizon.get("cut_runs_m", [])
+    split = len(runs)-horizon.get("upper_cut_runs", 0)
+    for name, faces in (("Rock bank", runs[:split]), ("Upper slope", runs[split:])):
+        if faces:
+            a, b, side = max(faces, key=lambda row: row[1]-row[0])
+            mark = a+min(6., (b-a)*.12)
+            views = ["driver", "cut-right" if side == 1 else "cut-left"]
+            add([mark], .5, name, views)
     s = start+np.linspace(.05, .95, 201)*length
     h = np.interp(s, distances, points[:, 2])
     score = h-np.interp(np.minimum(s+120., end), distances, points[:, 2])+.25*(h-h.min())
@@ -122,11 +135,11 @@ def review_plan(points, distances, gates, picks):
 
 
 def repeat_points(info, stage, gates):
-    """Reuse the ten views of an earlier review after rebuilding the same stage."""
+    """Reuse the views of an earlier review after rebuilding the same stage."""
     length = gates[-1]-gates[0]
     if (info.get("stage") != stage or not math.isclose(info.get("length", -1.), length, abs_tol=.001)
-            or not 0 < len(info.get("shots", [])) <= 10):
-        raise ValueError("Choose a review of the same stage and length with one to ten views.")
+            or not 0 < len(info.get("shots", [])) <= MAX_REVIEW):
+        raise ValueError(f"Choose a review of the same stage and length with one to {MAX_REVIEW} views.")
     return [(float(s["metres"]), s["view"], s.get("feature", "")) for s in info["shots"]]
 
 

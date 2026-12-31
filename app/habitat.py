@@ -642,9 +642,11 @@ def generate(track, profile, installed, tree_radius, scale, progress, *, imperia
     if not exterior:
         placements.extend(verge_stones(road, installed, manual, prefix, imperial=imperial))
         if not imperial:
+            from desert_banks import grow as bank_cover
             from desert_stands import small_shrubs
             placements.extend(bank_grass(road, installed, manual, prefix))
             placements.extend(small_shrubs(road, names, radii, points, manual, prefix))
+            placements.extend(bank_cover(road, installed, manual, placements, prefix))
     if select_candidates is not None:
         placements = select_candidates(placements)
     if not placements and select_candidates is None and not exterior:

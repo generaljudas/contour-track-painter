@@ -88,9 +88,10 @@ def batches(records):
     for r in records:
         if r.get('component') == HISM:
             key = (_grid(r['bounds_cm']), r['mesh'], r.get('material_override'),
-                   bool(r.get('distant_tree')), bool(r.get('road_stones')), bool(r.get('stream_with_route')))
+                   bool(r.get('distant_tree')), bool(r.get('road_stones')),
+                   bool(r.get('hillside_shadow')), bool(r.get('stream_with_route')))
             by_grid[key].append(r)
-    for (grid, _, _, _, _, route), rows in by_grid.items():
+    for (grid, *_, route), rows in by_grid.items():
         batch = []
         for row in rows:
             if batch:

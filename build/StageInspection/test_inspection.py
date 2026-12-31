@@ -50,6 +50,26 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             desert_points(points, distances, gates, {})
 
+    def test_desert_cuts_face_the_rock_and_valley_angles_ignore_grade(self):
+        from route import desert_points, plan, repeat_points, review_plan
+        d = np.arange(0., 1200.)
+        p = np.column_stack([d, d*0., d*.2])
+        gates = [40., 1140.]
+        horizon = dict(tyre_marks_m=[], rock_faces_m=[], cut_runs_m=[[120., 185., -1],
+                       [205., 309., 1], [720., 773., -1]], upper_cut_runs=1)
+        shots = review_plan(p, d, gates, desert_points(p, d, gates, horizon))
+        self.assertEqual(len(shots), 14)
+        oriented = [s for s in shots if s["view"].startswith("cut-")]
+        self.assertEqual([s["pose"][3:] for s in oriented], [[-10., 39., 74.], [-10., -39., 74.]])
+        self.assertEqual([s["feature"] for s in oriented], ["Rock bank", "Upper slope"])
+        valley = plan(p, d, gates, 1500., ["valley-left", "valley-right"])
+        self.assertEqual([s["pose"][3:] for s in valley[:2]], [[-7.5, -51., 77.], [-7.5, 51., 77.]])
+        info = dict(stage="demo", length=1100., shots=shots+valley+valley+valley[:2])
+        self.assertEqual(len(repeat_points(info, "demo", gates)), 24)
+        info["shots"].append(shots[0])
+        with self.assertRaises(ValueError):
+            repeat_points(info, "demo", gates)
+
     def test_flat_desert_review_fallback_stays_inside_timing(self):
         from route import desert_points
         d = np.arange(140.)
@@ -131,6 +151,17 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("&lt;test&gt;", page)
         self.assertIn("No nearby instances", page)
         self.assertEqual(json.loads((self.folder / "route.json").read_bytes()), self.info)
+
+    def test_side_view_photo_names_are_local(self):
+        output = self.folder / "compare.html"
+        for view in ("cut-right", "cut-left", "valley-left", "valley-right"):
+            name = f"0001-{view}.jpg"
+            (self.folder / name).touch()
+            shot = dict(file=name, metres=55.)
+            self.assertEqual(compare.frame(shot, self.folder, output)["src"], name)
+        for invalid in ("0001-cut-../old.jpg", "0001-cut-right.jpg.exe", "0001-cut--left.jpg"):
+            with self.assertRaisesRegex(ValueError, "local Stage Inspection"):
+                compare.frame(dict(file=invalid), self.folder, output)
 
     def test_photo_pairing_allows_a_crop_but_rejects_camera_drift(self):
         output = self.folder / "compare.html"

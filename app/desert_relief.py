@@ -110,14 +110,47 @@ def distant_sites(rim, variation):
         xy = centre+forward*(radius+rng.uniform(1100., 2700.))
         # Vary the relief and setback together so neighbouring silhouettes
         # occur at different elevations in the same wide view.
-        relief = (1.32, 1.06, 1.25, 1.16)[k]
-        pivot = np.r_[xy, level-rng.uniform(365., 505.)*scale*relief]
+        relief = 1.25*(1.32, 1.06, 1.25, 1.16)[k]
+        pivot = np.r_[xy, level-rng.uniform(365., 505.)*scale*relief-71.]
         for tile in ('03', '04', '12', '11'):
             yield dict(mesh=DISTANT+tile, position=pivot.tolist(),
                        axes=axes.tolist(), scale=scale, height_scale=1.2*relief)
         join = np.array([-7029.37830, -7121.90003, 854.00583*relief])
         yield dict(mesh=FOOTHILL, position=(pivot+join@axes*scale).tolist(),
                    axes=axes.tolist(), scale=scale, height_scale=relief)
+
+
+def screen_ends(track, sites, xy, z, distance):
+    """Screen the open edge of the outer range, wherever the road can see it."""
+    from habitat import smooth
+
+    # The last high point on the open boundary of Elatia Extra BG03, in
+    # metres in its own reference frame. Use the actual transform per site.
+    active = np.flatnonzero(distance > 2750.)
+    if not len(active):
+        return
+    plane = xy[active]
+    ground = z[active]
+    samples = np.linspace(0., track.station[-1], 1+math.ceil(track.station[-1]/190.))
+    road = np.column_stack([np.interp(samples, track.station, v) for v in track.points.T])
+    road[:, 2] += 8.
+    floor = np.full(len(ground), -np.inf)
+    for site in sites:
+        if site['mesh'] != DISTANT+'03':
+            continue
+        target = np.array([37., -23309., 378.*site['height_scale']])
+        target = np.asarray(site['position'])+(target@site['axes'])*site['scale']
+        for eye in road:
+            run = target[:2]-eye[:2]
+            delta = plane-eye[:2]
+            fraction = (delta@run)/max(run@run, 1.)
+            gap = np.abs(delta[:, 0]*run[1]-delta[:, 1]*run[0])/max(np.linalg.norm(run), 1.)
+            high = eye[2]+(target[2]-eye[2])*fraction+18.-(gap/74.)**2
+            floor = np.maximum(floor, np.where((fraction > 0.) & (fraction < 1.), high, -np.inf))
+    # The transition ends before the skirt, well beyond vegetation. Keep
+    # distant valleys visible in directions where there is no open seam.
+    lift = np.maximum(0., floor-ground)
+    z[active] = ground+lift*smooth(lift/12.)*smooth((distance[active]-2750.)/1350.)
 
 
 def structures(sites, track, fit, start):

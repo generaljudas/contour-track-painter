@@ -77,6 +77,23 @@ def hillside(track, apron, placed):
     return rows(xy, species, size, rng, MOUNTAIN_MARK+'grove-', SHRUBS+[PINE]), band
 
 
+def hillside_shadows(plants, assets, track, distant):
+    """Keep useful shadows under prominent trees up to the middle hills.
+
+    The near strip is already protected. Farther out, the same tree has a
+    smaller effect seen from the road. Keep larger canopies for longer.
+    Proxies and treeline planes never enter this pass.
+    """
+    candidates = [p for p in plants if p['id'] in distant]
+    if not candidates:
+        return set()
+    xy = np.array([p['position'][:2] for p in candidates])
+    distance = track.index.query(xy)[0]
+    limits = {SHRUBS[0]: 152., SHRUBS[1]: 85., SHRUBS[2]: 110., PINE: 161.}
+    reach = np.array([limits.get(assets[p['mesh']]['path'], 0.)*p['scale'] for p in candidates])
+    return {p['id'] for p, cast in zip(candidates, distance <= np.minimum(reach, 189.)) if cast}
+
+
 def small_shrubs(road, names, radii, points, manual, prefix):
     """Low groups on the outer verge, with room to see across each turn."""
     from ground_sampling import sample_heights

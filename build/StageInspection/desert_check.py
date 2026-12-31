@@ -138,6 +138,11 @@ def inspect_surface(road, plan_id):
         if sorted(marks[material]) != sorted(horizon.get(field, [])):
             raise ValueError("Gravel projection stations disagree with the build.")
         report[field.removesuffix("_m")] = len(marks[material])
+    if "cut_section" in horizon:
+        from desert_cuttings import verify
+        cap = verify(data, horizon["cut_section"])
+        report["cliff_surface"] = cap
+        report["passed"] &= not (cap["missing"] or cap["exposed"] or cap["lane_contacts"] or cap["collapsed_triangles"])
     if "gravel_bank_section" in horizon:
         from gravel_banks import test_rims
         checks = test_rims(data)

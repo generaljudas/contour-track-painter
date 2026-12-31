@@ -51,21 +51,22 @@ class HorizonTests(unittest.TestCase):
         rim[:, 2] = 210.
         np.testing.assert_array_equal(lower(), high)
 
-    def test_far_bank_screens_open_mountain_ends_beyond_the_tree_band(self):
-        from dune_surround import _open_valley
-        x = np.arange(0., 1800., 5.)
-        track = SimpleNamespace(points=np.c_[x, x*0., 180.+.06*x])
-        rim = np.vstack([track.points+[0., -70., -24.], track.points+[0., 70., 24.]])
-        xy = np.array([[900., y] for y in (2300., 4300., -1900., -4300.)])
-        d = np.abs(xy[:, 1])-70.
-        base = np.full(len(xy), 180.)
-        z = _open_valley(track, rim, xy, d, xy, base, base)
-        self.assertEqual(z[0], 180.)
-        self.assertLess(z[2], 180.)
-        self.assertGreater(min(z[1], z[3]), 245.)
-        # Leave an already high ridge on the upper bank in place.
-        z = _open_valley(track, rim, xy, d, xy, base, base+300.)
-        self.assertAlmostEqual(z[1], 480., delta=.5)
+    def test_far_bank_screens_only_the_open_mountain_end_beyond_the_tree_band(self):
+        from desert_relief import DISTANT, screen_ends
+        track = SimpleNamespace(points=np.array([[0., 0., 180.], [0., -200., 180.]]),
+                                station=np.array([0., 200.]))
+        xy = np.array([[0., -2300.], [0., -4500.], [1700., -4500.], [0., 4500.], [0., -4800.]])
+        d = np.linalg.norm(xy, axis=1)
+        # Transform the high point on the east side of the last tile.
+        site = dict(mesh=DISTANT+'03', height_scale=1.5, scale=.6, axes=np.eye(3).tolist(),
+                    position=[-22.2, 0., 180.-378.*1.5*.6])
+        ground = np.array([130., 130., 130., 130., 290.])
+        original = ground.copy()
+        screen_ends(track, [dict(site, mesh=DISTANT+'04')], xy, ground, d)
+        np.testing.assert_array_equal(ground, original)
+        screen_ends(track, [site], xy, ground, d)
+        self.assertGreater(ground[1], 180.)
+        np.testing.assert_array_equal(ground[[0, 2, 3, 4]], original[[0, 2, 3, 4]])
 
     def test_desert_fill_ridges_keep_the_survey_seam(self):
         value = road()

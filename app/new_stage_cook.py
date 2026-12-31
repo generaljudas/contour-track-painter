@@ -50,7 +50,8 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = profile(forest, wear)[0]
         if wear and not forest:
-            versions['surround'] = 18
+            versions['surround'] = 22
+            versions['cut_surface'] = 4
             versions['desert_audience'] = 1
             versions['verge_contact'] = 1
             versions['gravel_banks'] = 4 if joined_gravel else 3
@@ -345,7 +346,7 @@ def distant_trees(plants, assets, track, *, paved_exterior=False, desert=False):
 
 
 def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, forest=False, exterior=False,
-                 legacy_order=False, line_verge=0., proxies=False):
+                 legacy_order=False, line_verge=0., proxies=False, hillside=False):
     from native_cook import FOREST_PACKING, compact_batches
     from native_foliage import encode, encode_structure, uses_static_mesh
     from forest_canopy import SLOTS, WILLOW
@@ -374,6 +375,10 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
         options.pop('mesh_cache', None)
     far = (distant_trees(plants, assets, track, paved_exterior=pavement and exterior, desert=desert)
            if forest or desert else set())
+    shade = set()
+    if hillside and desert:
+        from desert_stands import hillside_shadows
+        shade = hillside_shadows(plants, assets, track, far)
     span = 350 if proxies else ((75 if packing else 100) if exterior else 50)
     if desert and exterior:
         span = 105
@@ -387,10 +392,11 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
                 tagged.append(dict(plant,asset=mesh))
                 continue
         if not proxies and uses_static_mesh(mesh):
-            structures.append(((mesh, False), [plant]))
+            structures.append(((mesh, False, False), [plant]))
             continue
         world = np.asarray(plant['position']) + origin
-        tiles[((mesh, plant['id'] in far), *(math.floor(v/span) for v in world[:2]))].append(plant)
+        key = (mesh, plant['id'] in far, plant['id'] in shade)
+        tiles[(key, *(math.floor(v/span) for v in world[:2]))].append(plant)
     from showcases import identify
     row = identify(track)
     dense = proxies or forest or desert or bool(row and 'hillside' in row)
@@ -403,7 +409,7 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
     batches = list(compact_batches(tiles, fit, max_span=2 * span if packing else span,
                                    capacity=capacity, forest_packing=packing)) + structures
     records, outputs = [], []
-    for i, ((mesh, distant), batch) in enumerate(batches):
+    for i, ((mesh, distant, cast), batch) in enumerate(batches):
         if i % 25 == 0:
             progress(f'Encoding native scenery groups: {i+1} of {len(batches)}.')
         try:
@@ -411,15 +417,17 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
                 raw, record = encode_structure(batch[0], fit, track.level, index_start+i, mesh)
             else:
                 raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece,
-                                     dense=dense, forest=forest, distant=distant,
+                                     dense=dense, forest=forest, distant=distant and not cast,
                                      **options)
                 # Far bends can be visible from well outside the local streaming
-                # radius. Retain the no-shadow canopy alongside the proxies.
+                # radius. Keep that range independent of the shadow setting.
                 if proxies or (desert and distant):
                     record['stream_with_route'] = True
                 if extended and mesh in SLOTS and mesh != WILLOW:
                     record['stream_with_route'] = True
-                if distant:
+                if cast:
+                    record['hillside_shadow'] = True
+                elif distant:
                     record['distant_tree'] = True
         except (ValueError, KeyError, NotImplementedError) as exc:
             raise ValueError('Cannot build this asset: '+mesh+'. Your saved draft is safe. '+str(exc)) from exc
@@ -736,7 +744,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
             hills = dune_fade.mountain_rows(track)
         edge, extra, cliffs = dune_fade.encode(
             track, sand[0], placed, fit, len(records)+len(course_records), progress,
-            band=hills, mountains=True, **order_options)
+            band=hills, mountains=True, hillside=desert, **order_options)
         streams.extend(edge)
         course_records.extend(edge)
         outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
@@ -760,6 +768,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
             progress('Blending short gravel banks into the shoulders.')
             layout = read_layout(dressing, origin, extras.__getitem__) if dressing else None
             gates = saved['native_world']['sector_stations_m']
+            from desert_cuttings import append as expose_banks
+            forward = expose_banks(forward, track, gates, fit, placed, layout, horizon_report)
             forward, projections = build_gravel_banks(forward, track, gates, fit, placed, layout,
                                                        joined, horizon_report)
             progress('Fitting short groups of tyre impressions to braking zones.')
@@ -793,7 +803,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     if desert:
         horizon_report['desert_stands'] = 1
         edge, extra, cliffs = dune_fade.encode(
-            track, sand.pop(), placed, fit, len(records)+len(course_records), progress, band=band, **order_options)
+            track, sand.pop(), placed, fit, len(records)+len(course_records), progress, band=band, hillside=True, **order_options)
         streams.extend(edge)
         course_records.extend(edge)
         outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
@@ -851,6 +861,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     if (desert or fade) and not driver_trial:
         horizon_report['tree_shadow_clearance_m'] = 32.
         horizon_report['distant_tree_groups'] = sum(bool(r.get('distant_tree')) for r in records + course_records)
+        if desert:
+            horizon_report['hillside_shadow_groups'] = sum(bool(r.get('hillside_shadow')) for r in course_records)
         from desert_cells import combine
         progress('Grouping nearby Elatia scenery into the same streaming cells.')
         horizon_report['streaming'] = combine(records, course_records, streams, outputs)

@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 def frame(shot, root, output):
     name = shot["file"]
-    if not re.fullmatch(r"[0-9]{4,}-[a-z]+\.jpg", name):
+    if not re.fullmatch(r"[0-9]{4,}-[a-z]+(?:-(?:left|right))?\.jpg", name):
         raise ValueError("Expected a local Stage Inspection photo name.")
     photo = root / name
     if not photo.is_file() or photo.resolve().parent != root.resolve():

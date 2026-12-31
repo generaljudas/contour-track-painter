@@ -102,11 +102,13 @@ def requires_rebuild(job):
     if 'camber' in job:
         # Camber keeps the installed layout. A repaint requires the current writer.
         stored = job.get('writers') or {}
-        if current.get('surround') in (15, 18) and stored.get('surround') in range(4, current['surround']):
+        if current.get('surround') in (15, 22) and stored.get('surround') in range(4, current['surround']):
             current['surround'] = stored['surround']
-        for detail in ('verge_contact', 'gravel_banks', 'desert_stands', 'desert_cuts', 'desert_audience'):
+        for detail in ('verge_contact', 'gravel_banks', 'desert_stands', 'desert_cuts', 'desert_audience', 'cut_surface'):
             if detail not in stored:
                 current.pop(detail, None)
+            elif detail == 'cut_surface' and stored[detail] in (1, 2, 3) and current.get(detail, 0) > stored[detail]:
+                current[detail] = stored[detail]
             elif (detail == 'desert_cuts' and stored[detail] in (1, 2)
                   and current.get(detail, 0) > stored[detail]):
                 current[detail] = stored[detail]

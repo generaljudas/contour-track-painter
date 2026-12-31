@@ -142,10 +142,9 @@ def _open_valley(track, rim, xy, d, uv, edge, z):
     spur = smooth((noise(uv, 440., 249)+.28)/.65)
     weight *= 1.-(.20+.54*spur)*(1.-smooth((d-260.)/530.))
     z = z+(field-z)*weight
-    # A low, rolling fold hides the open ends of the distant mountain
-    # sections. Ease into the native terrain instead of clipping its top.
-    shelf = mid+.76*min(125., np.max(track.points[:, 2])-mid)+21.
-    gap = shelf+27.*noise(uv, 890., 108)+12.*noise(uv, 410., 991)-z
+    # Undulate the far bank below the main range. Only the open ends
+    # of the mountain sections need taller foothills.
+    gap = mid-37.+48.*noise(uv, 956., 108)+31.*noise(uv, 368., 991)-z
     mask = smooth((d-2300.)/1940.)*smooth(amount/.12)
     return z+.5*(gap+np.hypot(gap, 15.))*mask
 
@@ -336,8 +335,10 @@ def prepare_terrain(track, *, rim_normals=None, forest=False, elatia=False, rang
             heights = points[len(rim):len(rim)+len(exterior), 2]
         sites = []
         if elatia and ranges:
-            from desert_relief import distant_sites
+            from desert_relief import distant_sites, screen_ends
             sites = list(distant_sites(rim, variation))
+            stop = lower[0]
+            screen_ends(track, sites, points[:stop, :2], points[:stop, 2], position_distance[:stop])
         if track.road.get('sketch_hills'):
             from horizon import fit_grades
             free = np.zeros(len(points), bool)

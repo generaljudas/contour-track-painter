@@ -11,12 +11,12 @@ import subprocess
 import time
 
 from PIL import ImageGrab, ImageStat
-from route import VIEWS, installed, reader
+from route import MAX_REVIEW, VIEWS, installed, reader
 from gallery import publish
 
 HERE = Path(__file__).resolve().parent
 CAR = "SkodaFabiaRSRally2"
-MAX_LIGHTING_VIEWS = 24
+MAX_LIGHTING_VIEWS = MAX_REVIEW
 
 
 def quick_drive(exe, level, action, *, wetness=0):
@@ -334,7 +334,7 @@ def main():
     marks.add_argument("--extra", nargs="+", type=float, default=[])
     marks.add_argument("--only", nargs="+", type=float, help="Capture only these timing distances in metres")
     marks.add_argument("--desert", action="store_true", help="Check wear, shoulders, cuts and a four-way ridge")
-    marks.add_argument("--repeat", type=Path, help="Revisit up to ten views from a previous route.json")
+    marks.add_argument("--repeat", type=Path, help=f"Revisit up to {MAX_REVIEW} views from a previous route.json")
     parser.add_argument("--views", nargs="+", choices=VIEWS)
     parser.add_argument("--settle", type=float, default=0.95)
     parser.add_argument("--out", type=Path)
