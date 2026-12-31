@@ -261,6 +261,10 @@ Name your version and choose **Open stage** to keep scenery (**Continue to paint
 
 ## Contour Wizard
 
+In the Free Draw source preview, position the viewer before a series of turns and ask “Open the next 4 bends by 30%”. Compare the original line in gold with the proposed line in blue. Try “Make it 1.2 instead” before applying. **Apply** makes one undoable edit. Save manually to keep it.
+
+The multiplier targets bend radius. Fixed joins limit the change, so spacing and radii may differ from an exact enlargement. The edit starts at the next available control span and stops before a fixed hairpin or the finish. Width, banking and hill profiles keep their relative positions along the road. Their positions in metres can shift as the road length changes. **Replace whole sketch** is a separate action for a new stage.
+
 **Source preview** · From a painting, say “Open Free Draw” to start a blank sketch. On a saved Free Draw painting, “Open Edit sketch” reopens the drawing and “Open Bank in 3D” opens its tilt controls. “Open Camber in 3D” opens the installed road editor for a Free Draw or LiDAR draft. Open **Contour Wizard** inside either editor to change the road. Select an example or type your own request. Review the proposed numbers, then choose **Apply** or **Discard**. Use the editor’s **Undo** to reverse a change. If you move or switch roads, ask again at the new position.
 
 **Repair a tight turn** · The source preview automatically smooths steep banks when you reopen an older Free Draw painting. It keeps the lane and placement coordinates. To also review a change to verge width, try “Fix the kinks” or “Smooth out the ridges”. The Wizard checks both verges, compares the driving lane and estimates how many placements will still fit. Choose **Create smoothed copy** to keep the original and open a separate project. Review the banks and scenery in Driver before saving further edits. New Free Draw stages already taper the inside verge, carry gravel around the apex and spread the height difference between nearby turns. Close roads at different elevations can still require steep banks.

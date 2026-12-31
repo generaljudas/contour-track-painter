@@ -8,7 +8,7 @@ export const shortcuts=['newTrack','paint','saveDraft','build','driverMode','dra
 export const examples=['Roadside Rows','Nearby Cleanup','Hillside Groves','Corner Scout','Slope Changes'];
 const navigation=['editRoad','roadBack',...shortcuts];
 export const roadOperations={
- plan:['stage','straight','leftHairpin','rightHairpin','roadWidth','grade','bank','lift','bankTurns'],
+ plan:['openBends','stage','straight','leftHairpin','rightHairpin','roadWidth','grade','bank','lift','bankTurns'],
  installed:['bank','bankWidth','smoothing'],survey:['section']
 };
 export const vocabulary={
@@ -38,6 +38,12 @@ export function checkActions(actions){
   if(Array.isArray(vocabulary[op])&&!vocabulary[op].includes(value))bad();
   if(op==='roadEdit'){
    const parts=detail.split(',');
+   if(value==='openBends'){
+    const [factor,count]=parts.map(Number);
+    if(parts.length!==2||!parts.every(numeric)||factor<=1||factor>2||
+       !Number.isInteger(count)||count<1||count>12)bad();
+    return {op,value,detail};
+   }
    if(value==='stage'){
     const [length,style,terrain,width]=parts;
     if(parts.length!==4||!numeric(length)||Number(length)<500||Number(length)>10000||
@@ -77,6 +83,8 @@ function numeric(text){return /^-?\d+(?:\.\d+)?$/.test(text)&&Number.isFinite(Nu
 export function checkRoadPlan(state,actions){
  if(!Array.isArray(actions)||!actions.length||actions.length>6)throw Error('Choose up to six sketch edits.');
  const steps=actions.map(action=>checkRoadAction(state.mode,action));
+ if(steps.some(([op])=>op==='openBends')&&(state.bendRefit!==1||steps.length!==1))
+  throw Error('Preview bend changes separately in Free Draw.');
  if(steps.some(([op])=>op==='stage')&&(state.stageGenerator!==1||steps.length!==1))
   throw Error('Generate a new stage separately.');
  if(steps.length>1||steps.some(([op])=>['lift','bankTurns'].includes(op))){
