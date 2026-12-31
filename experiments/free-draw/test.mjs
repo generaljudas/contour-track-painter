@@ -479,3 +479,85 @@ test('preview and inward banking follow both sides of a tight hairpin',()=>{
     assert.equal(g.build({...route.doc,camber}).warning,'');
   }
 });
+
+test('local refit opens linked bends at the viewer with fixed joins and variable width',()=>{
+  let seed=17;
+  const random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+  for(const style of ['wild','flowing','fast']){
+    const {road}=generateStage(g,2647,style,'rolling',6,random);
+    const before=g.build({...road.doc,width:[[0,5],[.6,7],[1,5.5]]});
+    const saved=JSON.stringify(before.doc);
+    const {doc,from,to,count}=g.openBends(before,1442,1.3,4);
+    const after=g.build(doc);
+    assert.equal(count,4);
+    assert.equal(JSON.stringify(before.doc),saved);
+    assert.deepEqual({...doc,path:before.doc.path},before.doc);
+    assert.equal(after.warning,'');
+    assert.ok(before.handles[from].s>=1442);
+    const outside=r=>r.line.filter(p=>p.s<=r.handles[from].s||p.s>=r.handles[to].s).map(p=>[p.x,p.y]);
+    assert.deepEqual(outside(after),outside(before));
+    function curvature(r){
+      const line=r.line.filter(p=>p.s>=r.handles[from].s&&p.s<=r.handles[to].s);
+      return line.slice(1).reduce((sum,p,i)=>{
+        const d=p.heading-line[i].heading;
+        return sum+Math.atan2(Math.sin(d),Math.cos(d))**2/(p.s-line[i].s);
+      },0)/(line.at(-1).s-line[0].s);
+    }
+    assert.ok(curvature(after)<curvature(before));
+    assert.throws(()=>g.openBends(before,before.length,1.3,4),/No editable/);
+  }
+});
+
+test('the approach to a native hairpin keeps its position and direction',()=>{
+  const before=g.build(g.example());
+  const fit=g.openBends(before,0,1.3,12);
+  const after=g.build(fit.doc);
+  const pin=before.doc.path.findIndex(p=>p.turn);
+  assert.ok(fit.to<pin);
+  const tail=r=>r.handles.slice(pin).map(p=>[p.x,p.y]);
+  assert.deepEqual(tail(after),tail(before));
+});
+
+import math from './road-math.js';
+test('inspect sampled bends without sending coordinates and compare a custom line',()=>{
+  const r=g.build(g.example()),saved=JSON.stringify(r.doc);
+  const data=math.inspect(r,150);
+  assert.ok(data.bends.some(b=>b[2]>30)&&data.bends.some(b=>b[2]<-30));
+  assert.equal(data.ahead[0][0],150);
+  assert.equal(data.samples[0].length,6);
+  assert.ok(data.tightest.length);
+  const result=math.solve(r,0,{from:'here',to:500,right:'k sign a *',forward:'u pi * sin',score:'rms'});
+  assert.equal(result.score,Math.min(...result.trials.filter(t=>!t.error).map(t=>t.score)));
+  assert.deepEqual(result.checked.doc.path.slice(6),r.doc.path.slice(6));
+  assert.equal(JSON.stringify(r.doc),saved);
+  assert.throws(()=>math.solve(r,0,{from:0,to:'finish',right:'1'}),/semicircle/);
+});
+
+test('a novel chicane on a two-point straight retains its joins',()=>{
+  const r=g.build(sketch([[0,0],[500,0]]));
+  const {checked}=math.solve(r,100,{from:'here',to:400,right:'u 2 * pi * sin a *',trials:[4,7]});
+  assert.equal(checked.warning,'');
+  assert.deepEqual(checked.doc.path[0],[0,0]);
+  assert.deepEqual(checked.doc.path.at(-1),[500,0]);
+  assert.ok(checked.line.some(p=>p.y>6)&&checked.line.some(p=>p.y< -6));
+  assert.ok(checked.line.filter(p=>p.x<100||p.x>400).every(p=>Math.abs(p.y)<1e-8));
+});
+
+test('profile programs sample other stations, reject invalid trials and optimise measured width',()=>{
+  const r=g.build(sketch([[0,0],[500,0]]));
+  const spec={from:100,to:400,rise:'u pi * 4 * sin',camber:'u pi * sin neg',width:'a',trials:[9,2,1],score:'maxWidth 6.5 - abs'};
+  const {checked,a,trials}=math.solve(r,0,spec);
+  assert.equal(a,1);
+  assert.ok(trials[0].error);
+  near(checked.curves.width(.5),6.5);
+  near(checked.curves.camber(.5),-1);
+  near(checked.curves.width(.05),5.5);
+  assert.deepEqual(checked.doc.path,r.doc.path);
+  const moved=math.solve(checked,0,{from:100,to:400,rise:'s 20 - heightAt z -'});
+  near(bank.sample(moved.checked,220).z,bank.sample(checked,200).z);
+  assert.throws(()=>math.solve(r,0,{...spec,width:'40'}),/No valid trial/);
+  assert.throws(()=>math.solve(r,0,{...spec,rise:'1 0 /'}),/non-finite/);
+  assert.throws(()=>math.solve(r,0,{...spec,rise:'document.cookie'}),/Unknown token/);
+  assert.throws(()=>math.solve(r,0,{...spec,score:'constructor'}),/Unknown token/);
+  assert.throws(()=>math.solve(r,0,{...spec,score:'1 2'}),/one number/);
+});

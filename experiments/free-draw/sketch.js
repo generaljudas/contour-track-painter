@@ -527,13 +527,41 @@ function wizardSketch(){
   const current=()=>ready()&&route===before&&position()===station&&mode===($('ride').hidden?'plan':tool);
   const {length,line}=route;
   const sample=length?Banking.sample(route,station):null;
-  const state={mode,stageGenerator:1,sketchEdits:1,length:Math.round(length),station:Math.round(station),points:doc.path.length,
+  const state={mode,stageGenerator:1,bendRefit:1,sketchEdits:1,length:Math.round(length),station:Math.round(station),points:doc.path.length,
     variableWidth:doc.width.some(p=>p[1]!==doc.width[0][1]),
     width:sample?.width,bank:sample?-Math.atan(sample.camber/100)*180/Math.PI:0,
     grade:sample?.grade,warning:route.warning,
     peakGrade:route.peak,relief:line.length?Math.max(...line.map(p=>p.z))-Math.min(...line.map(p=>p.z)):0,
     widthRange:[Math.min(...doc.width.map(p=>p[1])),Math.max(...doc.width.map(p=>p[1]))]};
+  if(length)Object.assign(state,{roadMath:1,survey:RoadMath.inspect(route,station)});
   function propose(kind,value,span,terrain,width){
+    if(kind==='design'){
+      const {checked,lo,hi,finish:end,a,stats,before:original,trials}=RoadMath.solve(route,station,value);
+      const plan=finish(checked,false,[]);
+      const sample=(r,to)=>Array.from({length:301},(_,i)=>{
+        const p=Banking.sample(r,lo+(to-lo)*i/300);
+        return [p.x,p.y,p.z,p.width,p.camber];
+      });
+      const comparison=[sample(route,hi),sample(checked,end)];
+      const radius=k=>k<.0001?'straight':Math.round(1/k)+' m';
+      const summary='Design · '+Math.round(lo)+'–'+Math.round(hi)+' m · '+trials.filter(t=>!t.error).length+
+        ' of '+trials.length+' trials valid · selected a = '+a+'\n'+
+        'Tightest sampled radius '+radius(original.peak)+' → '+radius(stats.peak)+
+        ' · peak grade '+original.grade.toFixed(1)+' → '+stats.grade.toFixed(1)+'%\n'+
+        'Width '+stats.minWidth.toFixed(1)+'–'+stats.maxWidth.toFixed(1)+' m · gold original, blue proposed.'+plan.summary;
+      return {...plan,summary,comparison,trials,graphs:['rise','width','camber'].filter(k=>k in value)};
+    }
+    if(kind==='openBends'){
+      const {doc:next,count,from,to}=FreeDraw.openBends(route,station,value,span);
+      const checked=build(next);
+      if(checked.warning)throw Error(checked.warning+'. Try fewer bends or a smaller change.');
+      const plan=finish(checked,false,[]);
+      const samples=r=>r.line.filter(p=>p.s>=r.handles[from].s&&p.s<=r.handles[to].s).map(p=>[p.x,p.y,p.z]);
+      const summary='Open '+count+' bend'+(count===1?'':'s')+' · '+Math.round(route.handles[from].s)+'–'+
+        Math.round(route.handles[to].s)+' m · target radius ×'+value+'. Width profile retained.\n'+
+        'Gold shows the original, blue shows the proposed line. '+plan.summary;
+      return {...plan,summary,comparison:[samples(route),samples(checked)]};
+    }
     if(kind==='stage'){
       const {road,bends,hairpins}=generateStage(FreeDraw,value,span,terrain,width);
       const {line}=road;
@@ -603,6 +631,9 @@ function wizardSketch(){
       fit||=change.fit;
       summary.push(change.summary);
     }
+    return finish(checked,fit,summary);
+  }
+  function finish(checked,fit,summary){
     if(JSON.stringify(doc)===JSON.stringify(checked.doc))throw Error('The sketch already has those settings.');
     if(checked.peak>50&&checked.peak>route.peak+.01)
       throw Error('That would make the slope steeper than 50%. Try a smaller rise or a longer approach.');

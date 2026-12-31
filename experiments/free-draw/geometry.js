@@ -313,6 +313,101 @@ const FreeDraw = (() => {
     });
     return {...layout, curves, peak, warning, doc};
   }
+  // Fit signed inverse radii on the control polygon. A cubic span depends
+  // on both neighbouring handles, so leave two fixed handles at each join.
+  function openBends(route,station,factor,count) {
+    const {handles:h,doc}=route;
+    const path=doc.path.map(p=>Array.isArray(p)?p.slice():p);
+    const start=h.findIndex(p=>p.s>=station);
+    const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+    function curvature(i) {
+      const a=path[i-1], b=path[i], c=path[i+1];
+      return 2*((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]))/
+        (distance(a,b)*distance(b,c)*distance(a,c));
+    }
+    // A native semicircle derives its position from its entry. Stop before
+    // it so a change in approach cannot move the rest of the road.
+    const pin=path.findIndex((p,i)=>i>start&&p.turn);
+    const end=pin<0?path.length:pin;
+    const first=start<0?end:start+(path[start].turn?3:2), bends=[];
+    let last, previous=0;
+    // Keep the final approach heading fixed when a semicircle follows.
+    const stop=pin<0?end-1:end-2;
+    for(let i=first;i<stop;i++){
+      const k=curvature(i);
+      if(Math.abs(k)<.001)continue;
+      if(k*previous<=0||h[i].s-h[last].s>100&&i>last+1){
+        if(bends.length===count)break;
+        bends.push(i);
+      }
+      last=i;
+      previous=k;
+    }
+    if(!bends.length)throw Error('No editable bends ahead before the finish or a fixed hairpin. Move back a little or try after the hairpin.');
+    // Minimise radius error while penalising shifts of the original points.
+    // Include the shoulders in the cost to avoid concentrating curvature
+    // just outside the requested range. Never reverse a distinct turn.
+    // Signed curvature at both ends of the same cubic used in plan().
+    // The end tangent bisects the incoming and outgoing directions.
+    function ends(i){
+      const dir=j=>Math.atan2(path[j+1][1]-path[j][1],path[j+1][0]-path[j][0]);
+      const d=distance(path[i],path[i+1]), angle=dir(i);
+      const half=x=>Math.atan2(Math.sin(x),Math.cos(x))/2;
+      const a=i>0&&Array.isArray(path[i-1])?half(angle-dir(i-1)):0;
+      const b=i+2<end?half(dir(i+1)-angle):0;
+      const shared=2*Math.sin(a+b);
+      return [(6*Math.sin(a)-shared)/d,(6*Math.sin(b)-shared)/d];
+    }
+    const original=new Map();
+    for(let i=first-2;i<=last+1&&i<end-1;i++){
+      original.set(i,{k:i>=first-1?curvature(i):0,limits:ends(i)});
+    }
+    function cost(lo,hi){
+      let sum=0;
+      for(let i=lo;i<=hi;i++)sum+=(distance(path[i],doc.path[i])/60)**2;
+      for(let j=lo-2;j<=hi+1;j++){
+        const ref=original.get(j);
+        if(!ref)continue;
+        if(j>=lo-1&&Math.abs(ref.k)>=.001&&ref.k*curvature(j)<=0)return Infinity;
+        const limits=ends(j);
+        for(let side=0;side<2;side++){
+          const k=limits[side],old=ref.limits[side];
+          const target=j+side<first||j+side>last?old:old/factor;
+          const excess=Math.max(0,Math.abs(k)-Math.abs(old));
+          sum+=((k-target)/.015)**2+8*(excess/.015)**2;
+        }
+      }
+      return sum;
+    }
+    // Move neighbouring handles together first. Moving a single handle on
+    // a densely sampled arc mostly transfers curvature to its neighbours.
+    for(let step=8;step>=.015;step/=2){
+      for(const radius of [16,8,4,2,1]){
+        for(let i=first;i<=last;i+=Math.max(1,radius/2)){
+          const lo=Math.max(first,i-radius+1),hi=Math.min(last,i+radius-1);
+          for(let axis=0;axis<2;axis++){
+            const base=path.slice(lo,hi+1).map(p=>p[axis]);
+            function move(delta){
+              for(let j=lo;j<=hi;j++){
+                const w=.5+.5*Math.cos(Math.PI*(j-i)/radius);
+                path[j][axis]=base[j-lo]+delta*w;
+              }
+            }
+            let best=0, score=cost(lo,hi);
+            for(const delta of [-step,step]){
+              move(delta);
+              const trial=cost(lo,hi);
+              if(trial<score){score=trial;best=delta}
+            }
+            move(best);
+          }
+        }
+      }
+    }
+    const from=first-2,to=Math.min(end-1,last+2);
+    return {doc:{...doc,path},count:bends.length,from,to};
+  }
+
   // Sample signed heading changes on a metre grid. A wrapped heading
   // must not turn a small bend past north into a full reverse lock.
   function bankTurns({line,length},degrees) {
@@ -374,6 +469,6 @@ const FreeDraw = (() => {
     return p.z+Math.min(d,edge)*Math.sign(offset)*p.camber/100
       + Math.max(0,d-edge-.9)*slope/100;
   }
-  return {blank,example,fields,constant,profile,build,bankTurns,vergeLimits,height,lift,drawElevation,setHeights,fullSlope};
+  return {blank,example,fields,constant,profile,build,openBends,bankTurns,vergeLimits,height,lift,drawElevation,setHeights,fullSlope};
 })();
 if (typeof module!=='undefined') module.exports=FreeDraw;
