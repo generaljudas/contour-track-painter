@@ -21,6 +21,16 @@ def terrain(value):
 
 
 class HorizonTests(unittest.TestCase):
+    def test_heights_blend_across_switchback_midline(self):
+        from dune_surround import _bank_elevations
+        rim = np.array([[x, side*160., side*70.] for x in range(-360, 361, 12) for side in [-1., 1.]])
+        xy = np.array([[0., y] for y in [-160, -1, 0, 1, 160]])
+        z = _bank_elevations(rim, xy, 160.-abs(xy[:, 1]), np.array([-70., -70., -70., 70., 70.]))
+        self.assertEqual(z[0], -70.)
+        self.assertEqual(z[-1], 70.)
+        self.assertAlmostEqual(z[2], 0.)
+        self.assertLess(np.ptp(z[1:4]), 2.)
+
     def test_desert_fill_ridges_keep_the_survey_seam(self):
         value = road()
         track = SimpleNamespace(road=value, points=np.asarray(value['centre']))

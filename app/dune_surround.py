@@ -47,7 +47,7 @@ def _phase(variation):
     return np.array([variation*723., variation*1279.])
 
 
-def _forest_ridges(points, top, distance):
+def _forest_ridges(points, top, distance, filter_m=FOREST_FILTER_M):
     """Resample the wooded skyline and its lighting from one smooth height field."""
     from scipy.interpolate import RectBivariateSpline
     from scipy.ndimage import gaussian_filter
@@ -72,7 +72,7 @@ def _forest_ridges(points, top, distance):
             np.add.at(height, (i+x, j+y), weight*points[:, 2])
             np.add.at(mass, (i+x, j+y), weight)
     # Normalized convolution avoids dragging the circular boundary down to zero.
-    sigma = FOREST_FILTER_M/step
+    sigma = filter_m/step
     field = gaussian_filter(height, sigma)/np.maximum(gaussian_filter(mass, sigma), 1.e-9)
     surface = RectBivariateSpline(np.arange(shape[0]), np.arange(shape[1]), field)
     # Keep the surveyed heights and a buffer beyond the planted band.
@@ -83,6 +83,28 @@ def _forest_ridges(points, top, distance):
     analytic = np.column_stack((-surface.ev(x, y, dx=1), -surface.ev(x, y, dy=1), np.full(len(x), step)))
     analytic /= np.linalg.norm(analytic, axis=1)[:, None]
     return far, analytic
+
+
+def _bank_elevations(rim, xy, distance, local):
+    """Blend multiple arms of a switchback before their closest edges swap."""
+    _, groups = np.unique(np.floor(rim[:, :2]/12.), axis=0, return_inverse=True)
+    bins = np.bincount(groups)
+    samples = np.column_stack([np.bincount(groups, c)/bins for c in rim[:, :3].T])
+    tree = cKDTree(samples[:, :2])
+    k = list(range(1, min(128, len(samples))+1))
+    out = local.copy()
+    active = np.flatnonzero((distance > 4.) & (distance < RIM_BLEND_M))
+    for begin in range(0, len(active), 4096):
+        ids = active[begin:begin+4096]
+        d, hit = tree.query(xy[ids], k=k)
+        width = np.maximum(12., distance[ids, None]*.92)
+        penalty = .5*(d/width)**2
+        weights = np.exp(penalty[:, :1]-penalty)
+        if len(samples) > len(k):
+            weights -= weights[:, -1:].copy()
+        height = (samples[hit, 2]*weights).sum(axis=1)/np.maximum(weights.sum(axis=1), 1.e-9)
+        out[ids] += _smoothstep((distance[ids]-4.)/30.)*(height-local[ids])
+    return out
 
 
 def _exterior(track, rim, edges, ridge, forest=False, elatia=False):
@@ -142,6 +164,8 @@ def _exterior(track, rim, edges, ridge, forest=False, elatia=False):
     distance = neighbours[:, 0]
     weights = 1/np.maximum(neighbours, 1.)**3
     edge_height = (weights*rim[indices, 2]).sum(axis=1)/weights.sum(axis=1)
+    if elatia:
+        edge_height = _bank_elevations(rim, exterior, distance, edge_height)
     # Keep the measured edge heights. Ease the surrounding fill down from the
     # survey, then fade into the actual dune field beyond the foreground.
     base = 165.7905515424638 if ridge else float(np.median(track.points[:, 2]))-62.
@@ -177,7 +201,10 @@ def _exterior(track, rim, edges, ridge, forest=False, elatia=False):
             heights += near*smooth(distance/225.)*(1-smooth(distance/1200.))
             ridges = (245 + 154*noise(uv, 950., 353) + 78*noise(uv, 390., 77)
                       + 58*(1-abs(noise(uv, 210., 46))))
-            heights += ridges*smooth((distance-860.)/2350.)
+            # Leave gaps between the foothills and the far range.
+            heights -= 56*smooth((distance-450.)/900.)
+            heights += ridges*smooth((distance-1400.)/2400.)
+            heights += (48*noise(uv, 220., 84)+28*noise(uv, 120., 9))*smooth((distance-550.)/920.)
         if samples is not None and len(samples):
             # Fade measured relief into the procedural surface at the far margin.
             z = heights[:len(samples)]
@@ -246,13 +273,13 @@ def prepare_terrain(track, *, rim_normals=None, forest=False, elatia=False):
         heights = elevations(variation)
         points[len(rim):len(rim)+len(exterior), 2] = heights
         if forest or elatia:
-            far, ridge_normals = _forest_ridges(points, top, position_distance)
+            far, ridge_normals = _forest_ridges(points, top, position_distance, 44. if elatia else FOREST_FILTER_M)
             heights = points[len(rim):len(rim)+len(exterior), 2]
         if track.road.get('sketch_hills'):
             from horizon import fit_grades
             free = np.zeros(len(points), bool)
             region = slice(len(rim), len(rim)+len(exterior))
-            free[region] = position_distance[region] < 140.
+            free[region] = position_distance[region] < (365. if elatia else 140.)
             fit_grades(points, top, free, exterior=True)
         points[lower, 2] = min(heights.min(), rim[:, 2].min())-2000
         normals = _normals(points, top, adjacency, n)
@@ -292,7 +319,7 @@ def prepare_terrain(track, *, rim_normals=None, forest=False, elatia=False):
             report.update(relief_m=round(float(np.ptp(heights)), 2), forest_version=6,
                           ridge_filter_m=FOREST_FILTER_M, ridge_blend_m=[FOREST_KEEP_M, FOREST_BLEND_M])
         elif elatia:
-            report.update(elatia_ridges=True, ridge_filter_m=FOREST_FILTER_M,
+            report.update(elatia_ridges=True, ridge_filter_m=44.,
                           relief_m=round(float(np.ptp(heights)), 2))
         else:
             report.update(analytical_normals_from_survey_edge_m=RIM_BLEND_M,

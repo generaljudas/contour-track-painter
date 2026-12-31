@@ -369,12 +369,12 @@ def cut_banks(road, assets, manual, prefix):
     clear = road._project(xy, sorted_candidates=True)[3]
     bed = .61*noise(xy, 8., 47)+.39*noise(xy, 2.8, 25)
     chance = smooth((grade-.52)/.57)*(.09+.77*smooth((bed+.28)/.54))
-    size = rng.uniform(1.6, 5.9, len(xy))*(.8+.4*smooth(bed+.45))
+    size = rng.uniform(1.2, 4.15, len(xy))*(.8+.4*smooth(bed+.45))
     radius = .38*size
     keep = (clear > radius+.55) & (rng.random(len(xy)) < chance)
     if len(manual):
         keep &= cKDTree(manual).query(xy)[0] > radius+.65
-    stone = rng.choice(assets, len(xy), p=[.12,.17,.6,.11])
+    stone = rng.choice(assets, len(xy), p=[.15,.24,.46,.15])
     angle = rng.uniform(-np.pi, np.pi, len(xy))
     return [dict(id=prefix+'cut-'+str(j), asset=str(stone[j]), x=float(xy[j, 0]),
                  y=float(xy[j, 1]), scale=float(size[j]), angle=float(angle[j]), radius=1.)

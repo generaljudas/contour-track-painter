@@ -10,13 +10,13 @@ REACH = 1500.
 
 def candidates(track, ground, plane):
     rng = np.random.default_rng(90927 if plane else 24387)
-    xy = lattice(track, 24. if plane else 10., REACH, rng)
+    xy = lattice(track, 21. if plane else 9., REACH, rng)
     distance, index = track.index.query(xy)
     # Break up the outer edge in broad stands and leave gaps across valleys.
     patch = .6*noise(xy, 112., 27)+.4*noise(xy, 42., 19)
     start = smooth((distance-650.)/200.) if plane else smooth((distance-275.)/130.)
     end = smooth((REACH-distance)/(440.+190.*noise(xy, 185., 9)))
-    cover = (.26 if plane else .63)*smooth((patch+.32)/.72)
+    cover = (.4 if plane else .69)*smooth((patch+.32)/.72)
     take = rng.random(len(xy)) < start*end*cover
     xy, index = xy[take], index[take]
     slopes = np.empty((len(xy), 2))
