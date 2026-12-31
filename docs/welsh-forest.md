@@ -2,6 +2,14 @@
 
 [Contour 0.3.27 for Windows](getting-started.md#choose-your-ecosystem) includes Welsh Forest as **Forest Gravel**. These trials used successive builds on one installation. They document what appeared in offline replay and leave full driving and performance checks open. See the [engineering index](engineering.md), [performance study](stage-performance/README.md) and [review procedure](../build/StageInspection/README.md).
 
+## Forest Gravel tyre continuity (source only)
+
+A straight line can appear where dark tyre grooves stop together across the lane. Rebuild the saved route with the v5 Forest Gravel writer to regenerate the surface. The Windows 0.3.27 download and previously installed stages retain the earlier mapping. No new ecosystem fill or draft conversion is required.
+
+The fine layers now shift by 20 and 10 repeats so their phases agree at both unit scale and 0.3 scale. The two coarse layers share a 96 m pitch centred on the route. At 1.5 m row spacing, each step is 1/64 of a repeat. Long routes shift by 60 repeats to retain half-precision detail. Denser surveys use a finer grid and shorter shifts. The tyre mask smooths bend intensity over distance and samples each wheel path at a different offset.
+
+Check a dry replay at the same bend, camera angle and lighting before and after rebuilding. Look for abrupt changes across both wheel paths and along the shoulder. Offline mesh tests cannot determine which material layer caused a particular visible line.
+
 ## Method
 
 Use the bundled Hafren Ridge survey for repeatable runs on bends, crests and cut banks. The 5.36 km [Welsh Government LiDAR and OpenStreetMap starter](../app/sample-data/starter-roads/README.md) includes approach and runout. This is an original route, with no claim to the exact competitive itinerary. Preserve the original road geometry, physical surface, timing and replay logic. The builder resolves meshes and material templates from the owner's supported ACR installation. Keep game assets and cooked packages out of the source tree. [Licensing and credits](licensing.md)

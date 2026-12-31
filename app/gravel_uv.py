@@ -11,7 +11,7 @@ VERSION = 2
 PERIOD = 16
 
 
-def local_section(section, *, metres_per_tile=3.6, shift_last=True, period=PERIOD):
+def local_section(section, *, metres_per_tile=3.6, shift_last=True, period=PERIOD, coarse_shift=None):
     """Split only render vertices shared across different whole-tile offsets.
 
     A per-vertex modulo would interpolate backwards over a seam. All three
@@ -36,7 +36,7 @@ def local_section(section, *, metres_per_tile=3.6, shift_last=True, period=PERIO
     # have different triangulations. Even different groups agree modulo one.
     fine = uv[:, 1]
     groups = np.floor(fine[faces].min(axis=1)/period + .5 + 1.e-10).astype(np.int64)
-    if not groups.any():
+    if not groups.any() and coarse_shift is None:
         return section, 0
     # One render vertex per (origin, original vertex). Keep a shared fan
     # inside each run. No changes to the original road or collision cache.
@@ -44,7 +44,8 @@ def local_section(section, *, metres_per_tile=3.6, shift_last=True, period=PERIO
     unique, inverse = np.unique(keys, return_inverse=True)
     group, source = np.divmod(unique, len(records))
     local = records[source]
-    coarse = np.rint(group*period*metres_per_tile/100)
+    metres = group*period*metres_per_tile
+    coarse = np.rint(metres/100) if coarse_shift is None else coarse_shift(metres)
     last = coarse if shift_last else np.zeros_like(coarse)
     shifts = np.column_stack((group*period, group*(period//2), coarse, last))
     local['uv'][:, 1::2] -= shifts

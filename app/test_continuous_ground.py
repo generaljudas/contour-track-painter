@@ -67,6 +67,34 @@ class GravelUVTests(unittest.TestCase):
         triangles = start[:, None, None]+np.array([[0, 1, 7], [7, 1, 8]])
         return write_section(points, triangles.reshape(-1, 3), True, 7)
 
+    def test_forest_texture_phase_and_wheel_paths(self):
+        from gravel_surface import _map
+        for rows, pitch in ((3600, 1.5), (8200, 1.5), (3200, 1.)):
+            lane = self.strip(rows, pitch)
+            s = np.arange(rows)*pitch
+            station = np.repeat(s, 7)
+            bends = (s, np.sin(s*.04))
+            mapped = _map(lane, True, station, forest=True, bends=bends)
+            original = arrays(lane)[1]
+            result = attrs(mapped)[arrays(mapped)[1]]
+            for key in ('position', 'normal', 'tangent'):
+                np.testing.assert_array_equal(result[key], attrs(lane)[key][original])
+            v = result['uv'][..., 1::2].astype(np.float16).astype(float)
+            fine = np.rint(station/4.05*128)/128
+            steps = 64 if pitch == 1.5 else 128
+            coarse = np.rint(station/96*steps)/steps - round(s[-1]/192)
+            expected = np.column_stack((fine, .5+fine*.5, coarse, coarse))[original]
+            shift = expected-v
+            np.testing.assert_array_equal(shift[:, 1:], np.repeat(shift[:, :1], 2, axis=1))
+            np.testing.assert_array_equal(shift % 10, 0.)
+            if rows == 3600:
+                np.testing.assert_array_equal(shift[..., 2:], 0.)
+            wear = np.empty(rows*7, dtype=int)
+            wear[original] = result['color'] >> 24
+            changes = np.diff(wear.reshape(rows, 7)[:, [2, 4]], axis=0) != 0
+            self.assertGreater(changes.any(axis=1).sum(), 100)
+            self.assertLess(changes.all(axis=1).sum(), .5*changes.any(axis=1).sum())
+
     def test_long_lane_keeps_phase_and_interpolation_at_every_seam(self):
         from gravel_uv import local_section
         from camber_geometry import _shading_groups
@@ -259,6 +287,10 @@ class ContinuousGroundTests(unittest.TestCase):
                 d = stations(parts)
                 mapped = [_map(part, i == 0, d[i], trim=i == len(parts)-1) for i, part in enumerate(parts)]
                 _join(mapped)
+                from gravel_surface import _bend_wear
+                bends = _bend_wear(lane, d[0])
+                _join([_map(part, i == 0, d[i], trim=i == len(parts)-1, forest=True, bends=bends)
+                       for i, part in enumerate(parts)])
                 orig = attrs(parts[-1])[arrays(parts[-1])[1]]['uv'][..., 0]
                 edge = attrs(mapped[-1])[arrays(mapped[-1])[1]]['uv'][..., 0]
                 self.assertTrue(np.all(edge[orig == 1.] == 1.))
