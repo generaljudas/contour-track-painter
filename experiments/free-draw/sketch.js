@@ -527,13 +527,24 @@ function wizardSketch(){
   const current=()=>ready()&&route===before&&position()===station&&mode===($('ride').hidden?'plan':tool);
   const {length,line}=route;
   const sample=length?Banking.sample(route,station):null;
-  const state={mode,stageGenerator:1,sketchEdits:1,length:Math.round(length),station:Math.round(station),points:doc.path.length,
+  const state={mode,stageGenerator:1,bendRefit:1,sketchEdits:1,length:Math.round(length),station:Math.round(station),points:doc.path.length,
     variableWidth:doc.width.some(p=>p[1]!==doc.width[0][1]),
     width:sample?.width,bank:sample?-Math.atan(sample.camber/100)*180/Math.PI:0,
     grade:sample?.grade,warning:route.warning,
     peakGrade:route.peak,relief:line.length?Math.max(...line.map(p=>p.z))-Math.min(...line.map(p=>p.z)):0,
     widthRange:[Math.min(...doc.width.map(p=>p[1])),Math.max(...doc.width.map(p=>p[1]))]};
   function propose(kind,value,span,terrain,width){
+    if(kind==='openBends'){
+      const {doc:next,count,from,to}=FreeDraw.openBends(route,station,value,span);
+      const checked=build(next);
+      if(checked.warning)throw Error(checked.warning+'. Try fewer bends or a smaller change.');
+      const plan=finish(checked,false,[]);
+      const samples=r=>r.line.filter(p=>p.s>=r.handles[from].s&&p.s<=r.handles[to].s).map(p=>[p.x,p.y,p.z]);
+      const summary='Open '+count+' bend'+(count===1?'':'s')+' · '+Math.round(route.handles[from].s)+'–'+
+        Math.round(route.handles[to].s)+' m · target radius ×'+value+'. Width profile retained.\n'+
+        'Gold shows the original, blue shows the proposed line. '+plan.summary;
+      return {...plan,summary,comparison:[samples(route),samples(checked)]};
+    }
     if(kind==='stage'){
       const {road,bends,hairpins}=generateStage(FreeDraw,value,span,terrain,width);
       const {line}=road;
@@ -603,6 +614,9 @@ function wizardSketch(){
       fit||=change.fit;
       summary.push(change.summary);
     }
+    return finish(checked,fit,summary);
+  }
+  function finish(checked,fit,summary){
     if(JSON.stringify(doc)===JSON.stringify(checked.doc))throw Error('The sketch already has those settings.');
     if(checked.peak>50&&checked.peak>route.peak+.01)
       throw Error('That would make the slope steeper than 50%. Try a smaller rise or a longer approach.');

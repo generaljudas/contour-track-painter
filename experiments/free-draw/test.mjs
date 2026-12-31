@@ -479,3 +479,41 @@ test('preview and inward banking follow both sides of a tight hairpin',()=>{
     assert.equal(g.build({...route.doc,camber}).warning,'');
   }
 });
+
+test('local refit opens linked bends at the viewer with fixed joins and variable width',()=>{
+  let seed=17;
+  const random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+  for(const style of ['wild','flowing','fast']){
+    const {road}=generateStage(g,2647,style,'rolling',6,random);
+    const before=g.build({...road.doc,width:[[0,5],[.6,7],[1,5.5]]});
+    const saved=JSON.stringify(before.doc);
+    const {doc,from,to,count}=g.openBends(before,1442,1.3,4);
+    const after=g.build(doc);
+    assert.equal(count,4);
+    assert.equal(JSON.stringify(before.doc),saved);
+    assert.deepEqual({...doc,path:before.doc.path},before.doc);
+    assert.equal(after.warning,'');
+    assert.ok(before.handles[from].s>=1442);
+    const outside=r=>r.line.filter(p=>p.s<=r.handles[from].s||p.s>=r.handles[to].s).map(p=>[p.x,p.y]);
+    assert.deepEqual(outside(after),outside(before));
+    function curvature(r){
+      const line=r.line.filter(p=>p.s>=r.handles[from].s&&p.s<=r.handles[to].s);
+      return line.slice(1).reduce((sum,p,i)=>{
+        const d=p.heading-line[i].heading;
+        return sum+Math.atan2(Math.sin(d),Math.cos(d))**2/(p.s-line[i].s);
+      },0)/(line.at(-1).s-line[0].s);
+    }
+    assert.ok(curvature(after)<curvature(before));
+    assert.throws(()=>g.openBends(before,before.length,1.3,4),/No editable/);
+  }
+});
+
+test('the approach to a native hairpin keeps its position and direction',()=>{
+  const before=g.build(g.example());
+  const fit=g.openBends(before,0,1.3,12);
+  const after=g.build(fit.doc);
+  const pin=before.doc.path.findIndex(p=>p.turn);
+  assert.ok(fit.to<pin);
+  const tail=r=>r.handles.slice(pin).map(p=>[p.x,p.y]);
+  assert.deepEqual(tail(after),tail(before));
+});

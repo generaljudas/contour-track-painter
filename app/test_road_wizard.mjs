@@ -113,3 +113,21 @@ await assert.rejects(plan(updatedContext,Array(7).fill(road('straight','10'))));
 const repair={op:'editRoute',value:'verges',detail:''};
 await assert.rejects(plan({state:{freeDraw:true},turns:[]},[repair]));
 assert.deepEqual((await plan({state:{freeDraw:true,vergeReview:1},turns:[]},[repair])).actions,[repair]);
+
+const local={...extended,state:{...extended.state,bendRefit:1,variableWidth:true}};
+const initial=road('openBends','1.4,4');
+const revised=road('openBends','1.3,4');
+const prompt='The next several turns, keep them in the same pattern but wider. As if we multiplied the stage size by 1.4x, keeping the same road width';
+assert.deepEqual((await roadReply(offline,local,prompt,[])).operation,initial);
+const history=[{request:prompt,actions:[initial],outcome:'Proposed only.'}];
+assert.deepEqual((await roadReply(offline,local,'ok proceed, but make it 1.3 insttead',history)).operation,revised);
+assert.deepEqual((await roadReply(offline,local,'Open the next 4 bends by 30%',[])).operation,revised);
+assert.equal((await roadReply(hosted,local,'thats fine',history)).operation,undefined);
+assert.deepEqual((await roadReply(hosted,local,'Draw a new stage',[])).operation,wild);
+const bendContext={state:{roadEditor:local.state},turns:[]};
+assert.deepEqual((await plan(bendContext,[revised])).actions,[revised]);
+await assert.rejects(plan(updatedContext,[revised]));
+await assert.rejects(plan(bendContext,[revised,bank]));
+for(const detail of ['1.2','1,3','2.1,3','1.3,0','1.3,3.5','1.3,13'])
+ assert.throws(()=>checkRoadAction('plan',road('openBends',detail)));
+assert.equal((await roadReply(hosted,local,'Draw a new section on this stage',history)).operation,undefined);
