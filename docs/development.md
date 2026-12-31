@@ -393,6 +393,12 @@ The immutable ground cache can be reused. Older standard paintings get one full 
 
 Run `test_replay_cameras`, `test_incremental_paint` and the packaged cook. For long routes verify the new camera references past the template count and review a fresh offline automatic replay beyond the original 5.58 km. Check cut direction, framing, tracking, focus, hills, foliage and the finish runoff. Binary readback alone does not establish runtime behavior.
 
+## Draft camber
+
+In the source preview, `camber.preview` returns the seven driving columns and two six-column verges in local survey metres. The Driver renderer uses the active painting and the camber camera. Store `draft_camber` through manual named saves. An absent profile retains legacy behavior. An empty list explicitly clears the banks.
+
+[Build selection](../app/build_modes.py) bypasses incremental paint for an explicit profile. Cook in a temporary folder, compare the lane and gates, then fit once using [the shared archive writer](../app/camber.py). The complete stage includes menu registration. Bind its bank audit to the frozen painting hash and verify the saved edits and recovery files before installation. Check a first build, replacement, undo, save conflicts and both gravel presets.
+
 ## Installed road camber
 
 [Camber](../app/camber.py) reads the installed road through the ownership receipt, build plan and archive hashes. Keep the original three road payloads and the archive of affected scenery cells with each camber build. Changes are evaluated from that baseline so repeated adjustments never accumulate extra tilt. Each installation gets its own revision and separate camber saves. The installer checks that only the six previous private world and paint files will be replaced. Menu and Quick Drive descriptors stay in place.

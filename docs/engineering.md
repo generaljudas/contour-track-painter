@@ -48,7 +48,7 @@ For terrain repairs follow [Free Draw](../app/free_draw.py) through [hillside fi
 ## Change the road surface or camber
 
 - **Visible edge.** Start with [road appearance](../app/road_appearance.py), [continuous ground](../app/continuous_ground.py) and [Wales ground](../app/wales_ground.py). Preserve the driven lane and collision when changing gravel width or the [outer terrain](../app/horizon.py). Compare the [soil decision](continuous-ground.md), [sand study](surveyed-sand-study.md) and [ground tests](../app/test_continuous_ground.py).
-- **Physical bank.** Trace [camber controls](../app/ui/camber.js) → [installed build](../app/camber.py) → [geometry](../app/camber_geometry.py) and [scenery fit](../app/camber_scenery.py). Recheck the frozen source, ground contact and restoration with [camber tests](../app/test_camber.py). Keep [protected drafts](../app/stage_protection.py) and recovery data intact.
+- **Physical bank.** Trace [camber controls](../app/ui/camber.js) → [draft and installed builds](../app/camber.py) → [geometry](../app/camber_geometry.py) and [scenery fit](../app/camber_scenery.py). Recheck the frozen source, ground contact and restoration with [camber tests](../app/test_camber.py). Keep [protected drafts](../app/stage_protection.py) and recovery data intact.
 
 ## Diagnose missing or expensive scenery
 

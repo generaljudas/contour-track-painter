@@ -219,7 +219,7 @@ export function widthStroke(edits,from,onChange){
  };
 }
 
-export function camberEditor(rpc,current){
+export function camberEditor(rpc,current,author){
  const $=s=>document.getElementById('cb'+s);
  const pickerHint=$('PickerHint').textContent;
  const dialog=document.getElementById('camber'),scene=$('Scene'),map=$('Map'),review=$('Review');
@@ -483,11 +483,11 @@ export function camberEditor(rpc,current){
   $('Cancel').disabled=!pending()&&(selection>=0||bankAt(draft,at)<0);
   $('Undo').disabled=!past.length||pending();
   $('Redo').disabled=!future.length||pending();
-  const unsaved=dirty(),installed=installedShape();
+  const unsaved=dirty(),installed=!road.saveDraft&&installedShape();
   $('Save').disabled=busy||!unsaved||!!error;
-  $('Build').disabled=busy||!!error||(!road.repair&&installed);
-  $('State').textContent=unsaved?'Unsaved':installed?'Installed':'Saved';
-  $('State').title=road.stage_version?'Installed build '+road.stage_version.content.slice(0,12)+' · Plan '+road.plan_id:'';
+  $('Build').disabled=!!road.saveDraft||busy||!!error||(!road.repair&&installed);
+  $('State').textContent=unsaved?'Unsaved':road.saveDraft?'Draft':installed?'Installed':'Saved';
+  $('State').title=road.stage_version?.content?'Installed build '+road.stage_version.content.slice(0,12)+' · Plan '+road.plan_id:'';
   tell(error||(painting?'The yellow line shows the blended width while painting. Undo reverses the whole stroke.':
    draft[selection]?.widths?'Drag Width smoothing to preview this segment. Undo reverses one drag. Save to keep it.':
    recording?'Drag sideways or lift an edge. Added camber is limited to 16° in either direction.':
@@ -507,18 +507,26 @@ export function camberEditor(rpc,current){
  }
  function lock(value){
   if(value)stop();
-  busy=value;$('Road').disabled=value;$('Close').disabled=value;
+  busy=value;$('Name').disabled=value;$('Road').disabled=value;$('Close').disabled=value;
   dialog.querySelector('.cb-body').inert=value||!road;
   $('Save').disabled=$('Build').disabled=true;
  }
- async function load(key,verifyPlan){
+ async function load(key,verifyPlan,fromDraft=false){
   lock(true);road=null;draft=[];paintWidth=false;newSmoothing=defaultSmoothing;clear();list();
   $('Picker').hidden=false;
-  $('BuildDraft').hidden=true;
   $('Choices').inert=true;
-  tell('Reading the installed road and saved camber…');
+  $('Build').hidden=fromDraft;
+  $('Save').textContent=fromDraft?'Save draft':'Save';
+  $('Name').hidden=true;
+  tell(fromDraft?'Reading the draft road…':'Reading the installed road and saved camber…');
   try{
-   road=await rpc('camber.open',{stage:key,...(verifyPlan?{verify_plan:verifyPlan}:{})});
+   road=fromDraft?await author.open(key):await rpc('camber.open',{stage:key,...(verifyPlan?{verify_plan:verifyPlan}:{})});
+   if(fromDraft){
+    $('Name').hidden=road.named;
+    $('Name').value=road.title;
+    $('Road').replaceChildren(new Option('Draft · '+road.title,'draft'),new Option('Installed stages…','installed'));
+    $('Road').value='draft';
+   }
    draft=road.edits;past=[];future=[];
    $('Picker').hidden=true;
    $('Travel').max=$('At').max=Math.floor(road.length);
@@ -528,6 +536,11 @@ export function camberEditor(rpc,current){
    $('Width').value=10;zoom=1;select(bankAt(draft,at));list();
   }catch(e){
    if(verifyPlan)throw e;
+   if(fromDraft){
+    $('PickerTitle').textContent='Cannot open draft camber';
+    $('PickerHint').textContent=e.message;
+    $('Road').replaceChildren(new Option('Draft','draft'),new Option('Installed stages…','installed'));
+   }
    tell(e.message,true);
   }finally{
    $('Choices').inert=false;lock(false);draw();
@@ -538,11 +551,12 @@ export function camberEditor(rpc,current){
   if(dialog.open)return;
   cruise??=camberCruise(Banking);
   dialog.showModal();lock(true);road=null;draft=[];clear();list();
+  $('Build').hidden=false;$('Name').hidden=true;$('Save').textContent='Save';
   $('PickerTitle').textContent='Choose an installed stage';
   $('PickerHint').textContent=pickerHint;
-  $('BuildDraft').hidden=true;
   $('State').textContent='';$('Picker').hidden=false;$('Choices').replaceChildren();
   $('Road').replaceChildren(new Option('Choose an installed stage…',''));
+  if(key&&author&&author.eligible(key))return load(key,null,true);
   tell('Checking installed stages…');
   try{
    const roads=await rpc('camber.list',key?{stage:key}:{});
@@ -559,13 +573,8 @@ export function camberEditor(rpc,current){
     $('Road').value=match.stage;await load(match.stage);
    }else{
     lock(false);
-    if(key){
-     $('PickerTitle').textContent='This draft needs an installed road';
-     $('PickerHint').textContent='Camber edits the road you drive in ACR. Use Build & Install on this draft first, then reopen Camber in 3D. You can also choose a different installed stage below.';
-     $('BuildDraft').hidden=!!document.getElementById('roadEditor').open;
-    }
     tell(roads.length?'Choose a stage to edit its installed road.':'No installed roads are available to edit here.');
-    ($('BuildDraft').hidden?$('Road'):$('BuildDraft')).focus();
+    $('Road').focus();
    }
   }catch(e){lock(false);tell(e.message,true)}
  }
@@ -576,6 +585,12 @@ export function camberEditor(rpc,current){
   if(same(road.edits,draft))return true;
   lock(true);
   try{
+   if(road.saveDraft){
+    road.title=await road.saveDraft(draft,$('Name').value);
+    road.named=true;road.edits=draft;$('Name').hidden=true;
+    $('Road').replaceChildren(new Option('Draft · '+road.title,'draft'),new Option('Installed stages…','installed'));
+    lock(false);draw();tell('Saved camber and painting to '+road.title+'.');return true;
+   }
    const saved=await rpc('camber.save',{stage:road.stage,parent:road.parent,revision:road.revision,edits:draft});
    road.revision=saved.revision;road.edits=draft;
    lock(false);draw();
@@ -628,18 +643,20 @@ export function camberEditor(rpc,current){
   }catch(e){$('ReviewTitle').textContent='Camber update stopped';$('Progress').textContent=e.message}
   finally{lock(false);$('Return').disabled=false;draw()}
  }
- $('BuildDraft').onclick=()=>{
-  if(!busy&&!road&&!$('BuildDraft').hidden){
-   $('Close').click();
-   document.getElementById('build').click();
-  }
- };
  document.getElementById('openCamber').onclick=()=>open(current());
  $('Road').onchange=()=>{
-  if(!$('Road').value||!canClose()){$('Road').value=road?.stage||'';return}
+  if(!$('Road').value||!canClose()){$('Road').value=road?.saveDraft?'draft':road?.stage||'';return}
+  if($('Road').value==='installed'){
+   closeEditor();return open();
+  }
   load($('Road').value);
  };
- $('Close').onclick=()=>{if(canClose()){stop();dialog.close();road=null;drag=null}};
+ function closeEditor(){
+  stop();dialog.close();
+  if(road?.saveDraft)author.close();
+  road=null;drag=null;
+ }
+ $('Close').onclick=()=>{if(canClose())closeEditor()};
  dialog.oncancel=e=>{e.preventDefault();$('Close').click()};
  review.oncancel=e=>{e.stopPropagation();if(busy)e.preventDefault()};
  $('Return').onclick=()=>review.close();
@@ -837,7 +854,7 @@ export function camberEditor(rpc,current){
    if(k==='s')save();else $(k==='y'||e.shiftKey?'Redo':'Undo').click();
    return;
   }
-  if(e.altKey||e.metaKey||e.ctrlKey||e.target===$('At'))return;
+  if(e.altKey||e.metaKey||e.ctrlKey||e.target===$('At')||e.target===$('Name'))return;
   if(smoothingDrag&&e.code==='Escape'){
    e.preventDefault();e.stopPropagation();finishSmoothing(true);return;
   }
@@ -884,14 +901,14 @@ export function camberEditor(rpc,current){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
  new ResizeObserver(draw).observe(scene);
  function wizard(){
-  if(!road)throw Error('Choose an installed Forward road first. A new stage needs a reviewed installation.');
+  if(!road)throw Error('Open a Forward gravel road first.');
   const ready=()=>dialog.open&&!busy&&!review.open&&!drag&&!smoothingDrag&&!moving()&&!paintWidth&&!pending();
   if(!ready())throw Error('Stop cruising, turn off Paint width and finish or cancel the current adjustment first.');
   const before=road,edits=draft,index=selection,station=at,selected=draft[index];
   const settings=()=>[width(),length(),newSmoothing].join(',');
   const initialSettings=settings();
   const current=()=>settings()===initialSettings&&road===before&&draft===edits&&index===selection&&at===station&&ready();
-  const state={mode:'installed',station:Math.round(at),length:Math.round(road.length),
+  const state={mode:'installed',draft:!!road.saveDraft,station:Math.round(at),length:Math.round(road.length),
    selection:selected?.samples?'pass':selected?'turn':'new',centre:selected?.at,
    angle:selected?.degrees,span:selected?.length??length(),width:selected?.width,variableWidth:!!selected?.widths};
   function propose(kind,value,span){
@@ -930,5 +947,8 @@ export function camberEditor(rpc,current){
   }
   return {state,current,propose};
  }
- return {open,canClose,wizard,pause:stop};
+ let refreshFrame;
+ return {open,canClose,wizard,pause:stop,redraw(){
+  if(!refreshFrame&&road?.saveDraft&&dialog.open)refreshFrame=requestAnimationFrame(()=>{refreshFrame=null;if(road?.saveDraft)draw()});
+ }};
 }

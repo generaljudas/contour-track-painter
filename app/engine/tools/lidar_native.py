@@ -43,6 +43,15 @@ MAX=np.array([802.,2048.,534.])
 PARK=np.array([-1880.,-890.,311.])
 
 
+def finish_runout(road):
+    length = road['station'][-1]
+    if length < 3041:
+        return road.get('finish_runout_m', 25.)
+    if road.get('contour_ridge'):
+        return road['event_timing_runout_m']
+    return road.get('showcase_runout_m', road.get('authored_runout_m', min(120., length-3016.)))
+
+
 def fit_world(road,placements):
     ground=np.vstack([m['vertices'] for m in [road['driving_mesh'],*road['terrain'].values()]])
     lo,hi=ground.min(axis=0),ground.max(axis=0)
@@ -69,14 +78,9 @@ def fit_world(road,placements):
                                      for row in road['guardrail_boxes']]
     if road['station'][-1]>=3041:
         from lidar_walls import course_perimeters
-        result['finish_runout_m']=min(120.,road['station'][-1]-16.-3000.)
-        if 'authored_runout_m' in road:
-            result['finish_runout_m'] = road['authored_runout_m']
-        if 'showcase_runout_m' in road:
-            result['finish_runout_m'] = road['showcase_runout_m']
+        result['finish_runout_m'] = finish_runout(road)
         perimeter = result
         if road.get('contour_ridge'):
-            result['finish_runout_m'] = road['event_timing_runout_m']
             if road['contour_ridge'] == 'reverse':
                 # Reset walls need the forward winding even though the timing runs backwards.
                 perimeter = dict(result, centre=result['centre'][::-1],

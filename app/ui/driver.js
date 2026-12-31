@@ -278,8 +278,7 @@ export class Driver {
   const id=this.renderer.render(this.frame,pixel);
   return this.items[id] || null;
  }
- materialPaint(view,state) {
-  const [x,y]=this.camera.eye;
+ materialPaint(view,state,[x,y]=this.camera.eye) {
   const key=[state.doc.added,state.doc.added.length,Math.floor(x/64),Math.floor(y/64)];
   if(this.paintKey?.every((v,i)=>key[i]===v))return;
   this.paintKey=key;
@@ -306,7 +305,7 @@ export class Driver {
   this.candidates={index,count:index.count,revision:index.revision,col,row,factor,ids};
   return ids;
  }
- draw(view,state,selected,brushRadius,preview) {
+ draw(view,state,selected,brushRadius,preview,cameraOverride) {
   if(this.survey!==view.survey || this.greece!==!!state.doc.far_away || this.forest!==(state.doc.far_away?.preset==='forest_360') ||
      this.pavement!==!!state.doc.pavement) {
    const {eye,yaw,pitch}=this.camera;
@@ -325,7 +324,7 @@ export class Driver {
   const canvas=this.canvas;
   if(canvas.width!==view.canvas.width)canvas.width=view.canvas.width;
   if(canvas.height!==view.canvas.height)canvas.height=view.canvas.height;
-  const camera=this.camera.basis(view.w,view.h), [x,y,z]=camera.eye;
+  const camera=cameraOverride??this.camera.basis(view.w,view.h), [x,y,z]=camera.eye;
   const items=[null], groups=new Map(), refine=[];
   const selection=selected instanceof Set?selected:new Set(selected?[selected]:[]);
   const pixels=view.h*.866;
@@ -336,7 +335,7 @@ export class Driver {
   const events=state.doc.event_layout?.objects;
   const eventPoses=new Map(Object.values(events || {}).map(e=>[e.placement.id,e]));
   let selectedIndex=0, focus=null, blocked=0, omitted=0;
-  this.materialPaint(view,state);
+  this.materialPaint(view,state,camera.eye);
   const groupPreview=!!preview?.items;
   const hit=preview?.hit||(state.cursor && brushRadius && this.hit(...state.cursor));
   const add=(p,asset,ghost=0,type=null)=>{

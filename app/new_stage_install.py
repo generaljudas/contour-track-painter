@@ -467,14 +467,21 @@ def prepare(folder):
         plan['previous_metadata'] = _metadata(plan)
         from stage_version import check_replacement, describe, verify_recovery
         verify_recovery(source, audit)
-        check_replacement(audit, plan['previous_metadata']['registration'])
+        replacing_banks = check_replacement(audit, plan['previous_metadata']['registration'])
+        if replacing_banks:
+            plan['replaced_camber_count'] = replacing_banks
         plan['stage_version'] = describe(audit)
         from stage_protection import review
         protected = review(audit)
         if protected:
             plan['protected_parent'] = protected
         plan['snapshot_sha256'] = digest(source/'project.trackpaint.json')
-        if 'camber' in audit:
+        if 'draft_revision' in audit.get('camber', {}):
+            if (fingerprint(snapshot) != audit['camber']['draft_revision']
+                    or snapshot.get('draft_camber') != audit['camber']['edits']):
+                raise ValueError('The banked build differs from the saved draft.')
+            plan['camber_edits'] = audit['camber']['edits']
+        elif 'camber' in audit:
             from camber import Installed
             parent = Installed(audit['stage'])
             if (audit['camber']['parent'] != parent.token or outgoing != parent.files or len(incoming) != 6

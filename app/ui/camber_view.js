@@ -256,7 +256,7 @@ export function bankHighlight(stations,profiles,j,lane){
  return edge;
 }
 
-export function roadView(canvas,{rows,stations,stage_version},at,edits,zoom,brushWidth=0){
+export function roadView(canvas,{rows,stations,stage_version,landscape},at,edits,zoom,brushWidth=0){
  const {c,w,h}=context(canvas),section=sectionAt(rows,stations,at),mid=Math.floor(section.length/2),o=section[mid];
  const a=sectionAt(rows,stations,at-4)[mid],b=sectionAt(rows,stations,at+4)[mid];
  const dx=(b[0]-a[0])/dist(a,b),dy=(b[1]-a[1])/dist(a,b);
@@ -272,19 +272,26 @@ export function roadView(canvas,{rows,stations,stage_version},at,edits,zoom,brus
   return [w/2+lateral*k,h*.5+(drop*cos-ahead*sin)*k,depth];
  }
  const forest=stage_version?.surround==='forest_360';
- const sky=c.createLinearGradient(0,0,0,h);
- sky.addColorStop(0,'#91bcd0');sky.addColorStop(.32,forest?'#edf0df':'#ffebc9');
- c.fillStyle=sky;c.fillRect(0,0,w,h);
- const colors=forest?['#91acb4','#698d8c','#446959','#5c7548']:['#d4b399','#c49372','#d8a372','#e6b982'];
- for(let i=0;i<colors.length;i++){
-  const ridge=[[0,h]];
-  for(let x=0;x<w+4;x+=4){
-   const a=Math.atan2(dy,dx)+Math.atan((x-w/2)/f)+i*3;
-   const relief=.04*Math.sin(8*a)+.018*Math.sin(17*a)+.009*Math.sin(33*a);
-   const trees=forest&&i>=2 ? .04*Math.pow(Math.abs(Math.cos(256*a)),4):0;
-   ridge.push([x,h*(.19+.06*i+relief*(forest?1.5:1)-trees)-f*(pitch-.31)]);
+ const backdrop=landscape?.(canvas,w,h,{
+  eye:[o[0]-dx*back,o[1]-dy*back,o[2]+height-grade*back],
+  forward:[dx*cos,dy*cos,-sin],right:[-dy,dx,0],up:[dx*sin,dy*sin,cos],tx:w/(2*f),ty:h/(2*f)
+ });
+ if(backdrop)c.drawImage(backdrop,0,0,w,h);
+ else{
+  const sky=c.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,'#91bcd0');sky.addColorStop(.32,forest?'#edf0df':'#ffebc9');
+  c.fillStyle=sky;c.fillRect(0,0,w,h);
+  const colors=forest?['#91acb4','#698d8c','#446959','#5c7548']:['#d4b399','#c49372','#d8a372','#e6b982'];
+  for(let i=0;i<colors.length;i++){
+   const ridge=[[0,h]];
+   for(let x=0;x<w+4;x+=4){
+    const a=Math.atan2(dy,dx)+Math.atan((x-w/2)/f)+i*3;
+    const relief=.04*Math.sin(8*a)+.018*Math.sin(17*a)+.009*Math.sin(33*a);
+    const trees=forest&&i>=2 ? .04*Math.pow(Math.abs(Math.cos(256*a)),4):0;
+    ridge.push([x,h*(.19+.06*i+relief*(forest?1.5:1)-trees)-f*(pitch-.31)]);
+   }
+   line(c,[...ridge,[w,h]],colors[i],1,true);
   }
-  line(c,[...ridge,[w,h]],colors[i],1,true);
  }
  const shoulders=forest?['#898567','#768052','#5c7548']:['#cbac83','#d7b181','#e6b982'];
  const faces=[],ribbons=[];
@@ -330,7 +337,8 @@ export function roadView(canvas,{rows,stations,stage_version},at,edits,zoom,brus
  }
  faces.sort((a,b)=>b.depth-a.depth);
  for(const q of faces){
-  c.globalAlpha=clamp(1.12-q.depth/(150*zoom),.08,1);
+  c.globalAlpha=backdrop?clamp(1.1-q.depth/(70*zoom),0,1):clamp(1.12-q.depth/(150*zoom),.08,1);
+  if(backdrop&&q.color!=='#dbad6e')c.globalAlpha*=shoulders.includes(q.color) ? .16 : .35;
   line(c,q.points,q.color,1,true);
  }
  c.globalAlpha=1;

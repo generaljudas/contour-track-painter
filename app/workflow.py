@@ -136,7 +136,7 @@ def start(stage,draft_id,*,omit_from=None):
             installed = read(Path(row['source'])/'audit.json')
             if protected and (owner != DATA or not installed.get('camber', {}).get('edits')):
                 raise ValueError('Protected drive has a different workspace or missing camber.')
-            if installed.get('camber', {}).get('edits'):
+            if installed.get('camber', {}).get('edits') and (protected or 'draft_camber' not in draft['project']):
                 from stage_version import verify_active
                 active = verify(destination) if protected else verify_active(stage)
                 pinned = dict(base_content=active['version']['content'], base_plan=active['plan_id'])
@@ -289,6 +289,8 @@ def worker(identity,phase):
                 from build_modes import build
                 doc=draft['project']
                 if record.get('base_content'):
+                    if 'draft_camber' in doc:
+                        raise ValueError('Use installed camber to maintain this protected drive.')
                     import banked_paint
                     audit=banked_paint.build(record,doc,tmp,lambda message:emit(identity,message=message))
                 else:

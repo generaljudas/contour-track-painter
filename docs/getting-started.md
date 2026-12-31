@@ -177,12 +177,23 @@ For **Desert Dunes Fill**, use **Skyline** on an imported survey to compare the 
 
 **Updating an older dune stage** takes one rebuild. Open its saved draft and use **Build & Install**. You can keep your existing foliage and saved width. For the [Hafren Ridge showcase settings](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab), choose 5.5 m per side. The former continuous dirt test option now appears as **Desert Dunes Fill**.
 
+## Save camber with a draft
+
+In the source preview, open a full Forward gravel draft and choose **Camber in 3D**. You can start before your first build. The road comes from the draft survey. The scenery uses Driver view with the current landscape preset and painted items. The bank highlight and shoulder blend are editing guides. Final scenery contact and tyre geometry are calculated during the build.
+
+1. Set the ecosystem in the painting editor. Reopen Camber after switching between Desert Gravel and Forest Gravel.
+2. Choose a turn on the map, adjust **Added camber**, **Section length** and **Bank width**, then choose **Add turn**. The cruise and brush controls below also work here.
+3. Choose **Save draft** or press **Ctrl+S**. This saves the painting and turns together. For a new draft, edit the draft name in the top bar first. Closing without saving lets you discard the bank changes.
+4. Return to the painting editor and use **Build & Install** when ready. Review the edit count before replacing an older stage. The draft profile replaces its installed banks, including when you deliberately remove every turn.
+
+Old installed-only saves stay separate. Select **Installed stages…** in the Camber source list to work on the installed version. Complete an outstanding separate camber installation before replacing it with a draft build. Protected drives continue to use installed camber.
+
 ## Add camber to an installed road
 
 In 0.3.27, **Build & Install** can also be available for an older banked Elatia Blend or Welsh Forest road with no new edits. Use it inside **Camber in 3D** to refresh the gravel shading without changing your turns. Check the selected road and edit count before installing. A scenery-only rebuild preserves the previously approved edges.
 
-1. Open a Free Draw or LiDAR draft and choose **Camber in 3D** above the map. This opens the installed Forward stage for that road, including its saved turns and passes. If the road is missing, use **Build & Install** on the painting with a full Forward stage and continuous dirt.
-2. Click the route map or type metres from the start. Press **W** to speed up and **S** to slow down or reverse. Release to cruise. Hold **Shift** for 5× speed, even while moving. Press **Space** to stop. Shift-click **±10 m** to jump 100 m. Scroll to zoom. The preview shows road geometry without scenery. The dashed white cross-section shows the original surface.
+1. Open a Free Draw or LiDAR draft and choose **Camber in 3D** above the map. In the download this opens the installed Forward stage for that road, including its saved turns and passes. If the road is missing, use **Build & Install** on the painting with a full Forward stage and continuous dirt.
+2. Click the route map or type metres from the start. Press **W** to speed up and **S** to slow down or reverse. Release to cruise. Hold **Shift** for 5× speed, even while moving. Press **Space** to stop. Shift-click **±10 m** to jump 100 m. Scroll to zoom. The installed preview shows road geometry with a schematic background. The dashed white cross-section shows the original surface.
 3. As you cruise, **Added camber** and **Bank width** follow your position, including where banks overlap. Grab either slider to adjust just the stretch you travel. The other slider keeps following the road. Release to keep cruising. You can also hold the left mouse button on the road preview and drag sideways to change the angle. **Esc** cancels a gesture. **Undo** reverses the entire gesture, even when changing direction takes more than one 16° pass.
 4. For a fixed-length adjustment, stop and drag a yellow handle or use **Added camber**. Right lowers the right edge as you look along the route. Set **Section length** and **Bank width**, then choose **Add turn**. Starting to cruise with a valid pending turn adds it to the unsaved list at that spot. Repeat for other turns. The angle eases in over the first third and out over the last third. The original bumps, crown and centre heights remain. The shoulders blend back into the existing ground.
 5. Stop on an existing bank to select it. Where banks overlap, Contour selects the nearest centre. Choose a specific turn or pass in the list to override that selection. Adjust **Bank width** and click **Update turn** or **Update width**. The centre and recorded angles stay in place. Use **+ New turn** to add a separate adjustment at the same spot. Use **Save** or **Ctrl+S** to keep this camber draft. **Build & Install** saves pending adjustments and prepares a review. Close ACR and choose **Install this revision**. Only the selected stage's world and painting archives are replaced. Allow space for the build and a recovery copy.
