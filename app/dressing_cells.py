@@ -61,7 +61,7 @@ def _tape_footing(rise, paved):
 
 
 def generate(track, world, info, options, props, progress, *, layout=None, shots=(), views=(),
-             crowd_plan=None, reservations=(), crowd_tape=None):
+             crowd_plan=None, reservations=(), crowd_tape=None, desert_clear=None):
     from replay_clearance import blocks_dressing_view, runner_blocks_view
     validate(options)
     require(info['build'] == BUILD and info['level'] == track.level, 'game or world version')
@@ -262,6 +262,8 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         # Densify the search grid without relaxing clearance or slope limits.
         compact = n <= 4 and attempt > 0
         offsets = np.arange(-45, 46) * .5 if compact else np.arange(-19, 20) * 1.15
+        if desert_clear is not None:
+            offsets = offsets[np.abs(offsets) < 15.]
         if paved:
             # Use one pocket on a single bank. Never scatter the members of a
             # native group over a 45 m search area to fill the template.
@@ -274,6 +276,8 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             + rng.uniform(-0.09, 0.09, 6 * len(offsets))
         )
         depth = 3.85 if compact else near
+        if desert_clear is not None:
+            depth = max(5.52, near+.08)
         if paved:
             xx = side * (edge(ss) + 2.24 + np.repeat(np.arange(6)*.65, len(offsets))
                          + rng.uniform(-.18, .18, len(ss)))
@@ -288,6 +292,8 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         valid = ((ss > 1) & (ss < length-1) & (gap > 0) & (prior > 1.)
                  & (distances > np.maximum(near-.6, half[segment]+1.25)))
         valid &= ~excluded(ss, side)
+        if desert_clear is not None:
+            valid &= desert_clear(v)
         if paved:
             valid &= (distances > half[segment] + 1.9)
             for centre in crowd_sites:
@@ -334,6 +340,8 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             ]
             if not paved and attempt < len(options):
                 nxt, sg, x = options[attempt]
+                if desert_clear is not None:
+                    nxt = np.clip(nxt, s-14., s+14.)
                 return slots(nxt, sg, n, x, attempt + 1)
             raise NoSpace
         used.extend(o[2] for o in found)
@@ -479,6 +487,12 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
         v = xyz(s, x)
         if runner_blocks_view(track, shots, s, v - origin):
             raise NoSpace
+        if desert_clear is not None:
+            # A runner can clear the survey samples and still obscure the car
+            # on the cooked centre spline. Try another site while we can.
+            if (blocks_dressing_view(views, s, [[*(v-origin), .48, 2.]])
+                    or not desert_clear(lane).all()):
+                raise NoSpace
         if layout:
             # Fixed showcase shots cannot be raised to accommodate a new site.
             from replay_clearance import sight_edges, _eye_heights
@@ -883,8 +897,15 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
                     pending_signs = True
                 skipped['reaction_sites'] += 1
 
-        candidates = (paved_banks(green, finish, turn, profile, excluded, reservations)
-                      if paved else viewing_banks(green, finish, length, turn, rng, density))
+        setbacks = [5.2, 5.8, 6.3, 7.5, 8.1]
+        if paved:
+            candidates = paved_banks(green, finish, turn, profile, excluded, reservations)
+        elif desert_clear is not None:
+            from desert_audience import banks as desert_banks
+            candidates = desert_banks(green, finish, length, turn, rng, density)
+            setbacks = [5.8, 6.2, 7.3, 8.4, 9.1]
+        else:
+            candidates = viewing_banks(green, finish, length, turn, rng, density)
         for i, (s, side) in enumerate(candidates):
             if paved:
                 spacing = {'sparse': 200., 'auto': 125., 'dense': 75.}[density]
@@ -894,7 +915,7 @@ def generate(track, world, info, options, props, progress, *, layout=None, shots
             if i and i % 50 == 0:
                 progress(f'Fitted {len(log):,} spectators.')
             src = ordinary[int(rng.choice([0, 1, 2, 3, 0, 1, 2, 3, 4, 5]))]
-            near = float(rng.choice([5.2, 5.8, 6.3, 7.5, 8.1]))
+            near = float(rng.choice(setbacks))
             if i % 4 == 0 and finish-green > 180 and not options['tape']:
                 near = 4.48
             if paved:

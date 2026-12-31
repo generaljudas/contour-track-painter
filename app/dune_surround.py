@@ -133,14 +133,21 @@ def _open_valley(track, rim, xy, d, uv, edge, z):
     # Keep the more distant rise beyond the scrub, even on long roads
     # whose centre lies well uphill. The cross term breaks up parallel bands.
     rise = smooth((.23*cross+.77*d-1680.)/2330.)
-    plain = np.median(track.points[:, 2])-157.+108.*rise
+    mid = np.median(track.points[:, 2])
+    plain = mid-157.+108.*rise
     plain += (10.+34.*rise)*noise(uv, 970., 262)+(3.+19.*rise)*noise(uv, 380., 171)
     floor = 1.-np.maximum(0., 1.-np.maximum(0., d-44.)/895.)**1.55
     field = edge+(plain-edge)*floor
     weight = amount*valley*smooth((d-22.)/143.)
     spur = smooth((noise(uv, 440., 249)+.28)/.65)
     weight *= 1.-(.20+.54*spur)*(1.-smooth((d-260.)/530.))
-    return z+(field-z)*weight
+    z = z+(field-z)*weight
+    # A low, rolling fold hides the open ends of the distant mountain
+    # sections. Ease into the native terrain instead of clipping its top.
+    shelf = mid+.76*min(125., np.max(track.points[:, 2])-mid)+21.
+    gap = shelf+27.*noise(uv, 890., 108)+12.*noise(uv, 410., 991)-z
+    mask = smooth((d-2300.)/1940.)*smooth(amount/.12)
+    return z+.5*(gap+np.hypot(gap, 15.))*mask
 
 
 def _exterior(track, rim, edges, ridge, forest=False, elatia=False):

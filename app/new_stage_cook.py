@@ -50,7 +50,8 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = profile(forest, wear)[0]
         if wear and not forest:
-            versions['surround'] = 17
+            versions['surround'] = 18
+            versions['desert_audience'] = 1
             versions['verge_contact'] = 1
             versions['gravel_banks'] = 4 if joined_gravel else 3
             versions['desert_stands'] = 1
@@ -598,6 +599,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         placed.extend(markers)
     timings['encode_cells'] = round(time.perf_counter()-phase, 2)
     outputs = [(path, raw, shaders, chunk_suffix) for path, raw in cells]
+    from desert_audience import applies
+    desert = not (window or original_test or driver_trial) and applies(doc, placed)
     shots = dressing = visibility = None
     camera_obstacles = ((), ())
     streams = list(course_records)
@@ -607,7 +610,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from dressing_layout import plan_dressing
         phase = time.perf_counter()
         extras, dressing, shots, visibility, camera_obstacles = plan_dressing(
-            track, doc, placed, base, saved['native_world'], progress, crowd_plan=crowd_plan,
+            track, doc, placed, base, saved['native_world'], progress, crowd_plan=crowd_plan, desert=desert,
             **({'reservations': rails['reservations'] + posts['reservations'], 'rail_boxes': rails['boxes']} if pavement else {}))
         for row in dressing['cells']:
             source = prefix+row['source']+'.umap'
@@ -654,9 +657,6 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
             raise ValueError('A scenery refresh cannot change the installed gravel join.')
     import dune_fade
     fade = imperial and not window and (not driver_trial or dune_band is not None) and any(dune_fade.sources(placed))
-    from horizon import DUNE_PRESETS
-    desert = ((doc.get('far_away') or {}).get('preset') in DUNE_PRESETS
-              and not window and not original_test and not driver_trial and any(dune_fade.sources(placed)))
     inherited = installed_base is not None and installed_base.parent.audit['ground_style']['style'] == 'continuous-dirt-v1'
     if pavement:
         from forest_pavement import apply as pave
