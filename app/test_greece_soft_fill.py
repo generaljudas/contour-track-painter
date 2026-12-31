@@ -40,6 +40,25 @@ class DesertTests(unittest.TestCase):
             self.assertGreater(row['y'], 2.5+.55+.38*row['scale'])
             self.assertGreater(np.hypot(row['x']-22., row['y']-8.), .65+.38*row['scale'])
 
+    def test_outcrops_stay_off_the_lane_and_flat_ground(self):
+        from desert_skyline import outcrops
+        points = np.zeros((1, 3))
+        track = SimpleNamespace(points=points, index=cKDTree(points[:, :2]), width=[6.])
+
+        def heights(ground, xy, gradients):
+            gradients[:] = 0.
+            gradients[:, 1] = np.where(xy[:, 0] < 0, .1, 1.3)
+            return np.zeros(len(xy))
+
+        with patch('desert_skyline.sample_heights', heights):
+            rows = outcrops(track, None)
+        self.assertGreater(len(rows), 10)
+        for row in rows:
+            x, y, z = row['position']
+            self.assertGreaterEqual(x, 0.)
+            self.assertGreater(np.hypot(x, y), 12.)
+            self.assertLess(z, 0.)
+
     def test_skyline_bands_and_grade(self):
         from desert_skyline import candidates
         points = np.array([[0., 0., 0.]])

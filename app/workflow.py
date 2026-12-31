@@ -98,7 +98,7 @@ def requires_rebuild(job):
     if 'camber' in job:
         # Camber keeps the installed layout. A repaint requires the current writer.
         stored = job.get('writers') or {}
-        if current.get('surround') == 7 and stored.get('surround') in (4, 5, 6):
+        if current.get('surround') == 8 and stored.get('surround') in (4, 5, 6, 7):
             current['surround'] = stored['surround']
         if stored.get('replay') == 4:
             current['replay'] = 4

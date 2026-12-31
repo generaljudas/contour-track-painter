@@ -48,6 +48,26 @@ def candidates(track, ground, plane):
             if np.isfinite(h)]
 
 
+def outcrops(track, ground):
+    """Break up steep bare faces outside the surveyed strip with limestone beds."""
+    rng = np.random.default_rng(57213)
+    xy = lattice(track, 2.65, 185., rng)
+    d, idx = track.index.query(xy)
+    xy = xy[d > np.asarray(track.width)[idx]/2+9.]
+    slope = np.empty((len(xy), 2))
+    z = sample_heights(ground, xy, gradients=slope)
+    grade = np.linalg.norm(slope, axis=1)
+    rock = .62*noise(xy, 29., 84)+.38*noise(xy, 8., 112)
+    take = (np.isfinite(z) & (grade < 3.5)
+            & (rng.random(len(xy)) < smooth((grade-.58)/.59)*smooth((rock+.29)/.48)))
+    xy, z, slope = xy[take], z[take], slope[take]
+    scale = rng.uniform(3.5, 8.5, len(xy))
+    angle = np.arctan2(slope[:, 1], slope[:, 0])+rng.uniform(-1.3, 1.3, len(xy))
+    return [dict(id='desert-cut-'+str(i), mesh=0, position=[float(x), float(y), float(h-.06*size)],
+                 scale=float(size), axes=[[float(c), float(s), 0.], [-float(s), float(c), 0.], [0., 0., 1.]])
+            for i, ((x,y), h, size, c, s) in enumerate(zip(xy, z, scale, np.cos(angle), np.sin(angle)))]
+
+
 def encode(track, mesh, fit, start, progress):
     from project import Ground
     from native_foliage import PROXY_TREE, TREELINE
@@ -61,4 +81,49 @@ def encode(track, mesh, fit, start, progress):
                                   index_start=start, exterior=True, proxies=True)
     if sum(r['instances'] for r in records) != len(trees)+len(planes):
         raise ValueError('Incomplete Elatia skyline.')
-    return records, cells, dict(proxy_trees=len(trees), treeline_planes=len(planes), proxy_reach_m=REACH)
+    rocks = outcrops(track, ground)
+    if rocks:
+        stone = '/Game/Props/GreeceProps/GreElaSmallStones/SM_GreElaSmallLimestoneD'
+        groups, files = encode_cells(rocks, [dict(path=stone)], fit, track, True, progress,
+                                     index_start=start+len(records), exterior=True)
+        records.extend(groups)
+        cells.extend(files)
+    return records, cells, dict(rock_outcrops=len(rocks), proxy_trees=len(trees), treeline_planes=len(planes), proxy_reach_m=REACH)
+
+def atmosphere(raw, build):
+    """Tune the generated stage's dynamic haze. Keep the host weather controller."""
+    import re
+    import struct
+    from native import export_index
+    from stagegen.extract.zen import Package
+    from stagegen.extract.unversioned import Reader
+    from stagegen.build.zen_write import rewrite_package
+
+    pk = Package(raw)
+    if build != '26756580' or not re.fullmatch(r'/Game/Levels/ContourLidar[0-9a-f]{12}', pk.name):
+        raise ValueError('Unsupported desert atmosphere host.')
+    # Build-specific scalar and linear colour slots. Do not modify references,
+    # precomputed lighting, visibility, weather animation or component transforms.
+    layouts = {
+        'HeightFog': (0x44b97178783a1431, [0,1,14,19,24,35,39,47,67,75], [4,66],
+                      {0: (.0024, .0062, .040, .037, .033, .29)}),
+        'SkyAtmosphere': (0x4ec31ff54fba6831, [6,7,9,13,15,16,18,21,28,32,40,60,68], [59],
+                          {4: (.17, .40, 1., 1.), 20: (.0072,), 64: (3.01,)})}
+    changes = {}
+    for name, (kind, fields, zeros, updates) in layouts.items():
+        idx = export_index(pk, name)
+        component = pk.exports[idx]
+        body = bytearray(pk.export_bytes(component))
+        r = Reader(body)
+        if component.class_index != kind or r.header_full() != (fields, zeros):
+            raise ValueError('Unexpected desert atmosphere layout for '+name)
+        for offset, values in updates.items():
+            struct.pack_into('<'+str(len(values))+'f', body, r.p+offset, *values)
+        changes[idx] = bytes(body)
+    result = rewrite_package(pk, changes)
+    saved = Package(result)
+    if (len(saved.exports) != len(pk.exports) or saved.imported_package_names() != pk.imported_package_names()
+            or any(saved.export_bytes(saved.exports[i]) != changes.get(i, pk.export_bytes(e))
+                   for i, e in enumerate(pk.exports))):
+        raise ValueError('Desert atmosphere failed readback.')
+    return result

@@ -203,7 +203,11 @@ def _exterior(track, rim, edges, ridge, forest=False, elatia=False):
                       + 58*(1-abs(noise(uv, 210., 46))))
             # Leave gaps between the foothills and the far range.
             heights -= 56*smooth((distance-450.)/900.)
-            heights += ridges*smooth((distance-1400.)/2400.)
+            # Break the regular wind crests with irregular spurs and saddles.
+            spurs = 1.-abs(noise(uv, 415., 86)+.25*noise(uv, 153., 39))
+            heights += (ridges+90*(spurs-.65))*smooth((distance-1400.)/2400.)
+            heights += (77.-_dune_relief(uv))*.82*smooth((distance-550.)/1250.)
+            heights += 24*noise(uv, 86., 307)*smooth((distance-920.)/930.)
             heights += (48*noise(uv, 220., 84)+28*noise(uv, 120., 9))*smooth((distance-550.)/920.)
         if samples is not None and len(samples):
             # Fade measured relief into the procedural surface at the far margin.

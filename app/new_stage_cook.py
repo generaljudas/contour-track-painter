@@ -40,7 +40,7 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         replay = TRIAL_VERSION
     from stage_dressing import VERSION as dressing
     from continuous_ground import STYLE
-    versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4 if forest or driver_trial else 7)
+    versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4 if forest or driver_trial else 8)
     if not driver_trial:
         from gravel_uv import VERSION
         from instance_bounds import VERSION as instance_version
@@ -784,6 +784,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         if forest:
             from forest_light import apply as balance_forest
             main = balance_forest(main, fs.build, pavement=pavement)
+        if (desert or fade) and not driver_trial:
+            main = desert_skyline.atmosphere(main, fs.build)
         if _sun(Package(main))[-1] or isolate_sky(main, fs.build) != main:
             raise ValueError('Could not isolate the sun and sky settings.')
         lighting = dict(precomputed_sun=False, sky_isolated=True)

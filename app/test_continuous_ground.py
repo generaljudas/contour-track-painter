@@ -132,7 +132,7 @@ class GravelUVTests(unittest.TestCase):
         pinned = writers(driver_trial=True)
         self.assertEqual(pinned.pop('replay'), 4)
         self.assertEqual(current.pop('replay'), 5)
-        self.assertEqual(current.pop('surround'), 7)
+        self.assertEqual(current.pop('surround'), 8)
         self.assertEqual(pinned.pop('surround'), 4)
         self.assertEqual(current, pinned)
 
