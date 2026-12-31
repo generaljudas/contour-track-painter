@@ -82,3 +82,31 @@ class CoverTests(TestCase):
         self.assertGreater(min(tall), 4.45)
         self.assertGreater(max(tall), 13.)
         self.assertLess(max(tall), 16.)
+
+    def test_chips_and_litter_reach_the_foot_of_the_bank_without_entering_the_lane(self):
+        from ground_contact import LITTER
+
+        before = self.grow(.61)
+        self.assets.update(LITTER)
+        rows = self.grow(.61)
+        self.assertEqual(rows[:len(before)], before)
+        extra = rows[len(before):]
+        self.assertGreater(len(extra), 280)
+        self.assertEqual(len({p['id'] for p in rows}), len(rows))
+        chips = []
+        for p in extra:
+            x, y, scale, asset = (p[k] for k in ('x', 'y', 'scale', 'asset'))
+            self.assertTrue(p['id'].startswith('test-bank-toe-'))
+            self.assertGreater(y-2.5, .7)
+            self.assertLess(y-2.5, 3.36)
+            self.assertGreater(np.hypot(x-180., y-7.), .77)
+            if asset in banks.ROCK:
+                self.assertNotIn(asset, [banks.ROCK[1], banks.ROCK[4]])
+                self.assertEqual(scale, 1.)
+                self.assertGreater(y-2.5, banks.RADIUS[banks.ROCK.index(asset)]+.72)
+                chips.append(y-2.5)
+            elif asset == banks.FIELD_GRASS:
+                self.assertLessEqual(scale*.33, .29)
+            else:
+                self.assertIn(asset, LITTER)
+        self.assertGreater(np.count_nonzero(np.array(chips) < 2.), 75)
