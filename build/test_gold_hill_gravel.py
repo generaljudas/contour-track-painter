@@ -120,8 +120,8 @@ class GoldHillTests(unittest.TestCase):
                 if i:
                     np.testing.assert_array_equal(current['color'], DRY_GRAVEL)
         distance = np.arange(800)
-        line = _forest_tracks(distance, np.zeros(800), np.full(800,.5))
-        turn = _forest_tracks(distance, np.full(800,.84), np.full(800,.5))
+        line = _forest_tracks(distance, np.full(800,.5), (distance, np.zeros(800)))
+        turn = _forest_tracks(distance, np.full(800,.5), (distance, np.full(800,.84)))
         self.assertGreater(np.mean(turn >> 24), np.mean(line >> 24))
 
     def test_shared_vertices_must_agree_after_half_precision_rounding(self):

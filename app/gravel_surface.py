@@ -44,13 +44,15 @@ def _forest_tracks(station, fraction, bends):
     from habitat import smooth
     from scipy.ndimage import gaussian_filter1d
     # Smooth in metres even when the survey sampling changes. Stagger the
-    # two wheel paths so alpha rounding cannot draw a bar across the lane.
+    # two wheel paths to reduce simultaneous alpha steps across the lane.
     station = station + (fraction-.5)*(12. + 5.*np.sin(station*.081))
     brake = 0.
     if bends is not None:
         s, turn = bends
         grid = np.arange(s[0], s[-1]+1.)
-        pressure = gaussian_filter1d(np.interp(grid, s, abs(turn)), 7.2, mode='nearest')
+        # Keep bends visible on short practice sections and at survey ends.
+        sigma = min(7.2, (s[-1]-s[0])/8.)
+        pressure = gaussian_filter1d(np.interp(grid, s, abs(turn)), sigma, mode='reflect')
         brake = np.interp(station, grid, pressure)
     patch = (.5 + .27*np.sin(.031*station+.5*np.sin(.073*station))
              + .16*np.cos(.047*station+1.4) + .07*np.sin(.14*station))
