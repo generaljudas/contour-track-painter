@@ -1,5 +1,12 @@
 # Changes
 
+## 0.3.28
+
+- [Desert Gravel v2](docs/desert-autofill.md) brings worn gravel, scattered stones, open sightlines, blended limestone, planted ridges, distant mountain sections and Greek lighting to full Free Draw and LiDAR stages.
+- **Autofill** applies vegetation and the 360° landscape in one edit. Simple and Advanced use the same chooser. Choose Forest Gravel for Welsh woodland or Imperial Dunes for the surveyed sand landscape. Reapply one preset before building an older draft with mismatched layers.
+- The [editor](docs/getting-started.md) adds integrated Free Draw, draft search, draft camber, optional landmarks, automatic camera checks and Wizard road tools. Contour can register stages alongside supported ACR Daily installations.
+- Existing installed stages stay in place. Open a saved painting, reapply the preset, save and rebuild to see the new scenery. There is no change to the driving width from Autofill.
+
 ## 0.3.27
 
 - The stable Windows update brings Forest Gravel and Desert Gravel to existing installations. Save your draft, back up your workspace and choose **Update available** beside the logo. The same release is available as a full ZIP.

@@ -15,6 +15,8 @@ def publish(info, folder):
         file = escape(shot["file"], quote=True)
         label = f"{shot['metres']/1000:.3f} km"
         view = escape(shot["view"].title())
+        if shot.get("feature"):
+            label += " · " + escape(shot["feature"])
         label += {"none": " · No nearby instances", "unknown": " · Check unavailable",
                   "incomplete": " · Streaming incomplete"}.get(
             shot.get("instances"), "")

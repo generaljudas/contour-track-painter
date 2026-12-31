@@ -22,17 +22,44 @@ def ground_cover(path, *, forest=False):
     return path in SLOPE_ALIGNED_MESHES or (path in SUPPORTED_MESHES and 'grass' in path.lower())
 
 
-def seat_cells(forward, records, outputs, progress, *, forest=False):
+def gravel_cells(records, *, verge=False):
+    """Keep the same active-slot order used for incremental erasing."""
+    from greece_soft_fill import PREFIX
+    from gravel_marks import PEBBLES
+    from ground_contact import VERGE
+    stones = (*PEBBLES, '/Game/Props/Rocks/SM_PebblesMerge_01')
+    if verge:
+        stones = (*stones, *VERGE)
+    result = {}
+    for record in records:
+        if record.get('mesh') not in stones:
+            continue
+        # A single component can hold both manual and generated patches.
+        flags = [p.startswith((PREFIX, 'dune-edge-v2-', 'gravel-stone-'))
+                 for p in record['placement_ids']]
+        if any(flags):
+            result[record['copy_id']] = flags
+    return result
+
+
+def seat_cells(forward, records, outputs, progress, *, forest=False, desert=False):
     """Fit new unbanked paintings after overlay generation and dune placement."""
     ids = {r['copy_id'] for r in records if ground_cover(r.get('mesh', ''), forest=forest)}
+    from desert_relief import wall_cells
+    stones = gravel_cells(records, verge=True) if desert else {}
+    walls = wall_cells(records) if desert else {}
+    ids.update(stones)
+    ids.update(walls)
     counts = Counter()
     if ids:
-        progress('Checking grass roots on the finished road, verges and surrounding terrain.')
+        progress('Checking grass and gravel on the finished road, verges and surrounding terrain.')
         ground = Ground.visible(forward, forward)
         for i, (path, raw, shaders, suffix) in enumerate(outputs):
             cell = path.rsplit('/', 1)[-1].removesuffix('.umap')
             if cell in ids:
-                outputs[i] = (path, dress(raw, ground, counts, roots=True, forest=forest), shaders, suffix)
+                fitted = dress(raw, ground, counts, roots=True, forest=forest,
+                               stones=stones.get(cell), wall=walls.get(cell))
+                outputs[i] = (path, fitted, shaders, suffix)
                 ids.remove(cell)
         if ids or counts['unresolved']:
             raise ValueError('Some grass patches could not be seated on the finished terrain.')
@@ -59,6 +86,18 @@ class Ground:
         triangles, shifts = [], []
         parts = sections(original)
         final = parts if original is fitted else sections(fitted)
+        # Keep the actual shoulder under both decorative caps. Roots, props
+        # and feet follow that shoulder when the bank changes.
+        from desert_cuttings import MATERIAL as CUT
+        from gravel_banks import MATERIAL as GRAVEL
+        if any(name.encode('ascii') in original for name in (GRAVEL, CUT)):
+            from cook import component
+            from native import import_path
+            pk = Package(original)
+            refs = component(pk, True)[5]
+            for cap in (GRAVEL, CUT):
+                if import_path(pk, refs[len(parts)-1]) == cap:
+                    parts, final = parts[:-1], final[:-1]
         for before, after in zip(parts, final, strict=True):
             xyz, faces, _ = arrays(before)
             new, topology, _ = arrays(after) if after != before else (xyz, faces, None)
@@ -88,12 +127,14 @@ class Ground:
             indices = np.flatnonzero(groups == group)
             self.buckets.append((cKDTree(centre[indices]), radius[indices].max(), indices))
 
-    def offsets(self, positions, *, gaps=None):
+    def offsets(self, positions, *, gaps=None, normals=None):
         '''Barycentric height difference, choosing the closest deck at a fold.'''
         xyz = np.asarray(positions)
         result = np.zeros(len(xyz))
         if gaps is not None:
             gaps.fill(np.nan)
+        if normals is not None:
+            normals.fill(0.)
         if not len(xyz):
             return result
         points = cKDTree(xyz[:, :2])
@@ -122,6 +163,12 @@ class Ground:
         k = order[first]
         d, e, f = self.dz[j[k]].T
         result[i[k]] = d+x[k]*(e-d)+y[k]*(f-d)
+        if normals is not None:
+            ab, ac = u[k], v[k]
+            ab[:, 2] += e-d
+            ac[:, 2] += f-d
+            up = np.cross(ab, ac)
+            normals[i[k]] = up*(np.sign(up[:, 2])/np.linalg.norm(up, axis=1))[:, None]
         if gaps is not None:
             gaps[i[k]] = gap[k]-result[i[k]]
         return result
@@ -207,7 +254,7 @@ def fit_roots(ground, shape, matrices, positions, active, shifts, counts):
                 break
 
 
-def foliage(body, ground, counts, shape=None, mesh=None):
+def foliage(body, ground, counts, shape=None, mesh=None, *, stones=None):
     off, count = find_instances(body)
     buf = bytearray(body)
     matrices = np.frombuffer(buf, '<f8', count*16, off).reshape(count, 4, 4)
@@ -217,9 +264,20 @@ def foliage(body, ground, counts, shape=None, mesh=None):
     dz = ground.offsets(positions)
     dz[~active] = 0
     changes = np.zeros((count, 3))
-    if shape is not None and count:
+    if (stones is not None or shape is not None) and count:
         prior = matrices[:, :3, :3].copy()
-        fit_roots(ground, shape, matrices, positions, active, dz, counts)
+        if stones is not None:
+            from gravel_marks import seat_stones
+            from ground_contact import VERGE, stone_contacts
+            mask = active.copy()
+            mask[active] = np.fromiter(stones, bool, count=int(active.sum()))
+            fitted = Counter() if mesh in VERGE else counts
+            seat_stones(ground, stone_contacts(mesh), matrices, positions, mask, dz, fitted)
+            if fitted is not counts:
+                for name, total in fitted.items():
+                    counts['verge_'+name] += total
+        else:
+            fit_roots(ground, shape, matrices, positions, active, dz, counts)
         if not np.array_equal(prior, matrices[:, :3, :3]):
             from native_foliage import mesh_corners
             from instance_bounds import mesh_cache
@@ -261,7 +319,7 @@ def foliage(body, ground, counts, shape=None, mesh=None):
     return bytes(buf)
 
 
-def dress(raw, ground, counts, *, roots=False, forest=False):
+def dress(raw, ground, counts, *, roots=False, forest=False, stones=None, wall=None):
     pk = Package(raw)
     dec = Decode(pk)
     out = bytearray(raw)
@@ -273,19 +331,27 @@ def dress(raw, ground, counts, *, roots=False, forest=False):
     def lift(point):
         return ground.offsets([point])[0]*100
 
-    if len(pk.exports) == 48 and pk.exports[1].name.startswith('HISM_'):
-        e = pk.exports[1]
+    if len(pk.exports) >= 48 and pk.exports[1].name.startswith('HISM_'):
         from native_foliage import groups
         from native import import_path
-        refs = groups(pk.d, pk.dep_hdr_off, pk.dep_entries_off, 1)[2]
-        paths = [import_path(pk, r) for r in refs if r < 0 and pk.imports[-r-1] >> 62 == 2]
-        meshes = [p for p in paths if p.rsplit('/',1)[-1].startswith(('SM_', 'Fern_'))]
-        mesh = meshes[0] if len(meshes)==1 else None
-        shape = None
-        if roots and mesh and ground_cover(mesh, forest=forest):
-            from ground_contact import footprint
-            shape = footprint(mesh)
-        write(e, foliage(pk.export_bytes(e), ground, counts, shape, mesh))
+        from desert_cells import active_components
+        flags = iter(stones) if stones is not None else None
+        for i in active_components(pk):
+            e = pk.exports[i]
+            refs = groups(pk.d, pk.dep_hdr_off, pk.dep_entries_off, i)[2]
+            paths = [import_path(pk, r) for r in refs if r < 0 and pk.imports[-r-1] >> 62 == 2]
+            meshes = [p for p in paths if p.rsplit('/',1)[-1].startswith(('SM_', 'Fern_'))]
+            mesh = meshes[0] if len(meshes)==1 else None
+            shape = None
+            if roots and mesh and ground_cover(mesh, forest=forest):
+                from ground_contact import footprint
+                shape = footprint(mesh)
+            if flags is not None:
+                from ground_contact import VERGE
+                require(mesh and (mesh in VERGE or mesh.rsplit('/', 1)[-1].startswith('SM_PebblesMerge_')),
+                        'gravel scatter mesh')
+            write(e, foliage(pk.export_bytes(e), ground, counts, shape, mesh, stones=flags))
+        require(flags is None or next(flags, None) is None, 'gravel placement inventory')
         return bytes(out)
 
     tape = any(e.name == 'Tape' for e in pk.exports)
@@ -320,12 +386,32 @@ def dress(raw, ground, counts, *, roots=False, forest=False):
                         contacts = True
                     counts['spectators'] += 1
             write(e, block)
+        elif index == 1 and len(pk.exports) == 48 and e.name == 'NewDecalComponent':
+            from gravel_marks import projection
+            _, xyz = projection(pk, e)
+            dz = lift(xyz/100)
+            if dz:
+                write(e, replace_unique(block, xyz, xyz+[0, 0, dz]))
+                counts['projections'] += 1
         elif e.name in ('BodySkeletalMesh', 'StaticMeshComponent0'):
             if len(pk.exports) == 48 and index == 1 and e.name == 'StaticMeshComponent0':
+                from stagegen.extract.unversioned import Reader
                 from stagegen.build.level import TAILS
+                # Route-resident background pieces are outside the banked
+                # road. Their LODs can carry variable-length vertex paint.
+                if Reader(block).header_full() == ([4, 142, 163, 164, 165], [82, 87]):
+                    return raw
                 offset = len(block)-len(TAILS[163])-72
                 xyz = np.array(struct.unpack_from('<3d', block, offset))
-                dz = lift(xyz/100)
+                if wall:
+                    from desert_relief import settle_wall
+                    from replay_scenery import _static
+                    pos, axes = _static(pk, index, np.zeros(3))
+                    dz = settle_wall(wall, ground, pos, axes)*100
+                    counts['rock_faces_checked'] += 1
+                    counts['rock_faces_lowered'] += int(dz < 0.)
+                else:
+                    dz = lift(xyz/100)
                 if dz:
                     write(e, replace_unique(block, xyz, xyz+[0, 0, dz]))
                     counts['structures'] += 1
@@ -388,6 +474,13 @@ def transfer(parent, directory, change, clone_paint, *, visible=None):
     from deployment import digest
     from horizon import FOREST_PRESET
     forest = (parent.audit.get('horizon') or {}).get('preset') == FOREST_PRESET
+    stones, walls = {}, {}
+    if visible is not None and 'rock_faces_m' in (parent.audit.get('horizon') or {}):
+        from desert_relief import wall_cells
+        walls = wall_cells(parent.audit['course_cells'])
+    if visible is not None and 'road_stones' in (parent.audit.get('horizon') or {}):
+        stones = gravel_cells([*parent.audit['records'], *parent.audit['course_cells']],
+                              verge=bool(parent.audit['horizon'].get('verge_contact')))
     prior = parent.audit.get('camber', {}).get('scenery')
     counts = Counter()
     ground = None
@@ -412,7 +505,9 @@ def transfer(parent, directory, change, clone_paint, *, visible=None):
                 data = archive.read(previous.pop(path))
             if ground is None or '/_Generated_/' not in path or not path.endswith('.umap'):
                 return data
-            result = dress(data, ground, counts, roots=visible is not None, forest=forest)
+            key = path.rsplit('/', 1)[-1][:-5]
+            result = dress(data, ground, counts, roots=visible is not None, forest=forest,
+                           stones=stones.get(key), wall=walls.get(key))
             if result != data:
                 backup.writestr(path, data)
                 counts['cells'] += 1

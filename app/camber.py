@@ -21,11 +21,11 @@ def sha(data):
 
 def _needs_gravel_shading(audit):
     """Offer one reviewed camber rebuild on previously banked gravel profiles."""
-    from gravel_surface import PROFILE_ID, FOREST_PROFILE
+    from gravel_surface import BLEND_PROFILE, WEAR_PROFILES, FOREST_PROFILE
     bank = audit.get('camber') or {}
     profile = (audit['ground_style'].get('surface_trial') or {}).get('profile')
     return bool(bank.get('edits') and not bank.get('gravel_shading')
-                and profile in (PROFILE_ID, FOREST_PROFILE))
+                and profile in (BLEND_PROFILE, *WEAR_PROFILES, FOREST_PROFILE))
 
 
 def _same_lane(track, parent):
@@ -419,9 +419,18 @@ def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True, 
                 if label == 'collision':
                     raw, counts[label] = geometry.collision(raw, change)
                 else:
+                    before = raw
                     raw, counts[label] = geometry.visual(raw, change, paint=role == 'paint')
                     if role == 'paint' and hasattr(parent, 'preserve_edges'):
                         raw = parent.preserve_edges(raw, change)
+                    cut = (prior.get('horizon') or {}).get('cut_section')
+                    if role == 'paint' and cut is not None:
+                        from desert_cuttings import follow_banking as follow_cut
+                        raw = follow_cut(before, raw, cut, prior['horizon'].get('upper_cut_vertices', 0))
+                    bank = (prior.get('horizon') or {}).get('gravel_bank_section')
+                    if role == 'paint' and bank is not None:
+                        from gravel_banks import follow_banking
+                        raw = follow_banking(before, raw, bank)
             if label == 'world':
                 after, _ = geometry.corridor(raw)
                 error = geometry.verify_relief(rows, after, angles)

@@ -1,6 +1,6 @@
 # Editor workflow review
 
-Source preview · 29 December 2026 · [Using the new controls](getting-started.md#source-preview-controls) · [Current download](status.md)
+Contour 0.3.28 · [Using the new controls](getting-started.md#workspace-controls) · [Current download](status.md)
 
 On the smallest desktop window, the original library left 17 pixels for assets. The route finish button could sit behind the Wizard invitation. Reaching the brush radius required scrolling past stage settings even at 1400 × 900. In the embedded Free Draw editor, changing height meant scrolling the road out of view.
 
@@ -40,7 +40,7 @@ The eight-size browser check covers the visible search, route filter and recover
 
 ## Asset previews
 
-The library previously discarded an entire model when one material could not be read. The source preview retains readable sections, shades missing parts in grey and labels the result. If only the vertex and index data are readable, the inspector can still rotate a shape. Material tiles can also sample a referenced or streamed colour. A colour sample cannot reproduce the full layered material. The native writer still requires the original streams and sections.
+The library previously discarded an entire model when one material could not be read. The editor retains readable sections, shades missing parts in grey and labels the result. If only the vertex and index data are readable, the inspector can still rotate a shape. Material tiles can also sample a referenced or streamed colour. A colour sample cannot reproduce the full layered material. The native writer still requires the original streams and sections.
 
 On one local catalog, 170 of 1,252 entries in the terrain category exposed a supported resident colour sample. The wider lookup found 961 more. The remaining 121 included effects and physical materials. Some entries in this category are unsuitable for painting a road.
 
@@ -93,3 +93,9 @@ The inventory on opening the survey found 261 distinct control IDs among 347 ele
 2. With Node.js 24, Playwright available to Node and Edge installed, run `node build/CheckEditorLayout.cjs`. The [optional layout test](../build/CheckEditorLayout.cjs) uses local files and a synthetic survey. It checks Plan, Stage, filters, placement, large tools, expanded view, chat and Project at eight sizes, then the embedded sketch. The practice palette has four items and no ecosystem description. Its exact grid heights differ from the catalog measurements above. The test checks minimum usable room and accessible targets. Playwright is a development dependency only.
 3. Run [personal tool validation](development.md#personal-tool-validation) against fresh host output. Check narrow windows with the extra route strip, larger tools, custom labels and an active assistant. Recheck compact and large asset cards.
 4. Before release, use a physical Windows desktop at multiple DPI settings, non-English keyboard layouts and a screen reader. Check both a clean profile and an upgrade. Run a long editing session with a real large draft, notifications, loss of graphics context and recovery. Review in ACR separately. No completion-time study with independent stage authors or live FPS measurement is claimed here.
+
+## Desert Gravel v2 foliage
+
+For [Desert Gravel v2](desert-autofill.md), choose **Autofill → Desert Gravel v2**, save the draft and rebuild. On a 16 m verge the cook continues the outer verge planting rates to 32 m on each side, then thins vegetation across the hills. The surround can carry foliage up to 54 m beyond the editable edge. Terrain slope, spacing and landmark clearances affect actual counts. This additional scenery appears in the built stage. Existing drafts retain their saved interior placements. Imperial Dunes and Welsh Forest have separate planting rules.
+
+Both Desert Gravel v2 and Imperial Dunes now add a separate layer of boxthorn and occasional Aleppo pines on full editor builds with Greece Style Fill. It overlaps the near planting and extends up to 450 m from the road. Stands thin out across the final hills, with open ground between clusters. This layer uses the actual surround mesh and excludes steep faces and landmark clearances. Placement range describes where plants can grow. The game controls how far away they remain visible.

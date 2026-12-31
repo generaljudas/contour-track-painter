@@ -3,6 +3,7 @@ import argparse
 import ctypes
 from ctypes.wintypes import POINT, RECT
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -10,11 +11,12 @@ import subprocess
 import time
 
 from PIL import ImageGrab, ImageStat
-from route import VIEWS, installed, reader
+from route import MAX_REVIEW, VIEWS, installed, reader
 from gallery import publish
 
 HERE = Path(__file__).resolve().parent
 CAR = "SkodaFabiaRSRally2"
+MAX_LIGHTING_VIEWS = MAX_REVIEW
 
 
 def quick_drive(exe, level, action, *, wetness=0):
@@ -61,15 +63,24 @@ def command(scripts, n):
             time.sleep(0.01)
 
 
+def recording_seconds(info):
+    """Leave room for the opening fade, exposure adaptation and jumps."""
+    if not info.get("lighting"):
+        return 7
+    count = len(info["shots"])
+    if count > MAX_LIGHTING_VIEWS:
+        raise ValueError(f"Use up to {MAX_LIGHTING_VIEWS} views for a lighting replay.")
+    return 9 + math.ceil(4.3*count)
+
+
 def config(info, settle):
     if not re.fullmatch(r"ContourLidar[0-9a-f]{12}", info["level"]):
         raise ValueError("Unexpected world ID.")
     lighting = info.get("lighting", False)
-    if lighting and len(info["shots"]) > 10:
-        raise ValueError("The lighting replay has room for ten views. Use a larger step or fewer angles.")
+    record = recording_seconds(info)
     poses = ["{" + ",".join(f"{v:.6f}" for v in s["pose"]) + "}" for s in info["shots"]]
     return ('return {level="' + info["level"] + '",expires=' + str(int(time.time()) + 3600)
-            + f",lighting={str(bool(lighting)).lower()},settle={settle:.3f},shots={{\n" + ",\n".join(poses) + "\n}}\n")
+            + f",lighting={str(bool(lighting)).lower()},record={record},settle={settle:.3f},shots={{\n" + ",\n".join(poses) + "\n}}\n")
 
 
 def wait_ready(scripts, n, seconds):
@@ -237,10 +248,11 @@ def capture(info, bin_dir, exe, folder, settle):
         time.sleep(2)
         check_window(pid, hwnd)
         start_session(pid, hwnd)
+        initial_timeout = 150 + max(0, recording_seconds(info)-52)
         for n, shot in pending:
             if n != first:
                 command(scripts, n)
-            shot["instances"] = wait_ready(scripts, n, 150 if n == first else 47 + settle)
+            shot["instances"] = wait_ready(scripts, n, initial_timeout if n == first else 47 + settle)
             check_window(pid, hwnd)
             image = game_frame(pid, hwnd)
             if image.width < 640:
@@ -292,20 +304,25 @@ def choose(args):
         print(f"{i:2}. {road['title']}   {road['length']/1000:.2f} km   {road['stage']}")
     if not args.choose:
         return
-    print("\nStart and finish are always included.")
+    if not (args.only or args.desert or args.repeat):
+        print("\nStart and finish are always included.")
     number = input("Stage number (Enter to cancel)  ").strip()
     if not number:
         return
     if not number.isdecimal() or not 1 <= int(number) <= len(roads):
         raise ValueError("Choose a listed stage number.")
     args.stage = roads[int(number)-1]["stage"]
-    args.step = float(input("Photo spacing in metres [250]  ") or 250)
+    if args.desert or args.repeat:
+        return
+    if not args.only:
+        args.step = float(input("Photo spacing in metres [250]  ") or 250)
     modes = {"1": ["road"], "2": ["wide"], "3": ["gravel"], "4": ["wide", "gravel"],
-             "5": ["road", "gravel"]}
+             "5": ["road", "gravel"], "6": ["driver"], "7": ["driver", "ridge"]}
     print("1 Road and verges    2 Wide    3 Gravel    4 Wide and gravel    5 Road and gravel")
+    print("6 Driver    7 Driver and ridge")
     mode = input("View [5]  ") or "5"
     if mode not in modes:
-        raise ValueError("Choose a view from 1 to 5.")
+        raise ValueError("Choose a view from 1 to 7.")
     args.views = modes[mode]
 
 
@@ -313,14 +330,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", nargs="?", help="Omit to list compatible installations")
     parser.add_argument("--step", type=float, default=250)
-    parser.add_argument("--extra", nargs="+", type=float, default=[])
-    parser.add_argument("--views", nargs="+", choices=VIEWS, default=["road"])
+    marks = parser.add_mutually_exclusive_group()
+    marks.add_argument("--extra", nargs="+", type=float, default=[])
+    marks.add_argument("--only", nargs="+", type=float, help="Capture only these timing distances in metres")
+    marks.add_argument("--desert", action="store_true", help="Check wear, shoulders, cuts and a four-way ridge")
+    marks.add_argument("--repeat", type=Path, help=f"Revisit up to {MAX_REVIEW} views from a previous route.json")
+    parser.add_argument("--views", nargs="+", choices=VIEWS)
     parser.add_argument("--settle", type=float, default=0.95)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--quick-drive", type=Path)
     parser.add_argument("--capture", action="store_true")
     parser.add_argument("--wet", action="store_true", help="Start at 100 percent wetness in clear weather")
-    parser.add_argument("--lighting", action="store_true", help="Allow real-time exposure settling for up to ten views")
+    parser.add_argument("--lighting", action="store_true", help=f"Allow real-time exposure settling for up to {MAX_LIGHTING_VIEWS} views")
     parser.add_argument("--resume", action="store_true", help="Continue a matching partial review in --out")
     parser.add_argument("--choose", action="store_true", help="Select a stage and views interactively")
     args = parser.parse_args()
@@ -332,13 +353,23 @@ def main():
         parser.error("Use 0.25 to 15 seconds of settling.")
     if args.capture and (not args.quick_drive or not args.quick_drive.is_file() or not args.stage):
         parser.error("Capture requires a stage and --quick-drive pointing to Quick Drive.exe.")
-    info, bin_dir = installed(args.stage, args.step, args.views, args.extra)
+    if (args.desert or args.repeat) and args.views:
+        parser.error("The desert and repeat options already define camera angles.")
+    previous = json.loads(args.repeat.read_bytes()) if args.repeat else None
+    if previous is not None:
+        args.wet = args.wet or previous.get("wetness_percent") == 100
+        args.lighting = args.lighting or bool(previous.get("lighting"))
+    options = {"desert": True} if args.desert else {"repeat": previous} if previous is not None else {}
+    info, bin_dir = installed(args.stage, args.step, args.views or ["road"], args.only or args.extra, **options)
+    if args.only:
+        selected = set(args.only)
+        info["shots"] = [s for s in info["shots"] if s["metres"] in selected]
     if args.wet:
         info.update(wetness_percent=100, note="ACR replay · Clear noon · 100% starting wetness · No snow")
     if args.lighting:
         info["lighting"] = True
-        if len(info["shots"]) > 10:
-            parser.error("Use a larger step or fewer angles for the ten-view lighting replay.")
+        if len(info["shots"]) > MAX_LIGHTING_VIEWS:
+            parser.error(f"Use at most {MAX_LIGHTING_VIEWS} views for the lighting replay.")
     folder = args.out or Path.home() / "Downloads" / (args.stage + time.strftime("-%Y%m%d-%H%M%S"))
     if args.resume:
         if not args.out or not args.capture:

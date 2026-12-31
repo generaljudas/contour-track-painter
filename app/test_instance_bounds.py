@@ -162,6 +162,11 @@ class Bounds(unittest.TestCase):
                 self.assertTrue(requires_rebuild(dict(prior, base_content='repaint')))
                 self.assertFalse(requires_rebuild(dict(prior, camber={})))
                 self.assertFalse(requires_rebuild(dict(job,writers=writers(forest=forest))))
+                if not forest:
+                    for surround in (4, 5):
+                        frozen = dict(job, writers=dict(writers(), surround=surround))
+                        self.assertTrue(requires_rebuild(frozen))
+                        self.assertFalse(requires_rebuild(dict(frozen, camber={})))
 
 
 if __name__=='__main__':

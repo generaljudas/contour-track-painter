@@ -41,14 +41,14 @@ class DraftRoadTests(unittest.TestCase):
 class InstalledRoadTests(unittest.TestCase):
     def test_gravel_refit_is_only_offered_to_older_banked_profiles(self):
         from camber import _needs_gravel_shading
-        from gravel_surface import PROFILE_ID, FOREST_PROFILE
-        for profile in (PROFILE_ID, FOREST_PROFILE, None, 'other'):
+        from gravel_surface import BLEND_PROFILE, WEAR_PROFILES, FOREST_PROFILE
+        for profile in (*WEAR_PROFILES, BLEND_PROFILE, FOREST_PROFILE, None, 'other'):
             audit = dict(ground_style=dict(surface_trial=dict(profile=profile)))
             self.assertFalse(_needs_gravel_shading(audit))
             audit['camber'] = dict(edits=[], verge_fit=True)
             self.assertFalse(_needs_gravel_shading(audit))
             audit['camber']['edits'].append(dict(at=800, length=60, degrees=8))
-            self.assertEqual(_needs_gravel_shading(audit), profile in (PROFILE_ID, FOREST_PROFILE))
+            self.assertEqual(_needs_gravel_shading(audit), profile in (*WEAR_PROFILES, BLEND_PROFILE, FOREST_PROFILE))
             audit['camber']['gravel_shading'] = 1
             self.assertFalse(_needs_gravel_shading(audit))
 
@@ -358,6 +358,21 @@ class CamberTests(unittest.TestCase):
                 profile(self.s, [dict(edit, widths=invalid)], self.gates)
         with self.assertRaises(ValueError):
             profile(self.s, [dict(edit, widths=[8]*41, width=8)], self.gates)
+
+    def test_unsplit_rounded_pocket_follows_banked_shoulder(self):
+        from camber_geometry import visual_tolerance
+        rows = np.zeros((3, 19, 3))
+        rows[:, :, 0] = np.arange(3)[:, None]+.0000045
+        rows[:, :, 1] = np.arange(19)+.0000045
+        dz = np.zeros((3, 19))
+        dz[1, 0] = -.39
+        change = Surface(rows, dz)
+        self.assertFalse(change.splits)
+        rim = np.round(rows[1, :1], 5)
+        self.assertFalse(len(change.find(rim, visual_tolerance(False))[0]))
+        ids, ix = change.for_paint().find(rim, visual_tolerance(True))
+        np.testing.assert_array_equal(ids, [0])
+        self.assertAlmostEqual(change.heights[ix[0]], -.39)
 
     def test_scenery_follows_triangle_and_preserves_original_offset(self):
         from unittest.mock import patch

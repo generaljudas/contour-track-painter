@@ -115,7 +115,8 @@ export class Driver {
    const imperial=this.imperial=doc.far_away.preset==='imperial_360';
    this.loadingHorizon=true;
    this.warnings.delete('Surround unavailable');
-   packet(endpoint('surround',{key,revision,variation,imperial:Number(imperial),forest:Number(this.forest)})).then(({info,floats,indices})=>{
+   const elatia=this.elatia=!imperial&&!this.forest&&doc.added.some(p=>p.id.startsWith('greece-soft-fill-'));
+   packet(endpoint('surround',{key,revision,variation,elatia:Number(elatia),imperial:Number(imperial),forest:Number(this.forest)})).then(({info,floats,indices})=>{
     if(this.generation!==generation||change!==this.horizonRequest)return;
     this.surround?.dispose();
     const v=floats(3*info.vertices),f=indices(info.indices);
@@ -129,12 +130,15 @@ export class Driver {
      [{count:f.length,texture:this.verge}]);
     if(this.forest)this.surround.tint=[.31,.38,.22];
     this.surround.sketchGravel=!!info.sketch_gravel;
+    this.surround.ridges=!!info.ridges;
    }).catch(()=>{if(this.generation===generation&&change===this.horizonRequest){this.surround?.dispose();this.surround=null;this.warnings.add('Surround unavailable')}})
    .finally(()=>{if(this.generation===generation&&change===this.horizonRequest){this.loadingHorizon=false;this.redraw()}});
  }
  apronFor(doc) {
   if(this.apronSource===doc.added && this.apronLength===doc.added.length &&
      this.apronImperial===this.imperial)return;
+  if(this.greece&&doc.far_away&&!this.imperial&&!this.forest&&
+     this.elatia!==doc.added.some(p=>p.id.startsWith('greece-soft-fill-')))this.horizon(doc);
   this.apronSource=doc.added;
   this.apronLength=doc.added.length;
   this.apronImperial=this.imperial;

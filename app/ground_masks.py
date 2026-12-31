@@ -216,6 +216,70 @@ def _forest_roadside(game, art, trim, road):
         art[asset_file(source)] = (template, saved.d)
 
 
+# Contour uses one procedural component for the survey and its surroundings.
+# A single Elatia split is only 350 m wide. Keeping the full material pair
+# while widening the large-scale soil mask leaves gravel grain at native pitch.
+ELATIA_FIELD_M = 1850.
+TILE_PARAMETER = 'TileSize(meters) (S)'
+SINGLE_PARAMETER = '/Game/Materials/General/SharedInstances/MI_TireSidewallBlurDefault'
+
+
+def _field_payload(parent, size):
+    """A fresh, scalar-only material instance for ACR 26756580."""
+    from stagegen.build.writers import _hdr_for
+    # Parent, one global scalar and the cooked material interface. The scalar
+    # has no editor expression GUID. Inherit all other properties and shaders.
+    fields = _hdr_for([10, 20, 39]) + struct.pack('<ii', parent, 1)
+    parameter = _hdr_for([0, 1], [2]) + _hdr_for([0, 1, 2])
+    scalar = struct.pack('<IIBif', 0, 0, 2, -1, size)
+    cooked = struct.pack('<BIIIBIB', 1, 0, 0, 1, 0, 3, 0)
+    return fields + parameter + scalar + cooked
+
+
+def elatia_materials(game, level):
+    """Link the installed pair. Both new exports contain just a scale setting."""
+    from goldhill_bend_native import asset_file
+    from native import import_path
+    from stagegen.build.rename import rename_package
+    from stagegen.build.zen_write import rewrite_package
+    from stagegen.extract.zen import Package
+
+    # Use the header layout with exactly one parent and one parameter name.
+    # No donor properties, texture pages, static permutations or shader maps.
+    shell = asset_file(SINGLE_PARAMETER)
+    pk = Package(game.read(shell))
+    if (game.build != '26756580' or len(pk.exports) != 1 or len(pk.names) != 3
+            or pk.name != SINGLE_PARAMETER or pk.names[0] != 'RefractionDepthBias'
+            or [i for i, v in enumerate(pk.imports) if v >> 62 == 2] != [1]
+            or pk.imports[1] != 2 << 62 or len(pk.imported_package_names()) != 1):
+        raise ValueError('Unexpected single-parameter material layout.')
+    old, = pk.imported_package_names()
+    root = '/Game/Stagegen/' + level + '/ContinuousGround/'
+    trim, terrain = root+'MI_RoadEdge', root+'MI_Soil'
+    payload = _field_payload(-2, ELATIA_FIELD_M)
+    template = rewrite_package(pk, {0: payload})
+    art = {}
+    for source, target in ((TRIM, trim), (TERRAIN, terrain)):
+        base = Package(game.read(asset_file(source)))
+        token = struct.pack('<IIBif', base.names.index(TILE_PARAMETER), 0, 2, -1, 350.)
+        if (base.name != source or len(base.exports) != 1 or not base.exports[0].public_hash
+                or base.exports[0].class_index != pk.exports[0].class_index
+                or base.export_bytes(base.exports[0]).count(token) != 1):
+            raise ValueError('Unexpected Elatia parent material.')
+        names = {pk.name: target, pk.exports[0].name: target.rsplit('/', 1)[1],
+                 old: source, pk.names[0]: TILE_PARAMETER}
+        raw = bytearray(rename_package(template, lambda n: names.get(n, n)))
+        at = Package(bytes(raw)).imported_hashes_off
+        struct.pack_into('<Q', raw, at, base.exports[0].public_hash)
+        child = Package(bytes(raw))
+        if (child.name != target or child.exports[0].name != target.rsplit('/', 1)[1]
+                or child.imported_package_names() != [source] or import_path(child, -2) != source
+                or child.names[0] != TILE_PARAMETER or child.export_bytes(child.exports[0]) != payload):
+            raise ValueError('Elatia material link failed readback.')
+        art[asset_file(target)] = (shell, child.d)
+    return art, trim, terrain, {key: SOURCE+'TerrainMasks/T_Elatia1030_'+key for key in INPUTS.values()}
+
+
 def materials(game, level, *, forest=False):
     root = '/Game/Stagegen/' + level + '/ContinuousGround/'
     targets = {suffix: root + 'T_Soil' + suffix for suffix in INPUTS.values()}

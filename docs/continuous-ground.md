@@ -49,7 +49,7 @@ Run `build/AuditGround.py` in the source checkout with the interpreter from a co
 
 ## How Contour builds Desert Dunes
 
-On an ordinary LiDAR route, leave **360° background** at **Desert Dunes Fill**. Save the draft and use **Build & Install**. The ground treatment runs automatically. Greece Style Fill edits foliage independently. The same ground works with hand-placed trees, a different foliage layout or no plants at all. **No added background** keeps the Wales ground.
+On a full LiDAR route, choose **Autofill → Desert Gravel v2**. Save the draft and use **Build & Install**. The ground treatment runs automatically. The preset keeps the vegetation and 360° landscape together.
 
 The default dune choice is `elatia_360`. Earlier IDs `wales_360`, `loutraki_360` and `continuous_dunes` resolve to the same build treatment. Opening a painting leaves its settings and saved revision intact. An ordinary stage with the earlier dune materials needs one full painting rebuild, even for a small scenery deletion. Later compatible edits can reuse the new surface. Rebuild any pending install plan made with the old gravel material.
 
@@ -113,7 +113,7 @@ The layout sampled actual triangles, favored outer bends and avoided large scene
 
 ### Release scope
 
-Contour now applies continuous dirt with **Desert Dunes Fill** and generates [stage dressing](getting-started.md#stage-dressing) independently during an ordinary build. **Dense** uses the showcase spacing and adapts the layout to the current survey, scenery and cameras. The original archive and local recipe contain the inputs for exact historical reproduction. [Release checklist](roadmap.md#hafren-showcase-release-checklist)
+Contour applies continuous dirt with **Desert Gravel v2** and generates [stage dressing](getting-started.md#stage-dressing) independently during an ordinary build. **Dense** uses the showcase spacing and adapts the layout to the current survey, scenery and cameras. The original archive and local recipe contain the inputs for exact historical reproduction. [Release checklist](roadmap.md#hafren-showcase-release-checklist)
 
 ## Automatic build checks
 
@@ -131,7 +131,7 @@ See the [surveyed sand study](surveyed-sand-study.md) for the accepted Hairpin r
 
 ## Elatia Blend 1.0
 
-New Free Draw and imported LiDAR roads use Elatia Blend 1.0 by default, with or without dunes. In 0.3.27, choosing **Forest Gravel** switches to Hafren gravel. The standalone driver and the original practice fixture retain their pinned recipes. The writer operates on existing continuous dirt overlays and references the installed game materials. It does not package stock textures.
+New Free Draw and imported LiDAR roads start with Elatia Blend 1.0. A complete **Desert Gravel** fill and background select [Elatia gravel and wheel tracks](desert-autofill.md) on a fresh editor build. Forest Gravel uses Hafren gravel. The standalone driver and the original practice fixture retain their pinned recipes. The writer operates on existing continuous dirt overlays and references the installed game materials. It does not package stock textures.
 
 The editor records `profile` (`elatia-blend-v1`) and `label` (`Elatia Blend 1.0`) in `ground_style.surface_trial`. The profile ID also enters the recipe as `build_inputs.surface_profile`. Repainting requires both records to agree and carries the ID forward. The earlier unnamed study builds retain their original identifiers.
 

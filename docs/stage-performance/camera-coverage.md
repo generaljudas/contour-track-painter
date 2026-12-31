@@ -1,6 +1,6 @@
 # Keeping the car in view
 
-29 December 2026 · [Source preview](../status.md#automatic-cameras-in-source) · [Reproduce the comparison](#reproduce-the-comparison)
+29 December 2026 · [Source preview](../status.md#editor-changes-in-0328) · [Reproduce the comparison](#reproduce-the-comparison)
 
 **The automatic camera planner can now move a tripod when the finished scenery would hide the car.** On the timed section of two 8.42 km paintings, the forest went from 236 likely centre obstructions to two and the desert went from 549 to zero. These are sampled lines of sight in local builds. Check the actual replay in offline Free Practice before relying on a shot for a film.
 

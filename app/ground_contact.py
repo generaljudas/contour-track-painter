@@ -38,9 +38,8 @@ class Footprint:
     radius: float
 
 
-@lru_cache(maxsize=len(SUPPORTED_MESHES))
-def footprint(path):
-    """Select spread-out bottom vertices from the mesh's connected pieces."""
+def _pieces(path):
+    """Weld split vertices and measure the lowest point of each loose piece."""
     from assets import mesh
 
     _, _, _, source, faces = mesh(path)
@@ -52,7 +51,38 @@ def footprint(path):
     count, pieces = connected_components(graph, directed=False)
     bottom = np.full(count, np.inf)
     np.minimum.at(bottom, pieces, vertices[:, 2])
-    roots = vertices[vertices[:, 2] <= bottom[pieces] + .006]
+    return source, vertices, pieces, bottom[pieces]
+
+
+LIMESTONE = frozenset('/Game/Props/GreeceProps/GreElaSmallStones/SM_GreElaSmallLimestone'+suffix
+                      for suffix in 'ABCDEF')
+LITTER = frozenset(f'/Game/Foliage/GroundCover/Greece/{family}/SM_{family}_{i:02d}'
+                   for family, count in [('PlantDebri', 2), ('BranchDebri', 4)]
+                   for i in range(1, count+1))
+VERGE = LIMESTONE | LITTER
+
+
+@lru_cache(maxsize=3+len(VERGE))
+def stone_contacts(path):
+    """Test one actual low vertex on every stone, even in the largest clusters."""
+    _, vertices, pieces, bottom = _pieces(path)
+    low = np.flatnonzero(vertices[:, 2] == bottom)
+    _, first = np.unique(pieces[low], return_index=True)
+    contacts = vertices[low[first]]
+    if path in LITTER:
+        # A long, flat twig can have only one lowest point. Check the full
+        # footprint of the card too, allowing 1.25 local mm of relief.
+        base = vertices.copy()
+        base[:, 2] = -.00125
+        contacts = np.vstack((contacts, base))
+    return contacts
+
+
+@lru_cache(maxsize=len(SUPPORTED_MESHES))
+def footprint(path):
+    """Select spread-out bottom vertices from the mesh's connected pieces."""
+    source, vertices, _, bottom = _pieces(path)
+    roots = vertices[vertices[:, 2] <= bottom + .006]
     height = float(np.ptp(vertices[:, 2]))
     if path in TALL_MESHES:
         # Upright seating requires every root and preserves the XY footprint.

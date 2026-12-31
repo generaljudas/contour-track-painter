@@ -45,7 +45,8 @@ def _crowd_tape(placed, barriers):
     return np.vstack((obstacles(solid, []), barriers)), np.asarray(feet).reshape(-1, 3)
 
 
-def plan_dressing(track, doc, placed, base, info, progress, *, crowd_plan=None, reservations=(), rail_boxes=()):
+def plan_dressing(track, doc, placed, base, info, progress, *, crowd_plan=None, reservations=(), rail_boxes=(),
+                  desert=False):
     """Use the same obstacles, authored layouts and final camera checks in both paths."""
     from replay_cameras import plan
     from stage_dressing import adapt_layout, obstacles
@@ -77,10 +78,14 @@ def plan_dressing(track, doc, placed, base, info, progress, *, crowd_plan=None, 
         barriers = np.column_stack((centres, np.full(len(centres), .9)))
         props = np.vstack((props, barriers))
     crowd_tape = (_crowd_tape(placed, barriers) if doc.get('pavement') and doc['stage_dressing']['tape'] else None)
+    desert_clear = None
+    if desert and not edition and crowd_plan is None and not doc.get('pavement'):
+        from desert_audience import crown_test
+        desert_clear = crown_test(placed)
     extras, dressing, volumes, ribbons = generate(
         track, base, info, doc['stage_dressing'],
         props, progress, layout=edition, shots=shots, views=sampled[0],
-        crowd_plan=crowd_plan, reservations=reservations, crowd_tape=crowd_tape)
+        crowd_plan=crowd_plan, reservations=reservations, crowd_tape=crowd_tape, desert_clear=desert_clear)
     progress('Checking replay views against the final spectators, officials and tape.')
     shots, visibility = verify(pk, track, placed, shots, volumes, ribbons, sampled=sampled,
                                authored=edition is not None and not adapted, rail_boxes=rail_boxes)
@@ -300,6 +305,8 @@ def preview(doc):
         course.extend(posts['fixtures'])
     course.extend(fixtures)
     placed.extend(obj['placement'] for obj in course)
+    from desert_audience import applies
     cells, summary, _, _, _ = plan_dressing(track, doc, placed, world, world.info, lambda _: None,
-                                        reservations=reservations, rail_boxes=rail_boxes)
+                                           reservations=reservations, rail_boxes=rail_boxes,
+                                           desert=applies(doc, placed))
     return dict(read_layout(summary, world.info['origin_ue_m'], cells.__getitem__), course=course, source='planned')

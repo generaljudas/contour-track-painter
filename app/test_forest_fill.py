@@ -95,8 +95,10 @@ class ForestTests(TestCase):
         def clone(patch_cell):
             return patch_cell('level/_Generated_/cell.umap', b'cell')
 
-        def dress(raw, ground, counts, *, roots, forest=False):
+        def dress(raw, ground, counts, *, roots, forest=False, stones=None, wall=None):
             self.assertTrue(roots)
+            self.assertIsNone(stones)
+            self.assertIsNone(wall)
             return b'fitted' if ground_cover('/fixture/SM_Ribwort_01', forest=forest) else raw
 
         for horizon, expected in ((dict(preset=FOREST_PRESET), b'fitted'),

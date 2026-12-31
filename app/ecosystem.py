@@ -7,6 +7,30 @@ import os
 import uuid
 
 
+def validate_autofill(doc):
+    """Keep old drafts editable. Require a matching landscape before cooking."""
+    from horizon import DUNE_PRESETS, FOREST_PRESET, IMPERIAL_PRESET
+
+    preset = (doc.get('far_away') or {}).get('preset')
+    paved = bool(doc.get('pavement'))
+    for row in doc.get('added', ()):
+        key = row.get('id', '')
+        if key.startswith('welsh-forest-'):
+            woodland = '-munster-' in key or key.startswith('welsh-forest-v2-outcrop-')
+            matched = preset == FOREST_PRESET and woodland == paved
+        elif key.startswith('greece-soft-fill-'):
+            matched = preset in DUNE_PRESETS or preset == IMPERIAL_PRESET
+            if key.startswith('greece-soft-fill-v2-i-'):
+                matched = preset == IMPERIAL_PRESET
+            elif key.startswith('greece-soft-fill-v2-s-'):
+                matched = preset in DUNE_PRESETS
+        else:
+            continue
+        if not matched:
+            raise ValueError('The generated scenery and 360° landscape do not match. '
+                             'Reapply one Autofill preset and save the draft before building.')
+
+
 @lru_cache(maxsize=1)
 def wales_assets():
     from host import LEVEL, SOURCE

@@ -39,7 +39,19 @@ function StaticFindObject()
                GetRaceEventRaceSettingsComponent=function() return obj{IsA=yes,bTimeUploadAllowed=uploads} end,
                GetReplayManager=function() return m end,GetReplayController=function() return c end}
 end
-function FindAllOf()
+local function widget(name,player,initial)
+    local w = obj{GetWorld=getWorld,GetOwningPlayer=function() return player end,IsInViewport=yes,
+                  GetFName=function() return {ToString=function() return name end} end,visibility=initial}
+    w.GetVisibility=function() return w.visibility end
+    w.SetVisibility=function(_,value) w.visibility=value end
+    return w
+end
+hud = widget("WB_RootGameLayout_C_1",pc,4)
+other = widget("WB_RootGameLayout_C_2",obj{},0)
+overlay = widget("WB_Popup_C_1",pc,0)
+collapsed = widget("WB_RootGameLayout_C_3",pc,1)
+function FindAllOf(kind)
+    if kind=="UserWidget" then return {hud,other,overlay,collapsed} end
     return {obj{GetWorld=getWorld,IsVisible=yes,GetInstancesOverlappingSphere=function() return {7} end}}
 end
 package.loaded.UEHelpers = {GetPlayerController=function() return pc end}

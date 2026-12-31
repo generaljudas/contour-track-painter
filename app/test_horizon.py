@@ -21,6 +21,65 @@ def terrain(value):
 
 
 class HorizonTests(unittest.TestCase):
+    def test_heights_blend_across_switchback_midline(self):
+        from dune_surround import _bank_elevations
+        rim = np.array([[x, side*160., side*70.] for x in range(-360, 361, 12) for side in [-1., 1.]])
+        xy = np.array([[0., y] for y in [-160, -1, 0, 1, 160]])
+        z = _bank_elevations(rim, xy, 160.-abs(xy[:, 1]), np.array([-70., -70., -70., 70., 70.]))
+        self.assertEqual(z[0], -70.)
+        self.assertEqual(z[-1], 70.)
+        self.assertAlmostEqual(z[2], 0.)
+        self.assertLess(np.ptp(z[1:4]), 2.)
+
+    def test_valley_descends_on_the_low_side_without_touching_flat_surveys_or_seams(self):
+        from dune_surround import _open_valley
+        x = np.arange(0., 1800., 5.)
+        track = SimpleNamespace(points=np.c_[x, x*0., 180.+.06*x])
+        rim = np.vstack([track.points+[0., -70., -24.], track.points+[0., 70., 24.]])
+        xy = np.array([[900., y] for y in (-1100., 1100., -89., 88.)])
+        d = np.abs(xy[:, 1])-70.
+        edge = np.full(len(xy), 200.)
+        high = np.full(len(xy), 250.)
+        def lower():
+            return _open_valley(track, rim, xy, d, xy, edge, high)
+        z = lower()
+        self.assertLess(z[0], 120.)
+        np.testing.assert_array_equal(z[1:], high[1:])
+        track.points = track.points[::-1]
+        np.testing.assert_allclose(lower(), z)
+        track.points[:, 2] = 210.
+        rim[:, 2] = 210.
+        np.testing.assert_array_equal(lower(), high)
+
+    def test_far_bank_screens_only_the_open_mountain_end_beyond_the_tree_band(self):
+        from desert_relief import DISTANT, screen_ends
+        track = SimpleNamespace(points=np.array([[0., 0., 180.], [0., -200., 180.]]),
+                                station=np.array([0., 200.]))
+        xy = np.array([[0., -2300.], [0., -4500.], [1700., -4500.], [0., 4500.], [0., -4800.]])
+        d = np.linalg.norm(xy, axis=1)
+        # Transform the high point on the east side of the last tile.
+        site = dict(mesh=DISTANT+'03', height_scale=1.5, scale=.6, axes=np.eye(3).tolist(),
+                    position=[-22.2, 0., 180.-378.*1.5*.6])
+        ground = np.array([130., 130., 130., 130., 290.])
+        original = ground.copy()
+        screen_ends(track, [dict(site, mesh=DISTANT+'04')], xy, ground, d)
+        np.testing.assert_array_equal(ground, original)
+        screen_ends(track, [site], xy, ground, d)
+        self.assertGreater(ground[1], 180.)
+        np.testing.assert_array_equal(ground[[0, 2, 3, 4]], original[[0, 2, 3, 4]])
+
+    def test_desert_fill_ridges_keep_the_survey_seam(self):
+        value = road()
+        track = SimpleNamespace(road=value, points=np.asarray(value['centre']))
+        v, faces, normals, report = prepare_terrain(track, elatia=True)(2)
+        self.assertTrue(report['elatia_ridges'])
+        self.assertEqual(report['open_survey_edges'], 0)
+        self.assertGreater(report['relief_m'], 200)
+        for corner in value['driving_mesh']['vertices']:
+            self.assertTrue((v == corner).all(axis=1).any())
+        np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1.)
+
+
     def test_forest_rounds_ridge_geometry_and_shading_beyond_tree_support(self):
         # A descending ridge with alternating high and low crests. Smoothing
         # only its vertex normals would leave the entire sawtooth visible.

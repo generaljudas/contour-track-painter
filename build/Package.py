@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.3.27'
+VERSION = '0.3.28'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -37,7 +37,8 @@ GUIDES = (
     'getting-started.md', 'beta.md', 'integration.md', 'driver-view.md',
     'loading-screens.md', 'collaboration.md', 'preview-0.2.md', 'research-greece-fill.md', 'landmarks.md',
     'licensing.md', 'survey-review.md', 'starter-road-workflow.md', 'forest-autofill-drive-review.md',
-    'forest-pavement.md', 'forest-pavement-render.md', 'continuous-ground.md', 'roadmap.md', 'wizard-roadmap.md',
+    'forest-pavement.md', 'forest-pavement-render.md', 'continuous-ground.md', 'desert-autofill.md',
+    'roadmap.md', 'wizard-roadmap.md',
 )
 REPO = 'https://github.com/generaljudas/contour-track-painter/blob/main/'
 ONLINE_GUIDES = ('architecture.md', 'development.md', 'engineering.md', 'status.md',
@@ -194,7 +195,7 @@ def main():
         'Choose Save sketch to resume later or Continue to painting to create a stage. Export JSON saves a separate file. '
         'For a real location, choose New Track > LiDAR survey > Import LiDAR. LiDAR supplies the terrain. '
         'Trace the road yourself or use a GPX file as an optional route guide. Shape the route, add scenery, '
-        'choose Ecosystem > Forest Gravel or Desert Gravel, save your draft and choose Build & Install. '
+        'choose Autofill > Forest Gravel or Desert Gravel v2, save your draft and choose Build & Install. '
         'See docs/getting-started.md for setup or '
         'docs/survey-review.md for the full import walkthrough.\n\n'
         'To update, save your draft, reopen Contour and click Update available next to the logo. '

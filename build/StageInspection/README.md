@@ -30,7 +30,58 @@ Set `$quickDriveExe` to the path of Quick Drive.exe. For repeatable batches use 
 python -B $review $stage --step 250 --extra 480 490 500 --views wide gravel --settle 1.5 --capture --quick-drive $quickDriveExe
 ```
 
-For colour and lighting comparisons, add `--lighting` and use at most ten views in one batch, including endpoints. The tool records 52 seconds, runs 3.6 seconds at normal playback speed after each camera and streaming source settle, then returns to slow motion for capture. This gives automatic exposure time to respond. A streaming interruption restarts the interval. Ten views leave space for the opening fade and camera moves. Use the same option when resuming. Ordinary reviews keep the shorter recording and slow playback.
+For colour and lighting comparisons, add `--lighting` and use up to 24 views in one batch, including endpoints. The tool records 18 seconds for two views, 52 seconds for ten or 113 seconds for 24. The camera and streaming source settle before automatic exposure gets 3.6 seconds at normal playback speed. A streaming interruption restarts the interval. The game returns to slow motion for capture. Use the same option when resuming. Ordinary reviews keep the seven-second recording and slow playback.
+
+Use `--views driver ridge` to pair a 1.35 m forward view with a 4.5 m view over the same bank. Both use an 82° horizontal field of view. The inspector hides the current player's in-game HUD during the offline replay and restores the previous visibility on exit. This leaves saved HUD preferences alone. Check the first image for overlays if the game UI has changed.
+
+## Check installed gravel and cliffs
+
+Run this optional read-only check after installing a new Desert Gravel build. It reads the recorded plan and installed scenery without opening ACR. Use the installed ID from `--choose`.
+
+```powershell
+python -B build/StageInspection/desert_check.py $stage
+```
+
+The JSON report counts generated stone patches, including those on the lane. Builds with the verge pass also report small limestone and litter. For flat twigs and leaves the probes include the edges of a support plane 1.25 mm below the local pivot as well as real low vertices. It flags contact samples more than 4 mm above the visible surface, anchors more than 0.1 mm off the surface, missing ground and exposed edges of fitted limestone faces. It samples those perimeters every 2.5 cm in mesh space. `rock_lane_samples` includes all face vertices and rim samples. `rock_lane_contacts` must be zero against the final driving triangles, including any buried overlap. A failed check returns a nonzero exit status. The check skips manually placed stones and unused instance slots. It cannot detect a material seam or tell whether the road looks natural from the car.
+
+The check also verifies the material and saved station of each gravel decal. For raised gravel it reports maximum height, minimum rim depth and any missing or exposed rim samples. It also checks every deposit vertex and rim midpoint against the final lane triangles. A nonzero `lane_contacts` count fails the check. These measurements use the final installed shoulder, including changes in banking.
+
+For a fitted rock surface the `cliff_surface` check repeats the lane and perimeter tests. It rounds the texture coordinates to half precision and checks that each triangle still has area in texture space. Any collapsed triangle fails the review. This catches stretched streaks on long cuts, even if the full precision coordinates on disk look correct.
+
+## Check the Desert Gravel preset
+
+Run the first command on a managed Desert Gravel installation. Repeat the second on the same stage after installing a revision. Choose new output folders for each review. Add `--capture --quick-drive $launcher` to each command to start offline Free Practice and collect the photos. Without those arguments the commands only write the camera plans.
+
+```powershell
+python -B $review $stage --desert --lighting --out .local/first
+python -B $review $stage --repeat .local/first/route.json --out .local/second
+```
+
+The first plan approaches a group of tyre marks, a long gravel bank, a fitted limestone face and a patch of exposed rock. It adds four directions from a high point before a descent. The base set contains ten views. On stages with fitted rock banks, it adds a driver view and an oblique view on the longest bank. A high wall behind the verge adds a second pair. The gallery labels any fallback station as a road sample. A repeat uses the original distances, views, starting wetness and lighting mode. It computes camera positions from the newly installed road. Check the result with the comparison tool, which rejects shifted positions or angles.
+
+## Recheck a few bends
+
+A repeat accepts up to 24 photos of the same stage and timed length. Use `--views driver cut-right` to look toward the rising bank on the right or `driver cut-left` for the left. The high camera sits 4.5 m above the road, 6 m back, and looks 39° to the side and 10° down with a 74° field of view. `valley-left` and `valley-right` turn 51° off the route, 7.5° down with a 77° field of view. The pitch of all four side cameras stays fixed on grades.
+
+```powershell
+python -B $review $stage --only 100 310 540 --views driver cut-right valley-left --lighting --out .local/banks
+```
+
+To check the full horizon, use `--views ahead right behind left`. All four views share a point 4.5 m above the road and a constant pitch. Each spans 96° so the edges overlap. The car remains stationary at the grid. People and vegetation can move between frames.
+
+Use `--only 100 310 540` to skip the grid, finish and equally spaced views. The distances are metres from the timing start. For a short lighting review, start with two stations and two angles per station.
+
+```powershell
+python -B $review $stage --views driver gravel --only 100 310 540 --lighting --capture --quick-drive $quickDriveExe --out Before
+# Repeat with --out After once the revised stage is installed.
+python -B build/StageInspection/compare.py Before After comparison.html
+```
+
+Open the new HTML file beside the two original folders. Drag across a photo to reveal the other pass. The report links the original JPEGs and needs no server. Keep both folders in place.
+
+For a crop starting 500 m into the original, review 600, 810 and 1040 m on the full stage and 100, 310 and 540 m on the crop. Add `--offset 500` to the comparison. Include two or more stations. The tool checks for matching stations, angles, field of view, lighting option, starting wetness and planned camera positions within 2 cm after one origin translation. Incomplete streaming and unpaired photos are omitted. Compare only matching weather and game settings. The check uses the planned poses, so inspect the photos for actual alignment.
+
+## What the camera checks
 
 The external camera stops at each station. An invisible camera actor carries one additional World Partition streaming source. The car remains at the start. Pausing the replay stalled streaming on the test build. Playback runs at normal speed through the opening fade and then continues at 0.5% speed. The helper checks for local offline playback, the source position, camera position and streaming completion, then allows extra time for texture detail. The existing grid streaming source can remain active. No global draw distance changes or stage edits are needed.
 
