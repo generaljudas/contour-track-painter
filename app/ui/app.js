@@ -662,7 +662,7 @@ $('roadWidthEnabled').onchange=changeRoadWidth;
 $('roadWidth').oninput=()=>{$('roadWidthOut').textContent=$('roadWidth').value+' m per side';};
 $('roadWidth').onchange=changeRoadWidth;
 const farPaths={elatia_a:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountA',elatia_b:'/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountB'};
-const surroundOptions=[['','No added background'],['elatia_360','Desert Dunes Fill'],['imperial_360','Imperial Dunes (LiDAR)'],['forest_360','Forest 360°']];
+const testBackgrounds=[['','No added background'],['elatia_360','Desert Gravel'],['imperial_360','Imperial Dunes (LiDAR)']];
 let surveyRequest=null;
 async function prepareImperial(){
  const target=doc, token=loadToken;
@@ -687,13 +687,17 @@ bindDressing(()=>({doc,stage,loading}),value=>{
  record(before);
 });
 function syncFar(){
- const style=doc?.pavement?'Forest Pavement':doc?.far_away?.preset==='forest_360'?'Forest Gravel':'Desert Gravel';
+ const style=doc?.pavement?'Forest Pavement':doc?.far_away?.preset==='forest_360'?'Forest Gravel':doc?.far_away?.preset==='imperial_360'?'Imperial Dunes':'Desert Gravel v2';
  $('ecosystem').textContent=doc?.far_away?'Autofill · '+style:'Autofill';
  $('ecosystem').title='Change stage style and autofill scenery';
  greeceFillUI.render();
  showDressing(doc,stage);
  const imported=doc?.stage?.startsWith('lidar-'),f=doc?.far_away;
- const options=imported?surroundOptions.filter(([id])=>!stage?.test_window||id!=='forest_360'):[['','Current background'],['elatia_a','Greece - Elatia mountains A'],['elatia_b','Greece - Elatia mountains B']];
+ const full=imported&&!stage?.test_window;
+ $('legacyBackground').hidden=full;
+ $('farPreset').disabled=full;
+ $('landscapeHeading').textContent=full?'Preset landscape':'Background';
+ const options=imported?(full?[]:testBackgrounds):[['','Current background'],['elatia_a','Greece - Elatia mountains A'],['elatia_b','Greece - Elatia mountains B']];
  $('farPreset').replaceChildren(...options.map(([value,label])=>new Option(label,value)));
  const legacy=imported&&['wales_360','loutraki_360','continuous_dunes'].includes(f?.preset);
  $('farPreset').value=legacy?'elatia_360':(f?.preset||'');
@@ -708,9 +712,9 @@ function syncFar(){
  }
  $('duneViews').hidden=!imported||!f||imperial||forest;
  $('duneView').value=String(f?.variation||0);
- $('farSurroundNote').hidden=!imported||imperial||forest;
+ $('farSurroundNote').hidden=!imported||!f||imperial||forest;
  $('farDescription').textContent=imported?'Fit a distant landscape around the surveyed terrain.':'Place one distant Greece mountain model beyond the survey.';
- if(imported&&$('farPreset').value==='elatia_360')$('farDescription').textContent='Gravel blends into the surrounding soil when you build. The same soil continues onto the dunes.';
+ if(full)$('farDescription').textContent=f?'Desert Gravel v2 · Choose a ridge profile for this preset.':'Choose an Autofill preset for plants and a matching 360° landscape.';
  if(forest)$('farDescription').textContent=doc.pavement?'Forest Pavement uses Munster asphalt and mixed woodland. The build fits rails on exposed bends.':'Forest Gravel pairs Welsh gravel with mossy banks and spruce stands on the ridges.';
  if(imperial)$('farDescription').textContent='Surveyed dunes blend into the road edges. Lighting is corrected automatically when you build.';
  if(!f||imported)return;
@@ -722,20 +726,18 @@ function syncFar(){
 }
 $('duneView').replaceChildren(...Array.from({length:8},(_,i)=>new Option(i?'View '+(i+1):'Original',i)));
 $('duneView').onchange=()=>{
- if(!doc?.far_away||loading)return;
+ if(!['elatia_360','continuous_dunes','wales_360','loutraki_360'].includes(doc?.far_away?.preset)||loading)return;
  const before=snapshot(),variation=Number($('duneView').value);
  doc.far_away=variation?{preset:'elatia_360',variation}:{preset:'elatia_360'};
  syncFar();record(before);
 };
 function changeFar(){
- if(!doc||loading)return;const before=snapshot(),preset=$('farPreset').value;
+ if(!doc||loading||(doc.stage.startsWith('lidar-')&&!stage?.test_window))return;
+ const before=snapshot(),preset=$('farPreset').value;
  if(doc.stage.startsWith('lidar-')){
   setBackground(doc,preset);
   syncFar();syncRoadWidth();record(before);
   if(preset==='imperial_360')prepareImperial();
-  const incompatible=preset==='imperial_360'?'s':'i';
-  if(doc.added.some(p=>p.id.startsWith('greece-soft-fill-v2-'+incompatible+'-')))
-   note('This fill uses the previous edge treatment. Apply Greece Style Fill again to fit the new background.');
   return;
  }
  doc.far_away=preset?{preset,side:$('farSide').value||'right',distance_m:Number($('farDistance').value)||600,
@@ -1523,9 +1525,9 @@ const greeceFillUI=new GreeceFillUI({
  finishStroke:()=>{stopNavigation();if(gesture)finish(null,false);},
  simple,
  onReady:reviewRoad,
- apply:(placements,forest,preset,pavement)=>{
+ apply:(placements,forest,preset,pavement,sketch)=>{
   const before=snapshot(true);
-  applyGreeceFill(doc,placements,forest,preset,pavement);
+  applyGreeceFill(doc,placements,forest,preset,pavement,sketch);
   syncFar();syncRoadWidth();
   record(before);
  },

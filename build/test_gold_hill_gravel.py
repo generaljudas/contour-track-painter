@@ -42,7 +42,8 @@ class GoldHillTests(unittest.TestCase):
             old['ground_style']['surface_trial'] = dict(version=VERSION, sections=[0, 1, 2])
             self.assertEqual(base.original('world', '', None)[1], b'fresh')
             self.assertEqual(base.original('paint', '', None), ('paint', b'trial'))
-            apply.assert_called_once_with(b'fresh', {})
+            from gravel_surface import BLEND_PROFILE
+            apply.assert_called_once_with(b'fresh', {}, forest=False, wear=False, wear_profile=BLEND_PROFILE)
             trial = old['ground_style']['surface_trial']
             trial.update(profile=PROFILE_ID, label=PROFILE_NAME)
             for value in (None, 'unknown'):
@@ -55,6 +56,7 @@ class GoldHillTests(unittest.TestCase):
                 base.original('paint', '', None)
             trial['label'] = PROFILE_NAME
             self.assertEqual(base.original('paint', '', None), ('paint', b'trial'))
+            apply.assert_called_with(b'fresh', {}, forest=False, wear=True, wear_profile=PROFILE_ID)
             from gravel_surface import FOREST_PROFILE, FOREST_LABEL
             base.audit.update(horizon=dict(preset='forest_360'))
             with self.assertRaisesRegex(ValueError, 'profile'):
@@ -63,7 +65,8 @@ class GoldHillTests(unittest.TestCase):
             base.audit['ground_style'] = dict(transition=dict(triangles=dict(road=0)))
             old['build_inputs']['surface_profile'] = FOREST_PROFILE
             self.assertEqual(base.original('paint', '', None), ('paint', b'trial'))
-            apply.assert_called_with(b'fresh', base.audit['ground_style'], forest=True)
+            apply.assert_called_with(b'fresh', base.audit['ground_style'], forest=True, wear=False,
+                                     wear_profile=FOREST_PROFILE)
             old['ground_style']['road_section_sha256'] = 'other'
             with self.assertRaisesRegex(ValueError, 'lane'):
                 base.original('paint', '', None)

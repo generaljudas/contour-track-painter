@@ -169,20 +169,24 @@ class Unbanked:
             # Only inherit a previously installed trial. Recreate it on
             # fresh bytes before fitting camber, then preserve_edges checks
             # the complete UVs and keeps the approved shoulder shading.
-            from gravel_surface import PROFILE_ID, PROFILE_NAME, VERSION, FOREST_PROFILE, FOREST_LABEL, apply
+            from gravel_surface import (WEAR_PROFILES, PROFILE_NAME, VERSION,
+                                        FOREST_PROFILE, FOREST_LABEL, BLEND_PROFILE, BLEND_LABEL, apply)
             counts = self.audit['ground_style'].get('transition', {}).get('triangles', {})
             sections = [0, 1, 2] if counts.get('road', 1) else [0, 1]
             if (not isinstance(trial, dict) or trial.get('version') != VERSION
                     or trial.get('sections') != sections or version != VERSION):
                 raise ValueError('Unsupported gravel trial on the installed road.')
             forest = (self.audit.get('horizon') or {}).get('preset') == 'forest_360'
-            expected, profile_label = (FOREST_PROFILE, FOREST_LABEL) if forest else (PROFILE_ID, PROFILE_NAME)
+            wear = not forest and trial.get('profile') in WEAR_PROFILES
+            expected, profile_label = (FOREST_PROFILE, FOREST_LABEL) if forest else (
+                (trial['profile'], PROFILE_NAME) if wear else (BLEND_PROFILE, BLEND_LABEL))
             # The original study builds predate named profiles.
             if forest or 'profile' in trial or 'label' in trial or 'surface_profile' in inputs:
                 if (trial.get('profile') != expected or trial.get('label') != profile_label
                         or inputs.get('surface_profile') != expected):
                     raise ValueError('Inconsistent gravel profile on the installed road.')
-            raw, lane = apply(raw, self.audit['ground_style'], **({'forest': True} if forest else {}))
+            raw, lane = apply(raw, self.audit['ground_style'], forest=forest, wear=wear,
+                              wear_profile=expected)
             if lane != self.parent.audit['ground_style']['road_section_sha256']:
                 raise ValueError('The replacement gravel lane has changed.')
         return label, raw
@@ -278,6 +282,8 @@ def finish(parent, folder, audit, doc, directory, identity, progress):
     # Refreshing a banked stage keeps the installed surface writer identity.
     if 'gravel_surface' not in (parent.audit.get('writers') or {}):
         built['writers'] = {k:v for k,v in built['writers'].items() if k != 'gravel_surface'}
+    elif trial and trial.get('profile'):
+        built['writers'] = dict(built['writers'], gravel_surface=trial['profile'])
     if trial:
         built['ground_style'] = dict(audit['ground_style'], surface_trial=trial,
                                      road_section_sha256=parent.audit['ground_style']['road_section_sha256'])

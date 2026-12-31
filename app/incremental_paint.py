@@ -116,33 +116,45 @@ def patch_cell(raw, record, removed):
     pk = Package(raw)
     if len(pk.exports) <= 1:
         raise ValueError('Native cell has no foliage component.')
-    export = pk.exports[1]
-    body = pk.export_bytes(export)
-    hit = find_instances(body)
-    if not hit:
-        raise ValueError('Native instance array was not found.')
-    off, count = hit
-    dependencies = groups(pk.d, pk.dep_hdr_off, pk.dep_entries_off, 1)
-    imported = {import_path(pk, ref) for group in dependencies for ref in group if ref < 0}
-    if record.get('mesh') not in imported:
-        raise ValueError('Native mesh dependency does not match the frozen audit.')
-    matrices = np.frombuffer(body, '<f8', count * 16, off).reshape(count, 4, 4)
+    from desert_cells import active_components
+    indices = active_components(pk) if 'components' in record else [1]
+    if len(indices) != record.get('components', 1):
+        raise ValueError('Native component count does not match the frozen audit.')
+    arrays = []
+    bodies = {}
+    for i in indices:
+        body = pk.export_bytes(pk.exports[i])
+        hit = find_instances(body)
+        if not hit:
+            raise ValueError('Native instance array was not found.')
+        off, capacity = hit
+        dependencies = groups(pk.d, pk.dep_hdr_off, pk.dep_entries_off, i)
+        imported = {import_path(pk, ref) for group in dependencies for ref in group if ref < 0}
+        if record.get('mesh') not in imported:
+            raise ValueError('Native mesh dependency does not match the frozen audit.')
+        arrays.append(np.frombuffer(body, '<f8', capacity * 16, off).reshape(capacity, 4, 4))
+        bodies[i] = (bytearray(body), off)
+    matrices = np.concatenate(arrays)
     ids = record.get('placement_ids')
     if not isinstance(ids, list) or len(ids) != len(set(ids)):
         raise ValueError('Native cell IDs are malformed.')
     updated, retained = _hide_slots(matrices, ids, removed, record.get('hidden_slots', 0))
-    changed_body = bytearray(body)
-    changed_body[off:off + 128 * count] = updated.tobytes()
     result = bytearray(raw)
-    result[export.data_offset:export.data_offset + len(body)] = changed_body
+    count = 0
+    for i, slots in zip(indices, arrays):
+        changed_body, off = bodies[i]
+        changed_body[off:off + 128 * len(slots)] = updated[count:count+len(slots)].tobytes()
+        count += len(slots)
+        start = pk.exports[i].data_offset
+        result[start:start + len(changed_body)] = changed_body
     result = bytes(result)
     check = Package(result)
     if check.name != pk.name or check.imported_package_names() != pk.imported_package_names():
         raise ValueError('Native package identity or dependencies changed.')
-    if any(pk.export_bytes(item) != check.export_bytes(check.exports[i]) for i, item in enumerate(pk.exports) if i != 1):
-        raise ValueError('A non-scenery export changed.')
-    if check.export_bytes(check.exports[1]) != bytes(changed_body):
-        raise ValueError('Native foliage readback failed.')
+    for i, item in enumerate(pk.exports):
+        expected = bytes(bodies[i][0]) if i in bodies else pk.export_bytes(item)
+        if check.export_bytes(check.exports[i]) != expected:
+            raise ValueError('Native foliage readback failed.')
     changed_record = deepcopy(record)
     changed_record['placement_ids'] = retained
     changed_record['instances'] = len(retained)
@@ -390,9 +402,13 @@ def build_edit_revision(prior, audit, prior_plan, current, directory, stem, chan
     contact = apply_ground_contact(scene, route, progress)
     progress(f'Encoding {len(edits)} added or edited placements.')
     prior_records = audit['records']
+    # Packed actors consume one original ID per component. A later edit must
+    # allocate after that entire range, even after a cut or a previous edit.
+    next_index = sum(r.get('components', 1) for r in prior_records + audit.get('course_cells', []))
     new_records, outputs = encode_cells(scene['instances'], scene['assets'], route.fit, route,
                                          uses_dunes(current.get('far_away')), progress,
-                                         index_start=len(prior_records) + len(audit.get('course_cells', [])),
+                                         index_start=next_index,
+                                         hillside='hillside_shadow_range_m' in (audit.get('horizon') or {}),
                                          forest=(current.get('far_away') or {}).get('preset') == 'forest_360')
     suffix, shaders = _shader_maps(game(), SOURCE)
     main = 'acr/Content/Levels/'+route.level+'.umap'
@@ -533,6 +549,7 @@ def select_parent(current, progress, *, preview=False):
         from continuous_ground import joined_width
         route = track(current['stage'])
         if (audit.get('writers') != writers(forest=forest, wide_survey=wide,
+                                            wear='road_stones' in (audit.get('horizon') or {}),
                                             sketch_hills=bool(getattr(route, 'road', {}).get('sketch_hills')),
                                             joined_gravel=bool(joined_width(route, current)),
                                             extended=forest and extended_visibility(route))

@@ -519,7 +519,7 @@ body.simple main:has(#helper:not([hidden],.pointing)){grid-template-columns:minm
 }
 body.simple #libraryPane,body.simple #inspectorPane,body.simple .panel-edge,
 body.simple #changes,body.simple #focusMap,body.simple #wideCamera,body.simple .tools [data-tool],body.simple .tools b,
-body.simple #choosePavement,body.simple #siteModalHost,body.simple .eco-survey,
+body.simple #choosePavement,body.simple #siteModalHost,
 #simpleVisibility:empty,#simpleVisibility h4{display:none!important}
 #simpleVisibility #mapLayers{padding:0;margin:0;border:0}
 #simpleVisibility label{display:flex;gap:5px;align-items:center;white-space:nowrap;font-size:12px;margin:0}

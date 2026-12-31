@@ -81,6 +81,10 @@ async function run(){
   const visible=id=>get(id).waitFor({state:'visible'});
   await page.goto(origin+'/?stage='+stage);
   await visible('ecosystem');await visible('wizardDismiss');
+  await click('ecosystem');
+  await visible('chooseDesert');await visible('chooseForest');await visible('chooseImperial');
+  await click('ecosystemManual');
+  await click('advancedMode');
   await page.locator('#assetList .card').first().waitFor();
   const focus=()=>page.evaluate(()=>document.activeElement.id);
   const evidence=[];
@@ -124,7 +128,7 @@ async function run(){
   assert.equal(custom[1],initial[1]+36);
   await page.setViewportSize({width:834,height:561});await page.waitForFunction(()=>document.getElementById('mapPanel').offsetWidth>=390);
   await page.setViewportSize({width:1920,height:1050});
-  await page.reload();await visible('assetLibraryTab');
+  await page.reload();await visible('ecosystem');await click('advancedMode');await visible('assetLibraryTab');
   await page.waitForFunction(w=>document.getElementById('libraryPane').offsetWidth===w,custom[0]);
   assert.deepEqual(await widths(),custom);
   await get('libraryEdge').focus();await key('Home');assert.deepEqual(await widths(),initial);
@@ -193,7 +197,12 @@ async function run(){
   await click('pinPreview');
   await key('Escape');await key('Control+k');
   await get('findToolQuery').fill('background');await key('Enter');
-  assert.equal(await focus(),'farPreset');
+  await visible('ecosystemDialog');
+  assert(!await get('farPreset').isVisible());
+  assert(await get('farPreset').isDisabled());
+  assert.equal(await page.locator('#autofillType').count(),0);
+  await visible('chooseDesert');await visible('chooseForest');await visible('chooseImperial');
+  await click('ecosystemManual');
   await get('driverMode').focus();await key('Space');
   await visible('driverHUD').catch(async err=>{throw Error((await get('status').innerText())+' '+err.message)});
   await key('c');await visible('objectBar');

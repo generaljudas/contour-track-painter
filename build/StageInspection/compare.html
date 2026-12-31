@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contour · Matched views</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#141917;color:#f8f5ed;font:16px/1.4 system-ui,sans-serif}main{width:min(96vw,150vh,1800px);margin:1.2rem auto}
+header,footer,nav{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
+strong{font-size:1.1em;letter-spacing:.03em;margin-right:auto}button,select{font:inherit;color:inherit;background:#26312d;cursor:pointer;border:1px solid #42584b;padding:.5em .8em;border-radius:5px}
+button:hover,select:hover{background:#394c40}button:focus-visible,select:focus-visible,.stage:focus-within{outline:2px solid #fdd995}
+.stage{position:relative;display:grid;margin:.8rem 0;isolation:isolate;--pos:50%;background:#000}
+img{display:block;width:100%;grid-area:1/1;pointer-events:none}#after{clip-path:inset(0 0 0 var(--pos))}
+.stage:after{content:"";position:absolute;left:var(--pos);inset-block:0;width:2px;background:white;box-shadow:0 0 4px #111;pointer-events:none}
+.stage span{position:absolute;z-index:3;top:.8rem;left:.8rem;background:#111d;padding:.28rem .65rem;border-radius:3px;font-weight:600;pointer-events:none}
+.stage span+span{right:.8rem;left:auto}
+input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:ew-resize;touch-action:pan-y}
+.stage b{position:absolute;top:50%;left:var(--pos);translate:-50% -50%;border:solid 2px white;background:#111b;padding:.42em .65em;border-radius:2em;pointer-events:none;z-index:2}
+.stage[data-single] b,.stage[data-single]:after,.stage[data-single=after] #left,.stage[data-single=before] #right{display:none}
+#position{font-variant-numeric:tabular-nums}a{color:#f8db94;text-underline-offset:.2em}
+footer a:nth-child(2){margin-right:auto}small{color:#b8c7be}p{margin:.65em 0}#warning{color:#ffc78b}
+@media(max-width:640px){body{font-size:13px}strong{width:100%}.stage span{top:.35rem;left:.35rem}.stage span+span{right:.35rem;left:auto}}
+</style>
+<main>
+<header><strong id="position" aria-live="polite"></strong><label>Angle <select id="view"><option value="">All</option></select></label>
+<button id="prev">← Previous</button><button id="next">Next →</button></header>
+<div class="stage"><img id="before" alt="Original"><img id="after" alt="Revision">
+<span id="left"></span><span id="right"></span><b>‹ ›</b><input type="range" id="split" min="0" max="100" value="50" aria-label="Reveal original"></div>
+<footer><a id="source1" target="_blank" rel="noopener">Open original</a><a id="source2" target="_blank" rel="noopener">Open revision</a>
+<nav><button id="one">Original</button><button id="both">Split</button><button id="two">Revision</button></nav></footer>
+<p id="warning" role="status"></p>
+<small id="detail"></small>
+</main>
+<script>
+const data=@photos@;
+const el=id=>document.getElementById(id),stage=document.querySelector('.stage');
+const views=new Set(data.rows.map(s=>s.view));
+let rows=data.rows,index=0;
+for(const view of views)el('view').add(new Option(view,view));
+el('view').onchange=()=>{rows=data.rows.filter(s=>!el('view').value||s.view===el('view').value);show(0)};
+function reveal(x){
+ el('split').value=x;stage.style.setProperty('--pos',x+'%');
+ if(x===0||x===100)stage.dataset.single=x?'before':'after';else delete stage.dataset.single;
+}
+function show(i){
+ index=(i+rows.length)%rows.length;
+ const shot=rows[index],km=s=>(s.metres/1000).toFixed(3)+' km';
+ el('position').textContent=(index+1)+' / '+rows.length+'   ·   '+shot.view;
+ el('left').textContent='Original · '+km(shot.before);
+ el('right').textContent='Revision · '+km(shot.after);
+ el('before').src=el('source1').href=shot.before.src;
+ el('after').src=el('source2').href=shot.after.src;
+ el('warning').textContent=[shot.before,shot.after].some(x=>x.instances!=='present')?'Check nearby scenery. The instance query did not confirm both locations.':'';
+}
+el('detail').textContent=data.before+' → '+data.after+'   ·   Drag across the image to compare. Use the arrow keys to move between views. '+data.skipped+' unpaired or incomplete photos omitted.';
+el('one').onclick=()=>reveal(100);el('both').onclick=()=>reveal(50);el('two').onclick=()=>reveal(0);
+el('split').oninput=e=>reveal(e.target.valueAsNumber);
+el('prev').onclick=()=>show(index-1);el('next').onclick=()=>show(index+1);
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input,select')||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(index+(e.key==='ArrowRight'?1:-1))}
+});
+show(0);
+</script>
+</html>

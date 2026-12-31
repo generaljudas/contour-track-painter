@@ -11,8 +11,34 @@ local function report(line)
     f:close()
 end
 
+-- Hide only the current offline player's HUD, including the material-driven
+-- gauge that ignores opacity. Do not change the player's saved HUD settings.
+local hidden = {}
+local function hideHUD(world)
+    local pc = UE.GetPlayerController()
+    for _,widget in ipairs(FindAllOf("UserWidget") or {}) do
+        if valid(widget) and same(widget:GetWorld(),world) and same(widget:GetOwningPlayer(),pc)
+            and widget:IsInViewport() and widget:GetFName():ToString():match("^WB_RootGameLayout_C_") then
+            local previous = widget:GetVisibility()
+            if previous~=1 and previous~=2 then
+                hidden[#hidden+1] = {widget=widget,visibility=previous}
+                widget:SetVisibility(2)
+            end
+        end
+    end
+    report("hud hidden "..#hidden)
+end
+
+local function restoreHUD(entry)
+    if valid(entry.widget) and entry.widget:GetVisibility()==2 then
+        entry.widget:SetVisibility(entry.visibility)
+    end
+end
+
 local actor, source, saved, session
 local function restore()
+    for _,entry in ipairs(hidden) do pcall(restoreHUD,entry) end
+    hidden = {}
     if valid(source) then source:DisableStreamingSource() end
     if valid(actor) then actor:K2_DestroyActor() end
     if saved and valid(saved.b) and same(saved.b:GetOwner(),saved.car) then
@@ -114,7 +140,7 @@ local function tick()
     start = start or now
     if not request then
         -- The optional lighting review spends real replay time at each station.
-        local record = cfg.lighting and 52 or 7
+        local record = cfg.record
         if now-start<record or m:GetMaxTime()<record or m:IsPlaying(true) or c:IsPlaying() then return end
         request,session = now,w
         report("recorded")
@@ -142,6 +168,8 @@ local function tick()
     if not saved then
         m:SetTimeMultiplier(0.005)
         acquire(cam,car)
+        local ok,err = pcall(hideHUD,w)
+        if not ok then report("hud warning "..tostring(err)) end
     end
     assert(same(car,saved.car) and same(cam:GetCurrentCamera(),saved.b),"Replay camera changed")
     local pos = {X=shot[1],Y=shot[2],Z=shot[3]}

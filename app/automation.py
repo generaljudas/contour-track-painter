@@ -59,9 +59,9 @@ METHODS={
  "dressing.preview":"Preview the installed or planned stage dressing for a project without saving or building. Required project.",
  "project.patch":"Atomically update a painting. Required stage and expected_revision. Optional add, remove, delete_added, road_texture_width_m, pavement (true for Welsh Forest pavement or false to revert to gravel), stage_dressing (density, tape and officials, or null to turn off).",
  "project.paint":"Generate a deterministic brush stroke. Required stage, asset, points, expected_revision. Optional radius, density, randomness, scale, seed, commit (default false).",
- "greece_fill.start":"Generate Greece Soft Fill or pass forest=true for Welsh Forest on a full LiDAR track. Add pavement=true and the draft's stage_dressing settings for paved forest clearance. Required stage and surveyed revision. Optional landmarks (mode, seed, families) with manual_items and road_texture_width_m. Use a persistent API session.",
+ "greece_fill.start":"Generate Desert Gravel v2 or pass forest=true for Welsh Forest on a full LiDAR track. Add pavement=true and the draft's stage_dressing settings for paved forest clearance. Required stage and surveyed revision. Optional landmarks (mode, seed, families) with manual_items and road_texture_width_m. Use a persistent API session.",
  "greece_fill.remix":"Try another landmark layout from the original planting of a ready landmark job. Pass id, landmarks and optional keep (current site group IDs), then use the new id.",
- "greece_fill.status":"Read progress or the finished placement count. Required id.",
+ "greece_fill.status":"Read progress, the matching far_away landscape and the finished placement count. Required id.",
  "greece_fill.page":"Fetch a page of generated placements. Required id and offset. Does not save.",
  "greece_fill.close":"Release an autofill job and its placement data. Required id.",
  "scene.export":"Return the complete builder scene. Supply stage or project.",
@@ -277,7 +277,7 @@ def dispatch(method,p=None):
             methods.update({
                 'asset.ecosystem': 'List installed assets by style (forest_gravel or desert_gravel). Omit style for the original Wales collection.',
                 'project.patch': 'Update a painting by stage and expected_revision. Optional add, remove, delete_added, road_texture_width_m and stage_dressing.',
-                'greece_fill.start': 'Generate Greece Soft Fill or pass forest=true for Forest Gravel. Requires a full route, stage and surveyed revision. Optional landmarks (mode, seed, families) with manual_items and road_texture_width_m. Use a persistent API session.',
+                'greece_fill.start': 'Generate Desert Gravel v2 or pass forest=true for Forest Gravel. Requires a full route, stage and surveyed revision. Optional landmarks (mode, seed, families) with manual_items and road_texture_width_m. Use a persistent API session.',
             })
         return dict(api_version=1, methods=methods, forest_pavement_available=enabled,
                     optional_landmark_families=['power'],

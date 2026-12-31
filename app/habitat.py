@@ -167,12 +167,20 @@ def tiles(road, rim, exterior):
     return (np.array(sorted(cells))[:, None]*scale + shifts).reshape(-1, 2)
 
 
-def proposals(road, grid, exterior):
+def desert_context(distance):
+    """Continue the 12-16 m verge community through twice the 16 m survey width."""
+    return np.interp(distance, [0., 16., 24., 32., 54., 68.], [0., 16., 12., 16., 54., 68.])
+
+
+def proposals(road, grid, exterior, *, imperial=True):
     """Poisson proposals per square metre. Each world tile owns an independent stream."""
     distances = road.track.index.query((grid+.5)*TILE)[0]
-    rates = np.interp(distances/road.scale, [0, 11, 18, 28, 50, 90],
+    context = distances/road.scale
+    if exterior and not imperial:
+        context = desert_context(context)
+    rates = np.interp(context, [0, 11, 18, 28, 50, 90],
                       [15., 14., 6., 2., .8, .42])
-    if exterior:
+    if exterior and imperial:
         rates = np.minimum(rates, 1.5)
     batch, count = [], 0
     for k, ((x, y), rate) in enumerate(zip(grid, rates)):
@@ -194,7 +202,7 @@ def transition(depth, xy, woody, imperial):
     """Depth is positive on paintable ground and negative out on the sand."""
     width = 1 + .37*noise(xy, 23., 79) + .18*noise(xy, 6., 41)
     if not imperial:
-        return smooth(depth / (np.where(woody, 17., 11.)*width))
+        return smooth((depth + TAIL) / (np.where(woody, 22., 16.)*width))
     # Different crossover and runout for each layer. At the seam both paths
     # evaluate exactly the same function. Keep the hard support at 54 m.
     inner = np.where(woody, 20., 12.)*width
@@ -254,6 +262,8 @@ def _draw(road, rates, random, rim, boundary, woody, radii, sizes, imperial, ext
     # on caps, steep banks and long aprons without requiring a donor strip.
     far = smooth((dist-18.)/50.)
     context = dist - far*np.maximum(0., dist-68.)
+    if exterior and not imperial:
+        context = desert_context(context)
     density = evaluate(rates, side, s-road.start, context)
     neighbours(road, xy, s, side, offset, context, rates, density)
     total = density.sum(axis=1)
@@ -272,6 +282,16 @@ def _draw(road, rates, random, rim, boundary, woody, radii, sizes, imperial, ext
     trees = woody[j]
     margin = clear-np.maximum(MIN_CLEARANCE_M, radii[j]*size)
     shoulder = smooth(margin/np.where(trees, 2.3, .36+.28*noise(xy, 5., 87)))
+    if not imperial and not exterior:
+        # A narrow line of low boxthorn grows a little nearer straights and
+        # outside bends. Keep the whole crown clear of every arm. Retain the
+        # original setback at the apex and avoid moving existing plants.
+        ids = np.flatnonzero(trees & (clear < 5.5) & (radii[j]*size < 2.1) & (margin > .35))
+        if len(ids):
+            inside = side[ids]*np.interp(s[ids], road.station, road.cover_turn)
+            limit = smooth((12.-inside)/12.) * smooth((5.5-clear[ids])/2.)
+            closer = smooth((margin[ids]-.35)/1.05)
+            shoulder[ids] += limit*np.maximum(0., 1.68*closer-shoulder[ids])
     depth = rim.query(xy)[0]
     near = depth < (TAIL+1.1 if exterior else 33.)
     if near.any():
@@ -318,6 +338,253 @@ def space(points, woody, radii, manual):
     return points[keep]
 
 
+# Full mesh heights in metres, rounded up for the installed Greece palette.
+GRASS_HEIGHT = {'SM_HighGrass_01': 1.61, 'SM_FieldGrass_02': .33,
+                'SM_DryStrawGrass_01': .38, 'SM_Drygrass05': .38,
+                'SM_GrassClump_01': .20, 'SM_Starwort_01': .83, 'SM_Flowerplant01': .49}
+
+
+def clear_sightlines(points, names, road):
+    """Keep short verge cover and recover the original scale gradually beyond bends."""
+    heights = np.array([GRASS_HEIGHT.get(a.rsplit('/', 1)[-1], 0.) for a in names])
+    height = heights[points[:, 2].astype(int)]
+    ids = np.flatnonzero(height > 0)
+    if not len(ids):
+        return points
+    xy = points[ids, :2]
+    clear = road._project(xy, sorted_candidates=True)[3]
+    # Leave room for a wide gravel shoulder, including on the inside of switchbacks.
+    reach = 5.5 + .85*noise(xy, 11., 478)
+    cap = .18 + .11*smooth(clear/4.) + 2.7*smooth((clear-reach)/5.)
+    points[ids, 3] = np.minimum(points[ids, 3], cap/height[ids])
+    return points
+
+
+def _move_verge(road, points, manual, ids, s, side, xy, reach, rng, *, clump=False):
+    """Validate each new anchor against all road arms before changing its ID."""
+    station, bank, offset, clearance = road._project(xy, sorted_candidates=True)
+    grade = np.empty(len(xy))
+    bed = sample_heights(road.track.ground, xy, grades=grade)
+    ok = np.isfinite(bed) & (abs(s-station) < 3.) & (bank == side)
+    ok &= (station >= road.start) & (station <= road.end)
+    if clump:
+        # Keep this layer in irregular pockets.
+        cover = .6*noise(xy, 11., 791)+.4*noise(xy, 2., 214)
+        rate = smooth((cover+.48)/.53)*smooth((.69-grade)/.32)
+        ok &= (clearance > reach+.55) & (rng.random(len(s)) < rate)
+    else:
+        ok &= (clearance > reach+.16) & (grade < .58)
+    if len(manual):
+        ok &= cKDTree(manual).query(xy)[0] > reach+.38
+    place = ids[ok]
+    if len(place):
+        points[place, :2] = xy[ok]
+        points[place, 5] = rng.random(len(s))[ok]
+        points[place, 6] = station[ok]
+        points[place, 7] = ground_metres(road, station[ok], bank[ok], offset[ok])/road.scale
+        points[place, 9] = bank[ok]
+
+
+def verge_litter(road, names, points, manual):
+    """Keep low litter and dark pebble groups in the transition to soil."""
+    # A scaled survey spreads the same strip over more ground. Compress
+    # only groups whose median is farther from the lane than on Elatia.
+    # Measured centre-line median and 90th percentile, minimum edge offset and
+    # mesh radius. Gravel width varies, especially on a narrow survey.
+    rules = {'SM_PebblesMerge_01': (4.72, 6.17, 1.68, .15), 'SM_Drygrass05': (3.66, 4.28, 1.10, .81)}
+    for i in range(1, 5):
+        rules[f'SM_BranchDebri_0{i}'] = (7.79, 11.59, 4.86, .18)
+    keys = [p.rsplit('/', 1)[-1] for p in names]
+    tags = np.array([rules.get(k, (0., 0., 0., 0.)) for k in keys])
+    if not len(tags):
+        return
+    index = points[:, 2].astype(int)
+    ids = np.flatnonzero(tags[index, 0] > 0.)
+    if not len(ids):
+        return
+    targets, far, verge, radius = tags[index[ids]].T
+    s, side, offset, clear = road._project(points[ids, :2], sorted_candidates=True)
+    amount = np.zeros(len(ids))
+    for target in np.unique(targets):
+        same = (targets == target) & (clear > 0.) & (clear < 13.)
+        if same.sum() >= 32:
+            width = np.median(offset[same]-clear[same])
+            desired = np.maximum(verge[same], target-width)
+            mid, end = np.percentile(clear[same], [50, 90])
+            scale = np.clip(desired/mid, .58, 1.)
+            tail = np.clip((far[same]-target)/max(end-mid, .01), .48, scale)
+            # Keep the order within a patch and fade the shift on long banks.
+            dist = clear[same]
+            extra = np.maximum(0., dist-mid)
+            move = (1.-scale)*dist+(scale-tail)*extra
+            amount[same] = move*(1.-smooth((dist-10.)/3.))
+    use = amount > .03
+    if not use.any():
+        return
+    reach = radius[use]*points[ids[use], 3]
+    ids, s, side = ids[use], s[use], side[use]
+    i, t = road._rows(s)
+    centre = road.centres[i]+t[:, None]*road.segment[i]
+    inward = centre-points[ids, :2]
+    alpha = amount[use]/np.maximum(1.e-6, np.linalg.norm(inward, axis=1))
+    xy = points[ids, :2]+alpha[:, None]*inward
+    _move_verge(road, points, manual, ids, s, side, xy, reach, np.random.default_rng(41740))
+
+
+def verge_cover(road, names, points, manual):
+    """Bring a share of the short clumps inward without adding instances."""
+    # The size cap runs after this pass. A displaced clump gets a new ID.
+    if CLUMP not in names:
+        return
+    ids = np.flatnonzero(points[:, 2] == names.index(CLUMP))
+    if not len(ids):
+        return
+    original = points[ids, :2]
+    s, side, _, clear = road._project(original, sorted_candidates=True)
+    # Elatia has roughly twice as many short tufts at 1–5 m as at 5–15 m.
+    # Keep the whole initial population and skip banks that are already dense.
+    near = np.count_nonzero((clear >= 1.) & (clear < 5.))
+    outer = np.count_nonzero((clear >= 5.) & (clear < 15.))
+    surplus = (2.*outer-near)/3.
+    if surplus <= 0.:
+        return
+    rng = np.random.default_rng(61458)
+    budget = smooth((clear-5.)/1.2)*smooth((11.5-clear)/3.)
+    probability = min(.82, 1.16*surplus/max(budget.sum(), 1.))
+    move = rng.random(len(ids)) < probability*budget
+    if not move.any():
+        return
+    ids, s, side = ids[move], s[move], side[move]
+    i, t = road._rows(s)
+    centre = road.centres[i]+t[:, None]*road.segment[i]
+    direction = points[ids, :2]-centre
+    direction /= np.maximum(1.e-6, np.linalg.norm(direction, axis=1, keepdims=True))
+    width = .5*np.interp(s, road.station, road.width)
+    margin = rng.triangular(.78, 2., 4.95, len(s))
+    xy = centre+direction*(width+margin)[:, None]
+    reach = .43*points[ids, 3]
+    _move_verge(road, points, manual, ids, s, side, xy, reach, rng, clump=True)
+
+
+def cut_banks(road, assets, manual, prefix):
+    """Collect small talus at the foot of cuts. Leave exposed walls clear."""
+    rng = np.random.default_rng(67191)
+    count = int(25*(road.end-road.start))
+    station = rng.uniform(road.start, road.end, count)
+    i, u = road._rows(station)
+    centre = road.centres[i]+u[:, None]*road.segment[i]
+    side = rng.choice([-1., 1.], count)
+    xy = centre + road.right[i]*(side*rng.uniform(3., 16., count))[:, None]
+    grade = np.empty(count)
+    z = sample_heights(road.track.ground, xy, grades=grade)
+    road_z = np.interp(station, road.station, road.track.points[:, 2])
+    steep = np.isfinite(z) & (grade > .21) & (grade < .63) & (z > road_z+.25)
+    xy, grade = xy[steep], grade[steep]
+    if not len(xy):
+        return []
+    clear = road._project(xy, sorted_candidates=True)[3]
+    bed = .61*noise(xy, 8., 47)+.39*noise(xy, 2.8, 25)
+    chance = smooth((grade-.21)/.19)*smooth((.63-grade)/.16)*(.03+.58*smooth((bed+.07)/.46))
+    size = rng.uniform(.57, 1.45, len(xy))
+    radius = .38*size
+    keep = (clear > radius+.55) & (rng.random(len(xy)) < chance)
+    if len(manual):
+        keep &= cKDTree(manual).query(xy)[0] > radius+.65
+    stone = rng.choice(assets, len(xy), p=[.15,.24,.46,.15])
+    angle = rng.uniform(-np.pi, np.pi, len(xy))
+    return [dict(id=prefix+'cut-'+str(j), asset=str(stone[j]), x=float(xy[j, 0]),
+                 y=float(xy[j, 1]), scale=float(size[j]), angle=float(angle[j]), radius=1.)
+            for j in np.flatnonzero(keep)]
+
+
+def bank_grass(road, installed, manual, prefix):
+    """Broken tufts where the survey rises away from the gravel."""
+    from ground_contact import FIELD_GRASS
+    names = [STRAW, CLUMP, FIELD_GRASS]
+    if not all(a in installed for a in names):
+        return []
+    rng = np.random.default_rng(76929)
+    n = int(19*(road.end-road.start))
+    station = rng.uniform(road.start, road.end, n)
+    i, t = road._rows(station)
+    axis = road.right[i]*(1.-t[:, None])+road.right[i+1]*t[:, None]
+    axis /= np.maximum(1.e-6, np.linalg.norm(axis, axis=1, keepdims=True))
+    offset = np.interp(station, road.station, road.width)*.5 + rng.uniform(.7, 8., n)
+    xy = road.centres[i]+t[:, None]*road.segment[i] + axis*(offset*rng.choice([-1, 1], n))[:, None]
+    grade = np.empty(n)
+    ground = sample_heights(road.track.ground, xy, grades=grade)
+    height = ground-np.interp(station, road.station, road.track.points[:, 2])
+    rise = np.isfinite(ground) & (height > .05) & (grade > .12) & (grade < .93)
+    if not rise.any():
+        return []
+    xy, grade, height = xy[rise], grade[rise], height[rise]
+    clear = road._project(xy, sorted_candidates=True)[3]
+    # Keep the toes of the steepest cuts and the other arms of turns clear.
+    cover = .66*noise(xy, 7.7, 116)+.34*noise(xy, 1.5, 721)
+    rate = smooth((grade-.12)/.24)*smooth((.93-grade)/.22)*smooth(height/.42)
+    rate *= smooth((clear-.75)/.9)*smooth((8.-clear)/2.5)*smooth((cover+.22)/.54)
+    species = rng.choice(len(names), len(xy), p=[.39, .43, .18])
+    cap = .18+.11*smooth(clear/4.)+.23*smooth((clear-5.5)/2.4)
+    limits = np.array([GRASS_HEIGHT[a.rsplit('/', 1)[-1]] for a in names])
+    size = cap*rng.uniform(.57, 1., len(xy))/limits[species]
+    reach = np.array([.45, .43, .11])[species]*size
+    keep = (clear > reach+.36) & (rng.random(len(xy)) < rate*.87)
+    if len(manual):
+        keep &= cKDTree(manual).query(xy)[0] > reach+.38
+    angle = rng.uniform(-np.pi, np.pi, len(xy))
+    return [dict(id=prefix+'tuft-'+str(j), asset=names[species[j]], x=float(xy[j, 0]),
+                 y=float(xy[j, 1]), scale=float(size[j]), angle=float(angle[j]), radius=1.)
+            for j in np.flatnonzero(keep)]
+
+
+def shoulder_gravel(points, names):
+    """Budget the outer scatter separately from stone drifts in the travel lane."""
+    # Direct counts on Elatia include both shoulders and the driving surface.
+    # Avoid spending that total again on the flat outer terrain. Use a draw
+    # independent of the angle, scale and position so the patches stay intact.
+    rates = {'SM_PebblesMerge_02': .41, 'SM_PebblesMerge_00': .34}
+    chance = np.array([rates.get(a.rsplit('/', 1)[-1], 1.) for a in names])
+    return points[points[:, 5] < chance[points[:, 2].astype(int)]]
+
+
+def verge_stones(road, installed, manual, prefix, *, imperial=False):
+    """Irregular pebble drifts near the gravel edge and larger limestone on banks."""
+    rng = np.random.default_rng(331721)
+    assets = ['/Game/Props/Rocks/SM_PebblesMerge_0'+i for i in '201']
+    assets += ['/Game/Props/GreeceProps/GreElaSmallStones/SM_GreElaSmallLimestone'+i for i in 'ACDF']
+    if not all(a in installed for a in assets):
+        return []
+    count = int(19*(road.end-road.start))
+    st = rng.uniform(road.start, road.end, count)
+    i, u = road._rows(st)
+    pos = road.centres[i]+u[:, None]*road.segment[i]
+    right = road.right[i]*(1-u[:, None])+road.right[i+1]*u[:, None]
+    right /= np.maximum(np.linalg.norm(right, axis=1, keepdims=True), 1.e-6)
+    species = rng.choice(len(assets), count, p=[.59,.1,.16,.05,.04,.02,.04])
+    rock = species >= 3
+    size = rng.uniform(.76, 1.45, count)*np.where(species == 2, 1.6, 1.)
+    width = np.interp(st, road.station, road.width)
+    offset = np.where(rock, 1.1+rng.gamma(2.1,1.6,count),
+                      .08+rng.exponential(np.where(species==2,1.65,.65),count))
+    xy = pos+right*((width/2+offset)*rng.choice([-1,1],count))[:,None]
+    clear = road._project(xy, sorted_candidates=True)[3]
+    grade = np.empty(count)
+    z = sample_heights(road.track.ground, xy, grades=grade)
+    drifts = noise(xy, 4., 304)+.46*noise(xy, 1.1, 713)
+    chance = np.where(rock, .31+.7*grade, .58)+.5*drifts
+    ok = (np.isfinite(z) & (clear > np.where(rock,.8,.04)) & (grade < .60)
+          & (rng.random(count) < chance))
+    if len(manual):
+        ok &= cKDTree(manual).query(xy)[0] > .65
+    angles = rng.uniform(-np.pi, np.pi, count)
+    if not imperial:
+        # The dark, larger stones already have a separate outer population.
+        ok &= (species != 2) | (rng.random(count) < .10)
+    return [dict(id=prefix+'stone-'+str(j), asset=assets[species[j]], x=float(xy[j,0]),
+                 y=float(xy[j,1]), scale=float(size[j]), angle=float(angles[j]), radius=1.)
+            for j in np.flatnonzero(ok)] + cut_banks(road, assets[3:], manual, prefix)
+
+
 def generate(track, profile, installed, tree_radius, scale, progress, *, imperial=False,
              exterior=False, manual=(), select_candidates=None):
     eligible = {a: m for a, m in profile['assets'].items() if a in installed}
@@ -325,6 +592,8 @@ def generate(track, profile, installed, tree_radius, scale, progress, *, imperia
         raise ValueError('The installed catalog has no Greece fill assets.')
     progress('Measuring ground and overlapping vegetation communities.')
     road = _RoadProfiles(track, scale)
+    if not imperial and not exterior:
+        road.cover_turn = np.array([road.heading(s) for s in road.station])
     road.arm_ids = np.unique(np.minimum(len(road.station)-1, np.searchsorted(
         road.station, np.arange(road.start, road.end+8., 8.))))
     road.arm_index = cKDTree(road.centres[road.arm_ids])
@@ -346,7 +615,7 @@ def generate(track, profile, installed, tree_radius, scale, progress, *, imperia
     boundary = rim.data[road.rim_edges]
     grid = tiles(road, rim, exterior)
     parts = []
-    for k, random in proposals(road, grid, exterior):
+    for k, random in proposals(road, grid, exterior, imperial=imperial):
         progress(f'Growing foliage across the terrain · {int(100*(k+1)/len(grid))}%')
         points = _draw(road, rates, random, rim, boundary, woody, radii, sizes, imperial, exterior)
         if points is not None:
@@ -361,11 +630,23 @@ def generate(track, profile, installed, tree_radius, scale, progress, *, imperia
         viable = np.isfinite(heights) & (grades < CLIFF_GRADE)
         viable &= points[:, 8] < slope_weight(grades)
         points = points[viable]
-    points = space(points, woody, radii, manual)
+        if not imperial:
+            points = shoulder_gravel(points, names)
+            verge_cover(road, names, points, manual)
+            verge_litter(road, names, points, manual)
+    points = clear_sightlines(space(points, woody, radii, manual), names, road)
     prefix = 'dune-edge-v2-' if exterior else MARK+('i-' if imperial else 's-')
     placements = [dict(id=prefix+f'{int(priority*2**53):014x}{int(slope_roll*2**32):08x}', asset=names[int(j)],
                        x=float(x), y=float(y), scale=float(size), angle=float(angle), radius=1.)
                   for x, y, j, size, angle, priority, _, _, slope_roll, _ in points]
+    if not exterior:
+        placements.extend(verge_stones(road, installed, manual, prefix, imperial=imperial))
+        if not imperial:
+            from desert_banks import grow as bank_cover
+            from desert_stands import small_shrubs
+            placements.extend(bank_grass(road, installed, manual, prefix))
+            placements.extend(small_shrubs(road, names, radii, points, manual, prefix))
+            placements.extend(bank_cover(road, installed, manual, placements, prefix))
     if select_candidates is not None:
         placements = select_candidates(placements)
     if not placements and select_candidates is None and not exterior:

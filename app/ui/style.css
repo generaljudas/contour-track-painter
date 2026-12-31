@@ -189,13 +189,12 @@
 .ecosystem-options b{margin-top:auto;padding:0 15px;font-size:13px;color:#226249}
 #chooseDesert b{color:#8b4e27}
 .eco-survey,.eco-actions{display:flex;align-items:center;gap:8px;font-size:12px}
-.eco-survey{margin:15px 0;cursor:pointer}
-.eco-survey input{accent-color:#20553e}
+.eco-survey{margin:15px 0;color:#536358}
+.eco-survey button{flex:none;font-size:12px}
 .eco-actions{border-top:1px solid var(--line);padding-top:14px;justify-content:space-between;flex-wrap:wrap;color:#536358}
 .eco-actions button{font-size:12px;font-weight:600}
 @media(max-width:730px){.ecosystem-options{grid-auto-flow:row;grid-template-columns:1fr}.ecosystem-options svg{display:none}#ecosystemDialog{padding:20px}}
 .autofill-controls{display:grid;gap:6px;margin-top:6px}
-.autofill-controls select{width:100%;min-width:0}
 #greeceFill{width:100%;font-size:12px;font-weight:650;background:#edf1df;border-color:#b8c5ac}
 
 /* Driver view keeps the input canvas and the surrounding editor in place. */

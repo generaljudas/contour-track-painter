@@ -4,7 +4,7 @@
 
 **Already have Contour?** Save your draft with **Ctrl+S** and back up the workspace, including builds and receipts. Use [Update available](#update-contour) to upgrade. For a manual update, close Contour, extract the complete ZIP into a new folder and open **Contour.exe** with your existing workspace.
 
-**Make or edit a stage using the stable editor.** [Download the complete Contour 0.3.27 Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27). It includes El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey.
+**Make or edit a stage using the stable editor.** [Download the complete Contour 0.3.28 Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.28). It includes El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey.
 
 [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md) · [What’s released and what’s on main](https://github.com/generaljudas/contour-track-painter/blob/main/docs/status.md)
 
@@ -37,7 +37,7 @@ Save your draft and finish any active build or installation. When **Update avail
 
 The updater replaces released files in the extracted app folder. Keep that folder writable. Keep your existing workspace to retain projects, drafts, saved camber, foliage layouts and recovery records. Updating the editor leaves installed stages in place.
 
-[Choose your ecosystem](#choose-your-ecosystem) to apply Elatia Blend 1.0 with Desert Gravel or Hafren gravel with Welsh woodland. The install review shows the profile and build ID. A full painting build updates ordinary unbanked roads. Repainting a banked road preserves its installed surface and camber. To test different planting, use **Save As**, select the desired ecosystem and save the new version. Both drafts still target the same installation. Use **Open editable copy** on a showcase for a separate stage.
+[Choose your ecosystem](#choose-your-ecosystem) to apply worn Elatia gravel with Desert Gravel v2 or Hafren gravel with Welsh woodland. The install review shows the profile and build ID. A full painting build updates ordinary unbanked roads. Repainting a banked road preserves its installed surface and camber. To test different planting, use **Save As**, select the desired ecosystem and save the new version. Both drafts still target the same installation. Use **Open editable copy** on a showcase for a separate stage.
 
 [Ground and scenery options](#ground-road-width-and-distant-scenery) · [Wizard tools](#contour-wizard) · [Correct a mirrored road by importing a new route](survey-review.md#check-the-direction-of-turns)
 
@@ -74,11 +74,11 @@ An editable showcase copy, a new survey route or a new Testing Area creates a se
 
 ## Move around and paint
 
-### Source preview controls
+### Workspace controls
 
-The current download keeps its combined inspector, always-visible filters and **Project → Save**.
+Use **Simple** for route setup and **Advanced** for detailed painting.
 
-In the source preview, full routes open in **Simple** mode. Drag in **Plan** to pan or drag in **Driver view** to look around. Toggle **Stage assets** to check the shape of the bare road. Choose **Advanced** to see the asset library, brushes and stage settings. You can switch back to Simple without losing your view or changing the draft. A painting shortcut such as **B** opens Advanced.
+Full routes open in **Simple** mode. Drag in **Plan** to pan or drag in **Driver view** to look around. Toggle **Stage assets** to check the shape of the bare road. Choose **Advanced** to see the asset library, brushes and stage settings. You can switch back to Simple without losing your view or changing the draft. A painting shortcut such as **B** opens Advanced.
 
 | Goal | Where to go |
 | --- | --- |
@@ -103,19 +103,19 @@ The plan and driver views use the same left and right as the car in ACR. Earlier
 
 On dense paintings, Plan keeps nearby map tiles in memory as you move. Zoom in to inspect individual placements. Changing the zoom, visible layers or painting can take a moment to draw the new view.
 
-Search or filter the asset library by category. **Field kit** is a short list for getting started, **This ecosystem** shows plants and props for the selected environment in current source builds, and **All installed** opens the wider ACR catalog. Click the inspector image to enlarge an asset and rotate a model. The editor uses simplified lighting. Check additional assets in game, especially materials and meshes whose collision or animation matters.
+Search or filter the asset library by category. **Field kit** is a short list for getting started, **This ecosystem** shows plants and props for the selected environment, and **All installed** opens the wider ACR catalog. Click the inspector image to enlarge an asset and rotate a model. The editor uses simplified lighting. Check additional assets in game, especially materials and meshes whose collision or animation matters.
 
-In the source preview, try `Wales embankment 0103` in **All installed**. Add `mesh` or `material` to narrow the results. **Filters → Source folder** separates props and buildings, environments, foliage, crowds, vehicle parts and other folders. That setting works within the current collection. The list shows where two assets with the same name came from.
+Try `Wales embankment 0103` in **All installed**. Add `mesh` or `material` to narrow the results. **Filters → Source folder** separates props and buildings, environments, foliage, crowds, vehicle parts and other folders. That setting works within the current collection. The list shows where two assets with the same name came from.
 
 Right-click a result or focus it and press **Space** to preview without changing the brush. **Previous** and **Next** keep the same viewing angle. Left and right arrows do the same outside the rotation and view controls. The path above the image identifies the exact asset. **Use in Brush** selects it in the editor. **Escape** returns to the results. The start-screen browser is for inspection and favourites only.
 
-In the source preview, use **From above** to look into an enclosure or check a roof. Use **Top down** to see how a patch, building or road section would sit on the map. **Side view** shows the profile. Rotate the model or change the view if a flat face disappears edge-on.
+Use **From above** to look into an enclosure or check a roof. Use **Top down** to see how a patch, building or road section would sit on the map. **Side view** shows the profile. Rotate the model or change the view if a flat face disappears edge-on.
 
 **Shape** shows the mesh in grey when its colour is unavailable. **Partial** marks a mix of textured and grey parts. A material tile can sample one texture from a blend. **No swatch** and **No mesh** identify resources without a usable preview. **Preview only** means the inspector recovered a view of a model that failed a native mesh check. Use that view for reference. The build still checks which models it can use.
 
 The first time you view an asset or a new angle, Contour renders its thumbnail from your installed game. It keeps successful previews in the workspace under `engine-state/asset-previews` for later launches. Updated game archives or a new preview renderer can require a fresh render.
 
-The **In-game check** filter offers **All assets**, **Tested assets**, and **Untested assets**. Tested assets have had their appearance checked on a test stage; conditions such as lighting, slopes, collision and performance may still differ. Untested means the appearance has not yet been confirmed, not that the asset is broken. Selecting Tested or Untested normally switches to All installed. In the source preview, Favourites stays selected. Category and search filters still apply. Asset-specific notices appear in the inspector when relevant.
+The **In-game check** filter offers **All assets**, **Tested assets**, and **Untested assets**. Tested assets have had their appearance checked on a test stage; conditions such as lighting, slopes, collision and performance may still differ. Untested means the appearance has not yet been confirmed, not that the asset is broken. Selecting Tested or Untested normally switches to All installed. Favourites stays selected. Category and search filters still apply. Asset-specific notices appear in the inspector when relevant.
 
 The **Asset size** filter hides measured **Fine details** by default. These meshes have a longest dimension of 50 cm or less at their original scale. Choose **Fine details only** to browse them, or **All sizes** to include them alongside other assets. Detail cards and the inspector show the classification; the inspector also shows approximate original size. Assets whose geometry could not be measured remain available in the normal view. Your brush scale can make any placement larger or smaller.
 
@@ -130,56 +130,39 @@ In 0.3.1 and later, use **1–4** above WASD to switch tools while keeping your 
 | **Erase** (3 or E in Plan, 3 or X in Driver view) | Choose **Selected asset**, **All painted items** or **All scenery** under **Erase scope**, then drag over the placements to remove. |
 | **Pan** (4 or H) | Use the pan tool or hold Space and drag. |
 | **Undo** and **Redo** | Use Ctrl+Z to undo and Ctrl+Shift+Z or Ctrl+Y to redo. |
-| **Visibility** | In the source preview, turn **Stage assets** off to see the road and painted ground in Plan and Driver. Turn it back on to edit foliage, props and other scenery. |
+| **Visibility** | turn **Stage assets** off to see the road and painted ground in Plan and Driver. Turn it back on to edit foliage, props and other scenery. |
 
 Painting needs measured ground beside the road. The editor keeps placements clear of the driving surface and constrains painting on existing **Quick test patch** projects to the marked test area. Painted meshes are visual instances. An asset's collision and animation need separate in-game checks.
 
 ### Choose your ecosystem
 
-**Source preview** · Pick **Stage style** beside the stage name in Free Draw or after **Review road** on a LiDAR survey. Choose **Autofill & preview** to pair the gravel, foliage and 360° landscape. Contour opens **Driver view** for inspection. Choose **Manual setup** for the selected surface and landscape with the asset tools open. Imported sketch files still offer a choice after import.
+Pick **Stage style** beside the stage name in Free Draw or after **Review road** on a LiDAR survey. Choose **Autofill & preview** to pair the gravel, foliage and 360° landscape. Contour opens **Driver view** for inspection. Choose **Manual setup** for the selected surface and landscape with the asset tools open. Imported sketch files still offer a choice after import.
 
-On an existing route, click **Autofill** in the header to change styles. Confirming a new fill replaces generated scenery and keeps hand placements. Use **Undo** to restore the previous fill or **Save** to keep your changes. Only **Build & Install** starts the build review.
+On an existing route, click **Autofill** in the header to change styles. Confirming a new fill replaces the generated scenery. Use **Undo** to restore the previous fill or **Save** to keep your changes. Only **Build & Install** starts the build review.
 
-**Contour 0.3.27** offers Forest Gravel and Desert Gravel. After you import a new LiDAR road or Free Draw sketch, **Choose your ecosystem** opens automatically. On an existing full route, click **Ecosystem** beside **Build & Install**. Opening a draft leaves its scenery in place.
+### One choice for the whole landscape
 
 | Choose | What you get |
 | --- | --- |
-| **Forest Gravel** | Trees, willows and grassy verges, worn Hafren gravel, mossy soil and a wooded 360° hillside. The build adds distant planting and adjusts the lighting in this stage. |
-| **Desert Gravel** | Greece foliage, Elatia Blend 1.0 gravel and a 360° dune skyline. For measured terrain, check **Use Imperial dunes for Desert Gravel** before choosing Desert Gravel. The first use downloads and verifies a 390 MB USGS survey. |
+| [Desert Gravel v2](desert-autofill.md) | Faded tyre tracks, gravel shoulders, low verge plants, scrub and limestone cuts. Planted ridges, distant treelines, mountains and the Greece sky complete the view. |
+| **Forest Gravel** | Worn Hafren gravel, mossy banks, Welsh woodland, forested 360° hills and local lighting. |
+| **Imperial Dunes** | Desert plants with a fade into measured dunes. The first use downloads and verifies a 390 MB survey. |
 
-[Forest Pavement](forest-pavement.md) remains a developer preview. Open existing asphalt drafts in a compatible preview build.
+Both **Simple** and **Advanced** use the same preset chooser. Open **Autofill** in the header or **Choose Autofill preset** in the Stage panel. A preset replaces the generated rows, including edits to those rows. One **Undo** restores the previous fill, landscape and shoulder width together. Save manually when satisfied.
 
-Choose **Keep editing manually** to place your own scenery. If the painting has no generated foliage, lacks a 360° background or mixes incompatible settings, Contour warns you before building. Choose an ecosystem then, or select **Build as is** to keep your arrangement. The ecosystem chooser and Welsh Forest are unavailable in 20-yard painting test windows.
-
-In the 0.3.27 download, **Build & Install** opens after the fill finishes. Choose **Keep painting** to review the verges in **Driver view**. To start a build, select **Name draft & build** on a new road or **Save & build current draft** after editing a saved draft. Applying a fill alone never saves or installs anything. Review the file changes and close the game before installing.
-
-**Changing a draft.** Use **Save As** first to keep your original. Replacing generated scenery also replaces edits to those generated plants. Hand-painted additions stay in place. One **Undo** restores the previous planting, background and gravel extension. To rebuild a Welsh Forest painting with updated colours or lighting, build the saved draft again without reapplying the fill.
+**Moving an older draft to v2.** Choose **Save As** first to retain the old painting. Select **Autofill → Desert Gravel v2**, inspect Driver view, save and run **Build & Install**. Merely opening a draft leaves its plants in place. A mismatch in an older or shared painting stops the build until you apply a complete preset. A deliberate manual painting without generated rows can still be built as is.
 
 **Already banked or approved?** Try a new import or an independent editable showcase copy. A banked scenery refresh preserves the installed surface and cannot switch the background or gravel extension. Protected layouts also restrict replacement of existing planting. **Save As** keeps the same stage and installation.
 
 ### Ground, road width and distant scenery
 
-New imports start on gravel, whatever the real road surface. Use **Autofill** and **360° background** separately to fine-tune the planting and landscape.
+New imports start on gravel. **Road texture width** controls the visible extension from 0 to 12 m per side. Zero or disabled starts the blend at the road edge. The physical driving width stays fixed. On a blank Free Draw sketch the first Desert Gravel v2 fill changes the default 5.5 m extension to 1.2 m. LiDAR retains its default 5.5 m. On tight turns the gravel can meet across the inside of the hairpin. [Shoulder details](desert-autofill.md#free-draw-shoulders)
 
-**360° background → Desert Dunes Fill** blends gravel into roadside soil and continues that soil onto the dunes, even without foliage. The distant landscape has no collision. **No added background** keeps the Wales ground and leaves the surround off.
-
-**Free Draw gravel in the source preview** · With a 360° background and extra gravel enabled, the brown shoulders can meet inside a hairpin. Adjust **Road texture width** to control how far they reach. This affects the surface colour. The driving line, collision and saved placements stay in place. Rebuild an existing stage to see the change in ACR.
-
-Choose **Imperial Dunes (LiDAR)** under **360° background** to use measured dunes. Contour downloads and verifies a 390 MB USGS survey in the background on first use. You can keep painting. Driver view previews the shape at lower detail. Save manually and build to see the sand and corrected lighting in game. [Survey and blending details](continuous-ground.md#imperial-dunes)
-
-**Welsh Forest 360°** changes the hills, outer vegetation and gravel while keeping your editable foreground. The default visual gravel extension changes from 5.5 m to 1.2 m per side. Leaving forest mode restores 5.5 m when the width is still 1.2 m. Other widths and the disabled setting stay as you left them. The driving width stays the same. Driver view approximates foliage colours. Check the final tree cover, tyre wear and light on the gravel in offline Free Practice. [Forest study and limitations](welsh-forest.md)
-
-For the continuous transition, select **Imperial Dunes** before **Autofill → Greece Style Fill → Apply fill**. Driver view prepares read-only foliage on the sand, extending up to 54 m past the survey. The first preview can take a few minutes. Other backgrounds fade toward the edge inside the survey. Changing backgrounds keeps your existing plants. Apply the fill again to match the new boundary. Old drafts retain their original layout until you choose to replace it.
-
-For **Desert Dunes Fill**, use **Skyline** on an imported survey to compare the original view and seven alternatives from the same spot in **Driver view**. Save the one you want to see in the game.
-
-**Road texture width → Custom width** places the center of the transition about **5.5 m beyond each road edge** on a new dune stage. Adjust it from 0 to 12 m per side. Zero or disabled starts the blend at the road edge. The survey sets the physical driving width. Terrain brush strokes still replace entire faces and can introduce sharp edges.
-
-**Updating an older dune stage** takes one rebuild. Open its saved draft and use **Build & Install**. You can keep your existing foliage and saved width. For the [Hafren Ridge showcase settings](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab), choose 5.5 m per side. The former continuous dirt test option now appears as **Desert Dunes Fill**.
+With **Desert Gravel v2**, use **Preset landscape → Skyline** in Advanced to compare eight ridge profiles in Driver view. Save the profile you prefer. This changes the view within the same preset. **Imperial Dunes** uses the measured landscape and **Forest Gravel** uses woodland. Standalone background controls remain available for short paint tests and older single-mountain projects.
 
 ## Save camber with a draft
 
-In the source preview, open a full Forward gravel draft and choose **Camber in 3D**. You can start before your first build. The road comes from the draft survey. The scenery uses Driver view with the current landscape preset and painted items. The bank highlight and shoulder blend are editing guides. Final scenery contact and tyre geometry are calculated during the build.
+Open a full Forward gravel draft and choose **Camber in 3D**. You can start before your first build. The road comes from the draft survey. The scenery uses Driver view with the current landscape preset and painted items. The bank highlight and shoulder blend are editing guides. Final scenery contact and tyre geometry are calculated during the build.
 
 1. Set the ecosystem in the painting editor. Reopen Camber after switching between Desert Gravel and Forest Gravel.
 2. Choose a turn on the map, adjust **Added camber**, **Section length** and **Bank width**, then choose **Add turn**. The cruise and brush controls below also work here.
@@ -190,7 +173,7 @@ Old installed-only saves stay separate. Select **Installed stages…** in the Ca
 
 ## Add camber to an installed road
 
-In 0.3.27, **Build & Install** can also be available for an older banked Elatia Blend or Welsh Forest road with no new edits. Use it inside **Camber in 3D** to refresh the gravel shading without changing your turns. Check the selected road and edit count before installing. A scenery-only rebuild preserves the previously approved edges.
+In 0.3.28, **Build & Install** can also be available for an older banked Elatia Blend or Welsh Forest road with no new edits. Use it inside **Camber in 3D** to refresh the gravel shading without changing your turns. Check the selected road and edit count before installing. A scenery-only rebuild preserves the previously approved edges.
 
 1. Open a Free Draw or LiDAR draft and choose **Camber in 3D** above the map. In the download this opens the installed Forward stage for that road, including its saved turns and passes. If the road is missing, use **Build & Install** on the painting with a full Forward stage and continuous dirt.
 2. Click the route map or type metres from the start. Press **W** to speed up and **S** to slow down or reverse. Release to cruise. Hold **Shift** for 5× speed, even while moving. Press **Space** to stop. Shift-click **±10 m** to jump 100 m. Scroll to zoom. The installed preview shows road geometry with a schematic background. The dashed white cross-section shows the original surface.
@@ -221,9 +204,9 @@ Press **Esc** during a stroke to cancel it or **Undo** after releasing to revers
 
 This tool requires a managed full Forward installation with continuous dirt, the original build records and a supported seven-column road in this workspace. Each fixed-length edit covers 40–500 m, at least 5 m inside the timing lines. Overlapping adjustments add together up to 16° in either direction. The limit applies to the added tilt. The survey may already slope in either direction. Start small and check the result in offline Free Practice.
 
-## Start a road in the source preview
+## Start a road
 
-**Source preview only.** On Windows 0.3.27, **Open Free Draw** launches a browser. Choose **Save sketch** there and use **New Track → Import sketch** in Contour.
+Open **New Track → Free Draw** to draw inside Contour. Use **Import sketch** for an existing JSON drawing.
 
 In the preview, choose how to start in **New Track**. Only the selected option shows its next steps.
 
@@ -234,9 +217,9 @@ In the preview, choose how to start in **New Track**. Only the selected option s
 | **Showcase stages** | Pick a stage and choose **Build & Install** to review a build, or **Open editable copy** to work on a separate draft. |
 | **Practice Area** | Choose **Open Testing Area** for a short painting exercise on Gold Hill Road. |
 
-In Free Draw, click to place points or drag to draw. Try **Example** to explore a hairpin. Choose **Bank in 3D** to tilt the sketch. You can save an unfinished drawing. Draw at least 80 m and enter a stage name. In the source preview, choose **Stage style** and **Autofill & preview**. In 0.3.27 select **Continue to painting** and choose an ecosystem or paint manually. Then **Save** a named draft.
+In Free Draw, click to place points or drag to draw. Try **Example** to explore a hairpin. Choose **Bank in 3D** to tilt the sketch. You can save an unfinished drawing. Draw at least 80 m and enter a stage name. choose **Stage style** and **Autofill & preview**. Then **Save** a named draft.
 
-**Source preview** · **Save sketch** (Ctrl+S) keeps the drawing in this workspace. Ctrl+Shift+S saves another named sketch. Reopen one through **New Track → Free Draw → Saved sketches → Resume sketch**. **Export JSON** requests a file in the workspace’s `exports` folder. Export leaves unsaved edits marked. To repair a sketch file before importing, use **Open…** inside Free Draw.
+**Save sketch** (Ctrl+S) keeps the drawing in this workspace. Ctrl+Shift+S saves another named sketch. Reopen one through **New Track → Free Draw → Saved sketches → Resume sketch**. **Export JSON** requests a file in the workspace’s `exports` folder. Export leaves unsaved edits marked. To repair a sketch file before importing, use **Open…** inside Free Draw.
 
 | Action | Shortcut |
 |---|---|
@@ -255,13 +238,13 @@ Save your painting. Choose **Edit sketch** above the map to reopen the original 
 
 To change the installed road instead, choose **Camber in 3D** beside **Return to original**. This opens the same angle, bank width and smoothing controls as the map button. Close camber to resume your sketch. Changes to the sketch stay separate from the installed road.
 
-Name your version and choose **Open stage** to keep scenery (**Continue to painting** in 0.3.27). Contour checks the drawing before opening a separate road. **Keep compatible scenery** transfers the saved painting’s placements where they still have ground and clear the revised lane. Review the number skipped and check the new section before saving. Uncheck it to choose a new stage style and fill the revised road. Installed camber edits and pace notes stay with the old route. If the source painting changes after you save a sketch, reopen the latest painting or clear the transfer option.
+Name your version and choose **Open stage** to keep scenery. Contour checks the drawing before opening a separate road. **Keep compatible scenery** transfers the saved painting’s placements where they still have ground and clear the revised lane. Review the number skipped and check the new section before saving. Uncheck it to choose a new stage style and fill the revised road. Installed camber edits and pace notes stay with the old route. If the source painting changes after you save a sketch, reopen the latest painting or clear the transfer option.
 
-**Editing an original in the source preview** · Choose **Edit** in Drafts or open a maintained stage on Home. Contour creates a separate route and starting draft. Reopen your own draft to continue working on that copy. In an author workspace, **Drafts → Maintain original** opens the working draft used to update an existing installation. Save manually and review the installation separately. Changing the route in Free Draw still creates a new stage. Publication uses the existing release process.
+**Editing an original** · Choose **Edit** in Drafts or open a maintained stage on Home. Contour creates a separate route and starting draft. Reopen your own draft to continue working on that copy. In an author workspace, **Drafts → Maintain original** opens the working draft used to update an existing installation. Save manually and review the installation separately. Changing the route in Free Draw still creates a new stage. Publication uses the existing release process.
 
 ## Contour Wizard
 
-**Design a section in Free Draw (source preview)**
+**Design a section in Free Draw**
 
 Pause on the road, open Wizard and describe what should change and what should stay fixed. Try these requests on a sketch.
 
@@ -276,13 +259,13 @@ Custom requests share sampled measurements including distances, curvature, heigh
 
 A section needs at least 20 m. Moving the driving line needs a two-point straight or five or more sketch points within the range. Choose a range that avoids fixed semicircles. Edits ease in and out. Profile interpolation and changes in total length can shift profile values at other stations. A valid preview checks sketch geometry. Review the joins and drive the result before judging the handling.
 
-In the Free Draw source preview, position the viewer before a series of turns and ask “Open the next 4 bends by 30%”. Compare the original line in gold with the proposed line in blue. Try “Make it 1.2 instead” before applying. **Apply** makes one undoable edit. Save manually to keep it.
+In Free Draw, position the viewer before a series of turns and ask “Open the next 4 bends by 30%”. Compare the original line in gold with the proposed line in blue. Try “Make it 1.2 instead” before applying. **Apply** makes one undoable edit. Save manually to keep it.
 
 The multiplier targets bend radius. Fixed joins limit the change, so spacing and radii may differ from an exact enlargement. The edit starts at the next available control span and stops before a fixed hairpin or the finish. Width, banking and hill profiles keep their relative positions along the road. Their positions in metres can shift as the road length changes. **Replace whole sketch** is a separate action for a new stage.
 
-**Source preview** · From a painting, say “Open Free Draw” to start a blank sketch. On a saved Free Draw painting, “Open Edit sketch” reopens the drawing and “Open Bank in 3D” opens its tilt controls. “Open Camber in 3D” opens the installed road editor for a Free Draw or LiDAR draft. Open **Contour Wizard** inside either editor to change the road. Select an example or type your own request. Review the proposed numbers, then choose **Apply** or **Discard**. Use the editor’s **Undo** to reverse a change. If you move or switch roads, ask again at the new position.
+From a painting, say “Open Free Draw” to start a blank sketch. On a saved Free Draw painting, “Open Edit sketch” reopens the drawing and “Open Bank in 3D” opens its tilt controls. “Open Camber in 3D” opens the installed road editor for a Free Draw or LiDAR draft. Open **Contour Wizard** inside either editor to change the road. Select an example or type your own request. Review the proposed numbers, then choose **Apply** or **Discard**. Use the editor’s **Undo** to reverse a change. If you move or switch roads, ask again at the new position.
 
-**Repair a tight turn** · The source preview automatically smooths steep banks when you reopen an older Free Draw painting. It keeps the lane and placement coordinates. To also review a change to verge width, try “Fix the kinks” or “Smooth out the ridges”. The Wizard checks both verges, compares the driving lane and estimates how many placements will still fit. Choose **Create smoothed copy** to keep the original and open a separate project. Review the banks and scenery in Driver before saving further edits. New Free Draw stages already taper the inside verge, carry gravel around the apex and spread the height difference between nearby turns. Close roads at different elevations can still require steep banks.
+**Repair a tight turn** · Contour automatically smooths steep banks when you reopen an older Free Draw painting. It keeps the lane and placement coordinates. To also review a change to verge width, try “Fix the kinks” or “Smooth out the ridges”. The Wizard checks both verges, compares the driving lane and estimates how many placements will still fit. Choose **Create smoothed copy** to keep the original and open a separate project. Review the banks and scenery in Driver before saving further edits. New Free Draw stages already taper the inside verge, carry gravel around the apex and spread the height difference between nearby turns. Close roads at different elevations can still require steep banks.
 
 **Edit this road** · Try “Bank the turns and raise it 2 m over 100 m”. Choose **Preview road edits** to open the sketch at your route position. The Wizard can combine up to six compatible changes in one proposal. Ask a follow-up before you apply, or use **Undo** to reverse the group. Banking follows the bends. Raising or lowering the road adds a local crest or dip. Creating a new project from the sketch remains a separate step.
 
@@ -336,7 +319,7 @@ Ask “Which part of Autofill decides how far plants are from the road?” The W
 3. **Revert** drops the preview. Closing chat also drops it. Choose **After → Apply** to make one unsaved edit. The preview alone stays out of saves and builds.
 4. To go back, click **Revert last Wizard edit** or type “revert” while it’s still your latest edit. You can also use the editor’s Undo button. **Save As** keeps a separate draft.
 
-Softening moves nearby Greece Style Fill plants by up to the selected distance. Thinning removes roughly the selected percentage. Both fade near the boundary and leave hand-painted scenery alone. Check the result for overlaps. Regenerating Autofill replaces the generated plants, including your changes.
+Softening moves nearby generated desert plants by up to the selected distance. Thinning removes roughly the selected percentage. Both fade near the boundary and leave hand-painted scenery alone. Check the result for overlaps. Regenerating Autofill replaces the generated plants, including your changes.
 
 Extra gravel affects the visual verge along the entire route. The driving texture stays the same. Driver view is an approximation. Compare finished materials in ACR after a reviewed build and installation.
 
@@ -361,7 +344,7 @@ On a new full LiDAR route with standard timing, leave **Stage dressing** on **Au
 3. **Installed layout** means the last build can supply the positions for this preview. **Planned layout** shows a fresh calculation. Click **Refresh** when the layout is marked as earlier. Changing density or options turns the preview off until you request it again.
 4. Save your draft, then use **Build & Install**. Check the counts, skipped sites and any scenery reuse in the review. The build checks the saved painting and installed files again.
 
-**Source preview.** When you next build a normal route painted in an older version, Contour may rebuild all its scenery once to [correct the boxes used to group visible objects](stage-performance/hism/writer-check.md). Your placements stay in place. Opening a draft leaves your installed stage alone. Version 0.3.27 keeps the earlier writer.
+When you next build a normal route painted in an older version, Contour may rebuild all its scenery once to [correct the boxes used to group visible objects](stage-performance/hism/writer-check.md). Your placements stay in place. Opening a draft leaves your installed stage alone. Version 0.3.28 keeps the earlier writer.
 
 The first build of an independent copy prepares its own road and scenery. On later builds of that same installation, small additions and moves can reuse unchanged scenery, dressing and replay cameras. A tree across the tape or in a replay sightline can trigger a fresh plan for the whole stage. A change to terrain paint, dressing settings or an existing building can also require a full repaint. Even a small update still writes and verifies a complete replacement archive for rollback.
 
@@ -377,20 +360,18 @@ Under **Loading photo**, click **Choose photo…** and select a PNG, JPEG or Web
 
 ## Autofill
 
-On a full LiDAR or Free Draw route, choose **Greece Style Fill** under **Autofill** and click **Apply fill**. It skips slopes of 45° or more and checks the ground beneath each plant. A flat shelf beside a cliff can still grow grass. Longer tracks and wider surveys can take more time to generate and build.
-
-**Forest Gravel** applies forest planting and selects the matching background. Applying **Greece Style Fill** to a forest draft switches the landscape back to Desert Dunes Fill. On other backgrounds Greece Style Fill keeps your landscape and gravel width.
+On a full LiDAR or Free Draw route, choose **Autofill** and a complete preset. Desert Gravel v2 fits vegetation to the grade, keeping tall plants clear of the running edge. Longer tracks and wider surveys can take more time to generate and build.
 
 New fills mix plants across bends and use irregular patches on both banks and around the route ends. If Contour suggests an area to review, check it from above and from the car. A concentration on a narrow hillside can be natural. To compare an existing draft, use **Save As** first. Applying a fill replaces generated rows, including any edits to those rows, and preserves separate hand-placed objects.
 
 Review the result in **Plan** or **Driver** view. **Undo** restores the previous foliage. Save the draft and use **Build & Install** when you're ready to drive. If you run the button again, Contour asks before replacing the earlier generated placements and keeps your hand-painted additions. To try it on an already dense route, start from a fresh copy of the starter or open a matching empty shared track.
 
-### Landmarks in the source preview
+### Landmarks
 
-To break up the drive with an open field, a small yard or a line of solar panels, open **Ecosystem** or **Custom autofill** on a full route.
+To break up the drive with an open field, a small yard or a line of solar panels, open **Autofill** in Advanced mode on a full route.
 
 1. Under **Landmarks**, choose **Occasional landmarks**, **Varied landmarks** or **Fields and glades only**. The default is **Off**. Expand **Choose features** to narrow the mix. A farm or solar row needs Desert Gravel. A cabin or timber landing needs forest. Both can have hay fields and houses. Turn on **Power lines (preview)** for connected poles. [See how to inspect and edit a line](landmarks.md#follow-a-power-line).
-2. Pick the ecosystem or click **Apply fill**. Look through the proposed sites by distance and side. A large building needs a broad, gentle shelf. On steep or narrow ground you may see only small clearings, or no sites at all.
+2. Pick the preset. Look through the proposed sites by distance and side. A large building needs a broad, gentle shelf. On steep or narrow ground you may see only small clearings, or no sites at all.
 3. Select a favourite and tick **Keep this site when shuffling**. Repeat for any others. **Try another layout** keeps those sites and reuses the original vegetation. Cancel leaves the painting untouched.
 4. Choose a site and click **Apply and visit**. Use the arrows on the map to move between sites. **Driver view** turns the camera towards the group. **Visit landmarks** also works after reopening your draft. **Select group** lets you adjust or remove the pieces together.
 5. **Save** to keep the result. Use **Save As** for a separate version. One **Undo** reverses the fill. Removing a group later leaves its clearing in place. Run Autofill again to regrow it.
@@ -407,8 +388,8 @@ Before building a texture test, use **Copy asset list** to capture the current p
 
 - **Save** or Ctrl+S updates the **Current draft** shown above the route. The button reads **Saving…** while the update is in progress. Your first save asks for a name. Save before closing or switching if you want to keep your edits.
 - **Save As.** or Ctrl+Shift+S creates a named copy of the painting on screen and makes it current. Use it before trying a new variation you want to keep separately.
-- **Drafts** lists painting summaries across editable routes. Showcases appear with their installation status when available. Choose **Edit** in the source preview or **Open editable copy** in Windows 0.3.27 to create a separate stage. **Open draft** loads and checks the full painting. **Rename** changes its label, and **Overwrite** replaces a draft on the current route with the painting on screen.
-- In the source preview, **Search drafts** matches words in the draft name and route name. Choose **Current route** to narrow the list. **Ctrl+F** returns to search, and **Down Arrow** moves to the first result. Choose **Show more drafts** to continue through a long list.
+- **Drafts** lists painting summaries across editable routes. Showcases appear with their installation status when available. Choose **Edit** to create a separate stage. **Open draft** loads and checks the full painting. **Rename** changes its label, and **Overwrite** replaces a draft on the current route with the painting on screen.
+- **Search drafts** matches words in the draft name and route name. Choose **Current route** to narrow the list. **Ctrl+F** returns to search, and **Down Arrow** moves to the first result. Choose **Show more drafts** to continue through a long list.
 - **Delete** moves the saved file to **Deleted drafts** without changing your current painting or installed stage. You can delete and restore an older draft even if its background settings prevent it from opening.
 - Expand **Deleted drafts for current route** to load recovery copies. These include the painting saved before you opened another draft, earlier versions of updated drafts and drafts moved with **Delete**. Click **Restore** to return a draft to the saved list, then open it there. Use **Delete permanently** only to discard a recovery copy you no longer need. This cannot be undone.
 
@@ -416,15 +397,15 @@ Use **Share & Combine** to share your route and painting. Blending is additive. 
 
 ## Build, install and drive
 
-**Using ACR Daily with the source preview.** Leave Daily installed. Contour builds its own list below the combined list. If you see **Install & refresh ACR Daily**, keep the game closed while Daily refreshes its lists. Contour checks for the stage afterwards. You can then choose your track under **Local stages** in Quick Drive. Refreshing the local game list does not publish your stage or enter it in a Daily event.
+**Using ACR Daily.** Leave Daily installed. Contour builds its own list below the combined list. If you see **Install & refresh ACR Daily**, keep the game closed while Daily refreshes its lists. Contour checks for the stage afterwards. You can then choose your track under **Local stages** in Quick Drive. Refreshing the local game list does not publish your stage or enter it in a Daily event.
 
 If a refresh warning appears, your stage files are already installed. Open Daily to update its list. An older ACR Launcher list with higher priority can still hide the new entry. Give Daily priority or refresh that list before driving. You do not need to rebuild the road.
 
-An unsupported or custom Daily installation may need a manual refresh. If a list changes while you review a plan, build again against the latest files. Contour 0.3.27 can still report an unmanaged override. Keep the other app’s files intact.
+An unsupported or custom Daily installation may need a manual refresh. If a list changes while you review a plan, build again against the latest files. Keep the other app’s files intact.
 
 Contour generates pace notes and places replay cameras beside the surveyed road. Cameras hold longer views on open sections and switch sooner on tight bends or where the view is blocked. The car’s speed determines how long each view lasts. To pick up new camera placement on an existing stage, rebuild the saved draft and install that new build. The first update from an older editor can take a full build.
 
-**In the source preview**, a full build with automatic cameras also checks the view through the painted meshes. It can shift a tripod or a cut to keep the car in view. It leaves your trees, buildings and spectators in place. The build log gives counts for the timed section. A single leaf can affect a sample. Use the [camera review distances](stage-performance/camera-coverage.md#review-a-shot) to decide where to look in a replay.
+A full build with automatic cameras also checks the view through the painted meshes. It can shift a tripod or a cut to keep the car in view. It leaves your trees, buildings and spectators in place. The build log gives counts for the timed section. A single leaf can affect a sample. Use the [camera review distances](stage-performance/camera-coverage.md#review-a-shot) to decide where to look in a replay.
 
 After a local Free Practice run, start a fresh automatic replay. Check the start, bends, crests and finish. If a view loses the car, note the stage, direction and replay time. The build checks sampled views against the terrain and estimates clearance around scenery. Camera switching, tracking and focus still need an in-game check.
 
@@ -441,13 +422,13 @@ For editor-managed stages, [Stage Manager setup and removal](beta.md#upgrade-rem
 
 Before updating an installed stage, save the painting as a named draft. To return to it, reopen the draft, rebuild and review the installation plan.
 
-**Contour 0.3.27** keeps temporary rollback files through installation. After a successful LiDAR or Free Draw update, automatic cleanup keeps the active build and removes verified older builds of that stage. It preserves required protected plans, local drafts, surveys, current camber inputs, pending builds, other stages and Stage Manager recovery copies. It skips files it cannot verify. A cleanup warning does not mean the installation failed. Avoid reinstalling just to retry cleanup.
+**Contour 0.3.28** keeps temporary rollback files through installation. After a successful LiDAR or Free Draw update, automatic cleanup keeps the active build and removes verified older builds of that stage. It preserves required protected plans, local drafts, surveys, current camber inputs, pending builds, other stages and Stage Manager recovery copies. It skips files it cannot verify. A cleanup warning does not mean the installation failed. Avoid reinstalling just to retry cleanup.
 
 Once cleanup removes earlier packages, the old plan cannot roll back that update. Keep a separate workspace backup if you need the exact old build.
 
 ### Recover a published stage
 
-For Switchback School R3, use the [stage download page](https://generaljudas.github.io/contour-track-painter/). In Contour 0.3.27, choose **Project → Recover published stage**. Pick a Christmas Rally R2 Forward stage and click **Download ZIP**. Contour downloads from [GitHub Releases](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) and verifies the complete ZIP against the published SHA-256 digest. The ZIP goes into Downloads. An existing matching ZIP is reused. A different file with the same name stays untouched. **All GitHub releases** opens the other releases.
+For Switchback School R3, use the [stage download page](https://generaljudas.github.io/contour-track-painter/). In Contour 0.3.28, choose **Project → Recover published stage**. Pick a Christmas Rally R2 Forward stage and click **Download ZIP**. Contour downloads from [GitHub Releases](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) and verifies the complete ZIP against the published SHA-256 digest. The ZIP goes into Downloads. An existing matching ZIP is reused. A different file with the same name stays untouched. **All GitHub releases** opens the other releases.
 
 A download leaves your game and drafts unchanged. Follow that release’s instructions with ACR closed. Remove any previous copy with its original manager before installing. Keep the local workspace for editable projects and unpublished changes. The downloaded ZIP contains the published playable stage only.
 

@@ -3,7 +3,7 @@
 | What you want to do | Start here |
 | --- | --- |
 | Drive a finished stage | [Stage ZIPs](https://generaljudas.github.io/contour-track-painter/) · [El Habal and Pánuco checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) · [Switchback School R3](https://github.com/generaljudas/contour-track-painter/releases/tag/switchback-school-r3) |
-| Make or edit a gravel stage | [Contour 0.3.27 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27) · [Setup and first track](docs/getting-started.md) |
+| Make or edit a gravel stage | [Contour 0.3.28 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.28) · [Setup and first track](docs/getting-started.md) |
 | Check what has shipped | [Release status and changes on main](docs/status.md) |
 | Work on Contour | [Engineering guide](docs/engineering.md) · [Roadmap](docs/roadmap.md) |
 
@@ -24,7 +24,7 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 **Already using Contour?** Save your current draft, back up your workspace and reopen the editor. Choose **Update available** beside the logo. [Update instructions](docs/getting-started.md#update-contour)
 
-**[Contour 0.3.27 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27)** adds the [ecosystem chooser](docs/getting-started.md#choose-your-ecosystem) to full Free Draw and LiDAR routes. **Forest Gravel** combines Hafren gravel, a blended verge, Welsh woodland, local lighting and forested 360° hills. **Desert Gravel** pairs Greece planting with Elatia gravel and dunes. Use **Save As** to keep a separate draft if you also use 0.3.26, which cannot open Welsh Forest paintings. Forest Pavement remains a developer preview.
+**[Contour 0.3.28 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.28)** introduces [Desert Gravel v2](docs/desert-autofill.md). One **Autofill** choice fits roadside plants, worn gravel, limestone banks, lighting and a 360° mountain landscape. **Forest Gravel** pairs Welsh woodland and forested hills. **Imperial Dunes** pairs desert planting with a surveyed sand landscape.
 
 [Forest Pavement](docs/forest-pavement.md) remains a developer preview. Use its original editor to open pavement drafts.
 
@@ -40,7 +40,7 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 The editor includes three showcase projects. If you already have a playable download of the same stage, choose **Open editable copy** for an independent project before installing your edits.
 
-1. Download the **0.3.27** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.27)
+1. Download the **0.3.28** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.28)
 2. Open **New Track → Showcase stages**, choose **El Habal – La Noria**, and click **Build & Install**. Contour prepares a 6.20 km gravel stage from your game files. Review the file list, close Assetto Corsa Rally, and click **Install this draft**.
 3. Choose **Free Practice → Wales** for an editor-built stage or **Local stages** in the optional Quick Drive launcher. [Setup and driving guide](docs/getting-started.md)
 
@@ -48,7 +48,7 @@ Try **Pánuco – Copala** for a longer run or **FENCING/CONES TEST** for a quic
 
 ## Draw a stage in Free Draw
 
-**Source preview** · Choose **New Track → Free Draw → Open Free Draw** to draw directly in Contour. Click to place points or drag to draw a line. Choose **Example** to try the **Switchback School** layout below. Drag a white point to reshape a bend or move the gold handle to tighten the 24 m hairpin.
+Choose **New Track → Free Draw → Open Free Draw** to draw directly in Contour. Click to place points or drag to draw a line. Choose **Example** to try the **Switchback School** layout below. Drag a white point to reshape a bend or move the gold handle to tighten the 24 m hairpin.
 
 ![Free Draw route plan with a 24 m right hairpin, a road cross section and a downhill elevation profile](docs/images/free-draw-plan.png)
 
@@ -56,13 +56,13 @@ Use the **Move along the road** slider to find the hairpin. Choose **Bank in 3D*
 
 ![Banking handles across the road at the right-hand bend, with the same position marked on the route map](docs/images/free-draw-banking.png)
 
-In the source preview, enter a stage name and choose **Continue to painting**. Choose an ecosystem or paint manually, then save your draft. **Save sketch** keeps a drawing in the workspace. Use **Export JSON** for a portable file.
+Enter a stage name, pick **Stage style** and select **Autofill & preview**. Inspect the result, then save your draft. **Save sketch** keeps a drawing in the workspace. Use **Export JSON** for a portable file.
 
-**Windows 0.3.27** opens Free Draw in a browser. Choose **Save sketch**, then use **New Track → Import sketch** in Contour. Contour keeps the road shape and adds space before the start and beyond the finish. [Free Draw controls](experiments/free-draw/README.md) · [Edit an imported road](docs/getting-started.md#edit-a-free-draw-road)
+[Free Draw controls](experiments/free-draw/README.md) · [Edit an imported road](docs/getting-started.md#edit-a-free-draw-road)
 
 ## Paint in 3D
 
-Choose **Ecosystem → Desert Gravel** for editable vegetation and dunes or **Forest Gravel** for Welsh woodland and forested hills. Choose **Keep painting** to fine-tune the result. In **Driver view**, click **+6 m** to look down on a bend. Pick a plant in the **Asset Library**, press **1** for **Paint** and drag along the verge. The yellow circle shows where the 3 m brush will plant low boxthorn.
+Choose **Autofill → Desert Gravel v2** for gravel, scrub and distant mountains or **Forest Gravel** for Welsh woodland and forested hills. Choose **Advanced** to fine-tune the result. In **Driver view**, click **+6 m** to look down on a bend. Pick a plant in the **Asset Library**, press **1** for **Paint** and drag along the verge. The yellow circle shows where the 3 m brush will plant low boxthorn.
 
 ![Switchback School in Driver view with low boxthorn selected, a yellow brush circle on the inside verge and radius and density controls on the right](docs/images/contour-editor.png)
 
@@ -93,7 +93,7 @@ For a real road, choose **New Track → Import LiDAR** and load a supported grou
 
 ## For developers
 
-The [engineering guide](docs/engineering.md) maps tasks to code, tests and research. Check [release status](docs/status.md) before relying on a feature from `main`. Automatic cleanup of older builds and **Project → Recover published stage** are in 0.3.27. Keep named drafts for unpublished changes.
+The [engineering guide](docs/engineering.md) maps tasks to code, tests and research. Check [release status](docs/status.md) before relying on a feature from `main`. Automatic cleanup of older builds and **Project → Recover published stage** are in 0.3.28. Keep named drafts for unpublished changes.
 
 Contour has a C# Windows host, a JavaScript editor in WebView2, and a Python worker. The worker fits the road from the survey, prepares scenery and timing, and packs the stage with resources from the user’s game. The build uses a saved copy of the draft. The installer applies the file changes the user reviewed and records them for recovery.
 

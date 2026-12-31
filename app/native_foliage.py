@@ -195,7 +195,7 @@ def _static_component_template():
     raise ValueError("Stock building component layout changed.")
 
 
-def encode_structure(placement, fit, level, index, mesh_path):
+def encode_structure(placement, fit, level, index, mesh_path, *, rock_material=None, background=False):
     """Use the same component class and mesh material slots as stock buildings."""
     from native import import_path
 
@@ -210,27 +210,48 @@ def encode_structure(placement, fit, level, index, mesh_path):
         math.atan2(forward[1], forward[0]),
         math.atan2(-right[2], up[2]),
     ])
-    scale = placement["scale"]
+    scale = np.full(3, float(placement["scale"]))
+    if background:
+        scale[2] *= placement.get("height_scale", 1.)
     no_collision = _hdr_for([28], [4]) + struct.pack("<II", source.names.index("NoCollision"), 0)
     fields = [4, 142, 163, 164, 165]
-    payload = (_hdr_for(fields) + struct.pack("<i", mesh_ref) + no_collision
-               + struct.pack("<9d", *position, *angles, scale, scale, scale) + TAILS[163])
+    slots = b''
+    refs = []
+    if rock_material:
+        from native import add_materials
+        source, materials = add_materials(source, game(), [rock_material])
+        refs.append(materials[rock_material])
+        fields.insert(1, 42)
+        slots = struct.pack('<ii', 1, refs[0])
+    # The far mountains are landscape silhouettes, outside the shadow range.
+    zeros = [82, 87] if background else []
     ident = new_cell_id("ContourStatic/" + mesh_path, index)
-    saved = _cell_package(source, actor, tail, level, ident, payload, static=static, mesh_ref=mesh_ref)
+    trailer = TAILS[163]
+    if background:
+        from desert_relief import MOUNT
+        if mesh_path == MOUNT:
+            from desert_foothill import painted_tail
+            trailer = painted_tail(ident, native_mesh(mesh_path))
+    payload = (_hdr_for(fields, zeros) + struct.pack("<i", mesh_ref) + slots + no_collision
+               + struct.pack("<9d", *position, *angles, *scale) + trailer)
+    saved = _cell_package(source, actor, tail, level, ident, payload, static=static, mesh_ref=mesh_ref,
+                          extra_refs=refs)
     component = saved.exports[1]
     dependencies = groups(saved.d, saved.dep_hdr_off, saved.dep_entries_off, 1)
     if (component.class_index != static.class_index or component.template_index != static.template_index
             or component.name != "StaticMeshComponent0" or import_path(saved, mesh_ref) != mesh_path
-            or mesh_ref not in dependencies[2] or saved.export_bytes(component) != payload):
+            or dependencies[2] != [mesh_ref, *refs] or saved.export_bytes(component) != payload
+            or (refs and import_path(saved, refs[0]) != rock_material)):
         raise ValueError("Native structure component readback failed.")
-    bounds = mesh_corners(mesh_path) @ (axes * scale) + position
+    bounds = mesh_corners(mesh_path) @ (axes * scale[:, None]) + position
     result = saved.d
     return result, dict(copy_id=ident, bounds_cm=[bounds.min(axis=0).tolist(), bounds.max(axis=0).tolist()],
                         instances=1, hidden_slots=0, bytes=len(result), position_error_cm=0,
                         actor_class="Actor", component=STATIC_COMPONENT)
 
 
-def _cell_package(source, actor, tail, level, ident, component_body, *, static=None, mesh_ref=None, local_material=None):
+def _cell_package(source, actor, tail, level, ident, component_body, *, static=None, mesh_ref=None,
+                  local_material=None, component_name='StaticMeshComponent0', extra_refs=()):
     actor_tail = tail.replace(bytes.fromhex("fc9eb3d24fb5c24ebd8d41fde3e7eaf0"),
                               hashlib.md5(("contour-native/"+ident).encode()).digest())
     root = 2 if static else 43
@@ -244,7 +265,6 @@ def _cell_package(source, actor, tail, level, ident, component_body, *, static=N
     struct.pack_into("<7i", level_body, at+4, 48, 0, 0, 0, 38, 0, 0)
     names = source.names
     if static:
-        component_name = "StaticMeshComponent0"
         if component_name not in names:
             names = [*names, component_name]
     pk = Package(rewrite_package(source, {1: bytes(component_body), 37: actor_body, 9: bytes(level_body)},
@@ -268,7 +288,7 @@ def _cell_package(source, actor, tail, level, ident, component_body, *, static=N
                12: [[9], [], [], []], 13: [[9], [], [], []]}
     changes[42] = [[9 if static else 38], [], [], []]
     if static:
-        changes[1] = [[38], [], [mesh_ref], []]
+        changes[1] = [[38], [], [mesh_ref, *extra_refs], []]
     pk = replace(pk, changes)
     result = copy_cell_package(pk.d, "/Game/Levels/GreeceS3Elatia", SOURCE.rsplit("/", 1)[-1][:-5], ident)
     rename = level_renamer("GreeceS3Elatia", level)
@@ -302,10 +322,54 @@ def forest_detail(mesh, pavement=False, extended=False):
         return (1., *pair[1]) if extended and not pavement else (.85, *pair[0])
 
 
+def desert_detail(mesh):
+    """Fade small Greece details in metres without shortening the shrub canopy."""
+    name = mesh.rsplit('/', 1)[-1]
+    if name.startswith('SM_PebblesMerge'):
+        return 1., 48, 82
+    if name.startswith('SM_GreElaSmallLimestone'):
+        return 1., 90, 155
+    if '/GroundCover/Greece/' in mesh:
+        if 'Debri' in name:
+            return .9, 48, 88
+        if name.startswith(('SM_HighGrass', 'SM_Starwort')):
+            return 1., 110, 185
+        return 1., 82, 135
+
+
+TREELINE = '/Game/Environments/RallyShared/Meshes/SM_TreelineBasePlane_Centered'
+GREECE_LINE = '/Game/Environments/GreeceShared/Treelines/M_Treeline_Greece_dark'
+PROXY_TREE = '/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03'
+
+
+def _proxy_body(body, ref, plane):
+    """Build 26756580 HISM field 32 precedes StaticMesh (36)."""
+    rd = Reader(body)
+    fields, zeros = rd.header_full()
+    if game().build != '26756580' or 32 in fields or 36 not in fields or 114 not in zeros or 119 not in zeros:
+        raise ValueError('Unsupported Elatia proxy component.')
+    if plane:
+        if 74 not in fields:
+            raise ValueError('Missing treeline material override.')
+        return body
+    needle = struct.pack('<i', ref)
+    at = body.find(needle, rd.p)
+    if at < 0 or body.count(needle) != 1 or any(32 < f < 36 for f in fields):
+        raise ValueError('Ambiguous proxy mesh reference.')
+    return (_hdr_for(sorted(fields+[32]), zeros) + body[rd.p:at]
+            + struct.pack('<i', 3) + body[at:])
+
+
 @lru_cache(160)
-def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=False, extended=False):
-    """Rebuild a stock HISM tree with up to four contiguous child subtrees."""
+def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=False, extended=False, proxy=False,
+                    *, desert=False):
+    """Rebuild a stock HISM tree with contiguous 56-instance child subtrees."""
     pk,actor,tail,mesh_ref=variant_template(mesh,greece,forest)
+    if proxy:
+        if forest or not greece or mesh not in (PROXY_TREE, TREELINE):
+            raise ValueError('Unexpected distant Elatia asset.')
+        if mesh == TREELINE:
+            pk = _apply_materials(pk, mesh_ref, [GREECE_LINE])
     body=pk.export_bytes(pk.exports[1])
     r=Reader(body);fields,zeros=r.header_full();head=r.p
     expected=[2,3,4,9,10,15,26,29,30,31,36,161,174,191,220,231]
@@ -318,7 +382,7 @@ def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=F
     if not (first_node+nodes*64==len(body)):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
     groups,rem=divmod(count,native)
-    if not (not rem and groups in (1,2,4)):
+    if not (not rem and count in instance_bounds.CAPACITIES):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
     # Offsets relative to this checked stock property header. Only the two permutations,
     # built/rendered counts, matrix bulk and tree depend on population.
@@ -360,19 +424,19 @@ def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=F
         raise ValueError('Unsupported dense foliage template or cluster layout.')
     small=('/GroundCover/' in mesh or 'PebblesMerge' in mesh or 'SmallLimestone' in mesh)
     distances = b''
-    if forest:
+    if forest or desert:
         # Only ground detail. Leave all woody ranges, LOD scales and shadows alone.
-        limits = forest_detail(mesh, pavement, extended)
+        limits = forest_detail(mesh, pavement, extended) if forest else desert_detail(mesh)
         if limits:
             if game().build != '26756580':
-                raise ValueError('Unexpected forest foliage layout.')
+                raise ValueError('Unexpected ground detail layout.')
             small = True
             fields = sorted(fields+[18, 20, 21])
             scale, start, end = limits
             distances = struct.pack('<fii', scale, start*100, end*100)
-    if distant and (not forest or '/Foliage/Trees/' not in mesh or game().build != '26756580'):
+    if distant and (not (forest or desert) or '/Foliage/Trees/' not in mesh or game().build != '26756580'):
         raise ValueError('Unsupported distant tree shadow layout.')
-    if small or distant:
+    if small or distant or proxy:
         zeros = sorted(zeros + [114, 119])
     saved_header=_hdr_for(fields,zeros)
     rebuilt=(saved_header+indexed+size+body[built+4:rendered]+size+body[rendered+4:reorder]+distances+indexed+
@@ -388,15 +452,23 @@ def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=F
             raise ValueError('Ground detail distances failed readback.')
     if not (find_instances(actual)[1]==count and _cluster_tree(actual,find_instances(actual)[0]+128*count,count)[1]==len(tree)):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
+    if proxy:
+        patched = _proxy_body(actual, mesh_ref, mesh == TREELINE)
+        result = Package(rewrite_package(result, {1:patched}))
     return result,actor,tail,mesh_ref
 
 
 def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,forest=False,distant=False,pavement=False,
-           extended=False,legacy_order=False,mesh_cache=False):
-    if not 1 <= len(plants) <= (224 if dense else CAPACITY):
+           extended=False,legacy_order=False,mesh_cache=False,proxy=False,desert_packing=False):
+    if desert_packing and (not dense or not greece or forest or legacy_order):
+        raise ValueError("Unexpected desert cluster policy.")
+    sizes = instance_bounds.CAPACITIES if desert_packing else (56, 112, 224)
+    if not 1 <= len(plants) <= (sizes[-1] if dense else CAPACITY):
         raise ValueError("Invalid native batch size.")
-    capacity = next(n for n in (56, 112, 224) if n >= len(plants))
-    source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity, forest, distant, pavement, extended) if dense
+    capacity = next(n for n in sizes if n >= len(plants))
+    desert = greece and not (forest or legacy_order or proxy)
+    source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity, forest, distant, pavement, extended,
+                                                 proxy, desert=desert) if dense
                                  else variant_template(mesh_path, greece, forest))
     body=source.export_bytes(source.exports[1]);off,count=find_instances(body)
     if count!=capacity:raise ValueError("Instance count changed.")
@@ -464,6 +536,16 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
         raise ValueError('Native transforms changed during encoding.')
     from native import import_path
     if import_path(saved,mesh_ref)!=mesh_path:raise ValueError('Native mesh import lost.')
+    if proxy:
+        reader = Reader(reread)
+        fields, zeros = reader.header_full()
+        at = reread.index(struct.pack('<i', mesh_ref), reader.p)
+        if mesh_path == TREELINE:
+            count_ref, mat = struct.unpack_from('<ii', reread, at+4)
+            if 74 not in fields or count_ref != 1 or import_path(saved, mat) != GREECE_LINE:
+                raise ValueError('Treeline material changed.')
+        elif 32 not in fields or struct.unpack_from('<i', reread, at-4)[0] != 3:
+            raise ValueError('Elatia proxy lost the forced third LOD.')
     actual_tree=_cluster_tree(reread,where+128*n,n)
     if actual_tree!=tree:
         raise ValueError('Native hierarchy changed during encoding.')

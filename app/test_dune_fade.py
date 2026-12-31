@@ -17,6 +17,23 @@ class FadeTests(unittest.TestCase):
         self.rim = np.array([[0., 0., 0.], [150., 0., 0.], [150., 50., 1.], [0., 50., 1.]])
         self.edges = np.array([[0, 1], [1, 2], [2, 3], [3, 0]])
 
+    def test_mountain_stands_cover_both_slopes_and_taper(self):
+        from scipy.spatial import cKDTree
+        points = np.column_stack((np.arange(501), np.zeros(501)))
+        track = SimpleNamespace(points=points, index=cKDTree(points))
+        rows = fade.mountain_rows(track)
+        self.assertEqual(rows, fade.mountain_rows(track))
+        self.assertEqual(len(rows), len({row['id'] for row in rows}))
+        xy = np.array([(row['x'], row['y']) for row in rows])
+        distance = track.index.query(xy)[0]
+        self.assertTrue(np.all((distance >= 20.) & (distance < 450.)))
+        self.assertGreater(xy[:, 1].max(), 350.)
+        self.assertLess(xy[:, 1].min(), -350.)
+        self.assertLess(np.sum(distance >= 400.), np.sum((distance >= 300.) & (distance < 350.)))
+        pines = [i for i, row in enumerate(rows) if 'AleppoPine' in row['asset']]
+        self.assertTrue(0 < len(pines) < .1*len(rows))
+        self.assertGreater(distance[pines].min(), 65.)
+
     def test_taper_on_long_segments_is_local_and_stable(self):
         rows = [plant(i, 20+i/100, 1+i%8) for i in range(10000)]
         frozen = [r.copy() for r in rows]

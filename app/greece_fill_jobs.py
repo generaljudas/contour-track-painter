@@ -50,6 +50,7 @@ def start(stage, revision, *, imperial=False, manual=(), forest=False, pavement=
         if _job and _job['status'] == 'running':
             raise ValueError('Autofill is already running. Wait for it to finish.')
         job = dict(id=uuid.uuid4().hex, stage=stage, revision=revision, status='running',
+                   far_away={'preset': 'forest_360' if forest else 'imperial_360' if imperial else 'elatia_360'},
                    message='Preparing Autofill…', abandoned=False)
         _job = job
         worker = threading.Thread(target=_generate,
@@ -176,7 +177,7 @@ def remix(identity, settings, keep=()):
         if track(prior['stage']).revision!=prior['revision']:
             raise ValueError('REVISION_CONFLICT: reopen the route before generating landmarks.')
         job = dict(id=uuid.uuid4().hex,stage=prior['stage'],revision=prior['revision'],status='running',
-                   message='Finding another landmark layout…',abandoned=False)
+                   far_away=prior['far_away'], message='Finding another landmark layout…',abandoned=False)
         worker = threading.Thread(target=_generate,kwargs=dict(source,job=job,landmarks=spec,kept=kept),daemon=True)
         worker.start()
         _job = job

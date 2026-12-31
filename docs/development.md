@@ -373,6 +373,10 @@ An existing custom Imperial edge layout can live in the authoring workspace unde
 
 The [continuous generator](../app/habitat.py) turns the existing [statistical profile](../app/sample-data/greece-soft-fill/README.md) into smooth intensity estimates in terrain coordinates. The former 22 m shift and discrete offset sampling are historical. See the [method and checks](research-greece-fill.md#continuous-fill-v2). Regeneration changes only generated rows in one undo step. Width, background and manual save remain independent. Test both the Imperial and inward edge modes and confirm that changing background alone leaves the draft placements intact.
 
+**Desert Gravel** applies Greece Style Fill with **Desert Dunes Fill**. Regenerate the automatic rows to update grass heights, scrub density and the loose shoulder. Saving remains manual. Build the saved draft to add the [Elatia surface, limestone and distant landscape](desert-autofill.md). Merely changing the background preserves the existing plants. Imperial Dunes keeps its own measured surface. Existing installations and standalone driver recipes stay in place until explicitly replaced.
+
+Check both banks from driver height and across hairpins. Confirm that grass leaves the next turn readable, stone patches touch the final bank and the horizon closes on all sides. Inspect clear and wet runs separately. Compare rendering cost and streaming with the same car, weather and camera poses.
+
 The `greece_fill.*` API methods share one temporary job per running worker. Keep the API session open from start through paging and close. No workflow recovery file or game package is produced by this step.
 
 ### Check survey landmarks

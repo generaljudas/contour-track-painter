@@ -1,8 +1,8 @@
 # Fields, farmyards and forest landmarks
 
-Source preview · 29 December 2026
+Contour 0.3.28
 
-[Use it in the editor](getting-started.md#landmarks-in-the-source-preview) · [Automate a review](../app/AUTOMATION.md#optional-survey-landmarks-in-the-source-preview) · [Stock comparisons and measurements](stage-performance/landscape/README.md)
+[Use it in the editor](getting-started.md#landmarks) · [Automate a review](../app/AUTOMATION.md#optional-survey-landmarks) · [Stock comparisons and measurements](stage-performance/landscape/README.md)
 
 ## What the planner knows
 
@@ -30,7 +30,7 @@ A freestanding lamp remains a static prop. The **Power lines (preview)** option 
 
 ## Follow a power line
 
-1. In **Ecosystem**, choose **Occasional landmarks** or **Varied landmarks**, expand **Choose features** and turn on **Power lines (preview)**. Leave other options enabled for a mixture. For a line study, clear all five other boxes. The default, including previous seed-only requests, still excludes power lines.
+1. In **Advanced → Autofill**, choose **Occasional landmarks** or **Varied landmarks**, expand **Choose features** and turn on **Power lines (preview)**. Leave other options enabled for a mixture. For a line study, clear all five other boxes. The default, including previous seed-only requests, still excludes power lines.
 2. The proposal shows the number of poles and the wires per span. **Road** gives the lowest vertical gap over the driving surface. **Verge** appears when only the wider road margin is involved. A blank gap means the line stays farther from the road. A successful proposal can have zero lines.
 3. Choose **Apply and visit**. Purple lines on the map link consecutive poles. In **Driver view**, look up at the attachments, then check both approaches. **Select group** moves the surviving poles. Deleting a middle pole cuts both adjacent spans. A lone survivor stands alone. A duplicate with a new placement ID does not acquire connections. Undo restores the group.
 4. A move can take a support outside the original opening, over a return bend or too close to the road. Inspect **Check power line** in the preview status and adjust the support or remove the site. Moving a group does not replant or clear the new area. **Save** manually. Use a matching editor and builder. Older versions may display only the poles.
@@ -61,7 +61,7 @@ python -I -B build/LandmarkStudy.py compare road.json footprints.json layouts.js
 - For connected lines, add `--power` to `measure` and include `power` in `--families` on `compare`. Previously measured profiles still work with their original features.
 - The footprint file records the local build, mesh names and minimum and maximum corners in metres. With `--power` it also records named pole attachment points. It holds no geometry buffers or donor positions. Keep it local and remeasure after changing builds. The road and proposal files contain locations. Treat them as private work in progress.
 - Each proposal includes the supplied settings, survey and profile fingerprints, available sites, estimated area, slope, side, models and a digest of the ordered site placements. That digest includes IDs, meshes, coordinates, yaw, scale and radius. The probe does not run the underlying vegetation pass or predict how many plants will be cleared.
-- To use a proposal, match the survey, ecosystem, road extension and installed build. Pass its `settings` as `landmarks` to [the normal worker](../app/AUTOMATION.md#optional-survey-landmarks-in-the-source-preview). On an empty route, compare `summary.landmarks.placement_digest` with the proposal before accepting any pages. A different profile, code change, manual items or pinned sites may change the result. Stop for review on mismatch. Saving remains explicit.
+- To use a proposal, match the survey, ecosystem, road extension and installed build. Pass its `settings` as `landmarks` to [the normal worker](../app/AUTOMATION.md#optional-survey-landmarks). On an empty route, compare `summary.landmarks.placement_digest` with the proposal before accepting any pages. A different profile, code change, manual items or pinned sites may change the result. Stop for review on mismatch. Saving remains explicit.
 
 Python tools can reuse `landmark_probe.Study(road, profile, style, verge=...)` with the app and embedded engine tools on their import path. Call `proposal(settings)` for each variation. The [numeric planner](../app/landmark_probe.py) shares immutable survey indices and never falls back to game reads for missing assets. [Tests](../app/test_landmark_probe.py) cover profile isolation across threads, broken inputs and parity with a clean fill in all four styles.
 

@@ -53,6 +53,16 @@ def direct(eye, rays, triangles):
 
 
 class RayTests(TestCase):
+    def test_large_ridge_still_occludes_without_expanding_the_small_mesh_query(self):
+        vertices, faces = square()
+        world = scene(vertices, faces, [[12., 505., 0.], [3., 0., 0.]],
+                      np.array([np.diag([1., 510., 3.]), np.eye(3)]))
+        self.assertLess(world.radius, 2.)
+        self.assertEqual(world.large.tolist(), [0])
+        np.testing.assert_array_equal(
+            world.blocked(np.array([0., 0., 0.]), np.array([[20., 14., 0.], [20., -21., 0.], [5., 0., 0.]])),
+            [True, False, True])
+
     def test_hierarchy_agrees_with_expanded_triangles_at_many_angles(self):
         rng = np.random.default_rng(247)
         v = rng.uniform(-1.0, 1.0, (187, 3))

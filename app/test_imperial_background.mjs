@@ -10,7 +10,7 @@ const part=(a,b)=>code.slice(code.indexOf(a),code.indexOf(b,code.indexOf(a)));
 const status={textContent:''},select={value:'imperial_360'};
 const doc={stage:'lidar-123456789abc',added:[{id:'manual'}],far_away:{preset:'elatia_360',variation:5}};
 let calls=0,resolve,reject,history=[];
-const env={doc,setBackground,syncRoadWidth(){},loading:false,loadToken:1,setTimeout,clearTimeout,
+const env={doc,stage:{},setBackground,syncRoadWidth(){},loading:false,loadToken:1,setTimeout,clearTimeout,
  $:id=>id==='farPreset'?select:status,
  rpc:method=>{
   assert.equal(method,'far_away.prepare_imperial');
@@ -20,6 +20,12 @@ const env={doc,setBackground,syncRoadWidth(){},loading:false,loadToken:1,setTime
  snapshot:()=>structuredClone(doc),syncFar(){},record:s=>history.push(s)};
 vm.runInNewContext(part('let surveyRequest=', 'bindDressing(()=>')+part('function changeFar()', 'for(const id of'),env);
 assert.equal(calls,0);
+env.changeFar();
+assert.equal(history.length,0);
+assert.equal(doc.far_away.variation,5);
+assert.equal(calls,0);
+// Short paint tests have no Autofill and retain the legacy selector.
+env.stage.test_window={from_m:20,to_m:45};
 env.changeFar();
 assert.equal(doc.far_away.preset,'imperial_360');
 assert.equal(history[0].far_away.variation,5);

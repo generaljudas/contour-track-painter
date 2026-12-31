@@ -32,7 +32,7 @@ def extended_visibility(track):
 
 
 def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=False, extended=False,
-            power_lines=False, joined_gravel=False, sketch_hills=False):
+            power_lines=False, joined_gravel=False, sketch_hills=False, wear=False):
     # Stored in the build and the pending job. Only the road writer
     # participates in the immutable ground key.
     from replay_cameras import VERSION as replay, TRIAL_VERSION
@@ -40,14 +40,23 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         replay = TRIAL_VERSION
     from stage_dressing import VERSION as dressing
     from continuous_ground import STYLE
-    versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4)
+    versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE,
+                    surround=4 if forest or driver_trial else 15)
     if not driver_trial:
         from gravel_uv import VERSION
         from instance_bounds import VERSION as instance_version
         versions['instance_bounds'] = instance_version
-        from gravel_surface import PROFILE_ID, FOREST_PROFILE
+        from gravel_surface import profile
         versions['gravel_uv'] = VERSION
-        versions['gravel_surface'] = FOREST_PROFILE if forest else PROFILE_ID
+        versions['gravel_surface'] = profile(forest, wear)[0]
+        if wear and not forest:
+            versions['surround'] = 27
+            versions['cut_surface'] = 5
+            versions['desert_audience'] = 1
+            versions['verge_contact'] = 1
+            versions['gravel_banks'] = 4 if joined_gravel else 3
+            versions['desert_stands'] = 1
+            versions['desert_cuts'] = 3
         if forest:
             from native_cook import FOREST_PACKING
             versions['forest'] = 11
@@ -134,6 +143,8 @@ def _inputs(doc, track):
     from far_away import validate_config
     from horizon import FOREST_PRESET, PRESETS as SURROUNDS
     validate_config(doc.get('far_away'))
+    from ecosystem import validate_autofill
+    validate_autofill(doc)
     if doc.get('far_away') and doc['far_away']['preset'] not in SURROUNDS:
         raise ValueError('Far away scenery requires a 360° background preset for LiDAR worlds.')
     from road_appearance import validate_width
@@ -314,13 +325,17 @@ def _appearance(raw, track, width):
     return changed, [check]
 
 
-def distant_trees(plants, assets, track, *, paved_exterior=False):
+def distant_trees(plants, assets, track, *, paved_exterior=False, desert=False):
     """Keep a continuous strip of tree shadows beside every road edge.
 
     Project onto the horizontal plane so that cliffs and switchbacks always
     retain nearby casters. Half a sample step bounds the distance to a segment.
     """
     trees = [p for p in plants if '/Foliage/Trees/' in assets[p['mesh']]['path']]
+    if desert:
+        from dune_fade import MOUNTAIN_MARK
+        from greece_soft_fill import PREFIX
+        trees = [p for p in trees if p['id'].startswith((PREFIX, MOUNTAIN_MARK, 'dune-edge-'))]
     if not trees:
         return set()
     half_step = np.linalg.norm(np.diff(track.points[:, :2], axis=0), axis=1).max() / 2
@@ -328,12 +343,12 @@ def distant_trees(plants, assets, track, *, paved_exterior=False):
     clearance = track.index.query(xy)[0] - half_step - max(track.width) / 2
     # Paved exterior trees include dense, broad crowns down the valley.
     # Keep the foreground and hand-placed trees on the original policy.
-    radius = 32. if paved_exterior else 65.
+    radius = 32. if desert or paved_exterior else 65.
     return {p['id'] for p, far in zip(trees, clearance > radius) if far}
 
 
 def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, forest=False, exterior=False,
-                 legacy_order=False, line_verge=0.):
+                 legacy_order=False, line_verge=0., proxies=False, hillside=False):
     from native_cook import FOREST_PACKING, compact_batches
     from native_foliage import encode, encode_structure, uses_static_mesh
     from forest_canopy import SLOTS, WILLOW
@@ -342,7 +357,8 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
     tiles = defaultdict(list)
     # The outer pass contains only non-interactive vegetation. Keep
     # foreground batching tight for the verge and high-frequency detail.
-    packing = bool(forest and FOREST_PACKING)
+    desert = greece and not (forest or legacy_order or proxies)
+    packing = desert or proxies or bool(forest and FOREST_PACKING)
     pavement = forest and getattr(track, 'road', {}).get('surface') == 'asphalt'
     extended = forest and extended_visibility(track)
     options = {}
@@ -354,8 +370,20 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
         options['pavement'] = True
     if extended:
         options['extended'] = True
-    far = distant_trees(plants, assets, track, paved_exterior=pavement and exterior) if forest else set()
-    span = (75 if packing else 100) if exterior else 50
+    if desert or proxies:
+        options['desert_packing'] = True
+    if proxies:
+        options['proxy'] = True
+        options.pop('mesh_cache', None)
+    far = (distant_trees(plants, assets, track, paved_exterior=pavement and exterior, desert=desert)
+           if forest or desert else set())
+    shade = set()
+    if hillside and desert:
+        from desert_stands import hillside_shadows
+        shade = hillside_shadows(plants, assets, track, far)
+    span = 350 if proxies else ((75 if packing else 100) if exterior else 50)
+    if desert and exterior:
+        span = 105
     structures = []
     tagged = []
     for plant in plants:
@@ -365,32 +393,43 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
             if split_id(plant['id']):
                 tagged.append(dict(plant,asset=mesh))
                 continue
-        if uses_static_mesh(mesh):
-            structures.append(((mesh, False), [plant]))
+        if not proxies and uses_static_mesh(mesh):
+            structures.append(((mesh, False, False), [plant]))
             continue
         world = np.asarray(plant['position']) + origin
-        tiles[((mesh, plant['id'] in far), *(math.floor(v/span) for v in world[:2]))].append(plant)
+        key = (mesh, plant['id'] in far, plant['id'] in shade)
+        tiles[(key, *(math.floor(v/span) for v in world[:2]))].append(plant)
     from showcases import identify
     row = identify(track)
-    dense = forest or bool(row and 'hillside' in row)
-    # Full tiles retain their own components. Only partial batches may
-    # extend to twice the tile size, 100 m on the survey and 150 m beyond.
+    dense = proxies or forest or desert or bool(row and 'hillside' in row)
+    # Keep the 50 m foreground tiles. Fill spare space between nearby
+    # clusters while retaining short, spatially sorted 56-plant children.
+    capacity = 224 if dense else 56
+    if desert or proxies:
+        from instance_bounds import CAPACITIES
+        capacity = CAPACITIES[-1]
     batches = list(compact_batches(tiles, fit, max_span=2 * span if packing else span,
-                                   capacity=224 if dense else 56, forest_packing=packing)) + structures
+                                   capacity=capacity, forest_packing=packing)) + structures
     records, outputs = [], []
-    for i, ((mesh, distant), batch) in enumerate(batches):
+    for i, ((mesh, distant, cast), batch) in enumerate(batches):
         if i % 25 == 0:
             progress(f'Encoding native scenery groups: {i+1} of {len(batches)}.')
         try:
-            if uses_static_mesh(mesh):
+            if not proxies and uses_static_mesh(mesh):
                 raw, record = encode_structure(batch[0], fit, track.level, index_start+i, mesh)
             else:
                 raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece,
-                                     dense=dense, forest=forest, distant=distant,
+                                     dense=dense, forest=forest, distant=distant and not cast,
                                      **options)
+                # Far bends can be visible from well outside the local streaming
+                # radius. Keep that range independent of the shadow setting.
+                if proxies or (desert and distant):
+                    record['stream_with_route'] = True
                 if extended and mesh in SLOTS and mesh != WILLOW:
                     record['stream_with_route'] = True
-                if distant:
+                if cast:
+                    record['hillside_shadow'] = True
+                elif distant:
                     record['distant_tree'] = True
         except (ValueError, KeyError, NotImplementedError) as exc:
             raise ValueError('Cannot build this asset: '+mesh+'. Your saved draft is safe. '+str(exc)) from exc
@@ -550,10 +589,13 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         posts = forest_posts.plan(track, saved['native_world']['sector_stations_m'],
                                   placed + [f['placement'] for f in course], rails)
         course.extend(posts['fixtures'])
+    from desert_audience import applies
+    desert = not (window or original_test or driver_trial) and applies(doc, placed)
+    # Use the same canopy rules on both sides of the measured ground boundary.
     # Only the pinned trial reproduces the donor's original, mismatched instance map.
     order_options = {'legacy_order': True} if driver_trial else {}
     records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress, forest=forest,
-                                  line_verge=doc.get('road_texture_width_m') or 0., **order_options)
+                                  line_verge=doc.get('road_texture_width_m') or 0., hillside=desert, **order_options)
     # Generated fixtures have their own inventory. Painted IDs still cover
     # exactly the saved draft and incremental edits can retain these cells.
     course_records = []
@@ -579,7 +621,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from dressing_layout import plan_dressing
         phase = time.perf_counter()
         extras, dressing, shots, visibility, camera_obstacles = plan_dressing(
-            track, doc, placed, base, saved['native_world'], progress, crowd_plan=crowd_plan,
+            track, doc, placed, base, saved['native_world'], progress, crowd_plan=crowd_plan, desert=desert,
             **({'reservations': rails['reservations'] + posts['reservations'], 'rail_boxes': rails['boxes']} if pavement else {}))
         for row in dressing['cells']:
             source = prefix+row['source']+'.umap'
@@ -618,6 +660,14 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     fresh = not driver_trial and not original_test and installed_base is None
     from continuous_ground import joined_width
     joined = joined_width(track, doc) if fresh else 0.
+    if installed_base is not None:
+        # Preserve the installed Free Draw join and its two-section gravel
+        # layout. Older roads without a join must keep their original layout.
+        joined = installed_base.parent.audit['ground_style'].get('joined_gravel_m', 0.)
+        if joined and joined != joined_width(track, doc):
+            raise ValueError('A scenery refresh cannot change the installed gravel join.')
+    import dune_fade
+    fade = imperial and not window and (not driver_trial or dune_band is not None) and any(dune_fade.sources(placed))
     inherited = installed_base is not None and installed_base.parent.audit['ground_style']['style'] == 'continuous-dirt-v1'
     if pavement:
         from forest_pavement import apply as pave
@@ -627,7 +677,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         from continuous_ground import apply as apply_continuous, BAND_M
         forward, ground_art, ground_report = apply_continuous(
             base.read(forward_path), fs, track, progress, doc.get('road_texture_width_m'),
-            band_m=6. if imperial else (1.8 if forest else BAND_M), forest=forest, joined=bool(joined))
+            band_m=6. if imperial else (1.8 if forest else BAND_M), forest=forest,
+            joined=bool(joined), elatia=desert)
         width_checks.append(ground_report['transition'])
     else:
         from wales_ground import apply as apply_ground
@@ -646,9 +697,11 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
                 from ground_masks import FOREST_ROAD, FOREST_TRIM, FOREST_TRIM_PARENT, FOREST_SOIL
                 ground_report.update(forest_sources=[FOREST_ROAD, FOREST_TRIM, FOREST_TRIM_PARENT, FOREST_SOIL])
                 progress('Laying Hafren gravel and blending forest shoulders.')
+            elif desert:
+                progress('Laying Elatia gravel, worn lines and loose shoulders.')
             else:
                 progress('Laying Elatia Blend 1.0 gravel and blending the shoulders.')
-            forward = generate(forward, ground_report, forest=forest)
+            forward = generate(forward, ground_report, forest=forest, wear=desert)
         if fresh or 'gravel_uv' in ground_report:
             for check in width_checks:
                 check.update(driving_section_unchanged=False, driving_geometry_unchanged=True)
@@ -661,8 +714,6 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     # This Forward override wins over the cached world, including on an
     # existing route. Leave the immutable road and collision cache alone.
     replay = None
-    import dune_fade
-    fade = imperial and not window and (not driver_trial or dune_band is not None) and any(dune_fade.sources(placed))
     sand = []
     if original_test:
         from dune_surround import apply_original_test
@@ -672,7 +723,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress,
                                                  ground_material=ground_report['material'], ground_art=ground_art,
                                                  gravel=(joined, ground_report['roadside_material']) if joined else None,
-                                                 on_sand=sand.append if fade or forest else None)
+                                                 on_sand=sand.append if fade or forest or desert else None)
     if forest:
         from forest_grass import materials as grass_materials
         from forest_canopy import materials as canopy_materials
@@ -685,6 +736,83 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
         horizon_report.update(forest_cells=len(edge), forest_cliff_exclusions=cliffs,
                               forest_instances=sum(len(r['placement_ids']) for r in edge))
+    if (desert or fade) and not driver_trial:
+        progress('Growing Elatia boxthorn and pine stands on the surrounding hills.')
+        if desert:
+            from desert_stands import hillside
+            from greece_soft_fill import generate
+            band = generate(track, progress, exterior=True)['placements']
+            hills, band = hillside(track, band, placed)
+        else:
+            hills = dune_fade.mountain_rows(track)
+        edge, extra, cliffs = dune_fade.encode(
+            track, sand[0], placed, fit, len(records)+len(course_records), progress,
+            band=hills, mountains=True, hillside=desert, **order_options)
+        streams.extend(edge)
+        course_records.extend(edge)
+        outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
+        horizon_report.update(mountain_reach_m=dune_fade.MOUNTAIN_REACH,
+                              mountain_cliff_exclusions=cliffs,
+                              mountain_instances=sum(len(r['placement_ids']) for r in edge))
+        del hills
+        if desert:
+            from gravel_marks import scatter
+            progress('Following the gravel surface with small loose pebbles.')
+            edge, extra = scatter(forward, track, saved['native_world']['sector_stations_m'], fit,
+                                  len(records)+len(course_records), progress, fresh=fresh)
+            horizon_report['road_stones'] = sum(r['instances'] for r in edge)
+            horizon_report['verge_contact'] = 1
+            streams.extend(edge)
+            course_records.extend(edge)
+            outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
+            from dressing_layout import read_layout
+            from gravel_banks import append as build_gravel_banks
+            from gravel_marks import MARK, OUTCROP, encode as gravel_marks
+            progress('Blending short gravel banks into the shoulders.')
+            layout = read_layout(dressing, origin, extras.__getitem__) if dressing else None
+            gates = saved['native_world']['sector_stations_m']
+            from desert_cuttings import append as expose_banks
+            forward = expose_banks(forward, track, gates, fit, placed, layout, horizon_report)
+            forward, projections = build_gravel_banks(forward, track, gates, fit, placed, layout,
+                                                       joined, horizon_report)
+            progress('Fitting short groups of tyre impressions to braking zones.')
+            marks = {MARK: [], OUTCROP: []}
+            for record, (path, raw) in gravel_marks(track, gates, fit, len(records)+len(course_records),
+                                                     extra=projections):
+                course_records.append(record)
+                streams.append(record)
+                outputs.append((path, raw, shaders, chunk_suffix))
+                marks[record['mesh']].append(record['station_m'])
+            horizon_report['tyre_marks_m'] = marks[MARK]
+            horizon_report['exposed_rocks_m'] = marks[OUTCROP]
+        import desert_skyline
+        progress('Fitting lightweight Elatia trees and treelines to distant ridges.')
+        edge, extra, skyline = desert_skyline.encode(track, sand[0], fit, len(records)+len(course_records),
+                                                    progress, elatia=desert,
+                                                    mountain_sites=horizon_report.get('mountain_sites', ()))
+        streams.extend(edge)
+        course_records.extend(edge)
+        outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
+        horizon_report.update(skyline)
+        if desert:
+            from desert_relief import rock_faces, structures
+            progress('Checking the road and all exposed edges of the limestone faces.')
+            faces = rock_faces(track, sand[0], placed, gates=gates, layout=layout)
+            horizon_report['rock_faces_m'] = [site['station_m'] for site in faces]
+            sites = horizon_report.get('mountain_sites', [])+faces
+            for record, (path, raw) in structures(sites, track, fit, len(records)+len(course_records)):
+                course_records.append(record)
+                streams.append(record)
+                outputs.append((path, raw, shaders, chunk_suffix))
+    if desert:
+        horizon_report['desert_stands'] = 1
+        edge, extra, cliffs = dune_fade.encode(
+            track, sand.pop(), placed, fit, len(records)+len(course_records), progress, band=band, hillside=True, **order_options)
+        streams.extend(edge)
+        course_records.extend(edge)
+        outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
+        horizon_report.update(desert_band_m=dune_fade.WIDTH, desert_cliff_exclusions=cliffs,
+                              desert_band_instances=sum(len(r['placement_ids']) for r in edge))
     if fade:
         mesh, = sand
         if not driver_trial and dune_band is None:
@@ -700,9 +828,11 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
                               dune_band_instances=sum(len(r['placement_ids']) for r in edge))
         del mesh, sand
     if not driver_trial and installed_base is None:
-        # A banked refresh performs the same check once its final surface exists.
+        # Defer loose stones on a camber draft. The last pass fits them to the
+        # actual banks. Fitting to the provisional slope can shrink them twice.
         from camber_scenery import seat_cells
-        contact['final'] = seat_cells(forward, records + course_records, outputs, progress, forest=forest)
+        contact['final'] = seat_cells(forward, records + course_records, outputs, progress,
+                                      forest=forest, desert=desert and 'draft_camber' not in doc)
     if not original_test:
         from replay_native import apply as apply_replay
         import replay_coverage
@@ -732,6 +862,16 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         horizon_report['distant_tree_groups'] = sum(bool(r.get('distant_tree')) for r in records + course_records)
         if extended_visibility(track):
             horizon_report['route_tree_groups'] = sum(bool(r.get('stream_with_route')) for r in records + course_records)
+    if (desert or fade) and not driver_trial:
+        horizon_report['tree_shadow_clearance_m'] = 32.
+        horizon_report['distant_tree_groups'] = sum(bool(r.get('distant_tree')) for r in records + course_records)
+        if desert:
+            horizon_report['hillside_shadow_groups'] = sum(
+                bool(r.get('hillside_shadow')) for r in records+course_records)
+            horizon_report['hillside_shadow_range_m'] = 174.
+        from desert_cells import combine
+        progress('Grouping nearby Elatia scenery into the same streaming cells.')
+        horizon_report['streaming'] = combine(records, course_records, streams, outputs)
     main = stream_cells(prior, records + streams, track)
     lighting = None
     if imperial or not driver_trial:
@@ -740,9 +880,17 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         if forest:
             from forest_light import apply as balance_forest
             main = balance_forest(main, fs.build, pavement=pavement)
+        if (desert or fade) and not driver_trial:
+            main = desert_skyline.atmosphere(main, fs.build, summer=desert)
+            if desert:
+                main = desert_skyline.post_process(desert_skyline.controller(main, fs), fs)
         if _sun(Package(main))[-1] or isolate_sky(main, fs.build) != main:
             raise ValueError('Could not isolate the sun and sky settings.')
         lighting = dict(precomputed_sun=False, sky_isolated=True)
+        if desert:
+            lighting['controller'] = desert_skyline.GREECE_SKY
+            lighting['sun_track'] = list(desert_skyline.SUN_TRACK)
+            lighting['mesh_blend'] = desert_skyline.MESH_BLEND
     if dressing:
         _verify_dressing(main, dressing['cells'])
     after = Package(main)
@@ -832,7 +980,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         recipe.update(guardrails=rails['audit'], delineators=posts['audit'], road_surface='asphalt')
     return dict(stage=track.key, new_stage=True, level=track.level, revision=track.revision, **recipe,
                 project_sha256=fingerprint(doc), game_build=fs.build, writers=writers(
-                    driver_trial=driver_trial, forest=forest, pavement=pavement, joined_gravel=bool(joined),
+                    driver_trial=driver_trial, forest=forest, pavement=pavement, joined_gravel=bool(joined), wear=desert,
                     sketch_hills=bool(track.road.get('sketch_hills')),
                     extended=forest and extended_visibility(track),
                     power_lines=any(r.get('wire_version') or r.get('isolated_support') for r in records),

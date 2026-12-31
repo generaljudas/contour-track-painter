@@ -82,6 +82,8 @@ Positions and radius use metres. Randomness ranges from 0 to 1. Density is objec
 
 `project.patch` requires `stage` and `expected_revision`. It can add complete placement records, remove baseline placement IDs, and delete previously added IDs. Each placement has `id`, `asset`, `x`, `y`, `angle` in radians, `scale` and `radius`. New LiDAR routes start with `road_texture_width_m` set to 5.5 m of extra visible gravel per side. Set it to any value from 0 to 12, or use `null` to turn off the custom extension. `project.validate` validates without saving. `project.summary` reports edit counts and station coverage. `scene.export` returns a build scene.
 
+The first Desert Gravel v2 fill on a blank Free Draw project adjusts a standard 5.5 m extension to 1.2 m. To match it in an API client, set `road_texture_width_m` to `1.2` on that new sketch before submitting landmarks and saving the resulting painting. The job supplies the matching landscape. The caller saves it with the placements.
+
 Use `far_away.presets` for background IDs. New LiDAR projects use `far_away: {"preset":"elatia_360"}` for Desert Dunes Fill. On supported LiDAR surrounds, set `variation` to pick a skyline as described above. Older `wales_360`, `loutraki_360` and `continuous_dunes` IDs still load. Ordinary builds with these presets use continuous dirt. The width targets the center of the gravel transition. Zero or absent width starts the transition at the road. Set `far_away: null` to leave the surround off and keep Wales ground. Historical single-mountain controls apply to prepared stages.
 
 For Imperial Dunes set `far_away` to `{"preset":"imperial_360"}` without a variation and save the draft explicitly. Driver preview and cook automatically obtain and verify the fixed 390 MB USGS tile if needed. Opening a draft alone does not fetch it. To cache the tile in advance, `far_away.prepare_imperial` with `{}` returns `ready` and `downloaded`. The full cook derives the foliage fade from saved Greece Style Fill. See [Imperial Dunes](../docs/continuous-ground.md#imperial-dunes).
@@ -102,9 +104,13 @@ The result contains `assets` (available `/Game/` paths) and `basis` (a descripti
 
 ## Apply an ecosystem on a full LiDAR or Free Draw route
 
-The editor combines a paged foreground job with the matching background and shoulder settings in a single undoable change. The API keeps these steps explicit. Read `far_away.presets` to discover available backgrounds. Stage creation alone can supply a default skyline without any added plants. Check that the complete placement list loaded before creating or replacing a draft. The desktop warning before building a manual or mismatched layout does not change the headless build contract.
+Contour applies the foreground and 360° landscape in one undoable edit. A persistent automation session can read the matching `far_away` from `greece_fill.start` or `greece_fill.status`, including after a landmark remix. Commit it to the document with the complete set of returned placements. An existing Elatia skyline variation is compatible with the same Elatia preset. Save explicitly. A build with mixed generated layers or the wrong landscape stops before packaging. Old drafts can still be opened and repaired.
 
-For Desert Dunes set `far_away` to `{"preset":"elatia_360"}` and use Greece Style Fill with both flags false. Keep an existing Elatia skyline variation. For surveyed dunes prepare Imperial first and pair `imperial_360` with `imperial: true`. Do not combine the Imperial and forest flags. Unchanged settings and manual placements survive a fill. Keep an existing backup when testing a new preset. The Windows editor supports Welsh Forest starting with 0.3.27.
+| Preset | Fill flags | Returned landscape |
+| --- | --- | --- |
+| Desert Gravel v2 | Omit both flags | `elatia_360` |
+| Forest Gravel | `forest: true` | `forest_360` |
+| Imperial Dunes | `imperial: true` after `far_away.prepare_imperial` | `imperial_360` |
 
 ### Welsh Forest
 
@@ -118,9 +124,9 @@ For a full unbanked route, call `greece_fill.start` as for forest with both `for
 
 ## Generate Greece Style Fill
 
-Use one persistent Python or JSON-RPC `--stdio` session. Call `greece_fill.start` with `stage` and the surveyed `revision` from the painting document. Pass `imperial: true` when applying to Imperial Dunes. Supply `manual` as an optional array of hand-painted [x, y] pairs in survey metres for spacing. The default applies an inward fade. The result includes `summary.screen` with directional review windows and endpoint counts excluding the projected caps. Poll `greece_fill.status` with the returned `id` until the job is `ready` or `error`. Fetch `greece_fill.page` with that `id` and `offset: 0`, then continue using each `next_offset` until it is null. Each page contains `placements`. Call `greece_fill.close` with the ID when finished or to discard the run. The API generates placements only. To match the editor, keep the draft's existing background and width when applying the placements.
+Use one persistent Python or JSON-RPC `--stdio` session. Call `greece_fill.start` with `stage` and the surveyed `revision` from the painting document. Pass `imperial: true` when applying to Imperial Dunes. Supply `manual` as an optional array of hand-painted [x, y] pairs in survey metres for spacing. The default applies an inward fade. The result includes `summary.screen` with directional review windows and endpoint counts excluding the projected caps. Poll `greece_fill.status` with the returned `id` until the job is `ready` or `error`. Fetch `greece_fill.page` with that `id` and `offset: 0`, then continue using each `next_offset` until it is null. Each page contains `placements`. Call `greece_fill.close` with the ID when finished or to discard the run. Apply the landscape from the job. Follow the [Free Draw shoulder rules](../docs/desert-autofill.md#free-draw-shoulders) when preparing an initial fill.
 
-### Optional survey landmarks in the source preview
+### Optional survey landmarks
 
 In a persistent session, start from a current full-route survey. Keep the ordinary style flags and paging protocol above. Omit `landmarks` for an unchanged fill. For example, the extra start parameters for a desert painting with no manual additions can be
 
@@ -198,7 +204,7 @@ A blocked scenery placement appears as `placement_issue` in the failed job, with
 
 `install.plan`, `install.apply` and `install.restore` provide the lower-level reviewed build-folder and plan-file path. Run `install.restore` with the install-plan file and its original approval ID. A first-install rollback removes its stage registration and launcher entry. Restoring an update requires the earlier records and backup packages. After active-only cleanup the worker refuses rollback before changing any files. If preview 23 already reverted the files, run the same command in preview 24 with the original workspace, plan and build receipts to reconcile the listings. Use an isolated destination for install and rollback tests. Managed stage removal and recovery use a separate process/JSON contract consumed by Quick Drive. [Installation safeguards](../AGENTS.md) · [Stage-management service](../docs/development.md#installed-stage-management-service)
 
-**Windows 0.3.27** includes the following cleanup behavior and release operations. Check [release status](../docs/status.md) and inspect the running API before using them.
+**Windows 0.3.28** includes the following cleanup behavior and release operations. Check [release status](../docs/status.md) and inspect the running API before using them.
 
 After a successful editor update the returned receipt can include `cleanup` with `builds`, `bytes` and an optional `skipped` count. Only the active editor build is retained. The installer clears temporary rollback packages after successful registration. Protected plans remain available for verification. A `cleanup_error` reports incomplete housekeeping after the stage was installed. Do not repeat an installation to retry cleanup.
 

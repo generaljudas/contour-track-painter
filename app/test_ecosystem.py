@@ -6,6 +6,30 @@ import automation
 
 
 class EcosystemTests(unittest.TestCase):
+    def test_generated_plants_require_the_matching_landscape(self):
+        from ecosystem import validate_autofill
+        from horizon import DUNE_PRESETS
+
+        cases = [('greece-soft-fill-v2-s-rock', DUNE_PRESETS),
+                 ('greece-soft-fill-v2-i-grass', ('imperial_360',)),
+                 ('welsh-forest-v2-tree', ('forest_360',))]
+        for preset in (*DUNE_PRESETS, 'forest_360', 'imperial_360', None):
+            project = dict(far_away=dict(preset=preset) if preset else None, added=[dict(id='hand')])
+            validate_autofill(project)
+            for key, allowed in cases:
+                doc = dict(project, added=[*project['added'], dict(id=key)])
+                if preset in allowed:
+                    validate_autofill(doc)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'Autofill preset'):
+                        validate_autofill(doc)
+            with self.assertRaisesRegex(ValueError, 'Autofill preset'):
+                validate_autofill(dict(project, added=[dict(id=key) for key, _ in cases]))
+        paved = dict(far_away=dict(preset='forest_360'), added=[dict(id='welsh-forest-v2-munster-tree')])
+        validate_autofill(dict(paved, pavement=True))
+        with self.assertRaisesRegex(ValueError, 'Autofill preset'):
+            validate_autofill(paved)
+
     def test_packaged_gravel_edition_preserves_preview_drafts(self):
         import application
         import greece_fill_jobs

@@ -283,6 +283,13 @@ def _match_gravel_frames(inner, outer, banked_inner, banked_outer):
         banked_outer[field][dst[same]] = banked_inner[field][src[same]]
 
 
+def visual_tolerance(paint):
+    # Survey rim XY coordinates are welded on a 10 micrometre grid.
+    # Even an unsplit rim is rounded in horizon._rim. The road itself
+    # keeps its original precision and the stricter physics tolerance.
+    return 1e-5 if paint else 1e-6
+
+
 def visual(raw, change, *, paint=False):
     from cook import arrays, component
     from elatia_road_shoulder import attrs
@@ -292,8 +299,7 @@ def visual(raw, change, *, paint=False):
     required = len(change.points)
     if paint:
         change = change.for_paint()
-    # Survey rim XY coordinates are welded on a 10 micrometre grid.
-    tolerance = 1e-5 if paint and change.splits else 1e-6
+    tolerance = visual_tolerance(paint)
     updated = expanded_bounds(box, change.heights*100)
     out = bytearray(raw)
     offset = pk.exports[index].data_offset + len(head) + 4
