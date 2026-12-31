@@ -6,11 +6,25 @@ from unittest.mock import patch
 import numpy as np
 from scipy.spatial import cKDTree
 
-from desert_stands import SHRUBS, _space, hillside, small_shrubs
+from desert_stands import SHRUBS, _lit_from_road, _space, hillside, small_shrubs
 from greece_soft_fill import _RoadProfiles
 
 
 class DesertStandTests(TestCase):
+    def test_crest_can_hide_a_shadow_unless_the_road_wraps_around_it(self):
+        # The first tree has one clear road station off to the side.
+        # A ridge masks the second from all stations in its range.
+        # The third is on unsurveyed ground, so keep its shadow.
+        points = np.array([[98., 102., 0.], [402., 105., 0.], [220., -120., 0.]])
+        reach = np.full(len(points), 162.)
+        def heights(ground, xy):
+            x, y = xy.T
+            return np.where((y >= 18.) & (y < 53.) & (x > 54.), 14., np.nan)
+        with patch('ground_sampling.sample_heights', heights):
+            np.testing.assert_array_equal(_lit_from_road(self.track, points, reach), [True, False, True])
+            many = _lit_from_road(self.track, np.tile(points, (350, 1)), np.tile(reach, 350))
+        np.testing.assert_array_equal(many, np.tile([True, False, True], 350))
+
     def setUp(self):
         s = np.arange(501.)
         points = np.column_stack([s, s*0., s*0.])

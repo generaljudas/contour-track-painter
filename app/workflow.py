@@ -84,7 +84,7 @@ def requires_rebuild(job):
     version = (job.get('plan') or {}).get('stage_version') or {}
     if 'writers' in version and version['writers'] != job.get('writers'):
         return True
-    from gravel_surface import PRIOR_WEAR, WEAR_PROFILES
+    from gravel_surface import WEAR_PROFILES
     current = writers(forest=version.get('surround') == 'forest_360',
                       wear=(job.get('writers') or {}).get('gravel_surface') in WEAR_PROFILES,
                       joined_gravel='joined_gravel' in (job.get('writers') or {}),
@@ -93,8 +93,9 @@ def requires_rebuild(job):
                       power_lines='power_lines' in (job.get('writers') or {}),
                       pavement='forest_pavement' in (job.get('writers') or {}),
                       wide_survey='forest_survey' in (job.get('writers') or {}))
-    if ('camber' in job or job.get('base_content')) and (job.get('writers') or {}).get('gravel_surface') == PRIOR_WEAR:
-        current['gravel_surface'] = PRIOR_WEAR
+    approved_surface = (job.get('writers') or {}).get('gravel_surface')
+    if ('camber' in job or job.get('base_content')) and approved_surface in WEAR_PROFILES:
+        current['gravel_surface'] = approved_surface
     if ('camber' in job or job.get('base_content')) and 'gravel_surface' not in (job.get('writers') or {}):
         # Banked builds retain the parent's verified mapping, including the
         # original study installs whose identity lives in build_inputs.
@@ -102,7 +103,7 @@ def requires_rebuild(job):
     if 'camber' in job:
         # Camber keeps the installed layout. A repaint requires the current writer.
         stored = job.get('writers') or {}
-        if current.get('surround') in (15, 22) and stored.get('surround') in range(4, current['surround']):
+        if current.get('surround') in (15, 23) and stored.get('surround') in range(4, current['surround']):
             current['surround'] = stored['surround']
         for detail in ('verge_contact', 'gravel_banks', 'desert_stands', 'desert_cuts', 'desert_audience', 'cut_surface'):
             if detail not in stored:

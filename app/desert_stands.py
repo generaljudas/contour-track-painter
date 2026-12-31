@@ -77,6 +77,45 @@ def hillside(track, apron, placed):
     return rows(xy, species, size, rng, MOUNTAIN_MARK+'grove-', SHRUBS+[PINE]), band
 
 
+def _lit_from_road(track, targets, ranges):
+    """Find potentially visible tree bases behind a crest on either arm of a bend."""
+    from ground_sampling import sample_heights
+
+    # The close 32 m strip never enters this check. At a crest a high camera
+    # can still see shade beside a trunk hidden from the driver. Leave room
+    # above both ends and keep rays through missing ground open.
+    count = int(np.ptp(track.station)/18.)+2
+    stations = np.linspace(track.station[0], track.station[-1], count)
+    eyes = np.column_stack([np.interp(stations, track.station, c) for c in track.points.T])
+    eyes[:, 2] += 4.5
+    points = targets.astype(float, copy=True)
+    points[:, 2] += 2.
+    cameras = cKDTree(eyes[:, :2])
+    limit = float(np.max(ranges))+10.
+    seen = np.zeros(len(points), dtype=bool)
+    # Batch the sparse point pairs so a large or folded route stays bounded.
+    for start in range(0, len(points), 1024):
+        ts = points[start:start+1024]
+        pairs = cKDTree(ts[:, :2]).sparse_distance_matrix(cameras, limit, output_type='ndarray')
+        valid = pairs['v'] <= ranges[start+pairs['i']]+10.
+        ids, views = start+pairs['i'][valid], pairs['j'][valid]
+        # Shortest rays usually settle most trees in a single pass.
+        order = np.lexsort((pairs['v'][valid], ids))
+        if not len(order):
+            continue
+        first = np.r_[True, np.diff(ids[order]) != 0]
+        for group in (order[first], order[~first]):
+            active = group[~seen[ids[group]]]
+            for t in (.26, .11, .50, .72, .84, .37, .18, .63, .06):
+                if not len(active):
+                    break
+                ray = (1.-t)*eyes[views[active]]+t*points[ids[active]]
+                z = sample_heights(track.ground, ray[:, :2])
+                active = active[~np.isfinite(z) | (z <= ray[:, 2]+.5)]
+            seen[ids[active]] = True
+    return seen
+
+
 def hillside_shadows(plants, assets, track, distant):
     """Keep useful shadows under prominent trees up to the middle hills.
 
@@ -87,11 +126,15 @@ def hillside_shadows(plants, assets, track, distant):
     candidates = [p for p in plants if p['id'] in distant]
     if not candidates:
         return set()
-    xy = np.array([p['position'][:2] for p in candidates])
-    distance = track.index.query(xy)[0]
-    limits = {SHRUBS[0]: 152., SHRUBS[1]: 85., SHRUBS[2]: 110., PINE: 161.}
-    reach = np.array([limits.get(assets[p['mesh']]['path'], 0.)*p['scale'] for p in candidates])
-    return {p['id'] for p, cast in zip(candidates, distance <= np.minimum(reach, 189.)) if cast}
+    xyz = np.array([p['position'] for p in candidates])
+    distance = track.index.query(xyz[:, :2])[0]
+    limits = {SHRUBS[0]: 139., SHRUBS[1]: 78., SHRUBS[2]: 101., PINE: 145.}
+    reach = np.minimum(174., [limits.get(assets[p['mesh']]['path'], 0.)*p['scale'] for p in candidates])
+    selected = np.flatnonzero(distance <= reach)
+    if not len(selected):
+        return set()
+    visible = _lit_from_road(track, xyz[selected], reach[selected])
+    return {candidates[i]['id'] for i in selected[visible]}
 
 
 def small_shrubs(road, names, radii, points, manual, prefix):

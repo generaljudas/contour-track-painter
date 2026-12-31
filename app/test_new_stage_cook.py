@@ -120,12 +120,14 @@ class ImportedCookTests(unittest.TestCase):
                             self.assertEqual(call.kwargs['distant'], pid in expected)
                             self.assertEqual(r.get('distant_tree', False), pid in expected)
 
-    def test_elatia_shadows_do_not_shorten_streaming_or_change_the_outer_tree_list(self):
+    @patch('ground_sampling.sample_heights', side_effect=lambda terrain, xy: xy[:, 0]*0.)
+    def test_elatia_shadows_do_not_shorten_streaming_or_change_the_outer_tree_list(self, heights):
         import numpy as np
         from scipy.spatial import cKDTree
         from desert_stands import SHRUBS
         from dune_fade import MOUNTAIN_MARK
         route = self.track()
+        route.station, route.ground = np.array([0., 2.]), None
         route.points = np.array([[0., 0., 0.], [2., 0., 0.]])
         route.width = np.full(2, 5.)
         route.index = cKDTree(route.points[:, :2])

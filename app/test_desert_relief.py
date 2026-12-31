@@ -7,7 +7,7 @@ import numpy as np
 import project  # configure the portable engine
 from desert_relief import _bank_frame, valley_faces
 from gravel_marks import groups_on_road, road_stones, stone_axes
-from gravel_surface import _elatia_tracks
+from gravel_surface import PRIOR_WEAR, SUSTAINED_WEAR, PROFILE_ID, _elatia_tracks
 from native_foliage import desert_detail
 
 
@@ -44,7 +44,7 @@ class GravelTests(unittest.TestCase):
         fraction = np.full(len(s), .5)
         def level(turn, current):
             return (_elatia_tracks(uv.copy(), s, (s, turn), fraction,
-                                   sustained_wear=current) >> 24).astype(int)
+                                   wear_profile=SUSTAINED_WEAR if current else PRIOR_WEAR) >> 24).astype(int)
 
         flat = np.zeros(len(s))
         np.testing.assert_array_equal(level(flat, True), level(flat, False))
@@ -59,6 +59,27 @@ class GravelTests(unittest.TestCase):
         # A change in sign within the footprint must not get the same accent.
         bend[172:] *= -1
         self.assertLess(level(bend, True)[162], 10)
+
+    def test_braking_line_builds_before_an_apex_and_eases_on_exit(self):
+        s = np.arange(300.)
+        turn = np.interp(s, [70., 101., 121., 149., 163., 205.], [0., .32, .73, .95, .84, 0.])
+
+        def level(profile, sign=1., fraction=.5):
+            uv = np.full((len(s), 8), .5)
+            return (_elatia_tracks(uv, s, (s, turn*sign), np.full(len(s), fraction),
+                                   wear_profile=profile) >> 24).astype(int)
+
+        before = level(SUSTAINED_WEAR)
+        after = level(PROFILE_ID)
+        self.assertEqual(before.max(), 10)
+        self.assertEqual(after.max(), 12)
+        self.assertGreater(after[121], before[121])
+        self.assertLess(after[167], after[149])
+        self.assertLessEqual(abs(np.diff(after)).max(), 1)
+        np.testing.assert_array_equal(after, level(PROFILE_ID, -1.))
+        np.testing.assert_array_equal(after[:100], before[:100])
+        np.testing.assert_array_equal(after[198:], before[198:])
+        np.testing.assert_array_equal(level(PROFILE_ID, fraction=1.2), 0)
 
     def test_decal_groups_shorten_at_bends_and_respect_gates(self):
         s = np.arange(1601.)

@@ -50,7 +50,7 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = profile(forest, wear)[0]
         if wear and not forest:
-            versions['surround'] = 22
+            versions['surround'] = 23
             versions['cut_surface'] = 4
             versions['desert_audience'] = 1
             versions['verge_contact'] = 1
@@ -587,10 +587,13 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         posts = forest_posts.plan(track, saved['native_world']['sector_stations_m'],
                                   placed + [f['placement'] for f in course], rails)
         course.extend(posts['fixtures'])
+    from desert_audience import applies
+    desert = not (window or original_test or driver_trial) and applies(doc, placed)
+    # Use the same canopy rules on both sides of the measured ground boundary.
     # Only the pinned trial reproduces the donor's original, mismatched instance map.
     order_options = {'legacy_order': True} if driver_trial else {}
     records, cells = encode_cells(plants, scene['assets'], fit, track, greece, progress, forest=forest,
-                                  line_verge=doc.get('road_texture_width_m') or 0., **order_options)
+                                  line_verge=doc.get('road_texture_width_m') or 0., hillside=desert, **order_options)
     # Generated fixtures have their own inventory. Painted IDs still cover
     # exactly the saved draft and incremental edits can retain these cells.
     course_records = []
@@ -607,8 +610,6 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         placed.extend(markers)
     timings['encode_cells'] = round(time.perf_counter()-phase, 2)
     outputs = [(path, raw, shaders, chunk_suffix) for path, raw in cells]
-    from desert_audience import applies
-    desert = not (window or original_test or driver_trial) and applies(doc, placed)
     shots = dressing = visibility = None
     camera_obstacles = ((), ())
     streams = list(course_records)
@@ -862,7 +863,9 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         horizon_report['tree_shadow_clearance_m'] = 32.
         horizon_report['distant_tree_groups'] = sum(bool(r.get('distant_tree')) for r in records + course_records)
         if desert:
-            horizon_report['hillside_shadow_groups'] = sum(bool(r.get('hillside_shadow')) for r in course_records)
+            horizon_report['hillside_shadow_groups'] = sum(
+                bool(r.get('hillside_shadow')) for r in records+course_records)
+            horizon_report['hillside_shadow_range_m'] = 174.
         from desert_cells import combine
         progress('Grouping nearby Elatia scenery into the same streaming cells.')
         horizon_report['streaming'] = combine(records, course_records, streams, outputs)

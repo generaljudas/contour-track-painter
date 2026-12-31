@@ -169,7 +169,7 @@ class Unbanked:
             # Only inherit a previously installed trial. Recreate it on
             # fresh bytes before fitting camber, then preserve_edges checks
             # the complete UVs and keeps the approved shoulder shading.
-            from gravel_surface import (WEAR_PROFILES, PRIOR_WEAR, PROFILE_NAME, VERSION,
+            from gravel_surface import (WEAR_PROFILES, PROFILE_NAME, VERSION,
                                         FOREST_PROFILE, FOREST_LABEL, BLEND_PROFILE, BLEND_LABEL, apply)
             counts = self.audit['ground_style'].get('transition', {}).get('triangles', {})
             sections = [0, 1, 2] if counts.get('road', 1) else [0, 1]
@@ -186,7 +186,7 @@ class Unbanked:
                         or inputs.get('surface_profile') != expected):
                     raise ValueError('Inconsistent gravel profile on the installed road.')
             raw, lane = apply(raw, self.audit['ground_style'], forest=forest, wear=wear,
-                              sustained_wear=expected != PRIOR_WEAR)
+                              wear_profile=expected)
             if lane != self.parent.audit['ground_style']['road_section_sha256']:
                 raise ValueError('The replacement gravel lane has changed.')
         return label, raw
