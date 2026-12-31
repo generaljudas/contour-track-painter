@@ -517,3 +517,47 @@ test('the approach to a native hairpin keeps its position and direction',()=>{
   const tail=r=>r.handles.slice(pin).map(p=>[p.x,p.y]);
   assert.deepEqual(tail(after),tail(before));
 });
+
+import math from './road-math.js';
+test('inspect sampled bends without sending coordinates and compare a custom line',()=>{
+  const r=g.build(g.example()),saved=JSON.stringify(r.doc);
+  const data=math.inspect(r,150);
+  assert.ok(data.bends.some(b=>b[2]>30)&&data.bends.some(b=>b[2]<-30));
+  assert.equal(data.ahead[0][0],150);
+  assert.equal(data.samples[0].length,6);
+  assert.ok(data.tightest.length);
+  const result=math.solve(r,0,{from:'here',to:500,right:'k sign a *',forward:'u pi * sin',score:'rms'});
+  assert.equal(result.score,Math.min(...result.trials.filter(t=>!t.error).map(t=>t.score)));
+  assert.deepEqual(result.checked.doc.path.slice(6),r.doc.path.slice(6));
+  assert.equal(JSON.stringify(r.doc),saved);
+  assert.throws(()=>math.solve(r,0,{from:0,to:'finish',right:'1'}),/semicircle/);
+});
+
+test('a novel chicane on a two-point straight retains its joins',()=>{
+  const r=g.build(sketch([[0,0],[500,0]]));
+  const {checked}=math.solve(r,100,{from:'here',to:400,right:'u 2 * pi * sin a *',trials:[4,7]});
+  assert.equal(checked.warning,'');
+  assert.deepEqual(checked.doc.path[0],[0,0]);
+  assert.deepEqual(checked.doc.path.at(-1),[500,0]);
+  assert.ok(checked.line.some(p=>p.y>6)&&checked.line.some(p=>p.y< -6));
+  assert.ok(checked.line.filter(p=>p.x<100||p.x>400).every(p=>Math.abs(p.y)<1e-8));
+});
+
+test('profile programs sample other stations, reject invalid trials and optimise measured width',()=>{
+  const r=g.build(sketch([[0,0],[500,0]]));
+  const spec={from:100,to:400,rise:'u pi * 4 * sin',camber:'u pi * sin neg',width:'a',trials:[9,2,1],score:'maxWidth 6.5 - abs'};
+  const {checked,a,trials}=math.solve(r,0,spec);
+  assert.equal(a,1);
+  assert.ok(trials[0].error);
+  near(checked.curves.width(.5),6.5);
+  near(checked.curves.camber(.5),-1);
+  near(checked.curves.width(.05),5.5);
+  assert.deepEqual(checked.doc.path,r.doc.path);
+  const moved=math.solve(checked,0,{from:100,to:400,rise:'s 20 - heightAt z -'});
+  near(bank.sample(moved.checked,220).z,bank.sample(checked,200).z);
+  assert.throws(()=>math.solve(r,0,{...spec,width:'40'}),/No valid trial/);
+  assert.throws(()=>math.solve(r,0,{...spec,rise:'1 0 /'}),/non-finite/);
+  assert.throws(()=>math.solve(r,0,{...spec,rise:'document.cookie'}),/Unknown token/);
+  assert.throws(()=>math.solve(r,0,{...spec,score:'constructor'}),/Unknown token/);
+  assert.throws(()=>math.solve(r,0,{...spec,score:'1 2'}),/one number/);
+});

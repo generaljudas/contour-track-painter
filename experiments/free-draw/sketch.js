@@ -533,7 +533,24 @@ function wizardSketch(){
     grade:sample?.grade,warning:route.warning,
     peakGrade:route.peak,relief:line.length?Math.max(...line.map(p=>p.z))-Math.min(...line.map(p=>p.z)):0,
     widthRange:[Math.min(...doc.width.map(p=>p[1])),Math.max(...doc.width.map(p=>p[1]))]};
+  if(length)Object.assign(state,{roadMath:1,survey:RoadMath.inspect(route,station)});
   function propose(kind,value,span,terrain,width){
+    if(kind==='design'){
+      const {checked,lo,hi,finish:end,a,stats,before:original,trials}=RoadMath.solve(route,station,value);
+      const plan=finish(checked,false,[]);
+      const sample=(r,to)=>Array.from({length:301},(_,i)=>{
+        const p=Banking.sample(r,lo+(to-lo)*i/300);
+        return [p.x,p.y,p.z,p.width,p.camber];
+      });
+      const comparison=[sample(route,hi),sample(checked,end)];
+      const radius=k=>k<.0001?'straight':Math.round(1/k)+' m';
+      const summary='Design · '+Math.round(lo)+'–'+Math.round(hi)+' m · '+trials.filter(t=>!t.error).length+
+        ' of '+trials.length+' trials valid · selected a = '+a+'\n'+
+        'Tightest sampled radius '+radius(original.peak)+' → '+radius(stats.peak)+
+        ' · peak grade '+original.grade.toFixed(1)+' → '+stats.grade.toFixed(1)+'%\n'+
+        'Width '+stats.minWidth.toFixed(1)+'–'+stats.maxWidth.toFixed(1)+' m · gold original, blue proposed.'+plan.summary;
+      return {...plan,summary,comparison,trials,graphs:['rise','width','camber'].filter(k=>k in value)};
+    }
     if(kind==='openBends'){
       const {doc:next,count,from,to}=FreeDraw.openBends(route,station,value,span);
       const checked=build(next);

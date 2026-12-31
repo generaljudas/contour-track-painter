@@ -8,7 +8,7 @@ export const shortcuts=['newTrack','paint','saveDraft','build','driverMode','dra
 export const examples=['Roadside Rows','Nearby Cleanup','Hillside Groves','Corner Scout','Slope Changes'];
 const navigation=['editRoad','roadBack',...shortcuts];
 export const roadOperations={
- plan:['openBends','stage','straight','leftHairpin','rightHairpin','roadWidth','grade','bank','lift','bankTurns'],
+ plan:['design','openBends','stage','straight','leftHairpin','rightHairpin','roadWidth','grade','bank','lift','bankTurns'],
  installed:['bank','bankWidth','smoothing'],survey:['section']
 };
 export const vocabulary={
@@ -31,13 +31,25 @@ export function checkActions(actions){
   const {op,value,detail}=item||{};
   const bad=()=>{throw Error('Unsupported workspace operation.')};
   if(!Object.hasOwn(vocabulary,op)||typeof value!=='string'||typeof detail!=='string'||
-     value.length>40||detail.length>120||single.includes(op)&&actions.length!==1)bad();
+     value.length>40||detail.length>(op==='roadEdit'&&value==='design'?2400:120)||single.includes(op)&&actions.length!==1)bad();
   const key=op==='before'||op==='after'?'move:'+value:op;
   if(keys.has(key))bad();
   keys.add(key);
   if(Array.isArray(vocabulary[op])&&!vocabulary[op].includes(value))bad();
   if(op==='roadEdit'){
    const parts=detail.split(',');
+   if(value==='design'){
+    const spec=JSON.parse(detail);
+    const fields=['right','forward','rise','width','camber'];
+    if(!spec||typeof spec!=='object'||!fields.some(k=>Object.hasOwn(spec,k))||
+       Object.keys(spec).some(k=>![...fields,'from','to','trials','score'].includes(k))||
+       !(spec.from==='here'||Number.isFinite(spec.from))||!(spec.to==='finish'||Number.isFinite(spec.to)))bad();
+    for(const k of [...fields,'score'])if(Object.hasOwn(spec,k)&&
+      (typeof spec[k]!=='string'||!spec[k].trim()||spec[k].length>400))bad();
+    if('trials' in spec&&(!Array.isArray(spec.trials)||!spec.trials.length||spec.trials.length>6||
+       spec.trials.some(n=>!Number.isFinite(n)||Math.abs(n)>1000)))bad();
+    return {op,value,detail};
+   }
    if(value==='openBends'){
     const [factor,count]=parts.map(Number);
     if(parts.length!==2||!parts.every(numeric)||factor<=1||factor>2||
@@ -83,6 +95,8 @@ function numeric(text){return /^-?\d+(?:\.\d+)?$/.test(text)&&Number.isFinite(Nu
 export function checkRoadPlan(state,actions){
  if(!Array.isArray(actions)||!actions.length||actions.length>6)throw Error('Choose up to six sketch edits.');
  const steps=actions.map(action=>checkRoadAction(state.mode,action));
+ if(steps.some(([op])=>op==='design')&&(state.roadMath!==1||steps.length!==1))
+  throw Error('Preview the road design separately in Free Draw.');
  if(steps.some(([op])=>op==='openBends')&&(state.bendRefit!==1||steps.length!==1))
   throw Error('Preview bend changes separately in Free Draw.');
  if(steps.some(([op])=>op==='stage')&&(state.stageGenerator!==1||steps.length!==1))
@@ -123,6 +137,7 @@ export function checkRoadAction(mode,action){
  const group=['plan','camber','elevation'].includes(mode)?'plan':mode;
  if(checked.op!=='roadEdit'||!Object.hasOwn(roadOperations,group)||!roadOperations[group].includes(checked.value))
   throw Error('That action is unavailable in this editor.');
+ if(checked.value==='design')return ['design',JSON.parse(checked.detail)];
  if(checked.value==='stage'){
   const [length,style,terrain,width]=checked.detail.split(',');
   return ['stage',Number(length),style,terrain,Number(width)];

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {checkRoadAction,checkActions,projectLayout} from './ui/workspace_actions.js';
-import {localRoadAction,roadReply,proposal} from './ui/road_wizard.js';
+import {localRoadAction,roadReply,proposal,designPreview} from './ui/road_wizard.js';
 import {planWorkspace} from '../helper/workspace.mjs';
 
 const road=(value,detail)=>({op:'roadEdit',value,detail});
@@ -131,3 +131,29 @@ await assert.rejects(plan(bendContext,[revised,bank]));
 for(const detail of ['1.2','1,3','2.1,3','1.3,0','1.3,3.5','1.3,13'])
  assert.throws(()=>checkRoadAction('plan',road('openBends',detail)));
 assert.equal((await roadReply(hosted,local,'Draw a new section on this stage',history)).operation,undefined);
+
+const designing={...local.state,roadMath:1,station:100};
+const designContext={state:{roadEditor:designing},turns:[]};
+const design=spec=>road('design',JSON.stringify({from:'here',to:300,...spec}));
+const rollers=(await roadReply(offline,{state:designing},'Try two gentle rollers over the next 200 m',[])).operation;
+assert.equal(rollers.value,'design');
+assert.deepEqual((await plan(designContext,[rollers])).actions,[rollers]);
+await assert.rejects(plan(bendContext,[rollers]));
+await assert.rejects(plan(designContext,[rollers,bank]));
+for(const spec of [{},{width:5},{right:'2',extra:1},{camber:'1',trials:Array(8).fill(1)}])
+ await assert.rejects(plan(designContext,[design(spec)]));
+let current=true;
+const designer={state:designing,current:()=>current,propose:(kind,spec)=>{
+ assert.equal(kind,'design');
+ if(spec.width==='20')throw Error('Would exceed the width limit.');
+ return {summary:'response',apply(){current=false}};
+}};
+const repairDesign=async(method,data)=>{
+ if(method==='status')return {chat:true,workspace:2,roadEditor:1};
+ assert.match(data.context,/Would exceed the width limit/);
+ return plan(designContext,[design({width:'1'})]);
+};
+const corrected=await designPreview(repairDesign,designer,'Ease the width',[],{operation:design({width:'20'})});
+assert.ok(current);
+corrected.plan.apply();
+assert.throws(()=>corrected.plan.apply(),/changed/);

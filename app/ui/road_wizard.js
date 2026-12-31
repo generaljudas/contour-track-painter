@@ -1,8 +1,9 @@
 import {checkRoadPlan} from './workspace_actions.js';
 
 const newStages=['Surprise me with a wild stage','Draw a fast 3 km stage','Draw a technical downhill stage'];
+const rollers='Try two gentle rollers over the next 200 m';
 const examples={
- sketch:['Open the next 4 bends by 30%','Bank the turns up to 5°','Raise it 2 m over 100 m','Add a 200 m straight','Add a 24 m right hairpin','Make the road 6 m wide','Set grade to -5%','Bank right 4° over 80 m'],
+ sketch:['Open the next 4 bends by 30%',rollers,'Bank the turns up to 5°','Raise it 2 m over 100 m','Add a 200 m straight','Add a 24 m right hairpin','Make the road 6 m wide','Set grade to -5%','Bank right 4° over 80 m'],
  installed:['Bank right 4° over 80 m','Bank left 3°','Set bank width to 10 m','Smooth width by 40 m']
 };
 function group(mode){return mode==='installed'||mode==='survey'?mode:'sketch'}
@@ -155,6 +156,11 @@ export async function roadReply(request,snapshot,text,turns){
  const {state}=snapshot;
  if(state.sketchEdits===1&&terrainRequest(text))
   return {reply:'The inside verge now narrows gradually through tight turns. When you create the stage, Contour fits the ground to the sketch and keeps your driving line. To compare an older stage with the new terrain, ask “fix the kinks” from its painting.'};
+ if(state.roadMath===1&&text.toLowerCase().replace(/[.!]$/,'')===rollers.toLowerCase()){
+  if(state.station+200>state.length)return {reply:'Move back until there are at least 200 m left.'};
+  return {operation:action('design',JSON.stringify({from:'here',to:state.station+200,
+   rise:'u pi * 4 * sin a *',trials:[1,.7,.4],score:'grade 8 - 0 max a -'}))};
+ }
  const operation=(state.bendRefit===1&&bendRequest(text,turns))||quickPlan(text,state);
  if(operation)return {operation};
  if(/^(?:help|what can you do|what can i ask)[.!?]*$/i.test(text))
@@ -168,7 +174,10 @@ export async function roadReply(request,snapshot,text,turns){
  if(!config.chat||config.workspace!==2||config.roadEditor!==1)
   return {reply:state.mode==='survey'?snapshot.description:'I couldn’t reach the road planner. Try sending again. The local road commands above still work.'};
  if(!snapshot.current())throw Error('The editor changed. Ask again here.');
- const context='Contour workspace v2\n'+JSON.stringify({state:{roadEditor:state},turns:turns.slice(-6)});
+ const recent=turns.slice(-6);
+ const encode=()=>JSON.stringify({state:{roadEditor:state},turns:recent});
+ while(recent.length>1&&encode().length>62000)recent.shift();
+ const context='Contour workspace v2\n'+encode();
  let result;
  try{result=await request('plan',{text,context})}
  catch(error){
@@ -185,13 +194,57 @@ export async function roadReply(request,snapshot,text,turns){
  return {reply:result.reply,operation:result.actions.length===1?result.actions[0]:result.actions};
 }
 
+// One bounded revision of an invalid mathematical design. The correction
+// cannot switch to a different action, bypass validation or apply a preview.
+export async function designPreview(request,snapshot,text,turns,answer){
+ if(answer.operation?.value!=='design')return answer;
+ try{return {...answer,plan:proposal(snapshot,answer.operation)}}
+ catch(error){
+  if(!snapshot.current()||text.toLowerCase().replace(/[.!]$/,'')===rollers.toLowerCase())throw error;
+  const failed={request:text,actions:[answer.operation],failed:true,outcome:error.message.slice(0,300)};
+  const revised=await roadReply(request,snapshot,text,[...turns,failed]);
+  if(!revised.operation)return revised;
+  if(revised.operation.value!=='design')throw error;
+  return {...revised,plan:proposal(snapshot,revised.operation)};
+ }
+}
+
+function designCharts(box,plan){
+ for(const key of plan.graphs){
+  const [index,title]=({rise:[2,'Height (m)'],width:[3,'Driving width (m)'],camber:[4,'Camber (%)']})[key];
+  const values=plan.comparison.flat().map(p=>p[index]);
+  const lo=Math.min(...values),hi=Math.max(...values);
+  const label=document.createElement('div');
+  label.textContent=title+' · '+lo.toFixed(2)+' to '+hi.toFixed(2);
+  const canvas=document.createElement('canvas');
+  canvas.width=480;canvas.height=100;canvas.className='rw-map';
+  canvas.setAttribute('aria-label',label.textContent+' · original gold, proposed blue');
+  const ctx=canvas.getContext('2d');
+  plan.comparison.forEach((line,j)=>{
+   ctx.beginPath();
+   line.forEach((p,i)=>ctx.lineTo(10+460*i/(line.length-1),90-80*(p[index]-lo)/(hi-lo||1)));
+   ctx.lineWidth=j?3:6;ctx.strokeStyle=j?'#70d9ff':'#ffca66';ctx.stroke();
+  });
+  box.append(label,canvas);
+ }
+ const details=document.createElement('details'),title=document.createElement('summary');
+ title.textContent='Compare trials';details.append(title);
+ for(const t of plan.trials){
+  const row=document.createElement('div');
+  row.textContent='a = '+t.a+' · '+(t.error||'score '+Number(t.score.toPrecision(4))+' · '+
+   Math.round(t.length)+' m · peak grade '+t.grade.toFixed(1)+'% · '+t.turns+' turn runs');
+  details.append(row);
+ }
+ box.append(details);
+}
+
 export function mountRoadWizard(button,dialog,read,request,pause){
  const panel=document.createElement('div');
  panel.className='road-wizard';panel.hidden=true;panel.id=button.id+'Panel';
  panel.setAttribute('role','region');panel.setAttribute('aria-label','Contour Wizard');
  panel.innerHTML='<div class="rw-title"><strong>✦ Contour Wizard</strong><button type="button" aria-label="Close Wizard">×</button></div>'+
   '<div class="rw-log" role="log"></div><form><textarea rows="2" maxlength="2000" aria-label="Ask Contour Wizard" placeholder="Ask about this road…"></textarea>'+
-  '<button class="primary">Send</button></form><div class="rw-privacy">Quick edits run here. Other questions share chat and editor settings with the Wizard host and OpenAI. No files or GPS points are attached.</div>';
+  '<button class="primary">Send</button></form><div class="rw-privacy">Quick edits run here. Other questions share chat, editor settings and sampled road measurements with the Wizard host and OpenAI. No files or GPS points are attached.</div>';
  dialog.append(panel);
  button.setAttribute('aria-controls',panel.id);button.setAttribute('aria-expanded','false');
  const log=panel.querySelector('.rw-log'),form=panel.querySelector('form'),input=panel.querySelector('textarea');
@@ -255,7 +308,9 @@ export function mountRoadWizard(button,dialog,read,request,pause){
    if(snapshot.state.mode==='survey'&&/^(?:(?:can|could) you )?(?:please )?(?:check|fix|repair|help(?: me)? with|inspect|open|load)(?: my| the| this)? gpx(?: file)?[.!?]*$/i.test(text)){
     wait.remove();intro();return;
    }
-   const {reply,operation}=shuffle?{operation:shuffle}:await roadReply(request,snapshot,text,turns);
+   const answer=shuffle?{operation:shuffle}:await roadReply(request,snapshot,text,turns);
+   if(serial!==turn)return;
+   const {reply,operation,plan:design}=await designPreview(request,snapshot,text,turns,answer);
    if(serial!==turn)return;
    wait.remove();
    if(reply)say(reply);
@@ -264,11 +319,13 @@ export function mountRoadWizard(button,dialog,read,request,pause){
    if(!operation)return;
    if(pending)pending.record.outcome='Superseded before applying.';
    discard();
-   const plan=proposal(active,operation);
+   const plan=design??proposal(active,operation);
    record.actions=Array.isArray(operation)?operation:[operation];record.outcome='Proposed only.';
+   if(plan.trials)record.measurements=plan.summary;
    const box=say(plan.summary,'rw-plan');
    pending={box,plan,record};
    if(plan.comparison)stagePreview(box,plan.comparison.flat(),false,plan.comparison);
+   if(plan.graphs)designCharts(box,plan);
    const blind=plan.samples&&stagePreview(box,plan.samples,hideRoute??/surprise|blind|unpredict|don['’]?t want to know|no spoilers/i.test(text));
    const buttons=document.createElement('div');box.append(buttons);
    option(buttons,plan.samples&&active.state.points?'Replace whole sketch':'Apply',()=>{
