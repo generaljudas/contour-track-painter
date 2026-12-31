@@ -85,7 +85,7 @@ def _forest_ridges(points, top, distance):
     return far, analytic
 
 
-def _exterior(track, rim, edges, ridge, forest=False):
+def _exterior(track, rim, edges, ridge, forest=False, elatia=False):
     # The North Wales showcase retains the original, untrimmed landscape frame.
     centre = (np.array([1343.4420799999998, 342.77707999999996]) if ridge else
               (rim[:, :2].min(axis=0)+rim[:, :2].max(axis=0))/2)
@@ -111,11 +111,11 @@ def _exterior(track, rim, edges, ridge, forest=False):
         d = tree.query(samples[:, :2])[0]
         samples = samples[(d > 1.) & (d < 320.)]
         samples = samples[~_inside(samples[:, :2], rim[edges, :2])]
-    if ridge or forest:
+    if ridge or forest or elatia:
         # The close and middle bands use denser, disjoint samples. A regular
         # distant lattice alone drops measured ridges near the forest.
         bands = [(13., 0., 130.), (27., 130., 420.)]
-        if forest:
+        if forest or elatia:
             # The first exposed crests can fill the view. Keep their silhouette
             # finer than the distant lattice without changing the planted bands.
             bands.append((27., 420., 900.))
@@ -168,6 +168,16 @@ def _exterior(track, rim, edges, ridge, forest=False):
                 z += (samples[:, 2]-z)*smooth((310-distance[:len(samples)])/170)
             return heights
         heights = edge_height*(1-blend)+(base+_dune_relief(exterior-centre+_phase(variation)))*blend
+        if elatia:
+            from habitat import noise, smooth
+            # Exposed foothills, then broad overlapping ranges beyond the scrub.
+            # Leave the measured strip intact including the separate hillside samples.
+            uv = exterior-centre+_phase(variation)
+            near = 39*noise(uv, 250., 161)+13*noise(uv, 100., 35)
+            heights += near*smooth(distance/225.)*(1-smooth(distance/1200.))
+            ridges = (245 + 154*noise(uv, 950., 353) + 78*noise(uv, 390., 77)
+                      + 58*(1-abs(noise(uv, 210., 46))))
+            heights += ridges*smooth((distance-860.)/2350.)
         if samples is not None and len(samples):
             # Fade measured relief into the procedural surface at the far margin.
             z = heights[:len(samples)]
@@ -182,13 +192,14 @@ def _terrain(track, *, rim_normals=None, variation=0):
     return prepare_terrain(track, rim_normals=rim_normals)(variation)
 
 
-def prepare_terrain(track, *, rim_normals=None, forest=False):
+def prepare_terrain(track, *, rim_normals=None, forest=False, elatia=False):
     """Triangulate the footprint once. Skylines share XY, connectivity and rim splits."""
     import showcases
     row = showcases.identify(track)
     ridge = not forest and bool(row and row.get('hillside'))
+    elatia = elatia and not ridge and not forest
     rim, edges = _rim(track.road)
-    centre, radius, step, tree, circle, angle, exterior, elevations = _exterior(track, rim, edges, ridge, forest)
+    centre, radius, step, tree, circle, angle, exterior, elevations = _exterior(track, rim, edges, ridge, forest, elatia)
     # All extra vertices inserted by the triangulator split survey edges.
     outer = np.column_stack((exterior, np.zeros(len(exterior))))
     if rim_normals is None:
@@ -234,7 +245,7 @@ def prepare_terrain(track, *, rim_normals=None, forest=False):
         points = template.copy()
         heights = elevations(variation)
         points[len(rim):len(rim)+len(exterior), 2] = heights
-        if forest:
+        if forest or elatia:
             far, ridge_normals = _forest_ridges(points, top, position_distance)
             heights = points[len(rim):len(rim)+len(exterior), 2]
         if track.road.get('sketch_hills'):
@@ -247,7 +258,7 @@ def prepare_terrain(track, *, rim_normals=None, forest=False):
         normals = _normals(points, top, adjacency, n)
         # Rim vertices used solely by a redundant internal edge can be unreferenced.
         normals[np.linalg.norm(normals, axis=1) < 1.e-8] = (0., 0., 1.)
-        if forest:
+        if forest or elatia:
             alpha = _smoothstep((position_distance[far]-FOREST_BLEND_M)/130.)[:, None]
             normals[far] = normals[far]*(1-alpha) + ridge_normals*alpha
         else:
@@ -280,6 +291,9 @@ def prepare_terrain(track, *, rim_normals=None, forest=False):
         if forest:
             report.update(relief_m=round(float(np.ptp(heights)), 2), forest_version=6,
                           ridge_filter_m=FOREST_FILTER_M, ridge_blend_m=[FOREST_KEEP_M, FOREST_BLEND_M])
+        elif elatia:
+            report.update(elatia_ridges=True, ridge_filter_m=FOREST_FILTER_M,
+                          relief_m=round(float(np.ptp(heights)), 2))
         else:
             report.update(analytical_normals_from_survey_edge_m=RIM_BLEND_M,
                           dune_relief_p95_minus_p05_m=round(float(np.ptp(np.percentile(_dune_relief(local_xy[position_distance > RIM_BLEND_M]), [5, 95]))), 2),

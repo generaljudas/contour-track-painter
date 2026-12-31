@@ -33,8 +33,8 @@ def _layout(body, count):
     r = Reader(body)
     fields, zeros = r.header_full()
     expected = [2,3,4,9,10,15,26,29,30,31,36,161,174,191,220,231]
-    extra = [i for i in fields if i in (18,20,21,74)]
-    if (extra not in ([],[74],[18,20,21],[18,20,21,74]) or fields != sorted(expected+extra)
+    extra = [i for i in fields if i in (18,20,21,32,74)]
+    if (extra not in ([],[32],[74],[18,20,21],[18,20,21,74]) or fields != sorted(expected+extra)
             or zeros not in ([216],[114,119,216])):
         raise ValueError('Unsupported Contour component properties.')
     if r.u32()!=count:

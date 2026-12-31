@@ -21,6 +21,18 @@ def terrain(value):
 
 
 class HorizonTests(unittest.TestCase):
+    def test_desert_fill_ridges_keep_the_survey_seam(self):
+        value = road()
+        track = SimpleNamespace(road=value, points=np.asarray(value['centre']))
+        v, faces, normals, report = prepare_terrain(track, elatia=True)(2)
+        self.assertTrue(report['elatia_ridges'])
+        self.assertEqual(report['open_survey_edges'], 0)
+        self.assertGreater(report['relief_m'], 200)
+        for corner in value['driving_mesh']['vertices']:
+            self.assertTrue((v == corner).all(axis=1).any())
+        np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1.)
+
+
     def test_forest_rounds_ridge_geometry_and_shading_beyond_tree_support(self):
         # A descending ridge with alternating high and low crests. Smoothing
         # only its vertex normals would leave the entire sawtooth visible.

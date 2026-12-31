@@ -11,6 +11,54 @@ from ground_sampling import sample_heights
 from imported_track import validate_survey_scale
 
 
+class DesertTests(unittest.TestCase):
+    def test_clearance_limits_grass_only_near_road(self):
+        from habitat import clear_sightlines
+        points = np.array([[0., y, j, 1.7] for y, j in [(1, 0), (4, 0), (13, 0), (1, 1)]])
+        road = SimpleNamespace(_project=lambda xy, **kw: (None, None, None, xy[:, 1]))
+        result = clear_sightlines(points, ['/grass/SM_HighGrass_01', 'tree'], road)
+        self.assertTrue((result[:2, 3]*1.61 <= .29).all())
+        np.testing.assert_equal(result[2:, 3], [1.7, 1.7])
+
+    def test_limestone_is_confined_to_uphill_cuts(self):
+        from habitat import cut_banks
+        points = np.array([[0., 0., 0.], [50., 0., 0.], [100., 0., 0.]])
+        track = SimpleNamespace(ground=None, info={}, station=points[:, 0], points=points,
+                                index=cKDTree(points[:, :2]), width=[5.]*3,
+                                road=dict(road_right=[[0, 1]]*3))
+        road = _RoadProfiles(track, measure=False)
+
+        def heights(ground, xy, grades):
+            grades[:] = np.where(xy[:, 0] < 50., 1., .1)
+            return xy[:, 1]
+
+        with patch('habitat.sample_heights', heights):
+            rows = cut_banks(road, list('ACDF'), [[22., 8.]], 'test-')
+        self.assertGreater(len(rows), 20)
+        for row in rows:
+            self.assertLess(row['x'], 50)
+            self.assertGreater(row['y'], 2.5+.55+.38*row['scale'])
+            self.assertGreater(np.hypot(row['x']-22., row['y']-8.), .65+.38*row['scale'])
+
+    def test_skyline_bands_and_grade(self):
+        from desert_skyline import candidates
+        points = np.array([[0., 0., 0.]])
+        track = SimpleNamespace(points=points, index=cKDTree(points[:, :2]))
+        def heights(ground, xy, gradients=None):
+            if gradients is not None:
+                gradients[:] = (xy[:, :1] < 0.)
+            return np.ones(len(xy))
+        xy = np.column_stack([np.arange(-1500., 1500.), np.zeros(3000)])
+        with patch('desert_skyline.lattice', return_value=xy), patch('desert_skyline.sample_heights', heights):
+            for plane, start in [(True, 650), (False, 275)]:
+                rows = candidates(track, None, plane)
+                self.assertEqual(rows, candidates(track, None, plane))
+                self.assertGreater(len(rows), 10)
+                for row in rows:
+                    self.assertTrue(start < row['position'][0] < 1500)
+                    self.assertAlmostEqual(np.linalg.det(row['axes']), 1.)
+
+
 class CliffTests(unittest.TestCase):
     def test_fill_keeps_only_flat_side_and_repeats_deterministically(self):
         from project import Ground

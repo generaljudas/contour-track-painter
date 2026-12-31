@@ -40,7 +40,7 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         replay = TRIAL_VERSION
     from stage_dressing import VERSION as dressing
     from continuous_ground import STYLE
-    versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4 if forest or driver_trial else 6)
+    versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4 if forest or driver_trial else 7)
     if not driver_trial:
         from gravel_uv import VERSION
         from instance_bounds import VERSION as instance_version
@@ -333,7 +333,7 @@ def distant_trees(plants, assets, track, *, paved_exterior=False):
 
 
 def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0, forest=False, exterior=False,
-                 legacy_order=False, line_verge=0.):
+                 legacy_order=False, line_verge=0., proxies=False):
     from native_cook import FOREST_PACKING, compact_batches
     from native_foliage import encode, encode_structure, uses_static_mesh
     from forest_canopy import SLOTS, WILLOW
@@ -354,8 +354,11 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
         options['pavement'] = True
     if extended:
         options['extended'] = True
+    if proxies:
+        options['proxy'] = True
+        options.pop('mesh_cache', None)
     far = distant_trees(plants, assets, track, paved_exterior=pavement and exterior) if forest else set()
-    span = (75 if packing else 100) if exterior else 50
+    span = 256 if proxies else ((75 if packing else 100) if exterior else 50)
     structures = []
     tagged = []
     for plant in plants:
@@ -365,14 +368,14 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
             if split_id(plant['id']):
                 tagged.append(dict(plant,asset=mesh))
                 continue
-        if uses_static_mesh(mesh):
+        if not proxies and uses_static_mesh(mesh):
             structures.append(((mesh, False), [plant]))
             continue
         world = np.asarray(plant['position']) + origin
         tiles[((mesh, plant['id'] in far), *(math.floor(v/span) for v in world[:2]))].append(plant)
     from showcases import identify
     row = identify(track)
-    dense = forest or bool(row and 'hillside' in row)
+    dense = proxies or forest or bool(row and 'hillside' in row)
     # Full tiles retain their own components. Only partial batches may
     # extend to twice the tile size, 100 m on the survey and 150 m beyond.
     batches = list(compact_batches(tiles, fit, max_span=2 * span if packing else span,
@@ -382,12 +385,14 @@ def encode_cells(plants, assets, fit, track, greece, progress, *, index_start=0,
         if i % 25 == 0:
             progress(f'Encoding native scenery groups: {i+1} of {len(batches)}.')
         try:
-            if uses_static_mesh(mesh):
+            if not proxies and uses_static_mesh(mesh):
                 raw, record = encode_structure(batch[0], fit, track.level, index_start+i, mesh)
             else:
                 raw, record = encode(batch, fit, track.level, index_start+i, mesh_path=mesh, greece=greece,
                                      dense=dense, forest=forest, distant=distant,
                                      **options)
+                if proxies:
+                    record['stream_with_route'] = True
                 if extended and mesh in SLOTS and mesh != WILLOW:
                     record['stream_with_route'] = True
                 if distant:
@@ -707,6 +712,13 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
                               mountain_cliff_exclusions=cliffs,
                               mountain_instances=sum(len(r['placement_ids']) for r in edge))
         del hills
+        import desert_skyline
+        progress('Fitting lightweight Elatia trees and treelines to distant ridges.')
+        edge, extra, skyline = desert_skyline.encode(track, sand[0], fit, len(records)+len(course_records), progress)
+        streams.extend(edge)
+        course_records.extend(edge)
+        outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
+        horizon_report.update(skyline)
     if desert:
         from greece_soft_fill import generate
         band = generate(track, progress, exterior=True)['placements']

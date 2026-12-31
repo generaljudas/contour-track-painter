@@ -183,9 +183,9 @@ def surface(t, joined=False):
 
 
 @lru_cache(1)
-def landscape(t):
+def landscape(t, elatia=False):
     from dune_surround import prepare_terrain
-    return prepare_terrain(t)
+    return prepare_terrain(t, elatia=True) if elatia else prepare_terrain(t)
 
 
 def _bank_normals(t, rim):
@@ -239,7 +239,7 @@ def forest_preview(t):
 
 
 @lru_cache(1)
-def surround(t, variation=0, imperial=False, forest=False):
+def surround(t, variation=0, imperial=False, forest=False, elatia=False):
     if forest:
         v, f, normal, _ = forest_landscape(t)
     elif imperial:
@@ -247,7 +247,7 @@ def surround(t, variation=0, imperial=False, forest=False):
         ensure_survey()
         v, f, normal, _ = terrain(t, preview=True, rim_normals=lambda rim: _bank_normals(t, rim))
     else:
-        v, f, normal, _ = landscape(t)(variation)
+        v, f, normal, _ = landscape(t, elatia)(variation)
     info = dict(vertices=len(v), indices=f.size)
     data = [v.astype('<f4'), f.astype('<u4'), normal.astype('<f4')]
     if getattr(t, 'info', {}).get('source', {}).get('kind') == 'contour-sketch/1':
@@ -406,7 +406,8 @@ def request(method, path, query, body, get_track):
         if path == 'habitat':
             return forest_preview(t) if query.get('forest') == ['1'] else habitat_preview(t)
         return 'application/octet-stream', (surface(t, greece) if path == 'surface' else surround(
-            t, int(query.get('variation', ['0'])[0]), query.get('imperial') == ['1'], query.get('forest') == ['1']))
+            t, int(query.get('variation', ['0'])[0]), query.get('imperial') == ['1'], query.get('forest') == ['1'],
+            query.get('elatia') == ['1']))
     asset = query['asset'][0]
     if path == 'model':
         return 'application/octet-stream', model(

@@ -328,6 +328,94 @@ def space(points, woody, radii, manual):
     return points[keep]
 
 
+# Full mesh heights in metres, rounded up for the installed Greece palette.
+GRASS_HEIGHT = {'SM_HighGrass_01': 1.61, 'SM_FieldGrass_02': .33,
+                'SM_DryStrawGrass_01': .38, 'SM_Drygrass05': .38,
+                'SM_GrassClump_01': .20, 'SM_Starwort_01': .83, 'SM_Flowerplant01': .49}
+
+
+def clear_sightlines(points, names, road):
+    """Keep short verge cover and recover the original scale gradually beyond bends."""
+    heights = np.array([GRASS_HEIGHT.get(a.rsplit('/', 1)[-1], 0.) for a in names])
+    height = heights[points[:, 2].astype(int)]
+    ids = np.flatnonzero(height > 0)
+    if not len(ids):
+        return points
+    xy = points[ids, :2]
+    clear = road._project(xy, sorted_candidates=True)[3]
+    # Leave room for a wide gravel shoulder, including on the inside of switchbacks.
+    reach = 5.5 + .85*noise(xy, 11., 478)
+    cap = .18 + .11*smooth(clear/4.) + 2.7*smooth((clear-reach)/5.)
+    points[ids, 3] = np.minimum(points[ids, 3], cap/height[ids])
+    return points
+
+
+def cut_banks(road, assets, manual, prefix):
+    """Seat broken limestone in uphill cuts, keeping the full rock off the road."""
+    rng = np.random.default_rng(67191)
+    count = int(39*(road.end-road.start))
+    station = rng.uniform(road.start, road.end, count)
+    i, u = road._rows(station)
+    centre = road.centres[i]+u[:, None]*road.segment[i]
+    side = rng.choice([-1., 1.], count)
+    xy = centre + road.right[i]*(side*rng.uniform(3., 16., count))[:, None]
+    grade = np.empty(count)
+    z = sample_heights(road.track.ground, xy, grades=grade)
+    road_z = np.interp(station, road.station, road.track.points[:, 2])
+    steep = np.isfinite(z) & (grade > .52) & (z > road_z+.55)
+    xy, grade = xy[steep], grade[steep]
+    if not len(xy):
+        return []
+    clear = road._project(xy, sorted_candidates=True)[3]
+    bed = .61*noise(xy, 8., 47)+.39*noise(xy, 2.8, 25)
+    chance = smooth((grade-.52)/.57)*(.09+.77*smooth((bed+.28)/.54))
+    size = rng.uniform(1.6, 5.9, len(xy))*(.8+.4*smooth(bed+.45))
+    radius = .38*size
+    keep = (clear > radius+.55) & (rng.random(len(xy)) < chance)
+    if len(manual):
+        keep &= cKDTree(manual).query(xy)[0] > radius+.65
+    stone = rng.choice(assets, len(xy), p=[.12,.17,.6,.11])
+    angle = rng.uniform(-np.pi, np.pi, len(xy))
+    return [dict(id=prefix+'cut-'+str(j), asset=str(stone[j]), x=float(xy[j, 0]),
+                 y=float(xy[j, 1]), scale=float(size[j]), angle=float(angle[j]), radius=1.)
+            for j in np.flatnonzero(keep)]
+
+
+def verge_stones(road, installed, manual, prefix):
+    """Irregular pebble drifts near the gravel edge and larger limestone on banks."""
+    rng = np.random.default_rng(331721)
+    assets = ['/Game/Props/Rocks/SM_PebblesMerge_0'+i for i in '201']
+    assets += ['/Game/Props/GreeceProps/GreElaSmallStones/SM_GreElaSmallLimestone'+i for i in 'ACDF']
+    if not all(a in installed for a in assets):
+        return []
+    count = int(19*(road.end-road.start))
+    st = rng.uniform(road.start, road.end, count)
+    i, u = road._rows(st)
+    pos = road.centres[i]+u[:, None]*road.segment[i]
+    right = road.right[i]*(1-u[:, None])+road.right[i+1]*u[:, None]
+    right /= np.maximum(np.linalg.norm(right, axis=1, keepdims=True), 1.e-6)
+    species = rng.choice(len(assets), count, p=[.59,.1,.16,.05,.04,.02,.04])
+    rock = species >= 3
+    size = rng.uniform(.76, 1.45, count)*np.where(species == 2, 1.6, 1.)
+    width = np.interp(st, road.station, road.width)
+    offset = np.where(rock, 1.1+rng.gamma(2.1,1.6,count),
+                      .08+rng.exponential(np.where(species==2,1.65,.65),count))
+    xy = pos+right*((width/2+offset)*rng.choice([-1,1],count))[:,None]
+    clear = road._project(xy, sorted_candidates=True)[3]
+    grade = np.empty(count)
+    z = sample_heights(road.track.ground, xy, grades=grade)
+    drifts = noise(xy, 4., 304)+.46*noise(xy, 1.1, 713)
+    chance = np.where(rock, .31+.7*grade, .58)+.5*drifts
+    ok = (np.isfinite(z) & (clear > np.where(rock,.8,.04)) & (grade < .84)
+          & (rng.random(count) < chance))
+    if len(manual):
+        ok &= cKDTree(manual).query(xy)[0] > .65
+    angles = rng.uniform(-np.pi, np.pi, count)
+    return [dict(id=prefix+'stone-'+str(j), asset=assets[species[j]], x=float(xy[j,0]),
+                 y=float(xy[j,1]), scale=float(size[j]), angle=float(angles[j]), radius=1.)
+            for j in np.flatnonzero(ok)] + cut_banks(road, assets[3:], manual, prefix)
+
+
 def generate(track, profile, installed, tree_radius, scale, progress, *, imperial=False,
              exterior=False, manual=(), select_candidates=None):
     eligible = {a: m for a, m in profile['assets'].items() if a in installed}
@@ -371,11 +459,13 @@ def generate(track, profile, installed, tree_radius, scale, progress, *, imperia
         viable = np.isfinite(heights) & (grades < CLIFF_GRADE)
         viable &= points[:, 8] < slope_weight(grades)
         points = points[viable]
-    points = space(points, woody, radii, manual)
+    points = clear_sightlines(space(points, woody, radii, manual), names, road)
     prefix = 'dune-edge-v2-' if exterior else MARK+('i-' if imperial else 's-')
     placements = [dict(id=prefix+f'{int(priority*2**53):014x}{int(slope_roll*2**32):08x}', asset=names[int(j)],
                        x=float(x), y=float(y), scale=float(size), angle=float(angle), radius=1.)
                   for x, y, j, size, angle, priority, _, _, slope_roll, _ in points]
+    if not exterior:
+        placements.extend(verge_stones(road, installed, manual, prefix))
     if select_candidates is not None:
         placements = select_candidates(placements)
     if not placements and select_candidates is None and not exterior:
