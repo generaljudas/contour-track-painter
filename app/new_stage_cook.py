@@ -40,7 +40,7 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         replay = TRIAL_VERSION
     from stage_dressing import VERSION as dressing
     from continuous_ground import STYLE
-    versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4 if forest or driver_trial else 5)
+    versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4 if forest or driver_trial else 6)
     if not driver_trial:
         from gravel_uv import VERSION
         from instance_bounds import VERSION as instance_version
@@ -618,6 +618,12 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     fresh = not driver_trial and not original_test and installed_base is None
     from continuous_ground import joined_width
     joined = joined_width(track, doc) if fresh else 0.
+    if installed_base is not None:
+        # Preserve the installed Free Draw join and its two-section gravel
+        # layout. Older roads without a join must keep their original layout.
+        joined = installed_base.parent.audit['ground_style'].get('joined_gravel_m', 0.)
+        if joined and joined != joined_width(track, doc):
+            raise ValueError('A scenery refresh cannot change the installed gravel join.')
     inherited = installed_base is not None and installed_base.parent.audit['ground_style']['style'] == 'continuous-dirt-v1'
     if pavement:
         from forest_pavement import apply as pave
@@ -688,6 +694,19 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
         horizon_report.update(forest_cells=len(edge), forest_cliff_exclusions=cliffs,
                               forest_instances=sum(len(r['placement_ids']) for r in edge))
+    if (desert or fade) and not driver_trial:
+        progress('Growing Elatia boxthorn and pine stands on the surrounding hills.')
+        hills = dune_fade.mountain_rows(track)
+        edge, extra, cliffs = dune_fade.encode(
+            track, sand[0], placed, fit, len(records)+len(course_records), progress,
+            band=hills, mountains=True, **order_options)
+        streams.extend(edge)
+        course_records.extend(edge)
+        outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
+        horizon_report.update(mountain_reach_m=dune_fade.MOUNTAIN_REACH,
+                              mountain_cliff_exclusions=cliffs,
+                              mountain_instances=sum(len(r['placement_ids']) for r in edge))
+        del hills
     if desert:
         from greece_soft_fill import generate
         band = generate(track, progress, exterior=True)['placements']

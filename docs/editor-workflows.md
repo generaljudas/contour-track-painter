@@ -97,3 +97,5 @@ The inventory on opening the survey found 261 distinct control IDs among 347 ele
 ## Desert 360 foliage (source only)
 
 For a standard Desert Dunes Fill surround, run Greece Style Fill again, save the draft and rebuild. On a 16 m verge the cook continues the outer verge planting rates to 32 m on each side, then thins vegetation across the hills. The surround can carry foliage up to 54 m beyond the editable edge. Terrain slope, spacing and landmark clearances affect actual counts. This additional scenery appears in the built stage. Existing drafts retain their saved interior placements. Imperial Dunes and Welsh Forest have separate planting rules.
+
+Both standard Desert 360 and Imperial Dunes now add a separate layer of boxthorn and occasional Aleppo pines on full editor builds with Greece Style Fill. It overlaps the near planting and extends up to 450 m from the road. Stands thin out across the final hills, with open ground between clusters. This layer uses the actual surround mesh and excludes steep faces and landmark clearances. Placement range describes where plants can grow. The game controls how far away they remain visible.

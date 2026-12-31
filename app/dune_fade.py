@@ -208,7 +208,10 @@ def fit_band(track, vertices, faces, rim, edges, rows, *, width=WIDTH, fill_apro
         outside = ~np.isfinite(sample_heights(track.ground, xy))
     keep = outside & np.isfinite(heights) & (grades < CLIFF_GRADE)
     # The new recipe shares its slope ramp with the editable side of the rim.
-    if rows[0]['id'].startswith('dune-edge-v2-'):
+    if rows[0]['id'].startswith(MOUNTAIN_MARK):
+        from habitat import slope_weight
+        keep &= np.random.default_rng(7403).random(len(rows)) < slope_weight(grades)
+    elif rows[0]['id'].startswith('dune-edge-v2-'):
         from habitat import slope_weight
         roll = np.array([int(p['id'][-8:], 16) / 2**32 for p in rows])
         keep &= roll < slope_weight(grades)
@@ -246,9 +249,42 @@ def habitat_rows(track, progress):
     return generate(track, progress, imperial=True, exterior=True)['placements']
 
 
-def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False, pavement=False, legacy_order=False):
+MOUNTAIN_REACH = 450.
+MOUNTAIN_MARK = 'elatia-hills-'
+
+
+def mountain_rows(track):
+    """One world-space stand across both sides, caps and overlapping bends."""
+    from forest_fill import lattice, rows
+    from habitat import noise, smooth
+    rng = np.random.default_rng(452709)
+    assets = ['/Game/Foliage/Trees/Boxthorn/SM_Boxthorn0'+n for n in '312']
+    assets.append('/Game/Foliage/Trees/AleppoPine/SM_AleppoPine06')
+    result = []
+    for layer, (low, high, step) in enumerate(((20., 72., 4.1), (72., 150., 5.3),
+                                               (150., 300., 6.5), (300., MOUNTAIN_REACH, 7.6))):
+        xy = lattice(track, step, high, rng)
+        d = track.index.query(xy)[0]
+        # Shared patch fields keep open ground and clusters continuous across bands.
+        grove = noise(xy, 55., 204)
+        field = .62*grove + .38*noise(xy, 18., 51) + .23*noise(xy, 118., 43)
+        edge = smooth((MOUNTAIN_REACH-d)/(150.+85.*noise(xy, 95., 73)))
+        density = (.08+.84*smooth((field+.43)/.82))*edge*smooth((d-20.)/28.)
+        keep = (d >= low) & (rng.random(len(d)) < density)
+        xy, d, grove = xy[keep], d[keep], grove[keep]
+        mature = smooth((d-45.)/160.)
+        species = rng.choice(3, len(d), p=[.86, .09, .05])
+        pine = rng.random(len(d)) < .065*smooth((grove-.2)/.6)*smooth((d-65.)/60.)
+        species[pine] = 3
+        size = rng.uniform(.8, 1.22, len(d))*(1.+.32*mature)
+        size[pine] *= .75
+        result.extend(rows(xy, species, size, rng, MOUNTAIN_MARK+str(layer)+'-', assets))
+    return result
+
+
+def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False, pavement=False, legacy_order=False, mountains=False):
     from new_stage_cook import encode_cells
-    width = WIDTH
+    width = MOUNTAIN_REACH if mountains else WIDTH
     fill_apron = pavement
     if pavement:
         if not forest or track.road.get('surface') != 'asphalt':

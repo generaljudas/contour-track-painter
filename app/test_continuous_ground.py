@@ -132,6 +132,8 @@ class GravelUVTests(unittest.TestCase):
         pinned = writers(driver_trial=True)
         self.assertEqual(pinned.pop('replay'), 4)
         self.assertEqual(current.pop('replay'), 5)
+        self.assertEqual(current.pop('surround'), 6)
+        self.assertEqual(pinned.pop('surround'), 4)
         self.assertEqual(current, pinned)
 
     def test_small_lane_stays_byte_identical(self):
@@ -353,11 +355,11 @@ class ContinuousGroundTests(unittest.TestCase):
                 validate_config(config)
                 self.assertTrue(uses_dunes(config))
                 apply(b'cell', 'route', config, print, ground_material='soil')
-                append.assert_called_once_with(b'cell', 'route', print, 'soil', variation=0, gravel=None)
+                append.assert_called_once_with(b'cell', 'route', print, 'soil', variation=0, gravel=None, on_sand=None)
                 append.reset_mock()
                 self.assertEqual(config, {'preset': preset})
-            apply(b'cell', 'route', dict(preset=GREECE_PRESET, variation=5), print, ground_material='soil')
-            append.assert_called_once_with(b'cell', 'route', print, 'soil', variation=5, gravel=None)
+            apply(b'cell', 'route', dict(preset=GREECE_PRESET, variation=5), print, ground_material='soil', on_sand=print)
+            append.assert_called_once_with(b'cell', 'route', print, 'soil', variation=5, gravel=None, on_sand=print)
             append.reset_mock()
             self.assertEqual(apply(b'cell', 'route', None, print), (b'cell', None))
             self.assertFalse(uses_dunes({'preset': 'future_forest'}))
