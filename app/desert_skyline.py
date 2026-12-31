@@ -51,19 +51,31 @@ def candidates(track, ground, plane):
 def outcrops(track, ground):
     """Break up steep bare faces outside the surveyed strip with limestone beds."""
     rng = np.random.default_rng(57213)
-    xy = lattice(track, 2.65, 185., rng)
-    d, idx = track.index.query(xy)
-    xy = xy[d > np.asarray(track.width)[idx]/2+9.]
+    xy = lattice(track, 5.7, 185., rng)
     slope = np.empty((len(xy), 2))
     z = sample_heights(ground, xy, gradients=slope)
     grade = np.linalg.norm(slope, axis=1)
-    rock = .62*noise(xy, 29., 84)+.38*noise(xy, 8., 112)
-    take = (np.isfinite(z) & (grade < 3.5)
-            & (rng.random(len(xy)) < smooth((grade-.58)/.59)*smooth((rock+.29)/.48)))
-    xy, z, slope = xy[take], z[take], slope[take]
-    scale = rng.uniform(3.5, 8.5, len(xy))
-    angle = np.arctan2(slope[:, 1], slope[:, 0])+rng.uniform(-1.3, 1.3, len(xy))
-    return [dict(id='desert-cut-'+str(i), mesh=0, position=[float(x), float(y), float(h-.06*size)],
+    rock = .58*noise(xy, 29., 84)+.42*noise(xy, 12., 112)
+    take = (np.isfinite(z) & (grade < 2.5)
+            & (rng.random(len(xy)) < .55*smooth((grade-.47)/.41)*smooth((rock+.12)/.53)))
+    # Scatter short shelves along the contour. Re-sample each stone rather
+    # than projecting an entire group onto the plane of the first triangle.
+    seeds = xy[take]
+    direction = np.arctan2(slope[take, 1], slope[take, 0])+rng.normal(0., .24, len(seeds))
+    axis = np.column_stack([np.cos(direction), np.sin(direction)])
+    owner = np.repeat(np.arange(len(seeds)), rng.integers(4, 14, len(seeds)))
+    xy = (seeds[owner]+axis[owner]*rng.normal(0., .44, (len(owner), 1))
+          +axis[owner, ::-1]*[-1, 1]*rng.normal(0., 1.65, (len(owner), 1)))
+    d, idx = track.index.query(xy)
+    grade = np.empty(len(xy))
+    z = sample_heights(ground, xy, grades=grade)
+    take = (np.isfinite(z) & (d > np.asarray(track.width)[idx]/2+9.)
+            & (grade > .42) & (grade < 2.5))
+    xy, z = xy[take], z[take]
+    scale = rng.uniform(1.45, 4.6, len(xy))
+    angle = rng.uniform(-np.pi, np.pi, len(xy))
+    sink = rng.uniform(.09, .17, len(xy))
+    return [dict(id='desert-cut-'+str(i), mesh=0, position=[float(x), float(y), float(h-sink[i]*size)],
                  scale=float(size), axes=[[float(c), float(s), 0.], [-float(s), float(c), 0.], [0., 0., 1.]])
             for i, ((x,y), h, size, c, s) in enumerate(zip(xy, z, scale, np.cos(angle), np.sin(angle)))]
 

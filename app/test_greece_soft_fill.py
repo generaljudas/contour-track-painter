@@ -45,9 +45,13 @@ class DesertTests(unittest.TestCase):
         points = np.zeros((1, 3))
         track = SimpleNamespace(points=points, index=cKDTree(points[:, :2]), width=[6.])
 
-        def heights(ground, xy, gradients):
-            gradients[:] = 0.
-            gradients[:, 1] = np.where(xy[:, 0] < 0, .1, 1.3)
+        def heights(ground, xy, gradients=None, grades=None):
+            grade = np.where(xy[:, 0] < 0, .1, 1.3)
+            if grades is not None:
+                grades[:] = grade
+            else:
+                gradients[:] = 0.
+                gradients[:, 1] = grade
             return np.zeros(len(xy))
 
         with patch('desert_skyline.sample_heights', heights):
