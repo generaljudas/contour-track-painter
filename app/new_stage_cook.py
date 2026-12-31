@@ -51,7 +51,7 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         versions['gravel_surface'] = profile(forest, wear)[0]
         if wear and not forest:
             versions['surround'] = 27
-            versions['cut_surface'] = 4
+            versions['cut_surface'] = 5
             versions['desert_audience'] = 1
             versions['verge_contact'] = 1
             versions['gravel_banks'] = 4 if joined_gravel else 3

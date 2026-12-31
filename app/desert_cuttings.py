@@ -85,7 +85,7 @@ def _all_runs(road, gates, support, origin):
 
 def _topology(points):
     """Triangulate with the shorter diagonal. Reject twisted or folded rows."""
-    v = np.arange(len(points)*COLUMNS).reshape(-1, COLUMNS)
+    v = np.arange(np.prod(points.shape[:2])).reshape(points.shape[:2])
     a, b, c, d = [q.ravel() for q in (v[:-1, :-1], v[1:, :-1], v[:-1, 1:], v[1:, 1:])]
     p = points.reshape(-1, 3)
     split = np.sum((p[b]-p[c])**2, axis=1) < np.sum((p[d]-p[a])**2, axis=1)
@@ -93,7 +93,8 @@ def _topology(points):
                    np.column_stack((c, np.where(split, b, a), d))))
     left, right, back = p[t].transpose(1, 0, 2)
     z = np.cross(right-left, back-left)[:, 2]
-    if not ((z > .036).all() or (z < -.036).all()):
+    minimum = .036 if points.shape[1] == COLUMNS else .0036
+    if not ((z > minimum).all() or (z < -minimum).all()):
         return None
     return t if z[0] > 0 else t[:, [0, 2, 1]]
 
@@ -157,7 +158,152 @@ def _cut(points, stations, side, grade, dst, origin, blocked):
     return p.reshape(-1, 3), uv.reshape(-1, 2), t, rise
 
 
-def _attributes(p, t, rise):
+def _integrate_edges(along, across):
+    """Least-squares grid coordinates from edge lengths, with free borders."""
+    from scipy.fft import dctn, idctn
+
+    # The normal equations are the rectangular grid Laplacian. The cosine
+    # basis solves both open boundaries without pinning a corner to the hill.
+    rhs = np.zeros((across.shape[0], along.shape[1]))
+    rhs[1:] += along
+    rhs[:-1] -= along
+    rhs[:, 1:] += across
+    rhs[:, :-1] -= across
+    modes = [(2.*np.sin(np.arange(n)*np.pi/(2*n)))**2 for n in rhs.shape]
+    div = modes[0][:, None]+modes[1]
+    div[0, 0] = 1.  # The constant offset is restored separately.
+    return idctn(dctn(rhs, norm='ortho')/div, norm='ortho')
+
+
+def _uv_area(uv, faces):
+    a, b, c = uv[faces].transpose(1, 0, 2)
+    ab, ac = b-a, c-a
+    return ab[:, 0]*ac[:, 1]-ab[:, 1]*ac[:, 0]
+
+
+def _wall_uv(p, tri, base):
+    """Unroll the surface in metres, including changes of height along the road."""
+    def unit(v):
+        return v/np.maximum(1.e-10, np.linalg.norm(v, axis=2, keepdims=True))
+
+    across = np.diff(p, axis=1)
+    along = np.diff(p, axis=0)
+    uphill = unit(np.gradient(p, axis=1))
+    # A step along a bending wall can also climb. Count that component
+    # towards V only, or the grain stretches diagonally at the corner.
+    climb = np.sum(along*unit(uphill[:-1]+uphill[1:]), axis=2)
+    run = np.sqrt(np.maximum(0., np.sum(along*along, axis=2)-climb**2))
+    u = _integrate_edges(run, np.zeros(across.shape[:2]))
+    v = _integrate_edges(climb, np.linalg.norm(across, axis=2))
+    v *= np.sign(base[1, 1]-base[0, 1])
+    proposed = np.column_stack((u.ravel(), v.ravel()))/69.+base.mean(axis=0)
+    # A deeply folded survey may have no single flat mapping. Ease back
+    # towards the monotone grid until all triangles survive GPU rounding.
+    sign = np.sign(_uv_area(base, tri))
+    for weight in (1., .75, .5, .25):
+        uv = base+weight*(proposed-base)
+        if ((_uv_area(uv, tri)*sign > 0.).all() and
+                (_uv_area(uv.astype('f2').astype('f8'), tri)*sign > 0.).all()):
+            return uv
+    return base
+
+
+def _seat_wall(xyz, tri, depth, support):
+    """Keep dirt from piercing a solid face between its corner samples."""
+    # The ground can change grade across an edge or inside a triangle.
+    # Leave intentional crossings alone. Move shallow triangles only in
+    # the direction that keeps their three corners on the same side.
+    rise = depth.ravel()
+    gap = rise[tri]
+    shallow = np.min(np.abs(gap), axis=1) < .18
+    faces = tri[shallow & ((gap > 0.).all(axis=1) | (gap < 0.).all(axis=1))]
+    samples = np.array([[.5, .5, 0.], [.5, 0., .5], [0., .5, .5], [1./3]*3])
+    delta = np.zeros(len(xyz))
+    for start in range(0, len(faces), 4096):
+        batch = faces[start:start+4096]
+        points = (samples @ xyz[batch]).reshape(-1, 3)
+        gaps = np.empty(len(points))
+        support.offsets(points, gaps=gaps)
+        if not np.isfinite(gaps).all():
+            return False
+        sign = np.sign(rise[batch[:, :1]])
+        clearance = (gaps.reshape(-1, 4)*sign).min(axis=1)
+        adjust = np.clip(.008-clearance, 0., .14)
+        for column in batch.T:
+            np.maximum.at(delta, column, adjust)
+    correction = np.minimum(np.sign(rise)*delta, .83-rise)
+    xyz[:, 2] += correction
+    rise += correction
+    return True
+
+
+def _refine_wall(points, uv, rise, support, origin, blocked):
+    """Fit relief to the actual soil triangles between the coarse cut samples."""
+    from scipy.ndimage import map_coordinates
+
+    rows, cols = rise.shape
+    grid = np.mgrid[0:rows-1:complex(0, 2*rows-1), 0:cols-1:complex(0, 5*cols-4)]
+
+    def refine(field):
+        return map_coordinates(field, grid, order=1)
+
+    def interpolate(field):
+        channels = field.reshape(rows, cols, -1).transpose(2, 0, 1)
+        return np.stack([refine(channel) for channel in channels], axis=-1)
+
+    p = interpolate(points)
+    xyz = p.reshape(-1, 3)
+    gap = np.empty(len(xyz))
+    support.offsets(xyz, gaps=gap)
+    if not np.isfinite(gap).all():
+        return None
+    xyz[:, 2] -= gap
+
+    # Retain the large ledges. Soften shallow pockets and vary the contour
+    # independently of the rows of the survey and of the road spline.
+    xy = xyz[:, :2]-origin[:2]
+    depth = refine(rise)
+    body = gaussian_filter(depth, (2.3, 1.9))
+    lip = (noise(xy, 1.61, 614)+.42*noise(xy, .63, 615)).reshape(depth.shape)
+    border = np.maximum(0., 1.-np.abs(body)/.17)
+    depth = .63*gaussian_filter(depth, .85)+.37*body+border*(.043+.078*lip)
+    for tree, margin in blocked:
+        clear = tree.query(xy, distance_upper_bound=margin+1.5)[0].reshape(depth.shape)
+        depth = np.minimum(depth, -.14+.97*smooth((clear-margin-.4)/.95))
+    depth[[0, -1], :] = -.14
+    depth[:, [0, -1]] = -.14
+    p[:, :, 2] += depth
+    tri = _topology(p)
+    if tri is None:
+        return None
+    if not _seat_wall(xyz, tri, depth, support):
+        return None
+    return xyz, _wall_uv(p, tri, interpolate(uv).reshape(-1, 2)), tri, depth
+
+
+def _wall_blend(p, rise, degrees):
+    """Measure the width of the transition along the bank, including height."""
+    buried = p[rise <= .015]
+    if not len(buried):
+        return np.ones(len(p))
+    # Soil can spill over a rounded crest before the mesh meets the hill.
+    # Follow the vertical face as well as the plan view to avoid straight
+    # bands on cliffs which are nearly vertical.
+    distance = cKDTree(buried).query(p, distance_upper_bound=4.)[0]
+    flats = p[degrees < 29.]
+    if len(flats):
+        ledge = cKDTree(flats).query(p, distance_upper_bound=1.7)[0]
+        distance = np.minimum(distance, .53+1.48*ledge)
+    face = np.column_stack((p[:, 0]+.7*p[:, 1], p[:, 2]))
+    width = 2.16+.78*noise(face, 1.62, 289)+.39*noise(face, .78, 295)
+    # Uneven shelves of soil reach into the exposed ends. Vary the
+    # setback along height, even where the slope runs parallel to the road.
+    shelf = noise(face*[.55, 1.], 1.73, 451)+.32*noise(face, .92, 452)
+    reach = 0.84*smooth((shelf+.32)/1.05)*smooth((degrees-39.)/19.)
+    return smooth((distance-.31-reach)/width)
+
+
+def _attributes(p, t, rise, upper=0):
     a, b, c = p[t].transpose(1, 0, 2)
     normals = np.zeros_like(p)
     up = np.cross(b-a, c-a)
@@ -167,9 +313,19 @@ def _attributes(p, t, rise):
     degrees = np.degrees(np.arccos(np.clip(normals[:, 2], -1., 1.)))
     # Match low green in the steepest sections. The terrain masks and
     # all rock, mud and cliff detail come from the installed material.
-    red = smooth((noise(p[:, :2], 2.7, 430)+.36)/.89)
+    mud = noise(p[:, :2], 2.7, 430)+.36
+    red = smooth(mud/.89)
     # Bring the warm mud layer up through the rim and the lowest pockets.
     exposed = smooth((rise.ravel()+.035)/.21)
+    if upper:
+        wall = p[-upper:]
+        rim = _wall_blend(wall, rise.ravel()[-upper:], degrees[-upper:])
+        exposed[-upper:] *= rim
+        # A plan-view mask alone leaves long vertical stripes on a steep
+        # face. Vary mud coverage along the strata as well as across them.
+        strata = np.column_stack((wall[:, 0]-.6*wall[:, 1], wall[:, 2]))
+        weather = noise(strata, 1.98, 432)+.48*noise(strata, .83, 433)
+        red[-upper:] = smooth((mud[-upper:]+.24*weather)/.89)*rim
     green = 1.-smooth((degrees-32.)/17.)*exposed
     blue = smooth((degrees-39.)/24.)*smooth((noise(p[:, :2], 1.6, 66)+.12)/.72)*.43*exposed
     colour = np.rint(np.column_stack((blue, green, red, np.ones(len(p))))*255.)
@@ -178,17 +334,15 @@ def _attributes(p, t, rise):
 
 def _collapsed(uv, faces):
     """Vertices use doubles on disk but UVs may reach the GPU as half floats."""
-    a, b, c = uv.astype('f2').astype('f8')[faces].transpose(1, 0, 2)
-    ab, ac = b-a, c-a
-    return int(np.count_nonzero(ab[:, 0]*ac[:, 1] == ab[:, 1]*ac[:, 0]))
+    return int(np.count_nonzero(_uv_area(uv.astype('f2').astype('f8'), faces) == 0.))
 
 
-def _surface(points, triangles, uv, rise):
+def _surface(points, triangles, uv, rise, upper=0):
     from procmesh import write_section
 
     if _collapsed(uv, triangles):
         raise ValueError('Rock mapping collapses at half precision.')
-    normals, colour = _attributes(points, triangles, rise)
+    normals, colour = _attributes(points, triangles, rise, upper)
     # Different runs may meet opposite sides of a crest. Use only
     # neighbouring vertices of each face to calculate the grain direction.
     a, b, c = points[triangles].transpose(1, 0, 2)
@@ -225,11 +379,17 @@ def append(forward, track, gates, fit, placed, layout, report):
         blocked.append((cKDTree(stems), .22))
     points, tex, faces, spans, heights = [], [], [], [], []
     first = 0
-    upper_runs = 0
+    upper_runs = upper_vertices = 0
     for pts, s, side, grade, distance in _all_runs(road, gates, support, origin):
         value = _cut(pts, s, side, grade, distance, origin, blocked)
         if value is None:
             continue
+        if distance[0, -1]-distance[0, 0] > 10.:
+            value = _refine_wall(value[0], value[1], value[3], support, origin, blocked)
+            if value is None:
+                continue
+            upper_vertices += len(value[0])
+            upper_runs += 1
         p, uv, tri, rise = value
         _bury(p, tri, support)
         points.append(p)
@@ -238,7 +398,6 @@ def append(forward, track, gates, fit, placed, layout, report):
         faces.append(tri+first)
         spans.append([round(s[0], 2), round(s[-1], 2), side])
         first += len(p)
-        upper_runs += int(distance[0, -1]-distance[0, 0] > 10.)
     if not first:
         return forward
     xyz, triangles = np.vstack(points), np.vstack(faces)
@@ -247,11 +406,12 @@ def append(forward, track, gates, fit, placed, layout, report):
     rim, gaps = _rims(xyz, triangles, support)
     if (gaps >= 0.).any() or _lane_contacts(xyz, rim, _support(parts[:1])):
         raise ValueError('Exposed rock edge or contact with the driving lane.')
-    section = _surface(xyz, triangles, np.vstack(tex), np.concatenate(heights))
+    section = _surface(xyz, triangles, np.vstack(tex), np.concatenate(heights), upper_vertices)
     annotated, materials = add_materials(pk, game(), [MATERIAL])
     annotated = with_dependencies(annotated, {index: [materials[MATERIAL]]})
     result = append_section(annotated, section, xyz*100., triangles, MATERIAL, materials[MATERIAL])
-    report.update(cut_section=len(parts), cut_runs_m=spans, cut_faces=len(triangles), upper_cut_runs=upper_runs)
+    report.update(cut_section=len(parts), cut_runs_m=spans, cut_faces=len(triangles),
+                  upper_cut_runs=upper_runs, upper_cut_vertices=upper_vertices)
     return result
 
 
@@ -265,7 +425,7 @@ def _section(pk, section):
     return index, head, parts, box
 
 
-def follow_banking(before, after, section):
+def follow_banking(before, after, section, upper=0):
     """Keep the exposed relief and anchor its perimeter to the fitted bank."""
     from camber_scenery import Ground
     from cook import arrays
@@ -283,7 +443,7 @@ def follow_banking(before, after, section):
     uv = attrs(old[section])['uv'][:, :2]
     rise = np.empty(len(p))
     support.offsets(p, gaps=rise)
-    new = _surface(p, faces[:, [0, 2, 1]], uv, rise)
+    new = _surface(p, faces[:, [0, 2, 1]], uv, rise, upper)
     actual, indices, _ = arrays(new)
     if (len(new) != len(parts[section]) or not np.array_equal(indices, faces)
             or np.any(abs(actual-box[:3]) > box[3:6]+1.e-5)):

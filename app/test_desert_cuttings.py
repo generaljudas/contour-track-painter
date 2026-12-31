@@ -114,6 +114,97 @@ class CutTests(TestCase):
             cuts._bury(verts, faces, source)
             self.assertLess(cuts._rims(verts, faces, source)[1].max(), -.029)
 
+    def test_wall_relief_follows_the_survey_between_samples(self):
+        # A narrow change of grade between the old .80 m rows.
+        class Kink:
+            def offsets(self, p, *, gaps):
+                x, y, z = p.T
+                gaps[:] = z-x*.04-np.clip(y-15., 0., 9.)*1.62-.51*np.maximum(0., 1.-abs(y-19.2)/.34)
+
+        ground = Kink()
+        origin = np.zeros(3)
+        run = next(cuts._placements(straight(), [40., 204.], ground, origin, upper=True))
+        positions, mapping, _, profile = cuts._cut(*run, origin, [])
+        roots = [(cKDTree([[105., 19.2]]), .38)]
+        p, uv, f, rise = cuts._refine_wall(positions, mapping, profile, ground, origin, roots)
+        gap = np.empty(len(p))
+        ground.offsets(p, gaps=gap)
+        np.testing.assert_allclose(gap, rise.ravel(), atol=1.e-10)
+        near = np.linalg.norm(p[:, :2]-[105., 19.2], axis=1) < .74
+        self.assertTrue(near.any())
+        self.assertLess(gap[near].max(), -.1)
+        self.assertGreater(gap.max(), .25)
+        self.assertEqual(cuts._collapsed(uv, f), 0)
+        cuts._bury(p, f, ground)
+        self.assertLess(cuts._rims(p, f, ground)[1].max(), -.029)
+
+    def test_wall_fit_checks_inside_triangles_on_both_sides_of_the_soil(self):
+        class Crease:
+            def offsets(self, p, *, gaps):
+                x, y, z = p.T
+                ridge = .075*np.maximum(0., 1.-abs(x % 2.-.5)*2.)
+                gaps[:] = z-np.where(x < 2., ridge, -ridge)
+
+        face = np.array([[0., 0., .04], [1., 0., .04], [0., 1., .04]])
+        p = np.vstack((face, face+[2., 0., -.08], face+[4., 0., 0.]))
+        p[-1, 2] = -.04
+        t = np.arange(9).reshape(-1, 3)
+        before = p.copy()
+        rise = p[:, 2].copy()
+        self.assertTrue(cuts._seat_wall(p, t, rise, Crease()))
+        mid = p[t[:, :2]].mean(axis=1)
+        gap = np.empty(3)
+        Crease().offsets(mid, gaps=gap)
+        self.assertGreater(gap[0], .007)
+        self.assertLess(gap[1], -.007)
+        np.testing.assert_array_equal(p[-3:], before[-3:])
+        np.testing.assert_array_equal(p[:, 2], rise)
+
+    def test_grain_matches_surface_distances_on_an_oblique_wall(self):
+        # A planar wall rising in both directions is exactly developable.
+        # The three sides of every triangle should unroll without stretching.
+        x, y = np.mgrid[0.:8.:.24, 0.:4.:.16]
+        for side in (1, -1):
+            p = np.stack((x, side*y, 1.65*x+2.*y), axis=2)
+            f = cuts._topology(p)
+            base = np.column_stack((x.ravel(), -side*y.ravel()))/69.
+            uv = cuts._wall_uv(p, f, base)
+            self.assertEqual(cuts._collapsed(uv, f), 0)
+            self.assertTrue((cuts._uv_area(uv, f)*cuts._uv_area(base, f) > 0.).all())
+            def lengths(field):
+                a, b, c = field[f].transpose(1, 0, 2)
+                return np.linalg.norm([a-b, b-c, c-a], axis=2)
+            np.testing.assert_allclose(lengths(uv)*69., lengths(p.reshape(-1, 3)), atol=1.e-10)
+
+    def test_only_a_new_surface_needs_the_updated_wall_writer(self):
+        from new_stage_cook import writers
+        from workflow import requires_rebuild
+
+        current = writers(wear=True)
+        old = dict(current, cut_surface=4)
+        job = dict(stage='lidar-000000000000', writers=old)
+        with patch('stage_protection.policies', return_value={}), patch('workflow._showcase', return_value=None):
+            self.assertTrue(requires_rebuild(job))
+            self.assertFalse(requires_rebuild(dict(job, camber={})))
+            self.assertFalse(requires_rebuild(dict(job, writers=current)))
+            self.assertTrue(requires_rebuild(dict(job, camber={}, writers=dict(current, cut_surface=99))))
+
+    def test_wall_fade_crosses_the_contact_line_without_changing_low_banks(self):
+        # Two copies of one steep strip. Only the final copy is a high wall.
+        u, v = np.mgrid[0.:5.:.2, 0.:1.:.2]
+        p = np.stack((u, v, 2.*v), axis=2)
+        t = cuts._topology(p)
+        p = p.reshape(-1, 3)
+        depth = np.where(p[:, 0] < .1, -.08, .48)
+        both = np.vstack((p, p+[10., 0., 0.]))
+        plain = cuts._attributes(p, t, depth)[1]
+        _, paint = cuts._attributes(both, np.vstack((t, t+len(p))), np.tile(depth, 2), len(p))
+        np.testing.assert_array_equal(plain, paint[:len(p)])
+        green = (paint[len(p):] >> 8) & 255
+        self.assertTrue((green[p[:, 0] <= .2] == 255).all())
+        self.assertTrue(((green > 0) & (green < 255)).any())
+        self.assertTrue((green[p[:, 0] > 3.] == 0).all())
+
     def test_cut_rejects_folded_rows(self):
         road, origin = straight(), np.zeros(3)
         p, *_ = next(cuts._placements(road, [40., 360.], Hillside(.82), origin))

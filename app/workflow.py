@@ -108,7 +108,7 @@ def requires_rebuild(job):
         for detail in ('verge_contact', 'gravel_banks', 'desert_stands', 'desert_cuts', 'desert_audience', 'cut_surface'):
             if detail not in stored:
                 current.pop(detail, None)
-            elif detail == 'cut_surface' and stored[detail] in (1, 2, 3) and current.get(detail, 0) > stored[detail]:
+            elif detail == 'cut_surface' and stored[detail] in (1, 2, 3, 4) and current.get(detail, 0) > stored[detail]:
                 current[detail] = stored[detail]
             elif (detail == 'desert_cuts' and stored[detail] in (1, 2)
                   and current.get(detail, 0) > stored[detail]):

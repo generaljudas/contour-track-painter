@@ -426,7 +426,7 @@ def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True, 
                     cut = (prior.get('horizon') or {}).get('cut_section')
                     if role == 'paint' and cut is not None:
                         from desert_cuttings import follow_banking as follow_cut
-                        raw = follow_cut(before, raw, cut)
+                        raw = follow_cut(before, raw, cut, prior['horizon'].get('upper_cut_vertices', 0))
                     bank = (prior.get('horizon') or {}).get('gravel_bank_section')
                     if role == 'paint' and bank is not None:
                         from gravel_banks import follow_banking

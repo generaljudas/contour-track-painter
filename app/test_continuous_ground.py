@@ -133,7 +133,7 @@ class GravelUVTests(unittest.TestCase):
         self.assertEqual(writers(wear=True)['surround'], 27)
         for key, version in (('verge_contact', 1), ('gravel_banks', 3),
                              ('desert_stands', 1), ('desert_cuts', 3), ('desert_audience', 1),
-                             ('cut_surface', 4)):
+                             ('cut_surface', 5)):
             self.assertEqual(writers(wear=True)[key], version)
             self.assertNotIn(key, writers(forest=True))
             self.assertNotIn(key, writers())
