@@ -240,6 +240,14 @@ def _outcrops(road, gates, support, origin, reserved, extra):
         centre += rng.uniform(204., 322.)
 
 
+def _deposit_offset(extra):
+    # Joined sketch gravel fades across two metres centred on the selected
+    # extension. Seat the deposit at the start of that blend. Its buried
+    # lip takes about 20 cm to emerge. A separate strip beyond the fade
+    # leaves a narrow line of grass between loose and compacted gravel.
+    return max(0., extra-1.20)
+
+
 def append(forward, track, gates, fit, placed, layout, extra, report):
     from cook import component
     from dune_surround import append_section
@@ -258,7 +266,7 @@ def append(forward, track, gates, fit, placed, layout, extra, report):
     outcrops = list(_outcrops(road, gates, support, origin, blocked, extra))
     xyz, uv, faces, runs = [], [], [], []
     first = 0
-    for p, coords, s, side in _deposits(road, gates, support, origin, blocked, extra):
+    for p, coords, s, side in _deposits(road, gates, support, origin, blocked, _deposit_offset(extra)):
         tri = _strip(len(p), first)
         x = p.reshape(-1, 3)
         a, b, c = x[tri-first].transpose(1, 0, 2)

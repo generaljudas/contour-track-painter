@@ -61,8 +61,8 @@ def _static(package, index, origin, parent=None):
     if rock:
         from desert_relief import WALLS
         from native import import_path
-        pair = WALLS.get(import_path(package, mesh))
-        if not pair or reader.i32() != 1 or import_path(package, reader.i32()) != pair[0]:
+        material = WALLS.get(import_path(package, mesh))
+        if not material or reader.i32() != 1 or import_path(package, reader.i32()) != material:
             raise ValueError("Unexpected limestone face material in the replay check.")
     if reader.header_full() != ([28], [4]):
         raise ValueError("Unexpected static scenery layout in the replay check.")

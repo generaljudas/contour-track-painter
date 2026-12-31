@@ -62,6 +62,86 @@ class DesertTests(unittest.TestCase):
             size = row['scale']*GRASS_HEIGHT[row['asset'].rsplit('/', 1)[-1]]
             self.assertLessEqual(size, .29 if row['y'] <= 8. else .52)
 
+    def test_verge_litter_matches_the_shoulder_and_retains_the_original_on_unsafe_ground(self):
+        from habitat import verge_litter
+        points = np.array([[0., 0., 0.], [60., 0., 0.], [120., 0., 0.]])
+        track = SimpleNamespace(ground=None, info={}, station=points[:, 0], points=points,
+                                index=cKDTree(points[:, :2]), width=[5.]*3,
+                                road=dict(road_right=[[0, 1]]*3))
+        road = _RoadProfiles(track, measure=False)
+        road.cumulative = {1: np.tile(np.arange(18.), (3, 1))}
+        names = ['SM_PebblesMerge_01', 'SM_BranchDebri_03', 'SM_Drygrass05', 'SM_PebblesMerge_02']
+        data = np.zeros((960, 10))
+        data[:, 0] = np.repeat(np.linspace(.1, 119.9, 240), 4)
+        data[:, 2] = np.arange(len(data)) % 4
+        data[:, 1] = np.resize([5.8, 9., 5., 5.], len(data))
+        data[:, 3] = np.resize([2.1, 4.2, .65, 1.1], len(data))
+        data[:, 9] = 1.
+        manual = [[25., 4.7], [64., 7.8], [64., 3.7]]
+
+        def bed(ground, xy, grades):
+            grades[:] = np.where(xy[:, 0] >= 110., .82, .2)
+            return np.where(xy[:, 0] < 6., np.nan, 0.)
+
+        def generate():
+            sites = data.copy()
+            with patch('habitat.sample_heights', bed):
+                verge_litter(road, names, sites, manual)
+            return sites
+
+        moved = generate()
+        np.testing.assert_array_equal(moved, generate())
+        keep = (data[:, 0] < 6.) | (data[:, 0] >= 110.) | (data[:, 2] == 3.)
+        np.testing.assert_array_equal(moved[keep], data[keep])
+        self.assertTrue((moved[:, 1] <= data[:, 1]).all())
+        changed = moved[:, 5] != data[:, 5]
+        self.assertGreater(changed.sum(), 500)
+        self.assertTrue((cKDTree(manual).query(moved[changed, :2])[0] > .38).all())
+        np.testing.assert_allclose(moved[changed, 7], moved[changed, 1])
+        np.testing.assert_allclose(moved[changed, 6], moved[changed, 0])
+        # At 2.5 m from the lane the dry grass reaches the compression limit.
+        for k, median in enumerate([4.72, 7.79, 2.5+.58*2.5]):
+            self.assertAlmostEqual(np.median(moved[k::4, 1]), median)
+
+    def test_verge_cover_reuses_only_short_clumps_in_open_survey_ground(self):
+        from habitat import CLUMP, STRAW, clear_sightlines, verge_cover
+        points = np.array([[0., 0., 0.], [60., 0., 0.], [120., 0., 0.]])
+        track = SimpleNamespace(ground=None, info={}, station=points[:, 0], points=points,
+                                index=cKDTree(points[:, :2]), width=[5.]*3,
+                                road=dict(road_right=[[0, 1]]*3))
+        road = _RoadProfiles(track, measure=False)
+        road.cumulative = {1: np.tile(np.arange(16.), (3, 1))}
+        sites = np.zeros((1400, 10))
+        sites[:, 0] = np.linspace(.1, 119.9, len(sites))
+        sites[:, 1] = 9.6
+        sites[::3, 2] = 1.
+        sites[:, 3] = 1.4
+        sites[:, 9] = 1.
+        def heights(ground, xy, grades):
+            grades[:] = np.where(xy[:, 0] > 95., .93, .33)
+            return np.where(xy[:, 0] < 10., np.nan, 0.)
+
+        names = [CLUMP, STRAW]
+        manual = [[31., 4.8]]
+        def generate(data):
+            with patch('habitat.sample_heights', heights):
+                verge_cover(road, names, data, manual)
+            return data
+        updated = generate(sites.copy())
+        np.testing.assert_array_equal(updated, generate(sites.copy()))
+        moved = updated[:, 1] < sites[:, 1]
+        np.testing.assert_array_equal(updated[~moved], sites[~moved])
+        self.assertFalse(moved[::3].any())
+        self.assertGreater(moved.sum(), 120)
+        self.assertTrue(((updated[moved, 0] >= 10.) & (updated[moved, 0] <= 95.)).all())
+        self.assertTrue((updated[moved, 1] > 2.5+.55+1.4*.43).all())
+        self.assertGreater(cKDTree(manual).query(updated[moved, :2])[0].min(), 1.4*.43+.38)
+        self.assertTrue((updated[moved, 5] > 0.).all())
+        np.testing.assert_allclose(updated[moved, 7], updated[moved, 1])
+        self.assertLessEqual(clear_sightlines(updated, names, road)[moved, 3].max()*.20, .29)
+        sites[:1200, 1] = 5.
+        np.testing.assert_array_equal(generate(sites.copy()), sites)
+
     def test_limestone_only_at_foot_of_uphill_cuts(self):
         from habitat import cut_banks
         points = np.array([[0., 0., 0.], [50., 0., 0.], [100., 0., 0.]])

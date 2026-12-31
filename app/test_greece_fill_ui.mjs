@@ -123,6 +123,19 @@ const el=id=>elements.get(id);
 const manual={id:'fence',x:30,y:70};
 const fresh={stage:ready.stage,revision:ready.revision,road_texture_width_m:5.5,
  far_away:{preset:'elatia_360'},added:[]};
+for(const [width,preset,sketch,expected] of [
+ [5.5,'elatia_360',true,1.2],[5.5,null,true,1.2],[5.5,'imperial_360',true,5.5],
+ [5.5,'elatia_360',false,5.5],[3.2,'elatia_360',true,3.2],[null,'elatia_360',true,null],
+ [0,'elatia_360',true,0]
+]){
+ const doc={...fresh,road_texture_width_m:width};
+ applyGreeceFill(doc,placements,false,preset,false,sketch);
+ assert.equal(doc.road_texture_width_m,expected);
+ // A deliberate return to the wider shoulder survives a later refill.
+ doc.road_texture_width_m=5.5;
+ applyGreeceFill(doc,placements,false,preset,false,sketch);
+ assert.equal(doc.road_texture_width_m,5.5);
+}
 state.doc=structuredClone(fresh);
 ui.render();
 let resumes=0,built=0,edits=0;

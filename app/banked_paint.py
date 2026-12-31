@@ -169,23 +169,24 @@ class Unbanked:
             # Only inherit a previously installed trial. Recreate it on
             # fresh bytes before fitting camber, then preserve_edges checks
             # the complete UVs and keeps the approved shoulder shading.
-            from gravel_surface import (PROFILE_ID, PROFILE_NAME, VERSION, FOREST_PROFILE, FOREST_LABEL,
-                                        BLEND_PROFILE, BLEND_LABEL, apply)
+            from gravel_surface import (WEAR_PROFILES, PRIOR_WEAR, PROFILE_NAME, VERSION,
+                                        FOREST_PROFILE, FOREST_LABEL, BLEND_PROFILE, BLEND_LABEL, apply)
             counts = self.audit['ground_style'].get('transition', {}).get('triangles', {})
             sections = [0, 1, 2] if counts.get('road', 1) else [0, 1]
             if (not isinstance(trial, dict) or trial.get('version') != VERSION
                     or trial.get('sections') != sections or version != VERSION):
                 raise ValueError('Unsupported gravel trial on the installed road.')
             forest = (self.audit.get('horizon') or {}).get('preset') == 'forest_360'
-            wear = not forest and trial.get('profile') == PROFILE_ID
+            wear = not forest and trial.get('profile') in WEAR_PROFILES
             expected, profile_label = (FOREST_PROFILE, FOREST_LABEL) if forest else (
-                (PROFILE_ID, PROFILE_NAME) if wear else (BLEND_PROFILE, BLEND_LABEL))
+                (trial['profile'], PROFILE_NAME) if wear else (BLEND_PROFILE, BLEND_LABEL))
             # The original study builds predate named profiles.
             if forest or 'profile' in trial or 'label' in trial or 'surface_profile' in inputs:
                 if (trial.get('profile') != expected or trial.get('label') != profile_label
                         or inputs.get('surface_profile') != expected):
                     raise ValueError('Inconsistent gravel profile on the installed road.')
-            raw, lane = apply(raw, self.audit['ground_style'], forest=forest, wear=wear)
+            raw, lane = apply(raw, self.audit['ground_style'], forest=forest, wear=wear,
+                              sustained_wear=expected != PRIOR_WEAR)
             if lane != self.parent.audit['ground_style']['road_section_sha256']:
                 raise ValueError('The replacement gravel lane has changed.')
         return label, raw

@@ -128,9 +128,12 @@ class GravelUVTests(unittest.TestCase):
         from gravel_uv import VERSION
         self.assertEqual(current.pop('gravel_uv'), VERSION)
         self.assertEqual(current.pop('gravel_surface'), 'elatia-blend-v1')
-        self.assertEqual(writers(wear=True)['gravel_surface'], 'elatia-wear-v2')
-        for key in ('verge_contact', 'gravel_banks', 'desert_stands'):
-            self.assertEqual(writers(wear=True)[key], 3 if key == 'gravel_banks' else 1)
+        self.assertEqual(writers(wear=True)['gravel_surface'], 'elatia-wear-v3')
+        self.assertEqual(writers(wear=True, joined_gravel=True)['gravel_banks'], 4)
+        self.assertEqual(writers(wear=True)['surround'], 17)
+        for key, version in (('verge_contact', 1), ('gravel_banks', 3),
+                             ('desert_stands', 1), ('desert_cuts', 3)):
+            self.assertEqual(writers(wear=True)[key], version)
             self.assertNotIn(key, writers(forest=True))
             self.assertNotIn(key, writers())
         self.assertEqual(current.pop('instance_bounds'), 3)

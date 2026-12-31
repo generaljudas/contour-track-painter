@@ -45,10 +45,18 @@ export function ecosystemWarning(doc){
 const fillTypes=['greece','forest','pavement'];
 const ecosystems={forest:'forest_360',pavement:'forest_360',desert:'elatia_360',imperial:'imperial_360'};
 
-export function applyGreeceFill(doc,placements,forest=false,preset=null,pavement=false){
+function fillSettings(doc,forest,preset,pavement,sketch){
+ // Keep the 5.5 m blank project and explicit verge edits. A first Desert
+ // fill on a sketch has a continuous gravel mask out to the background.
+ const starter=sketch&&(!doc.added.length||doc.far_away?.preset==='forest_360');
  if(forest)setBackground(doc,'forest_360',pavement);
  else if(preset&&doc.far_away?.preset!==preset)setBackground(doc,preset);
  else if(doc.far_away?.preset==='forest_360')setBackground(doc,'elatia_360');
+ if(starter&&doc.far_away?.preset==='elatia_360'&&doc.road_texture_width_m===5.5)doc.road_texture_width_m=1.2;
+}
+
+export function applyGreeceFill(doc,placements,forest=false,preset=null,pavement=false,sketch=false){
+ fillSettings(doc,forest,preset,pavement,sketch);
  doc.added=doc.added.filter(placement=>!generated(placement.id)).concat(placements);
 }
 
@@ -78,6 +86,7 @@ export class GreeceFillUI {
   });
  }
  configure(stage){
+  this.sketch=stage.source?.kind==='contour-sketch/1';
   this.gravelOnly=stage.forest_pavement_available===false;
   for(const id of ['choosePavement','autofillPavement']){
    $(id).hidden=this.gravelOnly;
@@ -182,8 +191,8 @@ export class GreeceFillUI {
     if(job.cancelled)return;
    }
    const hand=doc.added.filter(p=>!generated(p.id));
-   const target={...doc,added:[]};
-   applyGreeceFill(target,[],forest,preset,pavement);
+   const target={...doc};
+   fillSettings(target,forest,preset,pavement,this.sketch);
    const inputs=landmarks?{landmarks,road_texture_width_m:target.road_texture_width_m,
      manual_items:hand.map(({asset,x,y,scale,radius})=>({asset,x,y,scale,radius}))}:
      {manual:hand.map(p=>[p.x,p.y])};
@@ -228,7 +237,9 @@ export class GreeceFillUI {
    if(placements.length!==status.total)throw Error('The foliage layout is incomplete.');
    const current=this.current();
    if(current.doc!==doc||current.serial!==serial||current.loading)throw Error('The painting changed while the fill was running.');
-   this.apply(placements,forest,preset,pavement);
+   const narrower=this.sketch&&target.far_away?.preset==='elatia_360'&&
+    target.road_texture_width_m===1.2&&doc.road_texture_width_m===5.5;
+   this.apply(placements,forest,preset,pavement,this.sketch);
    completed=true;
    this.dialog.close();
    const skipped=status.summary?.rejected_cliff;
@@ -239,8 +250,9 @@ export class GreeceFillUI {
     (w.from_m/1000).toFixed(2)+'–'+((w.from_m+300)/1000).toFixed(2)+' km '+(w.side>0?'right':'left')).join(', ')+
     (flags.length>3?' and '+(flags.length-3)+' more areas.':'.'):'';
    const count=status.summary?.landmarks?.sites.length;
+   const gravel=narrower?' Extra gravel now extends 1.2 m per side. Adjust it in Road texture width.':'';
    const locations=count?' Visit landmarks to inspect '+count+' sites.':'';
-   this.note(`${placements.length.toLocaleString()} ${pavement?'Forest Pavement':forest?'Forest Gravel':'Desert Gravel'} scenery placements added.${locations}${cliffs}${fade}${review} Save to keep the fill, or use Undo.`);
+   this.note(`${placements.length.toLocaleString()} ${pavement?'Forest Pavement':forest?'Forest Gravel':'Desert Gravel'} scenery placements added.${gravel}${locations}${cliffs}${fade}${review} Save to keep the fill, or use Undo.`);
   }catch(error){
    if(!job.cancelled){this.message.textContent=error.message;this.cancelButton.textContent='Close';}
   }finally{

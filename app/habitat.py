@@ -360,6 +360,112 @@ def clear_sightlines(points, names, road):
     return points
 
 
+def _move_verge(road, points, manual, ids, s, side, xy, reach, rng, *, clump=False):
+    """Validate each new anchor against all road arms before changing its ID."""
+    station, bank, offset, clearance = road._project(xy, sorted_candidates=True)
+    grade = np.empty(len(xy))
+    bed = sample_heights(road.track.ground, xy, grades=grade)
+    ok = np.isfinite(bed) & (abs(s-station) < 3.) & (bank == side)
+    ok &= (station >= road.start) & (station <= road.end)
+    if clump:
+        # Keep this layer in irregular pockets.
+        cover = .6*noise(xy, 11., 791)+.4*noise(xy, 2., 214)
+        rate = smooth((cover+.48)/.53)*smooth((.69-grade)/.32)
+        ok &= (clearance > reach+.55) & (rng.random(len(s)) < rate)
+    else:
+        ok &= (clearance > reach+.16) & (grade < .58)
+    if len(manual):
+        ok &= cKDTree(manual).query(xy)[0] > reach+.38
+    place = ids[ok]
+    if len(place):
+        points[place, :2] = xy[ok]
+        points[place, 5] = rng.random(len(s))[ok]
+        points[place, 6] = station[ok]
+        points[place, 7] = ground_metres(road, station[ok], bank[ok], offset[ok])/road.scale
+        points[place, 9] = bank[ok]
+
+
+def verge_litter(road, names, points, manual):
+    """Keep low litter and dark pebble groups in the transition to soil."""
+    # A scaled survey spreads the same strip over more ground. Compress
+    # only groups whose median is farther from the lane than on Elatia.
+    # Measured centre-line median and 90th percentile, minimum edge offset and
+    # mesh radius. Gravel width varies, especially on a narrow survey.
+    rules = {'SM_PebblesMerge_01': (4.72, 6.17, 1.68, .15), 'SM_Drygrass05': (3.66, 4.28, 1.10, .81)}
+    for i in range(1, 5):
+        rules[f'SM_BranchDebri_0{i}'] = (7.79, 11.59, 4.86, .18)
+    keys = [p.rsplit('/', 1)[-1] for p in names]
+    tags = np.array([rules.get(k, (0., 0., 0., 0.)) for k in keys])
+    if not len(tags):
+        return
+    index = points[:, 2].astype(int)
+    ids = np.flatnonzero(tags[index, 0] > 0.)
+    if not len(ids):
+        return
+    targets, far, verge, radius = tags[index[ids]].T
+    s, side, offset, clear = road._project(points[ids, :2], sorted_candidates=True)
+    amount = np.zeros(len(ids))
+    for target in np.unique(targets):
+        same = (targets == target) & (clear > 0.) & (clear < 13.)
+        if same.sum() >= 32:
+            width = np.median(offset[same]-clear[same])
+            desired = np.maximum(verge[same], target-width)
+            mid, end = np.percentile(clear[same], [50, 90])
+            scale = np.clip(desired/mid, .58, 1.)
+            tail = np.clip((far[same]-target)/max(end-mid, .01), .48, scale)
+            # Keep the order within a patch and fade the shift on long banks.
+            dist = clear[same]
+            extra = np.maximum(0., dist-mid)
+            move = (1.-scale)*dist+(scale-tail)*extra
+            amount[same] = move*(1.-smooth((dist-10.)/3.))
+    use = amount > .03
+    if not use.any():
+        return
+    reach = radius[use]*points[ids[use], 3]
+    ids, s, side = ids[use], s[use], side[use]
+    i, t = road._rows(s)
+    centre = road.centres[i]+t[:, None]*road.segment[i]
+    inward = centre-points[ids, :2]
+    alpha = amount[use]/np.maximum(1.e-6, np.linalg.norm(inward, axis=1))
+    xy = points[ids, :2]+alpha[:, None]*inward
+    _move_verge(road, points, manual, ids, s, side, xy, reach, np.random.default_rng(41740))
+
+
+def verge_cover(road, names, points, manual):
+    """Bring a share of the short clumps inward without adding instances."""
+    # The size cap runs after this pass. A displaced clump gets a new ID.
+    if CLUMP not in names:
+        return
+    ids = np.flatnonzero(points[:, 2] == names.index(CLUMP))
+    if not len(ids):
+        return
+    original = points[ids, :2]
+    s, side, _, clear = road._project(original, sorted_candidates=True)
+    # Elatia has roughly twice as many short tufts at 1–5 m as at 5–15 m.
+    # Keep the whole initial population and skip banks that are already dense.
+    near = np.count_nonzero((clear >= 1.) & (clear < 5.))
+    outer = np.count_nonzero((clear >= 5.) & (clear < 15.))
+    surplus = (2.*outer-near)/3.
+    if surplus <= 0.:
+        return
+    rng = np.random.default_rng(61458)
+    budget = smooth((clear-5.)/1.2)*smooth((11.5-clear)/3.)
+    probability = min(.82, 1.16*surplus/max(budget.sum(), 1.))
+    move = rng.random(len(ids)) < probability*budget
+    if not move.any():
+        return
+    ids, s, side = ids[move], s[move], side[move]
+    i, t = road._rows(s)
+    centre = road.centres[i]+t[:, None]*road.segment[i]
+    direction = points[ids, :2]-centre
+    direction /= np.maximum(1.e-6, np.linalg.norm(direction, axis=1, keepdims=True))
+    width = .5*np.interp(s, road.station, road.width)
+    margin = rng.triangular(.78, 2., 4.95, len(s))
+    xy = centre+direction*(width+margin)[:, None]
+    reach = .43*points[ids, 3]
+    _move_verge(road, points, manual, ids, s, side, xy, reach, rng, clump=True)
+
+
 def cut_banks(road, assets, manual, prefix):
     """Collect small talus at the foot of cuts. Leave exposed walls clear."""
     rng = np.random.default_rng(67191)
@@ -526,6 +632,8 @@ def generate(track, profile, installed, tree_radius, scale, progress, *, imperia
         points = points[viable]
         if not imperial:
             points = shoulder_gravel(points, names)
+            verge_cover(road, names, points, manual)
+            verge_litter(road, names, points, manual)
     points = clear_sightlines(space(points, woody, radii, manual), names, road)
     prefix = 'dune-edge-v2-' if exterior else MARK+('i-' if imperial else 's-')
     placements = [dict(id=prefix+f'{int(priority*2**53):014x}{int(slope_roll*2**32):08x}', asset=names[int(j)],

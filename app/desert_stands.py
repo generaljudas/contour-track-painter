@@ -85,19 +85,25 @@ def small_shrubs(road, names, radii, points, manual, prefix):
     if not set(palette).issubset(names):
         return []
     rng = np.random.default_rng(929072)
-    n = int(5.5*(road.end-road.start))
+    n = int(6.8*(road.end-road.start))
     if n == 0:
         return []
     s = rng.uniform(road.start, road.end, n)
     i, t = road._rows(s)
     normal = road.right[i]*(1.-t[:, None])+road.right[i+1]*t[:, None]
     normal /= np.maximum(1.e-9, np.linalg.norm(normal, axis=1, keepdims=True))
-    offset = .5*np.interp(s, road.station, road.width)+rng.uniform(1.5, 8.5, n)
+    species = rng.choice(len(palette), n, p=[.55, .20, .17, .08])
+    broad = species == 0
+    spread = rng.uniform(np.where(broad, 2.85, 1.5), np.where(broad, 6.05, 7.3))
+    offset = .5*np.interp(s, road.station, road.width)+spread
     xy = road.centres[i]+t[:, None]*road.segment[i]+normal*(offset*rng.choice([-1, 1], n))[:, None]
     station, side, _, clear = road._project(xy, sorted_candidates=True)
-    species = rng.choice(len(palette), n, p=[.24, .36, .27, .13])
     radius = np.array([radii[names.index(a)] for a in palette])
-    size = rng.uniform([.33, .39, .29, .95], [.49, .57, .40, 1.87], (n, 4))[np.arange(n), species]
+    size = rng.uniform([.37, .39, .29, .95], [.64, .57, .40, 1.87], (n, 4))[np.arange(n), species]
+    # Fit the widest crown behind the verge. The turn clearance below still
+    # applies to its full radius, including across neighbouring road arms.
+    room = (clear[broad]-1.68)/max(radius[0], 1.e-6)
+    size[broad] = np.minimum(size[broad], np.maximum(.37, room))
     crown = radius[species]*size
     margin = clear-crown
     inside = side*np.interp(station, road.station, road.cover_turn)
@@ -119,11 +125,11 @@ def small_shrubs(road, names, radii, points, manual, prefix):
     cover = .71*noise(xy, 24., 429)+.51*noise(xy, 6., 96)
     rate = smooth((cover+.41)/.75)*smooth((.76-grade)/.27)*smooth((8.4-clear)/2.1)
     rate *= smooth((margin-1.2)/.87)*(1.-open_view)
-    ids = np.flatnonzero(take & (rng.random(n) < rate*.57))
+    ids = np.flatnonzero(take & (rng.random(n) < rate*.74))
     if not len(ids):
         return []
     keep = _space(xy[ids], np.maximum(1.34, crown[ids]*1.15), rng.random(len(ids)))
     angles = rng.uniform(-np.pi, np.pi, n)
-    return [dict(id=prefix+'grove-'+str(j), asset=palette[species[j]], x=float(xy[j, 0]),
+    return [dict(id=prefix+'grove2-'+str(j), asset=palette[species[j]], x=float(xy[j, 0]),
                  y=float(xy[j, 1]), scale=float(size[j]), angle=float(angles[j]), radius=1.)
             for j in ids[keep]]

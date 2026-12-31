@@ -50,6 +50,26 @@ class DesertStandTests(TestCase):
         take = _space(xy, np.array([1., 2., 4., 4.]), np.array([.6, .84, .75, .6]))
         np.testing.assert_array_equal(take, [False, True, False, True])
 
+    def test_broad_crowns_can_share_the_verge_without_overhang(self):
+        road = _RoadProfiles(self.track, measure=False)
+        road.cover_turn = np.zeros_like(road.station)
+        names = SHRUBS+['/Game/Foliage/Trees/Boxthorn/SM_Boxthorn04']
+        radii = np.array([4.36, 2.1, 2.94, .2])
+
+        def level(ground, xy, grades):
+            grades[:] = 0.
+            return grades
+
+        with patch('ground_sampling.sample_heights', level):
+            output = small_shrubs(road, names, radii, np.zeros((0, 10)), [], 'test-')
+        verge = [p for p in output if abs(p['y']) < 2.5+5.]
+        broad = [p for p in verge if p['asset'] == SHRUBS[0]]
+        self.assertGreater(len(broad), len(verge)*.2)
+        self.assertLess(len(broad), len(verge)*.6)
+        for p in broad:
+            self.assertGreater(abs(p['y'])-2.5-radii[0]*p['scale'], 1.2)
+            self.assertTrue(.37 <= p['scale'] <= .64)
+
     def test_low_scrub_protects_apex_clearance_and_hand_placements(self):
         road = _RoadProfiles(self.track, measure=False)
         road.cover_turn = np.full(len(road.station), 23.)

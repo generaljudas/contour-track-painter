@@ -171,14 +171,19 @@ def groups_on_road(track, gates):
             centres.append(sample[i])
 
     for peak in sorted(centres):
-        s = peak-rng.uniform(14., 25.)
+        # Bring the short projections closer together on a tight turn. Ease
+        # the two ends of the group out over the underlying gravel.
+        load = float(np.clip((abs(np.interp(peak, sample, change))-.18)/.41, 0., 1.))
+        s = peak-rng.uniform(14., 25.)+3.*load
         shift = rng.uniform(-.14, .14)
         amount = int(rng.integers(3, 6))
+        if load > .55:
+            amount += 1
         for slot in range(amount):
             w = float(np.interp(s, station, width))
             # Shorten the patch until its full footprint follows the curve.
             # This also excludes folded hairpins and sharp vertical crests.
-            length = rng.uniform(10.8, 14.2)
+            length = rng.uniform(10.8, 14.2)-.8*load
             while length >= 5.:
                 probe = s+np.linspace(-.5, .5, 9)*length
                 points = at(probe)
@@ -208,7 +213,7 @@ def groups_on_road(track, gates):
                                    heading=math.atan2(chord[1], chord[0]), grade=math.atan2(chord[2], span))
                     break
                 length *= .76
-            s += max(5., length)*rng.uniform(.77, .93)
+            s += max(5., length)*(rng.uniform(.77, .93)-.19*load)
 
 
 @lru_cache(2)

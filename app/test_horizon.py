@@ -31,6 +31,26 @@ class HorizonTests(unittest.TestCase):
         self.assertAlmostEqual(z[2], 0.)
         self.assertLess(np.ptp(z[1:4]), 2.)
 
+    def test_valley_descends_on_the_low_side_without_touching_flat_surveys_or_seams(self):
+        from dune_surround import _open_valley
+        x = np.arange(0., 1800., 5.)
+        track = SimpleNamespace(points=np.c_[x, x*0., 180.+.06*x])
+        rim = np.vstack([track.points+[0., -70., -24.], track.points+[0., 70., 24.]])
+        xy = np.array([[900., y] for y in (-1100., 1100., -89., 88.)])
+        d = np.abs(xy[:, 1])-70.
+        edge = np.full(len(xy), 200.)
+        high = np.full(len(xy), 250.)
+        def lower():
+            return _open_valley(track, rim, xy, d, xy, edge, high)
+        z = lower()
+        self.assertLess(z[0], 120.)
+        np.testing.assert_array_equal(z[1:], high[1:])
+        track.points = track.points[::-1]
+        np.testing.assert_allclose(lower(), z)
+        track.points[:, 2] = 210.
+        rim[:, 2] = 210.
+        np.testing.assert_array_equal(lower(), high)
+
     def test_desert_fill_ridges_keep_the_survey_seam(self):
         value = road()
         track = SimpleNamespace(road=value, points=np.asarray(value['centre']))

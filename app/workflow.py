@@ -84,15 +84,17 @@ def requires_rebuild(job):
     version = (job.get('plan') or {}).get('stage_version') or {}
     if 'writers' in version and version['writers'] != job.get('writers'):
         return True
-    from gravel_surface import PROFILE_ID
+    from gravel_surface import PRIOR_WEAR, WEAR_PROFILES
     current = writers(forest=version.get('surround') == 'forest_360',
-                      wear=(job.get('writers') or {}).get('gravel_surface') == PROFILE_ID,
+                      wear=(job.get('writers') or {}).get('gravel_surface') in WEAR_PROFILES,
                       joined_gravel='joined_gravel' in (job.get('writers') or {}),
                       sketch_hills='sketch_hills' in (job.get('writers') or {}),
                       extended='forest_visibility' in (job.get('writers') or {}),
                       power_lines='power_lines' in (job.get('writers') or {}),
                       pavement='forest_pavement' in (job.get('writers') or {}),
                       wide_survey='forest_survey' in (job.get('writers') or {}))
+    if ('camber' in job or job.get('base_content')) and (job.get('writers') or {}).get('gravel_surface') == PRIOR_WEAR:
+        current['gravel_surface'] = PRIOR_WEAR
     if ('camber' in job or job.get('base_content')) and 'gravel_surface' not in (job.get('writers') or {}):
         # Banked builds retain the parent's verified mapping, including the
         # original study installs whose identity lives in build_inputs.
@@ -100,12 +102,16 @@ def requires_rebuild(job):
     if 'camber' in job:
         # Camber keeps the installed layout. A repaint requires the current writer.
         stored = job.get('writers') or {}
-        if current.get('surround') == 15 and stored.get('surround') in range(4, 15):
+        if current.get('surround') in (15, 17) and stored.get('surround') in range(4, current['surround']):
             current['surround'] = stored['surround']
-        for detail in ('verge_contact', 'gravel_banks', 'desert_stands'):
+        for detail in ('verge_contact', 'gravel_banks', 'desert_stands', 'desert_cuts'):
             if detail not in stored:
                 current.pop(detail, None)
-            elif detail == 'gravel_banks' and stored[detail] in (1, 2) and current.get(detail) == 3:
+            elif (detail == 'desert_cuts' and stored[detail] in (1, 2)
+                  and current.get(detail, 0) > stored[detail]):
+                current[detail] = stored[detail]
+            elif (detail == 'gravel_banks' and stored[detail] in (1, 2, 3)
+                  and current.get(detail, 0) > stored[detail]):
                 current[detail] = stored[detail]
         if stored.get('replay') == 4:
             current['replay'] = 4

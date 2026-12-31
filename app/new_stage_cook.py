@@ -50,9 +50,11 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = profile(forest, wear)[0]
         if wear and not forest:
+            versions['surround'] = 17
             versions['verge_contact'] = 1
-            versions['gravel_banks'] = 3
+            versions['gravel_banks'] = 4 if joined_gravel else 3
             versions['desert_stands'] = 1
+            versions['desert_cuts'] = 3
         if forest:
             from native_cook import FOREST_PACKING
             versions['forest'] = 11
@@ -781,7 +783,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         if desert:
             from desert_relief import rock_faces, structures
             progress('Checking the road and all exposed edges of the limestone faces.')
-            faces = rock_faces(track, sand[0], placed, layout=layout)
+            faces = rock_faces(track, sand[0], placed, gates=gates, layout=layout)
             horizon_report['rock_faces_m'] = [site['station_m'] for site in faces]
             sites = horizon_report.get('mountain_sites', [])+faces
             for record, (path, raw) in structures(sites, track, fit, len(records)+len(course_records)):

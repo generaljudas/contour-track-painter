@@ -13,7 +13,9 @@ from gravel_uv import PERIOD, local_section
 VERSION = 'gravel-study-12'
 BLEND_PROFILE = 'elatia-blend-v1'
 BLEND_LABEL = 'Elatia Blend 1.0'
-PROFILE_ID = 'elatia-wear-v2'
+PRIOR_WEAR = 'elatia-wear-v2'
+PROFILE_ID = 'elatia-wear-v3'
+WEAR_PROFILES = (PRIOR_WEAR, PROFILE_ID)
 PROFILE_NAME = 'Elatia gravel and wheel tracks'
 FOREST_PROFILE = 'hafren-gravel-v4'
 FOREST_LABEL = 'Welsh forest gravel'
@@ -55,7 +57,7 @@ def _forest_tracks(station, bend, fraction):
     return DRY_GRAVEL | (wear << 24)
 
 
-def _elatia_tracks(uv, station, bends, fraction):
+def _elatia_tracks(uv, station, bends, fraction, *, sustained_wear=True):
     """Sample continuous wear in metres across the lane and both shoulders."""
     from habitat import smooth
     s, turn = bends
@@ -86,13 +88,20 @@ def _elatia_tracks(uv, station, bends, fraction):
     # Reserve the heavier grooves for approaches that stay loaded through
     # a tight bend. Fade both factors before rounding to the material mask.
     brake = smooth((load-.50)/.37)*smooth((mask-.42)/.52)
-    wear = np.rint((.40+4.85*mask**1.21+3.05*brake)*edge).astype('<u4')
+    ordinary = .40+4.85*mask**1.21+3.05*brake
+    if sustained_wear:
+        # Signed curvature distinguishes a sustained turn from two quick
+        # changes of direction. The two masks share a maximum of 10/255.
+        sustained = np.abs(.24*approach+.58*bend+.18*exit_turn)
+        grooves = 9.85*smooth((sustained-.44)/.35)
+        ordinary = np.maximum(ordinary, grooves)
+    wear = np.rint(ordinary*edge).astype('<u4')
     loose = np.rint(1.2*mask*(1.-smooth(lateral/.58))).astype('<u4')
     return DRY_GRAVEL | (wear << 24) | (loose << 16)
 
 
 def _map(section, lane, station, *, short_control=False, trim=False, forest=False, bends=None,
-         joined=False, wear=False):
+         joined=False, wear=False, sustained_wear=True):
     from cook import arrays
     from elatia_road_shoulder import attrs
 
@@ -162,7 +171,7 @@ def _map(section, lane, station, *, short_control=False, trim=False, forest=Fals
         uv[:, 4] += .045*bend
         records['color'] = _forest_tracks(station, bend, fraction)
     elif wear:
-        records['color'] = _elatia_tracks(uv, station, bends, fraction)
+        records['color'] = _elatia_tracks(uv, station, bends, fraction, sustained_wear=sustained_wear)
     else:
         records['color'] = DRY_GRAVEL
     uv[:, 6] = 1-uv[:, 4]
@@ -226,7 +235,8 @@ def _join(parts):
         raise ValueError('Gravel coordinates or masks split at a shared vertex.')
 
 
-def apply(raw, report, *, version=VERSION, short_control=False, forest=False, wear=False):
+def apply(raw, report, *, version=VERSION, short_control=False, forest=False, wear=False,
+          sustained_wear=True):
     """Return the new overlay and lane digest. Leave the input report intact."""
     from cook import component
     from native import import_path
@@ -263,7 +273,8 @@ def apply(raw, report, *, version=VERSION, short_control=False, forest=False, we
     bends = _bend_wear(parts[0], distances[0]) if forest or wear else None
     joined = bool(report.get('joined_gravel_m'))
     mapped = [_map(part, i == 0, distances[i], short_control=short_control, bends=bends,
-                   forest=forest, wear=wear, joined=joined, trim=i == trim and not short_control and
+                   forest=forest, wear=wear, joined=joined, sustained_wear=sustained_wear,
+                   trim=i == trim and not short_control and
                    report['transition']['nominal_blend_m'] < 4)
               for i, part in enumerate(parts[:trim+1])]
     _join(mapped)

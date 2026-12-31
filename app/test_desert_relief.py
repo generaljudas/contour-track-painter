@@ -37,6 +37,29 @@ class GravelTests(unittest.TestCase):
         self.assertTrue((alpha[:, 0] <= alpha[:, 2]).all())
         self.assertTrue((colour & 0xffff == 0x8000).all())
 
+    def test_only_sustained_bends_deepen_and_the_previous_mask_is_recoverable(self):
+        s = np.arange(400.)
+        uv = np.zeros((len(s), 8))
+        uv[:, 6] = .5
+        fraction = np.full(len(s), .5)
+        def level(turn, current):
+            return (_elatia_tracks(uv.copy(), s, (s, turn), fraction,
+                                   sustained_wear=current) >> 24).astype(int)
+
+        flat = np.zeros(len(s))
+        np.testing.assert_array_equal(level(flat, True), level(flat, False))
+        bend = np.interp(s, [80., 160., 195., 275.], [0., .93, .93, 0.])
+        old, new = level(bend, False), level(bend, True)
+        self.assertEqual(new.max(), 10)
+        self.assertLessEqual(old.max(), 8)
+        self.assertTrue((new >= old).all())
+        self.assertTrue((new[160:176] == 10).all())
+        self.assertLessEqual(abs(np.diff(new)).max(), 1)
+        np.testing.assert_array_equal(level(-bend, True), new)
+        # A change in sign within the footprint must not get the same accent.
+        bend[172:] *= -1
+        self.assertLess(level(bend, True)[162], 10)
+
     def test_decal_groups_shorten_at_bends_and_respect_gates(self):
         s = np.arange(1601.)
         a = np.cumsum(.045*np.sin(s*.055))
@@ -218,6 +241,65 @@ class ReliefTests(unittest.TestCase):
         self.assertIsNone(fit(lambda _, xy: np.full(len(xy), np.nan)))
         np.testing.assert_allclose(fit(lambda _, xy: .8*xy[:, 1]),
                                    _bank_frame(np.array([0., .8])), atol=1.e-12)
+
+    def test_bank_sites_need_a_low_toe_and_clear_the_gates(self):
+        from unittest.mock import patch
+        from desert_relief import _cuts
+        from greece_soft_fill import _RoadProfiles
+
+        s = np.arange(401.)
+        track = SimpleNamespace(station=s, width=np.full_like(s, 5.), info={},
+                                points=np.c_[s, s*0., s*0.],
+                                road={'road_right': np.tile([0., 1.], (len(s), 1))})
+        road = _RoadProfiles(track, measure=False)
+        def cuts(rise):
+            def sample(ground, xy, *, gradients):
+                gradients[:] = [0., .45]
+                return (xy[:, 1]-2.5)*.45+rise
+            with patch('ground_sampling.sample_heights', side_effect=sample):
+                return list(_cuts(road, None, [40., 340.], np.random.default_rng(0)))
+        good = cuts(0.)
+        self.assertTrue(good)
+        self.assertTrue(all(68. <= c[0] <= 312. and c[1] == 1 for c in good))
+        self.assertFalse(cuts(1.2))  # a tempting slope high above the lane
+        self.assertFalse(cuts(-2.))
+
+    def test_exposed_foot_must_stay_near_the_bank_and_off_every_arm(self):
+        from unittest.mock import patch
+        from scipy.spatial import cKDTree
+        from desert_relief import _seat_cut, FACE
+        from greece_soft_fill import _RoadProfiles
+
+        s = np.arange(201.)
+        track = SimpleNamespace(station=s, width=np.full_like(s, 5.), info={},
+                                points=np.c_[s, s*0., s*0.],
+                                road={'road_right': np.tile([0., 1.], (len(s), 1))})
+        track.index = cKDTree(track.points[:, :2])
+        road = _RoadProfiles(track, measure=False)
+        points = np.c_[np.linspace(92., 108., 100), np.full(100, 3.7), np.linspace(-.2, .68, 100)]
+        def fit(delta, height=0., protected=None):
+            with patch('ground_sampling.sample_heights', return_value=np.full(100, height)):
+                return _seat_cut(None, road, (100., 1), FACE, points+delta, protected, None)
+        self.assertGreater(fit([0., 0., 0.]), 0.)
+        self.assertIsNone(fit([0., 3., 0.]))
+        self.assertIsNone(fit([0., -.7, 0.]))
+        self.assertIsNone(fit([0., 0., 1.], height=1.))
+        self.assertIsNone(fit([30., 0., 0.]))
+        self.assertIsNone(fit([0., -7.4, 0.]))
+        self.assertIsNone(fit([0., 0., 0.], protected=cKDTree([[93., 4.]])))
+
+    def test_similar_cuts_need_more_space_even_across_a_hairpin(self):
+        from desert_relief import _spaced, FACE, LEDGE
+
+        centres = [(np.zeros(2), 20., FACE, 300.)]
+        def available(path, s, distance):
+            return _spaced(centres, np.array([distance, 0.]), s, path)
+        self.assertFalse(available(FACE, 160., 125.))
+        self.assertFalse(available(FACE, 600., 56.))
+        self.assertTrue(available(FACE, 600., 61.))
+        self.assertFalse(available(LEDGE, 330., 25.))
+        self.assertFalse(available(LEDGE, 650., 18.))
+        self.assertTrue(available(LEDGE, 340., 25.))
 
     def test_distant_references_share_a_frame_outside_the_corridor(self):
         from desert_relief import distant_sites, FOOTHILL, DISTANT

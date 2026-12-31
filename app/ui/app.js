@@ -1523,9 +1523,9 @@ const greeceFillUI=new GreeceFillUI({
  finishStroke:()=>{stopNavigation();if(gesture)finish(null,false);},
  simple,
  onReady:reviewRoad,
- apply:(placements,forest,preset,pavement)=>{
+ apply:(placements,forest,preset,pavement,sketch)=>{
   const before=snapshot(true);
-  applyGreeceFill(doc,placements,forest,preset,pavement);
+  applyGreeceFill(doc,placements,forest,preset,pavement,sketch);
   syncFar();syncRoadWidth();
   record(before);
  },

@@ -33,6 +33,17 @@ class Plane:
 
 
 class DepositTests(TestCase):
+    def test_deposits_start_in_the_blend_without_touching_the_lane(self):
+        for extension, setback in ((0., 0.), (.3, 0.), (1.2, 0.), (5.5, 4.3), (12., 10.8)):
+            self.assertAlmostEqual(banks._deposit_offset(extension), setback)
+            strips = list(banks._deposits(straight(), [40., 1160.], Plane(0.), np.zeros(3), [],
+                                          banks._deposit_offset(extension)))
+            self.assertTrue(strips)
+            for p, _, _, side in strips:
+                cross = p[:, :, 1]*side-2.5
+                self.assertGreater(cross.min(), .025)
+                self.assertLess(np.median(cross[:, 0]), max(.20, extension-1.))
+
     def test_strip_tapers_below_ground_and_keeps_clear(self):
         support = Plane(.18)
         blocked = [(cKDTree([[x, 3.6] for x in range(350, 490)]), .9)]

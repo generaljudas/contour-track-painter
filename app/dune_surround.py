@@ -107,6 +107,42 @@ def _bank_elevations(rim, xy, distance, local):
     return out
 
 
+def _open_valley(track, rim, xy, d, uv, edge, z):
+    """Find the falling bank across the survey and open a view beyond it."""
+    from habitat import noise, smooth
+
+    # A climbing road can run across the hillside. Measure the average fall
+    # away from the road, independent of the direction the car will travel.
+    distance, nearest = cKDTree(track.points[:, :2]).query(rim[:, :2])
+    diff = rim-track.points[nearest]
+    span = np.maximum(distance, 5.)
+    slope = np.clip(diff[:, 2]/span, -.4, .4)
+    low = -np.mean(diff[:, :2]/span[:, None]*slope[:, None], axis=0)
+    strength = np.linalg.norm(low)
+    relief = np.ptp(track.points[:, 2])
+    # Keep the rolling hills on flat surveys and avoid forcing one valley
+    # floor across two vastly different elevations on a mountain pass.
+    amount = smooth((strength-.012)/.048)*smooth((470.-relief)/250.)
+    if not amount:
+        return z
+    cross = (xy-np.median(rim[:, :2], axis=0))@(low/strength)
+    seam = 203.*noise(uv, 1050., 301)+43.*noise(uv, 375., 307)
+    valley = smooth((cross+seam+420.)/565.)
+
+    # The planted slope levels off before the distant material takes over.
+    # Keep the more distant rise beyond the scrub, even on long roads
+    # whose centre lies well uphill. The cross term breaks up parallel bands.
+    rise = smooth((.23*cross+.77*d-1680.)/2330.)
+    plain = np.median(track.points[:, 2])-157.+108.*rise
+    plain += (10.+34.*rise)*noise(uv, 970., 262)+(3.+19.*rise)*noise(uv, 380., 171)
+    floor = 1.-np.maximum(0., 1.-np.maximum(0., d-44.)/895.)**1.55
+    field = edge+(plain-edge)*floor
+    weight = amount*valley*smooth((d-22.)/143.)
+    spur = smooth((noise(uv, 440., 249)+.28)/.65)
+    weight *= 1.-(.20+.54*spur)*(1.-smooth((d-260.)/530.))
+    return z+(field-z)*weight
+
+
 def _exterior(track, rim, edges, ridge, forest=False, elatia=False):
     # The North Wales showcase retains the original, untrimmed landscape frame.
     centre = (np.array([1343.4420799999998, 342.77707999999996]) if ridge else
@@ -220,6 +256,7 @@ def _exterior(track, rim, edges, ridge, forest=False, elatia=False):
             heights += (77.-_dune_relief(uv))*.82*smooth((distance-550.)/1250.)
             heights += 13*noise(uv, 86., 307)*smooth((distance-920.)/930.)
             heights += (26*noise(uv, 220., 84)+16*noise(uv, 120., 9))*smooth((distance-550.)/920.)
+            heights = _open_valley(track, rim, exterior, distance, uv, edge_height, heights)
         if samples is not None and len(samples):
             # Fade measured relief into the procedural surface at the far margin.
             z = heights[:len(samples)]

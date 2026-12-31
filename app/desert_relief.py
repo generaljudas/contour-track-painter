@@ -6,7 +6,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 
-@lru_cache(8)
+@lru_cache(12)
 def _outline(path, step=.16):
     """Measure the open edges of an installed mesh, welding UV splits first."""
     from assets import native_mesh
@@ -131,18 +131,26 @@ def structures(sites, track, fit, start):
         record.update(mesh=site['mesh'], stream_with_route=far, placement_ids=['desert-range-'+str(i)])
         yield record, (prefix+record['copy_id']+'.umap', data)
 
+
 FACE = '/Game/Environments/GreeceS3Elatia/GeneratedSplits/SM_GreElaRockfaceATrack0907_Split_0'
 STONE = '/Game/Props/GreeceProps/GreElaRockfaces/MI_GreElaRockfaceATrack0907'
 
 
-# Mesh, matching installed material, scale range, separation in metres.
 _LOU = '/Game/Environments/GreeceS4Loutraki/GeneratedSplits/SM_GreLou'
 _LOU_MAT = '/Game/Props/GreeceProps/GreLouRockfaces/MI_GreLou'
+LEDGE = _LOU+'RockfaceATrack1014_Split_0'
+SPUR = _LOU+'RockfaceBTrack1109_Split_0'
+OUTCROP = _LOU+'RockfaceATrack0913_Split_0'
+# Keep superseded references readable during a bank or replay
+# edit. The roadside fit below uses only cuts from beside a driving lane.
 WALLS = {
-    FACE: (STONE, .49, .94, 34.),
-    _LOU+'RockfaceATerrain0302_Split_0': (_LOU_MAT+'RockfaceATerrain0302', .20, .34, 90.),
-    _LOU+'CliffATrack1215_Split_0': (_LOU_MAT+'CliffATrack1215', .11, .185, 97.),
-    _LOU+'RockfaceBTrack1109_Split_0': (_LOU_MAT+'RockfaceBTrack1109', .88, 1.83, 19.),
+    FACE: STONE,
+    OUTCROP: _LOU_MAT+'RockfaceATrack0913',
+    _LOU+'RockfaceBTrack0705_Split_0': _LOU_MAT+'RockfaceBTrack0705',
+    LEDGE: _LOU_MAT+'RockfaceATrack1014',
+    SPUR: _LOU_MAT+'RockfaceBTrack1109',
+    _LOU+'RockfaceATerrain0302_Split_0': _LOU_MAT+'RockfaceATerrain0302',
+    _LOU+'CliffATrack1215_Split_0': _LOU_MAT+'CliffATrack1215',
 }
 
 
@@ -197,27 +205,141 @@ def _bank_frame(slope):
     return np.stack([np.cross(uphill, normal), uphill, normal])
 
 
-def _fitted_axes(edge, basis, slope, scale, pivot, outward, ground):
-    """Fit a bank plane over the footprint. A single triangle can face up a spur."""
+def _fitted_axes(edge, basis, slope, scale, pivot, outward, ground, *, tilt=1.):
+    """Read the grade under the whole perimeter, then lean its back into the hill."""
     from ground_sampling import sample_heights
 
-    trial = edge[::5]@(basis.T@_bank_frame(slope))*scale+pivot
-    surface = sample_heights(ground, trial[:, :2])
+    xy = edge[::5]@(basis.T@_bank_frame(slope))[:, :2]*scale
+    surface = sample_heights(ground, xy+pivot[:2])
     if not np.isfinite(surface).all():
         return None
-    design = np.c_[trial[:, :2]-pivot[:2], np.ones(len(trial))]
-    fit, _, rank, _ = np.linalg.lstsq(design, surface-pivot[2], rcond=None)
+    design = np.c_[xy, np.ones(len(xy))]
+    fit, _, rank, _ = np.linalg.lstsq(design, surface, rcond=None)
     grade = np.linalg.norm(fit[:2])
-    if rank < 3 or not (.43 < grade < 1.72 and fit[:2]@outward > .89*grade):
+    if rank < 3 or not (.19 < grade < 1.32 and fit[:2]@outward > .89*grade):
         return None
-    return basis.T@_bank_frame(fit[:2])
+    return basis.T@_bank_frame(fit[:2]*tilt)
 
 
-def rock_faces(track, mesh, placed, *, layout=None):
-    """Only seat a continuous limestone face when the full perimeter can be buried."""
+def _cuts(road, ground, gates, rng):
+    """Find the foot of a climb. Skip high shelves and valleys across another turn."""
+    from ground_sampling import sample_heights
+
+    stations = np.repeat(np.arange(gates[0]+28., gates[-1]-28., 5.), 2)
+    if not len(stations):
+        return
+    i, t = road._rows(stations)
+    side = np.tile([1., -1.], len(i)//2)
+    outward = road.right[i]*(1.-t[:, None])+road.right[i+1]*t[:, None]
+    outward *= side[:, None]/np.maximum(np.linalg.norm(outward, axis=1, keepdims=True), 1.e-9)
+    width = np.interp(stations, road.station, road.width)
+    edge = road.centres[i]+t[:, None]*road.segment[i]+outward*width[:, None]*.5
+    reference = np.interp(stations, road.station, road.track.points[:, 2])
+    offsets = np.array([1.6, 3.5, 5.5, 8.5])
+    probes = edge[:, None, :]+outward[:, None, :]*offsets[None, :, None]
+    slopes = np.empty_like(probes)
+    z = sample_heights(ground, probes.reshape(-1, 2), gradients=slopes.reshape(-1, 2))
+    z = z.reshape(len(i), -1)-reference[:, None]
+    grade = (z[:, -1]-z[:, 0])/(offsets[-1]-offsets[0])
+    across = np.einsum('ijk,ik->ij', slopes, outward)
+    good = ((grade > .205) & (grade < 1.33) & (z[:, 0] < .9) & (z[:, 0] > -.72)
+            & (z[:, 2] > .58) & (z[:, 2] < 4.2) & (np.median(across[:, 1:], axis=1) > .16))
+    score = np.minimum(.86, grade)*.45-.36*abs(grade-.53)+rng.uniform(-.16, .16, len(i))
+    for j in np.argsort(-score):
+        if good[j]:
+            slope = np.median(slopes[j, 1:], axis=0)
+            if slope@outward[j] > .15:
+                yield stations[j], side[j], edge[j], outward[j], slope, grade[j]
+
+
+def _fit_cut(ground, road, cut, rim, basis, scale, rng):
+    """Anchor the low end, accounting for bends, before burying the rim."""
+    from ground_sampling import sample_heights
+
+    _, _, foot, direction, slope, _ = cut
+    target = rng.uniform(.83, 1.25)
+    turn = _yaw(rng.uniform(-.09, .09))@basis
+    trial = rim@(turn.T@_bank_frame(slope))[:, :2]*scale
+    pivot = foot+direction*(target-(trial@direction).min())
+    axes = _fitted_axes(rim, turn, slope, scale, pivot, direction, ground,
+                        tilt=rng.uniform(.77, .935))
+    if axes is None:
+        return None
+    border = rim@axes*scale
+    pivot = foot+direction*(target-(border[:, :2]@direction).min())
+    # A straight tangent underestimates the necessary setback on a curve.
+    distance = road._project(border[::8, :2]+pivot, sorted_candidates=True)[3]
+    pivot += direction*np.clip(target-distance.min(), -.24, 2.2)
+    gap = sample_heights(ground, border[:, :2]+pivot)-border[:, 2]
+    if not np.isfinite(gap).all():
+        return None
+    return axes, np.r_[pivot, gap.min()-.11]
+
+
+def _seat_cut(ground, road, cut, path, shape, protected, layout):
+    """Hide the pale skirt. Test the nearest visible rocks against the lane."""
+    from ground_sampling import sample_heights
+
+    xy = shape[:, :2]
+    above = shape[:, 2]-sample_heights(ground, xy)
+    if not np.isfinite(above).all() or not .22 < above.max() < 1.9:
+        return None
+    if path == FACE:
+        drop = np.clip(np.percentile(above, 81)-.02, .20*above.max(), .67*above.max())
+    elif path == LEDGE:
+        drop = np.clip(np.percentile(above, 72)-.046, .024*above.max(), .42*above.max())
+    else:
+        drop = np.clip(np.percentile(above, 66)-.04, 0., .4*above.max())
+    exposed = above > drop+.035
+    # The flanks of this broad cut can run far into the hill.
+    minimum = .042 if path == OUTCROP else .125
+    if np.mean(exposed) < minimum or above.max()-drop < .165:
+        return None
+    # Reserve even the buried skirt to protect manual scenery, tape and
+    # neighbouring road arms when a future banking edit lowers the terrain.
+    if protected and protected.query(xy)[0].min() < 1.6:
+        return None
+    if layout and not _clear_dressing(xy, layout):
+        return None
+    station, side = cut[:2]
+    s, which, _, clearance = road._project(xy, sorted_candidates=True)
+    if clearance.min() < .75 or np.any(abs(s-station) > 26.) or np.any(which != side):
+        return None
+    nearest = clearance[exposed].min()
+    foot = exposed & (clearance < nearest+.88)
+    level = np.interp(s[foot], road.station, road.track.points[:, 2])
+    toe = np.median(shape[foot, 2]-drop-level)
+    if nearest <= 3.1 and -.50 <= toe <= .94:
+        return drop
+    return None
+
+
+def _spaced(centres, foot, station, path):
+    """Avoid a row of repeats and preserve a gap across nearby arms."""
+    for centre, margin, previous, s in centres:
+        same = path == previous
+        if abs(station-s) < (145. if same else 34.):
+            return False
+        gap = max(margin, 60. if same else 0.)
+        if math.hypot(foot[0]-centre[0], foot[1]-centre[1]) < gap:
+            return False
+    return True
+
+
+def _cut_basis(path, rim):
+    # This asymmetric face has its raised rock near an end.
+    # Use the supporting facet there instead of the one beneath the centre.
+    if path == OUTCROP:
+        slope = np.array([-.227, .520])
+    else:
+        slope = _support_slope(rim)
+    return _bank_frame(slope)
+
+
+def rock_faces(track, mesh, placed, *, gates, layout=None):
+    """Use complete, non-colliding cuts or leave the natural bank uncovered."""
     from assets import native_mesh
     from greece_soft_fill import _RoadProfiles, PREFIX
-    from ground_sampling import sample_heights
     from project import Ground
 
     road = _RoadProfiles(track, measure=False)
@@ -225,79 +347,42 @@ def rock_faces(track, mesh, placed, *, layout=None):
     ground = Ground(dict(track.road, terrain=dict(track.road['terrain'], background=extra)))
     manual = [[p['x'], p['y']] for p in placed if not p['id'].startswith(PREFIX)]
     protected = cKDTree(manual) if manual else None
-    rng = np.random.default_rng(479822)
-    station = np.repeat(np.arange(road.start+42., road.end-42., 5.), 6)
-    if not len(station):
-        return []
-    rows, u = road._rows(station)
-    side = np.tile([1., -1.], len(rows)//2)
-    direction = road.right[rows]*side[:, None]
-    width = np.interp(station, road.station, track.width)
-    distance = (width/2+np.repeat(np.tile([5., 8., 12.], len(rows)//6), 2)
-                + rng.uniform(-1., 1., len(rows)))
-    xy = road.centres[rows]+u[:, None]*road.segment[rows]+distance[:, None]*direction
-    slopes = np.empty_like(xy)
-    z = sample_heights(ground, xy, gradients=slopes)
-    grade = np.linalg.norm(slopes, axis=1)
-    road_z = np.interp(station, road.station, track.points[:, 2])
-    good = ((z > road_z+.84) & (grade > .49) & (grade < 1.82)
-            & ((slopes*direction).sum(axis=1) > grade*.88))
-    if not good.any():
+    rng = np.random.default_rng(127903)
+    cuts = list(_cuts(road, ground, gates, rng))
+    if not cuts:
         return []
     sites, centres = [], []
-    # Long shelves need nearly planar cuts. Fit those first. The short profile
-    # can follow a steeper grade change without a visible edge.
-    for mesh_path, (material, low, high, spacing) in WALLS.items():
-        midpoint, edge = _outline(mesh_path)
-        local = native_mesh(mesh_path)['vertices']/100.-midpoint
-        edge = edge-midpoint
-        basis = _bank_frame(_support_slope(edge))
-        small = spacing < 30.
-        # Prefer sheltered sloping banks, including places above a rock toe.
-        low_bank = z-road_z < (6.8 if small else 9.)
-        rows = np.flatnonzero(good & low_bank & (grade > (.49 if small else .55)))
-        weights = (np.minimum(grade[rows], 1.1)+rng.uniform(-.16, .16, len(rows))
-                   -.075*(distance[rows]-7.)-.035*(z[rows]-road_z[rows]))
-        for i in rows[np.argsort(-weights)]:
-            if len(sites) >= math.ceil((road.end-road.start)/45.):
-                break
-            if any(np.linalg.norm(other-xy[i]) < (spacing if kind == mesh_path else 13.)
-                   for other, kind in centres):
+    limit = math.ceil((gates[-1]-gates[0])/40.)
+    # Use the larger ledges first. Keep the short spur for narrow gaps.
+    for path, low, high, spacing in (
+            (LEDGE, .42, .76, 44.), (FACE, .50, .87, 40.),
+            (OUTCROP, .52, .69, 48.), (SPUR, .77, 1.36, 16.)):
+        midpoint, border = _outline(path)
+        rim = border-midpoint
+        basis = _cut_basis(path, rim)
+        local = native_mesh(path)['vertices']/100.-midpoint
+        for cut in cuts:
+            if len(sites) >= limit:
+                return sites
+            station, _, foot, _, _, grade = cut
+            if path == LEDGE and grade < .345:
                 continue
-            if protected and protected.query(xy[i])[0] < (4. if small else 6.):
+            if not _spaced(centres, foot, station, path):
+                continue
+            if protected and protected.query(foot)[0] < 3.:
                 continue
             scale = rng.uniform(low, high)
-            pivot = np.r_[xy[i], z[i]]
-            turn = _yaw(rng.uniform(-.21, .21))@basis
-            axes = _fitted_axes(edge, turn, slopes[i], scale, pivot, direction[i], ground)
-            if axes is None:
+            placement = _fit_cut(ground, road, cut, rim, basis, scale, rng)
+            if placement is None:
                 continue
-            border = edge@axes*scale+pivot
-            gap = sample_heights(ground, border[:, :2])-border[:, 2]
-            if not np.isfinite(gap).all() or gap.min() < -4.5:
-                continue
-            pivot[2] += gap.min()-(.082 if small else .12)
+            axes, pivot = placement
             shape = local@axes*scale+pivot
-            exposed = shape[:, 2]-sample_heights(ground, shape[:, :2])
-            if (not np.isfinite(exposed).all() or exposed.max() > 2.4
-                    or np.mean(exposed > .04) < .14 or exposed.max() < .19):
+            drop = _seat_cut(ground, road, cut, path, shape, protected, layout)
+            if drop is None:
                 continue
-            # Protect every arm, including the other side of a hairpin.
-            all_xy = shape[:, :2]
-            if protected and protected.query(all_xy)[0].min() < 1.6:
-                continue
-            if road._project(all_xy, sorted_candidates=True)[3].min() < 2.5:
-                continue
-            # Reserve the buried apron too. A later bank edit can change
-            # which vertices are above the final surface, but never their XY.
-            if layout and not _clear_dressing(all_xy, layout):
-                continue
-            # Bury the smooth skirt below the stone tips on a broad scree
-            # patch. Retain at least the minimum usable fraction of the face.
-            if mesh_path == FACE:
-                pivot[2] -= np.clip(np.percentile(exposed, 86.)-.04, 0., .075)
-            sites.append(dict(mesh=mesh_path, material=material,
+            pivot[2] -= drop
+            sites.append(dict(mesh=path, material=WALLS[path],
                               position=(pivot-midpoint@axes*scale).tolist(),
-                              axes=axes.tolist(), scale=scale, station_m=round(station[i], 2)))
-            centres.append((xy[i], mesh_path))
+                              axes=axes.tolist(), scale=scale, station_m=round(station, 2)))
+            centres.append((foot, scale*spacing, path, station))
     return sites
