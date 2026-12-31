@@ -8,9 +8,10 @@ from habitat import noise, smooth
 REACH = 1500.
 
 
-def candidates(track, ground, plane):
+def candidates(track, ground, plane, *, elatia=False):
     rng = np.random.default_rng(90927 if plane else 24387)
-    xy = lattice(track, 21. if plane else 9., REACH, rng)
+    pitch = 12.2 if elatia else 9.
+    xy = lattice(track, 21. if plane else pitch, REACH, rng)
     distance, index = track.index.query(xy)
     # Break up the outer edge in broad stands and leave gaps across valleys.
     patch = .6*noise(xy, 112., 27)+.4*noise(xy, 42., 19)
@@ -38,7 +39,15 @@ def candidates(track, ground, plane):
         z = np.minimum(z, zs.min(axis=0))-.45
         z[zs.max(axis=0)-z > scale*.42] = np.nan
     else:
-        scale = rng.uniform(1.18, 1.83, len(xy))
+        if elatia:
+            # On distant Elatia slopes large crowns are cheaper than many
+            # tightly packed small proxies. Stagger the change across stands.
+            d = np.linalg.norm(track.points[index, :2]-xy, axis=1)
+            scale = rng.uniform(1.18, 1.83, len(xy))
+            mature = rng.random(len(xy)) < .83*smooth((d-305.)/370.)
+            scale[mature] = rng.uniform(1.84, 2.08, mature.sum())
+        else:
+            scale = rng.uniform(1.18, 1.83, len(xy))
         angle = rng.uniform(-np.pi, np.pi, len(xy))
         z -= .21
     return [dict(id=('treeline-' if plane else 'proxy-')+str(i), mesh=int(plane),
@@ -48,13 +57,13 @@ def candidates(track, ground, plane):
             if np.isfinite(h)]
 
 
-def encode(track, mesh, fit, start, progress):
+def encode(track, mesh, fit, start, progress, *, elatia=False):
     from project import Ground
     from native_foliage import PROXY_TREE, TREELINE
     from new_stage_cook import encode_cells
     vertices, faces = mesh[:2]
     ground = Ground(dict(track.road, terrain={'skyline':dict(vertices=vertices, triangles=faces)}))
-    trees = candidates(track, ground, False)
+    trees = candidates(track, ground, False, elatia=elatia)
     planes = candidates(track, ground, True)
     assets = [dict(path=PROXY_TREE), dict(path=TREELINE)]
     records, cells = encode_cells(trees+planes, assets, fit, track, True, progress,

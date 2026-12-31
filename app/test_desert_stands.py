@@ -1,0 +1,76 @@
+"""Check the joint apron and the low cover using synthetic survey geometry."""
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+from desert_stands import SHRUBS, _space, hillside, small_shrubs
+from greece_soft_fill import _RoadProfiles
+
+
+class DesertStandTests(TestCase):
+    def setUp(self):
+        s = np.arange(501.)
+        points = np.column_stack([s, s*0., s*0.])
+        self.track = SimpleNamespace(ground=None, info={}, station=s, points=points,
+                                     index=cKDTree(points[:, :2]), width=s*0.+5.,
+                                     road=dict(road_right=np.tile([0., 1.], (len(s), 1))))
+
+    def test_joint_spacing_keeps_the_author_and_thins_the_generated_apron(self):
+        def plant(label, x, y, asset=SHRUBS[0]):
+            return dict(id=label, asset=asset, x=x, y=y, scale=1.)
+
+        hand = plant('hand', 112., 85.)
+        grass = plant('grass', 112., 85., 'grass')
+        edit = plant('apron', 112., 85.)
+        near = plant('near', 114., 10.)
+        source = [edit, grass, near]
+        generated, band = hillside(self.track, source, [hand])
+        self.assertEqual([grass, near], band)
+        self.assertEqual([edit, grass, near], source)
+        self.assertEqual((generated, band), hillside(self.track, source, [hand]))
+        self.assertEqual(len(generated), len({r['id'] for r in generated}))
+        xy = np.array([[p['x'], p['y']] for p in generated])
+        self.assertGreater(np.min(np.linalg.norm(xy-[112., 85.], axis=1)), 2.)
+        distance = self.track.index.query(xy)[0]
+        self.assertTrue(((distance >= 20.) & (distance < 450.)).all())
+        self.assertGreater(xy[:, 1].max(), 375.)
+        self.assertLess(xy[:, 1].min(), -375.)
+        neighbour = cKDTree(xy).query(xy, k=2)[0][:, 1]
+        inner = (distance > 75.) & (distance < 135.)
+        far = (distance > 190.) & (distance < 320.)
+        self.assertTrue(4.8 < np.median(neighbour[inner]) < 7.0)
+        self.assertGreater(np.median(neighbour[far]), np.median(neighbour[inner])+1.)
+        self.assertEqual(hillside(self.track, [], [])[1], [])
+
+    def test_spacing_uses_priority_and_local_crowns(self):
+        xy = np.array([[0., 1.], [0., 2.], [0., 4.5], [0., 9.5]])
+        take = _space(xy, np.array([1., 2., 4., 4.]), np.array([.6, .84, .75, .6]))
+        np.testing.assert_array_equal(take, [False, True, False, True])
+
+    def test_low_scrub_protects_apex_clearance_and_hand_placements(self):
+        road = _RoadProfiles(self.track, measure=False)
+        road.cover_turn = np.full(len(road.station), 23.)
+        names = SHRUBS+['/Game/Foliage/Trees/Boxthorn/SM_Boxthorn04']
+        radii = np.array([4.36, 2.1, 2.94, .2])
+        points = np.zeros((1, 10))
+        points[0, :4] = [250., -6., 0., 1.]
+        args = road, names, radii, points, [[175., -6.]], 'test-'
+
+        def surface(ground, xy, grades):
+            grades[:] = np.where(xy[:, 0] > 300., .81, .18)
+            return grades*xy[:, 1]
+
+        with patch('ground_sampling.sample_heights', surface):
+            output = small_shrubs(*args)
+            self.assertEqual(output, small_shrubs(*args))
+            self.assertFalse(small_shrubs(road, [], [], [], [], 'test-'))
+        self.assertGreater(len(output), 12)
+        for p in output:
+            radius = radii[names.index(p['asset'])]*p['scale']
+            self.assertLess(p['y'], -2.5-1.2-radius)
+            self.assertLessEqual(p['x'], 300.)
+            self.assertGreater(np.hypot(p['x']-175., p['y']+6.), .95+radius)
+            self.assertGreater(np.hypot(p['x']-250., p['y']+6.), 2.)

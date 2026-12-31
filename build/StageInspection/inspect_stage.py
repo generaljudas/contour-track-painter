@@ -292,14 +292,18 @@ def choose(args):
         print(f"{i:2}. {road['title']}   {road['length']/1000:.2f} km   {road['stage']}")
     if not args.choose:
         return
-    print("\nStart and finish are always included.")
+    if not (args.only or args.desert or args.repeat):
+        print("\nStart and finish are always included.")
     number = input("Stage number (Enter to cancel)  ").strip()
     if not number:
         return
     if not number.isdecimal() or not 1 <= int(number) <= len(roads):
         raise ValueError("Choose a listed stage number.")
     args.stage = roads[int(number)-1]["stage"]
-    args.step = float(input("Photo spacing in metres [250]  ") or 250)
+    if args.desert or args.repeat:
+        return
+    if not args.only:
+        args.step = float(input("Photo spacing in metres [250]  ") or 250)
     modes = {"1": ["road"], "2": ["wide"], "3": ["gravel"], "4": ["wide", "gravel"],
              "5": ["road", "gravel"], "6": ["driver"], "7": ["driver", "ridge"]}
     print("1 Road and verges    2 Wide    3 Gravel    4 Wide and gravel    5 Road and gravel")
@@ -317,7 +321,9 @@ def main():
     marks = parser.add_mutually_exclusive_group()
     marks.add_argument("--extra", nargs="+", type=float, default=[])
     marks.add_argument("--only", nargs="+", type=float, help="Capture only these timing distances in metres")
-    parser.add_argument("--views", nargs="+", choices=VIEWS, default=["road"])
+    marks.add_argument("--desert", action="store_true", help="Check wear, shoulders, cuts and a four-way ridge")
+    marks.add_argument("--repeat", type=Path, help="Revisit up to ten views from a previous route.json")
+    parser.add_argument("--views", nargs="+", choices=VIEWS)
     parser.add_argument("--settle", type=float, default=0.95)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--quick-drive", type=Path)
@@ -335,7 +341,14 @@ def main():
         parser.error("Use 0.25 to 15 seconds of settling.")
     if args.capture and (not args.quick_drive or not args.quick_drive.is_file() or not args.stage):
         parser.error("Capture requires a stage and --quick-drive pointing to Quick Drive.exe.")
-    info, bin_dir = installed(args.stage, args.step, args.views, args.only or args.extra)
+    if (args.desert or args.repeat) and args.views:
+        parser.error("The desert and repeat options already define camera angles.")
+    previous = json.loads(args.repeat.read_bytes()) if args.repeat else None
+    if previous is not None:
+        args.wet = args.wet or previous.get("wetness_percent") == 100
+        args.lighting = args.lighting or bool(previous.get("lighting"))
+    options = {"desert": True} if args.desert else {"repeat": previous} if previous is not None else {}
+    info, bin_dir = installed(args.stage, args.step, args.views or ["road"], args.only or args.extra, **options)
     if args.only:
         selected = set(args.only)
         info["shots"] = [s for s in info["shots"] if s["metres"] in selected]

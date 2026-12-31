@@ -113,16 +113,10 @@ def read_scene(rows, read, origin, *, greece, forest):
         payload = Package(read(row["copy_id"]))
         if row["component"] == "DecalComponent":
             # A projected texture cannot occlude the car. Only accept the
-            # verified single-component Elatia tyre-mark cell here.
-            from gravel_marks import MARK
-            from native import import_path
-            from stagegen.extract.unversioned import Reader
-            component = payload.exports[1]
-            reader = Reader(payload.export_bytes(component))
-            if (count != 1 or row["mesh"] != MARK or component.name != "NewDecalComponent"
-                    or component.class_index != 0x6acba4f2688fccc9
-                    or reader.header_full() != ([0, 15, 16, 17], [])
-                    or import_path(payload, reader.i32()) != MARK):
+            # verified single-component gravel projection layouts here.
+            from gravel_marks import projection
+            material, _ = projection(payload, payload.exports[1])
+            if count != 1 or row["mesh"] != material:
                 raise ValueError("Unrecognized projected gravel detail in the replay check.")
             continue
         if row["component"] == COMPONENT:

@@ -129,6 +129,10 @@ class GravelUVTests(unittest.TestCase):
         self.assertEqual(current.pop('gravel_uv'), VERSION)
         self.assertEqual(current.pop('gravel_surface'), 'elatia-blend-v1')
         self.assertEqual(writers(wear=True)['gravel_surface'], 'elatia-wear-v2')
+        for key in ('verge_contact', 'gravel_banks', 'desert_stands'):
+            self.assertEqual(writers(wear=True)[key], 3 if key == 'gravel_banks' else 1)
+            self.assertNotIn(key, writers(forest=True))
+            self.assertNotIn(key, writers())
         self.assertEqual(current.pop('instance_bounds'), 3)
         pinned = writers(driver_trial=True)
         self.assertEqual(pinned.pop('replay'), 4)

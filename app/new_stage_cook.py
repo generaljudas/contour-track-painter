@@ -49,6 +49,10 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         from gravel_surface import profile
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = profile(forest, wear)[0]
+        if wear and not forest:
+            versions['verge_contact'] = 1
+            versions['gravel_banks'] = 3
+            versions['desert_stands'] = 1
         if forest:
             from native_cook import FOREST_PACKING
             versions['forest'] = 11
@@ -721,7 +725,13 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
                               forest_instances=sum(len(r['placement_ids']) for r in edge))
     if (desert or fade) and not driver_trial:
         progress('Growing Elatia boxthorn and pine stands on the surrounding hills.')
-        hills = dune_fade.mountain_rows(track)
+        if desert:
+            from desert_stands import hillside
+            from greece_soft_fill import generate
+            band = generate(track, progress, exterior=True)['placements']
+            hills, band = hillside(track, band, placed)
+        else:
+            hills = dune_fade.mountain_rows(track)
         edge, extra, cliffs = dune_fade.encode(
             track, sand[0], placed, fit, len(records)+len(course_records), progress,
             band=hills, mountains=True, **order_options)
@@ -738,22 +748,32 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
             edge, extra = scatter(forward, track, saved['native_world']['sector_stations_m'], fit,
                                   len(records)+len(course_records), progress, fresh=fresh)
             horizon_report['road_stones'] = sum(r['instances'] for r in edge)
+            horizon_report['verge_contact'] = 1
             streams.extend(edge)
             course_records.extend(edge)
             outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
-            from gravel_marks import encode as gravel_marks
+            from dressing_layout import read_layout
+            from gravel_banks import append as build_gravel_banks
+            from gravel_marks import MARK, OUTCROP, encode as gravel_marks
+            progress('Blending short gravel banks into the shoulders.')
+            layout = read_layout(dressing, origin, extras.__getitem__) if dressing else None
+            gates = saved['native_world']['sector_stations_m']
+            forward, projections = build_gravel_banks(forward, track, gates, fit, placed, layout,
+                                                       joined, horizon_report)
             progress('Fitting short groups of tyre impressions to braking zones.')
-            marks = []
-            for record, (path, raw) in gravel_marks(track, saved['native_world']['sector_stations_m'],
-                                                     fit, len(records)+len(course_records)):
+            marks = {MARK: [], OUTCROP: []}
+            for record, (path, raw) in gravel_marks(track, gates, fit, len(records)+len(course_records),
+                                                     extra=projections):
                 course_records.append(record)
                 streams.append(record)
                 outputs.append((path, raw, shaders, chunk_suffix))
-                marks.append(record['station_m'])
-            horizon_report['tyre_marks_m'] = marks
+                marks[record['mesh']].append(record['station_m'])
+            horizon_report['tyre_marks_m'] = marks[MARK]
+            horizon_report['exposed_rocks_m'] = marks[OUTCROP]
         import desert_skyline
         progress('Fitting lightweight Elatia trees and treelines to distant ridges.')
-        edge, extra, skyline = desert_skyline.encode(track, sand[0], fit, len(records)+len(course_records), progress)
+        edge, extra, skyline = desert_skyline.encode(track, sand[0], fit, len(records)+len(course_records),
+                                                    progress, elatia=desert)
         streams.extend(edge)
         course_records.extend(edge)
         outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
@@ -761,8 +781,6 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         if desert:
             from desert_relief import rock_faces, structures
             progress('Checking the road and all exposed edges of the limestone faces.')
-            from dressing_layout import read_layout
-            layout = read_layout(dressing, origin, extras.__getitem__) if dressing else None
             faces = rock_faces(track, sand[0], placed, layout=layout)
             horizon_report['rock_faces_m'] = [site['station_m'] for site in faces]
             sites = horizon_report.get('mountain_sites', [])+faces
@@ -771,8 +789,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
                 streams.append(record)
                 outputs.append((path, raw, shaders, chunk_suffix))
     if desert:
-        from greece_soft_fill import generate
-        band = generate(track, progress, exterior=True)['placements']
+        horizon_report['desert_stands'] = 1
         edge, extra, cliffs = dune_fade.encode(
             track, sand.pop(), placed, fit, len(records)+len(course_records), progress, band=band, **order_options)
         streams.extend(edge)

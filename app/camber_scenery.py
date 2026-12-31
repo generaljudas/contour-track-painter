@@ -22,11 +22,14 @@ def ground_cover(path, *, forest=False):
     return path in SLOPE_ALIGNED_MESHES or (path in SUPPORTED_MESHES and 'grass' in path.lower())
 
 
-def gravel_cells(records):
+def gravel_cells(records, *, verge=False):
     """Keep the same active-slot order used for incremental erasing."""
     from greece_soft_fill import PREFIX
     from gravel_marks import PEBBLES
+    from ground_contact import VERGE
     stones = (*PEBBLES, '/Game/Props/Rocks/SM_PebblesMerge_01')
+    if verge:
+        stones = (*stones, *VERGE)
     result = {}
     for record in records:
         if record.get('mesh') not in stones:
@@ -43,7 +46,7 @@ def seat_cells(forward, records, outputs, progress, *, forest=False, desert=Fals
     """Fit new unbanked paintings after overlay generation and dune placement."""
     ids = {r['copy_id'] for r in records if ground_cover(r.get('mesh', ''), forest=forest)}
     from desert_relief import wall_cells
-    stones = gravel_cells(records) if desert else {}
+    stones = gravel_cells(records, verge=True) if desert else {}
     walls = wall_cells(records) if desert else {}
     ids.update(stones)
     ids.update(walls)
@@ -83,6 +86,15 @@ class Ground:
         triangles, shifts = [], []
         parts = sections(original)
         final = parts if original is fitted else sections(fitted)
+        # The loose decorative crest covers portions of the actual shoulder.
+        # Do not lift spectator feet or other rooted detail onto the crest.
+        from gravel_banks import MATERIAL
+        if MATERIAL.encode('ascii') in original:
+            from cook import component
+            from native import import_path
+            pk = Package(original)
+            if import_path(pk, component(pk, True)[5][-1]) == MATERIAL:
+                parts, final = parts[:-1], final[:-1]
         for before, after in zip(parts, final, strict=True):
             xyz, faces, _ = arrays(before)
             new, topology, _ = arrays(after) if after != before else (xyz, faces, None)
@@ -253,10 +265,14 @@ def foliage(body, ground, counts, shape=None, mesh=None, *, stones=None):
         prior = matrices[:, :3, :3].copy()
         if stones is not None:
             from gravel_marks import seat_stones
-            from ground_contact import stone_contacts
+            from ground_contact import VERGE, stone_contacts
             mask = active.copy()
             mask[active] = np.fromiter(stones, bool, count=int(active.sum()))
-            seat_stones(ground, stone_contacts(mesh), matrices, positions, mask, dz, counts)
+            fitted = Counter() if mesh in VERGE else counts
+            seat_stones(ground, stone_contacts(mesh), matrices, positions, mask, dz, fitted)
+            if fitted is not counts:
+                for name, total in fitted.items():
+                    counts['verge_'+name] += total
         else:
             fit_roots(ground, shape, matrices, positions, active, dz, counts)
         if not np.array_equal(prior, matrices[:, :3, :3]):
@@ -328,7 +344,9 @@ def dress(raw, ground, counts, *, roots=False, forest=False, stones=None, wall=N
                 from ground_contact import footprint
                 shape = footprint(mesh)
             if flags is not None:
-                require(mesh and mesh.rsplit('/', 1)[-1].startswith('SM_PebblesMerge_'), 'gravel scatter mesh')
+                from ground_contact import VERGE
+                require(mesh and (mesh in VERGE or mesh.rsplit('/', 1)[-1].startswith('SM_PebblesMerge_')),
+                        'gravel scatter mesh')
             write(e, foliage(pk.export_bytes(e), ground, counts, shape, mesh, stones=flags))
         require(flags is None or next(flags, None) is None, 'gravel placement inventory')
         return bytes(out)
@@ -365,6 +383,13 @@ def dress(raw, ground, counts, *, roots=False, forest=False, stones=None, wall=N
                         contacts = True
                     counts['spectators'] += 1
             write(e, block)
+        elif index == 1 and len(pk.exports) == 48 and e.name == 'NewDecalComponent':
+            from gravel_marks import projection
+            _, xyz = projection(pk, e)
+            dz = lift(xyz/100)
+            if dz:
+                write(e, replace_unique(block, xyz, xyz+[0, 0, dz]))
+                counts['projections'] += 1
         elif e.name in ('BodySkeletalMesh', 'StaticMeshComponent0'):
             if len(pk.exports) == 48 and index == 1 and e.name == 'StaticMeshComponent0':
                 from stagegen.build.level import TAILS
@@ -446,7 +471,8 @@ def transfer(parent, directory, change, clone_paint, *, visible=None):
         from desert_relief import wall_cells
         walls = wall_cells(parent.audit['course_cells'])
     if visible is not None and 'road_stones' in (parent.audit.get('horizon') or {}):
-        stones = gravel_cells([*parent.audit['records'], *parent.audit['course_cells']])
+        stones = gravel_cells([*parent.audit['records'], *parent.audit['course_cells']],
+                              verge=bool(parent.audit['horizon'].get('verge_contact')))
     prior = parent.audit.get('camber', {}).get('scenery')
     counts = Counter()
     ground = None

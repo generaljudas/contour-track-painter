@@ -65,11 +65,81 @@ def reader():
     return camber
 
 
-def installed(stage, step, views, extra):
+def desert_points(points, distances, gates, horizon):
+    """Choose six details on the installed geometry, plus a four-way skyline sweep."""
+    if "tyre_marks_m" not in horizon or "rock_faces_m" not in horizon:
+        raise ValueError("This build has no Desert Gravel review stations.")
+    start, end = gates[0], gates[-1]
+    length = end-start
+    chosen = []
+
+    def add(samples, fallback, name, views):
+        # Rank candidates, preferring previously unvisited parts of the road.
+        marks = [round(s-start, 3) for s in samples if start < s < end]
+        if not marks:
+            marks = [round(fallback*length, 3)]
+            name = "Road sample"
+        margin = min(length/12., 55.)
+
+        def space(mark):
+            return min([margin]+[abs(mark-old) for old, _, _ in chosen])
+
+        mark = max(marks, key=space)
+        for view in views:
+            if not any(view == angle and abs(mark-d) < .001 for d, angle, _ in chosen):
+                chosen.append((mark, view, name))
+
+    # Saved stations include the untimed run-in. Approach the detail so that
+    # even a low lens has room to see its transition into the gravel.
+    tyre = np.asarray(horizon["tyre_marks_m"])
+    order = sorted(tyre, key=lambda s: -np.count_nonzero(abs(tyre-s) < 23.))
+    add((s-4.5 for s in order), .19, "Wheel wear", ["driver", "gravel"])
+    banks = sorted(horizon.get("gravel_banks_m", []), key=lambda r: r[0]-r[1])
+    add((a+min((b-a)*.37, 10.) for a, b, _ in banks), .39, "Gravel shoulder", ["driver", "gravel"])
+    add((s-9. for s in horizon["rock_faces_m"]), .61, "Limestone cut", ["driver"])
+    add((s-5. for s in horizon.get("exposed_rocks_m", [])), .8, "Exposed rock", ["gravel"])
+    s = start+np.linspace(.05, .95, 201)*length
+    h = np.interp(s, distances, points[:, 2])
+    score = h-np.interp(np.minimum(s+120., end), distances, points[:, 2])+.25*(h-h.min())
+    add(s[np.argsort(-score, kind="stable")], .5, "Ridge", SWEEP)
+    return sorted(chosen, key=lambda row: row[0])
+
+
+def review_plan(points, distances, gates, picks):
+    shots = []
+    length = gates[-1]-gates[0]
+    for mark, view, label in picks:
+        if view not in VIEWS:
+            raise ValueError("Unknown review view.")
+        # Always calculate the camera from the current installation. A saved
+        # file may request timing distances and angles, never raw game poses.
+        shot, = [s for s in plan(points, distances, gates, length, [view], [mark])
+                 if s["metres"] == mark]
+        if label:
+            shot["feature"] = label
+        shots.append(shot)
+    return shots
+
+
+def repeat_points(info, stage, gates):
+    """Reuse the ten views of an earlier review after rebuilding the same stage."""
+    length = gates[-1]-gates[0]
+    if (info.get("stage") != stage or not math.isclose(info.get("length", -1.), length, abs_tol=.001)
+            or not 0 < len(info.get("shots", [])) <= 10):
+        raise ValueError("Choose a review of the same stage and length with one to ten views.")
+    return [(float(s["metres"]), s["view"], s.get("feature", "")) for s in info["shots"]]
+
+
+def installed(stage, step, views, extra, *, desert=False, repeat=None):
     p = reader().RoadArchive(stage)
     p.verify_install(p.plan_id)
     rows, distances = p.road()
-    shots = plan(rows[:, 9], distances, p.gates, step, views, extra)
+    if desert or repeat is not None:
+        picks = (desert_points(rows[:, 9], distances, p.gates, p.audit.get("horizon") or {})
+                 if desert else repeat_points(repeat, stage, p.gates))
+        shots = review_plan(rows[:, 9], distances, p.gates, picks)
+    else:
+        shots = plan(rows[:, 9], distances, p.gates, step, views, extra)
     info = dict(title=p.audit["title"], level=p.audit["level"], stage=stage,
                 plan=p.plan_id, length=p.gates[-1] - p.gates[0], shots=shots)
     return info, p.mods.parents[2] / "Binaries" / "Win64"

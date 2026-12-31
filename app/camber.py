@@ -419,9 +419,14 @@ def fit_archives(parent, edits, roles, directory, progress, *, fit_verges=True, 
                 if label == 'collision':
                     raw, counts[label] = geometry.collision(raw, change)
                 else:
+                    before = raw
                     raw, counts[label] = geometry.visual(raw, change, paint=role == 'paint')
                     if role == 'paint' and hasattr(parent, 'preserve_edges'):
                         raw = parent.preserve_edges(raw, change)
+                    bank = (prior.get('horizon') or {}).get('gravel_bank_section')
+                    if role == 'paint' and bank is not None:
+                        from gravel_banks import follow_banking
+                        raw = follow_banking(before, raw, bank)
             if label == 'world':
                 after, _ = geometry.corridor(raw)
                 error = geometry.verify_relief(rows, after, angles)

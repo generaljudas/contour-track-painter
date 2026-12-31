@@ -35,6 +35,33 @@ class DesertTests(unittest.TestCase):
         self.assertTrue((result[:2, 3]*1.61 <= .29).all())
         np.testing.assert_equal(result[2:, 3], [1.7, 1.7])
 
+    def test_short_tufts_only_on_rising_banks(self):
+        from habitat import bank_grass, GRASS_HEIGHT, CLUMP, STRAW
+        from ground_contact import FIELD_GRASS
+        points = np.array([[0., 0., 0.], [60., 0., 0.], [120., 0., 0.]])
+        track = SimpleNamespace(ground=None, info={}, station=points[:, 0], points=points,
+                                index=cKDTree(points[:, :2]), width=[5.]*3,
+                                road=dict(road_right=[[0, 1]]*3))
+        road = _RoadProfiles(track, measure=False)
+        grass = [CLUMP, STRAW, FIELD_GRASS]
+
+        def heights(ground, xy, grades):
+            grades[:] = np.where(xy[:, 0] > 95., .99, .47)
+            return xy[:, 1] * grades
+
+        with patch('habitat.sample_heights', heights):
+            rows = bank_grass(road, grass, [[17., 6.]], 'test-')
+            self.assertEqual(rows, bank_grass(road, grass, [[17., 6.]], 'test-'))
+            self.assertFalse(bank_grass(road, [STRAW], [], 'test-'))
+        self.assertGreater(len(rows), 40)
+        self.assertEqual(len(set(r['id'] for r in rows)), len(rows))
+        for row in rows:
+            self.assertLess(row['x'], 95.)
+            self.assertGreater(row['y'], 2.5+.75)
+            self.assertGreater(np.hypot(row['x']-17., row['y']-6.), .38)
+            size = row['scale']*GRASS_HEIGHT[row['asset'].rsplit('/', 1)[-1]]
+            self.assertLessEqual(size, .29 if row['y'] <= 8. else .52)
+
     def test_limestone_only_at_foot_of_uphill_cuts(self):
         from habitat import cut_banks
         points = np.array([[0., 0., 0.], [50., 0., 0.], [100., 0., 0.]])

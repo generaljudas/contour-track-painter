@@ -42,7 +42,20 @@ Run this optional read-only check after installing a new Desert Gravel build. It
 python -B build/StageInspection/desert_check.py $stage
 ```
 
-The JSON report counts generated stone patches, including those on the lane. It flags contact samples more than 4 mm above the visible surface, anchors more than 0.1 mm off the surface, missing ground and exposed edges of fitted limestone faces. It samples those perimeters every 2.5 cm. A failed check returns a nonzero exit status. The check skips manually placed stones and unused instance slots. It cannot detect a material seam or tell whether the road looks natural from the car.
+The JSON report counts generated stone patches, including those on the lane. Builds with the verge pass also report small limestone and litter. For flat twigs and leaves the probes include the edges of a support plane 1.25 mm below the local pivot as well as real low vertices. It flags contact samples more than 4 mm above the visible surface, anchors more than 0.1 mm off the surface, missing ground and exposed edges of fitted limestone faces. It samples those perimeters every 2.5 cm. A failed check returns a nonzero exit status. The check skips manually placed stones and unused instance slots. It cannot detect a material seam or tell whether the road looks natural from the car.
+
+The check also verifies the material and saved station of each gravel decal. For raised gravel it reports maximum height, minimum rim depth and any missing or exposed rim samples. It also checks every deposit vertex and rim midpoint against the final lane triangles. A nonzero `lane_contacts` count fails the check. These measurements use the final installed shoulder, including changes in banking.
+
+## Check the Desert Gravel preset in ten views
+
+Run the first command on a managed Desert Gravel installation. Repeat the second on the same stage after installing a revision. Choose new output folders for each review. Add `--capture --quick-drive $launcher` to each command to start offline Free Practice and collect the photos. Without those arguments the commands only write the camera plans.
+
+```powershell
+python -B $review $stage --desert --lighting --out .local/first
+python -B $review $stage --repeat .local/first/route.json --out .local/second
+```
+
+The first plan approaches a group of tyre marks, a long gravel bank, a fitted limestone face and a patch of exposed rock. It adds four directions from a high point before a descent. The gallery labels any fallback station as a road sample. A repeat uses the original distances, views, starting wetness and lighting mode. It computes camera positions from the newly installed road. Check the result with the comparison tool, which rejects shifted positions or angles.
 
 ## Recheck a few bends
 

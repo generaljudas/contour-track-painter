@@ -391,6 +391,46 @@ def cut_banks(road, assets, manual, prefix):
             for j in np.flatnonzero(keep)]
 
 
+def bank_grass(road, installed, manual, prefix):
+    """Broken tufts where the survey rises away from the gravel."""
+    from ground_contact import FIELD_GRASS
+    names = [STRAW, CLUMP, FIELD_GRASS]
+    if not all(a in installed for a in names):
+        return []
+    rng = np.random.default_rng(76929)
+    n = int(19*(road.end-road.start))
+    station = rng.uniform(road.start, road.end, n)
+    i, t = road._rows(station)
+    axis = road.right[i]*(1.-t[:, None])+road.right[i+1]*t[:, None]
+    axis /= np.maximum(1.e-6, np.linalg.norm(axis, axis=1, keepdims=True))
+    offset = np.interp(station, road.station, road.width)*.5 + rng.uniform(.7, 8., n)
+    xy = road.centres[i]+t[:, None]*road.segment[i] + axis*(offset*rng.choice([-1, 1], n))[:, None]
+    grade = np.empty(n)
+    ground = sample_heights(road.track.ground, xy, grades=grade)
+    height = ground-np.interp(station, road.station, road.track.points[:, 2])
+    rise = np.isfinite(ground) & (height > .05) & (grade > .12) & (grade < .93)
+    if not rise.any():
+        return []
+    xy, grade, height = xy[rise], grade[rise], height[rise]
+    clear = road._project(xy, sorted_candidates=True)[3]
+    # Keep the toes of the steepest cuts and the other arms of turns clear.
+    cover = .66*noise(xy, 7.7, 116)+.34*noise(xy, 1.5, 721)
+    rate = smooth((grade-.12)/.24)*smooth((.93-grade)/.22)*smooth(height/.42)
+    rate *= smooth((clear-.75)/.9)*smooth((8.-clear)/2.5)*smooth((cover+.22)/.54)
+    species = rng.choice(len(names), len(xy), p=[.39, .43, .18])
+    cap = .18+.11*smooth(clear/4.)+.23*smooth((clear-5.5)/2.4)
+    limits = np.array([GRASS_HEIGHT[a.rsplit('/', 1)[-1]] for a in names])
+    size = cap*rng.uniform(.57, 1., len(xy))/limits[species]
+    reach = np.array([.45, .43, .11])[species]*size
+    keep = (clear > reach+.36) & (rng.random(len(xy)) < rate*.87)
+    if len(manual):
+        keep &= cKDTree(manual).query(xy)[0] > reach+.38
+    angle = rng.uniform(-np.pi, np.pi, len(xy))
+    return [dict(id=prefix+'tuft-'+str(j), asset=names[species[j]], x=float(xy[j, 0]),
+                 y=float(xy[j, 1]), scale=float(size[j]), angle=float(angle[j]), radius=1.)
+            for j in np.flatnonzero(keep)]
+
+
 def shoulder_gravel(points, names):
     """Budget the outer scatter separately from stone drifts in the travel lane."""
     # Direct counts on Elatia include both shoulders and the driving surface.
@@ -493,6 +533,10 @@ def generate(track, profile, installed, tree_radius, scale, progress, *, imperia
                   for x, y, j, size, angle, priority, _, _, slope_roll, _ in points]
     if not exterior:
         placements.extend(verge_stones(road, installed, manual, prefix, imperial=imperial))
+        if not imperial:
+            from desert_stands import small_shrubs
+            placements.extend(bank_grass(road, installed, manual, prefix))
+            placements.extend(small_shrubs(road, names, radii, points, manual, prefix))
     if select_candidates is not None:
         placements = select_candidates(placements)
     if not placements and select_candidates is None and not exterior:

@@ -21,6 +21,44 @@ class ReviewTests(unittest.TestCase):
         self.info = dict(level="ContourLidar000000000001", title="<test>", length=80,
                          shots=plan(points, np.array([0., 100.]), [10, 90], 80, ["road"]))
 
+    def test_desert_stations_use_timing_and_repeat_on_the_new_road(self):
+        from route import desert_points, repeat_points, review_plan, SWEEP
+        distances = np.arange(0., 1201.)
+        elevation = np.minimum(0., 990.-distances)
+        points = np.column_stack([distances, np.zeros_like(distances), elevation])
+        gates = [40., 1120.]
+        features = dict(tyre_marks_m=[100., 106., 115., 550.], rock_faces_m=[470.],
+                        gravel_banks_m=[[234., 290., -1]], exposed_rocks_m=[578.5])
+        picks = desert_points(points, distances, gates, features)
+        shots = review_plan(points, distances, gates, picks)
+        self.assertEqual(len(shots), 10)
+        self.assertEqual(shots[0]["metres"], 55.5)
+        self.assertEqual([s["metres"] for s in shots if s["feature"] == "Gravel shoulder"], [204., 204.])
+        self.assertIn((421., "driver", "Limestone cut"), picks)
+        self.assertIn((533.5, "gravel", "Exposed rock"), picks)
+        self.assertEqual([s["view"] for s in shots if s["feature"] == "Ridge"], list(SWEEP))
+        self.assertGreater(shots[-1]["metres"], 850.)
+        info = dict(stage="example", length=1080., shots=shots)
+        shots[0]["pose"][2] = -777.
+        repeated = repeat_points(info, "example", gates)
+        self.assertEqual(repeated, picks)
+        self.assertAlmostEqual(review_plan(points, distances, gates, repeated)[0]["pose"][2], 135.)
+        with self.assertRaises(ValueError):
+            repeat_points(info, "other", gates)
+        with self.assertRaises(ValueError):
+            repeat_points(info, "example", [40., 1080.])
+        with self.assertRaises(ValueError):
+            desert_points(points, distances, gates, {})
+
+    def test_flat_desert_review_fallback_stays_inside_timing(self):
+        from route import desert_points
+        d = np.arange(140.)
+        points = np.column_stack([d, d*0., d*0.])
+        rows = desert_points(points, d, [15., 95.], dict(tyre_marks_m=[], rock_faces_m=[]))
+        self.assertTrue(all(0. < s < 80. for s, _, _ in rows))
+        self.assertEqual(len(rows), 10)
+        self.assertEqual(sum(feature == "Road sample" for _, _, feature in rows), 6)
+
     def test_endpoints_extra_and_views(self):
         self.assertEqual(stations(69.155, 25, [12, 25]), [0, 12, 25, 50, 69.155])
         self.assertEqual(stations(80, 40), [0, 40, 80])

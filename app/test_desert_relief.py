@@ -48,6 +48,9 @@ class GravelTests(unittest.TestCase):
         self.assertTrue(all(70 < r['station'] < 1490 and r['width'] < 4.8 for r in rows))
         self.assertTrue(all(3.8 < r['length'] <= 14.3 for r in rows))
         self.assertTrue(all(r['grade'] < 0 for r in rows))
+        self.assertTrue(all(.85 < r['force'] < 1.02 for r in rows))
+        self.assertGreater(np.ptp([r['curve'] for r in rows]), 3.)
+        self.assertTrue(all(r['priority'] >= 2 for r in rows))
         np.testing.assert_array_equal([r['station'] for r in rows],
                                       [r['station'] for r in groups_on_road(road, gates)])
         self.assertFalse(list(groups_on_road(road, [0., 42.])))
@@ -63,6 +66,26 @@ class GravelTests(unittest.TestCase):
                    dict(copy_id='hand', mesh=PEBBLES[1], placement_ids=['manual']),
                    dict(copy_id='tree', mesh='tree', placement_ids=['greece-soft-fill-v2-tree'])]
         self.assertEqual(gravel_cells(records), {'mixed': [True, False, True], 'lane': [True]})
+
+    def test_litter_endpoints_and_authored_placements(self):
+        from unittest.mock import patch
+        from camber_scenery import gravel_cells
+        from ground_contact import LIMESTONE, LITTER, stone_contacts
+        litter, rock = sorted(LITTER)[0], sorted(LIMESTONE)[0]
+        rows = [dict(copy_id=name, mesh=name,
+                     placement_ids=['manual', 'greece-soft-fill-v2-s-34']) for name in (litter, rock)]
+        self.assertFalse(gravel_cells(rows))
+        self.assertEqual(gravel_cells(rows, verge=True), {r['mesh']: [False, True] for r in rows})
+        vertices = np.array([[.1, -.1, .007], [0., 0., -.011], [-.2, .1, .009]])
+        parts = None, vertices, np.zeros(3, dtype=int), np.full(3, -.011)
+        stone_contacts.cache_clear()
+        self.addCleanup(stone_contacts.cache_clear)
+        with patch('ground_contact._pieces', return_value=parts):
+            np.testing.assert_array_equal(stone_contacts(rock), vertices[1:2])
+            probes = stone_contacts(litter)
+            np.testing.assert_array_equal(probes[0], vertices[1])
+            np.testing.assert_array_equal(probes[1:, :2], vertices[:, :2])
+            self.assertTrue(np.all(probes[1:, 2] == -.00125))
 
     def test_stones_contact_both_faces_of_a_banked_crest(self):
         from collections import Counter

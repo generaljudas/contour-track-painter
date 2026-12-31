@@ -5,7 +5,9 @@ from functools import lru_cache
 
 import numpy as np
 
-MARK = '/Game/Environments/RallyShared/DecalMaterialInstances/MI_DirtDecals_GreeceGravelTiremarks_Elatia'
+DECALS = '/Game/Environments/RallyShared/DecalMaterialInstances/'
+MARK = DECALS+'MI_DirtDecals_GreeceGravelTiremarks_Elatia'
+OUTCROP = DECALS+'MI_DirtDecal_EmergingRocks_00'
 
 
 # Tiny non-colliding pale stones sit *inside* the gravel, in addition to
@@ -73,7 +75,7 @@ def seat_stones(ground, roots, matrices, positions, mask, shifts, counts):
     counts['unsupported_stones'] += int((~inside).sum())
     # A long scatter can bridge two slopes even when the centre sits exactly
     # on a face. Tighten only those groups that leave a loose stone in the air.
-    for step in range(13):
+    for step in range(19):
         if not len(ids):
             break
         contact = roots @ matrices[ids, :3, :3] + positions[ids, None, :]
@@ -102,7 +104,14 @@ def seat_stones(ground, roots, matrices, positions, mask, shifts, counts):
         ids = ids[miss]
         if step == 1:
             counts['stone_groups_narrowed'] += len(ids)
-        if step == 12:
+        if step == 6:
+            # On a seam the patch can now fit a single face. A plane fitted
+            # to its original footprint may point up into the air here.
+            tilt = normal[np.searchsorted(indices, ids)]
+            size = np.linalg.norm(matrices[ids, 0, :3], axis=1)
+            matrices[ids, :3, :3] = stone_axes(matrices[ids, 0, :3], tilt)*size[:, None, None]
+            continue
+        if step == 18:
             counts['unsupported_stones'] += len(ids)
             break
         matrices[ids, :3, :3] *= .72
@@ -164,7 +173,8 @@ def groups_on_road(track, gates):
     for peak in sorted(centres):
         s = peak-rng.uniform(14., 25.)
         shift = rng.uniform(-.14, .14)
-        for _ in range(rng.integers(3, 6)):
+        amount = int(rng.integers(3, 6))
+        for slot in range(amount):
             w = float(np.interp(s, station, width))
             # Shorten the patch until its full footprint follows the curve.
             # This also excludes folded hairpins and sharp vertical crests.
@@ -186,7 +196,14 @@ def groups_on_road(track, gates):
                 if space > min(.38*w, 1.65) and z_error.max() < .23:
                     spread = min(w*rng.uniform(.74, .91), 2*space-.22, 4.75)
                     if spread >= 2.5:
+                        # In the installed material the first two decal colour
+                        # channels bend the tracks and adjust their prominence.
+                        # Measure normal deviation from the chord in track widths.
+                        arc = -float(np.mean(offset[3:6]))/spread
+                        curve = 1.+10.*math.tanh(2.6*arc)
+                        force = .86 + .15*math.sin(slot*math.pi/(amount-1))
                         yield dict(station=float(s), position=centre+side*drift,
+                                   material=MARK, curve=curve, force=force, priority=2+slot,
                                    length=float(np.linalg.norm(chord)), width=spread,
                                    heading=math.atan2(chord[1], chord[0]), grade=math.atan2(chord[2], span))
                     break
@@ -194,8 +211,8 @@ def groups_on_road(track, gates):
             s += max(5., length)*rng.uniform(.77, .93)
 
 
-@lru_cache(1)
-def _source():
+@lru_cache(2)
+def _source(material):
     """Resolve just the installed material and component class for this build."""
     from native import add_materials, import_path
     from native_foliage import template
@@ -215,12 +232,33 @@ def _source():
                     and len(body)-rd.p == 80 and body[-8:] == bytes(8)
                     and e.template_index == 0x7c59153890a9c03d):
                 source, actor, tail = template()
-                saved, refs = add_materials(source, fs, [MARK])
-                return saved, actor, tail, e, refs[MARK]
+                saved, refs = add_materials(source, fs, [material])
+                return saved, actor, tail, e, refs[material]
     raise ValueError('Cannot resolve the Elatia tyre mark material.')
 
 
-def encode(track, gates, fit, start):
+def projection(payload, component):
+    """Validate either Contour gravel layout before lifting or skipping it."""
+    from native import import_path
+    from stagegen.extract.unversioned import Reader
+
+    body = payload.export_bytes(component)
+    reader = Reader(body)
+    layout = reader.header_full()
+    if (component.name != 'NewDecalComponent' or component.class_index != 0x6acba4f2688fccc9
+            or component.template_index != 0x7c59153890a9c03d
+            or layout not in (([0, 15, 16, 17], []), ([0, 1, 9, 15, 16, 17], []))
+            or len(body)-reader.p != (84 if len(layout[0]) == 4 else 104)
+            or body[-8:] != bytes(8)):
+        raise ValueError('Unrecognized gravel projection layout.')
+    material = import_path(payload, reader.i32())
+    if material not in (MARK, OUTCROP):
+        raise ValueError('Unrecognized gravel material.')
+    return material, np.array(struct.unpack_from('<3d', body, len(body)-80))
+
+
+def encode(track, gates, fit, start, *, extra=()):
+    from itertools import chain
     from native import import_path
     from native_foliage import _cell_package
     from stagegen.build.wp_dup import new_cell_id
@@ -228,25 +266,27 @@ def encode(track, gates, fit, start):
     from zen_dependency_edit import groups
 
     prefix = 'acr/Content/Levels/'+track.level+'/_Generated_/'
-    for i, mark in enumerate(groups_on_road(track, gates)):
-        source, actor, tail, component, ref = _source()
+    for i, mark in enumerate(chain(groups_on_road(track, gates), extra)):
+        material = mark['material']
+        source, actor, tail, component, ref = _source(material)
         position = (mark['position']+fit['origin_ue_m'])*100.
         # X projects down onto the gravel. Y follows the road including grade.
         angles = np.degrees([mark['grade']-math.pi/2, mark['heading'], -math.pi/2])
         scale = (.46, mark['length']/5.12, mark['width']/5.12)
-        payload = (_hdr_for([0, 15, 16, 17])
-                   +struct.pack('<i9d', ref, *position, *angles, *scale)+bytes(8))
+        payload = (_hdr_for([0, 1, 9, 15, 16, 17])
+                   +struct.pack('<ii4f9d', ref, mark['priority'], mark['curve'], mark['force'], 1., 1.,
+                                *position, *angles, *scale)+bytes(8))
         ident = new_cell_id('ContourGravelMarks', start+i)
         pk = _cell_package(source, actor, tail, track.level, ident, payload, static=component,
                            mesh_ref=ref, component_name='NewDecalComponent')
         saved = pk.exports[1]
         if (saved.class_index != component.class_index or saved.template_index != component.template_index
                 or saved.name != 'NewDecalComponent' or pk.export_bytes(saved) != payload
-                or import_path(pk, ref) != MARK or ref not in groups(pk.d, pk.dep_hdr_off, pk.dep_entries_off, 1)[2]):
+                or import_path(pk, ref) != material or ref not in groups(pk.d, pk.dep_hdr_off, pk.dep_entries_off, 1)[2]):
             raise ValueError('Gravel tyre mark failed readback.')
         extent = math.hypot(mark['length'], mark['width'])*50+65.
         row = dict(copy_id=ident, bounds_cm=[(position-extent).tolist(), (position+extent).tolist()],
-                   instances=1, hidden_slots=0, bytes=len(pk.d), actor_class='Actor', mesh=MARK,
+                   instances=1, hidden_slots=0, bytes=len(pk.d), actor_class='Actor', mesh=material,
                    component='DecalComponent', placement_ids=['gravel-mark-'+str(i)],
                    station_m=round(mark['station'], 2))
         yield row, (prefix+ident+'.umap', pk.d)

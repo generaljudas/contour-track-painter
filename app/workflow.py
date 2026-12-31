@@ -102,6 +102,11 @@ def requires_rebuild(job):
         stored = job.get('writers') or {}
         if current.get('surround') == 15 and stored.get('surround') in range(4, 15):
             current['surround'] = stored['surround']
+        for detail in ('verge_contact', 'gravel_banks', 'desert_stands'):
+            if detail not in stored:
+                current.pop(detail, None)
+            elif detail == 'gravel_banks' and stored[detail] in (1, 2) and current.get(detail) == 3:
+                current[detail] = stored[detail]
         if stored.get('replay') == 4:
             current['replay'] = 4
         if 'instance_bounds' not in stored:

@@ -47,6 +47,11 @@ def selected(matrices, flags):
 def inspect(stage):
     road = reader().RoadArchive(stage)
     road.verify_install(road.plan_id)
+    return inspect_surface(road, road.plan_id)
+
+
+def inspect_surface(road, plan_id):
+    """Read identical scenery data from a verified package or an installation."""
     audit = road.audit
     horizon = audit.get("horizon") or {}
     if "road_stones" not in horizon or "rock_faces_m" not in horizon:
@@ -55,7 +60,8 @@ def inspect(stage):
     from camber_scenery import Ground, gravel_cells
     from desert_cells import active_components
     from desert_relief import _outline, wall_cells
-    from ground_contact import stone_contacts
+    from ground_contact import LIMESTONE, LITTER, stone_contacts
+    from gravel_marks import MARK, OUTCROP, projection
     from native_foliage import ROOT, find_instances
     from replay_scenery import _static
     from stagegen.extract.zen import Package
@@ -66,39 +72,65 @@ def inspect(stage):
     data = archive.read(road.forward)
     ground = Ground.visible(data, data)
     rows = [*audit["records"], *audit["course_cells"]]
-    pebbles, walls = gravel_cells(rows), wall_cells(rows)
-    result = Counter()
+    pebbles = gravel_cells(rows, verge=bool(horizon.get("verge_contact")))
+    walls = wall_cells(rows)
+    result, litter, rocks = Counter(), Counter(), Counter()
+    marks = {MARK: [], OUTCROP: []}
     for row in rows:
         key = row["copy_id"]
-        if key not in pebbles and key not in walls:
+        overlay = row.get("component") == "DecalComponent"
+        if key not in pebbles and key not in walls and not overlay:
             continue
         path = prefix+key+".umap"
         raw = archive.read(path)
         if sha256(raw).hexdigest() != expected[path]:
             raise ValueError("Installed scenery differs from the reviewed build at "+key)
         package = Package(raw)
+        if overlay:
+            material, position = projection(package, package.exports[1])
+            if row["instances"] != 1 or material != row["mesh"] or not np.isfinite(position).all():
+                raise ValueError("Invalid gravel projection at "+key)
+            marks[material].append(row["station_m"])
+            continue
         if key in walls:
             _, edge = _outline(walls[key], .025)
             position, axes = _static(package, 1, np.zeros(3))
             check_rim(ground, edge, position, axes, result)
             continue
         flags = iter(pebbles[key])
-        contacts = stone_contacts(row["mesh"])
+        mesh = row["mesh"]
+        contacts = stone_contacts(mesh)
+        category = litter if mesh in LITTER else rocks if mesh in LIMESTONE else result
         for index in active_components(package):
             body = package.export_bytes(package.exports[index])
             offset, count = find_instances(body)
             matrices = np.frombuffer(body, "<f8", count*16, offset).reshape(count, 4, 4)
             batch = selected(matrices, flags)
             if len(batch):
-                check_stones(ground, batch, ROOT, contacts, result)
+                check_stones(ground, batch, ROOT, contacts, category)
                 if row.get("road_stones"):
                     result["lane_clusters"] += len(batch)
         if next(flags, None) is not None:
             raise ValueError("Mismatch between saved and active placements at "+key)
     if result["lane_clusters"] != horizon["road_stones"] or result["faces"] != len(horizon["rock_faces_m"]):
         raise ValueError("Incomplete installed surface readback.")
-    passed = not any(result[k] for k in ("missing", "floating_stones", "off_surface_anchors", "exposed_edges"))
-    return dict(stage=stage, title=audit["title"], plan=road.plan_id, counts=dict(result), passed=passed)
+    issues = ("missing", "floating_stones", "off_surface_anchors", "exposed_edges")
+    passed = not any(group[k] for group in (result, litter, rocks) for k in issues)
+    report = dict(stage=audit["stage"], title=audit["title"], plan=plan_id, counts=dict(result), passed=passed)
+    for material, field in ((MARK, "tyre_marks_m"), (OUTCROP, "exposed_rocks_m")):
+        if sorted(marks[material]) != sorted(horizon.get(field, [])):
+            raise ValueError("Gravel projection stations disagree with the build.")
+        report[field.removesuffix("_m")] = len(marks[material])
+    if "gravel_bank_section" in horizon:
+        from gravel_banks import test_rims
+        checks = test_rims(data)
+        report["gravel_banks"] = checks
+        report["passed"] &= not (checks["missing"] or checks["exposed"] or checks["lane_contacts"])
+    if horizon.get("verge_contact"):
+        if "floating_stones" in litter:
+            litter["unsupported_samples"] = litter.pop("floating_stones")
+        report.update(litter=dict(litter), limestone=dict(rocks))
+    return report
 
 
 if __name__ == "__main__":
