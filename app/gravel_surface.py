@@ -13,7 +13,7 @@ from gravel_uv import PERIOD, local_section
 VERSION = 'gravel-study-12'
 PROFILE_ID = 'elatia-blend-v1'
 PROFILE_NAME = 'Elatia Blend 1.0'
-FOREST_PROFILE = 'hafren-gravel-v4'
+FOREST_PROFILE = 'hafren-gravel-v5'
 FOREST_LABEL = 'Welsh forest gravel'
 PITCH_M = 4.05
 DRY_GRAVEL = 0x00008000
@@ -39,10 +39,19 @@ def _bend_wear(lane, distances):
     return s, np.tanh(turn*2.8)
 
 
-def _forest_tracks(station, bend, fraction):
+def _forest_tracks(station, fraction, bends):
     """Vary the tyre mask along the route. Ease it out before the verge."""
     from habitat import smooth
-    brake = np.abs(bend)
+    from scipy.ndimage import gaussian_filter1d
+    # Smooth in metres even when the survey sampling changes. Stagger the
+    # two wheel paths so alpha rounding cannot draw a bar across the lane.
+    station = station + (fraction-.5)*(12. + 5.*np.sin(station*.081))
+    brake = 0.
+    if bends is not None:
+        s, turn = bends
+        grid = np.arange(s[0], s[-1]+1.)
+        pressure = gaussian_filter1d(np.interp(grid, s, abs(turn)), 7.2, mode='nearest')
+        brake = np.interp(station, grid, pressure)
     patch = (.5 + .27*np.sin(.031*station+.5*np.sin(.073*station))
              + .16*np.cos(.047*station+1.4) + .07*np.sin(.14*station))
     ruts = smooth((.52*brake+.64*patch-.25)/.86)
@@ -122,8 +131,25 @@ def _map(section, lane, station, *, short_control=False, trim=False, forest=Fals
         uv[:, 4] = .5 + .76*(uv[:, 4]-.5) + .009*np.sin(station*.53 + 1.6*np.sin(.124*station))
         uv[:, 4] += .045*bend
     uv[:, 6] = 1-uv[:, 4]
-    records['color'] = _forest_tracks(station, bend, fraction) if forest else DRY_GRAVEL
-    out = local_section(bytes(buf), metres_per_tile=PITCH_M)[0]
+    if forest:
+        # Centre the coarse pair on the same route origin for every section.
+        # At 1.5 m spacing each row advances exactly one binary16 step.
+        s = bends[0] if bends is not None else station
+        dense = bends is not None and np.median(np.diff(s)) < 1.49
+        steps, span = (128, 10) if dense else (64, 60)
+        centre = round((s.min()+s.max())/192.)
+        uv[:, 5] = uv[:, 7] = np.rint(station/96.*steps)/steps - centre
+        records['color'] = _forest_tracks(station, fraction, bends)
+        # 20 and 10 repeats also close at Hafren's 0.3 material scale.
+
+        def coarse_shift(metres):
+            return span*np.rint((metres/96. - centre)/span)
+
+        out = local_section(bytes(buf), metres_per_tile=PITCH_M, period=20,
+                            coarse_shift=coarse_shift)[0]
+    else:
+        records['color'] = DRY_GRAVEL
+        out = local_section(bytes(buf), metres_per_tile=PITCH_M)[0]
     after = attrs(out)[arrays(out)[1]]
     before = attrs(section)[faces]
     for field in ('position', 'normal', 'tangent'):
