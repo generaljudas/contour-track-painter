@@ -335,10 +335,26 @@ def prepare_terrain(track, *, rim_normals=None, forest=False, elatia=False, rang
             heights = points[len(rim):len(rim)+len(exterior), 2]
         sites = []
         if elatia and ranges:
+            from desert_foothill import place, valley_lift
             from desert_relief import distant_sites, screen_ends
             sites = list(distant_sites(rim, variation))
             stop = lower[0]
             screen_ends(track, sites, points[:stop, :2], points[:stop, 2], position_distance[:stop])
+            sites.extend(place(track, points[:stop], top, position_distance[:stop], centre, radius, variation))
+            # Measure the valley after fitting the mountain. Smooth only
+            # the added height so all existing joins stay in place.
+            lift = points.copy()
+            lift[:, 2] = 0.
+            lift[:stop, 2] = valley_lift(track, points[:stop], position_distance[:stop], variation)
+            active, slope = _forest_ridges(lift, top, position_distance, 51.)
+            if not np.array_equal(active, far):
+                raise ValueError('Inconsistent planted ridge area.')
+            lift[:, 2] = np.maximum(0., lift[:, 2])*_smoothstep((1090.-position_distance)/125.)
+            points[:, 2] += lift[:, 2]
+            # Derivatives add, unit normals do not. At the far end of
+            # this band the final triangle normals already take over.
+            ridge_normals[:, :2] += slope[:, :2]/slope[:, 2:]*ridge_normals[:, 2:]
+            ridge_normals /= np.linalg.norm(ridge_normals, axis=1)[:, None]
         if track.road.get('sketch_hills'):
             from horizon import fit_grades
             free = np.zeros(len(points), bool)

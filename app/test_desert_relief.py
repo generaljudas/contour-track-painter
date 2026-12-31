@@ -60,6 +60,44 @@ class GravelTests(unittest.TestCase):
         bend[172:] *= -1
         self.assertLess(level(bend, True)[162], 10)
 
+    def test_paired_wear_moves_smoothly_with_bends_across_render_splits(self):
+        from gravel_surface import BRAKING_WEAR
+        s = np.arange(480.)
+        turn = np.sin(s/33.)
+        station = np.repeat(s, 7)
+        lateral = np.tile(np.arange(-3., 4.), len(s))
+        uv = np.zeros((len(station), 8))
+        uv[:, 6] = .5+lateral/5.5
+        uv[:, 1] = station/4.05
+        uv[:, 3], uv[:, 5] = .5+.5*uv[:, 1], station/100.
+        uv[:, 7] = uv[:, 5]
+        args = station, (s, turn), .5+lateral/5.
+        baseline = _elatia_tracks(uv.copy(), *args, wear_profile=BRAKING_WEAR)
+        part = slice(219, 2510)
+        partial = uv[part].copy()
+        new = _elatia_tracks(uv, *args)
+        subset = _elatia_tracks(partial, station[part], (s, turn), args[-1][part])
+        np.testing.assert_array_equal(partial, uv[part])
+        np.testing.assert_array_equal(subset, new[part])
+        # The loaded side of the turn receives the same peak. The
+        # outside wheel leaves the older symmetric shoulder first.
+        rows = (new >> 24).reshape(-1, 7).astype(float)
+        np.testing.assert_array_equal(new[3::7], baseline[3::7])
+        self.assertGreater(np.median(rows[turn > .75, 5]-rows[turn > .75, 1]), 3.)
+        self.assertGreater(np.median(rows[turn < -.75, 1]-rows[turn < -.75, 5]), 3.)
+        np.testing.assert_array_equal(rows[:, (0, -1)], 0.)
+        np.testing.assert_array_equal(uv[:, 5], station/100.)
+        np.testing.assert_array_equal(uv[:, 7], station/100.)
+        lateral = uv.reshape(-1, 7, 8)
+        np.testing.assert_allclose(np.diff(lateral[:, :, 4], axis=1), -1./5.5)
+        np.testing.assert_allclose(np.diff(lateral[:, :, 6], axis=1), 1./5.5)
+        offset = lateral[:, 3, 4]+lateral[:, 3, 6]-1.
+        self.assertTrue(.05 < abs(offset).max() < .10)
+        track = lateral[:, 3, 4]-.5
+        self.assertGreater(np.median(track[turn > .75]), .12)
+        self.assertLess(np.median(track[turn < -.75]), -.12)
+        self.assertLess(abs(np.diff(track)).max(), .03)
+
     def test_braking_line_builds_before_an_apex_and_eases_on_exit(self):
         s = np.arange(300.)
         turn = np.interp(s, [70., 101., 121., 149., 163., 205.], [0., .32, .73, .95, .84, 0.])

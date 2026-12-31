@@ -50,7 +50,7 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         versions['gravel_uv'] = VERSION
         versions['gravel_surface'] = profile(forest, wear)[0]
         if wear and not forest:
-            versions['surround'] = 23
+            versions['surround'] = 27
             versions['cut_surface'] = 4
             versions['desert_audience'] = 1
             versions['verge_contact'] = 1
@@ -786,7 +786,8 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         import desert_skyline
         progress('Fitting lightweight Elatia trees and treelines to distant ridges.')
         edge, extra, skyline = desert_skyline.encode(track, sand[0], fit, len(records)+len(course_records),
-                                                    progress, elatia=desert)
+                                                    progress, elatia=desert,
+                                                    mountain_sites=horizon_report.get('mountain_sites', ()))
         streams.extend(edge)
         course_records.extend(edge)
         outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)

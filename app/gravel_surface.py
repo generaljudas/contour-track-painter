@@ -15,8 +15,9 @@ BLEND_PROFILE = 'elatia-blend-v1'
 BLEND_LABEL = 'Elatia Blend 1.0'
 PRIOR_WEAR = 'elatia-wear-v2'
 SUSTAINED_WEAR = 'elatia-wear-v3'
-PROFILE_ID = 'elatia-wear-v4'
-WEAR_PROFILES = (PRIOR_WEAR, SUSTAINED_WEAR, PROFILE_ID)
+BRAKING_WEAR = 'elatia-wear-v4'
+PROFILE_ID = 'elatia-wear-v5'
+WEAR_PROFILES = (PRIOR_WEAR, SUSTAINED_WEAR, BRAKING_WEAR, PROFILE_ID)
 PROFILE_NAME = 'Elatia gravel and wheel tracks'
 FOREST_PROFILE = 'hafren-gravel-v4'
 FOREST_LABEL = 'Welsh forest gravel'
@@ -70,7 +71,9 @@ def _elatia_tracks(uv, station, bends, fraction, *, wear_profile=PROFILE_ID):
     offset = uv[:, 6]-.5
     drift = (.049*np.sin(.067*station)+.027*np.sin(.146*station+.43)
              + .084*bend-.049*approach-.022*exit_turn)
-    uv[:, 4] = .5-np.clip(offset, -1.65, 1.65)+drift
+    uv[:, 4] = .5-np.clip(offset, -1.65, 1.65)
+    if wear_profile != PROFILE_ID:
+        uv[:, 4] += drift
 
     # Long stretches of relatively pale dirt, with sharper changes in the
     # tyre mask around braking zones. All samples use unwrapped station so
@@ -80,6 +83,13 @@ def _elatia_tracks(uv, station, bends, fraction, *, wear_profile=PROFILE_ID):
     load = .42*abs(approach)+.45*abs(bend)+.13*abs(exit_turn)
     lateral = np.abs(fraction-.5)
     edge = 1.-smooth((lateral-.29)/.33)
+    if wear_profile == PROFILE_ID:
+        # Move the pressure with the grooves. A symmetric mask clips
+        # the loaded side of the line and exposes the opposite repeat.
+        inside = _racing_line(uv, station, bends)
+        radius = np.abs(fraction-.5-.123*inside)
+        wheel = 1.-smooth((radius-.223)/.253)
+        edge += (wheel-edge)*smooth((np.abs(inside)-.12)/.68)
     # This overlay reaches dark grooves well before the alpha values of
     # the five-UV static road. Break up the two sides independently so a
     # braking patch never starts or ends as one stripe across the lane.
@@ -90,12 +100,12 @@ def _elatia_tracks(uv, station, bends, fraction, *, wear_profile=PROFILE_ID):
     # a tight bend. Fade both factors before rounding to the material mask.
     brake = smooth((load-.50)/.37)*smooth((mask-.42)/.52)
     ordinary = .40+4.85*mask**1.21+3.05*brake
-    if wear_profile in (SUSTAINED_WEAR, PROFILE_ID):
+    if wear_profile in (SUSTAINED_WEAR, BRAKING_WEAR, PROFILE_ID):
         # Signed curvature distinguishes a sustained turn from two quick
         # changes of direction. Keep v3 intact on already banked roads.
         sustained = np.abs(.24*approach+.58*bend+.18*exit_turn)
         grooves = 9.85*smooth((sustained-.44)/.35)
-        if wear_profile == PROFILE_ID:
+        if wear_profile in (BRAKING_WEAR, PROFILE_ID):
             # A second sample between the entry and the apex extends the
             # braking line on the way in. On exit the peak falls by one
             # level before both wheel paths fade out into the base gravel.
@@ -108,6 +118,27 @@ def _elatia_tracks(uv, station, bends, fraction, *, wear_profile=PROFILE_ID):
     wear = np.rint(ordinary*edge).astype('<u4')
     loose = np.rint(1.2*mask*(1.-smooth(lateral/.58))).astype('<u4')
     return DRY_GRAVEL | (wear << 24) | (loose << 16)
+
+
+def _racing_line(uv, station, bends):
+    """Keep the two layers of wheel wear mobile across the lane.
+
+    The static Elatia roads have two mirrored pairs of surface coordinates
+    with a separate lateral control between them. The procedural component
+    has only four pairs. Its last slot needs the second full surface sample.
+    """
+    s, turn = bends
+    # Average heading through approach, apex and exit. Opposite signs on
+    # a quick change of direction let the path cross the crown of the road.
+    arc = sum(w*np.interp(s+d, s, turn)
+              for d, w in ((-36., .06), (-24., .12), (-12., .19), (0., .24),
+                           (12., .20), (24., .13), (36., .06)))
+    inside = np.interp(station, s, np.tanh(arc*2.85))
+    line = .166*inside+.043*np.sin(.044*station+1.6)+.022*np.sin(.086*station+.41)
+    uv[:, 4] += line
+    # Small changes in offset keep both layers from tracing identical grooves.
+    uv[:, 6] = 1.-uv[:, 4]+.060*np.sin(.039*station+2.3)+.039*np.cos(.078*station)
+    return inside
 
 
 def _map(section, lane, station, *, short_control=False, trim=False, forest=False, bends=None,
@@ -184,8 +215,16 @@ def _map(section, lane, station, *, short_control=False, trim=False, forest=Fals
         records['color'] = _elatia_tracks(uv, station, bends, fraction, wear_profile=wear_profile)
     else:
         records['color'] = DRY_GRAVEL
-    uv[:, 6] = 1-uv[:, 4]
+    mirrored = wear and wear_profile == PROFILE_ID
+    if not mirrored:
+        uv[:, 6] = 1-uv[:, 4]
     out = local_section(bytes(buf), metres_per_tile=PITCH_M)[0]
+    if mirrored:
+        # Each render tile has its own integer origin. Reverse the first
+        # three longitudinal coordinates after localizing the four layers.
+        local = bytearray(out)
+        attrs(local)['uv'][:, 1:6:2] *= -1.
+        out = bytes(local)
     after = attrs(out)[arrays(out)[1]]
     before = attrs(section)[faces]
     for field in ('position', 'normal', 'tangent'):

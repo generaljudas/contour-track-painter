@@ -80,6 +80,7 @@ def add_valley(pk, points, world, faces, normals, rotation, track, report):
 TERRAIN = '/Game/Environments/GreeceS3Elatia/TerrainMaterial/'
 DISTANT = TERRAIN+'ElatiaExtraBG/SM_ElatiaExtraBG'
 FOOTHILL = TERRAIN+'SM_BGSet6_new'
+MOUNT = '/Game/Props/GreeceProps/GreElaMount/SM_GreElaMountA'
 
 
 def _yaw(angle):
@@ -158,7 +159,7 @@ def structures(sites, track, fit, start):
     from native_foliage import encode_structure
     prefix = 'acr/Content/Levels/'+track.level+'/_Generated_/'
     for i, site in enumerate(sites):
-        far = site['mesh'].startswith((DISTANT, FOOTHILL))
+        far = site['mesh'].startswith((DISTANT, FOOTHILL, MOUNT))
         data, record = encode_structure(site, fit, track.level, start+i, site['mesh'],
                                         rock_material=site.get('material'), background=far)
         record.update(mesh=site['mesh'], stream_with_route=far, placement_ids=['desert-range-'+str(i)])

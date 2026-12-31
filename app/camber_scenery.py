@@ -395,7 +395,12 @@ def dress(raw, ground, counts, *, roots=False, forest=False, stones=None, wall=N
                 counts['projections'] += 1
         elif e.name in ('BodySkeletalMesh', 'StaticMeshComponent0'):
             if len(pk.exports) == 48 and index == 1 and e.name == 'StaticMeshComponent0':
+                from stagegen.extract.unversioned import Reader
                 from stagegen.build.level import TAILS
+                # Route-resident background pieces are outside the banked
+                # road. Their LODs can carry variable-length vertex paint.
+                if Reader(block).header_full() == ([4, 142, 163, 164, 165], [82, 87]):
+                    return raw
                 offset = len(block)-len(TAILS[163])-72
                 xyz = np.array(struct.unpack_from('<3d', block, offset))
                 if wall:

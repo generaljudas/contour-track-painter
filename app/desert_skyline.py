@@ -57,7 +57,7 @@ def candidates(track, ground, plane, *, elatia=False):
             if np.isfinite(h)]
 
 
-def encode(track, mesh, fit, start, progress, *, elatia=False):
+def encode(track, mesh, fit, start, progress, *, elatia=False, mountain_sites=()):
     from project import Ground
     from native_foliage import PROXY_TREE, TREELINE
     from new_stage_cook import encode_cells
@@ -65,12 +65,27 @@ def encode(track, mesh, fit, start, progress, *, elatia=False):
     ground = Ground(dict(track.road, terrain={'skyline':dict(vertices=vertices, triangles=faces)}))
     trees = candidates(track, ground, False, elatia=elatia)
     planes = candidates(track, ground, True)
+    low, high = [], []
+    if elatia and mountain_sites:
+        from desert_foothill import foothill_plants
+        from desert_relief import MOUNT
+        mount = next((s for s in mountain_sites if s['mesh'] == MOUNT), None)
+        if mount is not None:
+            low, high = foothill_plants(track, mount, ground)
+            trees.extend(low)
+            planes.extend(high)
     assets = [dict(path=PROXY_TREE), dict(path=TREELINE)]
     records, cells = encode_cells(trees+planes, assets, fit, track, True, progress,
                                   index_start=start, exterior=True, proxies=True)
     if sum(r['instances'] for r in records) != len(trees)+len(planes):
         raise ValueError('Incomplete Elatia skyline.')
-    return records, cells, dict(proxy_trees=len(trees), treeline_planes=len(planes), proxy_reach_m=REACH)
+    report = dict(proxy_trees=len(trees), treeline_planes=len(planes), proxy_reach_m=REACH)
+    if low or high:
+        positions = np.array([p['position'][:2] for p in low+high])
+        far = track.index.query(positions)[0].max()
+        report.update(mountain_trees=len(low), mountain_treelines=len(high),
+                      proxy_reach_m=max(REACH, int(np.ceil(far))))
+    return records, cells, report
 
 
 SKY = '/Game/Data/Environments/Common/BC_DMSky_Candidate'

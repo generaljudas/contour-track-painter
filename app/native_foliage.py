@@ -225,9 +225,15 @@ def encode_structure(placement, fit, level, index, mesh_path, *, rock_material=N
         slots = struct.pack('<ii', 1, refs[0])
     # The far mountains are landscape silhouettes, outside the shadow range.
     zeros = [82, 87] if background else []
-    payload = (_hdr_for(fields, zeros) + struct.pack("<i", mesh_ref) + slots + no_collision
-               + struct.pack("<9d", *position, *angles, *scale) + TAILS[163])
     ident = new_cell_id("ContourStatic/" + mesh_path, index)
+    trailer = TAILS[163]
+    if background:
+        from desert_relief import MOUNT
+        if mesh_path == MOUNT:
+            from desert_foothill import painted_tail
+            trailer = painted_tail(ident, native_mesh(mesh_path))
+    payload = (_hdr_for(fields, zeros) + struct.pack("<i", mesh_ref) + slots + no_collision
+               + struct.pack("<9d", *position, *angles, *scale) + trailer)
     saved = _cell_package(source, actor, tail, level, ident, payload, static=static, mesh_ref=mesh_ref,
                           extra_refs=refs)
     component = saved.exports[1]
