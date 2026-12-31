@@ -1,8 +1,8 @@
 # Changes
 
-## Unreleased
+## 0.3.29
 
-- [Desert Gravel v2](docs/desert-autofill.md#automatic-cliff-repair-in-development) detects sharp folds under roadside cliffs and rounds the visible soil locally before fitting scenery. Rebuild the stage to apply the change.
+- [Desert Gravel v2](docs/desert-autofill.md#automatic-cliff-repair) detects sharp folds under roadside cliffs and rounds the visible soil locally before fitting scenery. Rebuild the stage to apply the change.
 
 ## 0.3.28
 

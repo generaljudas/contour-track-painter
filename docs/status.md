@@ -8,14 +8,14 @@ Choose the row that matches what you installed. The editor and prebuilt stages h
 
 | Product | Where to get it | What to expect |
 |---|---|---|
-| Windows editor | [Contour 0.3.28](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.28) | Choose **Update available** in Contour or extract the full Windows ZIP into a new folder. Full Free Draw and LiDAR routes offer Desert Gravel v2, Forest Gravel and Imperial Dunes. [Guide at the release tag](https://github.com/generaljudas/contour-track-painter/blob/v0.3.28/docs/getting-started.md) |
+| Windows editor | [Contour 0.3.29](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.29) | Choose **Update available** in Contour or extract the full Windows ZIP into a new folder. Full Free Draw and LiDAR routes offer Desert Gravel v2, Forest Gravel and Imperial Dunes. [Guide at the release tag](https://github.com/generaljudas/contour-track-painter/blob/v0.3.29/docs/getting-started.md) |
 | Prebuilt Forward stages | [Christmas Rally R2](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) and [Switchback School R3](https://github.com/generaljudas/contour-track-painter/releases/tag/switchback-school-r3) | Both stage releases are marked as prereleases. Use the [download page](https://generaljudas.github.io/contour-track-painter/) for El Habal, Pánuco and Switchback School. |
 
 For a stage you already installed, use its original management tool. Close ACR for installation and use offline Free Practice. For the editor, keep named drafts and your existing workspace. A prebuilt stage download cannot recreate an editable draft.
 
-## Source changes since 0.3.28
+## Editor changes in 0.3.29
 
-- [Automatic cliff repair](desert-autofill.md#automatic-cliff-repair-in-development) runs during full Desert Gravel builds. The current download still uses the original soil triangles.
+- [Automatic cliff repair](desert-autofill.md#automatic-cliff-repair) runs during full Desert Gravel builds. Rebuild existing stages to apply it. Camber-only edits keep the existing surface.
 
 ## Editor changes in 0.3.28
 
