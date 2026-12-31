@@ -115,7 +115,15 @@ class HabitatTests(unittest.TestCase):
         self.assertLess(trees[2], grass[2])
         self.assertGreater(grass[2], .25)
         self.assertLess(grass[3]-grass[1], 1.e-5)
-        self.assertEqual(transition(depth, xy, np.ones(5, bool), False)[2], 0.)
+        for woody in (True, False):
+            standard = transition(depth, xy, np.full(5, woody), False)
+            np.testing.assert_allclose(standard, [0., 1., 1., 1., 1.])
+
+    def test_desert_extension_reuses_outer_verge_rates(self):
+        from habitat import desert_context
+        d = np.linspace(16., 32., 257)
+        self.assertTrue(np.all((desert_context(d) >= 12.) & (desert_context(d) <= 16.)))
+        np.testing.assert_allclose(desert_context([16., 32., 54., 68.]), [16., 16., 54., 68.])
 
     def test_proposals_repeat_independently_of_tile_order(self):
         from habitat import proposals

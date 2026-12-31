@@ -340,6 +340,9 @@ def surround(raw, track, progress, material, *, variation=0, forest=False, terra
             on_sand((points, faces, *_rim(track.road)))
     elif terrain is None:
         points, faces, normals, report = _terrain(track, rim_normals=boundary, variation=variation)
+        if on_sand is not None:
+            from imperial_dunes import survey_rim
+            on_sand((points, faces, *survey_rim(track.road)))
         report.update(preset=GREECE_PRESET, label=DUNE_LABEL,
                       material=material, mapping='Shared world-space soil and survey rim normals',
                       tile_m=TILE_M)

@@ -269,4 +269,4 @@ def apply(raw, track, value, progress, *, ground_material=None, ground_art=None,
         from imperial_dunes import terrain
         progress('Fitting surveyed dunes around the full route.')
         return surround(raw, track, progress, ground_material, terrain=terrain, ground_art=ground_art, on_sand=on_sand, gravel=gravel)
-    return surround(raw, track, progress, ground_material, variation=value.get('variation', 0), gravel=gravel)
+    return surround(raw, track, progress, ground_material, variation=value.get('variation', 0), gravel=gravel, on_sand=on_sand)

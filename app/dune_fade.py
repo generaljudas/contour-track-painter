@@ -265,7 +265,7 @@ def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False
         if fill_apron:
             band = _clear_paint(track, placed, band, measured_only=True)
     else:
-        progress('Fading Greece Style Fill into the first 54 m of surveyed dunes.')
+        progress('Fitting Greece Style Fill to the surrounding terrain.')
     if band is None:
         from habitat import MARK
         if any(p['id'].startswith(MARK+'i-') for p in placed):

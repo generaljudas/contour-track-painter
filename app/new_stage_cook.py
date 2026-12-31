@@ -40,7 +40,7 @@ def writers(*, driver_trial=False, forest=False, pavement=False, wide_survey=Fal
         replay = TRIAL_VERSION
     from stage_dressing import VERSION as dressing
     from continuous_ground import STYLE
-    versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4)
+    versions = dict(world=WRITER_VERSION, replay=replay, dressing=dressing, photo=1, ground=STYLE, surround=4 if forest or driver_trial else 5)
     if not driver_trial:
         from gravel_uv import VERSION
         from instance_bounds import VERSION as instance_version
@@ -663,6 +663,9 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
     replay = None
     import dune_fade
     fade = imperial and not window and (not driver_trial or dune_band is not None) and any(dune_fade.sources(placed))
+    from horizon import DUNE_PRESETS
+    desert = ((doc.get('far_away') or {}).get('preset') in DUNE_PRESETS
+              and not window and not original_test and not driver_trial and any(dune_fade.sources(placed)))
     sand = []
     if original_test:
         from dune_surround import apply_original_test
@@ -672,7 +675,7 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         forward, horizon_report = apply_horizon(forward, track, doc.get('far_away'), progress,
                                                  ground_material=ground_report['material'], ground_art=ground_art,
                                                  gravel=(joined, ground_report['roadside_material']) if joined else None,
-                                                 on_sand=sand.append if fade or forest else None)
+                                                 on_sand=sand.append if fade or forest or desert else None)
     if forest:
         from forest_grass import materials as grass_materials
         from forest_canopy import materials as canopy_materials
@@ -685,6 +688,16 @@ def build(doc, directory, progress, *, omit_unplaceable=False, driver_trial=Fals
         outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
         horizon_report.update(forest_cells=len(edge), forest_cliff_exclusions=cliffs,
                               forest_instances=sum(len(r['placement_ids']) for r in edge))
+    if desert:
+        from greece_soft_fill import generate
+        band = generate(track, progress, exterior=True)['placements']
+        edge, extra, cliffs = dune_fade.encode(
+            track, sand.pop(), placed, fit, len(records)+len(course_records), progress, band=band, **order_options)
+        streams.extend(edge)
+        course_records.extend(edge)
+        outputs.extend((path, raw, shaders, chunk_suffix) for path, raw in extra)
+        horizon_report.update(desert_band_m=dune_fade.WIDTH, desert_cliff_exclusions=cliffs,
+                              desert_band_instances=sum(len(r['placement_ids']) for r in edge))
     if fade:
         mesh, = sand
         if not driver_trial and dune_band is None:

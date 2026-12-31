@@ -167,12 +167,20 @@ def tiles(road, rim, exterior):
     return (np.array(sorted(cells))[:, None]*scale + shifts).reshape(-1, 2)
 
 
-def proposals(road, grid, exterior):
+def desert_context(distance):
+    """Continue the 12-16 m verge community through twice the 16 m survey width."""
+    return np.interp(distance, [0., 16., 24., 32., 54., 68.], [0., 16., 12., 16., 54., 68.])
+
+
+def proposals(road, grid, exterior, *, imperial=True):
     """Poisson proposals per square metre. Each world tile owns an independent stream."""
     distances = road.track.index.query((grid+.5)*TILE)[0]
-    rates = np.interp(distances/road.scale, [0, 11, 18, 28, 50, 90],
+    context = distances/road.scale
+    if exterior and not imperial:
+        context = desert_context(context)
+    rates = np.interp(context, [0, 11, 18, 28, 50, 90],
                       [15., 14., 6., 2., .8, .42])
-    if exterior:
+    if exterior and imperial:
         rates = np.minimum(rates, 1.5)
     batch, count = [], 0
     for k, ((x, y), rate) in enumerate(zip(grid, rates)):
@@ -194,7 +202,7 @@ def transition(depth, xy, woody, imperial):
     """Depth is positive on paintable ground and negative out on the sand."""
     width = 1 + .37*noise(xy, 23., 79) + .18*noise(xy, 6., 41)
     if not imperial:
-        return smooth(depth / (np.where(woody, 17., 11.)*width))
+        return smooth((depth + TAIL) / (np.where(woody, 22., 16.)*width))
     # Different crossover and runout for each layer. At the seam both paths
     # evaluate exactly the same function. Keep the hard support at 54 m.
     inner = np.where(woody, 20., 12.)*width
@@ -254,6 +262,8 @@ def _draw(road, rates, random, rim, boundary, woody, radii, sizes, imperial, ext
     # on caps, steep banks and long aprons without requiring a donor strip.
     far = smooth((dist-18.)/50.)
     context = dist - far*np.maximum(0., dist-68.)
+    if exterior and not imperial:
+        context = desert_context(context)
     density = evaluate(rates, side, s-road.start, context)
     neighbours(road, xy, s, side, offset, context, rates, density)
     total = density.sum(axis=1)
@@ -346,7 +356,7 @@ def generate(track, profile, installed, tree_radius, scale, progress, *, imperia
     boundary = rim.data[road.rim_edges]
     grid = tiles(road, rim, exterior)
     parts = []
-    for k, random in proposals(road, grid, exterior):
+    for k, random in proposals(road, grid, exterior, imperial=imperial):
         progress(f'Growing foliage across the terrain · {int(100*(k+1)/len(grid))}%')
         points = _draw(road, rates, random, rim, boundary, woody, radii, sizes, imperial, exterior)
         if points is not None:
