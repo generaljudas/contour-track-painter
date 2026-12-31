@@ -1,6 +1,6 @@
 # Desert Gravel v2
 
-**Available in Contour 0.3.28 for Windows.** Choose **Desert Gravel v2** on a full Free Draw or imported LiDAR route. Autofill pairs the gravel, roadside plants, rock faces, lighting and distant mountains. The installed game supplies the referenced materials and meshes from ACR build 26756580. The finished landscape is visible in offline Free Practice.
+**Available in Contour 0.3.29 for Windows.** Choose **Desert Gravel v2** on a full Free Draw or imported LiDAR route. Autofill pairs the gravel, roadside plants, rock faces, lighting and distant mountains. The installed game supplies the referenced materials and meshes from ACR build 26756580. The finished landscape is visible in offline Free Practice.
 
 For the surveyed sand landscape, choose **Imperial Dunes**. It has its own matching plants and a 390 MB first-use download. Forest Gravel uses the Welsh surface and wooded surround. The Skyline control changes only the ridge profile within Desert Gravel.
 
@@ -17,9 +17,9 @@ The first tall wall begins about 30 m after the timing line. The longer wall beg
 
 The 0.3.28 review used 20 matched in-game views. The sampled unexpected crossings dropped from 34 in the second pass to zero in the third. The road, lower cuts and other generated scenery matched the reference build. These results apply to the test route. In that version the cliff overlay left the surveyed ground intact, including sharp folds that still caught shadow. This test did not measure a frame-rate improvement.
 
-## Automatic cliff repair in development
+## Automatic cliff repair
 
-The source build checks the soil beneath Desert Gravel v2 at build time. The Windows 0.3.28 download still uses the original ground. To try the correction in a build that includes it, open a full Free Draw or LiDAR draft with Desert Gravel v2, save any changes and rebuild. There is no smoothing slider. A camber-only edit keeps the existing landscape.
+Contour 0.3.29 checks the soil beneath Desert Gravel v2 at build time. To apply the correction, open a full Free Draw or LiDAR draft with Desert Gravel v2, save any changes and rebuild. There is no smoothing slider. A camber-only edit keeps the existing landscape.
 
 The [terrain filter](../app/desert_folds.py) looks for a long sloping edge where the triangles on either side face markedly different directions. It requires the wall to rise above the nearest road. A flat ridge by itself cannot trigger a repair. The check excludes the lane, gravel transition, at least 3 m of ground outside every road arm and terrain more than 30 m beyond the lane edge. Site selection still uses the original survey. The fitted limestone and nearby scenery follow the repaired surface.
 
@@ -71,7 +71,7 @@ Existing plants do not resize until you regenerate them. The original Imperial D
 
 ## Inspect a build
 
-The 0.3.28 recipe uses surround 27, surface `elatia-wear-v5` and cut surface 5. The name “v2” identifies the complete preset. Each writer keeps a separate compatibility number. Reproduce this release from the [0.3.28 sources](https://github.com/generaljudas/contour-track-painter/tree/v0.3.28) with the same saved survey, draft, settings and supported game build. The [0.3.27 sources](https://github.com/generaljudas/contour-track-painter/tree/v0.3.27) preserve the earlier dune approach. Keep the matching draft and installed build if exact reproduction matters.
+The 0.3.29 recipe uses surround 27, surface `elatia-wear-v5`, cut surface 5 and terrain folds 2. The name “v2” identifies the complete preset. Each writer keeps a separate compatibility number. Reproduce this release from the [0.3.29 sources](https://github.com/generaljudas/contour-track-painter/tree/v0.3.29) with the same saved survey, draft, settings and supported game build. The [0.3.27 sources](https://github.com/generaljudas/contour-track-painter/tree/v0.3.27) preserve the earlier dune approach. Keep the matching draft and installed build if exact reproduction matters.
 
 - The [surface writer](../app/gravel_surface.py) records `elatia-wear-v5` for this combination. The prior masks (`elatia-wear-v2`, `elatia-wear-v3` and `elatia-wear-v4`) remain available when reproducing an installed banked road. Ordinary dirt retains `elatia-blend-v1`. Forest Gravel, Forest Pavement and the standalone driver have separate recipes. Check the frozen profile and road digest before carrying a banked installation forward.
 - The [ground material pair](../app/ground_masks.py) inherits the installed Elatia roadside and terrain instances. The 1,850 m scalar controls the broad mask. It leaves the gravel grain at native pitch. [The distant projection](../app/desert_relief.py) uses a single set of valley coordinates on triangles wholly beyond 960 m. Its colour and normal inputs remain in the game.
