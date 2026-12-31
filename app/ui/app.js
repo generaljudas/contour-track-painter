@@ -710,7 +710,7 @@ function syncFar(){
  $('duneView').value=String(f?.variation||0);
  $('farSurroundNote').hidden=!imported||imperial||forest;
  $('farDescription').textContent=imported?'Fit a distant landscape around the surveyed terrain.':'Place one distant Greece mountain model beyond the survey.';
- if(imported&&$('farPreset').value==='elatia_360')$('farDescription').textContent='Gravel blends into the surrounding soil when you build. The same soil continues onto the dunes.';
+ if(imported&&$('farPreset').value==='elatia_360')$('farDescription').textContent='Desert Gravel adds worn tyre lines, loose stones and sunlit ridges. Run Autofill to refresh plants and stones, then save your draft.';
  if(forest)$('farDescription').textContent=doc.pavement?'Forest Pavement uses Munster asphalt and mixed woodland. The build fits rails on exposed bends.':'Forest Gravel pairs Welsh gravel with mossy banks and spruce stands on the ridges.';
  if(imperial)$('farDescription').textContent='Surveyed dunes blend into the road edges. Lighting is corrected automatically when you build.';
  if(!f||imported)return;

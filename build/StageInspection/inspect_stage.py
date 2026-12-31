@@ -301,11 +301,12 @@ def choose(args):
     args.stage = roads[int(number)-1]["stage"]
     args.step = float(input("Photo spacing in metres [250]  ") or 250)
     modes = {"1": ["road"], "2": ["wide"], "3": ["gravel"], "4": ["wide", "gravel"],
-             "5": ["road", "gravel"]}
+             "5": ["road", "gravel"], "6": ["driver"], "7": ["driver", "ridge"]}
     print("1 Road and verges    2 Wide    3 Gravel    4 Wide and gravel    5 Road and gravel")
+    print("6 Driver    7 Driver and ridge")
     mode = input("View [5]  ") or "5"
     if mode not in modes:
-        raise ValueError("Choose a view from 1 to 5.")
+        raise ValueError("Choose a view from 1 to 7.")
     args.views = modes[mode]
 
 
@@ -313,7 +314,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", nargs="?", help="Omit to list compatible installations")
     parser.add_argument("--step", type=float, default=250)
-    parser.add_argument("--extra", nargs="+", type=float, default=[])
+    marks = parser.add_mutually_exclusive_group()
+    marks.add_argument("--extra", nargs="+", type=float, default=[])
+    marks.add_argument("--only", nargs="+", type=float, help="Capture only these timing distances in metres")
     parser.add_argument("--views", nargs="+", choices=VIEWS, default=["road"])
     parser.add_argument("--settle", type=float, default=0.95)
     parser.add_argument("--out", type=Path)
@@ -332,7 +335,10 @@ def main():
         parser.error("Use 0.25 to 15 seconds of settling.")
     if args.capture and (not args.quick_drive or not args.quick_drive.is_file() or not args.stage):
         parser.error("Capture requires a stage and --quick-drive pointing to Quick Drive.exe.")
-    info, bin_dir = installed(args.stage, args.step, args.views, args.extra)
+    info, bin_dir = installed(args.stage, args.step, args.views, args.only or args.extra)
+    if args.only:
+        selected = set(args.only)
+        info["shots"] = [s for s in info["shots"] if s["metres"] in selected]
     if args.wet:
         info.update(wetness_percent=100, note="ACR replay · Clear noon · 100% starting wetness · No snow")
     if args.lighting:

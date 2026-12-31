@@ -199,11 +199,11 @@ def _layers(road, ground, faces, normals, alpha, uv, *, joined=False):
         yield 'soil', section, outside
 
 
-def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False, joined=False):
+def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False, joined=False, elatia=False):
     from cook import arrays, component
     from elatia_road_shoulder import attrs
     from goldhill_bend_native import with_dependencies
-    from ground_masks import materials, forest_road
+    from ground_masks import materials, forest_road, elatia_materials
     from native import add_materials, import_path
     from new_stage_cook import PALETTE
     from procmesh import read_component
@@ -233,7 +233,14 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False, joi
         alpha = gravel_phase(track.road, local, width)
     if not (np.isfinite(alpha).all() and np.isfinite(uv).all()):
         raise ValueError('Nonfinite road texture coordinates.')
-    art, trim, soil, masks = materials(game, track.level, forest=forest)
+    if elatia:
+        if forest or game.build != '26756580':
+            raise ValueError('Unsupported Elatia terrain pair.')
+        # Reference both halves of the same installed material. The shared
+        # world projection keeps stone and scrub continuous across the verge.
+        art, trim, soil, masks = elatia_materials(game, track.level)
+    else:
+        art, trim, soil, masks = materials(game, track.level, forest=forest)
     resolver = SimpleNamespace(read=lambda path: art[path][1] if path in art else game.read(path))
     path = forest_road(soil) if forest else None
     enriched, added = add_materials(pk, resolver, [trim, soil] + ([path] if forest else []))
@@ -343,9 +350,11 @@ def surround(raw, track, progress, material, *, variation=0, forest=False, terra
             points, faces, normals, report = _terrain(track, rim_normals=boundary, variation=variation)
         else:
             from dune_surround import prepare_terrain
-            points, faces, normals, report = prepare_terrain(track, rim_normals=boundary, elatia=True)(variation)
+            points, faces, normals, report = prepare_terrain(track, rim_normals=boundary, elatia=True, ranges=True)(variation)
         if on_sand is not None:
             from imperial_dunes import survey_rim
+            from ground_masks import ELATIA_FIELD_M
+            report['soil_field_m'] = ELATIA_FIELD_M
             on_sand((points, faces, *survey_rim(track.road)))
         report.update(preset=GREECE_PRESET, label=DUNE_LABEL,
                       material=material, mapping='Shared world-space soil and survey rim normals',
@@ -380,6 +389,9 @@ def surround(raw, track, progress, material, *, variation=0, forest=False, terra
             pk = Package(append_section(pk, section, xyz, triangles, trim, edge_ref))
             report['joined_gravel_triangles'] = len(triangles)
             faces = faces[remaining]
+    if report.get('elatia_ridges') and on_sand is not None:
+        from desert_relief import add_valley
+        pk, world, faces, normals = add_valley(pk, points, world, faces, normals, rotation, track, report)
     section = write_section(world, faces, source_uv=terrain_uv(world) if terrain is None else uv,
                             source_normals=normals @ rotation,
                             source_tangents=np.broadcast_to(rotation[0], world.shape),

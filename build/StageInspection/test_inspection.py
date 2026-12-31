@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import numpy as np
 
+import compare
 import inspect_stage as review
 from route import plan, stations
 
@@ -52,6 +53,30 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 review.quick_drive(game, level, "Start", wetness=101)
 
+    def test_sweep_shares_one_optical_centre_and_covers_every_bearing(self):
+        from route import SWEEP, VIEWS
+        points = np.array([[0., 0., 0.], [0., 80., 60.]])
+        shots = plan(points, np.array([0., 100.]), [10, 90], 80, SWEEP)
+        poses = np.array([s["pose"] for s in shots[:4]])
+        np.testing.assert_allclose(poses[:, :3], np.tile([0., 800., 1050.], (4, 1)))
+        np.testing.assert_allclose(poses[:, 3], -6.)
+        np.testing.assert_allclose(np.diff(np.unwrap(poses[:, 4], period=360)), 90.)
+        self.assertTrue(all(VIEWS[s][-1] > 90 for s in SWEEP))
+
+    def test_targeted_review_skips_grid_and_regular_stations(self):
+        out = self.folder / "only"
+        args = ["inspect_stage.py", "id", "--only", "33", "40", "--views", "driver", "ridge",
+                "--step", "20", "--lighting", "--out", str(out)]
+        def read(stage, step, views, extra):
+            points = np.array([[0., 0., 0.], [0., 100., 0.]])
+            shots = plan(points, np.array([0., 100.]), [10, 90], step, views, extra)
+            return dict(self.info, shots=shots), self.folder
+        with patch("sys.argv", args), patch.object(review, "installed", side_effect=read):
+            review.main()
+        shots = json.loads((out / "route.json").read_bytes())["shots"]
+        self.assertEqual([(s["metres"], s["view"]) for s in shots],
+                         [(33, "driver"), (33, "ridge"), (40, "driver"), (40, "ridge")])
+
     def test_grade_and_units(self):
         shots = self.info["shots"]
         self.assertEqual([s["metres"] for s in shots], [0, 80])
@@ -68,6 +93,34 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("&lt;test&gt;", page)
         self.assertIn("No nearby instances", page)
         self.assertEqual(json.loads((self.folder / "route.json").read_bytes()), self.info)
+
+    def test_photo_pairing_allows_a_crop_but_rejects_camera_drift(self):
+        output = self.folder / "compare.html"
+        left, right = self.folder / "a", self.folder / "b"
+        for root, start in ((left, 18.25), (right, 0)):
+            root.mkdir()
+            shots = json.loads(json.dumps(self.info["shots"]))
+            for i, shot in enumerate(shots, 1):
+                shot["metres"] += start
+                shot["pose"][0] += 210*start
+                shot.update(file=f"{i:04}-road.jpg", instances="present")
+                (root / shot["file"]).touch()
+            review.publish(dict(self.info, shots=shots), root)
+        self.assertEqual(compare.publish(left, right, output, 18.25), 2)
+        self.assertNotIn("<test>", output.read_text(encoding="utf8"))
+        with self.assertRaises(FileExistsError):
+            compare.publish(left, right, output, 18.25)
+        shots[1]["pose"][0] += 10
+        review.publish(dict(self.info, shots=shots), right)
+        with self.assertRaisesRegex(ValueError, "positions"):
+            compare.pairs(left, right, output, 18.25)
+        shots[1]["instances"] = "incomplete"
+        review.publish(dict(self.info, shots=shots), right)
+        with self.assertRaisesRegex(ValueError, "two common"):
+            compare.pairs(left, right, output, 18.25)
+        review.publish(dict(self.info, shots=shots, wetness_percent=100), right)
+        with self.assertRaisesRegex(ValueError, "wetness"):
+            compare.pairs(left, right, output, 18.25)
 
     def test_block_existing_game_or_helper(self):
         mods = self.folder / "ue4ss" / "Mods"
@@ -193,7 +246,7 @@ class ReviewTests(unittest.TestCase):
         run("loaded=true; step(61); step(64); assert(rate==1); loaded=false; step(64.1); assert(rate<1)")
         run("loaded=true; step(65); step(68.5); assert(rate==1)")
         self.assertNotIn("ready", (self.folder / "progress.txt").read_text())
-        run("step(68.7); assert(rate<1)")
+        run("step(68.7); assert(rate<1 and hud.visibility==2)")
         self.assertEqual(review.wait_ready(self.folder, 1, 1), "present")
 
     def test_mock_replay(self):
@@ -222,7 +275,8 @@ class ReviewTests(unittest.TestCase):
         review.command(self.folder, 2)
         run("step(33); step(34); step(36); assert(anchor.Y==6880 and spawned==1)")
         self.assertEqual(review.wait_ready(self.folder, 2, 1), "present")
-        run("online=true; assert(step(37)); assert(destroyed and disabled and restored)")
+        run("assert(hud.visibility==2 and other.visibility==0 and overlay.visibility==0 and collapsed.visibility==1)")
+        run("online=true; assert(step(37)); assert(destroyed and disabled and restored and hud.visibility==4)")
         self.assertIn("Left offline practice", log.read_text())
 
 

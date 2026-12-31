@@ -21,11 +21,11 @@ def sha(data):
 
 def _needs_gravel_shading(audit):
     """Offer one reviewed camber rebuild on previously banked gravel profiles."""
-    from gravel_surface import PROFILE_ID, FOREST_PROFILE
+    from gravel_surface import BLEND_PROFILE, PROFILE_ID, FOREST_PROFILE
     bank = audit.get('camber') or {}
     profile = (audit['ground_style'].get('surface_trial') or {}).get('profile')
     return bool(bank.get('edits') and not bank.get('gravel_shading')
-                and profile in (PROFILE_ID, FOREST_PROFILE))
+                and profile in (BLEND_PROFILE, PROFILE_ID, FOREST_PROFILE))
 
 
 def _same_lane(track, parent):

@@ -111,8 +111,8 @@ def _exterior(track, rim, edges, ridge, forest=False, elatia=False):
     # The North Wales showcase retains the original, untrimmed landscape frame.
     centre = (np.array([1343.4420799999998, 342.77707999999996]) if ridge else
               (rim[:, :2].min(axis=0)+rim[:, :2].max(axis=0))/2)
-    radius = float(np.linalg.norm(rim[:, :2]-centre, axis=1).max()+6000)
-    step = max(54., radius/151)
+    radius = float(np.linalg.norm(rim[:, :2]-centre, axis=1).max()+(4700 if elatia else 6000))
+    step = max(88., radius/116) if elatia else max(54., radius/151)
     axis = np.arange(-radius, radius+step/2, step)
     x, y = np.meshgrid(axis, axis)
     xy = np.column_stack((x.ravel(), y.ravel()))
@@ -141,6 +141,8 @@ def _exterior(track, rim, edges, ridge, forest=False, elatia=False):
             # The first exposed crests can fill the view. Keep their silhouette
             # finer than the distant lattice without changing the planted bands.
             bands.append((27., 420., 900.))
+        if elatia:
+            bands.append((52., 900., 1850.))
         chunks = [xy[tree.query(xy)[0] > bands[-1][2]]]
         low, high = rim[:, :2].min(axis=0), rim[:, :2].max(axis=0)
         rng = np.random.default_rng(13466)
@@ -199,16 +201,25 @@ def _exterior(track, rim, edges, ridge, forest=False, elatia=False):
             uv = exterior-centre+_phase(variation)
             near = 39*noise(uv, 250., 161)+13*noise(uv, 100., 35)
             heights += near*smooth(distance/225.)*(1-smooth(distance/1200.))
-            ridges = (245 + 154*noise(uv, 950., 353) + 78*noise(uv, 390., 77)
-                      + 58*(1-abs(noise(uv, 210., 46))))
+            ridges = (106 + 72*noise(uv, 950., 353) + 34*noise(uv, 390., 77)
+                      + 25*(1-abs(noise(uv, 210., 46))))
+            # Raise a broken shoulder inside the scrub belt. Saddle gaps still
+            # give the driver views down into the valley and out to the peaks.
+            spur = smooth((noise(uv, 340., 178)+.45)/.86)
+            heights += (4.+21.*spur)*smooth((distance-145.)/310.)*(1.-smooth((distance-490.)/450.))
             # Leave gaps between the foothills and the far range.
             heights -= 56*smooth((distance-450.)/900.)
+            # Let the planted side of each valley descend beyond the verge.
+            # A uniform high ring here screens the distant blue ranges. Use
+            # broad catchments and retain the separate measured samples below.
+            valley = .75+.38*noise(uv, 1210., 1206)+.17*noise(uv, 360., 120)
+            heights -= valley*(67*smooth((distance-65.)/470.)+62*smooth((distance-490.)/740.))
             # Break the regular wind crests with irregular spurs and saddles.
             spurs = 1.-abs(noise(uv, 415., 86)+.25*noise(uv, 153., 39))
-            heights += (ridges+90*(spurs-.65))*smooth((distance-1400.)/2400.)
+            heights += (ridges+52*(spurs-.65))*smooth((distance-1400.)/2400.)
             heights += (77.-_dune_relief(uv))*.82*smooth((distance-550.)/1250.)
-            heights += 24*noise(uv, 86., 307)*smooth((distance-920.)/930.)
-            heights += (48*noise(uv, 220., 84)+28*noise(uv, 120., 9))*smooth((distance-550.)/920.)
+            heights += 13*noise(uv, 86., 307)*smooth((distance-920.)/930.)
+            heights += (26*noise(uv, 220., 84)+16*noise(uv, 120., 9))*smooth((distance-550.)/920.)
         if samples is not None and len(samples):
             # Fade measured relief into the procedural surface at the far margin.
             z = heights[:len(samples)]
@@ -223,7 +234,7 @@ def _terrain(track, *, rim_normals=None, variation=0):
     return prepare_terrain(track, rim_normals=rim_normals)(variation)
 
 
-def prepare_terrain(track, *, rim_normals=None, forest=False, elatia=False):
+def prepare_terrain(track, *, rim_normals=None, forest=False, elatia=False, ranges=False):
     """Triangulate the footprint once. Skylines share XY, connectivity and rim splits."""
     import showcases
     row = showcases.identify(track)
@@ -279,6 +290,10 @@ def prepare_terrain(track, *, rim_normals=None, forest=False, elatia=False):
         if forest or elatia:
             far, ridge_normals = _forest_ridges(points, top, position_distance, 44. if elatia else FOREST_FILTER_M)
             heights = points[len(rim):len(rim)+len(exterior), 2]
+        sites = []
+        if elatia and ranges:
+            from desert_relief import distant_sites
+            sites = list(distant_sites(rim, variation))
         if track.road.get('sketch_hills'):
             from horizon import fit_grades
             free = np.zeros(len(points), bool)
@@ -291,6 +306,9 @@ def prepare_terrain(track, *, rim_normals=None, forest=False, elatia=False):
         normals[np.linalg.norm(normals, axis=1) < 1.e-8] = (0., 0., 1.)
         if forest or elatia:
             alpha = _smoothstep((position_distance[far]-FOREST_BLEND_M)/130.)[:, None]
+            if sites:
+                # Keep the final surface normals where the distant valley begins.
+                alpha *= 1.-_smoothstep((position_distance[far]-750.)/150.)[:, None]
             normals[far] = normals[far]*(1-alpha) + ridge_normals*alpha
         else:
             local_xy = points[:, :2]-centre+_phase(variation)
@@ -323,7 +341,8 @@ def prepare_terrain(track, *, rim_normals=None, forest=False, elatia=False):
             report.update(relief_m=round(float(np.ptp(heights)), 2), forest_version=6,
                           ridge_filter_m=FOREST_FILTER_M, ridge_blend_m=[FOREST_KEEP_M, FOREST_BLEND_M])
         elif elatia:
-            report.update(elatia_ridges=True, ridge_filter_m=44.,
+            report.update(elatia_ridges=True, ridge_filter_m=44., mountain_sites=sites,
+                          minimum_extent_m=4700.,
                           relief_m=round(float(np.ptp(heights)), 2))
         else:
             report.update(analytical_normals_from_survey_edge_m=RIM_BLEND_M,

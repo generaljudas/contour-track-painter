@@ -25,12 +25,12 @@ def _subtree_order(batch):
     """Keep nearby plants together in each 56-slot child of a dense component."""
     if len(batch) <= CAPACITY:
         return batch
-    # The native hierarchy has two or four contiguous children. Split on
-    # the longer axis at a child boundary, keeping any spare slots last.
+    # Split a component along the longer axis at a child boundary.
+    # Keep the unused slots at the end of the last 56-instance group.
     span = np.ptp([p['position'][:2] for p in batch], axis=0)
     axis = int(np.argmax(span))
     ordered = sorted(batch, key=lambda p: p['position'][axis])
-    cut = CAPACITY if len(batch) <= 2 * CAPACITY else 2 * CAPACITY
+    cut = ((len(batch)+2*CAPACITY-1)//(2*CAPACITY))*CAPACITY
     return _subtree_order(ordered[:cut]) + _subtree_order(ordered[cut:])
 
 

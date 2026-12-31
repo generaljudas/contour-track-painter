@@ -128,11 +128,12 @@ class GravelUVTests(unittest.TestCase):
         from gravel_uv import VERSION
         self.assertEqual(current.pop('gravel_uv'), VERSION)
         self.assertEqual(current.pop('gravel_surface'), 'elatia-blend-v1')
+        self.assertEqual(writers(wear=True)['gravel_surface'], 'elatia-wear-v2')
         self.assertEqual(current.pop('instance_bounds'), 3)
         pinned = writers(driver_trial=True)
         self.assertEqual(pinned.pop('replay'), 4)
         self.assertEqual(current.pop('replay'), 5)
-        self.assertEqual(current.pop('surround'), 8)
+        self.assertEqual(current.pop('surround'), 15)
         self.assertEqual(pinned.pop('surround'), 4)
         self.assertEqual(current, pinned)
 
@@ -181,6 +182,20 @@ class GravelUVTests(unittest.TestCase):
 
 
 class ContinuousGroundTests(unittest.TestCase):
+    def test_elatia_mask_scale_is_one_inherited_scalar(self):
+        from ground_masks import _field_payload, ELATIA_FIELD_M
+        from stagegen.extract.unversioned import Reader
+
+        raw = _field_payload(-2, ELATIA_FIELD_M)
+        reader = Reader(raw)
+        self.assertEqual(reader.header_full(), ([10, 20, 39], []))
+        self.assertEqual((reader.i32(), reader.i32()), (-2, 1))
+        self.assertEqual(reader.header_full(), ([0, 1], [2]))
+        self.assertEqual(reader.header_full(), ([0, 1, 2], []))
+        self.assertEqual((reader.i32(), reader.i32(), reader.u8(), reader.i32()), (0, 0, 2, -1))
+        self.assertEqual(reader.f32(), ELATIA_FIELD_M)
+        self.assertEqual(len(raw)-reader.p, 19)
+
     def test_joined_sketch_gravel_stays_between_nearby_bends(self):
         from continuous_ground import gravel_phase, joined_width
         from new_stage_cook import writers
@@ -206,7 +221,7 @@ class ContinuousGroundTests(unittest.TestCase):
 
     def test_joined_mask_survives_the_native_gravel_mapper(self):
         from continuous_ground import gravel_phase, _section
-        from gravel_surface import _map, _join, stations
+        from gravel_surface import _bend_wear, _map, _join, stations
         t, road, ground, faces = sample()
         lane = _section(road, np.array([[i, i+1, i+7] for i in range(len(road)-7) if i % 7 < 6]
                                        + [[i+1, i+8, i+7] for i in range(len(road)-7) if i % 7 < 6]))
@@ -220,6 +235,9 @@ class ContinuousGroundTests(unittest.TestCase):
             along = stations([lane, strip])
             surface = [_map(lane, True, along[0]), _map(strip, False, along[1], joined=True)]
             _join(surface)
+            bends = _bend_wear(lane, along[0])
+            _join([_map(lane, True, along[0], wear=True, bends=bends),
+                   _map(strip, False, along[1], joined=True, wear=True, bends=bends)])
             a = attrs(strip)[arrays(strip)[1]]
             b = attrs(surface[1])[arrays(surface[1])[1]]
             np.testing.assert_array_equal(a['position'], b['position'])
@@ -248,7 +266,7 @@ class ContinuousGroundTests(unittest.TestCase):
 
     def test_elatia_blend_at_custom_widths(self):
         from continuous_ground import _section
-        from gravel_surface import _map, _join, stations
+        from gravel_surface import _bend_wear, _map, _join, stations
         t, road, ground, faces = sample()
         lane = _section(road, np.array([[i, i+1, i+7] for i in range(len(road)-7) if i % 7 < 6]
                                        + [[i+1, i+8, i+7] for i in range(len(road)-7) if i % 7 < 6]))
@@ -261,6 +279,9 @@ class ContinuousGroundTests(unittest.TestCase):
                 d = stations(parts)
                 mapped = [_map(part, i == 0, d[i], trim=i == len(parts)-1) for i, part in enumerate(parts)]
                 _join(mapped)
+                bends = _bend_wear(lane, d[0])
+                _join([_map(part, i == 0, d[i], trim=i == len(parts)-1, wear=True, bends=bends)
+                       for i, part in enumerate(parts)])
                 orig = attrs(parts[-1])[arrays(parts[-1])[1]]['uv'][..., 0]
                 edge = attrs(mapped[-1])[arrays(mapped[-1])[1]]['uv'][..., 0]
                 self.assertTrue(np.all(edge[orig == 1.] == 1.))

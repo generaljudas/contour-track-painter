@@ -185,7 +185,7 @@ def surface(t, joined=False):
 @lru_cache(1)
 def landscape(t, elatia=False):
     from dune_surround import prepare_terrain
-    return prepare_terrain(t, elatia=True) if elatia else prepare_terrain(t)
+    return prepare_terrain(t, elatia=True, ranges=True) if elatia else prepare_terrain(t)
 
 
 def _bank_normals(t, rim):
@@ -238,8 +238,28 @@ def forest_preview(t):
             for row, p in zip(rows, scene['instances'], strict=True)]
 
 
+def _ridge_shapes(terrain, sites):
+    """Show the fitted ridge silhouettes in Driver's untextured terrain pass."""
+    from assets import native_mesh
+
+    vertices, faces, normals = ([a] for a in terrain)
+    start = len(vertices[0])
+    for site in sites:
+        mesh = native_mesh(site['mesh'])
+        stretch = np.array([1., 1., site.get('height_scale', 1.)])
+        xyz = mesh['vertices'] * (site['scale']/100.) * stretch
+        vertices.append(xyz @ site['axes'] + site['position'])
+        normal = (mesh['normals']/stretch) @ site['axes']
+        normals.append(normal/np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1.e-8))
+        # A single native mesh can use 16-bit indices. The whole range cannot.
+        faces.extend(s['faces'].astype(np.uint32)+start for s in mesh['sections'])
+        start += len(xyz)
+    return np.vstack(vertices), np.vstack(faces), np.vstack(normals)
+
+
 @lru_cache(1)
 def surround(t, variation=0, imperial=False, forest=False, elatia=False):
+    sites = []
     if forest:
         v, f, normal, _ = forest_landscape(t)
     elif imperial:
@@ -247,13 +267,22 @@ def surround(t, variation=0, imperial=False, forest=False, elatia=False):
         ensure_survey()
         v, f, normal, _ = terrain(t, preview=True, rim_normals=lambda rim: _bank_normals(t, rim))
     else:
-        v, f, normal, _ = landscape(t, elatia)(variation)
+        v, f, normal, report = landscape(t, elatia)(variation)
+        if elatia:
+            sites = report.get('mountain_sites', [])
+    ground = v
+    if sites:
+        v, f, normal = _ridge_shapes((v, f, normal), sites)
     info = dict(vertices=len(v), indices=f.size)
+    if sites:
+        info['ridges'] = True
     data = [v.astype('<f4'), f.astype('<u4'), normal.astype('<f4')]
     if getattr(t, 'info', {}).get('source', {}).get('kind') == 'contour-sketch/1':
         from continuous_ground import sketch_clearance
         info['sketch_gravel'] = True
-        data.append(sketch_clearance(t.road, v).astype('<f4'))
+        distance = np.full(len(v), 1000., dtype='<f4')
+        distance[:len(ground)] = sketch_clearance(t.road, ground)
+        data.append(distance)
     return packet(info, *data)
 
 

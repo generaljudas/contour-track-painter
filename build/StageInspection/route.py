@@ -5,11 +5,16 @@ from pathlib import Path
 
 import numpy as np
 
+# One optical centre and a little overlap between successive quadrants.
+SWEEP = {"ahead": 0, "right": 90, "behind": 180, "left": -90}
 VIEWS = {
     # height, distance back, pitch relative to grade, horizontal FOV
     "road": (2.5, 4, -11, 82),
     "wide": (6, 8, -26, 78),
     "gravel": (1.35, 2, -19, 75),
+    "driver": (1.35, 2, -3, 82),
+    "ridge": (4.5, 6, -6, 82),
+    **{view: (4.5, 0, -6, 96) for view in SWEEP},
 }
 
 
@@ -44,6 +49,9 @@ def plan(points, distances, gates, step, views, extra=()):
             dx, dy, dz = at(s + 8) - p
             grade = math.degrees(math.atan2(dz, math.hypot(dx, dy)))
             yaw = math.degrees(math.atan2(dy, dx))
+            if view in SWEEP:
+                grade = 0.
+                yaw = (yaw+SWEEP[view]+180) % 360 - 180
             p[2] += height
             shots.append(dict(metres=mark, view=view,
                               pose=[*list(p * 100), pitch + grade, yaw, fov]))

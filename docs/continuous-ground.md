@@ -131,7 +131,7 @@ See the [surveyed sand study](surveyed-sand-study.md) for the accepted Hairpin r
 
 ## Elatia Blend 1.0
 
-New Free Draw and imported LiDAR roads use Elatia Blend 1.0 by default, with or without dunes. In 0.3.27, choosing **Forest Gravel** switches to Hafren gravel. The standalone driver and the original practice fixture retain their pinned recipes. The writer operates on existing continuous dirt overlays and references the installed game materials. It does not package stock textures.
+New Free Draw and imported LiDAR roads start with Elatia Blend 1.0. A complete **Desert Gravel** fill and background select [Elatia gravel and wheel tracks](desert-autofill.md) on a fresh editor build. Forest Gravel uses Hafren gravel. The standalone driver and the original practice fixture retain their pinned recipes. The writer operates on existing continuous dirt overlays and references the installed game materials. It does not package stock textures.
 
 The editor records `profile` (`elatia-blend-v1`) and `label` (`Elatia Blend 1.0`) in `ground_style.surface_trial`. The profile ID also enters the recipe as `build_inputs.surface_profile`. Repainting requires both records to agree and carries the ID forward. The earlier unnamed study builds retain their original identifiers.
 

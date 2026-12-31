@@ -135,7 +135,11 @@ class RayScene:
         # Native instances use row vectors and may contain nonuniform scales.
         self.inverse = np.linalg.inv(matrices)
         self.tree = cKDTree(self.centres[:, :2])
-        self.radius = self.extent[:, :2].max(initial=0.0)
+        # A handful of kilometre-wide background meshes must not expand
+        # every local ray query to include hundreds of thousands of shrubs.
+        radius = self.extent[:, :2].max(axis=1)
+        self.large = np.flatnonzero(radius > 64.)
+        self.radius = radius[radius <= 64.].max(initial=0.0)
 
     def _near(self, eye, points):
         low = np.minimum(eye, points.min(axis=0))
@@ -143,6 +147,8 @@ class RayScene:
         middle = (low + high) / 2.0
         size = high - middle
         ids = np.asarray(self.tree.query_ball_point(middle[:2], self.radius + size[:2].max(), p=np.inf), int)
+        if len(self.large):
+            ids = np.union1d(ids, self.large)
         keep = (np.abs(self.centres[ids] - middle) <= self.extent[ids] + size).all(axis=1)
         ids = ids[keep]
         return ids[_overlap(eye, points, self.centres[ids], self.extent[ids])]

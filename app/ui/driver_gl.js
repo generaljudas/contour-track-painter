@@ -6,7 +6,7 @@ precision highp int;
 uniform vec3 eye, forward, right, up;
 uniform vec2 frustum;
 uniform int pass, kind;
-uniform bool distant;
+uniform bool distant, ridges;
 `;
 
 const vertex = `#version 300 es
@@ -46,7 +46,9 @@ void main() {
  object=kind==0 ? int(index) : 0;
  vec3 d=pos-eye;
  float z=dot(d,forward);
- gl_Position = vec4(dot(d,right)/frustum.x,dot(d,up)/frustum.y,1.00001*z-.16,z);
+ // The outer Greek ranges can exceed the normal 16 km far plane.
+ float depth=ridges?1.000002:1.00001;
+ gl_Position = vec4(dot(d,right)/frustum.x,dot(d,up)/frustum.y,depth*z-.16,z);
  if(pass==4)gl_Position=vec4(dot(d,right),dot(d,up),z,frustum.x);
  if(pass==3)gl_Position.xy+=outlineOffset*gl_Position.w;
 }`;
@@ -114,7 +116,7 @@ void main() {
  }
  // Keep foliage and scenery at their material colour at every distance.
  if(pass==4){pixel=vec4(base.rgb,1.);return;}
- float haze=1.-exp(-max(0.,length(pos-eye)-100.)*.00082);
+ float haze=1.-exp(-max(0.,length(pos-eye)-100.)*(ridges?.000082:.00082));
  vec3 colour=mix(base.rgb,vec3(.79,.84,.87),haze);
  if(object<0)colour=mix(colour,accent(),object==-2?.52:.25);
  else if(kind==0 && highlighted)colour=mix(colour,vec3(.12,.71,1.),.32);
@@ -336,6 +338,7 @@ export class Renderer {
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D,frame.gravel || this.fallback);
   gl.uniform1i(u.forest,!!frame.forest);
+  gl.uniform1i(u.ridges,ground.some(item=>item.ridges));
   gl.uniform1i(u.pavement,!!frame.pavement);
   gl.uniform1i(u.joinedGravel,!frame.pavement&&frame.width>0&&ground.some(item=>item.sketchGravel));
   gl.uniform1f(u.shoulder,frame.width);gl.uniform1f(u.blendRadius,frame.continuous&&!frame.pavement?(frame.forest ? .9 : 1) : .08);

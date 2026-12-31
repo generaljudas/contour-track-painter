@@ -5,7 +5,7 @@ import struct
 import numpy as np
 
 VERSION = 3
-CAPACITIES = (56,112,224)
+CAPACITIES = tuple(range(56, 449, 56))
 
 
 def layout(body, count):

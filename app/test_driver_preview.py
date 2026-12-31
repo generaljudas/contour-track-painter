@@ -76,6 +76,21 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(len(data), 4 * (9 + 3 + 9))
         np.testing.assert_array_equal(np.frombuffer(data, '<f4', 9, 48), vertices.ravel())
 
+    def test_driver_ridge_shapes_use_wide_indices_and_vertical_scale(self):
+        base = np.zeros((65535, 3), float)
+        terrain = (base, np.array([[0, 1, 2]], np.uint16), np.zeros_like(base))
+        faces = np.array([[0, 1, 2]], np.uint16)
+        native = dict(vertices=np.eye(3)*100, normals=np.eye(3), sections=[dict(faces=faces)])
+        placement = dict(mesh='peak', position=[-10., 20., 30.], axes=np.eye(3),
+                         scale=.6, height_scale=1.2)
+        with patch('assets.native_mesh', return_value=native):
+            v, f, n = driver._ridge_shapes(terrain, [placement])
+        np.testing.assert_array_equal(f[-1], [65535, 65536, 65537])
+        np.testing.assert_allclose(v[-3:], np.diag([.6, .6, .72])+[-10., 20., 30.])
+        np.testing.assert_allclose(n[-3:], np.eye(3))
+        np.testing.assert_array_equal(v[:-3], base)
+        np.testing.assert_array_equal(faces, [[0, 1, 2]])
+
     def test_route_geometry_and_coordinates(self):
         class Track:
             points = np.array([[0., 0., 0.], [20., 0., 1.]])

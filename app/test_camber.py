@@ -41,14 +41,14 @@ class DraftRoadTests(unittest.TestCase):
 class InstalledRoadTests(unittest.TestCase):
     def test_gravel_refit_is_only_offered_to_older_banked_profiles(self):
         from camber import _needs_gravel_shading
-        from gravel_surface import PROFILE_ID, FOREST_PROFILE
-        for profile in (PROFILE_ID, FOREST_PROFILE, None, 'other'):
+        from gravel_surface import BLEND_PROFILE, PROFILE_ID, FOREST_PROFILE
+        for profile in (PROFILE_ID, BLEND_PROFILE, FOREST_PROFILE, None, 'other'):
             audit = dict(ground_style=dict(surface_trial=dict(profile=profile)))
             self.assertFalse(_needs_gravel_shading(audit))
             audit['camber'] = dict(edits=[], verge_fit=True)
             self.assertFalse(_needs_gravel_shading(audit))
             audit['camber']['edits'].append(dict(at=800, length=60, degrees=8))
-            self.assertEqual(_needs_gravel_shading(audit), profile in (PROFILE_ID, FOREST_PROFILE))
+            self.assertEqual(_needs_gravel_shading(audit), profile in (PROFILE_ID, BLEND_PROFILE, FOREST_PROFILE))
             audit['camber']['gravel_shading'] = 1
             self.assertFalse(_needs_gravel_shading(audit))
 

@@ -282,6 +282,16 @@ def _draw(road, rates, random, rim, boundary, woody, radii, sizes, imperial, ext
     trees = woody[j]
     margin = clear-np.maximum(MIN_CLEARANCE_M, radii[j]*size)
     shoulder = smooth(margin/np.where(trees, 2.3, .36+.28*noise(xy, 5., 87)))
+    if not imperial and not exterior:
+        # A narrow line of low boxthorn grows a little nearer straights and
+        # outside bends. Keep the whole crown clear of every arm. Retain the
+        # original setback at the apex and avoid moving existing plants.
+        ids = np.flatnonzero(trees & (clear < 5.5) & (radii[j]*size < 2.1) & (margin > .35))
+        if len(ids):
+            inside = side[ids]*np.interp(s[ids], road.station, road.cover_turn)
+            limit = smooth((12.-inside)/12.) * smooth((5.5-clear[ids])/2.)
+            closer = smooth((margin[ids]-.35)/1.05)
+            shoulder[ids] += limit*np.maximum(0., 1.68*closer-shoulder[ids])
     depth = rim.query(xy)[0]
     near = depth < (TAIL+1.1 if exterior else 33.)
     if near.any():
@@ -351,9 +361,9 @@ def clear_sightlines(points, names, road):
 
 
 def cut_banks(road, assets, manual, prefix):
-    """Seat broken limestone in uphill cuts, keeping the full rock off the road."""
+    """Collect small talus at the foot of cuts. Leave exposed walls clear."""
     rng = np.random.default_rng(67191)
-    count = int(39*(road.end-road.start))
+    count = int(25*(road.end-road.start))
     station = rng.uniform(road.start, road.end, count)
     i, u = road._rows(station)
     centre = road.centres[i]+u[:, None]*road.segment[i]
@@ -362,14 +372,14 @@ def cut_banks(road, assets, manual, prefix):
     grade = np.empty(count)
     z = sample_heights(road.track.ground, xy, grades=grade)
     road_z = np.interp(station, road.station, road.track.points[:, 2])
-    steep = np.isfinite(z) & (grade > .52) & (z > road_z+.55)
+    steep = np.isfinite(z) & (grade > .21) & (grade < .63) & (z > road_z+.25)
     xy, grade = xy[steep], grade[steep]
     if not len(xy):
         return []
     clear = road._project(xy, sorted_candidates=True)[3]
     bed = .61*noise(xy, 8., 47)+.39*noise(xy, 2.8, 25)
-    chance = smooth((grade-.52)/.57)*(.09+.77*smooth((bed+.28)/.54))
-    size = rng.uniform(1.2, 4.15, len(xy))*(.8+.4*smooth(bed+.45))
+    chance = smooth((grade-.21)/.19)*smooth((.63-grade)/.16)*(.03+.58*smooth((bed+.07)/.46))
+    size = rng.uniform(.57, 1.45, len(xy))
     radius = .38*size
     keep = (clear > radius+.55) & (rng.random(len(xy)) < chance)
     if len(manual):
@@ -381,7 +391,17 @@ def cut_banks(road, assets, manual, prefix):
             for j in np.flatnonzero(keep)]
 
 
-def verge_stones(road, installed, manual, prefix):
+def shoulder_gravel(points, names):
+    """Budget the outer scatter separately from stone drifts in the travel lane."""
+    # Direct counts on Elatia include both shoulders and the driving surface.
+    # Avoid spending that total again on the flat outer terrain. Use a draw
+    # independent of the angle, scale and position so the patches stay intact.
+    rates = {'SM_PebblesMerge_02': .41, 'SM_PebblesMerge_00': .34}
+    chance = np.array([rates.get(a.rsplit('/', 1)[-1], 1.) for a in names])
+    return points[points[:, 5] < chance[points[:, 2].astype(int)]]
+
+
+def verge_stones(road, installed, manual, prefix, *, imperial=False):
     """Irregular pebble drifts near the gravel edge and larger limestone on banks."""
     rng = np.random.default_rng(331721)
     assets = ['/Game/Props/Rocks/SM_PebblesMerge_0'+i for i in '201']
@@ -406,11 +426,14 @@ def verge_stones(road, installed, manual, prefix):
     z = sample_heights(road.track.ground, xy, grades=grade)
     drifts = noise(xy, 4., 304)+.46*noise(xy, 1.1, 713)
     chance = np.where(rock, .31+.7*grade, .58)+.5*drifts
-    ok = (np.isfinite(z) & (clear > np.where(rock,.8,.04)) & (grade < .84)
+    ok = (np.isfinite(z) & (clear > np.where(rock,.8,.04)) & (grade < .60)
           & (rng.random(count) < chance))
     if len(manual):
         ok &= cKDTree(manual).query(xy)[0] > .65
     angles = rng.uniform(-np.pi, np.pi, count)
+    if not imperial:
+        # The dark, larger stones already have a separate outer population.
+        ok &= (species != 2) | (rng.random(count) < .10)
     return [dict(id=prefix+'stone-'+str(j), asset=assets[species[j]], x=float(xy[j,0]),
                  y=float(xy[j,1]), scale=float(size[j]), angle=float(angles[j]), radius=1.)
             for j in np.flatnonzero(ok)] + cut_banks(road, assets[3:], manual, prefix)
@@ -423,6 +446,8 @@ def generate(track, profile, installed, tree_radius, scale, progress, *, imperia
         raise ValueError('The installed catalog has no Greece fill assets.')
     progress('Measuring ground and overlapping vegetation communities.')
     road = _RoadProfiles(track, scale)
+    if not imperial and not exterior:
+        road.cover_turn = np.array([road.heading(s) for s in road.station])
     road.arm_ids = np.unique(np.minimum(len(road.station)-1, np.searchsorted(
         road.station, np.arange(road.start, road.end+8., 8.))))
     road.arm_index = cKDTree(road.centres[road.arm_ids])
@@ -459,13 +484,15 @@ def generate(track, profile, installed, tree_radius, scale, progress, *, imperia
         viable = np.isfinite(heights) & (grades < CLIFF_GRADE)
         viable &= points[:, 8] < slope_weight(grades)
         points = points[viable]
+        if not imperial:
+            points = shoulder_gravel(points, names)
     points = clear_sightlines(space(points, woody, radii, manual), names, road)
     prefix = 'dune-edge-v2-' if exterior else MARK+('i-' if imperial else 's-')
     placements = [dict(id=prefix+f'{int(priority*2**53):014x}{int(slope_roll*2**32):08x}', asset=names[int(j)],
                        x=float(x), y=float(y), scale=float(size), angle=float(angle), radius=1.)
                   for x, y, j, size, angle, priority, _, _, slope_roll, _ in points]
     if not exterior:
-        placements.extend(verge_stones(road, installed, manual, prefix))
+        placements.extend(verge_stones(road, installed, manual, prefix, imperial=imperial))
     if select_candidates is not None:
         placements = select_candidates(placements)
     if not placements and select_candidates is None and not exterior:

@@ -53,7 +53,18 @@ def _static(package, index, origin, parent=None):
 
     reader = Reader(package.export_bytes(package.exports[index]))
     expected = [4, 142, 163, 164, 165] if parent is None else [4, 142, 159, 163, 164, 165]
-    if reader.header() != expected or reader.i32() >= 0 or reader.header_full() != ([28], [4]):
+    fields = reader.header()
+    rock = parent is None and fields == [4, 42, 142, 163, 164, 165]
+    mesh = reader.i32()
+    if (not rock and fields != expected) or mesh >= 0:
+        raise ValueError("Unexpected static scenery mesh in the replay check.")
+    if rock:
+        from desert_relief import WALLS
+        from native import import_path
+        pair = WALLS.get(import_path(package, mesh))
+        if not pair or reader.i32() != 1 or import_path(package, reader.i32()) != pair[0]:
+            raise ValueError("Unexpected limestone face material in the replay check.")
+    if reader.header_full() != ([28], [4]):
         raise ValueError("Unexpected static scenery layout in the replay check.")
     reader.raw(8)
     if parent is not None:
@@ -90,7 +101,8 @@ def read_scene(rows, read, origin, *, greece, forest):
     from native_lines import COMPONENT
     from stagegen.extract.zen import Package
 
-    total = sum(r["instances"] + (r["component"] == COMPONENT) for r in rows)
+    total = sum(r["instances"] + (r["component"] == COMPONENT) for r in rows
+                if r["component"] != "DecalComponent")
     positions = np.empty((total, 3))
     matrices = np.empty((total, 3, 3))
     models = np.empty(total, dtype=np.int32)
@@ -99,6 +111,20 @@ def read_scene(rows, read, origin, *, greece, forest):
     for row in rows:
         count = row["instances"]
         payload = Package(read(row["copy_id"]))
+        if row["component"] == "DecalComponent":
+            # A projected texture cannot occlude the car. Only accept the
+            # verified single-component Elatia tyre-mark cell here.
+            from gravel_marks import MARK
+            from native import import_path
+            from stagegen.extract.unversioned import Reader
+            component = payload.exports[1]
+            reader = Reader(payload.export_bytes(component))
+            if (count != 1 or row["mesh"] != MARK or component.name != "NewDecalComponent"
+                    or component.class_index != 0x6acba4f2688fccc9
+                    or reader.header_full() != ([0, 15, 16, 17], [])
+                    or import_path(payload, reader.i32()) != MARK):
+                raise ValueError("Unrecognized projected gravel detail in the replay check.")
+            continue
         if row["component"] == COMPONENT:
             supports, line = _line(payload, row["meshes"], origin)
             for path, (pos, axes) in zip(row["meshes"], supports, strict=True):
@@ -116,13 +142,24 @@ def read_scene(rows, read, origin, *, greece, forest):
         if row["component"] == STATIC_COMPONENT and count == 1:
             positions[start], matrices[start] = _static(payload, 1, origin)
         elif row["component"] == "HierarchicalInstancedStaticMeshComponent":
-            body = payload.export_bytes(payload.exports[1])
-            offset, capacity = find_instances(body)
-            slots = np.frombuffer(body, "<f8", capacity * 16, offset).reshape(-1, 4, 4)
-            if count > capacity or slots[count:, :3, :3].any():
-                raise ValueError("Unexpected visible slot count in the replay check.")
-            positions[area] = (slots[:count, 3, :3] + ROOT) / 100.0 - origin
-            matrices[area] = slots[:count, :3, :3]
+            from desert_cells import active_components
+            indices = active_components(payload) if "components" in row else [1]
+            if len(indices) != row.get("components", 1):
+                raise ValueError("Unexpected scenery component count in the replay check.")
+            cursor = start
+            for i in indices:
+                body = payload.export_bytes(payload.exports[i])
+                offset, capacity = find_instances(body)
+                slots = np.frombuffer(body, "<f8", capacity * 16, offset).reshape(-1, 4, 4)
+                visible = slots[slots[:, :3, :3].any(axis=(1, 2))]
+                end = cursor+len(visible)
+                if end > start+count:
+                    raise ValueError("Unexpected visible slot count in the replay check.")
+                positions[cursor:end] = (visible[:, 3, :3] + ROOT) / 100.0 - origin
+                matrices[cursor:end] = visible[:, :3, :3]
+                cursor = end
+            if cursor != start+count:
+                raise ValueError("Missing visible scenery in the replay check.")
         else:
             raise ValueError("Unsupported scenery group in the replay check.")
         models[area] = names.setdefault(row["mesh"], len(names))

@@ -314,7 +314,7 @@ def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False
     if not accepted:
         return [], [], cliffs
     records, cells = encode_cells(scene['instances'], scene['assets'], fit, track, True,
-                                  progress, index_start=start, forest=forest, exterior=forest, legacy_order=legacy_order)
+                                  progress, index_start=start, forest=forest, exterior=forest or mountains, legacy_order=legacy_order)
     if sorted(p['id'] for p in accepted) != sorted(i for rec in records for i in rec['placement_ids']):
         raise ValueError('The Imperial foliage fade changed during native encoding.')
     return records, cells, cliffs

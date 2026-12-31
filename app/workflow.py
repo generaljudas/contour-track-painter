@@ -84,7 +84,9 @@ def requires_rebuild(job):
     version = (job.get('plan') or {}).get('stage_version') or {}
     if 'writers' in version and version['writers'] != job.get('writers'):
         return True
+    from gravel_surface import PROFILE_ID
     current = writers(forest=version.get('surround') == 'forest_360',
+                      wear=(job.get('writers') or {}).get('gravel_surface') == PROFILE_ID,
                       joined_gravel='joined_gravel' in (job.get('writers') or {}),
                       sketch_hills='sketch_hills' in (job.get('writers') or {}),
                       extended='forest_visibility' in (job.get('writers') or {}),
@@ -98,7 +100,7 @@ def requires_rebuild(job):
     if 'camber' in job:
         # Camber keeps the installed layout. A repaint requires the current writer.
         stored = job.get('writers') or {}
-        if current.get('surround') == 8 and stored.get('surround') in (4, 5, 6, 7):
+        if current.get('surround') == 15 and stored.get('surround') in range(4, 15):
             current['surround'] = stored['surround']
         if stored.get('replay') == 4:
             current['replay'] = 4

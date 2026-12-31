@@ -32,6 +32,36 @@ python -B $review $stage --step 250 --extra 480 490 500 --views wide gravel --se
 
 For colour and lighting comparisons, add `--lighting` and use at most ten views in one batch, including endpoints. The tool records 52 seconds, runs 3.6 seconds at normal playback speed after each camera and streaming source settle, then returns to slow motion for capture. This gives automatic exposure time to respond. A streaming interruption restarts the interval. Ten views leave space for the opening fade and camera moves. Use the same option when resuming. Ordinary reviews keep the shorter recording and slow playback.
 
+Use `--views driver ridge` to pair a 1.35 m forward view with a 4.5 m view over the same bank. Both use an 82° horizontal field of view. The inspector hides the current player's in-game HUD during the offline replay and restores the previous visibility on exit. This leaves saved HUD preferences alone. Check the first image for overlays if the game UI has changed.
+
+## Check installed gravel and cliffs
+
+Run this optional read-only check after installing a new Desert Gravel build. It reads the recorded plan and installed scenery without opening ACR. Use the installed ID from `--choose`.
+
+```powershell
+python -B build/StageInspection/desert_check.py $stage
+```
+
+The JSON report counts generated stone patches, including those on the lane. It flags contact samples more than 4 mm above the visible surface, anchors more than 0.1 mm off the surface, missing ground and exposed edges of fitted limestone faces. It samples those perimeters every 2.5 cm. A failed check returns a nonzero exit status. The check skips manually placed stones and unused instance slots. It cannot detect a material seam or tell whether the road looks natural from the car.
+
+## Recheck a few bends
+
+To check the full horizon, use `--views ahead right behind left`. All four views share a point 4.5 m above the road and a constant pitch. Each spans 96° so the edges overlap. The car remains stationary at the grid. People and vegetation can move between frames.
+
+Use `--only 100 310 540` to skip the grid, finish and equally spaced views. The distances are metres from the timing start. For a short lighting review, use at most five stations with two angles each.
+
+```powershell
+python -B $review $stage --views driver gravel --only 100 310 540 --lighting --capture --quick-drive $quickDriveExe --out Before
+# Repeat with --out After once the revised stage is installed.
+python -B build/StageInspection/compare.py Before After comparison.html
+```
+
+Open the new HTML file beside the two original folders. Drag across a photo to reveal the other pass. The report links the original JPEGs and needs no server. Keep both folders in place.
+
+For a crop starting 500 m into the original, review 600, 810 and 1040 m on the full stage and 100, 310 and 540 m on the crop. Add `--offset 500` to the comparison. Include two or more stations. The tool checks for matching stations, angles, field of view, lighting option, starting wetness and planned camera positions within 2 cm after one origin translation. Incomplete streaming and unpaired photos are omitted. Compare only matching weather and game settings. The check uses the planned poses, so inspect the photos for actual alignment.
+
+## What the camera checks
+
 The external camera stops at each station. An invisible camera actor carries one additional World Partition streaming source. The car remains at the start. Pausing the replay stalled streaming on the test build. Playback runs at normal speed through the opening fade and then continues at 0.5% speed. The helper checks for local offline playback, the source position, camera position and streaming completion, then allows extra time for texture detail. The existing grid streaming source can remain active. No global draw distance changes or stage edits are needed.
 
 Open `index.html` to browse the saved JPEGs. Select an angle to filter the gallery. Open a photo and use arrow keys, a swipe or the slider to move through the route. Select **Original** for the full image. The gallery updates on disk after each photo. Refresh to see a partial run. The helper checks for visible hierarchical instanced components with instances overlapping a 25 m sphere. **No nearby instances** can mean an empty location or missing scenery. **Check unavailable** means the engine query failed. **Streaming incomplete** marks a view where the source still reported outstanding work after the 40 second wait plus settling. Treat that photo as inconclusive. A hit can be a prop. Inspect the actual photo for texture quality, foliage density and framing. A streaming completion signal alone cannot confirm these.

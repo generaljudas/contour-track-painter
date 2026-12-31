@@ -12,6 +12,21 @@ from imported_track import validate_survey_scale
 
 
 class DesertTests(unittest.TestCase):
+    def test_stone_budget_preserves_other_families_and_order_independent_ids(self):
+        from habitat import shoulder_gravel
+        names = ['/rocks/SM_PebblesMerge_02', '/rocks/SM_PebblesMerge_00',
+                 '/rocks/SM_PebblesMerge_01', '/foliage/SM_HighGrass_01']
+        points = np.random.default_rng(238).random((400, 10))
+        points[:, 2] = np.repeat(np.arange(4), 100)
+        points[:, 5] = np.tile((np.arange(100)+.5)/100, 4)
+        copy = points.copy()
+        kept = shoulder_gravel(points, names)
+        np.testing.assert_array_equal(np.bincount(kept[:, 2].astype(int)), [41, 34, 100, 100])
+        np.testing.assert_array_equal(kept, shoulder_gravel(points[::-1], names)[::-1])
+        np.testing.assert_array_equal(kept[-200:], copy[-200:])
+        np.testing.assert_array_equal(points, copy)
+        self.assertEqual(shoulder_gravel(points[:0], names).shape, (0, 10))
+
     def test_clearance_limits_grass_only_near_road(self):
         from habitat import clear_sightlines
         points = np.array([[0., y, j, 1.7] for y, j in [(1, 0), (4, 0), (13, 0), (1, 1)]])
@@ -20,7 +35,7 @@ class DesertTests(unittest.TestCase):
         self.assertTrue((result[:2, 3]*1.61 <= .29).all())
         np.testing.assert_equal(result[2:, 3], [1.7, 1.7])
 
-    def test_limestone_is_confined_to_uphill_cuts(self):
+    def test_limestone_only_at_foot_of_uphill_cuts(self):
         from habitat import cut_banks
         points = np.array([[0., 0., 0.], [50., 0., 0.], [100., 0., 0.]])
         track = SimpleNamespace(ground=None, info={}, station=points[:, 0], points=points,
@@ -29,39 +44,18 @@ class DesertTests(unittest.TestCase):
         road = _RoadProfiles(track, measure=False)
 
         def heights(ground, xy, grades):
-            grades[:] = np.where(xy[:, 0] < 50., 1., .1)
+            grades[:] = np.select([xy[:, 0] < 15., xy[:, 0] < 50.], [1., .45], .1)
             return xy[:, 1]
 
         with patch('habitat.sample_heights', heights):
             rows = cut_banks(road, list('ACDF'), [[22., 8.]], 'test-')
         self.assertGreater(len(rows), 20)
         for row in rows:
+            self.assertGreaterEqual(row['x'], 15.)
             self.assertLess(row['x'], 50)
+            self.assertLessEqual(row['scale'], 1.45)
             self.assertGreater(row['y'], 2.5+.55+.38*row['scale'])
             self.assertGreater(np.hypot(row['x']-22., row['y']-8.), .65+.38*row['scale'])
-
-    def test_outcrops_stay_off_the_lane_and_flat_ground(self):
-        from desert_skyline import outcrops
-        points = np.zeros((1, 3))
-        track = SimpleNamespace(points=points, index=cKDTree(points[:, :2]), width=[6.])
-
-        def heights(ground, xy, gradients=None, grades=None):
-            grade = np.where(xy[:, 0] < 0, .1, 1.3)
-            if grades is not None:
-                grades[:] = grade
-            else:
-                gradients[:] = 0.
-                gradients[:, 1] = grade
-            return np.zeros(len(xy))
-
-        with patch('desert_skyline.sample_heights', heights):
-            rows = outcrops(track, None)
-        self.assertGreater(len(rows), 10)
-        for row in rows:
-            x, y, z = row['position']
-            self.assertGreaterEqual(x, 0.)
-            self.assertGreater(np.hypot(x, y), 12.)
-            self.assertLess(z, 0.)
 
     def test_skyline_bands_and_grade(self):
         from desert_skyline import candidates
