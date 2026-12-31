@@ -2,11 +2,31 @@ import {checkRoadPlan} from './workspace_actions.js';
 
 const newStages=['Surprise me with a wild stage','Draw a fast 3 km stage','Draw a technical downhill stage'];
 const examples={
- sketch:['Bank the turns up to 5°','Raise it 2 m over 100 m','Add a 200 m straight','Add a 24 m right hairpin','Make the road 6 m wide','Set grade to -5%','Bank right 4° over 80 m'],
+ sketch:['Open the next 4 bends by 30%','Bank the turns up to 5°','Raise it 2 m over 100 m','Add a 200 m straight','Add a 24 m right hairpin','Make the road 6 m wide','Set grade to -5%','Bank right 4° over 80 m'],
  installed:['Bank right 4° over 80 m','Bank left 3°','Set bank width to 10 m','Smooth width by 40 m']
 };
 function group(mode){return mode==='installed'||mode==='survey'?mode:'sketch'}
 const action=(value,n,span)=>({op:'roadEdit',value,detail:String(n)+(span===undefined?'':','+span)});
+
+function bendRequest(text,turns){
+ const s=text.toLowerCase().trim().replace(/[.!]+$/,'');
+ const prior=turns.findLast(turn=>turn.actions?.length);
+ const correction=s.match(/^(?:ok[, ]+)?(?:proceed,? but )?(?:make it |try |use )?(\d+(?:\.\d+)?)\s*([x×%])?(?: inst+ead)?$/);
+ const pending=prior?.actions?.[0];
+ if(correction&&pending?.value==='openBends'&&prior.outcome==='Proposed only.'){
+  return action('openBends',multiplier(correction),pending.detail.split(',')[1]);
+ }
+ const match=s.match(/^(?:(?:please |can you |could you )*(?:open(?: up)?|widen|make|scale) )?(?:the )?next (a few|few|several|one|two|three|four|five|six|\d+) (?:bends?|turns?|corners?)(.*)$/);
+ if(!match)return;
+ const tail=match[2];
+ const simple=tail.match(/^(?: wider)?(?: by| to)?\s*(\d+(?:\.\d+)?)\s*([x×%])$/);
+ const scale=tail.match(/^\s*,?[^?]*\bwider\b[^?]*\bby (\d+(?:\.\d+)?)\s*([x×])\s*,?\s*(?:but )?keeping the same road width$/);
+ if(!simple&&!scale&&!(tail===' wider'||!tail&&/\b(?:open|widen)\b/.test(s)))return;
+ if(/\b(?:not|never|don['’]?t|except|without|instead)\b/.test(s))return;
+ const count=({one:1,two:2,three:3,four:4,five:5,six:6,'a few':3,few:3,several:4})[match[1]]??match[1];
+ return action('openBends',simple||scale?multiplier(simple||scale):1.3,count);
+ function multiplier(m){return m[2]==='%'?(100+Number(m[1]))/100:m[1]}
+}
 
 export function terrainRequest(text){
  const s=text.trim().toLowerCase().replace(/[.!?]+$/,'');
@@ -67,7 +87,9 @@ export function localRoadAction(text,mode,state={}){
 function stageRequest(text,state){
  if(state.stageGenerator!==1||group(state.mode)!=='sketch')return;
  const s=text.toLowerCase().trim().replace(/^(?:(?:could|can|would) you |please )+/,'');
- if(state.points&&!newStages.includes(text)&&!/\b(?:new|replace|from scratch|surprise me|start over)\b/.test(s))return;
+ if(state.points&&!newStages.includes(text)&&
+   (!/\b(?:new (?:[\w.]+ ){0,5}(?:stage|track|road|route|course)|replace (?:the |my |this )?(?:stage|track|road|route|course)|from scratch|surprise me|start over)\b/.test(s)||
+    /\b(?:next|section|segment|stretch|keep|preserve|only|without|don['’]?t|not)\b/.test(s)))return;
  if(!/^(?:draw|build|design|make|give|create|generate|surprise|sketch|i want|i'd like)\b/.test(s)||
    !/\b(?:track|road|stage|route|course|surprise me)\b/.test(s)||
    /^(?:make|give) (?:the|this|my|that) (?:road|stage|track|route|course)\b/.test(s)||
@@ -82,7 +104,7 @@ function stageRequest(text,state){
  return action('stage',[metres,style,terrain,width].join(','));
 }
 
-function stagePreview(box,samples,blind){
+function stagePreview(box,samples,blind,comparison){
  const canvas=document.createElement('canvas');
  canvas.width=480;canvas.height=260;canvas.className='rw-map';
  canvas.setAttribute('aria-label','Stage layout and elevation profile');
@@ -93,12 +115,19 @@ function stagePreview(box,samples,blind){
   return [low,Math.max(1,Math.max(...values)-low)];
  };
  const [l,w]=extent(0),[t,h]=extent(1),[z,d]=extent(2);
- const k=Math.min(428/w,150/h);
- const xy=([x,y])=>[240+(x-l-w/2)*k,99+(y-t-h/2)*k];
+ const k=Math.min(428/w,(comparison?220:150)/h);
+ const xy=([x,y])=>[240+(x-l-w/2)*k,(comparison?130:99)+(y-t-h/2)*k];
  const path=(points,color,size)=>{
   ctx.beginPath();for(const p of points)ctx.lineTo(...p);
   ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=size;ctx.strokeStyle=color;ctx.stroke();
  };
+ if(comparison){
+  canvas.setAttribute('aria-label','Original bends in gold and proposed bends in blue');
+  path(comparison[0].map(xy),'#ffca66',6);
+  path(comparison[1].map(xy),'#70d9ff',3);
+  box.append(canvas);
+  return;
+ }
  path(samples.map(xy),'#fff6d1',5);
  for(const [p,color] of [[samples[0],'#74eeb3'],[samples.at(-1),'#ffc44c']]){
   ctx.fillStyle=color;ctx.beginPath();ctx.arc(...xy(p),8,0,2*Math.PI);ctx.fill();
@@ -126,7 +155,7 @@ export async function roadReply(request,snapshot,text,turns){
  const {state}=snapshot;
  if(state.sketchEdits===1&&terrainRequest(text))
   return {reply:'The inside verge now narrows gradually through tight turns. When you create the stage, Contour fits the ground to the sketch and keeps your driving line. To compare an older stage with the new terrain, ask “fix the kinks” from its painting.'};
- const operation=quickPlan(text,state);
+ const operation=(state.bendRefit===1&&bendRequest(text,turns))||quickPlan(text,state);
  if(operation)return {operation};
  if(/^(?:help|what can you do|what can i ask)[.!?]*$/i.test(text))
   return {reply:state.mode==='survey'?snapshot.description:'Try one of these requests with your own numbers.\n\n'+examples[group(state.mode)].join('\n')};
@@ -150,6 +179,8 @@ export async function roadReply(request,snapshot,text,turns){
  if(!result.reply||result.proposal||!Array.isArray(result.actions))throw Error('I couldn’t verify that reply. Try a road command.');
  if(result.intent==='discuss'&&!result.actions.length)return {reply:result.reply};
  if(result.intent!=='preview')throw Error('I couldn’t verify that road preview.');
+ if(state.points&&!fallback&&result.actions.some(a=>a.value==='stage'))
+  return {reply:'I kept your sketch. To replace the whole road, ask for a new stage explicitly. To adjust this section, try “Open the next 4 bends by 30%”.'};
  checkRoadPlan(state,result.actions);
  return {reply:result.reply,operation:result.actions.length===1?result.actions[0]:result.actions};
 }
@@ -231,15 +262,16 @@ export function mountRoadWizard(button,dialog,read,request,pause){
    const record={request:text,reply:reply?.slice(0,1600)};
    turns.push(record);if(turns.length>6)turns.shift();
    if(!operation)return;
-   const plan=proposal(active,operation);
    if(pending)pending.record.outcome='Superseded before applying.';
    discard();
+   const plan=proposal(active,operation);
    record.actions=Array.isArray(operation)?operation:[operation];record.outcome='Proposed only.';
    const box=say(plan.summary,'rw-plan');
    pending={box,plan,record};
+   if(plan.comparison)stagePreview(box,plan.comparison.flat(),false,plan.comparison);
    const blind=plan.samples&&stagePreview(box,plan.samples,hideRoute??/surprise|blind|unpredict|don['’]?t want to know|no spoilers/i.test(text));
    const buttons=document.createElement('div');box.append(buttons);
-   option(buttons,'Apply',()=>{
+   option(buttons,plan.samples&&active.state.points?'Replace whole sketch':'Apply',()=>{
     try{
      if(send.disabled||pending?.plan!==plan)return;
      plan.apply(!!blind?.checked);record.outcome='Applied as an unsaved edit.';discard();
@@ -252,7 +284,7 @@ export function mountRoadWizard(button,dialog,read,request,pause){
    if(serial===turn){
     wait.remove();
     say(error.message==='Unsupported workspace operation.'?
-     'Use 0.5–10 km for a generated stage. Straights can extend to 29 km, hairpin radius 8–100 m, road width 3–12 m, grade ±50%, banking ±16°, turn banking 1–12°, a rise or dip up to 20 m over 20–500 m, bank width 6–18 m and smoothing 0–100 m.':error.message);
+     'For wider bends use a multiplier above 1 up to 2 and 1–12 bends. Use 0.5–10 km for a generated stage. Straights can extend to 29 km, hairpin radius 8–100 m, road width 3–12 m, grade ±50%, banking ±16°, turn banking 1–12°, a rise or dip up to 20 m over 20–500 m, bank width 6–18 m and smoothing 0–100 m.':error.message);
    }
   }finally{if(serial===turn){send.disabled=false;log.scrollTop=log.scrollHeight}}
  }
