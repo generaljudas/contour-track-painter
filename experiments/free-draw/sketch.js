@@ -566,7 +566,7 @@ function wizardSketch(){
   const current=()=>ready()&&route===before&&position()===station&&mode===($('ride').hidden?'plan':tool);
   const {length,line}=route;
   const sample=length?Banking.sample(route,station):null;
-  const state={mode,stageGenerator:1,bendRefit:1,sketchEdits:1,length:Math.round(length),station:Math.round(station),points:doc.path.length,
+  const state={mode,edgeRepair:1,tightEdges:line.some(p=>p.issue==='Tight inside edge'),stageGenerator:1,bendRefit:1,sketchEdits:1,length:Math.round(length),station:Math.round(station),points:doc.path.length,
     variableWidth:doc.width.some(p=>p[1]!==doc.width[0][1]),
     width:sample?.width,bank:sample?-Math.atan(sample.camber/100)*180/Math.PI:0,
     grade:sample?.grade,warning:route.warning,
@@ -574,6 +574,17 @@ function wizardSketch(){
     widthRange:[Math.min(...doc.width.map(p=>p[1])),Math.max(...doc.width.map(p=>p[1]))]};
   if(length)Object.assign(state,{roadMath:1,survey:RoadMath.inspect(route,station)});
   function propose(kind,value,span,terrain,width,drive={}){
+    if(kind==='repairEdges'){
+      const {checked,sites,shift,points,remaining,from,to}=FreeDraw.repairEdges(route);
+      const where=sites.slice(0,5).map(s=>s+' m').join(', ')+(sites.length>5?' and '+(sites.length-5)+' more':'');
+      const plan=finish(checked,false,[
+        (remaining?'Partial repair. Some tight edges remain.':'All tight inside edges cleared in preview.')+
+        ' Adjust '+points+' point'+(points===1?'':'s')+' by up to '+shift.toFixed(2)+' m near '+where+'.',
+        'Width settings unchanged. Gold is the original, blue is the repair.'
+      ]);
+      const samples=r=>r.line.filter(p=>p.s>=r.handles[from].s&&p.s<=r.handles[to].s).map(p=>[p.x,p.y,p.z]);
+      return {...plan,comparison:[samples(route),samples(checked)]};
+    }
     if(kind==='design'){
       const {checked,lo,hi,finish:end,stats,before:original,trials}=RoadMath.solve(route,station,value);
       const plan=finish(checked,false,[]);
@@ -782,6 +793,7 @@ if (window.parent!==window) {
   $('enterRide').title='Tilt the road in this sketch only';
   window.contourDrawing={
     wizard:wizardSketch,
+    hasTightEdges:()=>route.line.some(p=>p.issue==='Tight inside edge'),
     blocker:()=>route.warning||(route.length<80?'Draw at least 80 m of road.':''),
     showIssue(){
       const p=route.line.find(point=>point.issue);

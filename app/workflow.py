@@ -153,6 +153,13 @@ def start(stage,draft_id,*,omit_from=None):
         from project import track
         road_hash = track(stage).hash
         destination = target(stage, draft_id)
+        from stage_protection import sketch_target, update_option
+        if sketch_target(stage) != stage:
+            option = update_option(stage)
+            if not option or destination != stage:
+                raise ValueError('The linked installation is unavailable. Open Edit sketch to make a separate stage.')
+            destination = option['stage']
+            pinned.update(target_stage=destination, sketch_update=True)
         protected = destination in policies()
         row = registry()['stages'].get(destination, {})
         if protected and (row.get('state') != 'installed' or omit_from is not None):
@@ -160,6 +167,9 @@ def start(stage,draft_id,*,omit_from=None):
         if row.get('state') == 'installed':
             owner = Path(row['workspace']).resolve(strict=True)
             installed = read(Path(row['source'])/'audit.json')
+            if pinned.get('sketch_update') and (installed.get('camber', {}).get('edits')
+                    or 'draft_camber' in draft['project']):
+                raise ValueError('A changed road cannot reuse installed or draft camber. Make a separate stage to preserve it.')
             if protected and (owner != DATA or not installed.get('camber', {}).get('edits')):
                 raise ValueError('Protected drive has a different workspace or missing camber.')
             if installed.get('camber', {}).get('edits') and (protected or 'draft_camber' not in draft['project']):
@@ -227,6 +237,11 @@ def install(identity,approval,replace_content=None):
         if old['status']!='ready':raise ValueError('Build is not ready to install.')
         if not approval or approval!=old['plan']['plan_id']:raise ValueError('Approve the exact displayed installation plan.')
         if old['stage'].startswith('lidar-'):
+            if old.get('sketch_update'):
+                from stage_protection import update_option
+                option = update_option(old['stage'])
+                if not option or option['stage'] != old['plan']['stage'] or old['target_stage'] != option['stage']:
+                    raise ValueError('This sketch no longer targets the reviewed installation.')
             if old['plan'].get('reverse'):
                 raise ValueError('This reverse showcase build requires Contour 0.3.0-beta.3.')
             if requires_rebuild(old):
@@ -314,6 +329,15 @@ def worker(identity,phase):
                 emit(identity,status='building',message='Building the saved draft. You can keep painting.')
                 from build_modes import build
                 doc=draft['project']
+                if record.get('sketch_update'):
+                    from stage_protection import update_option
+                    from project import bind_sketch_build, validate
+                    option = update_option(record['stage'])
+                    if not option or option['stage'] != record['target_stage']:
+                        raise ValueError('The installed stage changed. Review the road update again.')
+                    bind_sketch_build(record['stage'], record['target_stage'])
+                    doc = dict(doc, stage=record['target_stage'])
+                    validate(doc)
                 if record.get('base_content'):
                     if 'draft_camber' in doc:
                         raise ValueError('Use installed camber to maintain this protected drive.')
@@ -328,6 +352,9 @@ def worker(identity,phase):
             emit(identity,folder=str(dest),message='Verifying the installation plan.')
             from install_plan import prepare
             plan=prepare(dest)
+            if record.get('sketch_update') and (plan['stage'] != record['target_stage']
+                    or (plan['previous_metadata']['registration'] or {}).get('state') != 'installed'):
+                raise ValueError('The installation disappeared. No replacement plan was created.')
             emit(identity,status='ready',plan=plan,bytes=sum(r['bytes'] for r in plan['actions']['install'].values()),
                  omitted_placements=len(audit.get('omitted_placement_ids',[])),
                  writers=audit.get('writers'),

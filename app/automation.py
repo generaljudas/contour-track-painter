@@ -51,11 +51,13 @@ METHODS={
  "sketch.get":"Read a saved sketch by id.",
  "sketch.save":"Save sketch JSON text, name and optional style (forest or desert). Supply both id and expected_revision to update.",
  "stage.review_verges":"Compare current and regenerated Free Draw verges. Required stage. No edits.",
+ "stage.sketch_target":"Return an eligible local Free Draw installation for this stage or null.",
  "stage.get_sketch":"Read the original Free Draw control points and profiles. Required stage. No edits.",
  "stage.create_sketch":"Create an independent authored Free Draw stage. Required sketch (JSON text) and name. Does not build or install.",
  "guide.status":"Check whether the first-track guide was permanently dismissed for this user.",
  "guide.dismiss":"Permanently dismiss the first-track guide for this user, across workspaces.",
  "api.describe":"List available methods and input fields.",
+ "stage.archive":"Delete or restore personal tracks in the editor. Required stages (IDs) and deleted (boolean). No game changes.",
  "stage.browse":"List editable tracks by name and ID with the saved painting's modification time in Unix seconds, without loading surveys.",
  "stage.list":"Return stage identifiers, names and survey lengths. editor hides official stages unless include_official is true.",
  "far_away.prepare_imperial":"Fetch or verify the fixed 390 MB USGS Imperial survey. No parameters.",
@@ -270,6 +272,9 @@ def dispatch(method,p=None):
     if method=='stage.review_verges':
         from free_draw import review_verges
         return review_verges(p.get('stage'), p.get('painting'))
+    if method=='stage.sketch_target':
+        from stage_protection import update_option
+        return update_option(p['stage'])
     if method=='stage.get_sketch':
         from free_draw import saved_sketch
         return saved_sketch(p.get('stage'))
@@ -297,6 +302,9 @@ def dispatch(method,p=None):
                     optional_landmark_families=['power'],
                     coordinates="Survey-local metres. Asset IDs are /Game/ paths. Writes require expected_revision.",
                     transport="JSON-RPC 2.0 over stdio or Python dispatch(method, params)")
+    if method=="stage.archive":
+        from stage_protection import change_archive
+        return change_archive(p['stages'], p['deleted'])
     if method=="stage.browse":
         from painter import project_path
         from stage_protection import archived_routes, original_title, policies
@@ -305,7 +313,16 @@ def dispatch(method,p=None):
         from project import refresh_stages
         from showcases import RETIRED_REVERSE_KEY, catalog as showcase_catalog
         refresh_stages(STAGES)
-        hidden = archived_routes() | {RETIRED_REVERSE_KEY, *(row['key'] for row in showcase_catalog())}
+        from stage_protection import installation_links, installation_link, sketch_target
+        from imported_track import is_imported
+        archive = archived_routes()
+        manage = p.get('manage') is True
+        hidden = {RETIRED_REVERSE_KEY, *(row['key'] for row in showcase_catalog())}
+        if not manage:
+            hidden.update(archive)
+        else:
+            links = installation_links()
+            targets = {v['editor_stage']: k for k,v in policies().items()}
         rows = []
         for key, stage in STAGES.copy().items():
             if key in hidden:
@@ -324,6 +341,12 @@ def dispatch(method,p=None):
                                  drive=dict(id=draft['id'], revision=draft['revision'], baseline=pin['content'][:12])))
             else:
                 rows.append(dict(id=key, name=stage[0], modified=modified))
+            if manage:
+                from drafts import folder
+                rows[-1].update(deleted=key in archive,
+                                personal=is_imported(key) and key not in pins and key not in targets.values(),
+                                drafts=sum(1 for _ in folder(key).glob('*.json')),
+                                installation=installation_link(links, targets.get(key, sketch_target(key))))
         return rows
     if method=="stage.list":
         from project import refresh_stages
@@ -421,6 +444,17 @@ def dispatch(method,p=None):
             from stage_protection import policies, target
             if p.get('stage') and target(p['stage']) in policies():
                 rows = [j for j in rows if j.get('target_stage') or 'camber' in j]
+            if any(j['status']=='installed' and j['stage'].startswith('lidar-') for j in rows):
+                from stage_management import registry
+                try:
+                    registrations = registry()['stages']
+                except (ValueError, OSError, KeyError):
+                    registrations = {}
+                for j in rows:
+                    if j['status']=='installed' and j['stage'].startswith('lidar-'):
+                        current = registrations.get(j.get('target_stage', j['stage']), {})
+                        j['superseded'] = (current.get('state') != 'installed' or
+                                           current.get('source') != j.get('folder'))
             for job in rows:
                 if job['status']=='ready' and job['stage'].startswith('lidar-'):
                     job['requires_rebuild'] = workflow.requires_rebuild(job)

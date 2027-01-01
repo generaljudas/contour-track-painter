@@ -135,13 +135,16 @@ def listing(stage,limit=50):
 def browse(*, include_official=False):
     """List draft summaries across routes without constructing any terrain."""
     from project import STAGES, refresh_stages
-    from showcases import RETIRED_REVERSE_KEY, catalog, installation_status
+    from showcases import RETIRED_REVERSE_KEY, catalog
     refresh_stages(STAGES)
     official = {row['key']: row['id'] for row in catalog()}
-    installed = installation_status() if include_official else None
+    from stage_protection import installation_links, installation_link, sketch_target
+    installed = installation_links() if include_official else None
     from stage_protection import archived_routes, original_title, policies
     archived = archived_routes()
-    pins = {(p['editor_stage'], p['draft_id']):p for p in policies().values()}
+    protected = policies()
+    targets = {v['editor_stage']: k for k,v in protected.items()}
+    pins = {(p['editor_stage'], p['draft_id']):p for p in protected.values()}
     rows = []
     for key, stage in STAGES.copy().items():
         if key in archived or key == RETIRED_REVERSE_KEY or (key in official and not include_official):
@@ -149,7 +152,9 @@ def browse(*, include_official=False):
         labels = dict(route=stage[0])
         if key in official:
             labels.update(official=True, showcase=official[key],
-                          installed=installed.get(key, False) if installed is not None else None)
+                          installed=installation_link(installed, key)['installed'])
+        elif include_official:
+            labels.update(installation=installation_link(installed, targets.get(key, sketch_target(key))))
         rows.extend(dict(row, **labels) for row in listing(key, 200))
     for row in rows:
         pin = pins.get((row['stage'], row['id']))

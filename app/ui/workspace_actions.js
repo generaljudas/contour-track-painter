@@ -8,7 +8,7 @@ export const shortcuts=['newTrack','paint','saveDraft','build','driverMode','dra
 export const examples=['Roadside Rows','Nearby Cleanup','Hillside Groves','Corner Scout','Slope Changes'];
 const navigation=['editRoad','roadBack',...shortcuts];
 export const roadOperations={
- plan:['design','openBends','openRemaining','stage','straight','leftHairpin','rightHairpin','roadWidth','grade','bank','lift','bankTurns'],
+ plan:['design','repairEdges','openBends','openRemaining','stage','straight','leftHairpin','rightHairpin','roadWidth','grade','bank','lift','bankTurns'],
  installed:['bank','bankWidth','smoothing'],survey:['section']
 };
 export const vocabulary={
@@ -48,6 +48,10 @@ export function checkActions(actions){
       (typeof spec[k]!=='string'||!spec[k].trim()||spec[k].length>400))bad();
     if('trials' in spec&&(!Array.isArray(spec.trials)||!spec.trials.length||spec.trials.length>6||
        spec.trials.some(n=>!Number.isFinite(n)||Math.abs(n)>1000)))bad();
+    return {op,value,detail};
+   }
+   if(value==='repairEdges'){
+    if(detail!=='')bad();
     return {op,value,detail};
    }
    if(value==='openRemaining'){
@@ -99,6 +103,8 @@ function numeric(text){return /^-?\d+(?:\.\d+)?$/.test(text)&&Number.isFinite(Nu
 export function checkRoadPlan(state,actions){
  if(!Array.isArray(actions)||!actions.length||actions.length>6)throw Error('Choose up to six sketch edits.');
  const steps=actions.map(action=>checkRoadAction(state.mode,action));
+ if(steps.some(([op])=>op==='repairEdges')&&(state.edgeRepair!==1||steps.length!==1))
+  throw Error('Preview tight edge repairs separately in Free Draw.');
  if(steps.some(([op])=>op==='design')&&(state.roadMath!==1||steps.length!==1))
   throw Error('Preview the road design separately in Free Draw.');
  if(steps.some(([op])=>op==='openBends'||op==='openRemaining')&&(state.bendRefit!==1||steps.length!==1))
@@ -141,6 +147,7 @@ export function checkRoadAction(mode,action){
  const group=['plan','camber','elevation'].includes(mode)?'plan':mode;
  if(checked.op!=='roadEdit'||!Object.hasOwn(roadOperations,group)||!roadOperations[group].includes(checked.value))
   throw Error('That action is unavailable in this editor.');
+ if(checked.value==='repairEdges')return ['repairEdges'];
  if(checked.value==='design')return ['design',JSON.parse(checked.detail)];
  if(checked.value==='stage'){
   const [length,style,terrain,width]=checked.detail.split(',');

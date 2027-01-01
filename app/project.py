@@ -203,8 +203,30 @@ class Track:
         clearance = (distances-width*.5).min(axis=1)
         return np.column_stack((station, offset, clearance))
 
+# Set only inside the isolated build worker. The editor keeps independent
+# survey identities and all earlier road revisions remain loadable.
+_build_route = None
+
+
+def bind_sketch_build(author, destination):
+    from copy import copy
+    global _build_route
+    source = track(author)
+    route = copy(source)
+    route.author_key = author
+    route.key = destination
+    route.level = 'ContourLidar'+destination[6:]
+    route.info = dict(source.info, key=destination)
+    route.metadata = dict(source.metadata, key=destination, level=route.level)
+    route.scenery = dict(source.scenery, stage=destination)
+    track.cache_clear()
+    _build_route = route
+
+
 @lru_cache(8)
 def track(key):
+    if _build_route is not None and key == _build_route.key:
+        return _build_route
     if key not in STAGES:refresh_stages(STAGES)
     if key not in STAGES: raise ValueError("Unknown stage.")
     return Track(key)

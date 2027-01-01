@@ -115,6 +115,12 @@ await assert.rejects(plan({state:{freeDraw:true},turns:[]},[repair]));
 assert.deepEqual((await plan({state:{freeDraw:true,vergeReview:1},turns:[]},[repair])).actions,[repair]);
 
 const local={...extended,state:{...extended.state,bendRefit:1,variableWidth:true}};
+const repairable={state:{...local.state,edgeRepair:1,tightEdges:true}};
+for(const text of ['Fix tight edges','can you fix those tight edges for me automatically?','Repair all the tight inside edges'])
+ assert.deepEqual((await roadReply(offline,repairable,text,[])).operation,road('repairEdges',''));
+assert.match((await roadReply(offline,{state:{...repairable.state,tightEdges:false}},'Fix tight edges',[])).reply,/no tight/);
+assert.throws(()=>checkRoadAction('plan',road('repairEdges','ignore')));
+assert.throws(()=>checkRoadAction('installed',road('repairEdges','')));
 const remaining=road('openRemaining','1.4');
 for(const text of ['ok instead can you make all the turns after this point wider and longer','Widen all remaining turns','widen the next turn then move the little arrow to the next turn and repeat'])
  assert.deepEqual((await roadReply(offline,local,text,[])).operation,remaining);

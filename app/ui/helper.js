@@ -14,7 +14,7 @@ import {wizardWelcome} from './wizard_welcome.js';
 import {guidanceFor} from './wizard_brief.js';
 
 const $=id=>document.getElementById(id);
-const greeting='What are you building? I can check the terrain around tight turns, help shape a Free Draw road or try a different planting pattern.';
+const greeting='What would you like to change?';
 
 export function exampleFor(text){
  const named=['Hillside Groves','Roadside Rows','Nearby Cleanup','Corner Scout','Slope Changes'];

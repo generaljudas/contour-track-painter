@@ -15,7 +15,9 @@ For a stage you already installed, use its original management tool. Close ACR f
 
 ## In source after 0.3.30
 
-- [Free Draw](getting-started.md#edit-a-free-draw-road) can insert a point on an existing line and show where a tight edge or overlap blocks stage creation. The Wizard can preview wider bends through the finish. Use this build when reopening a sketch with newly inserted points. Earlier versions treat them as ordinary points and can change the curve.
+- **Your tracks → Manage** groups drafts by track and supports recoverable deletion. Personal Free Draw revisions can update the same local installation. The road Wizard now opens with **Examples** collapsed.
+
+- [Free Draw](getting-started.md#edit-a-free-draw-road) can insert a point on an existing line and show where a tight edge or overlap blocks stage creation. The Wizard can preview repairs to tight inside edges and wider bends through the finish. Use this build when reopening a sketch with newly inserted points. Earlier versions treat them as ordinary points and can change the curve.
 - [Forest Gravel](stage-performance/forest-hills.md) now extends measured hills with spruce and treelines. Full builds refine steep banks and preserve saved planting. New Autofill changes the mix of plants and small stones according to the slope on each side. The 0.3.30 download still uses the earlier behavior.
 
 ## Editor changes in 0.3.30

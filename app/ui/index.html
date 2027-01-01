@@ -66,7 +66,12 @@
   <p id="startNotice" role="status" hidden></p>
   <div class="start-workspace">
    <section aria-labelledby="tracksTitle">
-    <div class="tracks-header"><h2 id="tracksTitle">Your tracks</h2><input id="trackSearch" type="search" placeholder="Find a track…" aria-label="Find a track" hidden></div>
+    <div class="tracks-header"><h2 id="tracksTitle">Your tracks</h2><button id="manageTracks" aria-expanded="false">Manage</button><input id="trackSearch" type="search" placeholder="Find a track…" aria-label="Find a track" hidden></div>
+    <div id="trackTools" hidden>
+     <select id="trackFilter" aria-label="Show tracks"><option value="active">All tracks</option><option value="installed">Installed</option><option value="missing">Not installed</option><option value="deleted">Deleted tracks</option></select>
+     <button id="changeTracks" disabled>Delete selected</button>
+     <span id="trackMessage" role="status"></span>
+    </div>
     <div id="trackList">Checking your workspace…</div>
    </section>
    <div id="startGuide"></div>
@@ -613,13 +618,18 @@
   <div class="road-actions">
     <div id="roadBlock" hidden>
       <strong role="status" id="roadProblem"></strong>
-      <button type="button" id="roadLocate">Show on map</button>
+      <span><button type="button" id="roadRepair" hidden>Fix tight edges with Wizard</button>
+      <button type="button" id="roadLocate">Show on map</button></span>
     </div>
     <button id="roadBack">Back to painting</button>
     <button class="road-wizard-open" id="sketchWizard">✦ Contour Wizard</button>
     <button id="roadCamber" title="Bank the current draft road and keep this sketch open">Camber in 3D</button>
     <label class="road-style">Stage style<select id="roadStyle"><option value="desert">Desert Gravel v2</option><option value="forest">Forest Gravel</option></select></label>
-    <div class="road-copy"><label for="roadName">New stage name</label><input id="roadName" maxlength="70" required></div>
+    <label class="road-style" id="roadTargetLabel" hidden>Installation<select id="roadTarget">
+      <option value="update" id="roadUpdate">Update installed stage</option>
+      <option value="copy">Install as a separate stage</option>
+    </select></label>
+    <div class="road-copy"><label for="roadName">Stage name</label><input id="roadName" maxlength="70" required></div>
     <p id="roadNotice" role="status"></p>
     <label id="roadCarryLabel" hidden><input id="roadCarry" type="checkbox"> Keep compatible scenery</label>
     <button type="button" id="roadManual" title="Continue without Autofill">Manual setup</button>

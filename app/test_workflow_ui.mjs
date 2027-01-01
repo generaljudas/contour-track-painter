@@ -268,7 +268,7 @@ await officialCard.children[1].onclick();assert.equal(chosenShowcase,'hafren');
  ui.openStage=async (...args)=>{requests.push(args);return false};
  ui.renderDraftList([{...target,drive_baseline:'original'}],target.stage);
  const card=elements.get('draftList').children[0].children[0];
- assert.equal(card.children[2].textContent,'Edit');
+ assert.equal(card.children[2].textContent,'Edit a copy');
  await card.children[2].onclick();
  assert.equal(requests[0][2].maintain,false);
  assert.equal(requests[0][2].revision,target.revision);

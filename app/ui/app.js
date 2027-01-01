@@ -211,7 +211,7 @@ const assistant=helper({
   if(target==='new')return await road.openNew()?'Free Draw opened. Choose Example to try a hairpin.':'Free Draw did not open.';
   if($('editRoad').hidden)return 'This road has no Free Draw sketch. Say “Open Free Draw” to start a new one.';
   if(pendingChanges)return 'Save your painting before opening its original sketch.';
-  return await road.open(target)?'The sketch is open. Creating a stage keeps the original road separate.':'The sketch did not open.';
+  return await road.open(target)?'The sketch is open. Check the installation choice before continuing.':'The sketch did not open.';
  },
  read:()=>({survey:view.survey,station:view.station,mode:view.mode,tool:ctx.tool}),
  placements:()=>doc?.added||[],
@@ -1548,7 +1548,7 @@ const greeceFillUI=new GreeceFillUI({
 });
 workUI.render();
 const guideReady=guide.start();
-startScreen({list:refreshStageList,open:(key,drive)=>load(key,null,drive),requested:new URLSearchParams(location.search).get('stage')});
+startScreen({list:refreshStageList,rpc,showDrafts:row=>workUI.openDrafts(row),open:(key,drive)=>load(key,null,drive),requested:new URLSearchParams(location.search).get('stage')});
 
 
 let previewAsset,previewTimer,previewRequest=0;

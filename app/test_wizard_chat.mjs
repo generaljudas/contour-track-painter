@@ -7,7 +7,7 @@ import {classify,localDecision} from '../helper/scope.mjs';
 import {workflowRequest,validLayout} from './ui/wizard_workflow.js';
 import {localPlan,roadEditRequest} from './ui/wizard_chat.js';
 
-for(const text of ['i want to add more turns and length to the stage','back to the drawing board','make the road longer','edit the elevation','extend my stage'])assert.ok(roadEditRequest(text));
+for(const text of ['Fix tight edges','i want to add more turns and length to the stage','back to the drawing board','make the road longer','edit the elevation','extend my stage'])assert.ok(roadEditRequest(text));
 for(const text of ['find more turns','count hairpins','add a jump button','mark corners','add bumps and dips','change layout'])assert.ok(!roadEditRequest(text));
 const feedback='Edit road and back to apinting buttons are at opposite ends. The whole workflow is confusing through building and installing.';
 assert.equal(roadEditRequest(feedback),false);

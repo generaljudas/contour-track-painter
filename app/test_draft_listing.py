@@ -26,6 +26,39 @@ class DraftListingTests(unittest.TestCase):
         self.enterContext(patch.dict(project.STAGES, clear=True))
         self.addCleanup(project.track.cache_clear)
 
+    def test_manage_tracks_is_reversible_and_preserves_installations(self):
+        keys = ['lidar-0123456789ab', 'lidar-123456789abc']
+        project.STAGES.update({k: ('Same name',) for k in keys})
+        self.enterContext(patch.object(project, 'refresh_stages'))
+        self.enterContext(patch('workflow._idle'))
+        draft = drafts._checkpoint(dict(stage=keys[0], added=[], removed=[]), 'My road')
+        job = 'a'*32
+        source = str(painter.DATA/'builds'/(keys[0]+'-'+job))
+        row = dict(title='Installed title', state='installed', source=source)
+        self.enterContext(patch('stage_management.registry', return_value={'stages':{keys[0]: row}}))
+        painter.write_atomic(painter.DATA/'workflows'/(job+'.json'), painter.packed(
+            dict(id=job, stage=keys[0], status='installed', folder=source, plan=dict(stage=keys[0]),
+                 draft_id=draft['id'], revision=draft['revision'])))
+        browse = lambda: automation.dispatch('stage.browse', dict(manage=True))
+        self.assertEqual(browse()[0]['installation']['draft'], draft['id'])
+        self.assertFalse(browse()[1]['installation']['installed'])
+        with patch('stage_protection.policies', return_value={keys[1]: dict(editor_stage=keys[1])}):
+            with self.assertRaises(ValueError):
+                automation.dispatch('stage.archive', dict(stages=keys, deleted=True))
+        self.assertFalse(any(r['deleted'] for r in browse()))
+        automation.dispatch('stage.archive', dict(stages=keys, deleted=True))
+        self.assertEqual(automation.dispatch('stage.browse'), [])
+        self.assertEqual(automation.dispatch('draft.browse'), [])
+        self.assertTrue(all(r['deleted'] for r in browse()))
+        self.assertTrue(drafts.path(keys[0], draft['id']).exists())
+        self.assertEqual(row['state'], 'installed')
+        automation.dispatch('stage.archive', dict(stages=[keys[0]], deleted=False))
+        self.assertEqual(automation.dispatch('stage.browse')[0]['id'], keys[0])
+        self.assertEqual(automation.dispatch('draft.browse', dict(include_official=True))[0]['installation']['draft'], draft['id'])
+        for invalid in (['../test'], [keys[0], keys[0]], [], [keys[1]]):
+            with self.assertRaises(ValueError):
+                automation.dispatch('stage.archive', dict(stages=invalid, deleted=True))
+
     def test_start_screen_uses_registry_even_when_painting_or_survey_cannot_open(self):
         project.STAGES.update({'saved': ('Hills',), 'new': ('Valley',)})
         project.STAGES[showcases.RETIRED_REVERSE_KEY] = ('Retired',)

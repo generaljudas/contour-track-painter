@@ -23,7 +23,9 @@ Use **Open setup.cmd** beside **Contour.exe** to change folders or review a redi
 
 In builds with the welcome screen, Contour opens with **No track open**. Choose **Browse assets** to search the scenery library and rotate a preview. Close the library to return. Browsing leaves your paintings and game untouched.
 
-**Your tracks** lists the editable roads in this workspace. The last one you opened appears first. Select a track to open its current painting, or choose **Drafts** for a specific saved version. Choose **New Track** to see the showcase, practice and survey options.
+**Your tracks** lists the editable roads in this workspace. In the source preview choose **Manage** to see the installation title and draft count. Click the count to see only that track’s drafts. Select personal tracks and choose **Delete selected**, or delete one row. **Deleted tracks → Restore** brings back the track and its drafts. This keeps the files on disk. Use Quick Drive for game uninstallation. Protected originals stay in the library.
+
+The welcome screen shows your recent work. The last one you opened appears first. Select a track to open its current painting, or choose **Drafts** for a specific saved version. Choose **New Track** to see the showcase, practice and survey options.
 
 ### Editor header
 
@@ -238,16 +240,18 @@ In the 3D road preview, Space stops travel. Driver object rotation still uses th
 
 In the source preview, choose **Add point** beside Undo or press **2** and click between points on the road. Drag the new point to reshape the line. Esc cancels insertion. For a fixed hairpin, drag its gold point instead.
 
-**Stage creation blocked** means the road needs an edit before you can build or install it. Choose **Show on map** to find a tight inside edge or overlap. Spread the nearby points or ease the bend. The banner updates as you edit. You can still save a sketch. A road also needs at least 80 m.
+**Stage creation blocked** means the road needs an edit before you can build or install it. Choose **Show on map** to find a tight inside edge or overlap. Spread the nearby points or ease the bend. For a tight edge, select **Fix tight edges with Wizard** or ask “Fix all tight inside edges”. The Wizard checks the whole sketch, including the road behind the arrow. It tries small point moves without narrowing the lane. Compare gold with blue and check for remaining warnings. **Apply** keeps the repairs as one undoable edit. Save manually. Overlaps need a separate edit. The banner updates as you edit. You can still save a sketch. A road also needs at least 80 m.
 
 
 Save your painting. Choose **Edit sketch** above the map to reopen the original Free Draw points and elevation profile. Drag a point, click beyond the finish to extend the route, or choose **Edit elevation · 2D + 3D**. Use **Width** and **Sketch tilt** to shape the base road for a new stage. **Return to original** takes you back to the original painting. If you have edits, choose whether to continue to painting, keep editing or leave.
 
 To change the installed road instead, choose **Camber in 3D** beside **Return to original**. This opens the same angle, bank width and smoothing controls as the map button. Close camber to resume your sketch. Changes to the sketch stay separate from the installed road.
 
-Name your version and choose **Open stage** to keep scenery. Contour checks the drawing before opening a separate road. **Keep compatible scenery** transfers the saved painting’s placements where they still have ground and clear the revised lane. Review the number skipped and check the new section before saving. Uncheck it to choose a new stage style and fill the revised road. Installed camber edits and pace notes stay with the old route. If the source painting changes after you save a sketch, reopen the latest painting or clear the transfer option.
+In the source preview, **Installation** offers **Update** when you edit a personal Free Draw stage installed from this workspace. This creates a new editable road revision. Building it targets the same game entry. Choose **Install as a separate stage** to keep both in the game. The install review names the destination. Protected originals, changed ownership and incompatible camber cannot be replaced through this shortcut. Keep using the updated editor with linked revisions. Older editors do not recognize local installation links.
 
-**Editing an original** · Choose **Edit** in Drafts or open a maintained stage on Home. Contour creates a separate route and starting draft. Reopen your own draft to continue working on that copy. In an author workspace, **Drafts → Maintain original** opens the working draft used to update an existing installation. Save manually and review the installation separately. Changing the route in Free Draw still creates a new stage. Publication uses the existing release process.
+Name your version and choose **Open revision** or **Open stage** to keep scenery. Contour checks the drawing before opening a separate road. **Keep compatible scenery** transfers the saved painting’s placements where they still have ground and clear the revised lane. Review the number skipped and check the new section before saving. Uncheck it to choose a new stage style and fill the revised road. Installed camber edits and pace notes stay with the old route. If the source painting changes after you save a sketch, reopen the latest painting or clear the transfer option.
+
+**Editing an original** · Choose **Edit** in Drafts or open a maintained stage on Home. Contour creates a separate route and starting draft. Reopen your own draft to continue working on that copy. In an author workspace, **Drafts → Maintain original** opens the working draft used to update an existing installation. Save manually and review the installation separately. Changing a protected route in Free Draw creates a separate stage. Publication uses the existing release process.
 
 ## Contour Wizard
 
@@ -296,7 +300,7 @@ In Free Draw, position the viewer before a series of turns and ask “Open the n
 
 The multiplier targets bend radius. Fixed joins limit the change, so spacing and radii may differ from an exact enlargement. The edit starts at the next available control span and stops before a fixed hairpin or the finish. Width, banking and hill profiles keep their relative positions along the road. Their positions in metres can shift as the road length changes. **Replace whole sketch** is a separate action for a new stage.
 
-From a painting, say “Open Free Draw” to start a blank sketch. On a saved Free Draw painting, “Open Edit sketch” reopens the drawing and “Open Bank in 3D” opens its tilt controls. “Open Camber in 3D” opens the installed road editor for a Free Draw or LiDAR draft. Open **Contour Wizard** inside either editor to change the road. Select an example or type your own request. Review the proposed numbers, then choose **Apply** or **Discard**. Use the editor’s **Undo** to reverse a change. If you move or switch roads, ask again at the new position.
+From a painting, say “Open Free Draw” to start a blank sketch. On a saved Free Draw painting, “Open Edit sketch” reopens the drawing and “Open Bank in 3D” opens its tilt controls. “Open Camber in 3D” opens the installed road editor for a Free Draw or LiDAR draft. Open **Contour Wizard** inside either editor to change the road. Type your request or expand **Examples**. Review the proposed numbers, then choose **Apply** or **Discard**. Use the editor’s **Undo** to reverse a change. If you move or switch roads, ask again at the new position.
 
 **Repair a tight turn** · Contour automatically smooths steep banks when you reopen an older Free Draw painting. It keeps the lane and placement coordinates. To also review a change to verge width, try “Fix the kinks” or “Smooth out the ridges”. The Wizard checks both verges, compares the driving lane and estimates how many placements will still fit. Choose **Create smoothed copy** to keep the original and open a separate project. Review the banks and scenery in Driver before saving further edits. New Free Draw stages already taper the inside verge, carry gravel around the apex and spread the height difference between nearby turns. Close roads at different elevations can still require steep banks.
 

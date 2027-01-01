@@ -390,6 +390,70 @@ const FreeDraw = (() => {
     return {...doc,width};
   }
 
+  // The warning belongs to a sampled point, often just inside the short
+  // span between two controls. Try spreading that span or easing its ends.
+  // Each accepted edit must remove a warning without moving one elsewhere.
+  function repairEdges(route){
+    const tight=p=>p.issue==='Tight inside edge';
+    if(!route.line.some(tight))throw Error('There are no tight inside edges to repair.');
+    const key=p=>p.issue+'@'+p.x+','+p.y;
+    let checked=route, attempts=0;
+    const moved=new Set();
+    const tried=new Set();
+    const sites=[];
+    // Bound synchronous work even on a 29 km sketch with many reversals.
+    const budget=Math.max(16,Math.min(128,Math.floor(400000/route.line.length)));
+    while(attempts<budget){
+      const {doc,handles,line}=checked;
+      const issue=line.find(p=>tight(p)&&!tried.has(key(p)));
+      if(!issue)break;
+      const end=handles.findIndex(p=>p.s>=issue.s);
+      const existing=new Set(line.filter(p=>p.issue).map(key));
+      const path=doc.path;
+      const movable=i=>i>0&&i<path.length-1&&!path[i].turn&&
+        !path[i+1].turn&&!path[i+2]?.turn&&!moved.has(i);
+      const span=[end-1,end];
+      const controls=span.filter(movable);
+      for(const p of line)if(tight(p)&&p.s>handles[end-1].s&&p.s<=handles[end].s)tried.add(key(p));
+      if(!controls.length||path[end].turn)continue;
+      const a=handles[end-1],b=handles[end];
+      const length=Math.hypot(b.x-a.x,b.y-a.y);
+      const limit=Math.min(4,length*.35);
+      search:for(const distance of [.25,.5,.75,1,1.25,1.5,2,2.5,3,4]){
+        if(distance>limit||attempts>=budget)break;
+        for(const spread of [true,false]){
+          const next=path.slice();
+          for(const i of controls){
+            const p=handles[i],left=handles[i-1],right=handles[i+1];
+            const sign=i===end?1:-1;
+            const x=spread?sign*(b.x-a.x):(left.x+right.x)/2-p.x;
+            const y=spread?sign*(b.y-a.y):(left.y+right.y)/2-p.y;
+            const scale=distance/Math.max(.001,Math.hypot(x,y));
+            next[i]=[p.x+x*scale,p.y+y*scale];
+          }
+          attempts++;
+          let candidate;
+          try{candidate=build({...doc,path:next})}catch{continue}
+          if(candidate.inserted?.length!==checked.inserted?.length)continue;
+          if(candidate.peak>50&&candidate.peak>route.peak+.01)continue;
+          const problems=candidate.line.filter(p=>p.issue);
+          if(problems.some(p=>!existing.has(key(p))))continue;
+          if(problems.some(p=>key(p)===key(issue)))continue;
+          for(const i of controls)moved.add(i);
+          sites.push(Math.round(issue.s));
+          checked=candidate;
+          break search;
+        }
+      }
+    }
+    if(!moved.size)throw Error('I couldn’t safely ease these edges with small point moves. Use Show on map and spread the nearby points.');
+    const indexes=[...moved];
+    const shift=Math.max(...indexes.map(i=>Math.hypot(checked.handles[i].x-route.handles[i].x,
+      checked.handles[i].y-route.handles[i].y)));
+    return {checked,sites,shift,points:moved.size,remaining:checked.line.some(tight),
+      from:Math.max(0,Math.min(...indexes)-2),to:Math.min(route.handles.length-1,Math.max(...indexes)+2)};
+  }
+
   function previewBends(route,station,target,count){
     const key=p=>p.issue+'@'+p.x+','+p.y;
     const existing=new Set(route.line.filter(p=>p.issue).map(key));
@@ -565,6 +629,6 @@ const FreeDraw = (() => {
     return p.z+Math.min(d,edge)*Math.sign(offset)*p.camber/100
       + Math.max(0,d-edge-.9)*slope/100;
   }
-  return {blank,example,fields,constant,profile,build,insertPoint,previewBends,openBends,bankTurns,vergeLimits,height,lift,drawElevation,setHeights,fullSlope};
+  return {blank,example,fields,constant,profile,build,insertPoint,repairEdges,previewBends,openBends,bankTurns,vergeLimits,height,lift,drawElevation,setHeights,fullSlope};
 })();
 if (typeof module!=='undefined') module.exports=FreeDraw;

@@ -22,6 +22,114 @@ def archived_routes():
     return set(entries)
 
 
+def change_archive(stages, deleted):
+    """One reversible workspace change. Never touch installed files or drafts."""
+    from imported_track import is_imported
+    from painter import DATA, packed, write_atomic
+    from project import STAGES, refresh_stages
+    from project_store import locked
+    from showcases import RETIRED_REVERSE_KEY, catalog
+    from workflow import _idle
+    if (type(deleted) is not bool or not isinstance(stages, list) or not stages
+            or not all(is_imported(k) for k in stages) or len(set(stages)) != len(stages)):
+        raise ValueError('Select one or more personal tracks.')
+    with locked('__workflows__'):
+        _idle()
+        refresh_stages(STAGES)
+        archive = archived_routes()
+        pins = policies()
+        protected = {RETIRED_REVERSE_KEY, *(r['key'] for r in catalog()), *pins,
+                     *(v['editor_stage'] for v in pins.values())}
+        for key in stages:
+            if key not in STAGES or key in protected or (key in archive) == deleted:
+                raise ValueError('Track list changed or protected. Reopen Manage and check your selection.')
+        if deleted:
+            archive.update(stages)
+        else:
+            archive.difference_update(stages)
+        write_atomic(DATA/'archived-stages.json', packed(sorted(archive)))
+        return dict(stages=stages, deleted=deleted)
+
+
+def sketch_target(stage):
+    """Only local sketch promotion can link an authoring revision to an install."""
+    from imported_track import is_imported
+    from painter import DATA, read
+    if not is_imported(stage):
+        return stage
+    file = DATA/'track-links'/(stage+'.json')
+    if not file.exists():
+        return stage
+    link = read(file)
+    if (link.get('author') != stage or not is_imported(link.get('target'))
+            or link['target'] == stage):
+        raise ValueError('The local road revision has an invalid installation link.')
+    return link['target']
+
+
+def update_option(stage):
+    """Offer only an existing personal Free Draw installation owned locally."""
+    from imported_track import is_imported, root
+    from painter import DATA, read
+    from stage_management import registry
+    from showcases import RETIRED_REVERSE_KEY, catalog
+    if not is_imported(stage):
+        return None
+    destination = sketch_target(stage)
+    pins = policies()
+    protected = {RETIRED_REVERSE_KEY, *(r['key'] for r in catalog()), *pins,
+                 *(p['editor_stage'] for p in pins.values())}
+    entries = registry()['stages']
+    if (stage in protected or destination in protected or sketch_target(destination) != destination
+            or (stage != destination and entries.get(stage, {}).get('state') == 'installed')):
+        return None
+    row = entries.get(destination, {})
+    if (row.get('state') != 'installed' or row.get('stage') != destination
+            or row.get('workspace') != str(DATA) or row.get('level') != 'ContourLidar'+destination[6:]):
+        return None
+    for key in {stage, destination}:
+        meta = read(root()/key/'stage.json')
+        if (meta.get('key') != key or meta.get('mode') != 'full'
+                or meta.get('source', {}).get('kind') != 'contour-sketch/1'):
+            return None
+    return dict(stage=destination, title=row['title'])
+
+
+def installation_links():
+    """Identify a saved draft from the registered build, never by display name."""
+    from painter import DATA, read
+    from stage_management import registry
+    try:
+        entries = registry()['stages']
+        links = {}
+        for key, row in entries.items():
+            if row.get('state') != 'installed':
+                continue
+            link = links[key] = dict(installed=True, title=row.get('title', key))
+            source = Path(row.get('source') or '.')
+            job_id = source.name.rsplit('-', 1)[-1]
+            if (not re.fullmatch('[a-f0-9]{32}', job_id)
+                    or source.name != key+'-'+job_id):
+                continue
+            try:
+                job = read(DATA/'workflows'/(job_id+'.json'))
+                if (job.get('id') == job_id and job.get('status') == 'installed'
+                        and job.get('folder') == str(source) and not job.get('camber')
+                        and job.get('plan', {}).get('stage') == key):
+                    link.update(author=job['stage'], draft=job['draft_id'], revision=job['revision'])
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                continue
+        return links
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def installation_link(links, key):
+    if links is None:
+        return dict(installed=None)
+    return links.get(key, dict(installed=False))
+
+
 def original_title(name):
     return name.removesuffix(' · Protected edit')
 
