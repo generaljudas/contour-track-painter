@@ -4,6 +4,13 @@ import json
 from pathlib import Path
 
 
+def build_label(info):
+    parts = [label + str(info[key]) for key, label in (
+        ("forest_writer", "Forest writer "), ("forest_terrain", "Terrain "), ("plan", "Plan ")
+    ) if key in info]
+    return " · ".join(parts)
+
+
 def publish(info, folder):
     ready = [s for s in info["shots"] if "file" in s]
     data = json.dumps(info, indent=2, allow_nan=False)
@@ -25,7 +32,9 @@ def publish(info, folder):
     options = "".join(f'<option>{escape(view.title())}</option>'
                       for view in dict.fromkeys(s["view"] for s in ready))
     total = len(info["shots"])
+    label = build_label(info)
     page = (Path(__file__).with_name("viewer.html").read_text(encoding="utf8")
+            .replace("@build@", f"<p>{escape(label)}</p>" if label else "")
             .replace("@title@", escape(info["title"]))
             .replace("@length@", f"{info['length']/1000:.3f}")
             .replace("@count@", f"{len(ready)} / {total}")

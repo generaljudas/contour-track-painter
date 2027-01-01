@@ -12,7 +12,7 @@ import time
 
 from PIL import ImageGrab, ImageStat
 from route import MAX_REVIEW, VIEWS, installed, reader
-from gallery import publish
+from gallery import build_label, publish
 
 HERE = Path(__file__).resolve().parent
 CAR = "SkodaFabiaRSRally2"
@@ -174,6 +174,10 @@ def resume(info, folder):
         raise ValueError("Starting wetness changed. Use a new output folder.")
     if previous.get("lighting", False) != info.get("lighting", False):
         raise ValueError("Exposure settling changed. Use the original lighting option.")
+    # Older galleries have the verified plan ID but omit the writer versions.
+    for key in ("forest_writer", "forest_terrain"):
+        if key in info and key not in previous and info.get("plan"):
+            previous[key] = info[key]
     if any(previous.get(k) != v for k, v in info.items() if k != "shots"):
         raise ValueError("Stage or installed build changed. Use a new output folder.")
     for i, (new, old) in enumerate(zip(info["shots"], previous["shots"], strict=True), 1):
@@ -378,6 +382,7 @@ def main():
     else:
         folder.mkdir(parents=True)
     print(f"{info['title']}   {len(info['shots'])} shots   {folder}", flush=True)
+    print(build_label(info), flush=True)
     publish(info, folder)
     if args.capture:
         capture(info, bin_dir, args.quick_drive.resolve(), folder, args.settle)

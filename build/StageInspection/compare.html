@@ -17,7 +17,7 @@ input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor
 .stage b{position:absolute;top:50%;left:var(--pos);translate:-50% -50%;border:solid 2px white;background:#111b;padding:.42em .65em;border-radius:2em;pointer-events:none;z-index:2}
 .stage[data-single] b,.stage[data-single]:after,.stage[data-single=after] #left,.stage[data-single=before] #right{display:none}
 #position{font-variant-numeric:tabular-nums}a{color:#f8db94;text-underline-offset:.2em}
-footer a:nth-child(2){margin-right:auto}small{color:#b8c7be}p{margin:.65em 0}#warning{color:#ffc78b}
+footer a:nth-child(2){margin-right:auto}small{display:block;color:#b8c7be}p{margin:.65em 0}#warning{color:#ffc78b}
 @media(max-width:640px){body{font-size:13px}strong{width:100%}.stage span{top:.35rem;left:.35rem}.stage span+span{right:.35rem;left:auto}}
 </style>
 <main>
@@ -28,7 +28,7 @@ footer a:nth-child(2){margin-right:auto}small{color:#b8c7be}p{margin:.65em 0}#wa
 <footer><a id="source1" target="_blank" rel="noopener">Open original</a><a id="source2" target="_blank" rel="noopener">Open revision</a>
 <nav><button id="one">Original</button><button id="both">Split</button><button id="two">Revision</button></nav></footer>
 <p id="warning" role="status"></p>
-<small id="detail"></small>
+<small id="originalBuild"></small><small id="revisedBuild"></small><small id="detail"></small>
 </main>
 <script>
 const data=@photos@;
@@ -51,6 +51,8 @@ function show(i){
  el('after').src=el('source2').href=shot.after.src;
  el('warning').textContent=[shot.before,shot.after].some(x=>x.instances!=='present')?'Check nearby scenery. The instance query did not confirm both locations.':'';
 }
+if(data.original_build)el('originalBuild').textContent='Original · '+data.original_build;
+if(data.revised_build)el('revisedBuild').textContent='Revision · '+data.revised_build;
 el('detail').textContent=data.before+' → '+data.after+'   ·   Drag across the image to compare. Use the arrow keys to move between views. '+data.skipped+' unpaired or incomplete photos omitted.';
 el('one').onclick=()=>reveal(100);el('both').onclick=()=>reveal(50);el('two').onclick=()=>reveal(0);
 el('split').oninput=e=>reveal(e.target.valueAsNumber);
