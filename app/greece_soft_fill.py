@@ -123,7 +123,7 @@ def exclude_cliffs(ground, placements):
     return [row for row, ok in zip(placements, keep, strict=True) if ok]
 
 
-def generate(track, progress=lambda _: None, *, select_candidates=None, imperial=False, exterior=False, manual=()):
+def generate(track, progress=lambda _: None, *, select_candidates=None, imperial=False, exterior=False, manual=(), trial=None):
     """Produce an unsaved painting preview from the current surveyed road."""
     from assets import mesh
     from project import catalog
@@ -132,10 +132,10 @@ def generate(track, progress=lambda _: None, *, select_candidates=None, imperial
         return float(np.max(np.linalg.norm(mesh(asset)[3][:, :2], axis=1))/100.)
 
     return generate_for_catalog(track, catalog, tree_radius, progress, select_candidates=select_candidates,
-                                imperial=imperial, exterior=exterior, manual=manual)
+                                imperial=imperial, exterior=exterior, trial=trial, manual=manual)
 
 
-def generate_for_catalog(track, catalog, tree_radius, progress=lambda _: None, *, select_candidates=None, imperial=False, exterior=False, manual=()):
+def generate_for_catalog(track, catalog, tree_radius, progress=lambda _: None, *, select_candidates=None, imperial=False, exterior=False, manual=(), trial=None):
     """Run the same seeded fill with either live or previously measured inputs."""
     from imported_track import is_imported, validate_survey_scale
 
@@ -145,4 +145,4 @@ def generate_for_catalog(track, catalog, tree_radius, progress=lambda _: None, *
     scale = validate_survey_scale(derivation.get('xyz_scale', 1)) if isinstance(derivation, dict) else 1.
     from habitat import generate as grow
     return grow(track, load_profile(), catalog(), tree_radius, scale, progress, imperial=imperial,
-                exterior=exterior, manual=manual, select_candidates=select_candidates)
+                exterior=exterior, trial=trial, manual=manual, select_candidates=select_candidates)

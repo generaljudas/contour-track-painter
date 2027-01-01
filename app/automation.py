@@ -213,6 +213,7 @@ def dispatch(method,p=None):
         if action=='start':return greece_fill_jobs.start(
             p['stage'], p['revision'], imperial=p.get('imperial', False), forest=p.get('forest', False),
             pavement=p.get('pavement', False), stage_dressing=p.get('stage_dressing'), manual=p.get('manual', []),
+            wildshift_seed=p.get('wildshift_seed'), wildshift_history=p.get('wildshift_history', ()),
             landmarks=p.get('landmarks'),manual_items=p.get('manual_items', []),
             road_texture_width_m=p.get('road_texture_width_m'))
         if action=='remix':return greece_fill_jobs.remix(p['id'],p['landmarks'],p.get('keep',()))

@@ -1,4 +1,31 @@
 const $=id=>document.getElementById(id);
+function trialInputs(preset,pavement){
+ if(pavement||preset==='imperial_360'||!$('wildshift').checked)return {};
+ const input=$('wildshiftSeed');
+ if(!input.checkValidity())throw Error('Enter a whole Wildshift seed from 0 to 2147483647.');
+ const seed=input.value===''?crypto.getRandomValues(new Uint32Array(1))[0]>>>1:Number(input.value);
+ let history=[];
+ try{
+  const saved=JSON.parse(localStorage.getItem('wildshift-v1-'+preset)||'[]');
+  if(Array.isArray(saved))history=saved.filter(s=>typeof s==='string'&&s.length<=8192&&/^[0-8]+$/.test(s)).slice(-20);
+ }catch{}
+ return {wildshift_seed:seed,wildshift_history:history};
+}
+
+function rememberTrial(report,preset,inputs){
+ if(!report)return '';
+ let warning='';
+ try{
+  const history=[...inputs.wildshift_history,report.sequence].slice(-20);
+  localStorage.setItem('wildshift-v1-'+preset,JSON.stringify(history));
+ }catch{warning=' History unavailable.';}
+ const message='Wildshift trial · seed '+report.seed+' · '+report.compared+' earlier fills · '+
+  report.repeats_m.length+' repeated views · '+report.cues_m.length+' possible cues.'+warning+
+  ' Uncheck Wildshift and regenerate for original planting.';
+ $('wildshiftNote').textContent=message;
+ return message+' ';
+}
+
 const isLegacyFill=id=>/^elatia-ground-\d+$|^refill-elatia-ground-\d+-\d+$/.test(id);
 export const isGreeceFill=id=>id.startsWith('greece-soft-fill-');
 
@@ -81,6 +108,13 @@ export class GreeceFillUI {
    this.chooser.close();
    if(resume)resume();
   };
+  const toggle=$('wildshift');
+  try{toggle.checked=localStorage.getItem('wildshift-enabled')!=='off';}catch{}
+  toggle.onchange=()=>{
+   $('wildshiftSeed').disabled=!toggle.checked;
+   try{localStorage.setItem('wildshift-enabled',toggle.checked?'on':'off');}catch{}
+  };
+  $('wildshiftSeed').disabled=!toggle.checked;
   this.chooser.addEventListener('close',()=>{
    if(!this.chooser.open){this.resume=null;this.sites?.move(false);}
   });
@@ -154,8 +188,8 @@ export class GreeceFillUI {
    this.note(message);
    return;
   }
-  let landmarks;
-  try{landmarks=this.simple()?null:this.sites?.settings(forest);}
+  let landmarks,trial;
+  try{trial=trialInputs(preset,pavement);landmarks=this.simple()?null:this.sites?.settings(forest);}
   catch(error){
    if(this.chooser.open){$('ecosystemWarning').textContent=error.message;$('ecosystemWarning').hidden=false;}
    this.note(error.message);return;
@@ -186,7 +220,7 @@ export class GreeceFillUI {
      {manual:hand.map(p=>[p.x,p.y])};
    let status=await this.rpc('greece_fill.start',{stage:doc.stage,revision:doc.revision,
     forest,...(pavement?{pavement,stage_dressing:doc.stage_dressing??null}:{}),
-    imperial:preset==='imperial_360',...inputs});
+    imperial:preset==='imperial_360',...inputs,...trial});
    for(;;){
     job.id=status.id;
     while(status.status==='running'&&!job.cancelled){
@@ -242,7 +276,8 @@ export class GreeceFillUI {
    const count=status.summary?.landmarks?.sites.length;
    const gravel=narrower?' Extra gravel now extends 1.2 m per side. Adjust it in Road texture width.':'';
    const locations=count?' Visit landmarks to inspect '+count+' sites.':'';
-   this.note(`${placements.length.toLocaleString()} ${pavement?'Forest Pavement':forest?'Forest Gravel':preset==='imperial_360'?'Imperial Dunes':'Desert Gravel v2'} scenery placements added.${gravel}${locations}${cliffs}${fade}${review} Save to keep the fill, or use Undo.`);
+   const reminder=rememberTrial(status.summary?.wildshift,preset,trial);
+   this.note(`${reminder}${placements.length.toLocaleString()} ${pavement?'Forest Pavement':forest?'Forest Gravel':preset==='imperial_360'?'Imperial Dunes':'Desert Gravel v2'} scenery placements added.${gravel}${locations}${cliffs}${fade}${review} Save to keep the fill, or use Undo.`);
   }catch(error){
    if(!job.cancelled){this.message.textContent=error.message;this.cancelButton.textContent='Close';}
   }finally{

@@ -16,8 +16,8 @@ from test_forest_banks import survey
 
 
 class ForestAutofillTests(TestCase):
-    def autofill(self, route):
-        request = dict(stage=route.key, revision=route.revision, forest=True)
+    def autofill(self, route, **options):
+        request = dict(stage=route.key, revision=route.revision, forest=True, **options)
         original = request.copy()
         before = deepcopy((route.info, route.road, route.width))
         with patch.object(project, 'track', return_value=route):
@@ -35,6 +35,8 @@ class ForestAutofillTests(TestCase):
                 self.assertEqual(state['status'], 'ready', state['message'])
                 self.assertEqual(state['far_away'], start['far_away'])
                 self.assertGreater(state['total'], greece_fill_jobs.PAGE_SIZE)
+                if options:
+                    self.assertEqual(state['summary']['wildshift']['seed'], options['wildshift_seed'])
                 rows = []
                 while True:
                     page = automation.dispatch('greece_fill.page', dict(job, offset=len(rows)))
@@ -68,6 +70,11 @@ class ForestAutofillTests(TestCase):
                         route.key = key
                         route.revision = key[-1] * 64
                         route.info.update(key=key, revision=route.revision, plants=[])
+                        if cut and key.endswith('1'):
+                            trial = self.autofill(route, wildshift_seed=0)
+                            self.assertEqual(trial, self.autofill(route, wildshift_seed=0))
+                            self.assertNotEqual(trial, self.autofill(route, wildshift_seed=1))
+                            self.assertNotEqual(trial, expected['placements'])
                         rows = self.autofill(route)
                         for actual, generated in zip(rows, expected['placements'], strict=True):
                             self.assertEqual(actual, generated)
