@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const {blank,example,fields,build,height} = FreeDraw;
+const {blank,example,fields,build} = FreeDraw;
 const clamp = (n,l,h) => Math.max(l,Math.min(h,n));
 const signed = n => (n>0?'+':'')+n.toFixed(1);
 let doc=example(), route=build(doc), saved=JSON.stringify(doc), layer='elevation';
@@ -257,27 +257,6 @@ function drawMap(at) {
   stroke(ctx,[[-9,-8],[12,0],[-9,8],[-6,0]],'#ffc340',1,true);
 }
 
-function drawSection(p) {
-  const {ctx,w,h}=surface('section');
-  const sky=ctx.createLinearGradient(0,0,0,h);
-  sky.addColorStop(0,'#a9cace');sky.addColorStop(.62,'#f9e6bc');
-  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
-  dot(ctx,.73*w,h*.25,h*.105,'#fff3cc','#fff3cc');
-  for (let i=0;i<3;i++) {
-    const ridge=[];
-    for (let x=0;x<=w;x++) ridge.push([x,h*(.39+i*.09+.065*Math.sin(x/47+i*2)+.027*Math.cos(x/21+i))]);
-    stroke(ctx,[[0,h],...ridge,[w,h]],['#dbc193','#d7a36f','#bf8051'][i],1,true);
-  }
-  const scale=Math.min(w/30,h/21), half=p.width/2;
-  const pt=d=>[w/2+d*scale,h*.58-(height(p,d)-p.z)*scale];
-  const bank=[-w/scale/2,-half-.9,-half,half,half+.9,w/scale/2].map(pt);
-  stroke(ctx,[[0,h],...bank,[w,h]],'#a96540',1,true);
-  stroke(ctx,bank,'#f6cc89',4);
-  stroke(ctx,[pt(-half),pt(half)],'#28473c',6);
-  stroke(ctx,[pt(-half),pt(half)],'#f9edcf',2);
-  ctx.fillStyle='#18392f';ctx.fillText('L',10,17);ctx.fillText('R',w-18,17);
-  ctx.fillStyle='#fff6dc';ctx.fillText(p.width.toFixed(1)+' m',w/2-18,h-10);
-}
 const hints={
   elevation:'Height in metres. Set a steady descent, then add crests and dips.',
   left:'Ground beyond the left shoulder. Positive rises uphill, negative drops away.',
@@ -385,7 +364,7 @@ function paint() {
     span.textContent=name;b.textContent=(name==='Width'||name==='Tilt'?v.toFixed(1):signed(v))+u;
     span.append(b);return span;
   }));
-  drawMap(at);drawGraph(at);drawSection(at);
+  drawMap(at);drawGraph(at);
 }
 
 function removePoint(index){
