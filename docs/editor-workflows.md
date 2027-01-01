@@ -1,6 +1,6 @@
 # Editor workflow review
 
-Contour 0.3.29 · [Using the new controls](getting-started.md#workspace-controls) · [Current download](status.md)
+Contour 0.3.30 · [Using the new controls](getting-started.md#workspace-controls) · [Current download](status.md)
 
 On the smallest desktop window, the original library left 17 pixels for assets. The route finish button could sit behind the Wizard invitation. Reaching the brush radius required scrolling past stage settings even at 1400 × 900. In the embedded Free Draw editor, changing height meant scrolling the road out of view.
 

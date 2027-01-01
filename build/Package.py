@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.3.29'
+VERSION = '0.3.30'
 REMIX_PIN = '36bb09ed3487b1b52a5954679dfe27072a34e3c9'
 WASM_HASH = 'be3ceea0fc7b4a9ea24715781ea55de9645964a8f2347a1b06c0c859a2eb4bcd'
 
@@ -192,9 +192,11 @@ def main():
         'open New Track > Showcase stages, select El Habal - La Noria, Pánuco - Copala or FENCING/CONES TEST, then choose Build & Install. '
         'Review the install plan and close ACR before installing.\n\n'
         'To draw an original stage, choose New Track > Free Draw > Open Free Draw. '
-        'Choose Save sketch to resume later or Continue to painting to create a stage. Export JSON saves a separate file. '
+        'Describe the drive to Contour Wizard or draw it yourself. Save the sketch to keep its Wizard brief. '
+        'Continue to painting creates a stage. Export JSON saves a separate file. '
         'For a real location, choose New Track > LiDAR survey > Import LiDAR. LiDAR supplies the terrain. '
-        'Trace the road yourself or use a GPX file as an optional route guide. Shape the route, add scenery, '
+        'Search the map for possible roads, pick a start and finish, draw a line or open a GPX guide. '
+        'Review the suggested line before using it. Choose Ask about files for survey help. Add scenery, '
         'choose Autofill > Forest Gravel or Desert Gravel v2, save your draft and choose Build & Install. '
         'See docs/getting-started.md for setup or '
         'docs/survey-review.md for the full import walkthrough.\n\n'

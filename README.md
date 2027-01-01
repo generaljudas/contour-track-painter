@@ -3,7 +3,7 @@
 | What you want to do | Start here |
 | --- | --- |
 | Drive a finished stage | [Stage ZIPs](https://generaljudas.github.io/contour-track-painter/) · [El Habal and Pánuco checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) · [Switchback School R3](https://github.com/generaljudas/contour-track-painter/releases/tag/switchback-school-r3) |
-| Make or edit a gravel stage | [Contour 0.3.29 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.29) · [Setup and first track](docs/getting-started.md) |
+| Make or edit a gravel stage | [Contour 0.3.30 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.30) · [Setup and first track](docs/getting-started.md) |
 | Check what has shipped | [Release status and changes on main](docs/status.md) |
 | Work on Contour | [Engineering guide](docs/engineering.md) · [Roadmap](docs/roadmap.md) |
 
@@ -24,7 +24,9 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 **Already using Contour?** Save your current draft, back up your workspace and reopen the editor. Choose **Update available** beside the logo. [Update instructions](docs/getting-started.md#update-contour)
 
-**[Contour 0.3.29 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.29)** automatically [rounds sharp roadside folds](docs/desert-autofill.md#automatic-cliff-repair) when you rebuild a Desert Gravel v2 stage. One **Autofill** choice fits roadside plants, worn gravel, limestone banks, lighting and a 360° mountain landscape. **Forest Gravel** pairs Welsh woodland and forested hills. **Imperial Dunes** pairs desert planting with a surveyed sand landscape.
+**[Contour 0.3.30 for Windows](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.30)** lets you [search a LiDAR survey](docs/survey-review.md#explore-a-large-survey) for possible roads or pick a start and finish. In Free Draw, [describe the drive to the Wizard](docs/getting-started.md#contour-wizard), adjust a single bend and return to that draft’s preferences after restarting Contour.
+
+Contour automatically [rounds sharp roadside folds](docs/desert-autofill.md#automatic-cliff-repair) when you rebuild a Desert Gravel v2 stage. One **Autofill** choice fits roadside plants, worn gravel, limestone banks, lighting and a 360° mountain landscape. **Forest Gravel** pairs Welsh woodland and forested hills. **Imperial Dunes** pairs desert planting with a surveyed sand landscape.
 
 [Forest Pavement](docs/forest-pavement.md) remains a developer preview. Use its original editor to open pavement drafts.
 
@@ -40,7 +42,7 @@ Contour is a Windows app for making rally stages you can drive in **Assetto Cors
 
 The editor includes three showcase projects. If you already have a playable download of the same stage, choose **Open editable copy** for an independent project before installing your edits.
 
-1. Download the **0.3.29** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.29)
+1. Download the **0.3.30** Windows ZIP, extract the whole folder, and open **Contour.exe**. Follow the prompts to find your game and choose a folder for your projects. [Editor download and checksums](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.30)
 2. Open **New Track → Showcase stages**, choose **El Habal – La Noria**, and click **Build & Install**. Contour prepares a 6.20 km gravel stage from your game files. Review the file list, close Assetto Corsa Rally, and click **Install this draft**.
 3. Choose **Free Practice → Wales** for an editor-built stage or **Local stages** in the optional Quick Drive launcher. [Setup and driving guide](docs/getting-started.md)
 
@@ -80,7 +82,7 @@ Drive the route in offline **Free Practice** to check the corners and sightlines
 
 ## Make a stage from your own road
 
-For a real road, choose **New Track → Import LiDAR** and load a supported ground survey. Trace the road on the map or use a GPX file as a guide. Contour can fit the line to nearby flatter ground. Mark the section to drive, pick a direction, adjust the scale and check the height profile for steep spots or dips. [Files you can use](docs/survey-review.md#what-opens) · [Survey walkthrough](docs/survey-review.md)
+For a real road, choose **New Track → LiDAR survey → Import LiDAR** and load a supported ground survey. Review a suggested line, draw on the map or use a GPX guide. Contour can fit the line to nearby flatter ground. Mark the section to drive, pick a direction, adjust the scale and check the height profile for steep spots or dips. [Files you can use](docs/survey-review.md#what-opens) · [Survey walkthrough](docs/survey-review.md)
 
 **Castle Creek, Arizona** is an example of building a stage from a new survey. The creator used a 2 m USGS ground elevation export and a GPX guide to make a 6.36 km gravel stage entirely through the Survey Lab editor. A driver tested and accepted that original route in Assetto Corsa Rally. [What the Castle Creek test covered](docs/survey-review.md#castle-creek-arizona)
 
@@ -93,7 +95,7 @@ For a real road, choose **New Track → Import LiDAR** and load a supported grou
 
 ## For developers
 
-The [engineering guide](docs/engineering.md) maps tasks to code, tests and research. Check [release status](docs/status.md) before relying on a feature from `main`. Automatic cleanup of older builds and **Project → Recover published stage** are in 0.3.29. Keep named drafts for unpublished changes.
+The [engineering guide](docs/engineering.md) maps tasks to code, tests and research. Check [release status](docs/status.md) before relying on a feature from `main`. Automatic cleanup of older builds and **Project → Recover published stage** are in 0.3.30. Keep named drafts for unpublished changes.
 
 Contour has a C# Windows host, a JavaScript editor in WebView2, and a Python worker. The worker fits the road from the survey, prepares scenery and timing, and packs the stage with resources from the user’s game. The build uses a saved copy of the draft. The installer applies the file changes the user reviewed and records them for recovery.
 

@@ -4,7 +4,7 @@
 
 **Already have Contour?** Save your draft with **Ctrl+S** and back up the workspace, including builds and receipts. Use [Update available](#update-contour) to upgrade. For a manual update, close Contour, extract the complete ZIP into a new folder and open **Contour.exe** with your existing workspace.
 
-**Make or edit a stage using the stable editor.** [Download the complete Contour 0.3.29 Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.29). It includes El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey.
+**Make or edit a stage using the stable editor.** [Download the complete Contour 0.3.30 Windows ZIP](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.30). It includes El Habal – La Noria, Pánuco – Copala, FENCING/CONES TEST, a short practice area and experimental Free Draw. Choose **New Track → Open Free Draw** to design a road or **Import LiDAR** to load a ground survey.
 
 [Showcase guide](beta.md) · [Create a stage from a survey](survey-review.md) · [What’s released and what’s on main](https://github.com/generaljudas/contour-track-painter/blob/main/docs/status.md)
 
@@ -173,7 +173,7 @@ Old installed-only saves stay separate. Select **Installed stages…** in the Ca
 
 ## Add camber to an installed road
 
-In 0.3.29, **Build & Install** can also be available for an older banked Elatia Blend or Welsh Forest road with no new edits. Use it inside **Camber in 3D** to refresh the gravel shading without changing your turns. Check the selected road and edit count before installing. A scenery-only rebuild preserves the previously approved edges.
+In 0.3.30, **Build & Install** can also be available for an older banked Elatia Blend or Welsh Forest road with no new edits. Use it inside **Camber in 3D** to refresh the gravel shading without changing your turns. Check the selected road and edit count before installing. A scenery-only rebuild preserves the previously approved edges.
 
 1. Open a Free Draw or LiDAR draft and choose **Camber in 3D** above the map. In the download this opens the installed Forward stage for that road, including its saved turns and passes. If the road is missing, use **Build & Install** on the painting with a full Forward stage and continuous dirt.
 2. Click the route map or type metres from the start. Press **W** to speed up and **S** to slow down or reverse. Release to cruise. Hold **Shift** for 5× speed, even while moving. Press **Space** to stop. Shift-click **±10 m** to jump 100 m. Scroll to zoom. The installed preview shows road geometry with a schematic background. The dashed white cross-section shows the original surface.
@@ -368,7 +368,7 @@ On a new full LiDAR route with standard timing, leave **Stage dressing** on **Au
 3. **Installed layout** means the last build can supply the positions for this preview. **Planned layout** shows a fresh calculation. Click **Refresh** when the layout is marked as earlier. Changing density or options turns the preview off until you request it again.
 4. Save your draft, then use **Build & Install**. Check the counts, skipped sites and any scenery reuse in the review. The build checks the saved painting and installed files again.
 
-When you next build a normal route painted in an older version, Contour may rebuild all its scenery once to [correct the boxes used to group visible objects](stage-performance/hism/writer-check.md). Your placements stay in place. Opening a draft leaves your installed stage alone. Version 0.3.29 keeps the earlier writer.
+When you next build a normal route painted in an older version, Contour may rebuild all its scenery once to [correct the boxes used to group visible objects](stage-performance/hism/writer-check.md). Your placements stay in place. Opening a draft leaves your installed stage alone. Version 0.3.30 keeps the earlier writer.
 
 The first build of an independent copy prepares its own road and scenery. On later builds of that same installation, small additions and moves can reuse unchanged scenery, dressing and replay cameras. A tree across the tape or in a replay sightline can trigger a fresh plan for the whole stage. A change to terrain paint, dressing settings or an existing building can also require a full repaint. Even a small update still writes and verifies a complete replacement archive for rollback.
 
@@ -446,13 +446,13 @@ For editor-managed stages, [Stage Manager setup and removal](beta.md#upgrade-rem
 
 Before updating an installed stage, save the painting as a named draft. To return to it, reopen the draft, rebuild and review the installation plan.
 
-**Contour 0.3.29** keeps temporary rollback files through installation. After a successful LiDAR or Free Draw update, automatic cleanup keeps the active build and removes verified older builds of that stage. It preserves required protected plans, local drafts, surveys, current camber inputs, pending builds, other stages and Stage Manager recovery copies. It skips files it cannot verify. A cleanup warning does not mean the installation failed. Avoid reinstalling just to retry cleanup.
+**Contour 0.3.30** keeps temporary rollback files through installation. After a successful LiDAR or Free Draw update, automatic cleanup keeps the active build and removes verified older builds of that stage. It preserves required protected plans, local drafts, surveys, current camber inputs, pending builds, other stages and Stage Manager recovery copies. It skips files it cannot verify. A cleanup warning does not mean the installation failed. Avoid reinstalling just to retry cleanup.
 
 Once cleanup removes earlier packages, the old plan cannot roll back that update. Keep a separate workspace backup if you need the exact old build.
 
 ### Recover a published stage
 
-For Switchback School R3, use the [stage download page](https://generaljudas.github.io/contour-track-painter/). In Contour 0.3.29, choose **Project → Recover published stage**. Pick a Christmas Rally R2 Forward stage and click **Download ZIP**. Contour downloads from [GitHub Releases](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) and verifies the complete ZIP against the published SHA-256 digest. The ZIP goes into Downloads. An existing matching ZIP is reused. A different file with the same name stays untouched. **All GitHub releases** opens the other releases.
+For Switchback School R3, use the [stage download page](https://generaljudas.github.io/contour-track-painter/). In Contour 0.3.30, choose **Project → Recover published stage**. Pick a Christmas Rally R2 Forward stage and click **Download ZIP**. Contour downloads from [GitHub Releases](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) and verifies the complete ZIP against the published SHA-256 digest. The ZIP goes into Downloads. An existing matching ZIP is reused. A different file with the same name stays untouched. **All GitHub releases** opens the other releases.
 
 A download leaves your game and drafts unchanged. Follow that release’s instructions with ACR closed. Remove any previous copy with its original manager before installing. Keep the local workspace for editable projects and unpublished changes. The downloaded ZIP contains the published playable stage only.
 

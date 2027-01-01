@@ -4,16 +4,20 @@
 
 Choose the row that matches what you installed. The editor and prebuilt stages have independent release histories. A version string on a local build can stay the same after new code merges.
 
-**Local source only.** The [Free Draw Wizard](getting-started.md#contour-wizard) can keep a preview through confirmation, combine up to three driving styles, remember separate briefs for saved sketches, stages and painting drafts across restarts, exclude hairpins and fit selected bends against measured radii. The [survey Wizard](survey-review.md#get-help-with-gpx-and-terrain) can check GPX coverage, show gaps, preview guide corrections, compare point-cloud grids and prepare supported LiDAR files on this PC. The [survey browser](survey-review.md#explore-a-large-survey) can explore large compatible surveys, suggest roads, trace between marks and let the author trim, sketch or adjust the guide. These changes are outside the published Windows download.
-
 ## Published downloads
 
 | Product | Where to get it | What to expect |
 |---|---|---|
-| Windows editor | [Contour 0.3.29](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.29) | Choose **Update available** in Contour or extract the full Windows ZIP into a new folder. Full Free Draw and LiDAR routes offer Desert Gravel v2, Forest Gravel and Imperial Dunes. [Guide at the release tag](https://github.com/generaljudas/contour-track-painter/blob/v0.3.29/docs/getting-started.md) |
+| Windows editor | [Contour 0.3.30](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.30) | Choose **Update available** in Contour or extract the full Windows ZIP into a new folder. Full Free Draw and LiDAR routes offer Desert Gravel v2, Forest Gravel and Imperial Dunes. [Guide at the release tag](https://github.com/generaljudas/contour-track-painter/blob/v0.3.30/docs/getting-started.md) |
 | Prebuilt Forward stages | [Christmas Rally R2](https://github.com/generaljudas/contour-track-painter/releases/tag/christmas-rally-r2) and [Switchback School R3](https://github.com/generaljudas/contour-track-painter/releases/tag/switchback-school-r3) | Both stage releases are marked as prereleases. Use the [download page](https://generaljudas.github.io/contour-track-painter/) for El Habal, Pánuco and Switchback School. |
 
 For a stage you already installed, use its original management tool. Close ACR for installation and use offline Free Practice. For the editor, keep named drafts and your existing workspace. A prebuilt stage download cannot recreate an editable draft.
+
+## Editor changes in 0.3.30
+
+- [Free Draw Wizard](getting-started.md#contour-wizard) can plan a drive in sections and preview changes to individual bends. Change one preference while keeping the others. Saved sketches, stages and painting drafts each keep a separate local brief across restarts.
+- [Explore a large survey](survey-review.md#explore-a-large-survey) and find possible roads in the visible area or between two points. Open a section in detail, sketch a line, trim it or adjust individual points. Review the fit before creating a stage.
+- [Survey file help](survey-review.md#get-help-with-gpx-and-terrain) can show gaps in a GPX track, preview a continuous section and prepare supported elevation grids on your PC. Original files stay unchanged.
 
 ## Editor changes in 0.3.29
 
