@@ -625,6 +625,27 @@ test('section tuning holds the selected corner and the other two thirds in plan'
   assert.equal(math.shapeSection(road,0,1000,-4,{...pin,count:0}),undefined);
 });
 
+test('Pen uses signed cubic controls and round-trips through insertion',()=>{
+  const doc={...sketch([[0,0],[90,0]]),bezier:[
+    [[-30,-40],[30,40],false],[[-30,40],[30,0],true]]};
+  const r=g.build(doc), mid=r.line[(r.line.length-1)/2];
+  near(mid.x,45);near(mid.y,30);
+  const next=g.insertPoint(r,45,30,1).doc;
+  assert.deepEqual(next.bezier,[doc.bezier[0],null,doc.bezier[1]]);
+  const saved=g.build(JSON.parse(JSON.stringify(next)));
+  assert.deepEqual(saved.line,r.line);
+  assert.deepEqual(saved.arms[2],doc.bezier[1].slice(0,2));
+  assert.throws(()=>g.build({...doc,bezier:[[[Infinity,1],null,false]]}),/valid Contour/);
+});
+
+test('Pen corners follow straight chords and automatic points keep legacy sampling',()=>{
+  const doc=sketch([[0,0],[100,0],[100,100]]);
+  assert.deepEqual(g.build({...doc,bezier:[null,null]}).line,g.build(doc).line);
+  const r=g.build({...doc,bezier:[[null,null,false],[null,null,false],[null,null,false]]});
+  near(r.length,200);
+  assert.ok(r.line.every(p=>Math.abs(p.y)<1e-8||Math.abs(p.x-100)<1e-8));
+});
+
 test('inserting twice preserves the sampled road through save and reopen until dragged',()=>{
   const before=g.build(g.example());
   const insert=(r,p)=>g.build(g.insertPoint(r,p.x,p.y,1).doc);

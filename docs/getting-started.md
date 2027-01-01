@@ -238,12 +238,14 @@ In the 3D road preview, Space stops travel. Driver object rotation still uses th
 
 ## Edit a Free Draw road
 
-In the source preview, choose **Add point** beside Undo or press **2** and click between points on the road. Drag the new point to reshape the line. Esc cancels insertion. For a fixed hairpin, drag its gold point instead.
+In the source preview, use the Pen tool to control individual curves. Choose **Pen** or press **P**. Click for a corner or drag as you place a point to set the curve. Drag a point to move it. Drag a blue handle to adjust the curve, or Alt-drag the handle to adjust one side independently. Alt-drag the point to draw a fresh pair of linked handles. Hold Shift while dragging a handle to snap to 45° increments. Ctrl-click the point for automatic smoothing. Esc cancels a drag or exits Pen. Save manually and reopen with a Pen-enabled version. Older builds ignore the handles.
+
+Choose **Add point** beside Undo or press **2** and click between points on the road. Drag the new point to reshape the line. Esc cancels insertion. For a fixed hairpin, drag its gold point instead.
 
 **Stage creation blocked** means the road needs an edit before you can build or install it. Choose **Show on map** to find a tight inside edge or overlap. Spread the nearby points or ease the bend. For a tight edge, select **Fix tight edges with Wizard** or ask “Fix all tight inside edges”. The Wizard checks the whole sketch, including the road behind the arrow. It tries small point moves without narrowing the lane. Compare gold with blue and check for remaining warnings. **Apply** keeps the repairs as one undoable edit. Save manually. Overlaps need a separate edit. The banner updates as you edit. You can still save a sketch. A road also needs at least 80 m.
 
 
-Save your painting. Choose **Edit sketch** above the map to reopen the original Free Draw points and elevation profile. Drag a point, click beyond the finish to extend the route, or choose **Edit elevation · 2D + 3D**. Use **Width** and **Sketch tilt** to shape the base road for a new stage. **Return to original** takes you back to the original painting. If you have edits, choose whether to continue to painting, keep editing or leave.
+Save your painting. Choose **Edit sketch** above the map to reopen the original Free Draw points and elevation profile. Drag a point, click beyond the finish to extend the route, or choose **Edit elevation · 2D + 3D**. In the source preview, use the Wizard for width and **Sketch tilt** for camber. In 0.3.30, use **Width** and **Sketch tilt** to shape the base road for a new stage. **Return to original** takes you back to the original painting. If you have edits, choose whether to continue to painting, keep editing or leave.
 
 To change the installed road instead, choose **Camber in 3D** beside **Return to original**. This opens the same angle, bank width and smoothing controls as the map button. Close camber to resume your sketch. Changes to the sketch stay separate from the installed road.
 

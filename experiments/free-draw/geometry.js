@@ -36,6 +36,16 @@ const FreeDraw = (() => {
       } else if (i<2 || ![1,-1].includes(p?.turn) || !Number.isFinite(p.radius)
           || p.radius<8 || p.radius>100) invalid();
     });
+    // Relative control points in metres. Missing entries use automatic tangents.
+    if ('bezier' in doc) {
+      if (!Array.isArray(doc.bezier) || doc.bezier.length>doc.path.length) invalid();
+      doc.bezier.forEach((arms,i)=>{
+        if (arms===null) return;
+        if (!Array.isArray(doc.path[i]) || !Array.isArray(arms) || arms.length!==3 ||
+            typeof arms[2]!=='boolean' || !arms.slice(0,2).every(v=>v===null ||
+              (pair(v) && Math.hypot(...v)<=29000))) invalid();
+      });
+    }
     for (const [key,[,,lo,hi]] of Object.entries(fields)) {
       const a = doc[key];
       // Both 3D tools may record one key every two metres along a 29 km route.
@@ -192,12 +202,12 @@ const FreeDraw = (() => {
   // Keep the original sampled cubic until a handle moves. Check the
   // coordinates on reload so stale indices cannot hide unrelated edits.
   function layoutFor(doc) {
-    const {path,inserted}=doc;
-    if(!Array.isArray(inserted)||!inserted.length)return plan(path);
-    const marks=new Set(inserted.filter(i=>Number.isInteger(i)&&i>0&&i<path.length-1&&Array.isArray(path[i])));
+    const {path,inserted,bezier=[]}=doc;
+    if(!Array.isArray(inserted)||!inserted.length)return plan(path,bezier);
+    const marks=new Set(inserted.filter(i=>Number.isInteger(i)&&i>0&&i<path.length-1&&Array.isArray(path[i])&&!bezier[i]));
     let base;
-    try{base=plan(path.filter((_,i)=>!marks.has(i)))}
-    catch{return plan(path)}
+    try{base=plan(path.filter((_,i)=>!marks.has(i)),bezier.filter((_,i)=>!marks.has(i)))}
+    catch{return plan(path,bezier)}
     const handles=[];
     let j=0, sample=0;
     for(let i=0;i<path.length;i++){
@@ -207,9 +217,18 @@ const FreeDraw = (() => {
         const p=base.line[sample++];
         if(p.s>handles.at(-1).s&&p.x===x&&p.y===y){handles.push(p);break}
       }
-      if(handles.length!==i+1)return plan(path);
+      if(handles.length!==i+1)return plan(path,bezier);
     }
-    return {...base,handles,inserted:[...marks]};
+    const arms=handles.map((p,i)=>{
+      if(!marks.has(i))return base.arms[base.handles.indexOf(p)];
+      const j=base.line.indexOf(p), a=base.line[j-1], b=base.line[j+1];
+      const angle=Math.atan2(b.y-a.y,b.x-a.x);
+      return [i-1,i+1].map(k=>{
+        const d=(handles[k].s-p.s)/3;
+        return [d*Math.cos(angle),d*Math.sin(angle)];
+      });
+    });
+    return {...base,handles,arms,inserted:[...marks]};
   }
 
   function insertPoint(route,x,y,tolerance){
@@ -227,10 +246,16 @@ const FreeDraw = (() => {
     path.splice(index,0,[point.x,point.y]);
     const inserted=(route.inserted||[]).map(i=>i>=index?i+1:i);
     inserted.push(index);
-    return {doc:{...route.doc,path,inserted},index};
+    const doc={...route.doc,path,inserted};
+    if(doc.bezier){
+      doc.bezier=doc.bezier.slice();
+      doc.bezier.splice(index,0,null);
+    }
+    return {doc,index};
   }
 
-  function plan(path) {
+  function plan(path,bezier=[]) {
+    const arms=path.map((_,i)=>bezier[i]?.slice(0,2)??[null,null]);
     const line=[], handles=[];
     let length=0, heading;
     function push(x,y) {
@@ -265,16 +290,31 @@ const FreeDraw = (() => {
           const out=Math.atan2(next[1]-p[1],next[0]-p[0]);
           end=dir+Math.atan2(Math.sin(out-dir),Math.cos(out-dir))/2;
         }
-        const count=Math.ceil(d/1.4);
+        // Hermite derivatives are three times the signed Bézier offsets.
+        // A clicked corner follows the chord on each unextended side.
+        const derivative=(entry,side,angle)=>{
+          if(!entry)return [d*Math.cos(angle),d*Math.sin(angle)];
+          return entry[side]?.map(v=>v*(side?3:-3))??[dx,dy];
+        };
+        const a=derivative(bezier[i-1],1,heading), b=derivative(bezier[i],0,end);
+        if(!bezier[i-1]&&!path[i-1].turn)arms[i-1][1]=a.map(v=>v/3);
+        if(!bezier[i])arms[i][0]=b.map(v=>-v/3);
+        const custom=bezier[i-1]||bezier[i];
+        const span=custom?Math.max(d,Math.hypot(...a),Math.hypot(...b),
+          Math.hypot(3*dx-a[0]-b[0],3*dy-a[1]-b[1])):d;
+        const count=Math.ceil(span/1.4);
         for (let k=1;k<=count;k++) {
-          push(cubic(start.x,p[0],d*Math.cos(heading),d*Math.cos(end),k/count),
-               cubic(start.y,p[1],d*Math.sin(heading),d*Math.sin(end),k/count));
+          const x=cubic(start.x,p[0],a[0],b[0],k/count);
+          const y=cubic(start.y,p[1],a[1],b[1],k/count);
+          if(custom&&k<count&&(Math.hypot(x-line.at(-1).x,y-line.at(-1).y)<.05 ||
+              Math.hypot(x-p[0],y-p[1])<.05))continue;
+          push(x,y);
         }
-        heading=end;
+        heading=bezier[i]?Math.atan2(b[1],b[0]):end;
       }
       handles.push(line.at(-1));
     }
-    return {line,handles,length};
+    return {line,handles,arms,length};
   }
 
   // Tilt the reference line through the two ends. Each existing hill key
@@ -372,7 +412,10 @@ const FreeDraw = (() => {
       }
       return [x+(p[0]-x)*factor,y+(p[1]-y)*factor];
     });
-    return {doc:{...route.doc,path},from,to:path.length-1};
+    const doc={...route.doc,path};
+    if(doc.bezier)doc.bezier=doc.bezier.map((entry,i)=>!entry||i<from?entry:
+      entry.map((v,side)=>side===2||!v||(i===from&&!side)?v:v.map(n=>n*factor)));
+    return {doc,from,to:path.length-1};
   }
 
   function alignWidth(route,{doc,from,to}){
