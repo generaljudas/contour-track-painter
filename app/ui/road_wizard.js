@@ -7,7 +7,7 @@ import {checkRoadPlan} from './workspace_actions.js';
 const newStages=['Surprise me with a wild stage','Draw a fast 3 km stage','Draw a technical downhill stage'];
 const rollers='Try two gentle rollers over the next 200 m';
 const examples={
- sketch:['Open the next 4 bends by 30%',rollers,'Bank the turns up to 5°','Raise it 2 m over 100 m','Add a 200 m straight','Add a 24 m right hairpin','Make the road 6 m wide','Set grade to -5%','Bank right 4° over 80 m'],
+ sketch:['Widen all remaining turns','Open the next 4 bends by 30%',rollers,'Bank the turns up to 5°','Raise it 2 m over 100 m','Add a 200 m straight','Add a 24 m right hairpin','Make the road 6 m wide','Set grade to -5%','Bank right 4° over 80 m'],
  installed:['Bank right 4° over 80 m','Bank left 3°','Set bank width to 10 m','Smooth width by 40 m']
 };
 function group(mode){return mode==='installed'||mode==='survey'?mode:'sketch'}
@@ -239,6 +239,22 @@ export async function roadReply(request,snapshot,text,turns,focus,fromPainter=fa
  const {state}=snapshot;
  if(state.mode==='survey'&&snapshot.survey)return surveyReply(snapshot,text,turns);
  const s=text.trim().toLowerCase().replace(/[.!?]+$/,'').replace(/[,]+/g,'').replace(/’/g,"'");
+ if(state.bendRefit===1){
+  if(/\b(?:add|insert|place)\s+(?:a |another |new )*point\b/.test(s)&&!/\b(?:end|extend|append)\b/.test(s))
+   return {reply:'In plan view choose Add point beside Undo or press 2 in the map. Click the road between two white points, then drag the new point to reshape it. Esc cancels. Drag the gold point for a fixed hairpin.'};
+  const command=s.replace(/^(?:ok |so |instead |please |can you |could you |i need |it doesn.t matter )+/,'');
+  const all=command.match(/^(?:make |widen |open (?:up )?)?all (?:the )?(?:remaining )?(?:turns|bends|corners)(?: after this point| from here| ahead| to the finish)?(?: wider| widened| wider and longer| up)?(?: by (\d+(?:\.\d+)?)%)?$/);
+  const next=command.match(/^(?:widen|open(?: up)?|make) (?:the )?next (?:turn|bend|corner)(?: wider)?(?: by (\d+(?:\.\d+)?)%)?( then the next then the next| then move the little arrow to the next turn and repeat)?$/);
+  if((all||next)&&/\b(?:widen|wider|widened|open)\b/.test(command)){
+   const factor=(100+Number((all||next)[1]??40))/100;
+   if(factor<=1||factor>2)return {reply:'Choose a radius increase above 0% and up to 100%.'};
+   return {operation:all||next[2]?.includes('repeat')?action('openRemaining',factor):action('openBends',factor,next[2]?3:1)};
+  }
+  if(turns.at(-1)?.outcome==='Proposed only.'&&['openBends','openRemaining'].includes(turns.at(-1).actions?.[0]?.value)&&/^(?:ok go|go|ok|apply|do it)$/.test(s))
+   return {reuse:true,reply:'Choose Apply on the preview to change the sketch.'};
+  if(turns.at(-1)?.failed&&/^(?:ok go|go|what|what is going on|still nothing|why|ok)?$/.test(s))
+   return {reply:'No preview was created. The sketch is unchanged. '+turns.at(-1).outcome};
+ }
  const pending=turns.findLast(t=>t.outcome==='Proposed only.');
  if(pending?.target?.number&&/^(?:(?:actually|no|never mind|nevermind) )?(?:nevermind|never mind|cancel|discard|scratch that|drop it|leave (?:it|that one) alone|don't change (?:it|that one)|(?:cancel|discard) (?:it|that|the preview))$/.test(s)){
   return {discard:true,focus:pending.target.number,reply:'I dropped that preview. The road is unchanged.'};
@@ -541,6 +557,7 @@ export function mountRoadWizard(button,dialog,read,request,pause){
   if(!shuffle){say(text,'rw-mine');input.value=''}
   send.disabled=true;
   const turn=++serial;
+  let attempted;
   const wait=say('Checking…','rw-caption');
   try{
    const active=read();
@@ -586,7 +603,7 @@ export function mountRoadWizard(button,dialog,read,request,pause){
     }
     if(!answer.focus)return;
    }
-   if(reply)say(reply.replace(/\*\*([^*]+)\*\*/g,'$1'));
+   if(reply&&!operation&&!design)say(reply.replace(/\*\*([^*]+)\*\*/g,'$1'));
    if(answer.pickGround&&active.pickGround)option(say('','rw-options'),'Choose ground…',active.pickGround);
    if(answer.area&&active.areaAction){
     const label={ends:'Pick start and finish',search:'Find a road',open:'Open area to draw',browse:'Whole survey'}[answer.area];
@@ -601,6 +618,7 @@ export function mountRoadWizard(button,dialog,read,request,pause){
    if(answer.surveyBand)record.surveyBand=answer.surveyBand;
    if(answer.surveyGrid)record.surveyGrid=answer.surveyGrid;
    rememberTurn(turns,record);
+   attempted=record;
    if(!operation&&!design){
     if(pending?.record.target?.number&&focus&&pending.record.target.number!==focus){
      pending.record.outcome='Superseded before applying.';
@@ -610,6 +628,7 @@ export function mountRoadWizard(button,dialog,read,request,pause){
    }
    const plan=answer.keepLayout&&pending?.plan.withWidth?
     pending.plan.withWidth(Number(operation.detail.split(',')[3])):design??proposal(active,operation,answer.drive);
+   if(reply&&operation?.value!=='openBends'&&operation?.value!=='openRemaining')say(reply.replace(/\*\*([^*]+)\*\*/g,'$1'));
    if(operation?.value==='stage'&&pending?.plan.samples&&!/\b(?:new|scratch|start over)\b/i.test(text))
     record.originalBrief=pending.record.originalBrief??pending.record.request;
    record.startedBlank=!active.state.points;record.feel=answer.feel;
@@ -660,6 +679,11 @@ export function mountRoadWizard(button,dialog,read,request,pause){
   }catch(error){
    if(serial===turn){
     wait.remove();
+    if(attempted){
+     Object.assign(attempted,{failed:true,reply:'No preview. Sketch unchanged.',outcome:error.message.slice(0,300)});
+     if(pending){pending.record.outcome='Superseded before applying.';discard()}
+     say('No preview created. Nothing was applied.');
+    }
     say(error.message==='Unsupported workspace operation.'?
      'For wider bends use a multiplier above 1 up to 2 and 1–12 bends. Use 0.5–10 km for a generated stage. Straights can extend to 29 km, hairpin radius 8–100 m, road width 3–12 m, grade ±50%, banking ±16°, turn banking 1–12°, a rise or dip up to 20 m over 20–500 m, bank width 6–18 m and smoothing 0–100 m.':error.message);
    }

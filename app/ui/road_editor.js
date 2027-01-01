@@ -17,6 +17,16 @@ export function roadEditor({rpc,current,draft,openCamber,canOpen,hasChanges,refr
   preset.disabled=busy||!!created||keeping;
   preset.title=keeping?'Uncheck Keep compatible scenery to choose another style.':'';
   manual.hidden=keeping||!!created;
+  const issue=!created&&drawing?.blocker?.();
+  const locate=$('roadLocate');
+  $('roadBlock').hidden=!issue;
+  if(issue){
+   locate.hidden=!issue.includes(' near ');
+   $('roadProblem').textContent='Stage creation blocked · '+issue+
+    (locate.hidden?'':'. '+(issue.startsWith('Tight')?'Ease the curve by dragging nearby points.':'Separate the overlapping roads.'));
+   locate.onclick=()=>drawing.showIssue();
+  }
+  if(drawing&&!busy&&!created)create.disabled=!!issue;
   manual.disabled=create.disabled;
   if(!created)create.textContent=keeping?'Open stage':'Autofill & preview';
  }
@@ -85,6 +95,9 @@ export function roadEditor({rpc,current,draft,openCamber,canOpen,hasChanges,refr
     'You have unsaved road edits. Continue to a new stage, or keep editing and press Ctrl+S to save a sketch.':
     'Your sketch is saved in New Track → Free Draw. Continue to create a separate stage or leave the painting unchanged.';
    $('roadContinue').textContent=create.textContent;
+   $('roadContinue').disabled=create.disabled;
+   if(create.disabled)$('leaveRoadMessage').textContent='Stage creation blocked. '+drawing.blocker()+
+    ' Keep editing to resolve this or press Ctrl+S in Free Draw to save the sketch.';
    $('roadDiscard').textContent=dirty()?'Discard changes':'Leave sketch';
    leave.showModal();return;
   }
@@ -138,6 +151,7 @@ export function roadEditor({rpc,current,draft,openCamber,canOpen,hasChanges,refr
    if(!editor)throw Error('Free Draw could not load. Check the Contour installation.');
    memory=brief;editor.open(sketch,mode,at);
    drawing=editor;editor.setStyle(preset.value);
+   editor.onGeometry=()=>{if(drawing===editor)controls()};
    editor.save=save;
    editor.detach=()=>{
     saved=null;memory=localRoadStore(rpc);
@@ -188,6 +202,7 @@ export function roadEditor({rpc,current,draft,openCamber,canOpen,hasChanges,refr
  async function continueToPainting(repair,manualChoice=false){
   if(busy||!drawing)return;
   if(current()!==source||(!fresh&&hasChanges())||!canOpen())return tell('Return to your painting and save any changes first.');
+  if(!created&&drawing.blocker?.()){controls();return tell(drawing.blocker())}
   const title=name.value.trim();
   if(!title||(!fresh&&title===source?.name)){name.focus();return tell(title?'Choose a different name for this road.':'Enter a name for your new stage.')}
   const sketch=created?null:drawing.serialize();

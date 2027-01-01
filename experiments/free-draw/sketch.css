@@ -37,6 +37,7 @@ input[type=number] {width:62px; background:white; padding:5px; border:1px solid 
 canvas {width:100%; display:block; touch-action:none}
 #map {height:100%; position:absolute; background:#ece8d9}
 #map,#graph {cursor:crosshair}
+#insert[aria-pressed=true] {background:var(--green);color:white}
 #tip {position:absolute; bottom:12px; left:14px; right:14px; width:fit-content; max-width:94%;
       font-size:12px; background:#fffef3ea; padding:6px 10px; border-radius:5px; pointer-events:none}
 #section {height:clamp(105px,17vh,210px); flex:none}

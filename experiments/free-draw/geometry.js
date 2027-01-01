@@ -189,6 +189,47 @@ const FreeDraw = (() => {
     return {add,finish};
   }
 
+  // Keep the original sampled cubic until a handle moves. Check the
+  // coordinates on reload so stale indices cannot hide unrelated edits.
+  function layoutFor(doc) {
+    const {path,inserted}=doc;
+    if(!Array.isArray(inserted)||!inserted.length)return plan(path);
+    const marks=new Set(inserted.filter(i=>Number.isInteger(i)&&i>0&&i<path.length-1&&Array.isArray(path[i])));
+    let base;
+    try{base=plan(path.filter((_,i)=>!marks.has(i)))}
+    catch{return plan(path)}
+    const handles=[];
+    let j=0, sample=0;
+    for(let i=0;i<path.length;i++){
+      if(!marks.has(i)){handles.push(base.handles[j++]);continue}
+      const [x,y]=path[i];
+      while(sample<base.line.length&&base.line[sample].s<base.handles[j].s){
+        const p=base.line[sample++];
+        if(p.s>handles.at(-1).s&&p.x===x&&p.y===y){handles.push(p);break}
+      }
+      if(handles.length!==i+1)return plan(path);
+    }
+    return {...base,handles,inserted:[...marks]};
+  }
+
+  function insertPoint(route,x,y,tolerance){
+    let best=tolerance, point;
+    for(const p of route.line){
+      const d=Math.hypot(p.x-x,p.y-y);
+      if(d<best){point=p;best=d}
+    }
+    if(!point)throw Error('Click closer to the road centre line.');
+    const index=route.handles.findIndex(p=>p.s>=point.s);
+    if(index<1||route.handles[index].s-point.s<.5||point.s-route.handles[index-1].s<.5)
+      throw Error('Click between two points, away from the ends.');
+    if(route.doc.path[index].turn)throw Error('Drag the gold point to resize a fixed hairpin.');
+    const path=route.doc.path.slice();
+    path.splice(index,0,[point.x,point.y]);
+    const inserted=(route.inserted||[]).map(i=>i>=index?i+1:i);
+    inserted.push(index);
+    return {doc:{...route.doc,path,inserted},index};
+  }
+
   function plan(path) {
     const line=[], handles=[];
     let length=0, heading;
@@ -275,7 +316,11 @@ const FreeDraw = (() => {
   // All layers share the same fraction of true sampled horizontal length.
   function build(doc) {
     validate(doc);
-    const layout=plan(doc.path), {line,length}=layout;
+    const layout=layoutFor(doc), {line,length}=layout;
+    if('inserted' in doc&&!layout.inserted){
+      doc={...doc};
+      delete doc.inserted;
+    }
     if (length && doc.heightLength && doc.heightLength!==length)
       doc=validate(resizeProfile(doc,length));
     const curves=Object.fromEntries(Object.keys(fields).map(k => [k,profile(doc[k])]));
@@ -309,16 +354,67 @@ const FreeDraw = (() => {
       const id=x+','+y;
       if (!cells.has(id)) cells.set(id,[]);
       cells.get(id).push(p);
-      if (p.issue && !warning) warning=p.issue+' near '+Math.round(p.s)+' m';
     });
+    const issue=line.find(p=>p.issue);
+    if(issue)warning=issue.issue+' near '+Math.round(issue.s)+' m';
     return {...layout, curves, peak, warning, doc};
   }
+  // The first chord keeps its direction, preserving the previous cubic.
+  function stretch(route,station,factor){
+    const from=route.handles.findIndex(p=>p.s>=station);
+    if(from<0||from>=route.handles.length-1)throw Error('Move back before the last point.');
+    const {x,y}=route.handles[from];
+    const path=route.doc.path.map((p,i)=>{
+      if(i<=from)return p;
+      if(p.turn){
+        if(p.radius*factor>100)throw Error('A fixed hairpin would exceed 100 m radius.');
+        return {...p,radius:p.radius*factor};
+      }
+      return [x+(p[0]-x)*factor,y+(p[1]-y)*factor];
+    });
+    return {doc:{...route.doc,path},from,to:path.length-1};
+  }
+
+  function alignWidth(route,{doc,from,to}){
+    if(!route.doc.width.some(p=>p[1]!==route.doc.width[0][1]))return doc;
+    // Keep width keys on the same parts of the road as the finish moves.
+    const join=route.handles[from].s;
+    const end=route.handles[to].s;
+    const {length,handles}=layoutFor(doc);
+    const delta=handles[to].s-end;
+    const width=route.doc.width.map(([t,w])=>{
+      const s=t*route.length;
+      const mapped=s<=join?s:s>=end?s+delta:s+delta*(s-join)/(end-join);
+      return [t===1?1:mapped/length,w];
+    });
+    return {...doc,width};
+  }
+
+  function previewBends(route,station,target,count){
+    const key=p=>p.issue+'@'+p.x+','+p.y;
+    const existing=new Set(route.line.filter(p=>p.issue).map(key));
+    let problem;
+    for(const fraction of [1,.75,.5,.25]){
+      const factor=1+(target-1)*fraction;
+      try{
+        const fit=count?openBends(route,station,factor,count):stretch(route,station,factor);
+        const checked=build(alignWidth(route,fit));
+        const added=checked.line.find(p=>p.issue&&!existing.has(key(p)));
+        if(added)throw Error(added.issue+' near '+Math.round(added.s)+' m.');
+        if(checked.peak>50&&checked.peak>route.peak+.01)
+          throw Error('Shortening the road would increase peak grade to '+checked.peak.toFixed(1)+'%.');
+        return {...fit,doc:checked.doc,checked,factor};
+      }catch(error){problem=error}
+    }
+    throw Error('No safe preview at the requested or smaller sizes. '+problem.message);
+  }
+
   // Fit signed inverse radii on the control polygon. A cubic span depends
   // on both neighbouring handles, so leave two fixed handles at each join.
   function openBends(route,station,factor,count) {
     const {handles:h,doc}=route;
     const path=doc.path.map(p=>Array.isArray(p)?p.slice():p);
-    const start=h.findIndex(p=>p.s>=station);
+    const start=h.findIndex(p=>p.s>=station-1e-7);
     const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
     function curvature(i) {
       const a=path[i-1], b=path[i], c=path[i+1];
@@ -405,7 +501,7 @@ const FreeDraw = (() => {
       }
     }
     const from=first-2,to=Math.min(end-1,last+2);
-    return {doc:{...doc,path},count:bends.length,from,to};
+    return {doc:{...doc,path},count:bends.length,from,to,last};
   }
 
   // Sample signed heading changes on a metre grid. A wrapped heading
@@ -469,6 +565,6 @@ const FreeDraw = (() => {
     return p.z+Math.min(d,edge)*Math.sign(offset)*p.camber/100
       + Math.max(0,d-edge-.9)*slope/100;
   }
-  return {blank,example,fields,constant,profile,build,openBends,bankTurns,vergeLimits,height,lift,drawElevation,setHeights,fullSlope};
+  return {blank,example,fields,constant,profile,build,insertPoint,previewBends,openBends,bankTurns,vergeLimits,height,lift,drawElevation,setHeights,fullSlope};
 })();
 if (typeof module!=='undefined') module.exports=FreeDraw;

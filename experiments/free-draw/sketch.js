@@ -7,8 +7,19 @@ let doc=example(), route=build(doc), saved=JSON.stringify(doc), layer='elevation
 let view, graph, action, message='';
 const past=[], future=[];
 let profileStart=null, spaceHeld=false, selectedPoint=-1;
+let inserting=false;
+const normalTip=$('tip').textContent;
+function insertMode(on){
+  inserting=on;
+  $('insert').setAttribute('aria-pressed',String(on));
+  $('tip').textContent=on?'Click the road between two points · Esc to cancel':normalTip;
+  message='';
+  panCursor();
+  paint();
+}
+$('insert').onclick=()=>{if(!action)insertMode(!inserting)};
 function panCursor(){
-  $('map').style.cursor=action?.type==='pan'?'grabbing':spaceHeld?'grab':'';
+  $('map').style.cursor=action?.type==='pan'?'grabbing':spaceHeld?'grab':inserting?'crosshair':'';
 }
 function releaseSpace(){spaceHeld=false;panCursor();}
 window.addEventListener('keyup',e=>{if(e.code==='Space')releaseSpace();});
@@ -50,6 +61,7 @@ function change(next) {
   try {
     const result=build(next);
     doc=result.doc; route=result; message='';
+    window.contourDrawing?.onGeometry?.();
     return true;
   } catch(e) {
     message=e.message;
@@ -217,6 +229,13 @@ function drawMap(at) {
   line.forEach((p,i)=>{
     if (p.issue) stroke(ctx,[centre[i-1]||centre[i],centre[i]],'#ba432c',6);
   });
+  const problem=line.findIndex(p=>p.issue);
+  if(problem>=0){
+    const [x,y]=centre[problem];
+    ctx.beginPath();ctx.arc(x,y,16,0,Math.PI*2);
+    ctx.strokeStyle='white';ctx.lineWidth=6;ctx.stroke();
+    ctx.strokeStyle='#b13717';ctx.lineWidth=3;ctx.stroke();
+  }
   handles.forEach((p,i)=>{
     const [x,y]=xy(p);
     if (selectedPoint===i) dot(ctx,x,y,9,'#ffcf68');
@@ -369,20 +388,40 @@ function paint() {
   drawMap(at);drawGraph(at);drawSection(at);
 }
 
+function removePoint(index){
+  const path=doc.path.filter((_,i)=>i!==index);
+  const inserted=route.inserted?.filter(i=>i!==index).map(i=>i>index?i-1:i);
+  edit({...doc,path,inserted});
+}
 function mapInput(e, first) {
   const {offsetX:x,offsetY:y}=e;
   if (first) {
-    const index=route.handles.findIndex(p=>{
-      const [u,v]=xy(p);
-      return Math.hypot(u-x,v-y)<10;
+    let index=-1,nearest=10;
+    route.handles.forEach((p,i)=>{
+      const [u,v]=xy(p),distance=Math.hypot(u-x,v-y);
+      if(distance<nearest){index=i;nearest=distance}
     });
     if (e.shiftKey || e.button===1 || (spaceHeld && e.button===0)) {
       action={type:'pan', x,y,view};panCursor();
       return;
     }
     if (e.button===2) {
-      if (index!==-1) edit({...doc,path:doc.path.filter((_,i)=>i!==index)});
+      if(inserting){insertMode(false);return}
+      if (index!==-1) removePoint(index);
       return;
+    }
+    if(inserting){
+      try{
+        const point=FreeDraw.insertPoint(route,(x-view.x)/view.k,(y-view.y)/view.k,12/view.k);
+        const before=doc;
+        if(change(point.doc)){
+          remember(before);
+          selectedPoint=point.index;
+          $('seek').value=Math.round(1000*route.handles[point.index].t);
+          insertMode(false);
+        }
+      }catch(error){message=error.message}
+      paint();return;
     }
     selectedPoint=index;
     action={type:'map', before:doc,index};
@@ -551,16 +590,27 @@ function wizardSketch(){
         'Width '+stats.minWidth.toFixed(1)+'–'+stats.maxWidth.toFixed(1)+' m · gold original, blue proposed.'+plan.summary;
       return {...plan,summary,comparison,trials,graphs:['rise','width','camber'].filter(k=>k in value)};
     }
-    if(kind==='openBends'){
-      const {doc:next,count,from,to}=FreeDraw.openBends(route,station,value,span);
-      const checked=build(next);
-      if(checked.warning)throw Error(checked.warning+'. Try fewer bends or a smaller change.');
-      const plan=finish(checked,false,[]);
+    if(kind==='openBends'||kind==='openRemaining'){
+      const all=kind==='openRemaining';
+      const {checked,count,from,to,last,factor}=FreeDraw.previewBends(route,station,value,all?undefined:span);
+      const plan=finish(checked,all,[]);
       const samples=r=>r.line.filter(p=>p.s>=r.handles[from].s&&p.s<=r.handles[to].s).map(p=>[p.x,p.y,p.z]);
-      const summary='Open '+count+' bend'+(count===1?'':'s')+' · '+Math.round(route.handles[from].s)+'–'+
-        Math.round(route.handles[to].s)+' m · target radius ×'+value+'. Width profile retained.\n'+
-        'Gold shows the original, blue shows the proposed line. '+plan.summary;
-      return {...plan,summary,comparison:[samples(route),samples(checked)]};
+      const summary=(all?'Stretch all turns and straights to the finish. The finish moves.':
+        'Open '+count+' bend'+(count===1?'':'s')+'.')+' From '+Math.round(route.handles[from].s)+
+        ' m · target radius ×'+Number(factor.toFixed(3))+(factor<value?' (reduced to avoid a conflict)':'')+
+        '. Width settings retained.\nGold shows the original, blue shows the proposed line. '+plan.summary;
+      return {...plan,summary,comparison:[samples(route),samples(checked)],apply(){
+        plan.apply();
+        if(!all){
+          const next=route.handles[last-1];
+          if(mode==='plan'){
+            $('seek').value=1000*next.t;
+            paint();
+          }else{
+            seekRide(next.s);
+          }
+        }
+      }};
     }
     if(kind==='stage'){
       const {road,hairpins,clearOfHairpins}=generateStage(FreeDraw,value,span,terrain,width,Math.random,drive);
@@ -651,7 +701,7 @@ function wizardSketch(){
     if(checked.peak>50&&checked.peak>route.peak+.01)
       throw Error('That would make the slope steeper than 50%. Try a smaller rise or a longer approach.');
     return {summary:summary.join('\n')+'\nRoad length '+Math.round(checked.length)+' m · peak grade '+checked.peak.toFixed(1)+'%.'+
-      (checked.warning?' Check the existing warning. '+checked.warning:''),
+      (checked.warning?' Stage creation blocked. '+checked.warning+'. Use Show on map to find it.':''),
       apply(){
         if(!current())throw Error('The sketch or position changed. Ask again here.');
         edit(checked.doc,fit);
@@ -732,6 +782,17 @@ if (window.parent!==window) {
   $('enterRide').title='Tilt the road in this sketch only';
   window.contourDrawing={
     wizard:wizardSketch,
+    blocker:()=>route.warning||(route.length<80?'Draw at least 80 m of road.':''),
+    showIssue(){
+      const p=route.line.find(point=>point.issue);
+      if(!p||action)return;
+      if(!$('ride').hidden)leaveRide();
+      const map=$('map'),k=clamp(Math.min(map.clientWidth,map.clientHeight)/85,1,12);
+      view={k,x:map.clientWidth/2-p.x*k,y:map.clientHeight/2-p.y*k};
+      $('seek').value=Math.round(1000*p.t);
+      map.focus({preventScroll:true});
+      insertMode(false);
+    },
     setStyle(style){
       drive.dataset.style=style;
       if (!$('ride').hidden && route.length) drawRide();
@@ -783,6 +844,8 @@ window.onkeydown=e=>{
   const key=e.key.toLowerCase(), ctrl=e.ctrlKey||e.metaKey;
   const field=e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   if ($('ride').hidden && !field) {
+    if (!ctrl && key==='2' && !action) {e.preventDefault();insertMode(true);return;}
+    if (key==='escape' && inserting) {e.preventDefault();insertMode(false);return;}
     if (!ctrl && e.code==='Space') {
       e.preventDefault();spaceHeld=true;panCursor();return;
     }
@@ -797,7 +860,7 @@ window.onkeydown=e=>{
     }
     if (!ctrl && key==='delete' && !action && selectedPoint>=0) {
       e.preventDefault();
-      edit({...doc,path:doc.path.filter((_,i)=>i!==selectedPoint)});
+      removePoint(selectedPoint);
       return;
     }
   }
