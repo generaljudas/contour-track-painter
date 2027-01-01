@@ -1,10 +1,16 @@
-export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshStageList,load,note,afterCreate,painting,style}){
+import {localRoadStore,roadStore,sketchScope,stageScope} from './road_store.js';
+
+export function roadEditor({rpc,current,draft,openCamber,canOpen,hasChanges,refreshStageList,load,note,afterCreate,painting,style}){
  const $=id=>document.getElementById(id);
  const dialog=$('roadEditor'),slot=$('roadFrame'),create=$('roadCreate'),name=$('roadName'),back=$('roadBack');
  const tell=text=>{$('roadNotice').textContent=text};
  let frame,drawing,busy=false,source,created,fresh,saved,transfer,carry,result;
  const leave=$('leaveRoad'),preset=$('roadStyle'),manual=$('roadManual');
- let savedStyle,originalStyle,manualSetup;
+ let savedStyle,originalStyle,manualSetup,memory;
+ async function storeBrief(scope){
+  try{await memory.save(scope);return true}
+  catch(error){note('Road saved but Wizard memory could not be saved. '+error.message);return false}
+ }
  const dirty=()=>drawing&&(drawing.changed()||preset.value!==savedStyle);
  function controls(){
   const keeping=!!transfer&&carry.checked;
@@ -37,7 +43,8 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    saved=await rpc('sketch.save',{...update,name:title,sketch,style:preset.value,...(transfer&&carry.checked?{painting:transfer}:{})});
    name.value=title;savedStyle=preset.value;
    drawing.markSaved(sketch);
-   tell('Sketch saved. Resume from Free Draw or create your stage now.');
+   const stored=await storeBrief(sketchScope(saved));
+   tell(stored?'Sketch saved. Resume from Free Draw or create your stage now.':'Sketch saved. Wizard memory could not be saved.');
   }catch(error){tell(error.message);}
   finally{
    busy=carry.disabled=slot.inert=create.disabled=back.disabled=name.disabled=false;controls();
@@ -96,6 +103,8 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    return;
   }
   source=stage;fresh=isNew;saved=resume;result=null;
+  const scope=resume?sketchScope(resume):fresh?null:stageScope(stage.key,draft?.());
+  memory=localRoadStore(rpc);
   transfer=resume?.painting||(!fresh&&painting?.(mode==='repair'));
   carry=$('roadCarry');
   $('roadCarryLabel').hidden=!transfer;
@@ -122,16 +131,20 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
    const ready=new Promise(resolve=>{page.onload=resolve});
    page.src='/api/free-draw/index.html';
    slot.replaceChildren(page);
-   const [sketch]=await Promise.all([fresh?resume?.sketch:rpc('stage.get_sketch',{stage:stage.key}),ready]);
+   const [sketch,brief]=await Promise.all([fresh?resume?.sketch:rpc('stage.get_sketch',{stage:stage.key}),
+    roadStore(rpc,scope).catch(error=>{note('Could not load Wizard memory. '+error.message);return localRoadStore(rpc)}),ready]);
    if(frame!==page)return;
    const editor=page.contentWindow.contourDrawing;
    if(!editor)throw Error('Free Draw could not load. Check the Contour installation.');
-   editor.open(sketch,mode,at);
+   memory=brief;editor.open(sketch,mode,at);
    drawing=editor;editor.setStyle(preset.value);
    editor.save=save;
-   editor.detach=()=>{saved=null;};
+   editor.detach=()=>{
+    saved=null;memory=localRoadStore(rpc);
+    queueMicrotask(()=>{if(drawing===editor)dialog.dispatchEvent(new Event('roadchange'))});
+   };
    editor.reset=()=>{
-    saved=null;transfer=null;carry.checked=false;controls();
+    editor.detach();transfer=null;carry.checked=false;controls();
     $('roadCarryLabel').hidden=true;
     name.value='';
     tell('New sketch. Name your road before creating a stage.');
@@ -190,6 +203,8 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
     if(transfer&&carry.checked)params.painting=transfer;
     result=await rpc('stage.create_sketch',params);
     created=result.stage;
+    await storeBrief({stage:created});
+    if(result.draft?.id)await storeBrief({stage:created,draft:result.draft.id});
    }
    await refreshStageList();
    if(current()!==source||(!fresh&&hasChanges())||!await load(created))throw Error('Could not switch roads.');
@@ -215,7 +230,7 @@ export function roadEditor({rpc,current,openCamber,canOpen,hasChanges,refreshSta
  function wizard(){
   if(!drawing||busy||created)throw Error('Wait for an editable sketch to open.');
   const active=drawing,snapshot=active.wizard();
-  return {...snapshot,current:()=>dialog.open&&!busy&&!created&&drawing===active&&snapshot.current()};
+  return {...snapshot,memory,current:()=>dialog.open&&!busy&&!created&&drawing===active&&snapshot.current()};
  }
- return {open,openNew,repair,canClose,stageLoaded,wizard,listSketches};
+ return {open,openNew,repair,canClose,stageLoaded,wizard,listSketches,flush:()=>memory?.flush()};
 }

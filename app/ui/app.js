@@ -3,6 +3,7 @@ import {Driver} from "./driver.js";
 import {navigationDelta} from "./navigation.js";
 import {paintingTool,brushWheel} from "./shortcuts.js";
 import {camberEditor} from './camber.js';
+import {stageScope,roadStore} from './road_store.js';
 import {mountRoadWizard} from './road_wizard.js';
 import {roadEditor} from './road_editor.js';
 import {applyEdit} from './wizard_paint.js';
@@ -104,7 +105,9 @@ const camber=camberEditor(rpc,()=>stage?.key,{
 });
 const paintingSource=()=>doc?.added.length||workUI?.editingDraft()?.id?
  {stage:doc.stage,revision:savedRevision,id:workUI.editingDraft()?.id}:null;
+const activeRoad=()=>stage?.key?stageScope(stage.key,workUI?.editingDraft()):null;
 const road=roadEditor({
+ draft:()=>workUI?.editingDraft(),
  painting:repair=>repair||doc?.added.length?paintingSource():null,
  rpc,refreshStageList,load:loadSketch,openCamber:camber.open,afterCreate:finishRoute,style:()=>doc?.far_away?.preset==='forest_360'?'forest':'desert',
  current:()=>stage,
@@ -136,6 +139,7 @@ function recordWizard(before){
 }
 const wizardRequest=(action,fields)=>json('/api/helper',{action,...fields});
 const assistant=helper({
+ memoryScope:activeRoad,memoryRpc:rpc,
  capture(){
   if(!doc||loading||!view.survey)throw Error('Open a painting and wait for the view to load.');
   if(!live)return view.canvas;
@@ -231,10 +235,19 @@ async function checkpoint(name,replaceDraft,{showProgress=false,camberEdits}={})
  const copy=showProgress?{...doc,added:doc.added.slice(),removed:doc.removed.slice()}:clone(doc),version=serial;
  if(camberEdits)copy.draft_camber=camberEdits;
  if(showProgress)$('saveStatus').textContent='Saving draft…';
+ const fromScope=activeRoad();
  const task=saveChain.catch(()=>{}).then(()=>rpc(replaceDraft?'draft.replace':'draft.create',replaceDraft?{project:copy,expected_revision:savedRevision,id:replaceDraft.id,expected_draft_revision:replaceDraft.revision}:{project:copy,expected_revision:savedRevision,name},showProgress?draftUpdateBody:undefined)).then(result=>{savedRevision=result.revision;return result;});
- saveChain=task;
+ saveChain=task.then(async result=>{
+  if(!replaceDraft&&result.draft?.id&&fromScope?.stage===copy.stage){
+   try{
+    const source=await roadStore(rpc,fromScope);
+    if(source.brief)await source.save({stage:copy.stage,draft:result.draft.id});
+   }catch(e){note('Draft saved but the Wizard brief could not be copied. '+e.message)}
+  }
+  return result;
+ });
  try{
-  const result=await task;
+  const result=await saveChain;
   if(camberEdits&&doc.stage===copy.stage)doc.draft_camber=camberEdits;
   if(serial===version&&doc.stage===copy.stage){pendingChanges=false;$('saveStatus').textContent='Draft saved';}
   else if(showProgress)$('saveStatus').textContent='Unsaved changes';
@@ -248,6 +261,7 @@ async function restoreDraft(id){
  doc=result.project;savedRevision=result.revision;serial++;pendingChanges=false;history=[];future=[];refresh();syncFar();syncRoadWidth();syncLoadingPhoto();$('saveStatus').textContent='Draft opened';return result;
 }
 window.contourClose=async()=>{
+ await Promise.all([road.flush(),assistant.flushMemory()]);
  if(!camber.canClose()||!road.canClose()){window.chrome.webview.postMessage({type:'close-cancelled'});return}
  if(gesture)finish(null,false);
  await saveChain.catch(()=>{});
@@ -1478,7 +1492,7 @@ $('browseAssets').onclick=async()=>{
 $('assetBrowser').addEventListener('close',()=>{
  $('paintLayersPanel').before($('assetLibraryPanel'));desk.options(false);
 });
-workUI=new WorkflowUI({rpc,checkpoint,restore:restoreDraft,openStage:load,beforeBuild:resume=>greeceFillUI.checkBuild(resume),showShowcase:async id=>{
+workUI=new WorkflowUI({rpc,scopeChanged:assistant.syncRoad,checkpoint,restore:restoreDraft,openStage:load,beforeBuild:resume=>greeceFillUI.checkBuild(resume),showShowcase:async id=>{
  if(loading||creatingTrack)return;
  if(pendingChanges&&!confirm('Discard unsaved changes and edit a showcase copy?'))return;
  creatingTrack=true;
@@ -1694,6 +1708,12 @@ const showSketchWizard=mountRoadWizard($('sketchWizard'),$('roadEditor'),road.wi
 mountRoadWizard($('cbWizard'),$('camber'),camber.wizard,wizardRequest,camber.pause);
 surveyReview.showWizard=mountRoadWizard($('surveyWizard'),$('surveyDialog'),()=>surveyReview.wizard(),wizardRequest);
 let creatingTrack=false;
+mountRoadWizard($('surveyFileHelp'),$('newTrackDialog'),()=>({
+ state:{mode:'survey',points:0,options:[]},survey:{preflight:true,options:[]},sections:[],
+ description:'Tell me what files you have or what went wrong. I can check a local terrain file first, then compare a GPX with it.',
+ current:()=>$('newTrackDialog').open&&!$('surveyStart').hidden&&!creatingTrack,
+ pickGround:()=>{if(!creatingTrack&&!$('surveyStart').hidden)surveyReview.pick('lidar')}
+}),wizardRequest);
 function showNewTrackNotice(message){
  const notice=$('newTrackNotice');
  notice.textContent=message;
@@ -1730,6 +1750,7 @@ async function openShowcase(editable){
 $('driveShowcase').onclick=()=>openShowcase(false);
 $('editShowcase').onclick=()=>openShowcase(true);
 function chooseTrackSource(input){
+ if($('surveyFileHelp').getAttribute('aria-expanded')==='true')$('surveyFileHelp').click();
  input.checked=true;
  for(const panel of $('newTrackDialog').querySelectorAll('.track-detail section'))
   panel.hidden=panel.id!==input.getAttribute('aria-controls');

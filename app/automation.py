@@ -16,13 +16,24 @@ from project_store import get, save
 from painter import DATA, jobs, locks, packed, read, start_build
 
 METHODS={
+ "wizard.memory.get":"Read the local Wizard brief for scope {sketch, revision}, {stage} or {stage, draft}.",
+ "wizard.memory.save":"Save a local Wizard brief using scope, expected version and records. Empty records clear it.",
  "collaboration.export":"Export shared authoring data and a common merge base. Required project; optional author. Never builds or installs.",
  "collaboration.inspect":"Validate a shared project and exact track compatibility. Required bundle.",
  "collaboration.open":"Open a portable shared track without replacing existing work. Required bundle.",
  "collaboration.target":"Open a selected target draft with a recovery checkpoint. Required bundle; expected_revision for replacing the current saved painting.",
  "collaboration.preview":"Review how many source placements will be added, match or differ. Existing target placements and settings are retained. Required bundle and project.",
  "collaboration.apply":"Add missing source placements in one operation with recovery and stale-save protection. Required bundle and expected_revision.",
- "survey.open":"Preview local paths (GeoTIFF tiles or one LAS/LAZ), or a starter id. Returns a temporary session.",
+ "survey.open":"Preview ground paths or a starter id. Set assist=true for diagnostics, browse=auto for large surveys. Returns a temporary session.",
+ "survey.overview":"Continue indexing a survey opened with browse, or recall its navigation image.",
+ "survey.map_detail":"Read a sharper navigation image within overview bounds. Does not change the guide or active ground.",
+ "survey.search_area":"Scout a box in an open survey overview without changing the current work area. Returns local pixel guides.",
+ "survey.preview_area":"Preview terrain in a box, with optional trace and local route_pixels. Apply its revision with survey.use_ground.",
+ "survey.open_area":"Load a selected box at native detail. Replaces the workspace on success and returns a new token.",
+ "survey.prepare_ground":"Preview a supported conversion with token and optional height_unit (9001, 9002 or 9003), or recheck a classified cloud with grid_m and measured_only.",
+ "survey.use_ground":"Use the exact prepared ground revision in the transient session. Returns a new token.",
+ "survey.suggest_road":"Propose editable guides using the active ground, optional visible pixel bounds, route_pixels, snap_m and width_m. Read only.",
+ "survey.inspect_line":"Check current route_pixels and width_m for gaps and possible overlaps, without fitting or creating a project.",
  "survey.inspect_guide":"Inspect a local GPX path for this survey token and offer separate continuous guide sections. Read only.",
  "survey.guide":"Read one local GPX track or route into the open survey's pixel coordinates.",
  "survey.fit":"Fit route_pixels on the confirmed LiDAR ground and preview the measured road.",
@@ -244,6 +255,9 @@ def dispatch(method,p=None):
     if method=='stage.create':
         from imported_track import create
         return create(p)
+    if method in ('wizard.memory.get','wizard.memory.save'):
+        from wizard_memory import access
+        return access(p, save=method=='wizard.memory.save')
     if method=='sketch.list':
         from free_draw import drawings
         return drawings()

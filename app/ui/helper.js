@@ -1,8 +1,12 @@
+import {cornerIntent} from './road_corner.js';
+import {focusedCorner,asksForBrief,resumeBrief,briefSummary,noteRequest} from './road_memory.js';
+import {roadStore} from './road_store.js';
 import {experimentPanel} from './wizard_trials.js';
 import {imageTray} from './wizard_images.js';
 import {checkActions} from './workspace_actions.js';
 import {workflowTools,workflowRequest,workflowQuestion} from './wizard_workflow.js';
 import {quickPlan,terrainRequest} from './road_wizard.js';
+import {fileGuidance} from './survey_wizard.js';
 import {conversation,roadEditRequest} from './wizard_chat.js';
 import {editorLayout} from './wizard_layout.js';
 import {wizard} from './wizard.js';
@@ -47,6 +51,17 @@ function requestedCorner(s){
 export function assistantSession(editor,layout,workflow,chat,status,getTools){
  let pending,subject='layout',topic,lastTool,turn;
  const history=[];
+ let focus,activeKey,brief,memoryWrite=Promise.resolve();
+ const key=()=>JSON.stringify(editor.memoryScope?.());
+ function sync(){
+  const next=key();
+  if(activeKey===next)return false;
+  const changed=activeKey!==undefined;
+  activeKey=next;focus=undefined;
+  history.length=0;pending=topic=turn=brief=null;subject='layout';
+  if(changed){chat.clear();chat.say?.(greeting)}
+  return changed;
+ }
  const confirm=(message,accept)=>{pending=accept;return message};
  async function reviewVerge(tools){
   if(tools?.pending||editor.trials?.active)return 'Apply or discard your current preview first.';
@@ -73,7 +88,50 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
  }
  async function answer(text,images){
   const s=images.length?'':text.trim().toLowerCase().replace(/[.!?]+$/,'');
+  const owner=activeKey;
+  if(/\b(?:gpx|geotiff|lidar (?:files?|data|import|survey|tiles?)|(?:las|laz) (?:file|cloud)|bare earth|point cloud)\b/.test(s)&&
+     /\b(?:file|download|import|load|open|help|error|guide|failed|only have|won't|can't|convert|missing|wrong|problem|export|need)\b/.test(s)&&
+     !/\b(?:button|panel|feature|tool|build|generate|write a|script)\b/.test(s)){
+   turn=null;
+   return 'Go to **New Track → LiDAR survey → Ask about files** for a local check. '+fileGuidance(text);
+  }
   const tools=await getTools();
+  if(key()!==owner)return;
+  const scope=editor.memoryScope?.();
+  const intent=s&&editor.previewRoad&&editor.read?.().survey?.stage?.source?.kind==='contour-sketch/1'&&
+   !tools?.pending&&!editor.trials?.active&&cornerIntent(text,focus);
+  const sketchText=intent&&!intent.reply&&!intent.scale&&!intent.repeat&&
+    (intent.ask||Object.keys(intent.goal??{}).length)&&(intent.ref&&!intent.excluded?.length&&!focusedCorner(text)?
+   'Turn '+intent.ref+', '+text:text);
+  if(scope&&editor.memoryRpc){
+   const store=await roadStore(editor.memoryRpc,scope).catch(error=>{
+    status('Could not read this road’s brief. '+error.message);
+    return null;
+   });
+   if(key()!==owner)return;
+   if(!store&&(s==='forget this road'||noteRequest(text)))throw Error('Could not read this road’s brief. Please reopen it.');
+   if(s==='forget this road'){
+    memoryWrite=store.clear();await memoryWrite;focus=undefined;brief=null;history.length=0;pending=topic=turn=null;
+    chat.clear();return 'Wizard memory cleared for this road.';
+   }
+   const note=!images.length&&noteRequest(text,store?.brief?.userPreferences,focus);
+   focus=images.length?undefined:focusedCorner(note?.preference??text)??(note?.reply?focus:undefined);
+   if(note?.reply)return note.reply;
+   const {preference,replaceNote}=note||{};
+   if(preference){
+    pending=null;chat.dismiss?.();
+    memoryWrite=store.note(preference,replaceNote);await memoryWrite;turn=null;
+    if(sketchText&&key()===owner&&chat.road){
+     chat.road(sketchText,history.slice(-4),note.confirmation??'I saved that preference. Preview the road before applying any changes.');
+     return;
+    }
+    return note.confirmation??(replaceNote===undefined?'Saved':'Updated')+' for this '+(scope.draft?'draft':'stage')+' — “'+preference+'”';
+   }
+   brief=store?.brief;
+   if(asksForBrief(s)){
+    turn=null;return briefSummary(brief);
+   }
+  }
   if(tools?.current!==lastTool){subject=tools?.current?'tool':'layout';lastTool=tools?.current}
   if(/^(?:start over|new chat|clear chat)[.!?]*$/i.test(text.trim())){
    editor.trials?.close();pending=topic=null;history.length=0;turn=null;chat.clear();return greeting;
@@ -122,6 +180,10 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
   if(s&&editor.reviewVerge&&terrainRequest(s)){
    turn.request=text;
    return reviewVerge(tools);
+  }
+  if(sketchText){
+   turn.request=text;
+   chat.road(sketchText,history.slice(-4));turn.outcome='Offered a sketch preview.';return;
   }
   if(s&&editor.previewRoad&&editor.read?.().survey?.stage?.source?.kind==='contour-sketch/1'&&
      quickPlan(text,{mode:'plan',sketchEdits:1})&&!tools?.pending&&!editor.trials?.active){
@@ -179,14 +241,16 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
   if(images.length&&!(config.chat&&config.workspace===2&&config.images===1))
    throw Error('This connection can’t accept images. Your attachments are still here. Try again later or remove them to send text.');
   if(config.chat&&config.workspace===2){
+   if(key()!==owner)return;
    const current=tools?.current;
    const experiment=editor.experiment?.();
    const survey=editor.read?.().survey;
    const state=snapshot(tools,config);
    if(images.length)turn.images=images.length;
-   const changed=()=>survey!==editor.read?.().survey||current!==tools?.current||
+   const changed=()=>key()!==owner||survey!==editor.read?.().survey||current!==tools?.current||
     JSON.stringify(state)!==JSON.stringify(snapshot(tools,config));
-   const context=workspaceContext(turn.dismissed?{...state,previousConfirmation:'Dismissed. No action taken.'}:state,history);
+   const contextState=brief?{...state,roadBrief:brief}:state;
+   const context=workspaceContext(turn.dismissed?{...contextState,previousConfirmation:'Dismissed. No action taken.'}:contextState,history);
    turn.request=text;
    let result;
    const waiting=setTimeout(()=>status('Still working on your question. You can keep looking around.'),6500);
@@ -200,6 +264,7 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
     return answer?'I used the offline controls.\n\n'+answer:'I couldn’t reach the planner. Your editor is unchanged. Please try again.';
    }
    finally{clearTimeout(waiting)}
+   if(key()!==owner)return;
    if(changed()){
     if(result.intent==='discuss'&&!result.actions?.length&&!result.proposal&&typeof result.reply==='string'){
      turn.outcome='Answered for the previous view. No action taken.';
@@ -350,6 +415,7 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
   });
  }
  const respond=async (text,images=[])=>{
+  sync();
   turn={request:'Local editor command'};
   if(/^(?:undo|redo|discard|keep it|apply|cancel|yes|no|go ahead|preview|make it|build it|do it)[.!]?$/i.test(text))turn.request=text;
   try{
@@ -367,6 +433,8 @@ export function assistantSession(editor,layout,workflow,chat,status,getTools){
    }
   }
  };
+ respond.flushMemory=()=>memoryWrite.catch(()=>{});
+ respond.sync=sync;
  respond.dismiss=()=>{pending=null;chat.dismiss?.()};
  return respond;
 }
@@ -394,7 +462,7 @@ export function helper(editor){
  <form id="helperForm">
  <textarea id="helperPrompt" aria-label="Message Contour Wizard" rows="1" maxlength="3000" placeholder="Ask about your stage…"></textarea>
  <button id="helperSend" aria-label="Send message" type="submit" disabled>↑</button>
- </form><small>Send shares chat, control settings and attached images with the host and OpenAI. Check pictures for private details.</small>`;
+ </form><small>Remember saves preferences locally. Send shares this road’s brief, chat, control settings and attached images with the host and OpenAI. Check pictures for private details.</small>`;
  document.querySelector('main').append(root);
  const workflow=workflowTools(root),layout=editorLayout(editor,workflow),chat=conversation($('helperChat'),editor);
  const prompt=$('helperPrompt'),send=$('helperSend');
@@ -407,8 +475,8 @@ export function helper(editor){
  const trials=editor.trials=experimentPanel(root,editor,status,()=>busy||tools?.pending,answer.dismiss);
  chat.say(greeting);
  function toggle(show){
-  if(show)welcome.hide();else{workflow.stop();trials.close();status('')}
-  root.hidden=!show;open.setAttribute('aria-expanded',String(show));
+  if(show){welcome.hide()}else{workflow.stop();trials.close();status('')}
+  root.hidden=!show;if(show)syncRoad();open.setAttribute('aria-expanded',String(show));
   (show?prompt:open).focus({preventScroll:true});
  }
  open.onclick=()=>root.classList.contains('pointing')?workflow.stop():toggle(root.hidden);
@@ -420,6 +488,20 @@ export function helper(editor){
   if(tools?.shortcut(e.code.slice(-1)))e.preventDefault();
  });
  const media=imageTray(root,editor,()=>prompt.oninput(),status);
+ let introduction;
+ function syncRoad(){
+  if(answer.sync()){introduction=null;prompt.value='';media.clear();status('')}
+  if(root.hidden||introduction)return;
+  const scope=editor.memoryScope?.();
+  if(!scope||!editor.memoryRpc)return;
+  // A late read must never replace a conversation or a different draft's greeting.
+  const token=introduction={};
+  roadStore(editor.memoryRpc,scope).then(store=>{
+   if(introduction!==token||JSON.stringify(editor.memoryScope?.())!==JSON.stringify(scope))return;
+   const message=resumeBrief(store.brief,scope.draft?'draft':'stage');
+   if(message){chat.clear();chat.say(message)}
+  }).catch(()=>{if(introduction===token){introduction=null;status('Couldn’t load the saved brief. Reopen the Wizard to retry.')}});
+ }
  prompt.oninput=()=>{
   prompt.style.height='auto';prompt.style.height=Math.min(132,prompt.scrollHeight)+'px';
   send.disabled=busy||media.loading||(!prompt.value.trim()&&!media.images.length);
@@ -434,9 +516,12 @@ export function helper(editor){
  $('helperReset').onclick=()=>submit('new chat');
  $('helperForm').onsubmit=e=>{e.preventDefault();submit()};
  async function submit(command){
+  syncRoad();
+  const owner=JSON.stringify(editor.memoryScope?.());
   const images=command?[]:media.images;
   const text=command||prompt.value.trim()||(images.length?'What do you notice in this view?':'');
   if(busy||media.loading||!text)return;
+  introduction=true;
   busy=true;if(!command||command==='new chat')prompt.value='';prompt.oninput();prompt.focus();
   if(/contour-tool\/|["']source["']\s*:/.test(text)){
    chat.say('Say “import a tool” and choose the shared file.');busy=false;prompt.oninput();return;
@@ -444,13 +529,15 @@ export function helper(editor){
   media.lock(true);$('helperReset').disabled=true;chat.ask(text,images);
   try{
    const reply=await answer(text,images);
+   if(owner!==JSON.stringify(editor.memoryScope?.()))return;
    if(root.hidden)trials.close();
    if(!command||command==='new chat')media.clear();
    if(reply)chat.say(reply,submit);
   }catch(error){
+   if(owner!==JSON.stringify(editor.memoryScope?.()))return;
    if(images.length&&!prompt.value)prompt.value=text;
    chat.say(error.message||'I couldn’t complete this change. Please try again.');
   }finally{busy=false;$('helperReset').disabled=false;status('');media.lock(false)}
  };
- return {trials,welcome:welcome.show,refresh(){layout.refresh();tools?.refresh();trials.refresh()},draw(view){tools?.draw(view)},zoom:layout.zoom};
+ return {trials,syncRoad,flushMemory:answer.flushMemory,welcome:welcome.show,refresh(){syncRoad();layout.refresh();tools?.refresh();trials.refresh()},draw(view){tools?.draw(view)},zoom:layout.zoom};
 }

@@ -64,7 +64,7 @@ Choose **Open editable copy** to paint your own version of a showcase. It opens 
 
 | Starting point | What to do |
 | --- | --- |
-| Your own elevation map | Choose **New Track → Import LiDAR**. Open a supported ground survey, then trace the road or use an optional GPX guide. Review the fit, trim the ends and choose a direction and scale before painting. [Survey walkthrough](survey-review.md) |
+| Your own elevation map | Choose **New Track → LiDAR survey → Import LiDAR**. Open a supported ground survey, then find a road, draw a line or load a GPX guide. Review the fit, trim the ends and choose a direction and scale before painting. [Survey walkthrough](survey-review.md) |
 | A showcase to edit | Choose one of the three stages in **New Track → Showcase stages** and click **Open editable copy**. [Showcase guide](beta.md) |
 | Short painting practice | Choose **New Track → Testing Area** for about 110 m of Gold Hill Road, Colorado. The entire sample is paintable. |
 | A teammate's shared draft | Choose **Share & Combine → Export or open one draft → Open a draft file…**, pick its `.contour.json` file, and click **Open this shared track** when offered. [Team workflow](collaboration.md) |
@@ -243,6 +243,30 @@ Name your version and choose **Open stage** to keep scenery. Contour checks the 
 **Editing an original** · Choose **Edit** in Drafts or open a maintained stage on Home. Contour creates a separate route and starting draft. Reopen your own draft to continue working on that copy. In an author workspace, **Drafts → Maintain original** opens the working draft used to update an existing installation. Save manually and review the installation separately. Changing the route in Free Draw still creates a new stage. Publication uses the existing release process.
 
 ## Contour Wizard
+
+**Find a road in a survey** · Open a large survey to [browse possible roads](survey-review.md#explore-a-large-survey). Search the visible area or mark a start and finish. On a smaller map, [draw or find a line](survey-review.md#draw-or-find-a-line) with a few clicks or a loose stroke. Check the gold preview before choosing it.
+
+**Get help with files** · In **New Track → LiDAR survey**, choose **Ask about files** before importing, or open a ground file and use **Contour Wizard**. Try “Why is the map blank?”, “Show me where my GPX hits a gap” and “Check my current line”. Review any conversion or guide change first. The survey chat stays local. For supported file formats, see [survey file help](survey-review.md#get-help-with-gpx-and-terrain).
+
+**Describe the drive in Free Draw**
+
+Try “Draw a 3 km stage with a gentle opening, a nervous middle and room to breathe at the finish. No hairpins.” Three named parts use approximate thirds. After applying, try “Make the middle a little more nervous”, then “Give me a breather at the finish”. “Back to the middle, dial that back a bit” eases the earlier change. The percentage in the preview measures the change in root mean square curvature. Higher values mean sharper bending overall. These edits can slightly change the total length.
+
+After applying an individual turn adjustment, say “Keep that corner” to hold its line during local section edits. “Unlock that corner” releases it. This protects one bend during these edits. Manual changes, other tools and custom planner edits can still move it. Check the preview before applying.
+
+**Remember this road across restarts**
+
+Say “Remember that I’m practicing in a low-powered car” to save a preference. Saving a new preference keeps your earlier notes. Try “Turn 4 needs hard braking, neutral camber and a clear view of the bridge.” Then say “Just a lift there instead.” The Wizard updates the braking preference while keeping the camber and sightline. Use the turn number again after changing drafts or starting a new chat. If two preferences could match, specify the entry or exit, or choose the note directly. Ask “Show my brief” and use “Replace note 3 with …” to change a specific note. Replacements appear at the end. Saving a preference leaves the road unchanged. To see how a driving request translates to geometry, ask for a preview on that turn. Check the measured radius, width, camber or height and choose **Apply** to keep it. A measured change cannot establish how a car will feel.
+
+For a geometry preview, try “Tighten Turn 4 by 8%”, then “Make that 10% instead”. Numbered bends count from the start of the current road. “The next right” counts from your position. Adding or removing bends can change the numbering. When you return to a draft, look for a reminder in the Wizard. Ask “Where did we leave off?” to see the saved brief. On an unnamed drawing, save the sketch first to keep its brief. On a saved sketch, stage or named painting draft, an explicit note saves immediately. Apply and save road edits normally to keep those changes in the sketch brief. When editing a stage copy, save a sketch or create the new stage to keep its new geometry.
+
+Say “Show my brief” to review the current road locally. “New chat” resets the conversation and keeps the brief. “Forget this road” clears the active brief without changing the road. Copies made earlier keep their own notes.
+
+Save As and new stages start with a copy of the current brief. After that, each saved sketch, stage and painting draft has its own workspace file in `wizard-memory`. Open the specific draft to return to its notes. No full chat, images, pending proposals or executable actions are stored. Online requests share the relevant brief and recent chat with the planner.
+
+Start on a blank sketch and try “Draw a 4 km stage, fast at first then technical, climb then descent, no hairpins.” The change of pace and the crest are near halfway. Try “Make it 7 m wide” to keep that preview’s line. “Looks good” brings back the same preview. Use **Apply** to edit the sketch or **Shuffle** for another layout.
+
+After applying, try “Tighten the second right a little”. Turns count forward from your position. Compare the measured radii, including nearby bends, and try “Make that 10% instead” before applying. “A little” aims for 8%. Other unspecified changes to a selected bend aim for 15%. A smaller radius is tighter. You can ask for the next two or three bends together. If a fit would change nearby bends too much, try one turn or edit the points manually. Fixed semicircles need manual editing.
 
 **Design a section in Free Draw**
 
@@ -436,7 +460,7 @@ A download leaves your game and drafts unchanged. Follow that release’s instru
 
 - **Unsupported game build.** Check the Steam ACR build against the supported build above. Run **Open setup.cmd** if you selected the wrong installation.
 - **Contour won't open.** Extract the complete ZIP again and start **Contour.exe** from the extracted folder. If setup asks for WebView2, install it from the link Contour provides.
-- **I don’t see Import LiDAR.** In the released editor choose **New Track → Import LiDAR**. Check the editor version if the option is missing. [Update Contour](#update-contour) · [Survey walkthrough](survey-review.md)
+- **I don’t see Import LiDAR.** Choose **New Track → LiDAR survey → Import LiDAR**. Check the editor version if the option is missing. [Update Contour](#update-contour) · [Survey walkthrough](survey-review.md)
 - **Contour opens my survey but can’t build a road.** Check for missing ground on either side, a guide that leaves the survey, or a point cloud with no usable ground classification. [Supported inputs](survey-review.md#what-opens)
 - **Build or installation stops.** Keep the error message, the workspace's `native-errors.log` if present, the build report and the reviewed plan. Check available space and whether ACR is closed. Directory-linked game mods require ownership and location checks. Use the managed recovery tools for Contour builds and the original installer for other mods.
 - **A stage is missing in Quick Drive.** Confirm the build says **Installed** in Contour, then reopen Quick Drive with the same supported game installation. Its picker uses verified installed catalog entries. Contour's **Drafts** list includes paintings that have not been installed.

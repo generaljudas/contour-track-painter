@@ -333,9 +333,8 @@ body:has(>#firstTrackGuide:not([hidden]) #wizardWelcome:not([hidden])) #contourW
  body>#firstTrackGuide #guideText{font-size:12px}
  .surveySide{padding:10px 12px;scroll-padding-bottom:48px}
  .surveySide label{margin-bottom:9px}
- #readGuide{margin-bottom:8px}
- .surveySide #surveyNext{position:sticky;bottom:0;box-shadow:0 10px 0 4px var(--paper);padding:8px}
- .surveySide #surveyBack{padding:7px}
+ .surveySide .guideActions{margin-bottom:8px}
+ .surveySide #surveyNext{padding:8px}
  #mapLayers{padding-block:6px}
  #mapLayers label{margin-top:4px}
 }

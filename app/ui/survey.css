@@ -19,6 +19,10 @@
 .surveyTools [aria-pressed=true]{background:var(--deep);color:white;border-color:white}
 #surveyDelete[aria-pressed=true]{background:#a32924}
 #surveyMapHint{bottom:14px;background:#203b32da;color:white;border-radius:5px;padding:7px 11px;pointer-events:none}
+#surveyScaleBar{position:absolute;bottom:14px;right:14px;background:#203b32da;color:white;border-radius:5px;padding:5px 7px;font:600 11px var(--mono);text-align:center;pointer-events:none;box-sizing:content-box}
+#surveyScaleBar::after{display:block;content:"";height:4px;margin-top:2px;border:2px solid;border-top:0}
+#surveyIssue{position:absolute;left:14px;bottom:60px;max-width:calc(100% - 28px);background:#fff3da;color:#78360e;border:1px solid #bf651b;box-shadow:0 1px 6px #14291544;padding:7px 11px;font-size:12px;font-weight:600}
+#surveyIssue:hover{background:#ffecbc}
 .surveySide{background:var(--paper);padding:16px 20px;overflow:auto;display:flex;flex-direction:column;font-size:13px;border-left:1px solid #c6ccbd}
 .surveySide p{color:#556657;font-size:12px;margin:5px 0 10px}
 .surveySide label{display:block;font-weight:600;margin:0 0 13px}
@@ -29,12 +33,24 @@
 .surveyCheck input{margin:3px 0 0}
 .surveySide details{border-top:1px solid var(--line);padding-top:12px}
 .surveySide summary{cursor:pointer;margin-bottom:12px}
-#readGuide{margin:0 0 14px}
+#surveyFind,#traceMatch button{width:100%;padding:10px 8px;font-weight:600}
+#surveyFind,#useMatch{background:var(--deep);color:white;border-color:var(--deep)}
+#surveyFind:hover,#useMatch:hover{background:#315c48}
+#traceMatch button{margin:4px 0}
+#traceMatch #cancelMatch,#surveyClear{background:none;border-color:transparent}
+#traceMatch #matchStats{font-size:15px;color:var(--ink);font-weight:600}
+#traceMatch h3::before{content:'';display:inline-block;width:17px;height:5px;border:1px solid #624513;border-radius:4px;margin:0 7px 3px 0;background:#ffd569}
+#surveyDialog .guideActions{display:flex;gap:6px;align-items:center;justify-content:space-between;margin:0 0 16px}
+#surveyDialog .guideActions button{padding:7px 8px;font-size:12px}
+#surveyMapHint{max-width:calc(100% - 28px)}
+#surveyDialog #surveyMap:focus-visible{outline-offset:-3px}
+@media(max-width:960px){.surveyTools kbd{display:none}.surveyTools button{padding:6px 8px}}
 #traceOptions #dragHint{margin-top:-8px}
 .bendKey{display:flex;flex-wrap:wrap;gap:5px 10px;font-size:12px;margin-bottom:8px}
 .bendKey span::before{content:'';display:inline-block;width:9px;height:9px;margin-right:4px;border-radius:50%;background:#55e4aa;box-shadow:inset 0 0 0 1px #203b3240}
 .bendKey span:nth-child(2)::before{background:#ffcb38}
 .bendKey span:nth-child(3)::before{background:#ff5542}
+#surveyGridHelp{width:100%;margin:0 0 10px;color:var(--deep);font-weight:600}
 #surveyBends{width:100%;margin-bottom:8px;color:#813b22;background:#fff1df;border-color:#e6c3a0}
 #bendReason:not(:empty){margin:0 0 5px;color:#813b22;font-weight:600}
 .surveyRange{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -42,10 +58,11 @@
 #surveyLength{font-size:22px;font-weight:600;letter-spacing:-.6px}
 #surveyStatus:not(:empty),#surveyWarning:not(:empty){color:#90491f;margin:0 0 12px;font-size:12px;overflow-wrap:anywhere}
 #surveyWarning{border:none;background:none;text-decoration:underline;padding:0;text-align:left}
+#surveyStatus:not(:empty){position:sticky;top:0;z-index:1;background:var(--paper);padding:5px 0;font-weight:600}
 #surveyDialog[aria-busy=true] #surveyStatus{color:var(--ink)}
-#surveyNext,#surveyBack{width:100%;padding:11px}
+#surveyNext{width:100%;padding:11px}
 #surveyNext{background:var(--orange);border-color:var(--orange);font-weight:600}
-#surveyBack{border:0;margin-top:4px}
+.surveyTools #surveyBack{background:var(--deep);color:white;border-color:white}
 #surveyRepairs details{background:#f6e7d2;padding:10px 12px;border:0;border-radius:6px;margin:7px 0}
 #surveyRepairs summary{font-weight:600;margin:0}
 #surveyRepairs canvas{width:100%;height:60px}
@@ -54,3 +71,14 @@
 #surveyDialog[aria-busy=true] .surveyBody{pointer-events:none;opacity:.75}
 @media(max-height:700px){#surveyDialog header{height:60px}.surveySide{padding:14px}#surveyProfile{height:64px}#surveyStrip{padding:8px 14px}}
 @media(max-width:900px){.surveyBody{grid-template-columns:minmax(0,1fr) 254px}.surveySide{padding:14px}}
+#surveyAreas button{width:100%;font-weight:600;padding:9px 8px;margin-bottom:5px}
+#surveyAreas #areaSearch,#surveyAreas #areaAccept,#areaEnds[aria-pressed=true],.surveyTools #surveyBrowse{background:var(--deep);color:white;border-color:var(--deep)}
+#surveyAreas #areaSearch:hover,.surveyTools #surveyBrowse:hover{background:#315c48}
+#surveyAreas #areaReset{background:none;border-color:transparent}
+#surveyAreas p{line-height:1.45}
+#surveyAreas #areaProgress{color:var(--ink);font-weight:600}
+#areaResults button{text-align:left;display:flex;align-items:center;gap:8px;font-size:13px}
+#areaResults b{border-radius:50%;background:#ffe097;color:#493309;display:inline-grid;place-content:center;width:24px;height:24px;font-weight:700}
+#areaResults button:hover,#areaResults button:focus-visible{background:#fff1ca;border-color:#9f6a14}
+#areaReplace{border:1px solid #d4b77d;background:#fff6dc;padding:6px 10px;border-radius:8px;margin:8px 0}
+#surveyAreas #areaReturn{color:var(--deep);background:#e1efde;margin:6px 0 14px}

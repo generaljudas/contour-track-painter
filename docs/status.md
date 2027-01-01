@@ -4,6 +4,8 @@
 
 Choose the row that matches what you installed. The editor and prebuilt stages have independent release histories. A version string on a local build can stay the same after new code merges.
 
+**Local source only.** The [Free Draw Wizard](getting-started.md#contour-wizard) can keep a preview through confirmation, combine up to three driving styles, remember separate briefs for saved sketches, stages and painting drafts across restarts, exclude hairpins and fit selected bends against measured radii. The [survey Wizard](survey-review.md#get-help-with-gpx-and-terrain) can check GPX coverage, show gaps, preview guide corrections, compare point-cloud grids and prepare supported LiDAR files on this PC. The [survey browser](survey-review.md#explore-a-large-survey) can explore large compatible surveys, suggest roads, trace between marks and let the author trim, sketch or adjust the guide. These changes are outside the published Windows download.
+
 ## Published downloads
 
 | Product | Where to get it | What to expect |
