@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- [Forest Gravel](docs/stage-performance/forest-hills.md) extends the measured hills with spruce stands and broken treelines. Full builds round isolated wall creases and adjust the gravel transition on steep banks. Fresh Autofill varies the ground cover between uphill cuts and downhill verges.
+
 ## 0.3.30
 
 - [Free Draw Wizard](docs/getting-started.md#contour-wizard) can plan a drive in sections and preview changes to individual bends. Change one preference while keeping the others. Saved sketches, stages and painting drafts each keep a separate local brief across restarts.

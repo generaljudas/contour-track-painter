@@ -357,6 +357,8 @@ Run the packaged cook and install smoke both with a standard Steam layout that h
 
 ## LiDAR 360-degree backgrounds
 
+Compare Forest Gravel against a released editor on two kinds of ground. Use a gently rolling control to verify the road, planting and foreground hashes. On a road with a steep cut and an opposing drop, compare the saved survey, visible bank repairs, anchor shifts and tyre surfaces. Test a full rebuild separately from generating a fresh planting. Check the writer and relief versions separately and compare identical camera poses. The [hills study](stage-performance/forest-hills.md) covers the installed Welsh materials, group readback, seam checks and timing limits. Run `python -B build/OfflineChecks.py` for the synthetic checks. Only an offline game capture can show the final material projection and silhouettes.
+
 **Desert Dunes Fill** uses the [continuous dirt treatment](continuous-ground.md) on every ordinary LiDAR build. The road and verge share blend inputs. The soil material, world coordinates and normals continue onto the non-colliding dunes. The [Hafren Ridge showcase](continuous-ground.md#hafren-ridge-crowd-and-dirt-lab) records the source settings and feedback.
 
 Resolve background IDs with `horizon.uses_dunes` in both full and incremental builds. A saved ID alone cannot tell which ground was installed. Before reusing the Forward cell, verify the continuous style and shared material in the parent audit. Earlier standard dune builds require one full repaint. The base road cache remains reusable. A future landscape can choose its own ground and pebble materials independently of any foliage tool.

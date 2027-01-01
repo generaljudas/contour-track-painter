@@ -2,6 +2,8 @@
 
 **Research snapshot · 26 December 2026 · ACR Steam build 26756580**
 
+[Forest Gravel hills and banks](forest-hills.md) compares the shipped 0.3.29 editor with the later source on an enclosed section and a steep road. It includes the Welsh references, survey checks and offline replay results.
+
 [29 December follow-up](landscape/README.md) measures landmark clusters, open grass, Monte Carlo tree sizes and the cost of wider groups. Its offline comparison uses the same dated builds.
 
 [Matched roadside views and archive byte accounting](roadside/README.md) compare Monte Carlo with recent forest and desert cooks of the same Welsh survey. They separate close cover, tall trees, mesh detail, components and package loading candidates.
