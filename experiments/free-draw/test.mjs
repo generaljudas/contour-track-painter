@@ -652,3 +652,24 @@ test('opening the whole suffix retains an existing earlier blocker and moves the
   assert.deepEqual(checked.doc.path.at(-1),[480,70]);
   assert.throws(()=>g.previewBends(before,before.length,1.4),/last point/);
 });
+
+test('repair scans the whole road without narrowing it or mutating the source',()=>{
+  const doc=sketch([[0,0],[50,0],[100,0],[100,12],[150,12],[200,12],[250,12],[250,24],[300,24],[350,24]]);
+  const before=g.build(doc),saved=JSON.stringify(doc);
+  const {checked,shift,sites,remaining}=g.repairEdges(before);
+  assert.equal(sites.length,2);
+  assert.ok(shift>0&&shift<=4);
+  assert.equal(remaining,false);
+  assert.equal(checked.warning,'');
+  assert.deepEqual(checked.doc.width,doc.width);
+  assert.deepEqual(checked.doc.path[0],doc.path[0]);
+  assert.deepEqual(checked.doc.path.at(-1),doc.path.at(-1));
+  assert.equal(JSON.stringify(doc),saved);
+  assert.throws(()=>g.repairEdges(checked),/no tight/);
+});
+
+test('edge repair does not claim an overlap is fixed',()=>{
+  const path=[[0,0],[80,80],[0,80],[80,0],[150,0],[200,0],[200,12],[250,12],[300,12]];
+  const {checked}=g.repairEdges(g.build(sketch(path)));
+  assert.match(checked.warning,/overlap/);
+});

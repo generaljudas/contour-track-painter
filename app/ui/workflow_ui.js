@@ -90,7 +90,7 @@ export class WorkflowUI {
   this.buildAfterSave=build;
   const draft=this.editingDraft();
   $('draftName').value=(draft?draft.name+' copy':this.current().name).slice(0,120);
-  $('saveAsNotice').textContent=build?'Name your first draft, then it will be saved and built.':'This creates another named draft from the painting on screen.';
+  $('saveAsNotice').textContent=build?'Name your first draft, then it will be saved and built.':'Save As creates another draft for this track. All its drafts update the same installation.';
   if(!$('saveAsDialog').open)$('saveAsDialog').showModal();
   $('draftName').focus();$('draftName').select();
  }
@@ -116,7 +116,9 @@ export class WorkflowUI {
   else this.saveCurrent().catch(e=>this.fail(e));
   return true;
  }
- openDrafts(){
+ openDrafts(route=null){
+  this.draftRoute=route;
+  if($('draftHeading'))$('draftHeading').textContent=route?'Drafts · '+route.name:'Drafts';
   if(!$('draftDialog').open){
    if(!this.deletingDraft){
     this.savedRows=null;
@@ -196,7 +198,7 @@ export class WorkflowUI {
  filterDrafts({scroll=true}={}){
   if(!this.savedRows)return;
   const key=this.current().doc?.stage;
-  const only=$('draftScope').value==='current'?key:null;
+  const only=this.draftRoute?.id||($('draftScope').value==='current'?key:null);
   const query=$('draftSearch').value.trim();
   this.filteredRows=matchingDrafts(this.savedRows,query,only);
   const requested=scroll?draftPageSize:this.shownDrafts||draftPageSize;
@@ -214,7 +216,8 @@ export class WorkflowUI {
   if(scroll)$('draftBody').scrollTop=0;
  }
  countDrafts(){
-  const n=this.filteredRows.length,total=this.savedRows.length,shown=this.shownDrafts;
+  const n=this.filteredRows.length,shown=this.shownDrafts;
+  const total=this.draftRoute?this.savedRows.filter(r=>r.stage===this.draftRoute.id).length:this.savedRows.length;
   $('draftMore').hidden=shown>=n;
   if(total===0){
    $('draftCount').textContent='';
@@ -247,6 +250,13 @@ export class WorkflowUI {
     item.append(copy,open);frag.append(item);continue;
    }
    meta.textContent=row.route+' · '+new Date(row.created_at).toLocaleString()+' · '+row.painted.toLocaleString()+' painted · '+row.removed+' removed';
+   if(row.installation){
+    const link=row.installation;
+    const exact=link.author===row.stage&&link.draft===row.id;
+    const status=link.installed===null?'Installation unknown':!link.installed?'Not installed':
+     exact&&link.revision===row.revision?'Installed draft':exact?'Changed since installation':'Shares install target';
+    meta.textContent+=' · '+row.stage.slice(-6)+' · '+status+(link.installed?' · '+link.title:'');
+   }
    copy.append(name,meta);open.textContent='Open draft';open.className='primary';
    open.setAttribute('aria-label','Open draft “'+row.name+'”');
    const current=this.editingDraft();
@@ -280,7 +290,7 @@ export class WorkflowUI {
    };
    overwrite.textContent='Overwrite';overwrite.hidden=row.stage!==key;overwrite.onclick=async()=>{if(!confirm('Overwrite “'+row.name+'” with the painting currently on screen? Its previous version will be recoverable in Deleted drafts.'))return;overwrite.disabled=true;try{await this.updateDraft(row);}catch(e){this.fail(e);}finally{overwrite.disabled=false;}};
    if(row.drive_baseline){
-    meta.textContent='Original · Edit opens a separate stage';
+    meta.textContent='Protected original · Maintain original updates the existing installation. Edit a copy creates a separate stage.';
     const maintain=document.createElement('button');
     maintain.textContent='Maintain original';
     maintain.title='Edit this working draft to update the existing installation';
@@ -295,7 +305,7 @@ export class WorkflowUI {
      }catch(e){this.fail(e);}
      finally{open.disabled=maintain.disabled=false;}
     };
-    open.textContent='Edit';open.className='primary';
+    open.textContent='Edit a copy';maintain.className='primary';
     open.setAttribute('aria-label','Edit a copy of “'+row.name+'”');
     open.onclick=()=>start(false);
     maintain.onclick=()=>start(true);
@@ -354,7 +364,7 @@ export class WorkflowUI {
    const matches=drafts.filter(d=>d.revision===state.revision);
    this.lastDraft=matches.find(d=>d.id===remembered?.id&&d.revision===remembered?.revision)||(matches.length===1?matches[0]:null);
   }
-  this.job=jobs[0]?.camber?null:jobs[0]||null;this.render();if(active(this.job))this.poll(this.job.id);
+  this.job=(jobs[0]?.camber||jobs[0]?.superseded)?null:jobs[0]||null;this.render();if(active(this.job))this.poll(this.job.id);
  }
  currentPlacementIssue(){
   const {doc,revision}=this.current(),job=this.job;
@@ -418,6 +428,8 @@ export class WorkflowUI {
   $('draftDialogCurrent').textContent=!doc?'No track open':editingDraft?editingDraft.name:'Unnamed painting';
   if(pending)$('draftDialogCurrent').textContent+=' · Unsaved changes';
   $('draftScopeLabel').hidden=$('draftCurrent').hidden=!doc;
+  if(this.draftRoute)$('draftSearch').placeholder='Drafts for '+this.draftRoute.name;
+  else $('draftSearch').placeholder='Draft or route name';
   $('saveAsDraft').hidden=$('deletedDrafts').hidden=!doc;
   $('build').disabled=!doc;
   $('updateDraft').hidden=!editingDraft;$('updateDraft').textContent='Save current draft';
@@ -465,6 +477,10 @@ export class WorkflowUI {
   if(!job?.plan)return;
   const plan=job.plan;
   $('builtDraft').textContent=job.draft_name;
+  if(job.status==='ready'&&plan.previous_metadata){
+   const prior=plan.previous_metadata.registration;
+   $('builtDraft').textContent+=prior?.state==='installed'?' · Updates “'+prior.title+'”':' · Adds a new stage';
+  }
   const omitted=job.omitted_placements||0;
   $('buildSummary').textContent=(job.painted-omitted).toLocaleString()+' painted items  ·  '+sizes(job.bytes)
    +(omitted?'  ·  '+omitted.toLocaleString()+' skipped in this build':'')

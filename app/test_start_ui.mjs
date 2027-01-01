@@ -39,3 +39,31 @@ search.value='missing';search.oninput();
 assert.match(tracks.textContent,/No tracks match/);
 assert.deepEqual(opened,['b','c']);
 console.log('Empty and returning workspaces, explicit opening, stale routes and track search passed.');
+
+for(const id of ['manageTracks','trackFilter','changeTracks','trackTools','trackMessage'])
+ elements[id]={...element(),setAttribute(){}};
+const rows=saved.map(row=>({...row,deleted:false,personal:true,drafts:1,installation:{installed:false}}));
+let viewed;
+const rpc=async(method,p)=>{
+ if(method==='stage.browse')return [...rows];
+ assert.equal(method,'stage.archive');
+ for(const row of rows)if(p.stages.includes(row.id))row.deleted=p.deleted;
+};
+await startScreen({list:async()=>rows.filter(r=>!r.deleted),rpc,showDrafts:r=>viewed=r.id});
+await elements.manageTracks.onclick();
+tracks.children[0].children[1].onclick();
+assert.equal(viewed,'b');
+globalThis.confirm=()=>false;
+await tracks.children[0].children[2].onclick();
+assert.equal(tracks.children.length,3);
+globalThis.confirm=()=>true;
+for(const item of tracks.children.slice(0,2)){
+ const box=item.children[0].children[0];box.checked=true;box.onchange();
+}
+await elements.changeTracks.onclick();
+assert.equal(tracks.children.length,1);
+elements.trackFilter.value='deleted';elements.trackFilter.onchange();
+assert.equal(tracks.children.length,2);
+await tracks.children[0].children[1].onclick();
+await elements.manageTracks.onclick();
+assert.equal(tracks.children.length,2);

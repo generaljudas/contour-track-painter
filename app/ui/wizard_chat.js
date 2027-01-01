@@ -3,6 +3,7 @@ import {workflowRequest} from './wizard_workflow.js';
 // Keep the full session on screen. Send only the goal, current brief and recent discussion.
 export function roadEditRequest(text){
  if(workflowRequest(text))return false;
+ if(/^(?:please |can you |could you |automatically )*(?:fix|repair|ease|resolve) (?:all |those |the |my )*tight (?:inside )?edges?\b/i.test(text))return true;
  const s=text.toLowerCase().replace(/\s+/g,' ');
  if(/\b(count|list|measure|highlight|find|flag|jump|show|mark|detect|identify|display|plot|rank|counter|panel|button|markers?)\b/.test(s))return false;
  return /\b(?:add|insert|remove|draw|change|edit|move|reshape|adjust|redo|delete|create|want)\s+(?:(?:some|a|an|my|the|more|extra|new|another|additional|sharper|tighter|road|control|stage|\d+)\s+){0,4}(?:turns?|curves?|bends?|hairpins?|corners?|points?|elevation|route|road|sketch|path|length)\b/.test(s)||

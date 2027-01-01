@@ -104,6 +104,13 @@ def save_drawing(params):
                 or ('id' in ref and not re.fullmatch('[0-9a-f]{32}', ref['id']))):
             raise ValueError('Invalid source painting.')
         entry['painting'] = {k: ref[k] for k in ('stage', 'revision', 'id') if k in ref}
+    if 'edit_source' in params:
+        from imported_track import is_imported
+        if not is_imported(params['edit_source']):
+            raise ValueError('Invalid sketch source.')
+        entry['edit_source'] = params['edit_source']
+        if params.get('separate') is True:
+            entry['separate'] = True
     data = packed(entry)
     with locked('__sketches__'):
         if 'id' in params:
@@ -329,6 +336,12 @@ def create(params):
     if not 1 <= len(name) <= 70 or any(ord(c) < 32 for c in name):
         raise ValueError('Give the new stage a name of 1 to 70 characters.')
     key = 'lidar-' + uuid.uuid4().hex[:12]
+    update = params.get('update')
+    if update is not None:
+        from stage_protection import update_option
+        if (not isinstance(update, dict) or not update.get('stage')
+                or update_option(params.get('edit_source')) != update or 'preserve_lane' in params):
+            raise ValueError('The installed stage changed. Reopen Edit sketch before updating.')
     result = prepare(params.get('sketch'), name, key)
     if 'preserve_lane' in params:
         import project
@@ -343,6 +356,23 @@ def create(params):
         if source.info.get('source', {}).get('kind') != 'contour-sketch/1':
             raise ValueError('Only a Free Draw painting can follow a sketch.')
         painting = matching_painting(request, params.get('preserve_lane', source.key))
-        return _store(key, name, 'full', result, initialize=lambda k:
-                      transfer_scenery(painting, source, k, name, same_lane='preserve_lane' in params))
-    return _store(key, name, 'full', result)
+        if update and source.key != params['edit_source']:
+            raise ValueError('Choose the painting from this sketch.')
+
+    if not update and 'painting' not in params:
+        return _store(key, name, 'full', result)
+
+    def initialize(k):
+        from painter import DATA, packed, write_atomic
+        link = DATA/'track-links'/(k+'.json')
+        if update:
+            write_atomic(link, packed(dict(author=k, target=update['stage'])))
+        try:
+            if 'painting' in params:
+                return transfer_scenery(painting, source, k, name, same_lane='preserve_lane' in params)
+            return {}
+        except Exception:
+            if update:
+                link.unlink(missing_ok=True)
+            raise
+    return _store(key, name, 'full', result, initialize=initialize)

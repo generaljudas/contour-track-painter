@@ -284,6 +284,19 @@ body:not(.at-start) #startScreen,
 .tracks-header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
 .tracks-header h2{font-size:21px;letter-spacing:-.6px;margin:0}
 #trackSearch{font-size:13px;background:#fffef9;border:1px solid var(--line);border-radius:6px;padding:8px 12px;max-width:50%}
+#manageTracks{margin-left:auto}
+#trackTools:not([hidden]){display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+#trackTools select{background:white;border:1px solid var(--line);border-radius:5px;padding:7px}
+#trackMessage{font-size:13px}
+#changeTracks:not(:disabled){background:#863713;color:white}
+.track-manage{display:flex;align-items:center;flex-wrap:wrap;gap:10px;border-top:1px solid var(--line);padding:13px 8px}
+.track-manage label{display:flex;gap:12px;align-items:center;flex:1;min-width:210px;color:var(--ink);cursor:pointer}
+.track-manage small{display:block;margin-top:5px;font-size:13px;color:#456357;overflow-wrap:anywhere}
+.track-manage input{width:18px;height:18px;accent-color:#14503d}
+.track-manage:has(:checked){background:#e6efdf}
+.track-manage button{white-space:nowrap}
+.track-manage button.remove{color:#922f11;background:#fbeae3}
+.rw-log summary{cursor:pointer;font-weight:600;padding:6px 0}
 #trackList{font-size:14px;color:#54685b}
 .track-row{display:flex;align-items:center;gap:15px;width:100%;padding:16px 10px;text-align:left;background:none;color:var(--ink);border:0;border-radius:0;border-top:1px solid var(--line)}
 .track-row:last-child{border-bottom:1px solid var(--line)}
@@ -353,6 +366,7 @@ body>header:has(#projectMenu[aria-expanded=true]){z-index:30}
 .road-copy{display:grid;gap:3px}
 .road-copy label{font-size:12px;font-weight:600}
 #roadName{width:clamp(180px,24vw,360px);padding:6px;border:1px solid #abbcab;border-radius:5px}
+#roadTarget{max-width:270px}
 #roadNotice{flex:1 1 160px;font-size:13px;color:var(--deep);margin:0}
 #leaveRoad{max-width:min(520px,90vw)}
 #savedSketches:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;margin-top:12px}

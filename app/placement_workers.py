@@ -39,6 +39,9 @@ def export_for_cook(doc, progress, *, omit_unplaceable=False):
         return scene_export(doc, omit_unplaceable=omit_unplaceable), 1
 
     def locate(stage, rows):
+        # Child processes load the authored geometry, not the old installed road.
+        from project import track
+        stage = getattr(track(stage), 'author_key', stage)
         batch_size = 4096
         with ProcessPoolExecutor(max_workers=count) as pool:
             for start in range(0, len(rows), count*batch_size):

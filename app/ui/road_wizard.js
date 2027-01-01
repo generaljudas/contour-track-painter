@@ -1,7 +1,7 @@
 import {surveyReply} from './survey_wizard.js';
 import {cornerIntent,fitRequest,localReference} from './road_corner.js';
 import {compactRoad,restoredRoad} from './road_store.js';
-import {focusedCorner,asksForBrief,resumeBrief,noteRequest,briefSummary,driveMemory,rememberTurn,appliedTurn,rhythm,sectionRequest} from './road_memory.js';
+import {focusedCorner,asksForBrief,noteRequest,briefSummary,driveMemory,rememberTurn,appliedTurn,rhythm,sectionRequest} from './road_memory.js';
 import {checkRoadPlan} from './workspace_actions.js';
 
 const newStages=['Surprise me with a wild stage','Draw a fast 3 km stage','Draw a technical downhill stage'];
@@ -239,6 +239,11 @@ export async function roadReply(request,snapshot,text,turns,focus,fromPainter=fa
  const {state}=snapshot;
  if(state.mode==='survey'&&snapshot.survey)return surveyReply(snapshot,text,turns);
  const s=text.trim().toLowerCase().replace(/[.!?]+$/,'').replace(/[,]+/g,'').replace(/’/g,"'");
+ if(state.edgeRepair===1&&
+    /^(?:(?:please|can you|could you|would you|automatically|auto) )*(?:fix|repair|ease|smooth|resolve|remove) (?:all |the |those |these |my |any )*tight (?:inside |inner )?edges?(?: warnings?| errors?| issues?)?(?: for me| automatically| please)*$/.test(s)){
+  if(!state.tightEdges)return {reply:'There are no tight inside edges to repair.'+(state.warning?' The remaining issue is '+state.warning+'.':'')};
+  return {operation:action('repairEdges','')};
+ }
  if(state.bendRefit===1){
   if(/\b(?:add|insert|place)\s+(?:a |another |new )*point\b/.test(s)&&!/\b(?:end|extend|append)\b/.test(s))
    return {reply:'In plan view choose Add point beside Undo or press 2 in the map. Click the road between two white points, then drag the new point to reshape it. Esc cancels. Drag the gold point for a fixed hairpin.'};
@@ -250,7 +255,7 @@ export async function roadReply(request,snapshot,text,turns,focus,fromPainter=fa
    if(factor<=1||factor>2)return {reply:'Choose a radius increase above 0% and up to 100%.'};
    return {operation:all||next[2]?.includes('repeat')?action('openRemaining',factor):action('openBends',factor,next[2]?3:1)};
   }
-  if(turns.at(-1)?.outcome==='Proposed only.'&&['openBends','openRemaining'].includes(turns.at(-1).actions?.[0]?.value)&&/^(?:ok go|go|ok|apply|do it)$/.test(s))
+  if(turns.at(-1)?.outcome==='Proposed only.'&&['openBends','openRemaining','repairEdges'].includes(turns.at(-1).actions?.[0]?.value)&&/^(?:ok go|go|ok|apply|do it)$/.test(s))
    return {reuse:true,reply:'Choose Apply on the preview to change the sketch.'};
   if(turns.at(-1)?.failed&&/^(?:ok go|go|what|what is going on|still nothing|why|ok)?$/.test(s))
    return {reply:'No preview was created. The sketch is unchanged. '+turns.at(-1).outcome};
@@ -475,19 +480,24 @@ export function mountRoadWizard(button,dialog,read,request,pause){
   discard();panel.hidden=true;button.setAttribute('aria-expanded','false');
   send.disabled=false;input.value='';turns=[];focus=undefined;log.replaceChildren();
  }
+ function examplesPanel(){
+  const details=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent='Examples';
+  const actions=document.createElement('div');
+  actions.className='rw-options';
+  details.append(summary,actions);log.append(details);
+  return actions;
+ }
  function intro(){
   const snapshot=read(),{state,description,sections,pick}=snapshot;
-  if(snapshot.memory){
-   turns=snapshot.memory.turns;
-   if(snapshot.memory.brief)say(resumeBrief(snapshot.memory.brief,'road')||'Ask “Show my brief” to see saved edits.','rw-caption');
-  }
+  if(snapshot.memory)turns=snapshot.memory.turns;
   const mode=group(state.mode);
   if(mode==='survey'){
    input.placeholder='Ask about roads, ground or GPX…';
    panel.querySelector('.rw-privacy').textContent='Survey checks and this chat stay on this PC. Your source files stay unchanged.';
    const survey=snapshot.survey;
-   say(description);
-   const actions=say('','rw-options');
+   if(survey.blocked)say(description);
+   const actions=examplesPanel();
    if(survey.preflight){
     for(const label of ['I only have a GPX','Which terrain file do I need?','My file won’t open'])
      option(actions,label,()=>ask(label));
@@ -531,9 +541,7 @@ export function mountRoadWizard(button,dialog,read,request,pause){
   }else{
    const label=mode==='installed'?(state.draft?'Draft road':'Installed road'):state.mode==='plan'?'Free Draw':'3D sketch';
    say(label+' · '+state.station+' m of '+state.length+' m','rw-caption');
-   say(mode==='installed'?'Change a selected turn or add one at your current position. Save to keep your changes.':
-    state.length?'Try “Make Turn 4 flow better” or “Preview my preferences for Turn 4”. After applying a change, say “keep that corner” before reshaping a section.':'Try “Draw a 3 km stage with a gentle opening, a nervous middle and room to breathe at the finish. No hairpins.” Shuffle for a different layout.');
-   const actions=say('','rw-options');
+   const actions=examplesPanel();
    const prompts=mode==='sketch'&&!state.points?
     [...newStages,'Add a 200 m straight']:examples[mode];
    for(const label of prompts)option(actions,label,()=>ask(label));
@@ -628,7 +636,7 @@ export function mountRoadWizard(button,dialog,read,request,pause){
    }
    const plan=answer.keepLayout&&pending?.plan.withWidth?
     pending.plan.withWidth(Number(operation.detail.split(',')[3])):design??proposal(active,operation,answer.drive);
-   if(reply&&operation?.value!=='openBends'&&operation?.value!=='openRemaining')say(reply.replace(/\*\*([^*]+)\*\*/g,'$1'));
+   if(reply&&operation?.value!=='repairEdges'&&operation?.value!=='openBends'&&operation?.value!=='openRemaining')say(reply.replace(/\*\*([^*]+)\*\*/g,'$1'));
    if(operation?.value==='stage'&&pending?.plan.samples&&!/\b(?:new|scratch|start over)\b/i.test(text))
     record.originalBrief=pending.record.originalBrief??pending.record.request;
    record.startedBlank=!active.state.points;record.feel=answer.feel;
@@ -688,6 +696,10 @@ export function mountRoadWizard(button,dialog,read,request,pause){
      'For wider bends use a multiplier above 1 up to 2 and 1–12 bends. Use 0.5–10 km for a generated stage. Straights can extend to 29 km, hairpin radius 8–100 m, road width 3–12 m, grade ±50%, banking ±16°, turn banking 1–12°, a rise or dip up to 20 m over 20–500 m, bank width 6–18 m and smoothing 0–100 m.':error.message);
    }
   }finally{if(serial===turn){send.disabled=false;log.scrollTop=log.scrollHeight}}
+ }
+ if(button.id==='sketchWizard'){
+  const repair=dialog.querySelector('#roadRepair');
+  if(repair)repair.onclick=()=>show('Fix tight edges');
  }
  button.onclick=()=>panel.hidden?show():close();
  dialog.addEventListener('roadchange',()=>{if(!panel.hidden)show()});

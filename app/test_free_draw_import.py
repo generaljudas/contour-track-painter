@@ -263,6 +263,63 @@ process.stdout.write(JSON.stringify(generate(g,4200,'wild','rolling',5.5,random)
         self.assertEqual(eased[0], 16.)
         self.assertEqual(eased[-1], 16.)
 
+    def test_revision_cooks_new_road_for_prior_identity_without_replacing_editor_sources(self):
+        import drafts, os, painter, workflow, stage_protection
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with (TemporaryDirectory() as temp, patch.dict(os.environ, CONTOUR_DATA=temp),
+              patch.object(painter, 'DATA', Path(temp)), patch.object(workflow, 'DATA', Path(temp)),
+              patch.object(drafts, 'DATA', Path(temp)), patch.dict(project.STAGES, clear=True),
+              patch.object(project, '_build_route', None)):
+            self.addCleanup(project.track.cache_clear)
+            text = self.example()
+            key = dispatch('stage.create_sketch', dict(name='Road', sketch=text))['stage']
+            old = project.track(key)
+            source = Path(temp)/'builds'/'prior'
+            owner = Path(temp)/'engine-state'/'installed.json'
+            painter.write_atomic(owner, b'{}')
+            painter.write_atomic(source/'audit.json', b'{}')
+            row = dict(stage=key, state='installed', title='Road', workspace=temp,
+                       level=old.level, source=str(source), owner=str(owner))
+            with patch('stage_management.registry', return_value={'stages':{key:row}}):
+                option = dispatch('stage.sketch_target', dict(stage=key))
+                self.assertEqual(option, dict(stage=key, title='Road'))
+                edited = json.loads(text)
+                edited['path'].append([-150,180])
+                params = dict(name='Second', sketch=json.dumps(edited), edit_source=key, update=option)
+                with self.assertRaises(ValueError):
+                    dispatch('stage.create_sketch', dict(params, update=dict(option, stage='lidar-aaaaaaaaaaaa')))
+                author = dispatch('stage.create_sketch', params)['stage']
+                self.assertNotEqual(author, key)
+                self.assertEqual(stage_protection.sketch_target(author), key)
+                self.assertEqual(dispatch('stage.get_sketch',dict(stage=key)),json.loads(text))
+                doc = project.blank(author)
+                draft = drafts.seed_copy(author,'Second',doc)
+                with patch.object(workflow,'spawn',return_value=123):
+                    job = workflow.start(author,draft['id'])
+                self.assertEqual(job['target_stage'],key)
+                self.assertTrue(job['sketch_update'])
+                with (patch('deployment.discover',return_value=(None,Path(temp))),
+                      patch('deployment.validate_root'), patch('build_modes.build') as build,
+                      patch('install_plan.prepare',return_value=dict(stage=key,actions={'install':{}},
+                            previous_metadata={'registration':row}))):
+                    def cook(snapshot,*args,**kwargs):
+                        self.assertEqual(snapshot['stage'],key)
+                        road = project.validate(snapshot)
+                        self.assertEqual(road.level,old.level)
+                        self.assertEqual(road.author_key,author)
+                        self.assertNotEqual(road.hash,old.hash)
+                        self.assertEqual(road.hash,project.track(author).hash)
+                        return {}
+                    build.side_effect=cook
+                    workflow.worker(job['id'],'build')
+                    build.assert_called_once()
+                    finished=workflow.status(job['id'])
+                    self.assertEqual(finished['status'],'ready',finished)
+                row['state']='uninstalled'
+                with self.assertRaisesRegex(ValueError,'unavailable'):
+                    workflow.start(author,draft['id'])
+
     def test_invalid_sketch_fails_before_storage(self):
         with patch('imported_track._store') as store:
             for sketch in ['{}', 'not json', 'x'*2_000_001,
