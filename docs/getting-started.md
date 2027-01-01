@@ -236,6 +236,11 @@ In the 3D road preview, Space stops travel. Driver object rotation still uses th
 
 ## Edit a Free Draw road
 
+In the source preview, choose **Add point** beside Undo or press **2** and click between points on the road. Drag the new point to reshape the line. Esc cancels insertion. For a fixed hairpin, drag its gold point instead.
+
+**Stage creation blocked** means the road needs an edit before you can build or install it. Choose **Show on map** to find a tight inside edge or overlap. Spread the nearby points or ease the bend. The banner updates as you edit. You can still save a sketch. A road also needs at least 80 m.
+
+
 Save your painting. Choose **Edit sketch** above the map to reopen the original Free Draw points and elevation profile. Drag a point, click beyond the finish to extend the route, or choose **Edit elevation · 2D + 3D**. Use **Width** and **Sketch tilt** to shape the base road for a new stage. **Return to original** takes you back to the original painting. If you have edits, choose whether to continue to painting, keep editing or leave.
 
 To change the installed road instead, choose **Camber in 3D** beside **Return to original**. This opens the same angle, bank width and smoothing controls as the map button. Close camber to resume your sketch. Changes to the sketch stay separate from the installed road.
@@ -284,6 +289,8 @@ The updated Wizard host can invent formulas using sampled road measurements. The
 Custom requests share sampled measurements including distances, curvature, heights, grades, width and camber with the Wizard host and OpenAI. The editor keeps plan coordinates on the device. The example “Try two gentle rollers over the next 200 m” runs locally, including offline.
 
 A section needs at least 20 m. Moving the driving line needs a two-point straight or five or more sketch points within the range. Choose a range that avoids fixed semicircles. Edits ease in and out. Profile interpolation and changes in total length can shift profile values at other stations. A valid preview checks sketch geometry. Review the joins and drive the result before judging the handling.
+
+In the source preview, ask “Widen the next turn” to preview a bend and advance the arrow on Apply. “Widen all remaining turns” stretches the road from the next point through the finish, including the straights. This moves the finish. The default target is 40% larger. The preview reports a smaller fit if needed. Width values stay the same. Profile positions and grade can change with length.
 
 In Free Draw, position the viewer before a series of turns and ask “Open the next 4 bends by 30%”. Compare the original line in gold with the proposed line in blue. Try “Make it 1.2 instead” before applying. **Apply** makes one undoable edit. Save manually to keep it.
 

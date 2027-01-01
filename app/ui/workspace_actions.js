@@ -8,7 +8,7 @@ export const shortcuts=['newTrack','paint','saveDraft','build','driverMode','dra
 export const examples=['Roadside Rows','Nearby Cleanup','Hillside Groves','Corner Scout','Slope Changes'];
 const navigation=['editRoad','roadBack',...shortcuts];
 export const roadOperations={
- plan:['design','openBends','stage','straight','leftHairpin','rightHairpin','roadWidth','grade','bank','lift','bankTurns'],
+ plan:['design','openBends','openRemaining','stage','straight','leftHairpin','rightHairpin','roadWidth','grade','bank','lift','bankTurns'],
  installed:['bank','bankWidth','smoothing'],survey:['section']
 };
 export const vocabulary={
@@ -48,6 +48,10 @@ export function checkActions(actions){
       (typeof spec[k]!=='string'||!spec[k].trim()||spec[k].length>400))bad();
     if('trials' in spec&&(!Array.isArray(spec.trials)||!spec.trials.length||spec.trials.length>6||
        spec.trials.some(n=>!Number.isFinite(n)||Math.abs(n)>1000)))bad();
+    return {op,value,detail};
+   }
+   if(value==='openRemaining'){
+    if(!numeric(detail)||Number(detail)<=1||Number(detail)>2)bad();
     return {op,value,detail};
    }
    if(value==='openBends'){
@@ -97,7 +101,7 @@ export function checkRoadPlan(state,actions){
  const steps=actions.map(action=>checkRoadAction(state.mode,action));
  if(steps.some(([op])=>op==='design')&&(state.roadMath!==1||steps.length!==1))
   throw Error('Preview the road design separately in Free Draw.');
- if(steps.some(([op])=>op==='openBends')&&(state.bendRefit!==1||steps.length!==1))
+ if(steps.some(([op])=>op==='openBends'||op==='openRemaining')&&(state.bendRefit!==1||steps.length!==1))
   throw Error('Preview bend changes separately in Free Draw.');
  if(steps.some(([op])=>op==='stage')&&(state.stageGenerator!==1||steps.length!==1))
   throw Error('Generate a new stage separately.');

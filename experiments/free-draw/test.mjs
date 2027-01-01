@@ -624,3 +624,31 @@ test('section tuning holds the selected corner and the other two thirds in plan'
   }
   assert.equal(math.shapeSection(road,0,1000,-4,{...pin,count:0}),undefined);
 });
+
+test('inserting twice preserves the sampled road through save and reopen until dragged',()=>{
+  const before=g.build(g.example());
+  const insert=(r,p)=>g.build(g.insertPoint(r,p.x,p.y,1).doc);
+  const once=insert(before,before.line[85]);
+  const twice=insert(once,before.line[75]);
+  const reopened=g.build(JSON.parse(JSON.stringify(twice.doc)));
+  assert.deepEqual(reopened.line,before.line);
+  assert.equal(reopened.handles.length,before.handles.length+2);
+  const moved=structuredClone(reopened.doc);
+  moved.path[3][1]+=2;
+  assert.notDeepEqual(g.build(moved).line,before.line);
+  assert.throws(()=>g.insertPoint(before,-500,-500,5),/closer/);
+  const arc=before.line[before.line.indexOf(before.handles[7])+8];
+  assert.throws(()=>insert(before,arc),/hairpin/);
+});
+
+test('opening the whole suffix retains an existing earlier blocker and moves the finish',()=>{
+  const before=g.build(sketch([[0,0],[100,100],[0,100],[100,0],[200,0],[250,50],[330,0],[400,50]]));
+  assert.match(before.warning,/overlap/i);
+  const {checked,from,factor}=g.previewBends(before,before.handles[4].s,1.4);
+  assert.equal(from,4);
+  assert.equal(factor,1.4);
+  assert.equal(checked.warning,before.warning);
+  assert.deepEqual(checked.doc.path.slice(0,5),before.doc.path.slice(0,5));
+  assert.deepEqual(checked.doc.path.at(-1),[480,70]);
+  assert.throws(()=>g.previewBends(before,before.length,1.4),/last point/);
+});
