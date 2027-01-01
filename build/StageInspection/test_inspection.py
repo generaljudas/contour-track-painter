@@ -141,6 +141,30 @@ class ReviewTests(unittest.TestCase):
         np.testing.assert_allclose(shots[0]["pose"], [0, 480, 610, 25.869898, 90, 82], atol=1e-5)
         np.testing.assert_allclose(shots[-1]["pose"][:3], [0, 6880, 5410])
 
+    def test_review_uses_verified_forest_versions_and_resumes_older_plans(self):
+        with patch("route.reader") as module:
+            p = module.return_value.RoadArchive.return_value
+            p.audit = dict(title="Forest", level=self.info["level"],
+                           writers=dict(forest=12), horizon=dict(forest_version=7))
+            p.plan_id, p.gates, p.mods = "abc123", [10, 90], self.folder / "game/acr/Content/Paks/~mods"
+            centre = np.array([[0., 0., 0.], [100., 0., 0.]])
+            p.road.return_value = np.repeat(centre[:, None], 10, axis=1), np.array([0., 100.])
+            info, _ = review.installed("test", 80, ["road"], [])
+            p.verify_install.assert_called_once_with(p.plan_id)
+        self.assertEqual(review.build_label(info), "Forest writer 12 · Terrain 7 · Plan abc123")
+        older = {k: v for k, v in info.items() if not k.startswith("forest_")}
+        self.assertEqual(review.build_label(older), "Plan abc123")
+        review.publish(older, self.folder)
+        review.resume(info, self.folder)
+        with self.assertRaisesRegex(ValueError, "build changed"):
+            review.resume(dict(info, plan="changed"), self.folder)
+        review.publish(info, self.folder)
+        with self.assertRaisesRegex(ValueError, "build changed"):
+            review.resume(dict(info, forest_terrain=6), self.folder)
+        info["shots"][0].update(file="0001-road.jpg", instances="present")
+        review.publish(info, self.folder)
+        self.assertIn(review.build_label(info), (self.folder / "index.html").read_text(encoding="utf8"))
+
     def test_gallery_is_honest_about_missing_frames(self):
         review.publish(self.info, self.folder)
         self.assertFalse((self.folder / "index.html").exists())
@@ -174,7 +198,10 @@ class ReviewTests(unittest.TestCase):
                 shot["pose"][0] += 210*start
                 shot.update(file=f"{i:04}-road.jpg", instances="present")
                 (root / shot["file"]).touch()
-            review.publish(dict(self.info, shots=shots), root)
+            review.publish(dict(self.info, shots=shots, plan=root.name, forest_terrain=6 if start else 7), root)
+        labels = compare.pairs(left, right, output, 18.25)
+        self.assertEqual(labels["original_build"], "Terrain 6 · Plan a")
+        self.assertEqual(labels["revised_build"], "Terrain 7 · Plan b")
         self.assertEqual(compare.publish(left, right, output, 18.25), 2)
         self.assertNotIn("<test>", output.read_text(encoding="utf8"))
         with self.assertRaises(FileExistsError):

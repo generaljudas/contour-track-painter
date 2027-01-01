@@ -42,10 +42,43 @@ def gravel_cells(records, *, verge=False):
     return result
 
 
+def slope_cells(records):
+    """Only generated bank tufts can rotate onto a steep Welsh cut."""
+    from forest_fill import MARK
+    from native_foliage import FOREST_GRASS
+
+    result = {}
+    for record in records:
+        if record.get('mesh') == FOREST_GRASS:
+            flags = [p.startswith(MARK+'slope') for p in record['placement_ids']]
+            if any(flags):
+                result[record['copy_id']] = flags
+    return result
+
+
+def slope_inventory(audit, prior):
+    """Retain the tuft slots when a camber-only build omits the placement list."""
+    if 'records' in audit:
+        return slope_cells(audit['records'])
+    # These indices are relative to active slots, like the original painting.
+    # Legacy camber snapshots predate the separate high-bank grass pass.
+    result = {}
+    for key, (count, slots) in (prior or {}).get('slope_slots', {}).items():
+        if (type(count) is not int or not 0 < count <= 65535
+                or any(type(i) is not int or not 0 <= i < count for i in slots)
+                or slots != sorted(set(slots))):
+            raise ValueError('Invalid bank grass slot inventory.')
+        flags = np.zeros(count, dtype=bool)
+        flags[slots] = True
+        result[key] = flags.tolist()
+    return result
+
+
 def seat_cells(forward, records, outputs, progress, *, forest=False, desert=False):
     """Fit new unbanked paintings after overlay generation and dune placement."""
     ids = {r['copy_id'] for r in records if ground_cover(r.get('mesh', ''), forest=forest)}
     from desert_relief import wall_cells
+    slopes = slope_cells(records) if forest else {}
     stones = gravel_cells(records, verge=True) if desert else {}
     walls = wall_cells(records) if desert else {}
     ids.update(stones)
@@ -58,7 +91,7 @@ def seat_cells(forward, records, outputs, progress, *, forest=False, desert=Fals
             cell = path.rsplit('/', 1)[-1].removesuffix('.umap')
             if cell in ids:
                 fitted = dress(raw, ground, counts, roots=True, forest=forest,
-                               stones=stones.get(cell), wall=walls.get(cell))
+                               stones=stones.get(cell), wall=walls.get(cell), slope=slopes.get(cell))
                 outputs[i] = (path, fitted, shaders, suffix)
                 ids.remove(cell)
         if ids or counts['unresolved']:
@@ -174,7 +207,7 @@ class Ground:
         return result
 
 
-def fit_roots(ground, shape, matrices, positions, active, shifts, counts):
+def fit_roots(ground, shape, matrices, positions, active, shifts, counts, *, steep=None):
     """Keep each grass pivot at the authored XY and fit its rigid footprint."""
     scale = np.linalg.norm(matrices[:, 0, :3], axis=1)
     reach = shape.radius * scale
@@ -219,7 +252,11 @@ def fit_roots(ground, shape, matrices, positions, active, shifts, counts):
         centre = (surface*valid[:, :, None]).sum(axis=1)/np.maximum(1, valid.sum(axis=1))[:, None]
         rel = (surface-centre[:, None, :])*valid[:, :, None]
         slopes = np.einsum('nij,nj->ni', np.linalg.pinv(rel[:, :, :2]), rel[:, :, 2])
-        slopes /= np.maximum(1., np.linalg.norm(slopes, axis=1)/np.tan(np.deg2rad(55)))[:, None]
+        # The ordinary root limit can shrink each patch to a speck on
+        # a cut steeper than 55 degrees. Only the upslope grass generated
+        # for these faces may follow the tangent up to 75 degrees.
+        angle = 55 if steep is None else np.where(steep[selection], 75, 55)
+        slopes /= np.maximum(1., np.linalg.norm(slopes, axis=1)/np.tan(np.deg2rad(angle)))[:, None]
         heading = axis[work, 0, :2]
         front = np.column_stack((heading, (slopes*heading).sum(axis=1)))
         up = np.column_stack((-slopes, np.ones(len(work))))
@@ -239,7 +276,18 @@ def fit_roots(ground, shape, matrices, positions, active, shifts, counts):
             peak = np.where(np.isfinite(gap), gap, -np.inf).max(axis=1) + base[pending]
             # At a sharp crease the remaining patch may itself be short.
             # Bound the seating depth by the final height, even after a resize.
-            embed = np.minimum(np.clip(peak-.012, .002, .019), .2*height[work[pending]]*(.75**iteration))
+            final_height = height[work[pending]]*(.75**iteration)
+            embed = np.minimum(np.clip(peak-.012, .002, .019), .2*final_height)
+            if steep is not None:
+                # On a convex bank a broad tuft can straddle two different
+                # slopes. Seat it a little deeper before shrinking it. Keep
+                # the pivot and median root depth bounded by its final size.
+                crest = steep[ids] & (peak-embed > .029) & np.isfinite(gap).all(axis=1)
+                if crest.any():
+                    limit = np.minimum(.14, .14*final_height[crest])
+                    middle = np.median(gap[crest], axis=1) + base[pending[crest]]
+                    limit = np.minimum(limit, middle+.22*final_height[crest])
+                    embed[crest] = np.maximum(embed[crest], np.minimum(limit, peak[crest]-.012))
             good = (peak-embed <= .029) & np.isfinite(gap).all(axis=1)
             if iteration == 20:
                 counts['unresolved'] += int((~good).sum())
@@ -254,7 +302,7 @@ def fit_roots(ground, shape, matrices, positions, active, shifts, counts):
                 break
 
 
-def foliage(body, ground, counts, shape=None, mesh=None, *, stones=None):
+def foliage(body, ground, counts, shape=None, mesh=None, *, stones=None, slope=None):
     off, count = find_instances(body)
     buf = bytearray(body)
     matrices = np.frombuffer(buf, '<f8', count*16, off).reshape(count, 4, 4)
@@ -277,7 +325,11 @@ def foliage(body, ground, counts, shape=None, mesh=None, *, stones=None):
                 for name, total in fitted.items():
                     counts['verge_'+name] += total
         else:
-            fit_roots(ground, shape, matrices, positions, active, dz, counts)
+            steep = None
+            if slope is not None:
+                steep = active.copy()
+                steep[active] = np.fromiter(slope, bool, count=int(active.sum()))
+            fit_roots(ground, shape, matrices, positions, active, dz, counts, steep=steep)
         if not np.array_equal(prior, matrices[:, :3, :3]):
             from native_foliage import mesh_corners
             from instance_bounds import mesh_cache
@@ -319,7 +371,7 @@ def foliage(body, ground, counts, shape=None, mesh=None, *, stones=None):
     return bytes(buf)
 
 
-def dress(raw, ground, counts, *, roots=False, forest=False, stones=None, wall=None):
+def dress(raw, ground, counts, *, roots=False, forest=False, stones=None, wall=None, slope=None):
     pk = Package(raw)
     dec = Decode(pk)
     out = bytearray(raw)
@@ -336,6 +388,7 @@ def dress(raw, ground, counts, *, roots=False, forest=False, stones=None, wall=N
         from native import import_path
         from desert_cells import active_components
         flags = iter(stones) if stones is not None else None
+        tufts = iter(slope) if slope is not None else None
         for i in active_components(pk):
             e = pk.exports[i]
             refs = groups(pk.d, pk.dep_hdr_off, pk.dep_entries_off, i)[2]
@@ -350,7 +403,11 @@ def dress(raw, ground, counts, *, roots=False, forest=False, stones=None, wall=N
                 from ground_contact import VERGE
                 require(mesh and (mesh in VERGE or mesh.rsplit('/', 1)[-1].startswith('SM_PebblesMerge_')),
                         'gravel scatter mesh')
-            write(e, foliage(pk.export_bytes(e), ground, counts, shape, mesh, stones=flags))
+            if tufts is not None:
+                from native_foliage import FOREST_GRASS
+                require(mesh == FOREST_GRASS and shape is not None, 'Welsh slope grass')
+            write(e, foliage(pk.export_bytes(e), ground, counts, shape, mesh, stones=flags, slope=tufts))
+        require(tufts is None or next(tufts, None) is None, 'Welsh slope grass inventory')
         require(flags is None or next(flags, None) is None, 'gravel placement inventory')
         return bytes(out)
 
@@ -474,14 +531,16 @@ def transfer(parent, directory, change, clone_paint, *, visible=None):
     from deployment import digest
     from horizon import FOREST_PRESET
     forest = (parent.audit.get('horizon') or {}).get('preset') == FOREST_PRESET
-    stones, walls = {}, {}
+    stones, walls, slopes = {}, {}, {}
+    prior = parent.audit.get('camber', {}).get('scenery')
+    if forest:
+        slopes = slope_inventory(parent.audit, prior)
     if visible is not None and 'rock_faces_m' in (parent.audit.get('horizon') or {}):
         from desert_relief import wall_cells
         walls = wall_cells(parent.audit['course_cells'])
     if visible is not None and 'road_stones' in (parent.audit.get('horizon') or {}):
         stones = gravel_cells([*parent.audit['records'], *parent.audit['course_cells']],
                               verge=bool(parent.audit['horizon'].get('verge_contact')))
-    prior = parent.audit.get('camber', {}).get('scenery')
     counts = Counter()
     ground = None
     if visible is not None:
@@ -507,7 +566,8 @@ def transfer(parent, directory, change, clone_paint, *, visible=None):
                 return data
             key = path.rsplit('/', 1)[-1][:-5]
             result = dress(data, ground, counts, roots=visible is not None, forest=forest,
-                           stones=stones.get(key), wall=walls.get(key))
+                           stones=stones.get(key), wall=walls.get(key),
+                           slope=slopes.get(key) if visible is not None else None)
             if result != data:
                 backup.writestr(path, data)
                 counts['cells'] += 1
@@ -518,4 +578,8 @@ def transfer(parent, directory, change, clone_paint, *, visible=None):
             raise ValueError('Some grass patches could not be seated on the finished terrain.')
         if previous:
             raise ValueError('Original scenery does not match the installed stage.')
-    return chunks, dict(sha256=digest(target), counts=dict(counts), contact_version=2 if visible else 1)
+    report = dict(sha256=digest(target), counts=dict(counts), contact_version=2 if visible else 1)
+    if slopes:
+        report['slope_slots'] = {key: [len(flags), np.flatnonzero(flags).tolist()]
+                                 for key, flags in slopes.items()}
+    return chunks, report

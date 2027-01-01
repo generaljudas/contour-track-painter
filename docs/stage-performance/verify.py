@@ -32,6 +32,32 @@ def total(records, field):
     return sum(int(r[field]) for r in records)
 
 
+def check_forest_banks():
+    captures = rows("forest-banks")
+    check(len(captures) == 20, "Welsh bank captures")
+    starts = [0.015, 0.370, 0.425, 1.110, 1.460]
+    for run, direction in enumerate(("forward", "reverse", "reverse", "forward"), 1):
+        views = [r for r in captures if int(r["run"]) == run]
+        expected = starts if direction == "forward" else starts[::-1]
+        check([float(r["from_km"]) for r in views] == expected, "Welsh camera order")
+        version = "0.3.29" if run <= 2 else "Welsh banks and hills"
+        for i, r in enumerate(views, 1):
+            check(r["build_or_variant"] == version and r["status"] == "measured"
+                  and r["order"] == f"{i} {direction}", "Welsh build or view")
+            length = float(r["to_km"]) - float(r["from_km"])
+            check(math.isclose(length, 0.320), "Welsh segment length")
+            times = [float(r["frame_" + k + "_ms"]) for k in ("p50", "p95", "p99", "max")]
+            check(times == sorted(times) and 0 < times[0] and times[-1] < 33.3,
+                  "Welsh replay intervals")
+            fps = int(r["intervals"]) / float(r["duration_s"])
+            check(abs(fps - float(r["average_fps"])) < 0.03, "Welsh frame rate")
+    for name, count, worst in (("0.3.29", 9835, 25.49), ("Welsh banks and hills", 10063, 23.78)):
+        subset = [r for r in captures if r["build_or_variant"] == name]
+        check(total(subset, "intervals") == count
+              and max(float(r["frame_max_ms"]) for r in subset) == worst, "Welsh replay totals")
+    print("Verified 20 matched Forest Gravel replay segments.")
+
+
 def check_world(w, tables, meshes, scan, grid, proxy, audit):
     name = w["world"]
     groups = {k: [r for r in table if r["world"] == name] for k, table in tables.items()}
@@ -151,6 +177,7 @@ def main():
         check(all(r["slots"] == r["instances"] for r in cases if r["tile_m"] != "0"),
               label + " model padding")
 
+    check_forest_banks()
     plan = rows("benchmark")
     check(len(plan) == 20 and all(r["status"] == "planned" for r in plan), "Test plan")
     for folder in ("hism", "geometry", "timing", "landscape", "roadside"):

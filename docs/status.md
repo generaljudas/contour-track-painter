@@ -13,6 +13,10 @@ Choose the row that matches what you installed. The editor and prebuilt stages h
 
 For a stage you already installed, use its original management tool. Close ACR for installation and use offline Free Practice. For the editor, keep named drafts and your existing workspace. A prebuilt stage download cannot recreate an editable draft.
 
+## In source after 0.3.30
+
+- [Forest Gravel](stage-performance/forest-hills.md) now extends measured hills with spruce and treelines. Full builds refine steep banks and preserve saved planting. New Autofill changes the mix of plants and small stones according to the slope on each side. The 0.3.30 download still uses the earlier behavior.
+
 ## Editor changes in 0.3.30
 
 - [Free Draw Wizard](getting-started.md#contour-wizard) can plan a drive in sections and preview changes to individual bends. Change one preference while keeping the others. Saved sketches, stages and painting drafts each keep a separate local brief across restarts.

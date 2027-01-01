@@ -104,10 +104,12 @@ def collection(style, catalog):
         from forest_rails import ASSET
         palette = {*ASSETS, *BIRCHES, FLOWERS, *ROCKS, POST, BOARD, *(ASSET+k for k in ('Begin', 'Center', 'End'))}
     elif style == 'forest_gravel':
+        from forest_banks import STONE
         from forest_fill import TREES, COVER
         names = {'SM_'+n for n in TREES+COVER}
         palette = {p for p in catalog if p.startswith(('/Game/Foliage/', '/Game/Props/'))
                    and '/DestructibleTrees/' not in p and p.rsplit('/', 1)[-1] in names}
+        palette.add(STONE)
     else:
         from greece_soft_fill import CLUMP, STRAW, WIDE_GRASS, load_profile
         palette = (set(load_profile()['assets']) | {CLUMP, STRAW}) - {WIDE_GRASS}

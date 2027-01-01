@@ -21,6 +21,8 @@ class PreviewTests(unittest.TestCase):
     def tearDown(self):
         driver.model.cache_clear()
         driver.surface.cache_clear()
+        driver.surround.cache_clear()
+        driver.forest_landscape.cache_clear()
 
     def test_preview_uses_matching_outer_foliage_and_rejects_stale_survey(self):
         track = SimpleNamespace(info={'new_stage': True}, revision='current')
@@ -75,6 +77,37 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(info, dict(vertices=3, indices=3))
         self.assertEqual(len(data), 4 * (9 + 3 + 9))
         np.testing.assert_array_equal(np.frombuffer(data, '<f4', 9, 48), vertices.ravel())
+
+    def test_same_route_forest_surround_switches_surface_without_mutating_track(self):
+        class Track:
+            info = {'new_stage': True}
+            revision = 'current'
+            road = {'surface': 'fine_gravel'}
+
+        track = Track()
+        query = dict(key=['stage'], revision=['current'], forest=['1'])
+        seen = []
+
+        def prepare(styled, *, forest, rim_normals):
+            self.assertTrue(forest)
+            seen.append(styled.road['surface'])
+            # Represent the pavement terrain 6 and gravel terrain 7 paths.
+            version = 6 if styled.road['surface'] == 'asphalt' else 7
+            vertices = np.full((3, 3), version, dtype=float)
+            return lambda variation: (vertices, np.array([[0, 1, 2]]), vertices, {})
+
+        def request(pavement):
+            query['pavement'] = [str(int(pavement))]
+            _, data = driver.request('GET', 'surround', query, None, lambda key: track)
+            _, payload = unpack(data)
+            return np.frombuffer(payload, '<f4', 9)
+
+        with patch('dune_surround.prepare_terrain', side_effect=prepare):
+            np.testing.assert_array_equal(request(True), 6)
+            np.testing.assert_array_equal(request(False), 7)
+            np.testing.assert_array_equal(request(True), 6)
+        self.assertEqual(seen, ['asphalt', 'fine_gravel'])
+        self.assertEqual(track.road['surface'], 'fine_gravel')
 
     def test_driver_ridge_shapes_use_wide_indices_and_vertical_scale(self):
         base = np.zeros((65535, 3), float)

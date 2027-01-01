@@ -30,6 +30,7 @@ class GoldHillTests(unittest.TestCase):
         from banked_paint import Unbanked
         from gravel_surface import PROFILE_ID, PROFILE_NAME, VERSION
         base = object.__new__(Unbanked)
+        base.forest_cuttings = False
         base.audit = dict(ground_style={})
         old = dict(ground_style=dict(road_section_sha256='lane'), build_inputs={})
         base.parent = SimpleNamespace(audit=old)

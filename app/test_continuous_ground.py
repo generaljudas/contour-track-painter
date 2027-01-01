@@ -272,6 +272,83 @@ class ContinuousGroundTests(unittest.TestCase):
         np.testing.assert_array_equal(mapped['uv'][2:, 0], 1.)
         self.assertIsNone(pocket_section(parts, xyz, indices, n, np.ones(len(xyz))))
 
+    def test_forest_gravel_uses_each_sides_grade_in_the_final_material(self):
+        from gravel_surface import _map
+
+        track, road, ground, faces = sample()
+        alpha, uv = _profile(track, road, ground['position'], 5.5, 1.8)
+        normal, _ = shared_normals(road, ground)
+        bands = {name: data for name, data, _ in _layers(road, ground, faces, normal, alpha, uv)}
+        marks = np.array([0., 100.])
+        banks = (marks, np.array([[1., -1.], [1., -1.]]))
+        for name in ('road', 'trim'):
+            raw = bands[name]
+            src = attrs(raw)['uv']
+            d = np.round(src[:, 1]*3.6, 6)
+            regular = attrs(_map(raw, False, d, forest=True, trim=name == 'trim'))
+            result = attrs(_map(raw, False, d, forest=True, banks=banks, trim=name == 'trim'))
+            np.testing.assert_array_equal(result['position'], regular['position'])
+            delta = result['uv'][:, 0] - regular['uv'][:, 0]
+            if name == 'road':
+                self.assertTrue((delta[src[:, 2] < .5] < -.02).any())
+                self.assertTrue((delta[src[:, 2] > .5] > .02).any())
+            else:
+                np.testing.assert_array_equal(result['uv'][src[:, 0] == 1., 0], 1.)
+
+    def test_steep_welsh_cut_material_keeps_every_original_triangle(self):
+        from forest_cuttings import exposure
+        from test_desert_folds import bank
+
+        _, core, _, _ = sample()
+        for side in (-1, 1):
+            p, f, _, _, lane = bank(grade=1.65, ridge=0., side=side)
+            n = np.tile([0., -side*1.65, 1.], (len(p), 1))
+            n /= np.linalg.norm(n, axis=1)[:, None]
+            soil = (abs(p[f, 1]) > 3.).all(axis=1)
+            weight = exposure(p, n, f[soil], lane.reshape(-1, 3))
+            self.assertTrue((weight[abs(p[:, 1]) == 15.] > 0.).any())
+            self.assertFalse(weight[np.isin(p[:, 0], [0., 48.])].any())
+            self.assertFalse(weight[abs(p[:, 1]) >= 26.].any())
+            self.assertTrue((weight >= 0.).all() and weight.max() <= .79)
+            for xyz, normals in ((p, -n), (p, np.tile([0., 0., 1.], (len(p), 1))),
+                                 (p-[0., 0., 60.], n), (p+[0., 90., 0.], n)):
+                self.assertFalse(exposure(xyz, normals, f, lane.reshape(-1, 3)).any())
+            road = core[:1].repeat(lane.size//3)
+            road['position'] = lane.reshape(-1, 3)*100.
+            data = core[:1].repeat(len(p))
+            data['position'] = p*100.
+            alpha = (abs(p[:, 1]) > 3.).astype(float)
+            uv = np.zeros((len(p), 8))
+            layers = list(_layers(road, data, f, n, alpha, uv, cuttings=True))
+            self.assertEqual([key for key, _, _ in layers], ['trim', 'soil', 'cut'])
+            np.testing.assert_array_equal(sum(mask.astype(int) for _, _, mask in layers), 1)
+            for name, section, mask in layers:
+                xyz, faces, _ = arrays(section)
+                np.testing.assert_array_equal(xyz[faces], data['position'][f[mask]])
+                if name == 'cut':
+                    drawn = attrs(section)
+                    self.assertTrue(np.isfinite(drawn['uv'].astype('<f2')).all())
+                    np.testing.assert_allclose(drawn['uv'][faces, 0], 1.-weight[f[mask]])
+                    np.testing.assert_allclose(drawn['normal'][faces], n[f[mask]])
+            # Every cut triangle bordering unmodified soil must reach full turf.
+            common = np.intersect1d(f[layers[-2][-1]], f[layers[-1][-1]])
+            self.assertTrue(len(common))
+            np.testing.assert_array_equal(weight[common], 0.)
+
+            # The same stroke crosses some exposed and some normal soil.
+            from cook import terrain_labels
+            x, y, _ = p[common[np.argmax(abs(p[common, 1]))]]
+            brush = [dict(x=x, y=y, radius=3.5)]
+            painted = terrain_labels(data['position'], f, np.eye(3), np.zeros(3), brush) >= 0
+            for _, _, selection in layers[-2:]:
+                self.assertTrue((painted & selection).any())
+            layers = list(_layers(road, data, f, n, alpha, uv, cuttings=True, painted=painted))
+            _, section, ordinary = next(row for row in layers if row[0] == 'soil')
+            self.assertTrue(ordinary[painted].all())
+            kept = attrs(section)[arrays(section)[1][painted[ordinary]]]
+            np.testing.assert_allclose(kept['uv'], terrain_uv(kept['position'].reshape(-1, 3)).reshape(-1, 3, 4))
+            np.testing.assert_array_equal(kept['color'], road['color'][0])
+
     def test_elatia_blend_at_custom_widths(self):
         from continuous_ground import _section
         from gravel_surface import _bend_wear, _map, _join, stations

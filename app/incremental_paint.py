@@ -338,9 +338,25 @@ def _has_continuous_dunes(audit):
         return False
     if horizon['preset'] == 'forest_360':
         from gravel_surface import FOREST_PROFILE
-        return (horizon.get('material') == ground['material'] and horizon.get('forest_version') == 6
+        from forest_background import BACKGROUND, REACH
+        from forest_relief import VERSION
+        from forest_skyline import HILLSIDE, MATERIALS, PANEL_LIMIT, SPRUCE_LIMIT
+        panels = horizon.get('welsh_treelines')
+        spruce = horizon.get('welsh_spruce')
+
+        def valid(counts, names, limit):
+            return (isinstance(counts, dict) and counts.keys() == set(names)
+                    and all(type(n) is int and n >= 0 for n in counts.values())
+                    and sum(counts.values()) <= limit)
+
+        return (horizon.get('material') == ground['material'] and horizon.get('forest_version') == VERSION
                 and (ground.get('surface_trial') or {}).get('profile') == FOREST_PROFILE
-                and horizon.get('open_survey_edges') == 0 and 'forest_instances' in horizon)
+                and horizon.get('open_survey_edges') == 0 and 'forest_instances' in horizon
+                and horizon.get('woodland_material') == BACKGROUND
+                and type(horizon.get('woodland_triangles')) is int and horizon['woodland_triangles'] > 0
+                and horizon.get('treeline_reach_m') == REACH
+                and valid(panels, MATERIALS, PANEL_LIMIT) and valid(spruce, HILLSIDE, SPRUCE_LIMIT)
+                and type(horizon.get('spruce_proxies')) is int and horizon['spruce_proxies'] == sum(spruce.values()))
     if horizon['preset'] == IMPERIAL_PRESET:
         from imperial_dunes import SHA, SCALE
         from sand_transition import DETAIL_M

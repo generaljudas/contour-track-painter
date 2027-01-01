@@ -1,5 +1,7 @@
 # Welsh Forest iteration log
 
+**Reading the comparisons.** The December 26 trials below are development history. In particular, candidate C predates the released planting and lighting. For an installed 0.3.29 comparison, use a fresh build with the `welsh-forest-v2-` placement prefix, forest writer 11, terrain 6 and `hafren-gravel-v4`. Check the stage plan and camera position before comparing two photos. The [new hills and banks study](stage-performance/forest-hills.md) compares an unchanged planting on gentler ground and a separate steep survey with new Autofill.
+
 [Contour 0.3.27 for Windows](getting-started.md#choose-your-ecosystem) includes Welsh Forest as **Forest Gravel**. These trials used successive builds on one installation. They document what appeared in offline replay and leave full driving and performance checks open. See the [engineering index](engineering.md), [performance study](stage-performance/README.md) and [review procedure](../build/StageInspection/README.md).
 
 ## Method

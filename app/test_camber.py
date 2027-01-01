@@ -39,6 +39,54 @@ class DraftRoadTests(unittest.TestCase):
 
 
 class InstalledRoadTests(unittest.TestCase):
+    def test_repaint_inherits_the_installed_forest_gravel_mapping(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from banked_paint import Unbanked
+        from camber import sha
+        from gravel_surface import FOREST_LABEL, FOREST_PROFILE, VERSION
+
+        trial = dict(version=VERSION, sections=[0, 1, 2], profile=FOREST_PROFILE, label=FOREST_LABEL)
+        approved = dict(surface_trial=trial, road_section_sha256='mapped lane')
+        parent_audit = dict(level='stage', game_build='build', ground_style=approved,
+                            build_inputs=dict(surface_trial=VERSION, surface_profile=FOREST_PROFILE),
+                            camber=dict(original=dict(world='world digest', collision='collision digest')))
+        parent = SimpleNamespace(forward='forward', baked='baked', gates=[0, 100], audit=parent_audit)
+        raw = b'cooked Forward including the horizon'
+        archive = Mock()
+        archive.read.return_value = raw
+        ground = dict(transition=dict(triangles=dict(road=8)), road_section_sha256='unmapped lane')
+        audit = dict(level='stage', game_build='build', test_window=False, omitted_placement_ids=[],
+                     timing_gates_m=parent.gates, horizon=dict(preset='forest_360'), ground_style=ground,
+                     container_roles={'w': 'world', 'p': 'paint'},
+                     container_chunks={'w': {'forward': 'world digest', 'baked': 'collision digest'},
+                                       'p': {'forward': sha(raw)}})
+
+        with patch('gravel_surface.apply', return_value=(b'mapped gravel', 'mapped lane')) as apply:
+            # Older installations (even after refreshing their hills) retain the original shoulder blend.
+            base = Unbanked(parent, '.', audit)
+            self.assertEqual(base.original('paint', 'forward', archive), ('paint', b'mapped gravel'))
+            apply.assert_called_once_with(raw, ground, forest=True, wear=False, wear_profile=FOREST_PROFILE)
+            apply.reset_mock()
+
+            # The full cook has already written the installed cut before terrain paint and the horizon.
+            approved['forest_cuttings'] = True
+            with self.assertRaisesRegex(ValueError, 'cutting recipe'):
+                Unbanked(parent, '.', audit)
+            ground.update(approved)
+            base = Unbanked(parent, '.', audit)
+            self.assertEqual(base.original('paint', 'forward', archive), ('paint', raw))
+            apply.assert_not_called()
+            ground['road_section_sha256'] = 'other lane'
+            with self.assertRaisesRegex(ValueError, 'lane has changed'):
+                base.original('paint', 'forward', archive)
+            ground['surface_trial'] = dict(trial, profile='other surface')
+            with self.assertRaisesRegex(ValueError, 'forest gravel surface'):
+                base.original('paint', 'forward', archive)
+            del approved['forest_cuttings']
+            with self.assertRaisesRegex(ValueError, 'cutting recipe'):
+                Unbanked(parent, '.', audit)
+
     def test_gravel_refit_is_only_offered_to_older_banked_profiles(self):
         from camber import _needs_gravel_shading
         from gravel_surface import BLEND_PROFILE, WEAR_PROFILES, FOREST_PROFILE
@@ -113,6 +161,62 @@ class InstalledRoadTests(unittest.TestCase):
             self.assertEqual(cells[1][1], b'keep')
             with self.assertRaises(ValueError):
                 seat_cells(None, [dict(copy_id='lost',mesh=FIELD_GRASS)], cells, lambda _:None)
+
+    def test_only_generated_welsh_bank_tufts_follow_a_steep_plane(self):
+        from collections import Counter
+        from types import SimpleNamespace
+        from camber_scenery import Ground, fit_roots, slope_cells
+        from native_foliage import FOREST_GRASS
+        from forest_fill import MARK
+
+        ids = ['manual', MARK+'slope1-17', MARK+'bank1-43']
+        records = [dict(copy_id='mixed', mesh=FOREST_GRASS, placement_ids=ids),
+                   dict(copy_id='other', mesh='/another/grass', placement_ids=ids)]
+        flags = slope_cells(records)
+        self.assertEqual(flags, {'mixed': [False, True, False]})
+        surface = Ground.__new__(Ground)
+        tri = np.array([[[-6., -6., -18.], [6., -6., 18.], [0., 6., 0.]]])
+        surface._index(tri, np.zeros((1, 3)), whole_route=True)
+        roots = np.array([[.42, .1, 0.], [-.42, .1, 0.], [0., -.2, 0.]])
+        shape = SimpleNamespace(roots=roots, radius=.45, height=.33)
+        poses = np.tile(np.eye(4), (3, 1, 1))
+        positions = np.zeros((3, 3))
+        counts = Counter()
+        shifts = np.zeros(3)
+        fit_roots(surface, shape, poses, positions, np.ones(3, bool), shifts, counts,
+                  steep=np.array(flags['mixed']))
+        self.assertEqual(counts['unresolved'], 0)
+        np.testing.assert_array_equal(poses[0], poses[2])
+        self.assertGreater(np.linalg.norm(poses[1, 0, :3]), np.linalg.norm(poses[0, 0, :3]))
+        self.assertAlmostEqual(np.linalg.det(poses[1, :3, :3]), 1.)
+        planted = roots @ poses[1, :3, :3]
+        clearance = planted[:, 2]+shifts[1]-3.*planted[:, 0]
+        self.assertTrue((abs(clearance) < .025).all())
+
+    def test_welsh_bank_tuft_can_span_a_crest_without_burying_the_centre(self):
+        from collections import Counter
+        from types import SimpleNamespace
+        from camber_scenery import Ground, fit_roots
+
+        # The ridge drops 10 cm across the footprint, with a root at the apex.
+        ground = Ground.__new__(Ground)
+        triangles = np.array([[[0., -3., 0.], [0., 3., 0.], [x, 0., -.3]] for x in (-3., 3.)])
+        ground._index(triangles, np.zeros((2, 3)), whole_route=True)
+        roots = np.array([[x, y, 0.] for x in (-1., 0., 1.) for y in (-.4, .4)])
+        shape = SimpleNamespace(roots=roots, height=.9, radius=1.1)
+        poses = np.tile(np.eye(4), (2, 1, 1))
+        shifts = np.zeros(2)
+        counts = Counter()
+        fit_roots(ground, shape, poses, np.zeros((2, 3)), np.ones(2, bool), shifts,
+                  counts, steep=np.array([False, True]))
+        self.assertEqual(counts['unresolved'], 0)
+        self.assertLess(np.linalg.norm(poses[0, 0, :3]), .6)
+        np.testing.assert_allclose(poses[1], np.eye(4), atol=1.e-12)
+        self.assertGreaterEqual(shifts[1], -.14*shape.height)
+        self.assertLess(shifts[1], -.07)
+        gaps = shifts[1]+.1*abs(roots[:, 0])
+        self.assertLessEqual(gaps.max(), .029)
+        self.assertGreaterEqual(np.median(gaps), -.22*shape.height)
 
     def test_repaint_requires_complete_painting_and_same_width(self):
         from banked_paint import validate_refresh

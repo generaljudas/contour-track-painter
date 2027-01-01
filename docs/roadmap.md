@@ -23,6 +23,10 @@ The editor supports three showcase choices, independent editable copies, a short
 
 ## Stage performance research
 
+- [x] Apply the existing wall repair to Forest Gravel. Distinguish uphill cuts and descending verges when fitting plants and loose stones.
+- [x] Build [Welsh hills and distant treelines](stage-performance/forest-hills.md) for Forest Gravel in source and compare the same saved painting against 0.3.29.
+- [ ] Drive a long forest survey with open ridges. Check the transition from spruce to distant treelines in both directions, at rally speed and different foliage settings. Keep the replay measurements separate from driver acceptance.
+
 The [29 December scenery study](stage-performance/landscape/README.md) measures open-field transitions, concentrations of structures, utilities, timber and Monte Carlo tree extent. Its constant-population grouping trials suggest testing both 80 and 128 m on a return bend. These are offline models. Use matched drive traces before changing defaults.
 
 The [original ACR and Contour study](stage-performance/README.md) compares ten original worlds and six Contour builds. El Habal already matches Elatia’s near-road foliage density closely. Start with these [independent experiments](stage-performance/README.md#5-what-to-change-in-contour) before reducing planting.

@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 from urllib.parse import quote
 
+from gallery import build_label
+
 
 def frame(shot, root, output):
     name = shot["file"]
@@ -64,6 +66,7 @@ def pairs(before, after, output, offset=0.):
     if not rows or (offset and len({row["before"]["metres"] for row in rows}) < 2):
         raise ValueError("No matched photos. Cropped runs need at least two common stations.")
     return dict(before=left["title"], after=right["title"], rows=rows,
+                original_build=build_label(left), revised_build=build_label(right),
                 skipped=len(left["shots"]) + len(right["shots"]) - 2*len(rows))
 
 

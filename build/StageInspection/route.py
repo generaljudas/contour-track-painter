@@ -155,4 +155,11 @@ def installed(stage, step, views, extra, *, desert=False, repeat=None):
         shots = plan(rows[:, 9], distances, p.gates, step, views, extra)
     info = dict(title=p.audit["title"], level=p.audit["level"], stage=stage,
                 plan=p.plan_id, length=p.gates[-1] - p.gates[0], shots=shots)
+    # Read the mounted build. The checkout used for inspection may be newer.
+    writers = p.audit.get("writers") or {}
+    horizon = p.audit.get("horizon") or {}
+    if "forest_version" in horizon:
+        info["forest_terrain"] = horizon["forest_version"]
+        if "forest" in writers:
+            info["forest_writer"] = writers["forest"]
     return info, p.mods.parents[2] / "Binaries" / "Win64"

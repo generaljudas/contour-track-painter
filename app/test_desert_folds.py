@@ -143,6 +143,28 @@ class FoldTests(TestCase):
         self.assertEqual(near['bounds_cm'][1][2], 1600+MAX_SHIFT*100.)
         self.assertEqual(result.report['anchors'], {'plants': 1})
 
+    def test_new_forest_edge_root_on_a_wide_repaired_survey(self):
+        p, f, normals, soil, lane = bank()
+        p[:, 1] += 9.
+        result = repair(p, f, normals, soil, lane)
+        root = [[24., 25., 17.4]]
+        offset, = result.support().offsets(root)
+        self.assertLess(offset, -.1)
+        outer = dict(copy_id='edge', bounds_cm=[[2200, 2300, 1600], [2600, 2700, 3400]])
+        outputs = [('cell/edge.umap', b'outer tree', (), '')]
+
+        def plant(raw, support, counts):
+            self.assertEqual(raw, b'outer tree')
+            self.assertAlmostEqual(support.offsets(root)[0], offset)
+            counts['trees'] += 1
+            return b'seated'
+
+        with patch('camber_scenery.dress', side_effect=plant) as write:
+            result.seat([outer], outputs, None, None)
+        self.assertEqual(write.call_count, 1)
+        self.assertEqual(result.report['anchors'], {'trees': 1})
+        self.assertEqual(outputs[0][1], b'seated')
+
     def test_limited_refinement_retains_a_closed_join(self):
         p, f, n, soil, lane = bank()
         with patch('desert_folds.MAX_INSERTS', 40):
@@ -164,11 +186,30 @@ class FoldTests(TestCase):
         np.testing.assert_allclose(out.heights, [0., .2, .3, .305])
         np.testing.assert_array_equal(out.points[[0, -1]], pts[:2])
 
-    def test_upgrade_only_full_desert_builds_and_keep_installed_camber(self):
+    def test_upgrade_gravel_builds_and_keep_installed_camber(self):
         from new_stage_cook import writers
         from workflow import requires_rebuild
-        for opts in ({}, {'forest': True}, {'driver_trial': True, 'wear': True}):
+        for opts in ({}, {'forest': True, 'pavement': True}, {'driver_trial': True, 'wear': True}):
             self.assertNotIn('terrain_folds', writers(**opts))
+        forest = writers(forest=True)
+        self.assertEqual(forest['terrain_folds'], VERSION)
+        self.assertNotIn('desert_cuts', forest)
+        job = dict(stage='lidar-111111111111', writers=forest,
+                   plan=dict(stage_version=dict(surround='forest_360')))
+        with patch('stage_protection.policies', return_value={}), patch('workflow._showcase', return_value=None):
+            self.assertFalse(requires_rebuild(job))
+            previous = dict(job, writers={k: v for k, v in forest.items() if k != 'terrain_folds'})
+            self.assertTrue(requires_rebuild(previous))
+            self.assertFalse(requires_rebuild(dict(previous, camber={})))
+            shipped = dict(previous['writers'], forest=11)
+            shipped.pop('forest_skyline')
+            shipped.pop('forest_banks')
+            unversioned = {k: v for k, v in forest.items() if k != 'forest_banks'}
+            self.assertTrue(requires_rebuild(dict(job, writers=unversioned)))
+            self.assertFalse(requires_rebuild(dict(job, writers=unversioned, camber={})))
+            self.assertTrue(requires_rebuild(dict(job, writers=shipped)))
+            self.assertFalse(requires_rebuild(dict(job, writers=shipped, camber={})))
+            self.assertTrue(requires_rebuild(dict(job, writers=dict(shipped, forest=12), camber={})))
         latest = writers(wear=True)
         old = latest.copy()
         self.assertEqual(old.pop('terrain_folds'), VERSION)

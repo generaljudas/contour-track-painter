@@ -7,6 +7,7 @@ import struct
 import numpy as np
 from scipy.spatial import cKDTree
 
+import forest_relief
 from horizon import _adjacency, _inside, _internal_seam, _normals, _rim, _triangulate
 
 RIM_BLEND_M = 1080.
@@ -222,6 +223,8 @@ def _exterior(track, rim, edges, ridge, forest=False, elatia=False):
             raise ValueError('North Wales terrain sampling changed. Check the showcase survey.')
 
     def elevations(variation):
+        if forest and track.road.get('surface') != 'asphalt':
+            return forest_relief.elevations(track, rim, exterior, distance, edge_height, samples)
         if forest:
             from habitat import noise, smooth
             # Pull nearby ridges out of a soft continuation of the survey.
@@ -282,6 +285,8 @@ def prepare_terrain(track, *, rim_normals=None, forest=False, elatia=False, rang
     import showcases
     row = showcases.identify(track)
     ridge = not forest and bool(row and row.get('hillside'))
+    woodland = forest and track.road.get('surface') != 'asphalt'
+    filter_m = forest_relief.FILTER_M if woodland else FOREST_FILTER_M
     elatia = elatia and not ridge and not forest
     rim, edges = _rim(track.road)
     centre, radius, step, tree, circle, angle, exterior, elevations = _exterior(track, rim, edges, ridge, forest, elatia)
@@ -331,7 +336,7 @@ def prepare_terrain(track, *, rim_normals=None, forest=False, elatia=False, rang
         heights = elevations(variation)
         points[len(rim):len(rim)+len(exterior), 2] = heights
         if forest or elatia:
-            far, ridge_normals = _forest_ridges(points, top, position_distance, 44. if elatia else FOREST_FILTER_M)
+            far, ridge_normals = _forest_ridges(points, top, position_distance, 44. if elatia else filter_m)
             heights = points[len(rim):len(rim)+len(exterior), 2]
         sites = []
         if elatia and ranges:
@@ -399,8 +404,8 @@ def prepare_terrain(track, *, rim_normals=None, forest=False, elatia=False, rang
         if rim_normals is not None:
             report['shared_normal_vertices'] = len(seam)
         if forest:
-            report.update(relief_m=round(float(np.ptp(heights)), 2), forest_version=6,
-                          ridge_filter_m=FOREST_FILTER_M, ridge_blend_m=[FOREST_KEEP_M, FOREST_BLEND_M])
+            report.update(relief_m=round(float(np.ptp(heights)), 2), forest_version=forest_relief.VERSION if woodland else 6,
+                          ridge_filter_m=filter_m, ridge_blend_m=[FOREST_KEEP_M, FOREST_BLEND_M])
         elif elatia:
             report.update(elatia_ridges=True, ridge_filter_m=44., mountain_sites=sites,
                           minimum_extent_m=4700.,
@@ -444,6 +449,40 @@ def append_section(pk, section, world, faces, material, reference):
     np.testing.assert_array_equal(meshes[-1][1], faces[:, [0, 2, 1]])
 
     return result
+
+
+def split_background(pk, world, faces, normals, rotation, far, uv, material, art=None):
+    """Separate the distant material on shared vertices, preserving all face indices."""
+    from cook import component
+    from goldhill_bend_native import with_dependencies
+    from native import add_materials
+    from procmesh import write_section
+    from project import game
+    from stagegen.extract.zen import Package
+
+    if not far.any() or far.all():
+        raise ValueError('Expected both a local surround and a distant valley.')
+    fs = game()
+    if fs.build != '26756580':
+        raise ValueError('Unsupported distant terrain material.')
+    if art is not None:
+        from types import SimpleNamespace
+        source = SimpleNamespace(read=lambda path: art[path][1] if path in art else fs.read(path))
+    else:
+        source = fs
+    extended, added = add_materials(pk, source, [material])
+    ref = added[material]
+    extended = with_dependencies(extended, {component(pk, True)[0]: [ref]})
+    ids, index = np.unique(faces[far], return_inverse=True)
+    triangles = index.reshape(-1, 3)
+    xyz = world[ids]
+    section = write_section(xyz, triangles, source_uv=np.stack([uv[ids], uv[ids]], axis=1),
+                            source_normals=normals[ids] @ rotation,
+                            source_tangents=np.broadcast_to(rotation[1], xyz.shape),
+                            source_colors=np.full(len(xyz), 0xffffffff, dtype=np.uint32))
+    cooked = Package(append_section(extended, section, xyz, triangles, material, ref))
+    near, index = np.unique(faces[~far], return_inverse=True)
+    return cooked, world[near], index.reshape(-1, 3), normals[near]
 
 
 def describe(report, parts, added_bytes):

@@ -1,5 +1,6 @@
 """Read-only scene inputs for Driver view. No world, build or project writes."""
 from functools import lru_cache
+from copy import copy
 import io
 import hashlib
 import tempfile
@@ -217,10 +218,14 @@ def _bank_normals(t, rim):
     return np.vstack((lane['normal'], normals))[indices]
 
 
-@lru_cache(1)
-def forest_landscape(t):
+@lru_cache(2)
+def forest_landscape(t, pavement=False):
     from dune_surround import prepare_terrain
-    return prepare_terrain(t, forest=True, rim_normals=lambda rim: _bank_normals(t, rim))(0)
+    # The draft selects the surface independently of the underlying survey.
+    # Do not mutate the shared track while preparing a different style.
+    styled = copy(t)
+    styled.road = {**t.road, 'surface': 'asphalt' if pavement else 'fine_gravel'}
+    return prepare_terrain(styled, forest=True, rim_normals=lambda rim: _bank_normals(styled, rim))(0)
 
 
 @lru_cache(1)
@@ -258,10 +263,10 @@ def _ridge_shapes(terrain, sites):
 
 
 @lru_cache(1)
-def surround(t, variation=0, imperial=False, forest=False, elatia=False):
+def surround(t, variation=0, imperial=False, forest=False, elatia=False, pavement=False):
     sites = []
     if forest:
-        v, f, normal, _ = forest_landscape(t)
+        v, f, normal, _ = forest_landscape(t, pavement)
     elif imperial:
         from imperial_dunes import ensure_survey, terrain
         ensure_survey()
@@ -436,7 +441,7 @@ def request(method, path, query, body, get_track):
             return forest_preview(t) if query.get('forest') == ['1'] else habitat_preview(t)
         return 'application/octet-stream', (surface(t, greece) if path == 'surface' else surround(
             t, int(query.get('variation', ['0'])[0]), query.get('imperial') == ['1'], query.get('forest') == ['1'],
-            query.get('elatia') == ['1']))
+            query.get('elatia') == ['1'], query.get('pavement') == ['1']))
     asset = query['asset'][0]
     if path == 'model':
         return 'application/octet-stream', model(
