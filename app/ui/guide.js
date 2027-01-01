@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const KEY='contour.firstTrackGuide.v1';
 const steps=[
  {title:'Try the practice road',text:'This optional guide walks you through painting a short section of Gold Hill Road, saving a draft and installing it for a drive. Choose Next to begin.'},
- {title:'Start a new track',text:"Choose New Track on the welcome screen or Project → New Track in the editor. We'll use a prepared road so you can start without finding or importing LiDAR.",target:'newTrack'},
+ {title:'Start a new track',text:"Choose New Track on the welcome screen or Project → New Track in the editor. We'll use a prepared road so you can start without finding or importing LiDAR.",target:'newTrack',extra:'Prefer to draw your own road? Choose Free Draw → Open Free Draw. Expand Free Draw tutorial below the road measurements for Pen controls and help with tight bends.'},
  {title:'Try Gold Hill',text:'Choose Practice Area, then Open Testing Area. This short surveyed section is a useful first test and is quicker to build than a full route.',target:'createSample'},
  {title:'Choose your scenery',text:'Pick an asset in the library on the left. The selected asset appears in Brush settings on the right. You can search or change the collection to explore.',target:'assetList'},
  {title:'Paint beside the road',text:'Press 1 to paint beside the road. Hold Ctrl and scroll for radius, or Alt and scroll for density. Press 2 to sample scenery and 3 to erase. Scroll to zoom or hold Space and drag to pan.',target:'viewport'},

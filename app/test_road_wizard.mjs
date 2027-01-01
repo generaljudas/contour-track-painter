@@ -125,6 +125,7 @@ const remaining=road('openRemaining','1.4');
 for(const text of ['ok instead can you make all the turns after this point wider and longer','Widen all remaining turns','widen the next turn then move the little arrow to the next turn and repeat'])
  assert.deepEqual((await roadReply(offline,local,text,[])).operation,remaining);
 assert.deepEqual((await roadReply(offline,local,'WIDEN THE NEXT TURN',[])).operation,road('openBends','1.4,1'));
+assert.match((await roadReply(offline,local,'how do I use the pen tool?',[])).reply,/Alt-drag a handle/);
 assert.match((await roadReply(offline,local,'how do i add a point to the already existing path?',[])).reply,/Add point/);
 assert.match((await roadReply(offline,local,'ok go',[{failed:true,outcome:'Tight inside edge'}])).reply,/No preview.*Tight inside/);
 assert.throws(()=>checkRoadAction('plan',road('openRemaining','2.5')));

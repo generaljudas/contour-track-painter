@@ -245,6 +245,8 @@ export async function roadReply(request,snapshot,text,turns,focus,fromPainter=fa
   return {operation:action('repairEdges','')};
  }
  if(state.bendRefit===1){
+  if(/\b(?:pen tool|pen mode|bezier|bézier|curve handles?|pen handles?)\b/.test(s)||/\b(?:use|find|activate) (?:the )?pen\b/.test(s))
+   return {reply:'Choose Pen (P) on the map. Click for a corner or drag as you place a point to set the curve. Select a point and drag a blue handle. Alt-drag a handle to adjust one side, or Alt-drag the point to link both sides again. Ctrl-click the point for automatic smoothing. Esc exits Pen. Expand Free Draw tutorial below the road measurements for a practice bend.'};
   if(/\b(?:add|insert|place)\s+(?:a |another |new )*point\b/.test(s)&&!/\b(?:end|extend|append)\b/.test(s))
    return {reply:'In plan view choose Add point beside Undo or press 2 in the map. Click the road between two white points, then drag the new point to reshape it. Esc cancels. Drag the gold point for a fixed hairpin.'};
   const command=s.replace(/^(?:ok |so |instead |please |can you |could you |i need |it doesn.t matter )+/,'');
