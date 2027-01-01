@@ -90,6 +90,12 @@ export function deletePoint(guide,points,index){
 
 // Use distance along the guide, so the other bank of a hairpin stays put.
 // Always start from the pointer-down snapshot, independently of event rate.
+export function pullRadius(from,to,units){
+ // A short nudge stays local. A larger correction needs a longer transition
+ // into the unedited road to avoid two sharp kinks on either side.
+ return Math.min(120,Math.max(30,Math.ceil(16*Math.sqrt(gap(from,to,units))+4)));
+}
+
 export function movePoint(guide,curve,index,target,radius,bounds){
  const {points,times}=curve,[x,y]=points[index];
  const dx=target[0]-x,dy=target[1]-y,split=guide[index].fraction;
@@ -112,6 +118,20 @@ export function movePoint(guide,curve,index,target,radius,bounds){
   return [Math.max(0,Math.min(bounds.width-1,item[0]+dx*weight)),
           Math.max(0,Math.min(bounds.height-1,item[1]+dy*weight))];
  });
+}
+
+// Several warnings can describe the entry, apex and exit of one hairpin.
+// Keep the actual coloured spans, but visit the whole bend in one zoom.
+export function inspectionAreas(spots,line){
+ const areas=[];
+ for(const s of spots){
+  const a=areas.at(-1);
+  if(a&&line[s.first][2]-line[a.last][2]<24&&line[s.last][2]-line[a.first][2]<65){
+   a.last=s.last;
+   if(s.level>a.level){a.level=s.level;a.reason=s.reason}
+  }else areas.push({...s});
+ }
+ return areas;
 }
 
 // Advisory checks in survey metres. A steady tight radius is fine as long
@@ -160,4 +180,14 @@ export function bendWarnings(line,units,width,first=0,last=line.length-1){
   spots.push({first:Math.max(first,start-1),last:Math.min(last,i+1),index:peak,level:levels[peak],reason:reasons[peak]});
  }
  return spots;
+}
+// Keep the original knots inside a selected stretch. A short sample just
+// inside a fresh cut keeps the first and last tangents close to the old curve.
+export function sectionPoints(curve,first,last){
+ const a=curve.line[first],b=curve.line[last];
+ const points=curve.controls.filter((_,i)=>curve.knots[i]>a[2]+.8&&curve.knots[i]<b[2]-.8);
+ const times=curve.knots.filter(t=>t>a[2]+.8&&t<b[2]-.8);
+ if(first>0&&(times[0]??b[2])-a[2]>6)points.unshift(curve.line[first+2].slice(0,2));
+ if(last<curve.line.length-1&&b[2]-(times.at(-1)??a[2])>6)points.push(curve.line[last-2].slice(0,2));
+ return [a.slice(0,2),...points,b.slice(0,2)];
 }

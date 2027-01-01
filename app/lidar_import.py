@@ -41,44 +41,65 @@ class TerrainRaster:
             if min(image.size) < 2 or self.width * self.height > MAX_PIXELS:
                 raise ValueError('Select a smaller terrain crop of at most 64 million elevation samples for this alpha.')
             tags = dict(image.tag_v2)
-            keys = _geokeys(tags)
-            if keys.get(1024) != 1 or 34264 in tags:
-                raise ValueError('Select a north-up projected GeoTIFF; geographic longitude/latitude and rotated grids are not supported yet.')
-            self.epsg = int(keys.get(3072, 0))
-            known_metre_crs = (32601 <= self.epsg <= 32660 or 32701 <= self.epsg <= 32760
-                               or 26901 <= self.epsg <= 26923 or 6340 <= self.epsg <= 6348
-                               or self.epsg in (27700, 2154, 2193, 3067))
-            if keys.get(3076) != 9001 and not (3076 not in keys and known_metre_crs):
-                raise ValueError('The GeoTIFF horizontal coordinate units must be metres.')
-            if keys.get(4099, 9001) != 9001:
-                raise ValueError('Convert vertical elevation units to metres before importing.')
-            scale = tags.get(33550, ())
-            tie = tags.get(33922, ())
-            if len(scale) != 3 or len(tie) != 6 or not all(math.isfinite(v) for v in (*scale, *tie)):
-                raise ValueError('The GeoTIFF needs one finite pixel scale and tie point.')
-            self.scale = np.asarray(scale[:2], float)
-            if not np.all((self.scale > 0) & (self.scale <= 10)):
-                raise ValueError('Use a ground-elevation grid with a resolution of 10 metres or better.')
-            point_pixels = keys.get(1025, 1) == 2
-            self.offset = np.array([tie[3] - tie[0]*scale[0], tie[4] + tie[1]*scale[1]], float)
-            self.pixel_shift = 0.0 if point_pixels else 0.5
+            from survey_ground import check_band
+            check_band(image)
+            self.read_grid(tags)
             if not np.issubdtype(np.asarray(image).dtype, np.number):
                 raise ValueError('The GeoTIFF must contain numeric elevations.')
             self.values = np.asarray(image, dtype=np.float32).copy()
-            nodata = tags.get(42113)
-            if nodata is not None:
-                try:
-                    if isinstance(nodata, bytes):
-                        nodata = nodata.decode('ascii')
-                    missing = float(str(nodata).strip('\x00 '))
-                except ValueError as exc:
-                    raise ValueError('The GeoTIFF has unreadable NoData metadata.') from exc
-                self.values[self.values == missing] = np.nan
-            self.values[~np.isfinite(self.values)] = np.nan
+            self.clean(self.values)
         if not np.isfinite(self.values).any():
             raise ValueError('The elevation file contains no usable ground samples.')
         with self.path.open('rb') as source:
             self.sha256 = hashlib.file_digest(source, 'sha256').hexdigest()
+
+    def read_grid(self, tags):
+        """Use identical georeferencing rules for a full raster and a window."""
+        keys = _geokeys(tags)
+        if keys.get(1024) != 1 or 34264 in tags:
+            raise ValueError('Select a north-up projected GeoTIFF; geographic longitude/latitude and rotated grids are not supported yet.')
+        self.epsg = int(keys.get(3072, 0))
+        known_metre_crs = (32601 <= self.epsg <= 32660 or 32701 <= self.epsg <= 32760
+                           or 26901 <= self.epsg <= 26923 or 6340 <= self.epsg <= 6348
+                           or self.epsg in (27700, 2154, 2193, 3067))
+        if keys.get(3076) != 9001 and not (3076 not in keys and known_metre_crs):
+            raise ValueError('The GeoTIFF horizontal coordinate units must be metres.')
+        from survey_ground import band_settings
+        z_unit, band_scale, band_offset = band_settings(tags, keys)
+        self.height_unit = z_unit
+        self.vertical_epsg = keys.get(4096) if keys.get(4096) not in (None, 0, 32767) else None
+        if z_unit not in (None, 9001) or band_scale != 1 or band_offset:
+            raise ValueError('Convert the elevation band to heights in metres before importing.')
+        if not known_metre_crs and self.epsg not in (0, 32767):
+            from survey_ground import _epsg, _unit
+            actual = _epsg(self.epsg)
+            if not actual.is_projected or any(_unit(a) != 9001 for a in actual.axis_info[:2]):
+                raise ValueError('The map unit disagrees with the projection. Check the horizontal units.')
+        scale = tags.get(33550, ())
+        tie = tags.get(33922, ())
+        if len(scale) != 3 or len(tie) != 6 or not all(math.isfinite(v) for v in (*scale, *tie)):
+            raise ValueError('The GeoTIFF needs one finite pixel scale and tie point.')
+        self.scale = np.asarray(scale[:2], float)
+        if not np.all((self.scale > 0) & (self.scale <= 10)):
+            raise ValueError('Use a ground-elevation grid with a resolution of 10 metres or better.')
+        if keys.get(1025, 1) not in (1, 2) or scale[2] not in (0, 1) or tie[2] or tie[5]:
+            raise ValueError('Check the pixel convention and vertical transform before importing this grid.')
+        point_pixels = keys.get(1025, 1) == 2
+        self.offset = np.array([tie[3] - tie[0]*scale[0], tie[4] + tie[1]*scale[1]], float)
+        self.pixel_shift = 0.0 if point_pixels else 0.5
+        self.nodata = tags.get(42113)
+
+    def clean(self, values):
+        nodata = self.nodata
+        if nodata is not None:
+            try:
+                if isinstance(nodata, bytes):
+                    nodata = nodata.decode('ascii')
+                missing = float(str(nodata).strip('\x00 '))
+            except ValueError as exc:
+                raise ValueError('The GeoTIFF has unreadable NoData metadata.') from exc
+            values[values == missing] = np.nan
+        values[~np.isfinite(values)] = np.nan
 
     def world(self, pixels):
         pixels = np.asarray(pixels, float)

@@ -26,8 +26,8 @@ export function replacementApproval(plan){
  return {replace_content:current};
 }
 export class WorkflowUI {
- constructor({rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement,beforeBuild}){
-  Object.assign(this,{rpc,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement,beforeBuild,pollToken:0,draftListToken:0,deletedToken:0,job:null});
+ constructor({rpc,scopeChanged,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement,beforeBuild}){
+  Object.assign(this,{rpc,scopeChanged,checkpoint,restore,openStage,showShowcase,current,note,guide,showPlacement,beforeBuild,pollToken:0,draftListToken:0,deletedToken:0,job:null});
   $('saveDraft').onclick=()=>this.saveCurrent().catch(e=>this.fail(e));
   $('quickSave').onclick=()=>$('saveDraft').click();
   $('saveAs').onclick=()=>this.openSaveAs();
@@ -401,6 +401,7 @@ export class WorkflowUI {
   }}catch(e){this.fail(e);}
  }
  render(){
+  this.scopeChanged?.();
   const {doc,name,revision,pending}=this.current(),job=this.job,busy=active(job);
   const showing=!!this.showcaseStage&&job?.stage===this.showcaseStage;
   $('keepPainting').textContent=showing?'Close':'Keep painting';

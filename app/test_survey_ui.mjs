@@ -16,7 +16,7 @@ const html=await readFile(new URL('./ui/index.html',import.meta.url),'utf8');
 const chooser=html.match(/<dialog id="newTrackDialog"[\s\S]*?<\/dialog>/)?.[0];
 assert.ok(chooser,'New Track dialog is present');
 const actions=[...chooser.matchAll(/<button[^>]*\bid="([^"]+)"/g)].map(match=>match[1]);
-assert.deepEqual(actions,['resumeSketch','openFreeDraw','importSketch','openSurvey','driveShowcase','editShowcase','createSample']);
+assert.deepEqual(actions,['resumeSketch','openFreeDraw','importSketch','openSurvey','surveyFileHelp','driveShowcase','editShowcase','createSample']);
 assert.match(chooser,/id="sketchFile" type="file" accept=".json,application\/json"/);
 assert.doesNotMatch(chooser,/id="starterChoice"/);
 
@@ -33,7 +33,7 @@ let opened;
 editor.start=selected=>{opened=selected};
 window.contourLidarPicked(paths);
 assert.deepEqual(opened,paths);
-console.log('New Track offers one LiDAR import action wired to the desktop picker.');
+console.log('New Track offers the LiDAR picker and optional file help.');
 
 const map=editor.map,insert=controls.get('surveyInsert'),undo=controls.get('surveyUndo');
 const create=controls.get('surveyCreate'),del=controls.get('surveyDelete');
@@ -44,7 +44,7 @@ function key(key,extra={}){
 }
 controls.get('surveyRadius').value='30';
 map.setPointerCapture=()=>{};
-for(const button of [create,insert,del])button.setAttribute=(key,value)=>{button[key]=value};
+for(const button of [create,insert,del,controls.get('surveyPan')])button.setAttribute=(key,value)=>{button[key]=value};
 Object.assign(editor,{token:'survey',source:{width:400,height:200},z:2,units:[1,2],origin:[0,0],
  screen:([x,y])=>[10+2*x,20+4*y],pixel:([x,y])=>[(x-10)/2,(y-20)/4],draw:()=>{}});
 const pointer=(offsetX,offsetY)=>({offsetX,offsetY,button:0});
@@ -202,3 +202,133 @@ assert.throws(()=>replace.apply(),/changed/);
 editor.undo();
 assert.equal(editor.guide,beforeGPX);
 console.log('Trace and GPX tools, deletion, shortcuts, dragging, undo and preview-only guards passed.');
+const {roadReply}=await import('./ui/road_wizard.js');
+const noNetwork=()=>{throw Error('Survey request left the local review')};
+editor.source={width:400,height:200};
+editor.resetGuide([[20,70],{fraction:.5},[340,70]]);
+const prior=editor.guide;
+let checked;
+editor.call=async(method,args)=>{
+ assert.equal(method,'inspect_line');
+ checked=args;
+ return {length:320,width_m:args.width_m};
+};
+const live=editor.wizard();
+assert.match((await roadReply(noNetwork,live,'Check my current guide',[])).reply,/16 m/);
+assert.deepEqual(checked.route_pixels,[[20,70],[340,70]]);
+const change=await roadReply(noNetwork,live,'Move my GPX 4 m north',[]);
+assert.deepEqual(checked.route_pixels,[[20,68],[340,68]]);
+assert.equal(editor.guide,prior);
+assert.deepEqual(change.surveyShift,[0,4]);
+assert.ok(editor.ghost.length);
+const pending=[{outcome:'Proposed only.',surveyShift:change.surveyShift}];
+const smaller=await roadReply(noNetwork,live,'Actually just 2 metres',pending);
+assert.deepEqual(checked.route_pixels,[[20,69],[340,69]]);
+change.plan.discard();
+assert.ok(editor.ghost.length);
+assert.throws(change.plan.apply,/changed/);
+const reversed=await roadReply(noNetwork,live,'The other way, please',pending);
+assert.deepEqual(checked.route_pixels,[[20,72],[340,72]]);
+reversed.plan.apply();
+assert.deepEqual(editor.points,[[20,72],[180,72],[340,72]]);
+assert.deepEqual(editor.guide[1],{fraction:.5});
+editor.undo();
+assert.equal(editor.guide,prior);
+await assert.rejects(roadReply(noNetwork,editor.wizard(),'Shift 200 m west',[]),/outside/);
+assert.match((await roadReply(noNetwork,editor.wizard(),'The line looks shifted 20 m east',[])).reply,/which direction/);
+assert.match((await roadReply(noNetwork,editor.wizard(),'Shift it 20 m',[])).reply,/Which way/);
+editor.call=async()=>({length:320,width_m:4.2,warning:'Missing ground near 17 m',gap:{pixel:[37,90]}});
+const diagnosed=await roadReply(noNetwork,editor.wizard(),'Show me the gap',[]);
+assert.match(diagnosed.reply,/17 m/);
+assert.deepEqual(editor.issuePin,[37,90]);
+editor.setGuide([[20,75],[330,75]]);
+assert.equal(editor.issuePin,null);
+editor.call=async()=>{editor.setGuide([[30,75],[330,75]]);return {length:310,width_m:4.2}};
+await assert.rejects(roadReply(noNetwork,editor.wizard(),'Recheck the line',[]),/changed/);
+console.log('Current guide checks, measured map shifts, preserved handles, stale previews and Undo passed.');
+globalThis.Image=class{async decode(){}};
+const log=[];
+const originalGuide=editor.guide,source={filename:'vertical.tif',width:400,height:200,
+ resolution_m:[1,2],height_adjust:true,coverage:{low:300,high:400,missing:0,cells:80000}};
+editor.source=source;editor.report=null;
+controls.get('surveyGround').checked=true;
+editor.call=async(method,args)=>{
+ log.push([method,args]);
+ if(method==='prepare_ground')return {preview:'data:image/png;base64,abc',revision:'latest',source:{
+  ...source,height_unit:'metres',height_adjust:false,crs_epsg:32613,coverage:{low:91,high:122,missing:0,cells:80000},
+  conversion:{same_grid:true,height_units:'feet',units_from:'user',input_epsg:32613,output_epsg:32613}}};
+ if(method==='use_ground')return {token:'converted'};
+ throw Error(method);
+};
+const beforeHeight=editor.wizard();
+const fix=await roadReply(noNetwork,beforeHeight,'Z is in international feet',[]);
+assert.equal(editor.source,source);
+assert.equal(editor.guide,originalGuide);
+assert.equal(controls.get('surveyGround').checked,true);
+assert.deepEqual(log,[['prepare_ground',{height_unit:9002}]]);
+await fix.plan.apply();
+assert.equal(editor.token,'converted');
+assert.equal(editor.guide,originalGuide);
+assert.equal(editor.source.height_unit,'metres');
+assert.equal(controls.get('surveyGround').checked,false);
+assert.deepEqual(log.at(-1),['use_ground',{revision:'latest'}]);
+assert.equal(beforeHeight.current(),false);
+await assert.rejects(fix.plan.apply(),/changed/);
+assert.equal(log.length,2);
+editor.resetGuide([]);editor.source={view_only:'Need a complete file.',advice:{convertible:false}};
+editor.render();
+assert.equal(controls.get('surveyWizard').hidden,false);
+assert.equal(controls.get('surveyNext').hidden,true);
+assert.equal(editor.editable,false);
+const blocked=editor.wizard();
+blocked.pick();
+assert.equal(messages.length,1);
+blocked.pickGround();
+assert.deepEqual(messages.at(-1),{type:'pick-lidar'});
+assert.equal((await roadReply(noNetwork,blocked,'Can I choose a different file?',[])).pickGround,true);
+console.log('Ground copy waits for explicit use, preserves guide coordinates, clears confirmation and rejects stale requests.');
+const cloudGrid={minimum_m:1,measured_only:false,measured_cells:79000,estimated_cells:850};
+const cloud={filename:'class2.laz',width:400,height:200,resolution_m:[1,1],crs_epsg:32613,
+ point_count:470000,ground_points:188000,cloud_grid:cloudGrid,height_unit:'metres',
+ coverage:{low:10,high:80,cells:80000,missing:150}};
+editor.setGround('raw',cloud,{});
+const handGuide=[[20,70],{fraction:.5},[340,70]];
+editor.setGuide(handGuide);
+const oldReport=editor.report={counts:{segments:1},total:2,choices:[{points:[[25,75],[210,75]],segment:1,first:1,last:2,length:185}]};
+editor.edits=[{before:[[40,70],[340,70]],gpx:true},{index:1,removed:[{fraction:.5}]}];
+const oldEdits=editor.edits;
+const nextReport={...oldReport,choices:[{points:[[12.25,37.25],[155,37.25]],segment:1,first:1,last:2,length:285.5}]};
+const lessDense={...cloud,width:200,height:100,resolution_m:[2,2],
+ cloud_grid:{...cloudGrid,measured_cells:19800,estimated_cells:0,measured_only:true},
+ coverage:{low:10.1,high:79.8,cells:20000,missing:200}};
+controls.get('surveyGround').checked=true;
+editor.call=async(method,args)=>{
+ if(method==='use_ground'){assert.deepEqual(args,{revision:'grid2'});return {token:'new-grid'}}
+ assert.equal(method,'prepare_ground');
+ assert.equal(args.grid_m,2);
+ assert.equal(args.measured_only,true);
+ assert.deepEqual(args.route_pixels,[[20,70],[340,70]]);
+ return {preview:'data:image/png;base64,abc',revision:'grid2',source:lessDense,report:nextReport,
+  line:{length:320,width_m:4.2,warning:'New hole near 270 m.'}};
+};
+const oldGrid=editor.wizard();
+const coarser=await roadReply(noNetwork,oldGrid,'Preview a two metre grid with measured points only',[]);
+assert.match(coarser.plan.summary,/285.5 m.*185 m/);
+assert.match(coarser.plan.summary,/320 m.*270 m/);
+assert.match(coarser.plan.summary,/0 estimated/);
+assert.equal(editor.source,cloud);
+assert.equal(editor.guide,handGuide);
+assert.equal(editor.edits,oldEdits);
+assert.equal(editor.report,oldReport);
+assert.equal(controls.get('surveyGround').checked,true);
+await coarser.plan.apply();
+assert.equal(editor.source,lessDense);
+assert.equal(editor.report,nextReport);
+assert.equal(controls.get('surveyGround').checked,false);
+assert.deepEqual(editor.guide,[[9.75,34.75],{fraction:.5},[169.75,34.75]]);
+assert.deepEqual(editor.edits[1].removed,[{fraction:.5}]);
+assert.equal(oldGrid.current(),false);
+await assert.rejects(coarser.plan.apply(),/changed/);
+editor.undo();editor.undo();
+assert.deepEqual(editor.guide,[[19.75,34.75],[169.75,34.75]]);
+console.log('Cloud grid preview compares GPX sections, preserves edited coordinates, handles and undo history.');

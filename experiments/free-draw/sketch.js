@@ -534,9 +534,9 @@ function wizardSketch(){
     peakGrade:route.peak,relief:line.length?Math.max(...line.map(p=>p.z))-Math.min(...line.map(p=>p.z)):0,
     widthRange:[Math.min(...doc.width.map(p=>p[1])),Math.max(...doc.width.map(p=>p[1]))]};
   if(length)Object.assign(state,{roadMath:1,survey:RoadMath.inspect(route,station)});
-  function propose(kind,value,span,terrain,width){
+  function propose(kind,value,span,terrain,width,drive={}){
     if(kind==='design'){
-      const {checked,lo,hi,finish:end,a,stats,before:original,trials}=RoadMath.solve(route,station,value);
+      const {checked,lo,hi,finish:end,stats,before:original,trials}=RoadMath.solve(route,station,value);
       const plan=finish(checked,false,[]);
       const sample=(r,to)=>Array.from({length:301},(_,i)=>{
         const p=Banking.sample(r,lo+(to-lo)*i/300);
@@ -544,8 +544,8 @@ function wizardSketch(){
       });
       const comparison=[sample(route,hi),sample(checked,end)];
       const radius=k=>k<.0001?'straight':Math.round(1/k)+' m';
-      const summary='Design · '+Math.round(lo)+'–'+Math.round(hi)+' m · '+trials.filter(t=>!t.error).length+
-        ' of '+trials.length+' trials valid · selected a = '+a+'\n'+
+      const changes=RoadMath.bendChanges(route,checked,station,lo,hi);
+      const summary=changes+'Section '+Math.round(lo)+'–'+Math.round(hi)+' m\n'+
         'Tightest sampled radius '+radius(original.peak)+' → '+radius(stats.peak)+
         ' · peak grade '+original.grade.toFixed(1)+' → '+stats.grade.toFixed(1)+'%\n'+
         'Width '+stats.minWidth.toFixed(1)+'–'+stats.maxWidth.toFixed(1)+' m · gold original, blue proposed.'+plan.summary;
@@ -563,22 +563,35 @@ function wizardSketch(){
       return {...plan,summary,comparison:[samples(route),samples(checked)]};
     }
     if(kind==='stage'){
-      const {road,bends,hairpins}=generateStage(FreeDraw,value,span,terrain,width);
-      const {line}=road;
-      const samples=line.filter((p,i)=>i%4===0||p===line.at(-1)).map(p=>[p.x,p.y,p.z]);
-      const heights=samples.map(p=>p[2]);
-      const relief=Math.round(Math.max(...heights)-Math.min(...heights));
-      const summary=(road.length/1000).toFixed(2)+' km · '+width+' m wide · '+relief+' m of relief\n'+
-        bends+' linked bends'+(hairpins?' including '+hairpins+' hairpin'+(hairpins===1?'':'s'):'')+
-        '. Banked corners and a '+(terrain==='flat'?'flat road':terrain==='rolling'?'rolling profile':terrain)+'.'+
-        (doc.path.length?' Replaces this sketch, including all profiles. Undo restores it.':'');
-      return {summary,samples,apply(blind){
-        if(!current())throw Error('The sketch or position changed. Ask again here.');
-        edit(road.doc,true);
-        $('seek').value=0;
-        if(blind){setMini(false);enterRide('camber')}
-        else paint();
-      }};
+      const {road,hairpins,clearOfHairpins}=generateStage(FreeDraw,value,span,terrain,width,Math.random,drive);
+      if(drive.noHairpins&&!clearOfHairpins)throw Error('That layout still has a hairpin. Try another layout.');
+      return stagePlan(width);
+      function stagePlan(width){
+        const {line}=road;
+        const samples=line.filter((p,i)=>i%4===0||p===line.at(-1)).map(p=>[p.x,p.y,p.z]);
+        const describe=style=>({wild:'technical',breather:'room to breathe',gentle:'gentle',nervous:'quick linked turns'})[style]??style;
+        const labels=drive.sequence?.length===3?['Opening','middle','finish']:['First half','second half'];
+        const heights=samples.map(p=>p[2]);
+        const relief=Math.round(Math.max(...heights)-Math.min(...heights));
+        const summary=(road.length/1000).toFixed(2)+' km · '+width+' m wide · '+relief+' m of relief\n'+
+          RoadMath.inspect(road,0).totalBends+' measured turns'+(hairpins?' including '+hairpins+' hairpin'+(hairpins===1?'':'s'):'')+
+          '. '+(drive.noHairpins?'No generated hairpins. ':'')+
+          (drive.sequence?drive.sequence.map((style,i)=>labels[i]+' – '+describe(style)).join(', ')+'. ':'')+
+          (drive.pass?'Climb then descent, crest near '+Math.round(road.length/2)+' m.':
+          'Banked corners and a '+(terrain==='flat'?'flat road':terrain==='rolling'?'rolling profile':terrain)+'.')+
+          (doc.path.length?' Replaces this sketch, including all profiles. Undo restores it.':'');
+        return {summary,samples,clearOfHairpins,withWidth(next){
+          if(!current())throw Error('The sketch changed. Ask again here.');
+          if(!Number.isFinite(next)||next<3||next>12)throw Error('Choose a width from 3 to 12 m.');
+          return stagePlan(next);
+        },apply(blind){
+          if(!current())throw Error('The sketch or position changed. Ask again here.');
+          edit({...road.doc,width:FreeDraw.constant(width)},true);
+          $('seek').value=0;
+          if(blind){setMini(false);enterRide('camber')}
+          else paint();
+        }};
+      }
     }
     return combine([[kind,value,span]]);
   }
@@ -644,7 +657,68 @@ function wizardSketch(){
         edit(checked.doc,fit);
       }};
   }
-  return {state,current,propose,combine};
+  // This plan stays in the editor. Only measurements go into the conversation.
+  function fitCorner(index,goal){
+    if(!current())throw Error('The sketch changed. Ask again here.');
+    const result=RoadMath.fitCorner(route,index,goal);
+    if(!result)return;
+    const {checked,bend,after,lo,hi,was,now,reach,lift}=result;
+    const plan=finish(checked,false,[]);
+    const points=r=>Array.from({length:201},(_,i)=>{
+      const s=lo+(hi-lo)*i/200,p=Banking.sample(r,s);
+      return [p.x,p.y,p.z,p.width,p.camber,1000*Math.abs(RoadMath.curvature(r,s))];
+    });
+    const graphs=[],summary=['Turn '+(index+1)+' · '+(bend[2]>0?'right':'left')+' · '+Math.round(lo)+'–'+Math.round(hi)+' m'];
+    const part=goal.part==='entry'?'Entry':goal.part==='exit'?'Exit':'Apex';
+    if(goal.apexShift)summary.push('Tightest point '+bend[4]+' → '+after[4]+' m from the start');
+    if(goal.percent||goal.apexShift){
+      graphs.push('curve');
+      summary.push('Minimum sampled radius '+bend[3]+' → '+after[3]+' m');
+      let offset=0;
+      for(let s=lo;s<=hi;s+=.5){
+        const a=Banking.sample(route,s),b=Banking.sample(checked,s);
+        offset=Math.max(offset,Math.hypot(a.x-b.x,a.y-b.y));
+      }
+      const shift=offset<1?(100*offset).toFixed(1)+' cm':offset.toFixed(2)+' m';
+      summary.push('Largest centerline movement '+shift);
+    }
+    if(goal.relief){
+      graphs.push('rise');
+      const z=Banking.sample(route,now.s).z;
+      summary.push(part+' height at '+Math.round(now.s)+' m · '+z.toFixed(2)+' → '+now.z.toFixed(2)+' m');
+      const a=Banking.sample(checked,now.s-reach/2).grade,b=Banking.sample(checked,now.s+reach/2).grade;
+      const shape=a>0&&b<0?'Crest':a<0&&b>0?'Dip':'Slope';
+      summary.push(shape+' · approach '+a.toFixed(1)+'%, departure '+b.toFixed(1)+'%');
+    }
+    if(goal.camber!==undefined){
+      const tilt=v=>Math.abs(v)<.05?'level':Math.abs(v).toFixed(1)+'% '+(v*bend[2]<0?'inward':'outward');
+      graphs.push('camber');
+      summary.push(part+' camber '+tilt(was.camber)+' → '+tilt(now.camber));
+    }
+    if(goal.width!==undefined||goal.widthDelta){
+      graphs.push('width');
+      summary.push(part+' width '+was.width.toFixed(2)+' → '+now.width.toFixed(2)+' m');
+    }
+    summary.push('Other bend radii and stage length held. Gold is the original, blue is the preview.');
+    return {...plan,summary:summary.join('\n'),comparison:[points(route),points(checked)],graphs,
+      radius:after[3],changedBend:after,bounds:[lo,hi],
+      lift,heightAfter:now.z,widthBefore:was.width,widthAfter:now.width,bankBefore:-Math.sign(bend[2])*was.camber};
+  }
+  return {state,current,propose,combine,fitCorner,
+    cornerSurface:([start,end,angle,,apex],part)=>{
+      const s=part==='entry'?(3*start+end)/4:part==='exit'?(start+3*end)/4:apex;
+      const p=Banking.sample(route,s);
+      return {width:p.width,camber:-Math.sign(angle)*p.camber,z:p.z};
+    },
+    anchor:([start,end,angle,,apex])=>({
+      side:angle>0?'right':'left',apex,count:route.handles.length,
+      first:Math.max(0,route.handles.findIndex(p=>p.s>=start)-2),
+      last:Math.min(route.handles.length-1,route.handles.findLastIndex(p=>p.s<=end)+2)
+    }),
+    shapeSection:(from,to,goal,pin)=>RoadMath.shapeSection(route,from,to,goal,pin),
+    // Numbered corners use the full local survey. Keep the planner payload bounded.
+    allBends:()=>RoadMath.inspect(route,station,true).bends,
+    tune:(indexes,percent,full)=>RoadMath.fitBends(route,station,indexes,percent,full)};
 }
 
 // The desktop editor embeds the same drawing surface. Its parent owns the

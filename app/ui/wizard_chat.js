@@ -56,12 +56,12 @@ export function conversation(log,editor){
   row.append(buttons);
  }
  function clear(){log.replaceChildren();previous='';turns.length=0}
- function road(text,turns){
+ function road(text,turns,message){
   const stage=editor.read().survey?.stage,key=stage?.key;
   const available=stage?.source?.kind==='contour-sketch/1'&&editor.editRoad;
   const preview=available&&text&&editor.previewRoad;
-  say(available?(preview?'I’ll take your request into Free Draw at this spot. You can review the changes together before applying them to a copy.':'Open the sketch to reshape this road. You can carry over scenery that still fits.'):
-   'This road has no editable Free Draw sketch. For a measured route, import the survey again and trace a new line. For an invented route, choose New Track → Open Free Draw.');
+  say(message??(available?(preview?'I’ll take your request into Free Draw at this spot. You can review the changes together before applying them to a copy.':'Open the sketch to reshape this road. You can carry over scenery that still fits.'):
+   'This road has no editable Free Draw sketch. For a measured route, import the survey again and trace a new line. For an invented route, choose New Track → Open Free Draw.'));
   if(available){
    const b=document.createElement('button');
    b.type='button';b.textContent=preview?'Preview road edits':'Edit sketch';

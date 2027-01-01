@@ -157,3 +157,74 @@ const corrected=await designPreview(repairDesign,designer,'Ease the width',[],{o
 assert.ok(current);
 corrected.plan.apply();
 assert.throws(()=>corrected.plan.apply(),/changed/);
+
+// Local drive descriptions and revisions must work without an account or network.
+const blankRoad={state:{...fresh.state,points:0,sketchEdits:1}};
+const pass=await roadReply(offline,blankRoad,
+ 'Draw a 4 km stage, fast at first then technical. Climb followed by a descent. No hairpins.',[]);
+assert.deepEqual(pass.drive,{pass:true,sequence:['fast','wild'],noHairpins:true});
+const pendingPass=[{outcome:'Proposed only.',actions:[pass.operation],drive:pass.drive,clearOfHairpins:true}];
+for(const text of ['Yes','Sounds good, draw it for me.','Looks good','No hairpins please']){
+ const accepted=await roadReply(offline,blankRoad,text,pendingPass);
+ assert.equal(accepted.reuse,true);
+ assert.equal(accepted.operation,undefined);
+}
+const wider=await roadReply(offline,blankRoad,'Actually make it 7 m wide',pendingPass);
+assert.equal(wider.keepLayout,true);
+assert.equal(wider.operation.detail.split(',')[3],'7');
+assert.deepEqual(wider.drive,pass.drive);
+const unclear=await roadReply(offline,local,"It's too wide.",[]);
+assert.match(unclear.reply,/lane.*corners/);
+const lane=await roadReply(offline,{state:{...local.state,width:5.5,variableWidth:false}},'the lane',
+ [{request:"It's too wide.",reply:unclear.reply}]);
+assert.deepEqual(lane.operation,road('roadWidth','5'));
+const scene={state:{...designing,survey:{bends:[[120,160,30,80,130],[180,240,-30,50,200],[260,300,40,60,280]]}},
+ tune:(indexes,percent)=>({from:100,to:400,right:String(percent)})};
+const target=await roadReply(offline,scene,'Tighten the second right a little',[]);
+assert.deepEqual(target.target,{indexes:[2],percent:-8});
+const again=await roadReply(offline,scene,'Make that 10% instead',
+ [{target:target.target,actions:[target.operation],outcome:'Proposed only.'}]);
+assert.deepEqual(again.target,{indexes:[2],percent:-10});
+for(const text of ["Don't tighten the second right",'How do I tighten the second right?',
+ 'Tighten the second right and open the first left','Tighten the second right and save'])
+ assert.equal((await roadReply(offline,scene,text,[])).operation,undefined);
+
+import {appliedTurn,driveMemory,rememberTurn,rhythm,sectionRequest} from './ui/road_memory.js';
+const stages=['gentle','nervous','breather'];
+assert.deepEqual(rhythm('a gentle opening, a nervous middle and room to breathe at the finish'),stages);
+assert.deepEqual(rhythm('the opening is a warm-up, the middle nervous, the finish a breather'),stages);
+const session=[];
+const baseRoad={request:'6 m wide instead',originalBrief:'Start gently, nervous middle, no hairpins',
+ actions:[road('stage','3000,flowing,rolling,6')],drive:{sequence:stages,noHairpins:true}};
+rememberTurn(session,baseRoad);
+appliedTurn(session,baseRoad);
+rememberTurn(session,{preference:'Keep momentum in my low-powered car'});
+const testAnchor={first:6,last:11,count:120,apex:292,side:'right'};
+rememberTurn(session,{protect:testAnchor});
+const middle={request:'Nervous middle',actions:[design({right:'1'})],feel:{zone:'middle',delta:6}};
+rememberTurn(session,middle);appliedTurn(session,middle);
+rememberTurn(session,{request:'Nervous finish',outcome:'Superseded before applying.'});
+for(let i=0;i<35;i++)rememberTurn(session,{request:'Show the radius near '+i*50+' m'});
+assert.equal(session.filter(t=>!t.preference).length,24);
+const memory=driveMemory(session);
+assert.equal(memory.initial.request,baseRoad.originalBrief);
+assert.deepEqual(memory.userPreferences,['Keep momentum in my low-powered car']);
+assert.deepEqual(memory.neverApplied,['Nervous finish']);
+assert.equal(memory.finish,undefined);
+assert.equal(memory.middle[0].feel.delta,6);
+const revisit=sectionRequest('Back to the middle. Dial that back a bit.',{
+ state:{length:3000},shapeSection(from,to,goal,pin){
+  assert.deepEqual([from,to,goal,pin],[1000,2000,-3,testAnchor]);
+  return {spec:{from,to,right:'k 25 *'},delta:-3};
+ }
+},session);
+assert.equal(revisit.feel.remaining,2.8);
+const protectedScene={state:{length:3000},shapeSection(){throw Error('No edit expected')}};
+for(const msg of ['Do not make the middle nervous','What made the finish nervous?',
+ 'Give me a breather in the last 300 m','Make the second right calmer','Make the middle nervous and save'])
+ assert.equal(sectionRequest(msg,protectedScene,session),undefined);
+const replacement={request:'A fresh stage',actions:[road('stage','2000,fast,flat,6')]};
+rememberTurn(session,replacement);appliedTurn(session,replacement);
+assert.deepEqual(session,[replacement]);
+assert.equal(driveMemory(session).preserveDuringSectionEdits,undefined);
+assert.equal(driveMemory(session).userPreferences,undefined);

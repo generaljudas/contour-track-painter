@@ -187,7 +187,12 @@ dialog:has(>.road-wizard:not([hidden])){--wizard-space:320px}
 .rw-privacy{color:#526758;font-size:11px;line-height:1.4;padding:3px 13px 13px}
 #camber:has(>.road-wizard:not([hidden])) .cb-top{flex-wrap:wrap}
 #camber:has(>.road-wizard:not([hidden])) #cbPicker{top:90px}
+#newTrackDialog[open]:has(>.road-wizard:not([hidden])){width:1140px;padding-right:350px;min-height:min(520px,92vh)}
+.rw-options details button{display:block;margin-top:6px}
+.rw-options summary{cursor:pointer}
 @media(max-width:1199px){
+ #newTrackDialog[open]:has(>.road-wizard:not([hidden])){width:820px;padding-right:24px}
+ #newTrackDialog .road-wizard{height:min(520px,100%)}
  #roadEditor[open],#camber[open],#surveyDialog[open]{--wizard-space:0px}
  .road-wizard{inset:0 0 auto auto;z-index:17;height:min(520px,80%);box-shadow:0 4px 24px #10291e44;border-bottom-left-radius:10px}
  #surveyDialog .road-wizard{inset:0 auto auto 0}

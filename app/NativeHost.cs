@@ -256,7 +256,7 @@ class ContourWindow : Form {
                 }
                 if(type=="pick-lidar") {
                     using(var picker=new OpenFileDialog()) {
-                        picker.Title="Open neighbouring ground tiles or one point cloud";
+                        picker.Title="Open ground tiles or neighbouring point clouds";
                         picker.Filter="LiDAR ground tiles or point cloud|*.tif;*.tiff;*.las;*.laz";
                         picker.CheckFileExists=true;picker.Multiselect=true;picker.RestoreDirectory=true;
                         if(picker.ShowDialog(this)==DialogResult.OK)

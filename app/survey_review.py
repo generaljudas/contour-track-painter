@@ -10,7 +10,8 @@ from scipy.signal import find_peaks
 from scipy.spatial import cKDTree
 
 import imported_track
-from survey_source import guide, inspect_guide, probe, read, shade
+from survey_source import guide, inspect_guide, probe, read, read_gpx, shade
+from survey_ground import CloudGrid, Conversion, READ_ERRORS, coverage, diagnose, inspect_native
 
 _lock = threading.Lock()
 _session = {}
@@ -36,34 +37,127 @@ def normals(xy):
     return n/length[:, None]
 
 
-def guide_report(terrain, path):
-    """Spot holes between GPS fixes, including ground needed by the shoulders."""
+def corridor(terrain, line):
+    offsets = np.arange(-16., 17.)
+    xy = line[:, None, :] + normals(line)[:, None, :]*offsets[:, None]
+    heights = probe(terrain, xy)
+    return heights, xy
+
+
+def gap_info(terrain, line, heights, xy):
+    bad = ~np.isfinite(heights)
+    indexes = np.flatnonzero(bad.any(axis=1))
+    if not len(indexes):
+        return None
+    index = indexes[0]
+    across = np.flatnonzero(bad[index])
+    at = int(across[np.argmin(abs(across-16))])
+    pos = terrain.pixels(xy[index, at])
+    edge = bool(np.any(pos < 0) or np.any(pos > [terrain.width-1, terrain.height-1]))
+    side = 'on the guide' if at == 16 else f'{abs(at-16)} m to the {"left" if at > 16 else "right"}'
+    station = distances(line)
+    count = int(1+np.sum(np.diff(indexes) > 1))
+    end = np.flatnonzero(np.diff(indexes) > 1)
+    last = indexes[end[0]] if len(end) else indexes[-1]
+    return dict(at_m=round(station[index]), until_m=round(station[last]), side=side,
+                kind='edge' if edge else 'NoData', gaps=count, pixel=pos.tolist())
+
+
+def gap_message(gap):
+    problem = 'the edge of the survey' if gap['kind'] == 'edge' else 'a hole in the elevation grid'
+    return (f"Missing ground near {gap['at_m']} m, {gap['side']} at {problem}. "
+            "Move the guide or add tiles to leave 16 m on both sides.")
+
+
+def overlaps(line, station, width):
+    """Advisory only. Bound the neighbour search even for dense repeated laps."""
+    _, near = cKDTree(line).query(line, k=min(24, len(line)), distance_upper_bound=width)
+    keep = near < len(line)
+    near = np.minimum(near, len(line)-1)
+    separated = station[:, None]-station[near] > max(2*width, 12.)
+    # For a preview ending at j, omit any earlier pavement closer than
+    # one road width. A prefix maximum gives the longest remaining slice.
+    cut = np.where(keep & separated, near+1, 0).max(axis=1)
+    found = np.flatnonzero(cut)
+    if not len(found):
+        return None, cut
+    j = found[0]
+    return dict(at_m=round(station[j]), earlier_m=round(station[cut[j]-1]), width_m=width), cut
+
+
+def overlap_message(overlap):
+    return (f"Possible overlap near {overlap['at_m']} m with the line at {overlap['earlier_m']} m. "
+            f"Those stretches come within the {overlap['width_m']:g} m driving width. Check for a return leg or crossing.")
+
+
+def continuous_slices(covered, station, cut):
+    edges = np.flatnonzero(np.diff(np.r_[False, covered, False]))
+    for a, b in edges.reshape(-1, 2):
+        starts = np.maximum(a, np.maximum.accumulate(cut[a:b]))
+        if starts[-1] == a:
+            yield a, b-1
+            continue
+        end = int(np.argmax(station[a:b]-station[starts]))
+        longest = starts[end], a+end
+        opening = a, a+int(np.flatnonzero(starts > a)[0])-1
+        finish = starts[-1], b-1
+        yield from dict.fromkeys([longest, opening, finish])
+
+
+def inspect_width(p):
+    width = p.get('width_m', 4.2)
+    if type(width) not in (float, int) or not 2 <= width <= 12:
+        raise ValueError('Choose a driving width between 2 and 12 metres.')
+    return width
+
+
+def guide_report(terrain, path, width=4.2):
+    """Check the curved guide, including the shoulders and possible return legs."""
     report = inspect_guide(terrain, path)
+    report['width_m'] = width
     options = []
     for section in report['choices']:
         try:
             line = resample(terrain.world(np.asarray(section['points'])))
-            sides = normals(line)
+            heights, xy = corridor(terrain, line)
+            gap = gap_info(terrain, line, heights, xy)
+            station = distances(line)
+            overlap, cut = overlaps(line, station, width)
         except ValueError as error:
             section['warning'] = str(error)
         else:
-            heights = probe(terrain, line[:, None, :] + sides[:, None, :]*np.arange(-16, 17)[:, None])
-            covered = np.isfinite(heights).all(axis=1)
-            if not covered.all():
-                station = distances(line)
-                first_gap = station[np.flatnonzero(~covered)[0]]
-                section['warning'] = (f'Missing ground near {first_gap:.0f} m. '
-                                      'Move the guide or add tiles to leave 16 m on both sides.')
-                # Keep the original for manual adjustment. Offer individual
-                # covered portions without bridging an unsurveyed stretch.
-                edges = np.flatnonzero(np.diff(np.r_[False, covered, False]))
-                for a, b in edges.reshape(-1, 2):
-                    length = station[b-1]-station[a]
-                    if length < 80 or length > 29000:
-                        continue
-                    keep = np.linspace(a, b-1, min(b-a, 10000), dtype=int)
-                    options.append(dict(segment=section['segment'], start_m=round(station[a]),
-                                        length=round(length, 1), points=terrain.pixels(line[keep]).tolist()))
+            if overlap:
+                section.update(overlap=overlap, warning=overlap_message(overlap))
+                index = min(len(line)-1, np.searchsorted(station, overlap['at_m']))
+                section['pixel'] = terrain.pixels(line[index]).tolist()
+            if gap:
+                section.update(gap=gap, warning=gap_message(gap))
+            if gap or overlap:
+                # Keep the original for manual adjustment. Recheck the actual
+                # spline of each shorter proposal before calling it covered.
+                covered = np.isfinite(heights).all(axis=1)
+                for a, b in continuous_slices(covered, station, cut):
+                    for margin in (0, 1, 3, 6):
+                        lo, hi = a+margin, b-margin
+                        if hi <= lo or not 80 <= station[hi]-station[lo] <= 29000:
+                            break
+                        keep = np.linspace(lo, hi, min(hi-lo+1, 10000), dtype=int)
+                        pixels = terrain.pixels(line[keep])
+                        try:
+                            trimmed = resample(terrain.world(pixels))
+                            d = distances(trimmed)
+                            if (not np.isfinite(corridor(terrain, trimmed)[0]).all()
+                                    or overlaps(trimmed, d, width)[0]):
+                                continue
+                        except ValueError:
+                            continue
+                        if d[-1] >= 80:
+                            options.append(dict(segment=section['segment'], start_m=round(station[lo]),
+                                                parentFirst=section['first'], parentLast=section['last'],
+                                                after_gap=bool(section['after_gap'] or not covered[:lo].all()),
+                                                before_gap=bool(section['before_gap'] or not covered[hi+1:].all()),
+                                                length=round(float(d[-1]), 1), points=pixels.tolist()))
+                        break
         options.append(section)
     options.sort(key=lambda c: (bool(c.get('warning')), -c['length']))
     report['available'] += len(options)-len(report['choices'])
@@ -71,6 +165,7 @@ def guide_report(terrain, path):
     report['counts']['warnings'] = sum(bool(c.get('warning')) for c in options)
     if report['counts']['warnings']:
         report['clean'] = False
+        report['warning'] = next(c['warning'] for c in options if c.get('warning'))
     return report
 
 
@@ -143,17 +238,153 @@ def refine(terrain, xy, width):
     return xy
 
 
-def fit(terrain, source, p):
-    if p.get('lidar_confirmed') is not True:
-        raise ValueError('Confirm this is LiDAR-derived ground with elevations in metres.')
-    width = p.get('width_m', 4.2)
-    if type(width) not in (float, int) or not 2 <= width <= 12:
-        raise ValueError('Choose a driving width between 2 and 12 metres.')
+def route_pixels(terrain, p, minimum=2):
     pixels = np.asarray(p.get('route_pixels'), float)
-    if (pixels.ndim != 2 or pixels.shape[1] != 2 or not 2 <= len(pixels) <= 10000
+    if (pixels.ndim != 2 or pixels.shape[1] != 2 or not minimum <= len(pixels) <= 10000
             or not np.isfinite(pixels).all() or np.any(pixels < 0)
             or np.any(pixels > [terrain.width-1, terrain.height-1])):
         raise ValueError('Mark at least two points within the survey.')
+    return pixels
+
+
+def inspect_line(terrain, p):
+    # No terrain fit, stage mutation or approval. Use the same controls as
+    # Review road, including any hand edits since opening the GPX.
+    width = inspect_width(p)
+    line = resample(terrain.world(route_pixels(terrain, p)))
+    station = distances(line)
+    heights, xy = corridor(terrain, line)
+    gap = gap_info(terrain, line, heights, xy)
+    overlap, _ = overlaps(line, station, width)
+    result = dict(length=round(float(station[-1]), 1), width_m=width)
+    if gap:
+        result.update(warning=gap_message(gap), gap=gap)
+    elif overlap:
+        index = min(len(line)-1, np.searchsorted(station, overlap['at_m']))
+        result.update(warning=overlap_message(overlap), overlap=overlap,
+                      pixel=terrain.pixels(line[index]).tolist())
+    else:
+        # Mirror the Review road limits before an author leaves the map.
+        # On the 1 m lateral samples, linear interpolation to ±0.85 m
+        # gives the same wheel-to-wheel gradient as the adjacent samples.
+        bank = np.degrees(np.arctan(abs(heights[:,17]-heights[:,15])/2))
+        grade = np.r_[0., abs(np.diff(heights[:,16]))*100/np.diff(station)]
+        score = np.maximum(bank/12, grade/30)
+        index = int(score.argmax())
+        if score[index] > 1:
+            label = (f'{bank[index]:.1f}° cross slope' if bank[index]/12 >= grade[index]/30
+                     else f'{grade[index]:.1f}% grade')
+            result.update(steep=dict(at_m=round(station[index]), label=label),
+                          pixel=terrain.pixels(line[index]).tolist())
+    return result
+
+
+def trim_trace_ends(points, terrain):
+    """An unmarked search can stop partway into a ditch or at a tile edge.
+
+    If the editable spline would show a high-risk curvature jump within 36 m
+    of a free end, step back to a supported knot. Never move a user's marks.
+    """
+    xy = terrain.world(points)
+    for _ in range(3):
+        line = resample(xy)
+        v = np.diff(line, axis=0)
+        d = np.linalg.norm(v, axis=1)
+        a, b = v[:-1], v[1:]
+        divisor = d[:-1]*d[1:]*np.linalg.norm(a+b, axis=1)
+        if np.min(divisor) < 1e-9:
+            break
+        # Match bendWarnings in survey_curve.js, in inverse square metres.
+        curvature = 2*(a[:,0]*b[:,1]-a[:,1]*b[:,0])/divisor
+        high = np.abs(np.diff(curvature))/d[1:-1] > .01
+        if not high.any():
+            break
+        station, knots = distances(line), distances(xy)
+        hot = station[2:-1][high]
+        start, finish = hot[hot < 36], station[-1]-hot[hot > station[-1]-36]
+        left = start.max()+4 if len(start) else 0
+        right = finish.max()+4 if len(finish) else 0
+        if not (left or right) or knots[-1]-left-right < 108:
+            break
+        keep = (knots >= left) & (knots <= knots[-1]-right)
+        xy, points = xy[keep], points[keep]
+    return points
+
+
+def suggest_road(terrain, p):
+    """Try the spline that Review road will actually sample, not the search pixels."""
+    from survey_trace import suggestions, DEFAULT_SNAP, NO_ROAD, NO_JOIN
+    width = inspect_width(p)
+    snap_m = p.get('snap_m', DEFAULT_SNAP)
+    if type(snap_m) not in (int, float) or not DEFAULT_SNAP <= snap_m <= 40:
+        raise ValueError('Choose a search tolerance between 14 and 40 metres.')
+    guide = route_pixels(terrain, p, 1) if 'route_pixels' in p else np.empty((0, 2))
+
+    def validate(points):
+        try:
+            if not len(guide):
+                points = trim_trace_ends(points, terrain)
+            line = resample(terrain.world(points))
+            station = distances(line)
+            if not 80 <= station[-1] <= 29000:
+                return None
+            heights, _ = corridor(terrain, line)
+            if not np.isfinite(heights).all() or overlaps(line, station, width)[0]:
+                return None
+            # With no endpoints to corroborate it, a narrow bench could be
+            # a ditch rim, levee or footpath. Look for a consistently broad
+            # tread. A pair of marks can still guide a narrower dirt route.
+            if len(guide) < 2:
+                relief = np.abs(heights[:,13:20]-heights[:,16:17]).max(axis=1)
+                # An almost level shelf with the terrain on the same side
+                # of it at both edges is also common around ponds and fields.
+                left, right = heights[:,2]-heights[:,16], heights[:,30]-heights[:,16]
+                level_rim = np.ptp(heights[:,16]) < 1 and np.mean(left*right < 0) < .5
+                if level_rim or np.percentile(relief, 90) > .32:
+                    return None
+            slope = np.abs(np.diff(heights[:,16])/np.diff(station))
+            bank = np.abs(heights[:,17]-heights[:,15])/2
+            # Sample the chosen width exactly. Rounding the two half-widths of a
+            # 4.2 m road up to 3 m can put both probes on the cut banks.
+            lateral = normals(line)
+            edge = lateral * (width/2)
+            across = np.abs(probe(terrain, line+edge)-probe(terrain, line-edge))/width
+            if (not np.isfinite(across).all() or np.percentile(slope,95) > .19 or np.max(slope) > .38 or
+                    np.percentile(bank,95) > .16 or np.max(bank) > .42 or
+                    np.percentile(across,95) > .20 or np.max(across) > .45):
+                return None
+            change = np.linalg.norm(np.diff(lateral, axis=0), axis=1)/np.diff(station)
+            if change.max()*width/2 >= .85:
+                return None
+        except ValueError:
+            return None
+        choice = dict(points=points.tolist(), length=round(float(station[-1]), 1),
+                      rise=round(float(heights[-1,16]-heights[0,16]), 1),
+                      # Match the 1.5 m spline sampling in guideCurve. A cut can
+                      # climb even when the end of the original is downhill.
+                      elevation_m=np.round(heights[:,16].astype(float), 2).tolist())
+        if len(guide):
+            offset = cKDTree(line).query(terrain.world(guide))[0].max()
+            if offset > snap_m:
+                return None
+            choice['offset'] = round(float(offset), 1)
+        return choice
+
+    choices = list(suggestions(terrain, guide, p.get('bounds'), snap_m, width, validate))
+    if len(guide):
+        choices = sorted(choices, key=lambda c: c['offset'])[:1]
+    choices.sort(key=lambda c: -c['length'])
+    if choices:
+        # A short nearby terrace is rarely a useful alternative to a long road.
+        choices = [c for c in choices if c['length'] >= min(250., .2*choices[0]['length'])]
+    return dict(choices=choices[:3], message='' if choices else NO_JOIN if len(guide) else NO_ROAD)
+
+
+def fit(terrain, source, p):
+    if p.get('lidar_confirmed') is not True:
+        raise ValueError('Confirm this is LiDAR-derived ground with elevations in metres.')
+    width = inspect_width(p)
+    pixels = route_pixels(terrain, p)
     xy = resample(terrain.world(pixels))
     assisted = p.get('follow', True)
     if type(assisted) is not bool:
@@ -161,11 +392,14 @@ def fit(terrain, source, p):
     if assisted:
         xy = follow_bench(terrain, xy, width)
     offsets = np.arange(-16., 17.)
-    heights = probe(terrain, xy[:, None, :] + normals(xy)[:, None, :]*offsets[:, None])
-    invalid = np.flatnonzero(~np.isfinite(heights).all(axis=1))
-    if len(invalid):
-        at = distances(xy)[invalid[0]]
-        raise ValueError(f'Missing ground near {at:.0f} m. Leave 16 m of clear survey on both sides or add adjacent tiles.')
+    heights, samples = corridor(terrain, xy)
+    gap = gap_info(terrain, xy, heights, samples)
+    if gap:
+        if assisted:
+            original = resample(terrain.world(pixels))
+            if np.isfinite(corridor(terrain, original)[0]).all():
+                raise ValueError(gap_message(gap) + ' The original guide has coverage. Turn off Follow flatter ground nearby and review again.')
+        raise ValueError(gap_message(gap))
     credit = p.get('credit', '').strip()
     if len(credit) > 350 or any(ord(ch) < 32 for ch in credit):
         raise ValueError('Use one line of up to 350 characters for source credits.')
@@ -306,30 +540,211 @@ def create(p):
     return imported_track._store(key, name, 'full', dict(sample=derived, road=road, source_metadata=source))
 
 
+def prepare_ground(p):
+    """Keep the current terrain, guide report and any fitted road until acceptance."""
+    cloud = _session.get('cloud')
+    recording = _session.get('recording')
+    prior = _session['terrain']
+    details = {}
+    next_plan = None
+    if 'grid_m' in p or 'measured_only' in p:
+        if cloud is None or not prior or p.get('height_unit') is not None:
+            raise ValueError('Choose a usable classified cloud. Check height units separately from grid size.')
+        original = _session['source']
+        spacing = p.get('grid_m', original['resolution_m'][0])
+        measured = p.get('measured_only', original['cloud_grid']['measured_only'])
+        width = inspect_width(p)
+        trace = p.get('trace') is True
+        controls = prior.world(route_pixels(prior, p, 1 if trace else 2)) if 'route_pixels' in p else None
+        plan = cloud
+        terrain, source, next_plan = cloud.prepare(original, spacing, measured)
+        if 'area' in original:
+            source['area'] = original['area']
+        if terrain.epsg != prior.epsg or not np.array_equal(terrain.offset, prior.offset):
+            raise ValueError('The grid origin or projection changed. Open the point cloud again.')
+        if controls is not None:
+            points = terrain.pixels(controls)
+            if np.any(points < 0) or np.any(points > [terrain.width-1, terrain.height-1]):
+                raise ValueError('The current guide is too close to the edge for this spacing. Keep the finer grid.')
+            if len(points) >= 2:
+                details['line'] = inspect_line(terrain, dict(route_pixels=points, width_m=width))
+        if trace and spacing <= 2:
+            # Re-run the last search over the same real-world view. The old
+            # terrain remains active until the user accepts this grid.
+            request = dict(width_m=width)
+            if 'bounds' in p:
+                request['bounds'] = terrain.pixels(prior.world(p['bounds']))
+            if controls is not None:
+                request.update(route_pixels=points)
+                if 'snap_m' in p:
+                    request['snap_m'] = p['snap_m']
+            try:
+                details['search'] = suggest_road(terrain, request)
+            except ValueError as error:
+                details['search'] = dict(choices=[], message=str(error))
+        if recording:
+            details['report'] = guide_report(terrain, recording, width)
+    else:
+        plan = _session.get('conversion')
+        if not plan:
+            raise ValueError('There is no pending height or coordinate conversion for this source.')
+        terrain, source = plan.prepare(p.get('height_unit'))
+        source = dict(source, coverage=coverage(terrain), height_unit='metres')
+        if isinstance(plan, Conversion) and plan.kind == 'cloud':
+            cloud = CloudGrid.open(plan.path, plan)
+    preview = shade(terrain.values, terrain.scale)
+    revision = uuid.uuid4().hex
+    next_state = dict(terrain=terrain, source=source, conversion=next_plan, cloud=cloud, recording=recording,
+                      browser=_session.get('browser'))
+    _session['candidate'] = revision, plan, next_state
+    return dict(revision=revision, source=source, preview=preview, **details)
+
+
+def browser_area(browser, p, method):
+    """Scouting and previewing other areas leave the current guide and fit live."""
+    from survey_browser import NoGround
+    search = method == 'survey.search_area'
+    if not search:
+        # Another preview attempt supersedes the last one even if the new
+        # area has no ground or the two marks cannot be joined.
+        _session.pop('candidate', None)
+    try:
+        if method == 'survey.open_area' and p.get('whole') is True:
+            terrain, source, plan, cloud = browser.whole()
+        else:
+            terrain, source, plan = browser.read_area(p.get('bounds'))
+            cloud = browser.area_cloud(source['area'])
+    except NoGround:
+        if search:
+            return dict(choices=[], empty=True)
+        raise
+    if search:
+        return suggest_road(terrain, dict(width_m=inspect_width(p)))
+    state = dict(browser=browser, terrain=terrain, source=source, conversion=plan, cloud=cloud)
+    if method == 'survey.preview_area':
+        result = {}
+        if p.get('trace') is True:
+            hints = {key: p[key] for key in ('route_pixels', 'snap_m', 'width_m') if key in p}
+            result = suggest_road(terrain, hints)
+            if not result['choices']:
+                if (len(hints.get('route_pixels', [])) == 2 and
+                        40 <= distances(terrain.world(hints['route_pixels']))[-1] <= 29_000):
+                    check = inspect_line(terrain, hints)
+                    if (check.get('gap') or {}).get('kind') == 'NoData':
+                        result['message'] = ('I couldn’t connect A and B. There’s a gap in the ground along the '
+                                             'straight line between them. Pick a shorter section or open the area to adjust the line.')
+                if cloud and source['coverage']['missing']:
+                    result['message'] += ' Open the area to try a 2 m grid.'
+                return result
+        preview = shade(terrain.values, terrain.scale)
+        revision = uuid.uuid4().hex
+        _session['candidate'] = revision, browser, state
+        return dict(revision=revision, source=source, preview=preview, **result)
+    preview = shade(terrain.values, terrain.scale)
+    token = uuid.uuid4().hex
+    _session.clear()
+    _session.update(token=token, **state)
+    return dict(token=token, source=source, preview=preview)
+
+
+def close_session():
+    if _session.get('browser'):
+        _session['browser'].close()
+    _session.clear()
+
+
 def dispatch(method, p):
     with _lock:
         if method == 'survey.open':
-            _session.clear()
+            close_session()
             token = uuid.uuid4().hex
             if 'id' in p:
                 entry, meta, sample, _ = imported_track.read_starter(p['id'])
                 sample['source'] = meta['source']
                 _session.update(token=token, terrain=None)
                 return dict(token=token, name=entry['name'], route=review(sample, None))
-            terrain, source = read(p.get('paths'))
+            paths = p.get('paths')
+            assist = p.get('assist') is True
+            plan = None
+            if p.get('browse'):
+                from survey_browser import open_browser
+                browser = open_browser(paths, p['browse'])
+                if browser:
+                    _session.update(token=token, browser=browser, terrain=None)
+                    try:
+                        return dict(token=token, **browser.overview())
+                    except Exception:
+                        close_session()
+                        raise
+            try:
+                terrain, source = read(paths)
+            except READ_ERRORS as error:
+                if not (assist and isinstance(paths, list) and 1 <= len(paths) <= 32 and
+                        all(isinstance(f, str) for f in paths)):
+                    raise
+                # The normal reader remains strict. A blocked source can only
+                # be inspected, replaced, or converted in this transient session.
+                reason = str(error) if isinstance(error, ValueError) else 'Check the original survey file.'
+                terrain, source = None, dict(view_only=reason)
             if terrain:
-                source = dict(source, preview_png=shade(terrain.values, terrain.scale))
-            preview = source.pop('preview_png')
-            _session.update(token=token, terrain=terrain, source=source)
+                if assist:
+                    source, plan = inspect_native(paths, terrain, source)
+                if source.get('view_only'):
+                    terrain, preview = None, None
+                else:
+                    preview = shade(terrain.values, terrain.scale)
+            else:
+                preview = source.pop('preview_png', None)
+                if assist:
+                    advice, plan = diagnose(paths, source['view_only'], source)
+                    source.update(advice=advice, view_only=advice['summary'])
+                    source.setdefault('filename', '')
+            cloud = CloudGrid.open(paths[0]) if assist and terrain and source.get('cloud_grid') else None
+            _session.update(token=token, terrain=terrain, source=source, conversion=plan, cloud=cloud)
             return dict(token=token, source=source, preview=preview)
         if not _session or p.get('token') != _session['token']:
             raise ValueError('The survey changed. Open the source again.')
         if method == 'survey.close':
-            _session.clear()
+            close_session()
             return {}
+        browser = _session.get('browser')
+        if browser and method == 'survey.overview':
+            try:
+                return dict(token=_session['token'], **browser.overview())
+            except Exception:
+                close_session()
+                raise
+        if browser and method == 'survey.map_detail':
+            return browser.map_detail(p.get('bounds'))
+        if browser and method in ('survey.search_area', 'survey.preview_area', 'survey.open_area'):
+            return browser_area(browser, p, method)
         terrain = _session['terrain']
+        if method == 'survey.prepare_ground':
+            _session.pop('candidate', None)
+            return prepare_ground(p)
+        if method == 'survey.use_ground':
+            ready = _session.get('candidate')
+            if not ready or p.get('revision') != ready[0]:
+                raise ValueError('The ground preview changed. Preview the conversion again.')
+            ready[1].verify()
+            if browser:
+                browser.verify()
+            token = uuid.uuid4().hex
+            _session.clear()
+            _session.update(token=token, **ready[2])
+            return dict(token=token)
+        if method == 'survey.suggest_road' and terrain:
+            return suggest_road(terrain, p)
+        if method == 'survey.inspect_line' and terrain:
+            return inspect_line(terrain, p)
         if method == 'survey.inspect_guide' and terrain:
-            return guide_report(terrain, p['path'])
+            _session.pop('candidate', None)
+            _session.pop('recording', None)
+            recording = read_gpx(p['path'])
+            result = guide_report(terrain, recording, inspect_width(p))
+            if _session.get('cloud'):
+                _session['recording'] = recording
+            return result
         if method == 'survey.guide' and terrain:
             return guide(terrain, p['path'])
         if method == 'survey.fit' and terrain:

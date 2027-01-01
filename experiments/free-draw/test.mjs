@@ -561,3 +561,66 @@ test('profile programs sample other stations, reject invalid trials and optimise
   assert.throws(()=>math.solve(r,0,{...spec,score:'constructor'}),/Unknown token/);
   assert.throws(()=>math.solve(r,0,{...spec,score:'1 2'}),/one number/);
 });
+
+test('a mountain pass changes pace and avoids joined U-turns across shuffles',()=>{
+  for(let i=1;i<=12;i++){
+    let seed=7919*i;
+    const {road,hairpins,clearOfHairpins}=generateStage(g,4000,'wild','rolling',6,
+      ()=>((seed=seed*16807%2147483647)/2147483647),{pass:true,noHairpins:true,sequence:['fast','wild']});
+    assert.equal(hairpins,0);
+    assert.ok(clearOfHairpins);
+    const top=road.line.reduce((a,b)=>a.z>b.z?a:b);
+    assert.ok(Math.abs(top.s-2000)<85&&top.z>75);
+    assert.ok(Math.abs(road.line.at(-1).z)<.01);
+    assert.ok(math.inspect(road,0).bends.every(b=>Math.abs(b[2])<150));
+  }
+});
+
+test('bend tuning checks all three chosen radii and preserves the lane',()=>{
+  let seed=73;
+  const {road}=generateStage(g,3000,'fast','rolling',5.5,()=>((seed=seed*16807%2147483647)/2147483647));
+  const opened=g.build(g.openBends(road,0,1.15,4).doc);
+  for(const [r,indexes,amount] of [[road,[2],-10],[opened,[4,5,6],-15]]){
+    const before=math.inspect(r,0).bends;
+    const spec=math.fitBends(r,0,indexes,amount);
+    assert.ok(spec);
+    const {checked}=math.solve(r,0,spec);
+    const after=math.inspect(checked,0).bends;
+    assert.equal(after.length,before.length);
+    assert.deepEqual(checked.doc.width,r.doc.width);
+    for(let i=0;i<before.length;i++){
+      const delta=100*(after[i][3]/before[i][3]-1);
+      assert.ok(Math.abs(delta-(indexes.includes(i)?amount:0))<5);
+    }
+    assert.match(math.bendChanges(r,checked,0,spec.from,spec.to),/Measured bend radii/);
+  }
+});
+
+test('warm-up, nervous middle and breather generate distinct thirds with valid links',()=>{
+  for(let i=1;i<=16;i++){
+    let seed=i*7919;
+    const {road}=generateStage(g,3000,'flowing','rolling',6,()=>((seed=seed*16807%2147483647)/2147483647),
+      {sequence:['gentle','nervous','breather'],noHairpins:true});
+    const bends=math.inspect(road,0).bends;
+    const [start,mid,end]=[0,1,2].map(j=>{
+      const group=bends.filter(b=>Math.floor(b[4]/1000)===j);
+      return group.reduce((sum,b)=>sum+b[3],0)/group.length;
+    });
+    assert.ok(mid<start&&start<end);
+  }
+});
+
+test('section tuning holds the selected corner and the other two thirds in plan',()=>{
+  let seed=73;
+  const {road}=generateStage(g,3000,'fast','rolling',6,()=>((seed=seed*16807%2147483647)/2147483647));
+  const pin={first:6,last:11,count:road.handles.length};
+  const fit=math.shapeSection(road,0,1000,-4,pin);
+  assert.ok(fit&&fit.delta<0);
+  const {checked,stats,before}=math.solve(road,0,fit.spec);
+  assert.ok(stats.rms<before.rms);
+  assert.deepEqual(checked.doc.width,road.doc.width);
+  for(const [i,p] of road.handles.entries()){
+    if(p.s>=1000||i>=pin.first&&i<=pin.last)assert.deepEqual(checked.doc.path[i],road.doc.path[i]);
+  }
+  assert.equal(math.shapeSection(road,0,1000,-4,{...pin,count:0}),undefined);
+});

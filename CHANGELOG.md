@@ -1,5 +1,11 @@
 # Changes
 
+## 0.3.30
+
+- [Free Draw Wizard](docs/getting-started.md#contour-wizard) can plan a drive in sections and preview changes to individual bends. Change one preference while keeping the others. Saved sketches, stages and painting drafts each keep a separate local brief across restarts.
+- [Explore a large survey](docs/survey-review.md#explore-a-large-survey) and find possible roads in the visible area or between two points. Open a section in detail, sketch a line, trim it or adjust individual points. Review the fit before creating a stage.
+- [Survey file help](docs/survey-review.md#get-help-with-gpx-and-terrain) can show gaps in a GPX track, preview a continuous section and prepare supported elevation grids on your PC. Original files stay unchanged.
+
 ## 0.3.29
 
 - [Desert Gravel v2](docs/desert-autofill.md#automatic-cliff-repair) detects sharp folds under roadside cliffs and rounds the visible soil locally before fitting scenery. Rebuild the stage to apply the change.

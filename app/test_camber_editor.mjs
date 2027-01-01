@@ -75,7 +75,13 @@ const key=code=>listeners.keydown({code,key:code,preventDefault(){},stopPropagat
 // Both map entries target the current installation, even when it isn't first.
 const sketch={key:'lidar-drawing',name:'Drawing',source:{kind:'contour-sketch/1'}};
 const road=roadEditor({current:()=>current,openCamber:camber.open,canOpen:()=>true,hasChanges:()=>false,
- rpc:async method=>{assert.equal(method,'stage.get_sketch');return {}}});
+ rpc:async(method,args)=>{
+  if(method==='wizard.memory.get'){
+   assert.deepEqual(args.scope,{stage:sketch.key});
+   return {version:'',records:[]};
+  }
+  assert.equal(method,'stage.get_sketch');return {};
+ }});
 await get('openCamber').click();
 const propose=text=>proposal(camber.wizard(),localRoadAction(text,'installed'));
 go(240);
@@ -602,6 +608,10 @@ assert.match(cb('Progress').textContent,/Tyre surface changed/);
  const editor=roadEditor({
   current:()=>source,hasChanges:()=>!!source,canOpen:()=>true,note(){},
   rpc:async(method,params)=>{
+   if(method==='wizard.memory.save'){
+    assert.deepEqual(params,{scope:{stage:'lidar-new'},records:[],expected:''});
+    return {version:'created',records:[]};
+   }
    assert.equal(method,'stage.create_sketch');
    assert.deepEqual(params,{name:'Ridge',sketch:payload});
    if(++creates===1)throw Error('Draw at least 80 m of road.');

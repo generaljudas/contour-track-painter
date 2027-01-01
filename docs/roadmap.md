@@ -4,6 +4,9 @@
 
 ## Current scope
 
+- [x] **Describe the drive and come back to it.** The [Wizard](getting-started.md#contour-wizard) remembers a separate brief for each saved road or draft and previews changes to a section or bend.
+- [x] **Find a line in a large survey.** [Browse terrain](survey-review.md#explore-a-large-survey), search a valley, pick two endpoints or draw a guide. Check GPX gaps and review the road before creating a stage.
+
 - [x] **Automatic terrain smoothing for Desert Gravel.** Full builds now [round isolated wall creases](desert-autofill.md#automatic-cliff-repair) on the visible soil beneath the rock overlay. Keep the correction local and protect the road, switchbacks and distant relief. Available in 0.3.29.
 
 - [ ] Drive both walls on El Habal Half and check another steep survey for natural ridges, especially in low sunlight. Compare with the [matched camera method](desert-autofill.md#worked-example-from-el-habal-half).

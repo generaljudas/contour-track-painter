@@ -23,7 +23,8 @@ SUITES = (
     'test_incremental_paint', 'test_instance_bounds', 'test_mesh_bounds', 'test_native_grass_material', 'test_new_stage_cook',
     'test_scene_roots', 'test_preview_cache', 'test_thumbnail', 'test_stock_reader', 'test_replay_cameras', 'test_replay_visibility', 'test_scenery_policy',
     'test_showcases', 'test_spectator_preview', 'test_continuous_ground', 'test_stage_dressing',
-    'test_draft_listing', 'test_new_stage_install', 'test_survey_review', 'test_pace_note_edits',
+    'test_draft_listing', 'test_new_stage_install', 'test_survey_review', 'test_survey_assist',
+    'test_survey_browser', 'test_survey_trace', 'test_wizard_memory', 'test_pace_note_edits',
     'test_free_draw_import', 'test_contour_helper', 'test_camber', 'test_stage_protection', 'test_stage_releases',
 )
 
