@@ -163,7 +163,7 @@ def _section(vertices, faces):
                      struct.pack('<6dBB', *xyz.min(axis=0), *xyz.max(axis=0), 1, 1)))
 
 
-def _layers(road, ground, faces, normals, alpha, uv, *, joined=False):
+def _layers(road, ground, faces, normals, alpha, uv, *, joined=False, cuttings=False, painted=None):
     """Partition whole faces. The shared vertices carry each end of the blend."""
     from procmesh import write_section
     inside = (alpha[faces] == 0).all(axis=1)
@@ -191,16 +191,29 @@ def _layers(road, ground, faces, normals, alpha, uv, *, joined=False):
     # the other coordinates from the actual seven-column driving section.
     records['uv'][:, 0] = alpha
     yield 'trim', _section(records, faces[trim]), trim
+    cut = None
+    if cuttings and outside.any():
+        from forest_cuttings import exposure, layer
+        # Keep the ordinary soil UVs and colours underneath every terrain
+        # stroke, including a brush that crosses a future material boundary.
+        eligible = outside if painted is None else outside & ~painted
+        weight = exposure(world/100., normals, faces[eligible], road['position']/100.)
+        selected = eligible & (weight[faces] > 0.).any(axis=1)
+        if selected.any() and (outside & ~selected).any():
+            cut = selected
+            outside = outside & ~cut
     if outside.any():
         ids, inverse = np.unique(faces[outside], return_inverse=True)
         section = write_section(world[ids], inverse.reshape(-1, 3)[:, [0, 2, 1]],
                                 source_uv=terrain_uv(world[ids]), source_normals=normals[ids],
                                 source_tangents=tangent[ids], source_colors=records['color'][ids])
         yield 'soil', section, outside
+    if cut is not None:
+        yield 'cut', layer(records, faces[cut], weight), cut
 
 
 def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False, joined=False, elatia=False,
-          on_repair=None):
+          on_repair=None, cuttings=False, terrain_marks=()):
     from cook import arrays, component
     from elatia_road_shoulder import attrs
     from goldhill_bend_native import with_dependencies
@@ -235,9 +248,9 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False, joi
     if not (np.isfinite(alpha).all() and np.isfinite(uv).all()):
         raise ValueError('Nonfinite road texture coordinates.')
     patch = None
-    if elatia:
-        if forest or game.build != '26756580':
-            raise ValueError('Unsupported Elatia terrain pair.')
+    if elatia or forest:
+        if (elatia and forest) or game.build != '26756580':
+            raise ValueError('Unsupported gravel terrain pair.')
         from desert_folds import repair
         progress('Checking steep roadside terrain for angular folds.')
         outside = (alpha[faces] == 1).all(axis=1)
@@ -249,6 +262,7 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False, joi
             ground, faces, normals, alpha, uv = patch.insert(ground, faces, normals, alpha, uv)
             if on_repair is not None:
                 on_repair(patch)
+    if elatia:
         # Reference both halves of the same installed material. The shared
         # world projection keeps stone and scrub continuous across the verge.
         art, trim, soil, masks = elatia_materials(game, track.level)
@@ -259,8 +273,16 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False, joi
     enriched, added = add_materials(pk, resolver, [trim, soil] + ([path] if forest else []))
     enriched = with_dependencies(enriched, {index: list(added.values())})
     lane = added[path] if forest else refs[0]
-    layer_refs = {'road': lane, 'trim': added[trim], 'soil': added[soil]}
-    layers = list(_layers(road, ground, faces, normals, alpha, uv, joined=joined))
+    layer_refs = {'road': lane, 'trim': added[trim], 'soil': added[soil], 'cut': added[trim]}
+    if cuttings and (not forest or joined or not width):
+        raise ValueError('A measured Forest Gravel shoulder is required for cuttings.')
+    painted = None
+    if cuttings and terrain_marks:
+        from cook import terrain_labels
+        painted = terrain_labels(ground['position'], faces, np.asarray(track.fit['rotation']),
+                                 np.asarray(track.fit['origin_ue_m']), terrain_marks) >= 0
+    layers = list(_layers(road, ground, faces, normals, alpha, uv, joined=joined,
+                          cuttings=cuttings, painted=painted))
     sections = [parts[0]] + [section for _, section, _ in layers]
     new_refs = [lane] + [layer_refs[name] for name, _, _ in layers]
     body = (head + struct.pack('<I', len(sections)) + b''.join(sections) + border
@@ -283,6 +305,7 @@ def apply(raw, game, track, progress, width, *, band_m=BAND_M, forest=False, joi
     return result, art, dict(
         **({'joined_gravel_m': width} if joined else {}),
         **({'terrain_folds': patch.report} if patch is not None else {}),
+        **({'forest_cuttings': True} if cuttings else {}),
         style=STYLE, material=soil, roadside_material=trim, shared_inputs=masks,
         road_section_sha256=sha256(parts[0]).hexdigest(), terrain_sections=len(layers),
         transition=dict(extra_width_per_side_m=width, nominal_blend_m=band_m,
@@ -406,6 +429,17 @@ def surround(raw, track, progress, material, *, variation=0, forest=False, terra
     if report.get('elatia_ridges') and on_sand is not None:
         from desert_relief import add_valley
         pk, world, faces, normals = add_valley(pk, points, world, faces, normals, rotation, track, report)
+    if forest and track.road.get('surface') != 'asphalt':
+        from dune_surround import split_background
+        from forest_background import BACKGROUND, partition, projection
+        atlas = projection(track)
+        xy = points[:, :2]
+        far = partition(xy, faces, track.index.query(xy)[0], atlas.light(xy))
+        hills = atlas.material(track, ground_art)
+        pk, world, faces, normals = split_background(
+            pk, world, faces, normals, rotation, far, atlas.uv(xy), hills, ground_art)
+        report.update(woodland_material=BACKGROUND, woodland_span_m=atlas.span,
+                      woodland_offset_m=atlas.offset.tolist(), woodland_triangles=int(far.sum()))
     section = write_section(world, faces, source_uv=terrain_uv(world) if terrain is None else uv,
                             source_normals=normals @ rotation,
                             source_tangents=np.broadcast_to(rotation[0], world.shape),

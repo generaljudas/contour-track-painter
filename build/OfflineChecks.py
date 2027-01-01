@@ -13,7 +13,7 @@ import unittest
 APP = Path(__file__).resolve().parents[1] / 'app'
 SUITES = (
     'test_lidar_import', 'test_fence_orientation', 'test_grass_alignment',
-    'test_greece_soft_fill', 'test_forest_fill', 'test_forest_roadside', 'test_dune_fade', 'test_ground_contact', 'test_ground_sampling', 'test_horizon',
+    'test_greece_soft_fill', 'test_forest_fill', 'test_forest_banks', 'test_forest_autofill', 'test_forest_skyline', 'test_forest_roadside', 'test_dune_fade', 'test_ground_contact', 'test_ground_sampling', 'test_horizon',
     'test_forest_shade', 'test_canopy_material', 'test_forest_pavement', 'test_forest_rails', 'test_forest_posts',
     'test_landmarks', 'test_landmark_probe', 'test_power_lines',
     'test_driver_preview', 'test_desert_audience', 'test_desert_banks', 'test_desert_cells', 'test_desert_cuttings',

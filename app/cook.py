@@ -93,6 +93,16 @@ def removal_specs(t,items,rot,origin):
             by_mat[part["material"]].append((p["id"],points))
     return by_mat
 
+def terrain_labels(vertices, faces, rot, origin, paint):
+    """Resolve brush strokes on face centres, with the last matching stroke winning."""
+    local = (vertices[faces].mean(axis=1)/100-origin) @ rot.T
+    tree = cKDTree(local[:, :2])
+    labels = np.full(len(faces), -1, dtype=int)
+    for n, p in enumerate(paint):
+        labels[tree.query_ball_point([p["x"], p["y"]], p["radius"])] = n
+    return labels
+
+
 def rewrite_cell(raw,t,adds,removes,paint,forward,ground_sections=None):
     pk=Package(raw);idx,head,parts,border,box,refs,tail=component(pk,forward)
     rot=np.asarray(t.fit["rotation"]);origin=np.asarray(t.fit["origin_ue_m"])
@@ -103,10 +113,8 @@ def rewrite_cell(raw,t,adds,removes,paint,forward,ground_sections=None):
     new=[];matnames=[];ng=(ground_sections if ground_sections is not None else read(t.folder/"bare-forward.json")["ground_sections"]) if forward else 0
     for i,(sec,mat) in enumerate(zip(parts,old_names)):
         if paint and 0<i<ng:
-            v,f,layout=arrays(sec);local=(v[f].mean(axis=1)/100-origin)@rot.T
-            tree=cKDTree(local[:,:2]);labels=np.full(len(f),-1,dtype=int)
-            for n,p in enumerate(paint):
-                matches=tree.query_ball_point([p["x"],p["y"]],p["radius"]);labels[matches]=n
+            v,f,layout=arrays(sec)
+            labels = terrain_labels(v, f, rot, origin, paint)
             if (labels>=0).any():
                 hit_faces+=int((labels>=0).sum());material_list=[mat]+list(dict.fromkeys(p["asset"] for p in paint))
                 slots={name:j for j,name in enumerate(material_list)}

@@ -317,6 +317,8 @@ def forest_detail(mesh, pavement=False, extended=False):
               'SM_WildGrass01': ((42, 76), (100, 170)),
               'SM_Ribwort_01': ((42, 76), (100, 170)),
               'SM_Drygrass09': ((60, 95), (120, 195))}
+    if not pavement:
+        detail['SM_SmallRockUlxjdbiiw'] = ((32, 60), (80, 120))
     pair = detail.get(mesh.rsplit('/', 1)[-1])
     if pair:
         return (1., *pair[1]) if extended and not pavement else (.85, *pair[0])
@@ -342,12 +344,12 @@ GREECE_LINE = '/Game/Environments/GreeceShared/Treelines/M_Treeline_Greece_dark'
 PROXY_TREE = '/Game/Foliage/Trees/Boxthorn/SM_Boxthorn03'
 
 
-def _proxy_body(body, ref, plane):
+def _proxy_body(body, ref, plane, *, forest=False):
     """Build 26756580 HISM field 32 precedes StaticMesh (36)."""
     rd = Reader(body)
     fields, zeros = rd.header_full()
     if game().build != '26756580' or 32 in fields or 36 not in fields or 114 not in zeros or 119 not in zeros:
-        raise ValueError('Unsupported Elatia proxy component.')
+        raise ValueError('Unsupported distant foliage component.')
     if plane:
         if 74 not in fields:
             raise ValueError('Missing treeline material override.')
@@ -357,19 +359,25 @@ def _proxy_body(body, ref, plane):
     if at < 0 or body.count(needle) != 1 or any(32 < f < 36 for f in fields):
         raise ValueError('Ambiguous proxy mesh reference.')
     return (_hdr_for(sorted(fields+[32]), zeros) + body[rd.p:at]
-            + struct.pack('<i', 3) + body[at:])
+            + struct.pack('<i', 4 if forest else 3) + body[at:])
 
 
 @lru_cache(160)
 def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=False, extended=False, proxy=False,
-                    *, desert=False):
+                    *, desert=False, welsh_line=None):
     """Rebuild a stock HISM tree with contiguous 56-instance child subtrees."""
-    pk,actor,tail,mesh_ref=variant_template(mesh,greece,forest)
     if proxy:
-        if forest or not greece or mesh not in (PROXY_TREE, TREELINE):
+        if forest:
+            from forest_skyline import MATERIALS, SPRUCE_MESHES
+            line = mesh == TREELINE and welsh_line in MATERIALS
+            tree = mesh in SPRUCE_MESHES and welsh_line is None and distant
+            if greece or pavement or not (line or tree):
+                raise ValueError('Unexpected distant Welsh asset.')
+        elif not greece or mesh not in (PROXY_TREE, TREELINE) or welsh_line is not None:
             raise ValueError('Unexpected distant Elatia asset.')
-        if mesh == TREELINE:
-            pk = _apply_materials(pk, mesh_ref, [GREECE_LINE])
+    pk,actor,tail,mesh_ref=variant_template(mesh,greece,forest)
+    if proxy and mesh == TREELINE:
+        pk = _apply_materials(pk, mesh_ref, [welsh_line or GREECE_LINE])
     body=pk.export_bytes(pk.exports[1])
     r=Reader(body);fields,zeros=r.header_full();head=r.p
     expected=[2,3,4,9,10,15,26,29,30,31,36,161,174,191,220,231]
@@ -453,22 +461,26 @@ def _dense_template(mesh, greece, count, forest=False, distant=False, pavement=F
     if not (find_instances(actual)[1]==count and _cluster_tree(actual,find_instances(actual)[0]+128*count,count)[1]==len(tree)):
         raise ValueError('Unsupported dense foliage template or cluster layout.')
     if proxy:
-        patched = _proxy_body(actual, mesh_ref, mesh == TREELINE)
+        patched = _proxy_body(actual, mesh_ref, mesh == TREELINE, forest=forest)
         result = Package(rewrite_package(result, {1:patched}))
     return result,actor,tail,mesh_ref
 
 
 def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,forest=False,distant=False,pavement=False,
-           extended=False,legacy_order=False,mesh_cache=False,proxy=False,desert_packing=False):
+           extended=False,legacy_order=False,mesh_cache=False,proxy=False,desert_packing=False,
+           welsh_line=None):
+    if ((welsh_line is not None and not (proxy and forest))
+            or (proxy and forest and (not dense or legacy_order or pavement or mesh_cache))):
+        raise ValueError('Unexpected Welsh treeline settings.')
     if desert_packing and (not dense or not greece or forest or legacy_order):
         raise ValueError("Unexpected desert cluster policy.")
-    sizes = instance_bounds.CAPACITIES if desert_packing else (56, 112, 224)
+    sizes = instance_bounds.CAPACITIES if desert_packing or (forest and proxy) else (56, 112, 224)
     if not 1 <= len(plants) <= (sizes[-1] if dense else CAPACITY):
         raise ValueError("Invalid native batch size.")
     capacity = next(n for n in sizes if n >= len(plants))
     desert = greece and not (forest or legacy_order or proxy)
     source,actor,tail,mesh_ref = (_dense_template(mesh_path, greece, capacity, forest, distant, pavement, extended,
-                                                 proxy, desert=desert) if dense
+                                                 proxy, desert=desert, welsh_line=welsh_line) if dense
                                  else variant_template(mesh_path, greece, forest))
     body=source.export_bytes(source.exports[1]);off,count=find_instances(body)
     if count!=capacity:raise ValueError("Instance count changed.")
@@ -513,13 +525,13 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
     if cache is not None:
         output[instance_bounds.mesh_cache(output, count)] = cache
     ident=new_cell_id("ContourElatiaNative" if mesh_path==MESH else "ContourNative/"+mesh_path,index)
-    material = overrides(greece, forest).get(mesh_path, (None, None))[1]
+    material = welsh_line or overrides(greece, forest).get(mesh_path, (None, None))[1]
     local = None
     if forest and material in forest_grass.TUNING:
         local = {material: forest_grass.destination(level, material)}
         material = local[material]
     elif forest and mesh_path in forest_canopy.SLOTS:
-        local = {s: forest_canopy.destination(level, s) for s in forest_canopy.SLOTS[mesh_path]
+        local = {s: forest_canopy.destination(level, s, skyline=proxy) for s in forest_canopy.SLOTS[mesh_path]
                  if s in forest_canopy.TUNING}
     saved = _cell_package(source, actor, tail, level, ident, output, local_material=local)
     result = saved.d
@@ -539,13 +551,15 @@ def encode(plants,fit,level,index,mesh_path=MESH,*,greece=False,dense=False,fore
     if proxy:
         reader = Reader(reread)
         fields, zeros = reader.header_full()
+        if 114 not in zeros or 119 not in zeros:
+            raise ValueError('Distant foliage shadow settings changed.')
         at = reread.index(struct.pack('<i', mesh_ref), reader.p)
         if mesh_path == TREELINE:
             count_ref, mat = struct.unpack_from('<ii', reread, at+4)
-            if 74 not in fields or count_ref != 1 or import_path(saved, mat) != GREECE_LINE:
+            if 74 not in fields or count_ref != 1 or import_path(saved, mat) != (welsh_line or GREECE_LINE):
                 raise ValueError('Treeline material changed.')
-        elif 32 not in fields or struct.unpack_from('<i', reread, at-4)[0] != 3:
-            raise ValueError('Elatia proxy lost the forced third LOD.')
+        elif 32 not in fields or struct.unpack_from('<i', reread, at-4)[0] != (4 if forest else 3):
+            raise ValueError('Distant tree lost the forced LOD.')
     actual_tree=_cluster_tree(reread,where+128*n,n)
     if actual_tree!=tree:
         raise ValueError('Native hierarchy changed during encoding.')

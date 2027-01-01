@@ -60,6 +60,21 @@ class Bounds(unittest.TestCase):
             self.assertTrue(np.all(low<=selected))
             self.assertTrue(np.all(high>=selected))
 
+    def test_local_canopy_and_forced_lod_require_distant_flags(self):
+        from stagegen.extract.unversioned import Reader
+        body, _, expected = fixture(224)
+        reader = Reader(body)
+        fields, _ = reader.header_full()
+        for zeros in ([114, 119, 216], [216], [114, 216], [119, 216]):
+            with self.subTest(zeros=zeros):
+                record = _hdr_for(sorted(fields+[32, 74]), zeros)+body[reader.p:]
+                if len(zeros) == 3:
+                    order, _, _ = ib.layout(record, 224)
+                    np.testing.assert_array_equal(order, expected)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'properties'):
+                        ib.layout(record, 224)
+
     def test_inverse_maps_only_and_corner_containment(self):
         for n in ib.CAPACITIES:
             for detail in (False,True):

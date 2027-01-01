@@ -41,8 +41,16 @@ class ForestTests(TestCase):
         self.assertTrue(any(p['id'].startswith(forest.MARK+'bank') and p['y'] > 8 for p in rows))
         self.assertTrue(all(p['id'].startswith(forest.MARK) for p in rows))
         self.assertEqual(len({p['id'] for p in rows}), len(rows))
+        self.assertTrue(any(p['y'] < 0. for p in rows))
         for p in rows:
-            self.assertGreaterEqual(p['y'], 2.17)
+            # The 2:1 face can support fitted bank grass. Keep all other
+            # layers, especially trees and loose stones, off that cliff.
+            if p['y'] < 0.:
+                self.assertTrue(p['id'].startswith(forest.MARK+'slope'))
+                self.assertEqual(p['asset'], 'WildGrass01')
+                self.assertLess(p['y'], -2.1-4.1)
+            else:
+                self.assertGreaterEqual(p['y'], 2.17)
             self.assertGreaterEqual(np.hypot(p['x']-82., p['y']-4.), .65)
             if abs(p['x']-134) < 14 and p['asset'] in forest.TREES:
                 self.assertGreater(p['y'], 7.1)
@@ -67,7 +75,7 @@ class ForestTests(TestCase):
             self.assertTrue(requires_rebuild(job))
             job['writers'] = writers(forest=True)
             self.assertFalse(requires_rebuild(job))
-            for old in (3, 4, 8):
+            for old in (3, 4, 8, 11):
                 self.assertTrue(requires_rebuild(dict(job, writers=dict(job['writers'], forest=old))))
             self.assertEqual(job['writers']['gravel_surface'], 'hafren-gravel-v4')
             self.assertNotIn('forest', writers())
@@ -95,7 +103,8 @@ class ForestTests(TestCase):
         def clone(patch_cell):
             return patch_cell('level/_Generated_/cell.umap', b'cell')
 
-        def dress(raw, ground, counts, *, roots, forest=False, stones=None, wall=None):
+        def dress(raw, ground, counts, *, roots, forest=False, stones=None, wall=None, slope=None):
+            self.assertIsNone(slope)
             self.assertTrue(roots)
             self.assertIsNone(stones)
             self.assertIsNone(wall)
@@ -108,6 +117,37 @@ class ForestTests(TestCase):
                     patch.object(Ground, 'visible'), patch('camber_scenery.dress', side_effect=dress):
                 result, _ = transfer(parent, Path(temp), None, clone, visible=(b'old', b'new'))
                 self.assertEqual(result, expected)
+
+    def test_steep_tuft_flags_round_trip_through_two_camber_only_edits(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from camber_scenery import Ground, transfer, slope_inventory
+        from forest_fill import MARK
+        from native_foliage import FOREST_GRASS
+
+        def clone(patch_cell):
+            return patch_cell('level/_Generated_/grass.umap', b'fresh')
+
+        def fit(raw, ground, counts, **options):
+            self.assertEqual(raw, b'fresh')
+            self.assertEqual(options['slope'], [False, True, False])
+            return b'fitted'
+
+        horizon = dict(preset=FOREST_PRESET)
+        record = dict(mesh=FOREST_GRASS, copy_id='grass',
+                      placement_ids=['manual', MARK+'slope0-25', MARK+'bank1-73'])
+        with TemporaryDirectory() as td, patch.object(Ground, 'visible'), \
+                patch('camber_scenery.dress', side_effect=fit):
+            parent = SimpleNamespace(audit=dict(horizon=horizon, records=[record]))
+            for index in range(3):
+                dest = Path(td)/str(index)
+                dest.mkdir()
+                data, report = transfer(parent, dest, None, clone, visible=(b'old', b'bank'))
+                self.assertEqual(data, b'fitted')
+                self.assertEqual(report['slope_slots'], {'grass': [3, [1]]})
+                parent = SimpleNamespace(source=dest, audit=dict(horizon=horizon, camber=dict(scenery=report)))
+        with self.assertRaisesRegex(ValueError, 'inventory'):
+            slope_inventory({}, dict(slope_slots={'grass': [3, [3]]}))
 
     def test_banked_refresh_rejects_a_forest_desert_swap(self):
         from banked_paint import validate_refresh
@@ -143,7 +183,22 @@ class ForestTests(TestCase):
         audit['ground_style']['surface_trial']['profile'] = 'hafren-gravel-v4'
         self.assertFalse(_has_continuous_dunes(audit))
         audit['horizon']['forest_version'] = 6
+        self.assertFalse(_has_continuous_dunes(audit))
+        from forest_background import BACKGROUND, REACH
+        from forest_relief import VERSION
+        from forest_skyline import HILLSIDE, MATERIALS
+        audit['horizon']['forest_version'] = VERSION
+        self.assertFalse(_has_continuous_dunes(audit))
+        audit['horizon'].update(woodland_material=BACKGROUND, woodland_triangles=20, treeline_reach_m=REACH,
+                                welsh_treelines={k: 20 for k in MATERIALS},
+                                welsh_spruce={k: 15 for k in HILLSIDE}, spruce_proxies=30)
         self.assertTrue(_has_continuous_dunes(audit))
+        for key in ('woodland_material', 'woodland_triangles', 'treeline_reach_m',
+                    'welsh_treelines', 'welsh_spruce', 'spruce_proxies'):
+            self.assertFalse(_has_continuous_dunes(dict(audit, horizon=dict(audit['horizon'], **{key: None}))))
+        for counts in ({'unverified': 30}, {HILLSIDE[0]: 30, HILLSIDE[1]: -1},
+                       {HILLSIDE[0]: 13, HILLSIDE[1]: 10}):
+            self.assertFalse(_has_continuous_dunes(dict(audit, horizon=dict(audit['horizon'], welsh_spruce=counts))))
         audit['horizon']['open_survey_edges'] = 1
         self.assertFalse(_has_continuous_dunes(audit))
 

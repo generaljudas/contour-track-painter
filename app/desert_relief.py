@@ -47,34 +47,12 @@ def valley_faces(points, faces, road_xy):
 
 
 def add_valley(pk, points, world, faces, normals, rotation, track, report):
-    from cook import component
-    from dune_surround import append_section
-    from goldhill_bend_native import with_dependencies
-    from native import add_materials
-    from procmesh import write_section
-    from project import game
-    from stagegen.extract.zen import Package
+    from dune_surround import split_background
 
     far, uv = valley_faces(points, faces, track.points[:, :2])
-    if not far.any() or far.all():
-        raise ValueError('Expected both a local surround and a distant valley.')
-    fs = game()
-    if fs.build != '26756580':
-        raise ValueError('Unsupported Elatia background material.')
-    extended, added = add_materials(pk, fs, [VALLEY])
-    ref = added[VALLEY]
-    extended = with_dependencies(extended, {component(pk, True)[0]: [ref]})
-    ids, index = np.unique(faces[far], return_inverse=True)
-    triangles = index.reshape(-1, 3)
-    xyz = world[ids]
-    section = write_section(xyz, triangles, source_uv=np.stack([uv[ids], uv[ids]], axis=1),
-                            source_normals=normals[ids] @ rotation,
-                            source_tangents=np.broadcast_to(rotation[1], xyz.shape),
-                            source_colors=np.full(len(xyz), 0xffffffff, dtype=np.uint32))
-    cooked = Package(append_section(extended, section, xyz, triangles, VALLEY, ref))
+    result = split_background(pk, world, faces, normals, rotation, far, uv, VALLEY)
     report.update(valley_material=VALLEY, valley_triangles=int(far.sum()), valley_minimum_m=960.)
-    near, index = np.unique(faces[~far], return_inverse=True)
-    return cooked, world[near], index.reshape(-1, 3), normals[near]
+    return result
 
 
 TERRAIN = '/Game/Environments/GreeceS3Elatia/TerrainMaterial/'

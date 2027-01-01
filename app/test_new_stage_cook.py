@@ -34,6 +34,14 @@ class ImportedCookTests(unittest.TestCase):
                 pins = {r['mesh'] for r in records if r.get('stream_with_route')}
                 self.assertEqual(pins, set(forest_canopy.SLOTS) - {forest_canopy.WILLOW} if expected else set())
 
+    def test_bank_stones_only_use_the_gravel_detail_policy(self):
+        from forest_banks import STONE
+        from native_foliage import forest_detail
+        self.assertEqual(forest_detail(STONE), (.85, 32, 60))
+        self.assertEqual(forest_detail(STONE, extended=True), (1., 80, 120))
+        self.assertIsNone(forest_detail(STONE, pavement=True))
+        self.assertIsNone(forest_detail(STONE, pavement=True, extended=True))
+
     def test_extended_ground_detail_and_reuse(self):
         from native_foliage import forest_detail
         import workflow

@@ -6,6 +6,24 @@ import {nearestPick} from './ui/driver_gl.js';
 import {Camera} from './ui/driver_math.js';
 import {Driver} from './ui/driver.js';
 
+// Switching styles on one survey must request a distinct forest surround.
+{
+ const saved=globalThis.fetch, urls=[];
+ globalThis.fetch=async url=>{urls.push(new URL(url,'http://localhost')); return {ok:false,json:async()=>({error:'test'})}};
+ const driver=Object.assign(Object.create(Driver.prototype),{
+  generation:1,survey:{stage:{key:'same',revision:'same'}},forest:true,pavement:true,
+  warnings:new Set(),redraw:()=>{}
+ });
+ const doc={far_away:{preset:'forest_360'},added:[]};
+ driver.horizon(doc);
+ driver.pavement=false;
+ driver.horizon(doc);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(urls.map(url=>url.searchParams.get('pavement')),['1','0']);
+ assert.deepEqual(urls.map(url=>url.searchParams.get('forest')),['1','1']);
+ globalThis.fetch=saved;
+}
+
 const near=(value,expected)=>assert.ok(Math.abs(value-expected)<1e-8,`${value} expected ${expected}`);
 const item=Object.freeze({id:'a',asset:'rail',angle:-Math.PI/2,scale:1.1234567,x:12,y:3,radius:9});
 assert.deepEqual(readTransform(item),{angle:270,scale:112.35});

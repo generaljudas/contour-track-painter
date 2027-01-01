@@ -156,6 +156,11 @@ class Unbanked:
                 or audit['container_chunks'][self.stems['world']][self.forward] != parent.audit['camber']['original']['world']
                 or audit['container_chunks'][self.stems['world']][self.baked] != parent.audit['camber']['original']['collision']):
             raise ValueError('Changing the base road, tyre data or timing is not a repaint.')
+        # The visible cut and its gravel UVs must be rebuilt before any
+        # terrain strokes or horizon sections are appended.
+        self.forest_cuttings = parent.audit['ground_style'].get('forest_cuttings') is True
+        if self.forest_cuttings != (audit['ground_style'].get('forest_cuttings') is True):
+            raise ValueError('The repaint changed the installed forest cutting recipe.')
 
     def archive(self, role):
         return _container(self.mods/(self.stems[role]+'.utoc'))
@@ -165,7 +170,7 @@ class Unbanked:
         trial = self.parent.audit['ground_style'].get('surface_trial')
         inputs = self.parent.audit.get('build_inputs') or {}
         version = inputs.get('surface_trial')
-        if role == 'paint' and (trial is not None or version is not None or 'surface_profile' in inputs):
+        if role == 'paint' and (self.forest_cuttings or trial is not None or version is not None or 'surface_profile' in inputs):
             # Only inherit a previously installed trial. Recreate it on
             # fresh bytes before fitting camber, then preserve_edges checks
             # the complete UVs and keeps the approved shoulder shading.
@@ -185,8 +190,13 @@ class Unbanked:
                 if (trial.get('profile') != expected or trial.get('label') != profile_label
                         or inputs.get('surface_profile') != expected):
                     raise ValueError('Inconsistent gravel profile on the installed road.')
-            raw, lane = apply(raw, self.audit['ground_style'], forest=forest, wear=wear,
-                              wear_profile=expected)
+            ground = self.audit['ground_style']
+            if self.forest_cuttings:
+                if not forest or ground.get('surface_trial') != trial:
+                    raise ValueError('The repaint changed the installed forest gravel surface.')
+                lane = ground['road_section_sha256']
+            else:
+                raw, lane = apply(raw, ground, forest=forest, wear=wear, wear_profile=expected)
             if lane != self.parent.audit['ground_style']['road_section_sha256']:
                 raise ValueError('The replacement gravel lane has changed.')
         return label, raw

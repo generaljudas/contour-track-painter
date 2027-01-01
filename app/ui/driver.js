@@ -116,7 +116,7 @@ export class Driver {
    this.loadingHorizon=true;
    this.warnings.delete('Surround unavailable');
    const elatia=this.elatia=!imperial&&!this.forest&&doc.added.some(p=>p.id.startsWith('greece-soft-fill-'));
-   packet(endpoint('surround',{key,revision,variation,elatia:Number(elatia),imperial:Number(imperial),forest:Number(this.forest)})).then(({info,floats,indices})=>{
+   packet(endpoint('surround',{key,revision,variation,elatia:Number(elatia),imperial:Number(imperial),forest:Number(this.forest),pavement:Number(this.pavement)})).then(({info,floats,indices})=>{
     if(this.generation!==generation||change!==this.horizonRequest)return;
     this.surround?.dispose();
     const v=floats(3*info.vertices),f=indices(info.indices);

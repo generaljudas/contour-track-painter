@@ -103,9 +103,15 @@ def requires_rebuild(job):
     if 'camber' in job:
         # Camber keeps the installed layout. A repaint requires the current writer.
         stored = job.get('writers') or {}
+        if (stored.get('forest') == 11 and current.get('forest') == 12
+                and 'forest_skyline' not in stored and 'terrain_folds' not in stored
+                and 'forest_banks' not in stored):
+            # A camber-only edit keeps the shipped forest and its original hills.
+            current['forest'] = 11
+            current.pop('forest_skyline')
         if current.get('surround') in (15, 27) and stored.get('surround') in range(4, current['surround']):
             current['surround'] = stored['surround']
-        for detail in ('verge_contact', 'gravel_banks', 'desert_stands', 'desert_cuts', 'desert_audience', 'cut_surface', 'terrain_folds'):
+        for detail in ('verge_contact', 'gravel_banks', 'desert_stands', 'desert_cuts', 'desert_audience', 'cut_surface', 'terrain_folds', 'forest_banks'):
             if detail not in stored:
                 current.pop(detail, None)
             elif detail == 'cut_surface' and stored[detail] in (1, 2, 3, 4) and current.get(detail, 0) > stored[detail]:

@@ -84,10 +84,12 @@ def generate(track, progress=lambda *_: None, *, manual=(), pavement=False):
         from munster_forest import generate as paved
         return paved(track, progress, manual)
     from greece_soft_fill import _RoadProfiles
+    from forest_banks import Banks
     assets = palette()
     rng = np.random.default_rng(71259)
     progress('Mapping the verge and steep cuts on the survey.')
-    profile = _RoadProfiles(track)
+    profile = _RoadProfiles(track, measure=False)
+    banks = Banks(track)
     reserved = cKDTree(manual) if len(manual) else None
     length = track.station[-1]
     runout = min(120., length-3016.) if length >= 3041 else 25.
@@ -100,7 +102,7 @@ def generate(track, progress=lambda *_: None, *, manual=(), pavement=False):
         for part, ix in enumerate(np.array_split(np.arange(len(xy)), max(1, (len(xy)+31999)//32000))):
             progress('Planting '+layer+' on surveyed faces.')
             q, j, size = xy[ix], species[ix], scale[ix]
-            st, _, _, clear = profile._project(q, sorted_candidates=True)
+            st, side, _, clear = profile._project(q, sorted_candidates=True)
             keep = clear >= np.broadcast_to(margin, len(xy))[ix]
             # Leave sightlines and working space for start/finish furniture.
             near_gate = (st < 45.) | (st > length-32.) | (abs(st-finish) < 14.) | (abs(st-finish+100) < 6.)
@@ -114,7 +116,10 @@ def generate(track, progress=lambda *_: None, *, manual=(), pavement=False):
             ok = np.isfinite(z) & (grades < limit)
             ok &= rng.random(len(ok)) < smooth((limit-grades)/.35)
             ids = ix2[ok]
-            result.extend(rows(q[ids], j[ids], size[ids], rng, MARK+layer+str(part)+'-', assets))
+            planted = rows(q[ids], j[ids], size[ids], rng, MARK+layer+str(part)+'-', assets)
+            if banks.active:
+                planted = banks.refine(planted, q[ids], st[ids], side[ids], clear[ids], j[ids], layer, assets)
+            result.extend(planted)
 
     xy = lattice(track, 3.05, 22., rng)
     density, species, scale = trees(xy, rng)
@@ -167,6 +172,8 @@ def generate(track, progress=lambda *_: None, *, manual=(), pavement=False):
             keep = rng.random(count) < .62+.37*smooth(patch+.64)
             clearance = .49
         add(xy[keep], species[keep], size[keep], clearance, 1., layer)
+    if banks.active:
+        result.extend(banks.supplement(track, profile, assets, reserved, finish, progress))
     if not result:
         raise ValueError('No woodland fits this survey.')
     return dict(placements=result, stats=dict(recipe=MARK, placed=len(result), rejected_cliff=cliffs,

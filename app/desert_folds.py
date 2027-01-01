@@ -1,4 +1,4 @@
-"""Round isolated wall creases on the visible Desert Gravel soil mesh.
+"""Round isolated wall creases on Forest Gravel and Desert Gravel soil meshes.
 
 All calculations here are in metres. The original survey, lane, gravel blend,
 outer rim and baked physics remain the reference for every subsequent build.
@@ -283,7 +283,10 @@ def banked_soil(change, world, paint, sections):
 
     # A material stroke can partition the soil into more than one section.
     parts = [attrs(part) for part in read_sections(paint)[1:sections]]
-    xyz = np.unique(np.vstack([p['position'] for p in parts if p['uv'].shape[1] == 4]), axis=0)/100.
+    # Soil follows lane and shoulder. A Welsh cut reuses eight UV values
+    # for the transition on some of that soil, after the first four-UV part.
+    start = next(i for i, p in enumerate(parts) if p['uv'].shape[1] == 4)
+    xyz = np.unique(np.vstack([p['position'] for p in parts[start:]]), axis=0)/100.
     return _anchors(change, xyz, Ground(world, change))
 
 

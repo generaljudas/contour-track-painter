@@ -259,12 +259,12 @@ def _normals(xyz, faces, adjacency, counts):
 
 def apply(raw, track, value, progress, *, ground_material=None, ground_art=None, on_sand=None, gravel=None):
     """Use the material already built for the verge, including on older drafts."""
-    # Only Imperial Dunes needs additional stage-local materials.
     if not uses_dunes(value):
         return raw, None
     from continuous_ground import surround
     if value['preset'] == FOREST_PRESET:
-        return surround(raw, track, progress, ground_material, forest=True, on_sand=on_sand, gravel=gravel)
+        return surround(raw, track, progress, ground_material, forest=True, ground_art=ground_art,
+                        on_sand=on_sand, gravel=gravel)
     if value['preset'] == IMPERIAL_PRESET:
         from imperial_dunes import terrain
         progress('Fitting surveyed dunes around the full route.')

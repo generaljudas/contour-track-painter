@@ -32,6 +32,13 @@ def _values(source):
 TUNING = {s: _values(s) for group in SLOTS.values() for s in group if _values(s)}
 
 
+SPRUCE_MESHES = tuple(_slots(n)[0] for n in LEAF_FIRST)
+# The fourth LOD is lit more brightly than the adjacent treeline panels.
+# Only the explicitly distant components use this separate stage-local set.
+HILL_TUNING = {SLOTS[mesh][-1]: {'BaseColorIntensity': .96, 'Subsurface Intensity': .62}
+               for mesh in SPRUCE_MESHES}
+
+
 def preview_gain(source):
     # The installed tree masters use 2.0, grass uses 1.0. The editor is unlit.
     values = TUNING[source]
@@ -39,8 +46,9 @@ def preview_gain(source):
     return [scale**(1/2.2)]*3
 
 
-def destination(level, source):
-    return '/Game/Stagegen/'+level+'/ForestCanopy/'+source.rsplit('/', 1)[-1]
+def destination(level, source, *, skyline=False):
+    folder = 'ForestHills' if skyline and source in HILL_TUNING else 'ForestCanopy'
+    return '/Game/Stagegen/'+level+'/'+folder+'/'+source.rsplit('/', 1)[-1]
 
 
 def _scalars(body, names, values):
@@ -68,7 +76,7 @@ def _scalars(body, names, values):
     return body[:pos]+struct.pack('<I', count+len(values))+extra+body[r.p:], names
 
 
-def materials(game, level):
+def materials(game, level, *, skyline=False):
     from goldhill_bend_native import asset_file
     from stagegen.build.rename import rename_package
     from stagegen.build.zen_write import rewrite_package
@@ -77,9 +85,10 @@ def materials(game, level):
     if game.build != '26756580':
         raise ValueError('Unsupported Welsh canopy material build.')
     art = {}
-    for source, values in TUNING.items():
+    tuning = HILL_TUNING if skyline else TUNING
+    for source, values in tuning.items():
         path = asset_file(source)
-        target = destination(level, source)
+        target = destination(level, source, skyline=skyline)
         base = Package(game.read(path))
         export = base.exports[0]
         if base.name != source or export.name != source.rsplit('/', 1)[1] or not export.public_hash:

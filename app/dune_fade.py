@@ -314,9 +314,18 @@ def encode(track, mesh, placed, fit, start, progress, *, band=None, forest=False
     accepted, scene, cliffs = fit_scene(track, mesh, band, progress, width=width, fill_apron=fill_apron)
     if not accepted:
         return [], [], cliffs
-    records, cells = encode_cells(scene['instances'], scene['assets'], fit, track, True,
+    plants, far = scene['instances'], []
+    if forest and not pavement and not legacy_order:
+        from forest_skyline import separate_outer
+        plants, far = separate_outer(track, plants, scene['assets'])
+    records, cells = encode_cells(plants, scene['assets'], fit, track, True,
                                   progress, index_start=start, forest=forest, exterior=forest or mountains,
                                   legacy_order=legacy_order, hillside=hillside)
+    if far:
+        groups, data = encode_cells(far, scene['assets'], fit, track, False, progress, index_start=start+len(records),
+                                    forest=True, exterior=True, proxies=True)
+        records.extend(groups)
+        cells.extend(data)
     if sorted(p['id'] for p in accepted) != sorted(i for rec in records for i in rec['placement_ids']):
         raise ValueError('The Imperial foliage fade changed during native encoding.')
     return records, cells, cliffs

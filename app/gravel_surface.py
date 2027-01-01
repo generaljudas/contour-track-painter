@@ -142,7 +142,7 @@ def _racing_line(uv, station, bends):
 
 
 def _map(section, lane, station, *, short_control=False, trim=False, forest=False, bends=None,
-         joined=False, wear=False, wear_profile=PROFILE_ID):
+         joined=False, wear=False, wear_profile=PROFILE_ID, banks=None):
     from cook import arrays
     from elatia_road_shoulder import attrs
 
@@ -183,6 +183,9 @@ def _map(section, lane, station, *, short_control=False, trim=False, forest=Fals
         if forest:
             scale = 2.30 + .62*np.sin(.26*x/100+.18*y/100+side) + .38*np.cos(.73*x/100-.61*y/100)
         phase = np.minimum(distance/scale, 1.)
+        if forest and banks is not None and not joined:
+            from forest_banks import transition
+            phase = transition(phase, distance, scale, station, side, banks)
         if joined:
             # The same clearance mask continues onto the visual surround.
             phase = uv[:, 0].copy()
@@ -285,7 +288,7 @@ def _join(parts):
 
 
 def apply(raw, report, *, version=VERSION, short_control=False, forest=False, wear=False,
-          wear_profile=PROFILE_ID):
+          wear_profile=PROFILE_ID, banks=None):
     """Return the new overlay and lane digest. Leave the input report intact."""
     from cook import component
     from native import import_path
@@ -322,7 +325,7 @@ def apply(raw, report, *, version=VERSION, short_control=False, forest=False, we
     bends = _bend_wear(parts[0], distances[0]) if forest or wear else None
     joined = bool(report.get('joined_gravel_m'))
     mapped = [_map(part, i == 0, distances[i], short_control=short_control, bends=bends,
-                   forest=forest, wear=wear, joined=joined, wear_profile=wear_profile,
+                   forest=forest, wear=wear, joined=joined, wear_profile=wear_profile, banks=banks,
                    trim=i == trim and not short_control and
                    report['transition']['nominal_blend_m'] < 4)
               for i, part in enumerate(parts[:trim+1])]
@@ -348,9 +351,9 @@ def profile(forest, wear):
     return (PROFILE_ID, PROFILE_NAME) if wear else (BLEND_PROFILE, BLEND_LABEL)
 
 
-def generate(raw, report, *, forest=False, wear=False):
+def generate(raw, report, *, forest=False, wear=False, banks=None):
     """Map one fresh editor overlay and attach its reproducible recipe."""
-    raw, lane = apply(raw, report, forest=forest, wear=wear)
+    raw, lane = apply(raw, report, forest=forest, wear=wear, banks=banks)
     choice, name = profile(forest, wear)
     sections = [0, 1, 2] if report['transition']['triangles'].get('road') else [0, 1]
     report.update(road_section_sha256=lane, surface_trial=dict(
