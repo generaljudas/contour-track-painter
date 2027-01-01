@@ -389,6 +389,11 @@
  <h2 id="ecosystemTitle">Choose an Autofill preset</h2>
  <p id="ecosystemIntro">Fill the whole route in one step. Contour pairs the road surface, verges, foliage, lighting and 360° landscape. You can fine-tune the result before saving.</p>
  <p id="ecosystemWarning" role="alert" hidden></p>
+ <div id="wildshiftControls">
+  <label><input type="checkbox" id="wildshift" checked> Wildshift trial · gravel foliage</label>
+  <label>Seed <input id="wildshiftSeed" type="number" min="0" max="2147483647" step="1" placeholder="New each fill" style="width:9em"></label>
+  <small id="wildshiftNote" role="status">Uncheck and regenerate for original planting.</small>
+ </div>
  <div id="siteModalHost"></div>
  <div class="ecosystem-options">
   <button id="chooseForest" type="button">

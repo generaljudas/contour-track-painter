@@ -7,7 +7,7 @@ const html=await readFile(new URL('./ui/index.html',import.meta.url),'utf8');
 const chooser=html.split('<dialog id="ecosystemDialog"')[1].split('</dialog>')[0];
 assert.deepEqual([...chooser.matchAll(/<strong>([^<]+)<\/strong>/g)].map(m=>m[1]),['Forest Gravel','Forest Pavement','Desert Gravel v2']);
 const elements=new Map();
-for(const id of ['ecosystem','ecosystemDialog','chooseForest','choosePavement','chooseDesert','ecosystemManual','ecosystemWarning','chooseImperial',
+for(const id of ['wildshift','wildshiftSeed','wildshiftNote','ecosystem','ecosystemDialog','chooseForest','choosePavement','chooseDesert','ecosystemManual','ecosystemWarning','chooseImperial',
  'greeceFill','greeceFillPanel','greeceFillDialog','greeceFillProgress','cancelGreeceFill']){
  assert.ok(html.includes('id="'+id+'"'),id);
  elements.set(id,{open:false,addEventListener(){},showModal(){this.open=true},close(){this.open=false}});
@@ -342,3 +342,28 @@ assert.deepEqual(state.doc,mixed);
 el('greeceFill').onclick();
 assert.equal(el('ecosystemDialog').open,true);
 el('ecosystemManual').onclick();
+
+const store=new Map();
+globalThis.localStorage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
+Object.assign(el('wildshiftSeed'),{value:'0',checkValidity:()=>true});
+el('wildshift').checked=true;
+el('wildshift').onchange();
+const pageRpc=ui.rpc;
+let trialCount=0;
+ui.rpc=async(method,params)=>{
+ if(method!=='greece_fill.start')return pageRpc(method,params);
+ assert.equal(params.wildshift_seed,0);
+ assert.deepEqual(params.wildshift_history,trialCount===1?['012345']:[]);
+ trialCount++;
+ return {...ready,summary:{wildshift:{seed:0,sequence:'012345',compared:0,repeats_m:[],cues_m:[]}}};
+};
+for(const choice of ['desert','desert','forest']){
+ returned=choice==='forest'?forest:dry;
+ await ui.start(choice);
+ assert.match(el('wildshiftNote').textContent,/Wildshift trial · seed 0/);
+}
+assert.equal(trialCount,3);
+el('wildshift').checked=false;
+el('wildshift').onchange();
+assert.equal(store.get('wildshift-enabled'),'off');
+assert.equal(el('wildshiftSeed').disabled,true);

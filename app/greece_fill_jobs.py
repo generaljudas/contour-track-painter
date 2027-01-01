@@ -8,7 +8,7 @@ _job = None
 
 
 def start(stage, revision, *, imperial=False, manual=(), forest=False, pavement=False, stage_dressing=None,
-          landmarks=None, manual_items=(), road_texture_width_m=None):
+          landmarks=None, manual_items=(), road_texture_width_m=None, wildshift_seed=None, wildshift_history=()):
     import numpy as np
     from imported_track import is_imported
     from project import track
@@ -34,6 +34,15 @@ def start(stage, revision, *, imperial=False, manual=(), forest=False, pavement=
         validate(stage_dressing)
     if imperial and forest:
         raise ValueError('Choose either Welsh Forest or Imperial dunes.')
+    trial = None
+    if wildshift_seed is not None:
+        from wildshift import Profile, validate_history
+        if pavement or imperial:
+            raise ValueError('Wildshift is only available for Forest and Desert Gravel.')
+        trial = Profile(wildshift_seed)
+        validate_history(wildshift_history)
+    elif wildshift_history:
+        raise ValueError('Wildshift history requires a seed.')
     if landmarks is not None:
         from landmarks import manual_inputs, options
         from road_appearance import validate_width
@@ -55,7 +64,7 @@ def start(stage, revision, *, imperial=False, manual=(), forest=False, pavement=
         _job = job
         worker = threading.Thread(target=_generate,
             args=(route,job,imperial,manual,forest,pavement,stage_dressing,landmarks,manual_items,road_texture_width_m),
-            daemon=True)
+            kwargs=dict(trial=trial, history=tuple(wildshift_history)), daemon=True)
         try:
             worker.start()
         except RuntimeError:
@@ -89,7 +98,7 @@ def paved_clearance(route, generated, stage_dressing):
 
 
 def _generate(route, job, imperial, manual, forest, pavement=False, stage_dressing=None,
-              landmarks=None, manual_items=(), road_texture_width_m=None, *, original=None, kept=None):
+              landmarks=None, manual_items=(), road_texture_width_m=None, *, original=None, kept=None, trial=None, history=()):
     def progress(message):
         with _lock:
             if job['abandoned']:
@@ -97,14 +106,15 @@ def _generate(route, job, imperial, manual, forest, pavement=False, stage_dressi
             job['message'] = message
 
     try:
+        options = dict(trial=trial) if trial else {}
         if original is not None:
             result = original
         elif forest:
             from forest_fill import generate
-            result = generate(route, progress=progress, manual=manual, pavement=pavement)
+            result = generate(route, progress=progress, manual=manual, pavement=pavement, **options)
         else:
             from greece_soft_fill import generate
-            result = generate(route, progress=progress, imperial=imperial, manual=manual)
+            result = generate(route, progress=progress, imperial=imperial, manual=manual, **options)
         placements = result['placements']
         if pavement and original is None:
             from collections import Counter
@@ -117,12 +127,16 @@ def _generate(route, job, imperial, manual, forest, pavement=False, stage_dressi
             base = dict(result,placements=placements)
             job['_source'] = dict(route=route,imperial=imperial,manual=manual,forest=forest,pavement=pavement,
                                   stage_dressing=stage_dressing,manual_items=manual_items,
-                                  road_texture_width_m=road_texture_width_m,original=base)
+                                  road_texture_width_m=road_texture_width_m,original=base,trial=trial,history=history)
             job['_proposals'] = {}
             result = enrich(route,base,landmarks,forest=forest,pavement=pavement,imperial=imperial,
                             manual_items=manual_items,verge=road_texture_width_m,progress=progress,
                             kept=kept,proposals=job['_proposals'])
             placements = result['placements']
+        if trial:
+            from wildshift import inspect_route
+            progress('Wildshift trial · checking repeated views…')
+            result['stats']['wildshift'] = inspect_route(route, placements, trial.seed, history)
         update = dict(status='ready', message='Autofill is ready.', placements=placements,
                       total=len(placements), summary=result['stats'])
     except _Abandoned:

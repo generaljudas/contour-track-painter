@@ -57,7 +57,7 @@ def lateral(samples, side, lo, hi, axis):
     return gaussian_filter1d(prior, sigma/STEP, mode='reflect') / STEP
 
 
-def intensity(profile, road, eligible, installed):
+def intensity(profile, road, eligible, installed, trial=None):
     """Blend overlapping composition samples and a curvature-conditioned population mean."""
     assets = sorted((set(eligible)-{WIDE_GRASS}) | ({STRAW, CLUMP} & set(installed)))
     index = {asset: i for i, asset in enumerate(assets)}
@@ -78,7 +78,7 @@ def intensity(profile, road, eligible, installed):
     for i, j, count in entries:
         counts[i, j] += count
     middle = np.arange(road.start, road.end+BLOCK_M, BLOCK_M)
-    rng = np.random.default_rng(681212)
+    rng = np.random.default_rng([681212, trial.seed] if trial else 681212)
     mixes = []
     for station in middle:
         turn = road.heading(min(station, road.end))
@@ -91,6 +91,9 @@ def intensity(profile, road, eligible, installed):
         if not weights.sum():
             weights[:] = 1.
         weights /= weights.sum()
+        if trial:
+            # Reduce the association between the upcoming turn and the plant mix.
+            weights = .55*weights + .45/len(weights)
         # Shared draws preserve the association between plant families. Even a
         # rare template cannot switch an entire population on at a single line.
         selected = rng.choice(len(weights), 2, p=weights)
@@ -172,7 +175,7 @@ def desert_context(distance):
     return np.interp(distance, [0., 16., 24., 32., 54., 68.], [0., 16., 12., 16., 54., 68.])
 
 
-def proposals(road, grid, exterior, *, imperial=True):
+def proposals(road, grid, exterior, *, imperial=True, trial=None):
     """Poisson proposals per square metre. Each world tile owns an independent stream."""
     distances = road.track.index.query((grid+.5)*TILE)[0]
     context = distances/road.scale
@@ -184,7 +187,8 @@ def proposals(road, grid, exterior, *, imperial=True):
         rates = np.minimum(rates, 1.5)
     batch, count = [], 0
     for k, ((x, y), rate) in enumerate(zip(grid, rates)):
-        rng = np.random.default_rng([831251, int(x)&0xffffffff, int(y)&0xffffffff])
+        key = [831251, int(x)&0xffffffff, int(y)&0xffffffff]
+        rng = np.random.default_rng(key + [trial.seed, 1] if trial else key)
         n = rng.poisson(rate*TILE*TILE)
         if n:
             values = rng.random((n, 8))
@@ -242,7 +246,7 @@ def neighbours(road, xy, s, side, offset, context, rates, density):
     density[ii] += weights[:, None]*(other-density[ii])
 
 
-def _draw(road, rates, random, rim, boundary, woody, radii, sizes, imperial, exterior):
+def _draw(road, rates, random, rim, boundary, woody, radii, sizes, imperial, exterior, trial=None, mixture=None):
     from horizon import _inside
     xy = random[:, :2]
     if exterior:
@@ -266,6 +270,8 @@ def _draw(road, rates, random, rim, boundary, woody, radii, sizes, imperial, ext
         context = desert_context(context)
     density = evaluate(rates, side, s-road.start, context)
     neighbours(road, xy, s, side, offset, context, rates, density)
+    if trial:
+        trial.desert(xy, density, mixture)
     total = density.sum(axis=1)
     # Bound the random-field multiplier before the costlier terrain checks.
     keep = random[:, 2] < total*3.7
@@ -586,7 +592,7 @@ def verge_stones(road, installed, manual, prefix, *, imperial=False):
 
 
 def generate(track, profile, installed, tree_radius, scale, progress, *, imperial=False,
-             exterior=False, manual=(), select_candidates=None):
+             exterior=False, manual=(), select_candidates=None, trial=None):
     eligible = {a: m for a, m in profile['assets'].items() if a in installed}
     if not eligible:
         raise ValueError('The installed catalog has no Greece fill assets.')
@@ -601,7 +607,7 @@ def generate(track, profile, installed, tree_radius, scale, progress, *, imperia
         # Extend the last known excess instead of snapping to a band at profile ends.
         excess = arc-np.arange(arc.shape[1])*scale
         road.cumulative[sign] = np.maximum.accumulate(np.nan_to_num(excess), axis=1)+np.arange(arc.shape[1])*scale
-    names, rates = intensity(profile, road, eligible, installed)
+    names, rates = intensity(profile, road, eligible, installed, trial)
     if not names:
         raise ValueError('No compatible ground cover in the game catalog.')
     woody = np.array(['/Trees/' in a for a in names])
@@ -615,9 +621,12 @@ def generate(track, profile, installed, tree_radius, scale, progress, *, imperia
     boundary = rim.data[road.rim_edges]
     grid = tiles(road, rim, exterior)
     parts = []
-    for k, random in proposals(road, grid, exterior, imperial=imperial):
+    mixture = None
+    if trial:
+        mixture = np.random.default_rng([trial.seed, 538]).uniform(.86, 1.14, len(names))
+    for k, random in proposals(road, grid, exterior, imperial=imperial, trial=trial):
         progress(f'Growing foliage across the terrain · {int(100*(k+1)/len(grid))}%')
-        points = _draw(road, rates, random, rim, boundary, woody, radii, sizes, imperial, exterior)
+        points = _draw(road, rates, random, rim, boundary, woody, radii, sizes, imperial, exterior, trial, mixture)
         if points is not None:
             parts.append(points)
     points = np.vstack(parts) if parts else np.empty((0, 10))

@@ -146,6 +146,8 @@ For a full unbanked route, call `greece_fill.start` as for forest with both `for
 
 ## Generate Greece Style Fill
 
+For the source-only Wildshift trial on Forest or Desert Gravel, pass a whole `wildshift_seed` from 0 to 2147483647 to `greece_fill.start`. Omitting the seed preserves legacy behavior. Pass up to 20 earlier `summary.wildshift.sequence` strings from the same preset in `wildshift_history`. The caller manages this history. The ready summary includes `wildshift` with `seed`, `sequence`, `compared`, `repeats_m` and `cues_m`. Review stations are survey metres. Keep them away from blind drivers. Remix retains the profile and checks the resulting planting again.
+
 Use one persistent Python or JSON-RPC `--stdio` session. Call `greece_fill.start` with `stage` and the surveyed `revision` from the painting document. Pass `imperial: true` when applying to Imperial Dunes. Supply `manual` as an optional array of hand-painted [x, y] pairs in survey metres for spacing. The default applies an inward fade. The result includes `summary.screen` with directional review windows and endpoint counts excluding the projected caps. Poll `greece_fill.status` with the returned `id` until the job is `ready` or `error`. Fetch `greece_fill.page` with that `id` and `offset: 0`, then continue using each `next_offset` until it is null. Each page contains `placements`. Call `greece_fill.close` with the ID when finished or to discard the run. Apply the landscape from the job. Follow the [Free Draw shoulder rules](../docs/desert-autofill.md#free-draw-shoulders) when preparing an initial fill.
 
 ### Optional survey landmarks

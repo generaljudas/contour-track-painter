@@ -34,18 +34,23 @@ def palette():
     return [paths[name] for name in TREES + COVER]
 
 
-def woodland(xy):
+def woodland(xy, trial=None):
     """Correlated open clearings, mature plantations, regeneration and scrub."""
+    if trial:
+        xy = trial.field(xy)
     stand = noise(xy, 92., 73) + .44*noise(xy, 31., 29)
     edge = stand + .24*noise(xy, 9., 42)
     age = noise(xy, 48., 102) + .33*noise(xy, 14., 77)
+    if trial:
+        edge += trial.cover
+        age += trial.age
     # Allow real breaks in the tree line. A persistent floor of scattered
     # full-size trees hides the view even where the stand field is lowest.
     return .025 + .975*smooth((edge+.60)/.51), age
 
 
-def trees(xy, rng, outer=False):
-    density, age = woodland(xy)
+def trees(xy, rng, outer=False, trial=None):
+    density, age = woodland(xy, trial)
     draw = rng.random(len(xy))
     young = age + .42*draw < -.39
     species = np.where(young, np.where(draw < .68, 3, 2),
@@ -79,14 +84,14 @@ def lattice(track, step, reach, rng):
     return xy[d < reach]
 
 
-def generate(track, progress=lambda *_: None, *, manual=(), pavement=False):
+def generate(track, progress=lambda *_: None, *, manual=(), pavement=False, trial=None):
     if pavement:
         from munster_forest import generate as paved
         return paved(track, progress, manual)
     from greece_soft_fill import _RoadProfiles
     from forest_banks import Banks
     assets = palette()
-    rng = np.random.default_rng(71259)
+    rng = np.random.default_rng([71259, trial.seed] if trial else 71259)
     progress('Mapping the verge and steep cuts on the survey.')
     profile = _RoadProfiles(track, measure=False)
     banks = Banks(track)
@@ -122,13 +127,15 @@ def generate(track, progress=lambda *_: None, *, manual=(), pavement=False):
             result.extend(planted)
 
     xy = lattice(track, 3.05, 22., rng)
-    density, species, scale = trees(xy, rng)
+    density, species, scale = trees(xy, rng, trial=trial)
     keep = rng.random(len(xy)) < .98*density
     crown = np.array([5., 3.6, 3.5, 2.4, 1.8, 2.6, 1.3])[species]*scale
     add(xy[keep], species[keep], scale[keep], crown[keep]+.55, .92, 'canopy')
     xy = lattice(track, 1.79, 17., rng)
-    density, age = woodland(xy)
-    scrub = noise(xy, 6., 327)
+    density, age = woodland(xy, trial)
+    scrub = noise(trial.field(xy) if trial else xy, 6., 327)
+    if trial:
+        scrub += trial.scrub
     species = np.where(scrub > .23, 7, np.where(age < 0, 4, 6))
     keep = rng.random(len(xy)) < (.19+.53*smooth(scrub+.32))*(.56+.44*density)
     scale = rng.uniform(.55, 1.08, len(xy))
@@ -137,7 +144,7 @@ def generate(track, progress=lambda *_: None, *, manual=(), pavement=False):
     # A low, broken carpet across the whole surveyed bank. Damp hollows
     # and the edges of clearings carry more grass than dense spruce stands.
     xy = lattice(track, 1.12, 18., rng)
-    density, _ = woodland(xy)
+    density, _ = woodland(xy, trial)
     wet = noise(xy, 7., 583) + .43*noise(xy, 2.4, 375)
     keep = rng.random(len(xy)) < (.38+.57*smooth(wet+.55))*(1-.3*density)
     species = np.where(wet < -.54, 9, 8)

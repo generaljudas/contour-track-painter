@@ -138,6 +138,12 @@ Painting needs measured ground beside the road. The editor keeps placements clea
 
 ### Choose your ecosystem
 
+**Wildshift trial (source only).** Forest Gravel and Desert Gravel start with Wildshift checked. Leave Seed empty for a fresh layout or enter the number from the previous fill to reproduce it with the same survey, manual planting, catalog and editor version. Landmark shuffles keep the planting seed. The trial changes surveyed foliage only. The distant landscape, road and hand-painted objects stay under their existing rules.
+
+To compare, save a copy first. Open Autofill, uncheck **Wildshift trial** and regenerate the same gravel preset for the original planting rules. The editor remembers the switch locally when storage is available. Use Undo for the previous layout. Save manually to keep changes. A finished fill shows the seed and review counts. Record the seed before closing the editor. The draft stores placements, not the trial settings.
+
+The editor compares the last 20 applied trial fills per ecosystem in local browser storage, including unsaved experiments. These are coarse sequences of left and right vegetation density. A repeated view or possible cue deserves a look in Driver view. Neither proves that a driver can predict a bend. [Trial checks](architecture.md#wildshift-trial)
+
 Pick **Stage style** beside the stage name in Free Draw or after **Review road** on a LiDAR survey. Choose **Autofill & preview** to pair the gravel, foliage and 360° landscape. Contour opens **Driver view** for inspection. Choose **Manual setup** for the selected surface and landscape with the asset tools open. Imported sketch files still offer a choice after import.
 
 On an existing route, click **Autofill** in the header to change styles. Confirming a new fill replaces the generated scenery. Use **Undo** to restore the previous fill or **Save** to keep your changes. Only **Build & Install** starts the build review.

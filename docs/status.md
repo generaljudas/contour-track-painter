@@ -15,6 +15,8 @@ For a stage you already installed, use its original management tool. Close ACR f
 
 ## In source after 0.3.30
 
+- **[Wildshift trial](getting-started.md#choose-your-ecosystem)** varies both gravel presets. Driver evaluation is pending.
+
 - **Your tracks → Manage** groups drafts by track and supports recoverable deletion. Personal Free Draw revisions can update the same local installation. The road Wizard now opens with **Examples** collapsed.
 
 - **Pen** (P) adds editable Bézier handles to Free Draw. The plan profile now shows elevation only. Existing width and bank data stay in the sketch. Earlier builds ignore Pen handles.

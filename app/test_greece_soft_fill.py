@@ -204,6 +204,14 @@ class CliffTests(unittest.TestCase):
         with patch('greece_soft_fill.load_profile', return_value=profile):
             result = generate_for_catalog(track, lambda: {'grass'}, None)
             self.assertEqual(result, generate_for_catalog(track, lambda: {'grass'}, None))
+            from wildshift import Profile
+            def plant(seed):
+                return generate_for_catalog(track, lambda: {'grass'}, None, trial=Profile(seed))['placements']
+            rows = plant(7)
+            self.assertEqual(rows, plant(7))
+            self.assertNotEqual(rows, plant(8))
+            self.assertNotEqual(rows, result['placements'])
+            self.assertTrue(all(p['y'] >= 0 for p in rows))
         self.assertGreater(result['stats']['rejected_cliff'], 0)
         self.assertGreater(len(result['placements']), 10)
         self.assertEqual(result['stats']['asset_counts'], {'grass': len(result['placements'])})
