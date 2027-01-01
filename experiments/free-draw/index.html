@@ -27,6 +27,7 @@
   <section id="plan">
     <div class="bar">
       <strong>Route</strong>
+      <button id="pen" aria-pressed="false" title="Pen (P) · Drag to set curve handles">Pen</button>
       <button id="insert" aria-pressed="false" title="Add a point on the road (2)">Add point</button>
       <button id="undo" title="Ctrl+Z">Undo</button><button id="redo" title="Ctrl+Y">Redo</button>
       <div class="spacer"></div>
@@ -50,7 +51,7 @@
     </div>
   </aside>
   <section id="profiles">
-    <div class="bar"><nav id="tabs"></nav><div class="spacer"></div>
+    <div class="bar"><strong id="tabs">Elevation</strong><div class="spacer"></div>
       <div id="gradeBox"><button id="enterElevation">Edit elevation · 2D + 3D</button>
         <label>Grade <input id="grade" type="number" min="-50" max="50" value="-12" step="0.5"> %</label>
         <button id="apply">Set full slope</button></div>

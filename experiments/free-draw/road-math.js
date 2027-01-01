@@ -140,6 +140,8 @@ const RoadMath=((FreeDraw,Banking)=>{
                   p[1]+along*Math.sin(heading)+right*Math.cos(heading)];
         });
         if(line){
+          // The replacement samples have their own automatic tangents.
+          delete doc.bezier;
           if(lo>=.5)doc.path.unshift(r.doc.path[0]);
           else doc.path[0]=r.doc.path[0];
           if(r.length-hi>=.5)doc.path.push(r.doc.path[1]);
@@ -281,6 +283,7 @@ const RoadMath=((FreeDraw,Banking)=>{
     const segment=path.slice(a,b+1);
     if(segment.some(p=>p.turn)||h[b].s-h[a].s>1500)return;
     const local=FreeDraw.blank();
+    if(r.doc.bezier)local.bezier=r.doc.bezier.slice(a,b+1);
     function moved(x){
       const points=segment.slice();
       vars.forEach(({i,x:dx,y:dy},j)=>{

@@ -7,16 +7,21 @@ let doc=example(), route=build(doc), saved=JSON.stringify(doc), layer='elevation
 let view, graph, action, message='';
 const past=[], future=[];
 let profileStart=null, spaceHeld=false, selectedPoint=-1;
-let inserting=false;
+let inserting=false, pen=false;
 const normalTip=$('tip').textContent;
-function insertMode(on){
+function insertMode(on,usePen=false){
+  pen=usePen;
+  $('pen').setAttribute('aria-pressed',String(pen));
   inserting=on;
   $('insert').setAttribute('aria-pressed',String(on));
-  $('tip').textContent=on?'Click the road between two points · Esc to cancel':normalTip;
+  $('tip').textContent=pen?
+    'Click for a corner · Drag for a curve · Alt-drag a dot to redraw or a handle to split · Shift snaps · Ctrl-click dot for auto · Esc exits':
+    on?'Click the road between two points · Esc to cancel':normalTip;
   message='';
   panCursor();
   paint();
 }
+$('pen').onclick=()=>{if(!action)insertMode(false,!pen)};
 $('insert').onclick=()=>{if(!action)insertMode(!inserting)};
 function panCursor(){
   $('map').style.cursor=action?.type==='pan'?'grabbing':spaceHeld?'grab':inserting?'crosshair':'';
@@ -198,6 +203,15 @@ function fitView() {
 function xy(p,d=0) {
   return [view.x+(p.x-Math.sin(p.heading)*d)*view.k,view.y+(p.y+Math.cos(p.heading)*d)*view.k];
 }
+function penHandles(){
+  const i=selectedPoint;
+  if(!pen||i<0||!route.arms[i]||doc.path[i].turn)return [];
+  const [x,y]=xy(route.handles[i]);
+  return route.arms[i].flatMap((v,side)=>{
+    if(!v||(!side&&!i)||(side&&doc.path[i+1]?.turn))return [];
+    return [{side,u:x+v[0]*view.k,v:y+v[1]*view.k}];
+  });
+}
 function drawMap(at) {
   const {ctx,w,h}=surface('map'), {line,handles}=route;
   const unit=[1,2,5,10,20,50,100,200,500,1000,2000,5000].find(n=>n*view.k>=50)||10000;
@@ -251,26 +265,26 @@ function drawMap(at) {
     ctx.textAlign='center';ctx.fillStyle='white';ctx.fillText(label,x,by+13);
     dot(ctx,x,y,5,'#ffc340');
   }
+  ctx.save();
   const [x,y]=xy(at);
   ctx.translate(x,y);ctx.rotate(at.heading);
   stroke(ctx,[[-9,-8],[12,0],[-9,8],[-6,0],[-9,-8]],'#123c31',4);
   stroke(ctx,[[-9,-8],[12,0],[-9,8],[-6,0]],'#ffc340',1,true);
+  ctx.restore();
+  if(pen&&route.handles[selectedPoint]&&!doc.path[selectedPoint].turn){
+    const anchor=xy(route.handles[selectedPoint]);
+    for(const {u,v} of penHandles()){
+      stroke(ctx,[anchor,[u,v]],'white',4);
+      stroke(ctx,[anchor,[u,v]],'#075ea0',2);
+      dot(ctx,u,v,5,'white','#075ea0');
+    }
+    const [x,y]=anchor;
+    ctx.fillStyle='white';ctx.fillRect(x-6,y-6,12,12);
+    ctx.fillStyle='#075ea0';ctx.fillRect(x-4,y-4,8,8);
+  }
 }
 
-const hints={
-  elevation:'Height in metres. Set a steady descent, then add crests and dips.',
-  left:'Ground beyond the left shoulder. Positive rises uphill, negative drops away.',
-  right:'Ground beyond the right shoulder. Positive rises uphill, negative drops away.',
-  width:'Physical driving width in metres. Widen a hairpin or squeeze an exit.'
-};
-for (const [key,[title]] of Object.entries(fields)) {
-  if (key==='camber') continue;
-  const button=document.createElement('button');
-  button.textContent=title;
-  button.dataset.layer=key;
-  button.onclick=()=>{layer=key;paint();};
-  $('tabs').append(button);
-}
+const hints={elevation:'Height in metres. Set a steady descent, then add crests and dips.'};
 function drawGraph(at) {
   const {ctx,w,h}=surface('graph');
   let [,unit,min,max]=fields[layer];
@@ -346,8 +360,6 @@ function paint() {
     line[0]||{t:0,s:0,width:5.5,camber:0,left:0,right:0,z:0,grade:0};
   $('gradeBox').hidden=layer!=='elevation';
   syncHeights();
-  for (const button of $('tabs').children)
-    button.setAttribute('aria-pressed',String(button.dataset.layer===layer));
   $('hint').textContent=hints[layer]+' Click to add points, drag to shape, right-click to remove.'+
     (layer==='elevation'?' Scroll to zoom.':'');
   $('undo').disabled=!past.length;$('redo').disabled=!future.length;
@@ -370,7 +382,55 @@ function paint() {
 function removePoint(index){
   const path=doc.path.filter((_,i)=>i!==index);
   const inserted=route.inserted?.filter(i=>i!==index).map(i=>i>index?i-1:i);
-  edit({...doc,path,inserted});
+  const bezier=doc.bezier?.filter((_,i)=>i!==index);
+  edit(bezier?{...doc,path,inserted,bezier}:{...doc,path,inserted});
+}
+function withHandles(base,index,entry){
+  const bezier=base.path.map((_,i)=>i===index?entry:base.bezier?.[i]??null);
+  return {...base,bezier};
+}
+function startPen(e,index,x,y,nearest){
+  const before=doc;
+  const handle=penHandles().find(h=>Math.hypot(x-h.u,y-h.v)<8 &&
+    Math.hypot(x-h.u,y-h.v)<nearest);
+  if(handle)index=selectedPoint;
+  else if(index>=0){
+    if(doc.path[index].turn)return false;
+    if(e.ctrlKey||e.metaKey){
+      if(doc.bezier?.[index])edit(withHandles(doc,index,null));
+      selectedPoint=index;paint();return true;
+    }
+    if(!e.altKey)return false;
+  }else{
+    index=doc.path.length;
+    const path=[...doc.path,[(x-view.x)/view.k,(y-view.y)/view.k]];
+    if(!change(withHandles({...doc,path},index,[null,null,false]))){paint();return true;}
+    $('seek').value=1000;
+  }
+  selectedPoint=index;
+  const entry=doc.bezier?.[index]??[...route.arms[index],false];
+  action={type:'tangent',before,base:doc,index,entry,side:handle?.side??1,
+    redraw:!handle,x,y};
+  paint();return true;
+}
+function dragPen(e,x,y){
+  const {base,index,entry,side,redraw}=action;
+  if(!action.moved&&Math.hypot(x-action.x,y-action.y)<3)return;
+  action.moved=true;
+  const [u,v]=xy(route.handles[index]);
+  const length=Math.hypot(x-u,y-v)/view.k;
+  let angle=Math.atan2(y-v,x-u);
+  if(e.shiftKey)angle=Math.round(angle/(Math.PI/4))*Math.PI/4;
+  const next=entry.slice();
+  next[side]=length*view.k<3?null:[length*Math.cos(angle),length*Math.sin(angle)];
+  next[2]=!redraw&&(e.altKey||entry[2]);
+  if(!next[2]){
+    const opposite=entry[1-side];
+    const size=!redraw&&opposite?Math.hypot(...opposite):length;
+    next[1-side]=next[side]&&[-size*Math.cos(angle),-size*Math.sin(angle)];
+  }
+  change(withHandles(base,index,next));
+  paint();
 }
 function mapInput(e, first) {
   const {offsetX:x,offsetY:y}=e;
@@ -402,6 +462,7 @@ function mapInput(e, first) {
       }catch(error){message=error.message}
       paint();return;
     }
+    if(pen&&startPen(e,index,x,y,nearest))return;
     selectedPoint=index;
     action={type:'map', before:doc,index};
     if (index>=0 && doc.path[index].turn) {
@@ -414,6 +475,7 @@ function mapInput(e, first) {
     }
     if (index>=0) {paint();return;}
   }
+  if(action.type==='tangent')return dragPen(e,x,y);
   if (action.type==='pan') {
     view={...view,x:action.view.x+x-action.x,y:action.view.y+y-action.y};
     paint(); return;
@@ -835,6 +897,8 @@ window.onkeydown=e=>{
   const key=e.key.toLowerCase(), ctrl=e.ctrlKey||e.metaKey;
   const field=e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   if ($('ride').hidden && !field) {
+    if (!ctrl && key==='p' && !action && !e.repeat) {e.preventDefault();insertMode(false,!pen);return;}
+    if (key==='escape' && pen && !action) {e.preventDefault();insertMode(false);return;}
     if (!ctrl && key==='2' && !action) {e.preventDefault();insertMode(true);return;}
     if (key==='escape' && inserting) {e.preventDefault();insertMode(false);return;}
     if (!ctrl && e.code==='Space') {

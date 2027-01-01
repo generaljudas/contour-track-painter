@@ -10,10 +10,11 @@ In the [Contour source preview](../../docs/getting-started.md#start-a-road), **N
 
 1. Start with the example. Drag the gold dot at the hairpin exit toward the entry. The radius shrinks and the slope stays at −12%. Undo restores the bend.
 2. Choose **New sketch**. Click points for a smooth series of bends or draw a stroke. Choose **Add point** or press **2**, then click between points on the road. Press Esc to cancel. Inserting keeps the line unchanged until you reshape it. Drag white points to move them. Right-click a point to remove it. Zoom with the wheel, pan with Space + drag, Shift + drag or middle drag, or use **Fit** (Ctrl+0). Undo and redo keep the same map view.
+   Choose **Pen** or press **P**. Click for a corner or drag as you place a point to set the curve. Drag a point to move it. Drag a blue handle to adjust the curve, or Alt-drag the handle to adjust one side independently. Alt-drag the point to draw a fresh pair of linked handles. Hold Shift while dragging a handle to snap to 45° increments. Ctrl-click the point for automatic smoothing. Esc cancels a drag or exits Pen. Save manually and reopen with a Pen-enabled version. Older builds ignore the handles.
 3. After at least two points, set a radius and append a **Left** or **Right** hairpin. It turns 180° from the incoming direction. Continue from the exit by clicking the next point. Leave room for both lanes, shoulders and the run out of the corner.
 4. In **Elevation**, type the **Start** and **Finish** heights in metres and choose **Set heights**. Click to add a crest or draw over part of the line. Drag a dot to change it. Right-click an interior dot to remove it.
-5. Use **Left bank** and **Right bank** to cut into a hill or create a drop. In **Width**, give the apex 8 m of gravel and narrow the exit to 5 m. Choose **Bank in 3D** above the map to lean the driving surface itself.
-6. Move the slider along the route. The arrow, profile cursor and section show the same location. Red on the map suggests an overlap or a tight inside edge. The section illustrates the requested slopes. The actual terrain generator can shorten the inside verge.
+5. Choose **Bank in 3D** above the map to lean the driving surface itself.
+6. Move the slider along the route. The arrow, profile cursor and numeric readouts show the same location. Red on the map suggests an overlap or a tight inside edge. The actual terrain generator can shorten the inside verge.
 7. On the standalone page, **Save sketch** or Ctrl+S requests a JSON download. Check that it finished before closing. **Open** reads that file locally. Undo and redo include changing sketches during this session. No autosave, Contour draft, installation or game assets are involved.
 
 ## Choose start and finish heights
