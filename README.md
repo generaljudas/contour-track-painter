@@ -52,6 +52,8 @@ Try **Pánuco – Copala** for a longer run or **FENCING/CONES TEST** for a quic
 
 Choose **New Track → Free Draw → Open Free Draw** to draw directly in Contour. Click to place points or drag to draw a line. Choose **Example** to try the **Switchback School** layout below. Drag a white point to reshape a bend or move the gold handle to tighten the 24 m hairpin.
 
+**On main and in Pen-enabled previews** open **Free Draw tutorial** below the road measurements. Press **P** and drag as you place a point to shape a curve. To add a point to an existing road, press **2** and click between dots. [Practice a bend and fix tight edges](docs/getting-started.md#edit-a-free-draw-road). The v0.3.30 download pictured below predates these tools and still shows the illustrated cross-section and bank and width tabs.
+
 ![Free Draw route plan with a 24 m right hairpin, a road cross section and a downhill elevation profile](docs/images/free-draw-plan.png)
 
 Use the **Move along the road** slider to find the hairpin. Choose **Bank in 3D** and drag either end of the yellow line to tilt the road. Here the road leans 4.6° to the right on a 12% descent.

@@ -41,6 +41,10 @@ canvas {width:100%; display:block; touch-action:none}
 #tip {position:absolute; bottom:12px; left:14px; right:14px; width:fit-content; max-width:94%;
       font-size:12px; background:#fffef3ea; padding:6px 10px; border-radius:5px; pointer-events:none}
 .details {padding:14px 18px}
+#drawGuide {margin-top:10px; font-size:13px; line-height:1.45}
+#drawGuide summary {cursor:pointer; color:var(--green); font-weight:650; padding:4px 0}
+#drawGuide ol {padding-left:20px; margin:6px 0}
+#drawGuide li+li {margin-top:9px}
 output,#values b {font:var(--mono); font-weight:700}
 #seek {width:100%; margin:8px 0 12px}
 #values {display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; font-size:12px}

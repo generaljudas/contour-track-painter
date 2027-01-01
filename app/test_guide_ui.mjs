@@ -24,6 +24,7 @@ body.classList.contains=name=>name==='at-start';
 const guide=new FirstTrackGuide();await guide.start();assert.equal(elements.get('guideTitle').textContent,'Try the practice road');
 assert.equal(guide.el.parentElement,elements.get('startGuide'));
 elements.get('guideNext').onclick();assert.equal(guide.step,1);
+assert.match(elements.get('guideExtra').textContent,/Free Draw tutorial/);
 dialogs[0].open=true;observer([{target:dialogs[0]}]);guide.event('new-track');assert.equal(guide.step,2);assert.equal(guide.el.parentElement,dialogs[0]);
 body.classList.contains=()=>false;
 dialogs[0].open=false;observer([{target:dialogs[0]}]);guide.event('sample-ready');assert.equal(guide.step,3);assert.equal(guide.el.parentElement,body);
